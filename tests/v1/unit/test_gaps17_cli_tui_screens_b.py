@@ -227,3 +227,14 @@ def test_resources_section_route_tail_empty(seams):
     app = FakeApp({endpoints.list_route_decisions(): {'route_decisions': []}})
     doc = _render(app)
     assert ('empty', 'Nothing was routed yet.') in doc.log
+
+
+def test_resources_hint_separates_a_recorded_opt_in_from_admission(seams):
+    # ADR-0053 section 7 A2 and harnesses/sources.py: an isolated execution admits no MCP
+    # server and no unmaterialised account or plugin source, whatever the opt-in says
+    app = FakeApp({endpoints.list_opt_ins(): {'opt_ins': []}})
+    text = ' '.join(e[1] for e in _render(app).log if e[0] == 'hint')
+    assert 'An opt-in is a recorded owner decision' in text
+    assert 'what an execution loads is decided when it runs' in text
+    assert ('An isolated execution never admits an MCP server, and loads an account or plugin '
+            'source only once it is materialised, whatever the opt-in says.') in text

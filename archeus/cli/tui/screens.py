@@ -424,6 +424,20 @@ def card(app, doc, m, i, c, cid='primary'):
             app, 'Stop "%s": it is paused, then cancelled.' % (mi.get('title') or id_)),
             acts=acts)
         return
+    if type_ in ('pause', 'resume', 'cancel') and kind == 'mission':
+        # Core asks with this card (A-PAUSE-1206); confirming posts the verb in the turn
+        # naming this message, and Core's stale-card check decides
+        label = {'pause': 'Pause mission', 'resume': 'Resume mission',
+                 'cancel': 'Cancel mission'}[type_]
+        acts = [Act(type_[0].upper(), label, 'control',
+                    lambda key, v: app.core.post(
+                        endpoints.post_message(cid), {'text': type_, 'idempotency_key': key,
+                                                      'confirm': {'message_id': m['id']}}),
+                    reread=reread + [endpoints.get_mission(id_), endpoints.list_missions()],
+                    ident=ident + ':v')]
+        doc.add('    ' + T(app, '[%s] ' % type_, 'state.attention') + T(app, c.get('says') or ''),
+                acts=acts)
+        return
     if type_ == 'change':
         # Core's proposal (P19 B10, ADR-0042 §3): confirming runs the existing
         # `admin` route with Core's own body; a mission's closes once re-set
@@ -1008,6 +1022,10 @@ def resources_section(app, doc):
     doc.h('What executions may load from their settings sources')
     doc.hint('Every execution excludes its account\'s, project\'s and local settings '
              '(hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in. '
+             'An opt-in is a recorded owner decision; what an execution loads is decided '
+             'when it runs.')
+    doc.hint('An isolated execution never admits an MCP server, and loads an account or plugin '
+             'source only once it is materialised, whatever the opt-in says. '
              'Set with "archeus executions opt-in|opt-out"; read-only in this view.')
     ol = doc.load(endpoints.list_opt_ins(), 'the opt-ins')
     if ol is not None:
