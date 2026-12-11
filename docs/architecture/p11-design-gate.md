@@ -696,8 +696,8 @@ user's credentials.
 Promoted columns on `executions`: `plan_id`, `workdir` (index for the admission check is by
 mission). Execution body fields [new]: `plan_digest`, `policy_decision_id`, `workdir`, `branch`,
 `process_seq`, `hook_token_hash`, `hook_seq`, `stream_offset`, `usage`, `adapter_state`,
-`stop_reason` (`user | estop | ceiling | limit | breaker | pause_timeout | cancel | binding |
-disarmed`), `failure` (the adapter's), `charged`, `started_at`, `ended_at`. Account gains
+`stop_reason` (`user | estop | ceiling | limit | ~~breaker~~ | pause_timeout | cancel | binding |
+disarmed`; `breaker` removed per owner Q146, 2026-12-11: no writer ever set it), `failure` (the adapter's), `charged`, `started_at`, `ended_at`. Account gains
 `limited_until`. No new table: the registry and the mailbox are files (they must work without the
 database).
 

@@ -413,8 +413,8 @@ class Missions:
         once its intent is understood (the intent pipeline asks first when it is
         not), so this records where the understanding came from: the message
         and intent it was read from, the idea it was promoted from, or the
-        explicit title and objective it was created with. `needs_clarification`
-        is therefore never taken here (p7-design-gate §6)."""
+        explicit title and objective it was created with. No clarification step
+        is taken here (p7-design-gate §6)."""
         m = lifecycle.load(tx, entities.Mission, mission_id).entity
         read = []
         if m.origin == 'conversation' and m.origin_ref:
