@@ -50,6 +50,7 @@ Prerequisite P-1: the modality field from the XR-7 note and PV-3 (`docs/research
 Prerequisite P-2, guard in one place per entry point (not per caller):
 - **Guard A**: `decide_by_message` (`conversation.py:228`, verb check `:235`) refuses approve or reject when the posted message's modality is voice. It is the core, and `authorization.py:1190` calls it too, so the guard goes here, not only in the route.
 - **Guard B**: `confirm_by_message` (`conversation.py:427`, verb check `:435-436`) refuses stop, cancel and resume when the message modality is voice, before any mission write. Only one caller (`routes.py:882`), but the guard stays in the core for the same reason.
+  PROPOSED (r78-3, 2026-12-11): Guard B and the P-4 refusal tests also cover pause, which confirm_by_message accepts (conversation.py:435).
 - Both guards need the modality to be decided before `_intent` (`:144`, `:335`) writes anything, so a refused voice turn leaves no intent.
 
 Prerequisite P-3: the voice device needs its own principal and scopes. Today the local token holds every scope (`archeus/api/auth.py:25-27`, S6 in the audit). Without a separate principal, Guard A and B only see text, not origin. Owner Q5.

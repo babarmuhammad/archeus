@@ -569,3 +569,23 @@ Rows (Codex r76 hand-off review, Phase A1):
 r84 and r85 sections (`## r84 r68 gaps (fyq1348)`, `## r85 r69 gaps and r74 corrections (fyq1357)`): not edited.
 
 Denials: none.
+
+## r92 r78 approvals (fyq1386)
+
+Source: `.collab/reviews/CODEX-REVIEW-design-v2-r78-approvals.md` (VERDICT CHANGES, 3 rows), triage `.collab/runs/triage-codex-design-v2-r78.md`. Base 9e035fa6. Every cite below was opened on that base in fyq1386. Docs only: no test, no probe, no network.
+
+- `archeus/core/application/conversation.py:427` (`def confirm_by_message`): OK. Its docstring and the verb check at `:435` accept stop, cancel, pause and resume, so pause is accepted (r78-3).
+- `archeus/core/application/conversation.py:435` (verb check, four verbs): OK. The `pause` acceptance quoted in the new chat-confirm line.
+- `archeus/core/application/conversation.py:458` (`getattr(self.missions, p.verb)` for pause and resume): OK.
+- `archeus/core/application/conversation.py:464-466` (stop pauses an EXECUTING mission, then cancels; `:465` pause, `:466` cancel): OK.
+- `archeus/api/routes.py:884` (`d = b.get('decision')`, decision branch): OK (r78-1 cite; the decision branch is the card-plus-hash path, see Q136).
+- `archeus/api/routes.py:885-889` (confirm branch, `control` scope comment, `confirm_by_message` call at `:889`, no `_with_step_up`): OK. `_with_step_up` is called only on other branches (`:901`, `:1010`).
+- `docs/architecture/decisions/ADR-0042.md:47` (§6, destructive verbs keep confirmation and step-up): OK (read only).
+- `docs/architecture/p19-design-gate.md:693-695` (item 32, `confirm: {message_id}`, scope `control`): OK (read only); the scope sentence is at `:695`.
+- `docs/research/2026-12-pv3-message-modality-design-note.md:103` (item 5 of the implementation steps, refusal keyed on `modality`): OK for the refusal rule; the line is a step, not the §5 text the review names.
+- `docs/research/2026-12-v2-chat-confirm-voice-note.md:48` (P-1, modality must come from the channel or principal, not a client-declared text value): OK.
+- `docs/research/2026-12-v2-chat-confirm-voice-note.md:52` (Guard B): wording OK. CORRECTION, not edited: the call site cited as `routes.py:882` is now `routes.py:889` (confirm branch `:887-891`). The PROPOSED pause line (r78-3) was added after this line.
+- `docs/research/2026-12-v2-chat-confirm-voice-note.md:57` (P-4, refusal tests for decision, stop, cancel, resume): OK; pause is missing, as the review says (r78-3).
+- `docs/research/2026-12-v2-chat-confirm-voice-note.md:32` (stop row, `Route: routes.py:880-882`): CORRECTION, not edited (outside this card's scope): the route is now `routes.py:885-891`.
+
+r78-1 is a cross-reference under Q136: no new line in this file. r84 and r85 sections not edited. Denials: none. Tests: none run. Network: none.
