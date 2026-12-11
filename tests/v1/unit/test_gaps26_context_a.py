@@ -152,8 +152,6 @@ def test_probe5_a_message_package_drops_a_meeting_of_another_workspace(db):
     assert ('meeting', mid) not in _refs(g)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="assemble.py:478 docstring says the package budget is the "
-                   "size cap, but the rendered header and per-item prefixes (489) are not counted")
 def test_probe6_memory_text_stays_within_the_package_budget_it_was_selected_under(db):
     """assemble.py:478 says "The package's budget is the size cap". The rendered prompt text
     adds a header and a `- TYPE title:` prefix per item, which tokens_estimate of the item
