@@ -56,7 +56,7 @@ def _answer(tmp_path, seq, body, where='res'):
     if isinstance(body, dict):
         body = dict(body, nonce=NONCE, digest=hook.request_digest(
             {'token': TOKEN, 'tool': 'Read', 'input': {'file_path': 'a'}, 'cwd': 'w',
-             'nonce': NONCE, 'seq': seq}))
+             'nonce': NONCE, 'tool_use_id': None, 'seq': seq}))
     raw = body if isinstance(body, bytes) else json.dumps(body).encode('utf-8')
     (d / ('%d.res.json' % seq)).write_bytes(raw)
 
@@ -199,7 +199,7 @@ def test_the_request_takes_the_next_free_sequence(tmp_path, monkeypatch):
     assert _run(tmp_path, monkeypatch) == ('allow', '')
     with open(req / '8.req.json', encoding='utf-8') as f:
         assert json.load(f) == {'token': TOKEN, 'tool': 'Read', 'input': {'file_path': 'a'},
-                                'cwd': 'w', 'nonce': NONCE, 'seq': 8}
+                                'cwd': 'w', 'nonce': NONCE, 'tool_use_id': None, 'seq': 8}
     assert not (req / '4.req.json').exists()
 
 

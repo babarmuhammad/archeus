@@ -87,7 +87,7 @@ def test_the_request_bound_is_exact_at_its_edge(tmp_path, fast, monkeypatch, ext
     that Core cannot read."""
     monkeypatch.setattr(hook, 'MAX_REQUEST_BYTES', 1000)
     base = len(json.dumps({'token': 'hook_t', 'tool': 'Read', 'input': {'p': ''},
-                           'cwd': None, 'nonce': NONCE}))
+                           'cwd': None, 'nonce': NONCE, 'tool_use_id': None}))
     n = 1000 - 64 - base + extra
     assert hook.run({'tool_name': 'Read', 'tool_input': {'p': 'a' * n}}, _env_map(tmp_path)) \
         == ('halt', expected)
@@ -121,7 +121,7 @@ def _core_deny(d, seq, reason):
     res = os.path.join(d, 'res')
     os.makedirs(res, exist_ok=True)
     request = {'token': 'hook_t', 'tool': 'Read', 'input': None, 'cwd': None,
-               'nonce': NONCE, 'seq': seq}
+               'nonce': NONCE, 'tool_use_id': None, 'seq': seq}
     doc = {'decision': 'deny', 'reason': reason, 'nonce': NONCE,
            'digest': hook.request_digest(request)}
     with open(os.path.join(res, '%d.res.json' % seq), 'w', encoding='utf-8') as f:

@@ -100,6 +100,16 @@ def _call_key(name, tool_input):
     return name, json.dumps(tool_input, sort_keys=True, default=str)
 
 
+def _call_id(value):
+    """A tool-use id is a non-empty string; anything else in the stream or a request names no
+    call (fyq1500: a list or dict id raised TypeError in the set and dict uses)."""
+    if isinstance(value, str) and value:
+        return value
+    if value is not None:
+        log.warning('execution: a tool id that is not a non-empty string is ignored')
+    return None
+
+
 def line_of(ev):
     """One short, redacted line for a normalised event."""
     t = ev.get('type', '?')
@@ -748,10 +758,10 @@ class ExecutionManager:
             return
         now = time.monotonic()
         for ev in snap.events:
-            if ev.get('type') == 'tool' and ev.get('id') is not None \
+            if ev.get('type') == 'tool' and _call_id(ev.get('id')) \
                     and ev['id'] not in p['closed']:
                 self._open_call(p, ev, now)
-            elif ev.get('type') == 'tool_result':
+            elif ev.get('type') == 'tool_result' and _call_id(ev.get('tool_use_id')):
                 self._close_call(p, ev.get('tool_use_id'))
         done = snap.offset >= p['replay_to'] or snap.offset <= p['replay']
         p['replay'] = snap.offset
@@ -772,10 +782,13 @@ class ExecutionManager:
 
     def _close_denied(self, p, req):
         """Core denied or halted this request, so its call gets no result line from the agent:
-        the open call it asked for is closed and the idle clock restarts (Q155)."""
+        the open call it asked for is closed and the idle clock restarts (Q155). The request's
+        tool-use id names the call exactly; the (tool, input) match serves a request without one."""
+        exact = _call_id(req.get('tool_use_id'))
         asked = _call_key(req.get('tool'), req.get('input'))
         for call_id, (_, call) in reversed(list(p.get('open_calls', {}).items())):
-            if call == asked and call_id in p.get('tools_open', ()):
+            named = call_id == exact if exact is not None else call == asked
+            if named and call_id in p.get('tools_open', ()):
                 self._close_call(p, call_id)
                 p['advanced'] = time.monotonic()
                 return
@@ -796,7 +809,7 @@ class ExecutionManager:
         silence."""
         now = time.monotonic()
         self._expire_calls(p, now)
-        if p.get('tools_open') or not p.get('tools_ready'):
+        if p.get('tools_open') or not p.get('tools_ready') or p.get('unreadable'):
             p['advanced'] = now
             return False
         try:
@@ -841,9 +854,9 @@ class ExecutionManager:
                 continue
             # p11 §15.4: a tool call is open from its `tool` line to the `tool_result` that
             # names its id; the idle clock holds meanwhile
-            if ev.get('type') == 'tool' and ev.get('id') is not None:
+            if ev.get('type') == 'tool' and _call_id(ev.get('id')):
                 self._open_call(p, ev, time.monotonic())
-            elif ev.get('type') == 'tool_result':
+            elif ev.get('type') == 'tool_result' and _call_id(ev.get('tool_use_id')):
                 self._close_call(p, ev.get('tool_use_id'))
                 if not p.get('tools_ready', True):      # the replay must not reopen it
                     p.setdefault('closed', set()).add(ev.get('tool_use_id'))
@@ -915,7 +928,7 @@ class ExecutionManager:
             now, held = time.monotonic(), p.get('held', {})
             p['held'] = {seq: held.get(seq, now) for seq, _ in pending}
             due = now - min(p['held'].values()) >= TOOL_HOLD_S
-            if p.pop('unreadable', False) or (p.get('backlog') and not due):
+            if p.get('unreadable') or (p.get('backlog') and not due):
                 return False                # answered on a later pass, after a readable and complete pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)

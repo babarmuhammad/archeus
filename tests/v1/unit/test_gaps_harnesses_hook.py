@@ -77,7 +77,7 @@ def _bound(seq, body, tool='Read', input=None, cwd=None):
     """*body* as Core answers it: echoing the nonce and the digest of the request
     the hook writes for this payload (hook.py:191-199)."""
     request = {'token': 'hook_t', 'tool': tool, 'input': input, 'cwd': cwd, 'nonce': NONCE,
-               'seq': seq}
+               'tool_use_id': None, 'seq': seq}
     return dict(body, nonce=NONCE, digest=hook.request_digest(request))
 
 
@@ -277,9 +277,9 @@ def test_H06_a_deny_with_no_reason_is_still_exit_2_with_something_on_stderr(
 
 # ── the payload, which is the execution's, not Core's ────────────────────────
 
-def test_H09_the_request_carries_only_the_four_fields_the_hook_writes(tmp_path, monkeypatch):
+def test_H09_the_request_carries_only_the_fields_the_hook_writes(tmp_path, monkeypatch):
     """hook.py:160-161 + :125 (`dict(body, seq=seq)`): the request is built from the
-    environment and four payload keys, so a payload that brings its own `seq`,
+    environment and five payload keys (tool_use_id since fyq1500), so a payload that brings its own `seq`,
     `token` or `decision` cannot spend another sequence number, answer for itself,
     or speak with a token it was not given. The large input is the payload limit
     this module has: it is written out whole, neither truncated nor refused."""
@@ -291,7 +291,8 @@ def test_H09_the_request_carries_only_the_four_fields_the_hook_writes(tmp_path, 
     assert hook.run(payload, _env(tmp_path)) == ('allow', '')
     with open(os.path.join(d, 'req', '1.req.json'), encoding='utf-8') as f:
         req = json.load(f)
-    assert sorted(req) == ['cwd', 'input', 'nonce', 'seq', 'token', 'tool']
+    assert sorted(req) == ['cwd', 'input', 'nonce', 'seq', 'token', 'tool', 'tool_use_id']
+    assert req['tool_use_id'] is None                                # the payload gave none
     assert (req['seq'], req['token'], req['tool'], req['cwd']) == (1, 'hook_t', 'Read', 'work')
     assert req['input'] == {'file_path': big}                        # verbatim, not truncated
     assert 'decision' not in req

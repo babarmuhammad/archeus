@@ -75,7 +75,7 @@ def _body(seq=None):
     number `_reserve` appends: what the hook digests and what an answer must
     have been judged against."""
     body = {'token': TOKEN, 'tool': PAYLOAD['tool_name'], 'input': PAYLOAD['tool_input'],
-            'cwd': PAYLOAD.get('cwd'), 'nonce': NONCE}
+            'cwd': PAYLOAD.get('cwd'), 'nonce': NONCE, 'tool_use_id': PAYLOAD.get('tool_use_id')}
     return body if seq is None else dict(body, seq=seq)
 
 
