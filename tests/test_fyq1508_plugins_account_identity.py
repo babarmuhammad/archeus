@@ -13,6 +13,7 @@ sameAcct, in the node harness of fyq1505 (a vm with a scripted fetch).
 """
 import json
 import os
+import sys
 
 from claude_sessions import config as _c
 from claude_sessions import gui_api, plugins
@@ -66,4 +67,4 @@ def test_case_only_difference_folds_when_server_is_case_insensitive(monkeypatch)
 
 
 def test_server_reports_the_case_rule_of_its_own_os(monkeypatch):
-    assert _api(monkeypatch)['case_insensitive'] is (os.name == 'nt')
+    assert _api(monkeypatch)['case_insensitive'] is (sys.platform in ('win32', 'darwin'))
