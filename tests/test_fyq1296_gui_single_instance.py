@@ -95,35 +95,6 @@ def test_stale_claim_is_replaced_and_the_run_proceeds(home, served, opened, monk
     assert opened == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Q150 (fyq1494, owner): an unreadable claim is not proof the holder is gone; it is '
-    'refused and logged, never evicted. This pin asserted the old takeover.'))
-def test_old_unparseable_claim_is_stale(home, served, monkeypatch):
-    _write_claim('{not json')
-    old = time.time() - 60
-    os.utime(gui._claim_path(), (old, old))
-
-    assert not gui.run_gui(open_browser=False)
-
-    assert home == [1] and served['made'] == 1
-    assert not os.path.exists(gui._claim_path())
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    'Q150 (fyq1494, owner): an unreadable claim, even an empty one just written, is refused '
-    'and logged rather than waited for. This pin asserted the old wait-and-report.'))
-def test_fresh_empty_claim_is_a_starting_instance_not_a_stale_one(
-        home, served, opened, monkeypatch, capsys):
-    _write_claim('')
-    monkeypatch.setattr(gui, '_CLAIM_WAIT_S', 0.05)
-
-    assert gui.run_gui(open_browser=False) == 0
-
-    assert home == [] and served['made'] == 0
-    assert opened == []
-    assert 'archeus GUI already running' in capsys.readouterr().out
-
-
 def test_live_claim_without_url_gives_up_after_the_wait(
         home, served, opened, monkeypatch, capsys):
     _write_claim(json.dumps({'pid': 4242}))
