@@ -114,7 +114,7 @@ Limits seen: GitHub REST API returned HTTP 403 "rate limit exceeded" for unauthe
 - Mycroft Precise: UNCLEAR (row 59 still UNKNOWN; no Windows build named).
 - sherpa-onnx KWS: UNCLEAR (rows 61, 62, 63 still UNKNOWN).
 - Picovoice Porcupine: FAIL (unchanged; AccessKey required, commercial use needs a contract).
-- Pocketsphinx: PASS on the sources read (rows 64 and 65). Owner to confirm the two caveats above and to change row 65 status to CLEAR before the rule applies literally.
+- Pocketsphinx: row 64 PASS on the sources read. Row 65 (acoustic models) is UNKNOWN: owner Q144, 2026-12-11: no download or run (option 2, the owner's decision; the row is not changed to CLEAR).
 
 ### Denials and limits
 
