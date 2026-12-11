@@ -1241,7 +1241,7 @@ def _recursive_delete(tool, tool_input):
     # a deleter split across fields (`find .` and `-delete`) is one command: judged on the joined fields
     joined = ' '.join(units).translate(_DASHES).lower()
     words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in _WORD.findall(joined)]
-    other = _other_deleter({re.split(r'[\\/]', w)[-1] for w in words}, words, joined)
+    other = _other_deleter({_base(w) for w in words}, words, joined)
     if other is not None:
         return Action(action_class='destructive', target=other, argv=_stored_command(cmd, tool))
     # one command split across fields (`command: rm`, `script: -rf x`): a delete program at a program
