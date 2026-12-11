@@ -391,6 +391,8 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         feeder.join(timeout=5)
     # read after the joins: the readers and the feeder report only once the kill has released them
     errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
+    if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
+        errs_at_exit.append('output still open after the kill: a descendant holds the pipe')
     flush_input()
     if proc.returncode or feed_at_exit:
         _note_failure(args, env, proc.returncode, errs_at_exit + feed_at_exit, chunks_at_exit)
