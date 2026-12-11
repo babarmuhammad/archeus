@@ -94,7 +94,8 @@ def _measure(engine, sent):
 def run_sentence(engine_name, engine, sent):
     """Call the adapter once. Adapter returns (sample_rate, payload); payload is bytes or an
     iterable of bytes chunks. Plain bytes: first-chunk time equals total time. The adapter runs in a
-    worker thread with RUN_TIMEOUT_S; a hung thread is left behind, the sweep goes on."""
+    worker thread with RUN_TIMEOUT_S; a hung thread is left behind and _run ends the sweep on
+    rec["hung_thread"]. Any other error (an adapter raising TimeoutError included) is recorded and the sweep goes on."""
     rec = {
         "engine": engine_name,
         "id": sent["id"],
@@ -122,6 +123,7 @@ def run_sentence(engine_name, engine, sent):
     worker.join(RUN_TIMEOUT_S)
     if worker.is_alive():
         rec["error"] = f"TimeoutError: run passed {RUN_TIMEOUT_S} s; the adapter thread was left running"
+        rec["hung_thread"] = True
         return rec
     if "exc" in box:
         rec["error"] = f"{type(box['exc']).__name__}: {box['exc']}"
@@ -181,12 +183,15 @@ def main(argv=None):
 def _run(a, sentences):
     failed = 0
     with open(a.out, "w", encoding="utf-8") as fh:
-        for sent in sentences:
+        for n, sent in enumerate(sentences):
             rec = run_sentence(a.engine, ENGINES[a.engine], sent)
             failed += rec["error"] is not None
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            if (rec["error"] or "").startswith("TimeoutError"):
-                break           # its thread still runs: one job at a time (A0b design section 6)
+            if rec.get("hung_thread"):
+                # its thread still runs: one job at a time (A0b design section 6)
+                print(f"stopped: adapter thread for {sent['id']} still running; "
+                      f"{len(sentences) - n - 1} sentence(s) not run", file=sys.stderr)
+                break
     return 1 if failed else 0
 
 
