@@ -5,9 +5,12 @@ Goal: find out, by measurement, whether the nested rounded elements in the Arche
 Heuristic, not a standard: the concentric rule (inner radius = outer radius - padding - border, floor about 2 px, square or a small fixed radius when the result is 0 or below; pills with an icon centred at about the end radius) comes from design reels whose primary source was not found. Treat it as a guide for the owner's choice, not as a requirement.
 
 
-## Owner decision (pending)
+## Owner decision (2026-12-12)
 
-- Q192 and Q193 (2026-12-12): the owner asked to turn nested buttons into icons with the label on hover where that is possible, then apply the rule, and to check with the advisor and Codex which buttons qualify. Decision pending; no CSS changes until he picks.
+- Q192 and Q193: turn nested buttons into icons where possible, then apply the rule; ask the advisor and Codex which.
+- Q194 (both agreed): only the row Pin/Unpin becomes an icon (accessible name, label on hover and keyboard focus, text kept on touch); row actions get a "More actions" menu with text items; Approve/Reject, dialog buttons and slash-menu items keep words. Design system section 7 will count a row action bar as a toolbar.
+- Q195: 2 px corners on buttons nested in .att, .card, .row-menu, dialog and the slash menu (option B, Codex); standalone buttons keep 6 px; no global .btn override.
+- Q196: built with U1, after V1.
 
 ## Method
 
