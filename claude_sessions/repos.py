@@ -93,7 +93,8 @@ def _git_dir_contained(path, gd):
             return True
     except ValueError:
         pass
-    parts = real.replace('\\', '/').split('/')
+    # On POSIX a backslash is a filename character: keep it literal.
+    parts = (real.replace('\\', '/') if os.sep == '\\' else real).split('/')
     return any(parts[i] == '.git' and parts[i + 1] in ('modules', 'worktrees')
                for i in range(len(parts) - 1)) and _linked_back(path, real)
 

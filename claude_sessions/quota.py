@@ -386,7 +386,8 @@ def note_limit(cfgdir=None, window=True, ttl=None):
             d = {k: v for k, v in d.items()
                  if isinstance(v, dict) and now < (v.get('until') or 0) <= now + _MAX_LATCH}
             d[key] = {'until': until, 'window': bool(window)}
-            _c.write_json_atomic(latch_file(), d)
+            if not _c.write_json_atomic(latch_file(), d):
+                return False
             _latch = (0.0, {})          # our own next read must see the write
         return True
     except Exception:
