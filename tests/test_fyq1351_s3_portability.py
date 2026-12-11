@@ -65,10 +65,13 @@ def test_the_replace_lock_is_released_while_write_atomic_backs_off(tmp_path, mon
     assert target.read_text(encoding='utf-8') == 'new'
 
 
-def test_temp_dir_follows_tmpdir_not_the_home_folder(tmp_path):
+def test_temp_dir_is_the_os_temp_dir_on_windows_and_the_state_folder_on_posix(tmp_path):
     want = tmp_path / 'tmpdir'
     want.mkdir()
     env = dict(os.environ, TMPDIR=str(want), TEMP=str(tmp_path / 'other'), TMP=str(tmp_path / 'other'))
+    if os.name != 'nt':
+        env.update(HOME=str(tmp_path / 'home'), USERPROFILE=str(tmp_path / 'home'), XDG_STATE_HOME=str(tmp_path / 'state'))
+        want = tmp_path / 'state' / 'archeus'
     out = subprocess.run(
         [sys.executable, '-c', 'from claude_sessions import config as c; print(c._TEMP)'],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=120,
