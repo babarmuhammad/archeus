@@ -310,3 +310,15 @@ def test_partial_path_resolves_only_when_the_suffix_is_unique(tmp_path):
                     "The helper `thing()` at util.py:1 is shared.\n", encoding="utf-8")
     rows = cite_check.check_notes(root, [note])
     assert [r["cls"] for r in rows] == ["OK", "UNRESOLVED"]
+
+
+def test_backtick_before_colon_cite_is_checked(tmp_path):
+    # Real pattern (fq1466-1): a cite written `path`:N has a closing backtick between the path and the colon.
+    source = "\n" * 29 + "def make_thing():\n    pass\n"
+    rows = _check(tmp_path, {"pkg/a.py": source},
+                  "The helper `make_thing()` at `pkg/a.py`:2 builds it.\n")
+    assert [r["cls"] for r in rows] == ["MOVED"]
+    assert "-> 30" in rows[0]["detail"]
+    rows = _check(tmp_path, {"pkg/a.py": source},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n")
+    assert [r["cls"] for r in rows] == ["MOVED"]
