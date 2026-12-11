@@ -261,7 +261,8 @@ class Tx:
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (event.id, event.type, event.at, event.actor.kind, event.actor.id,
              json.dumps(list(event.cause_chain)), event.subject.kind, event.subject.id,
-             event.workspace, event.project, event.visibility, json.dumps(event.payload, allow_nan=False)))
+             event.workspace, event.project, event.visibility,
+             json.dumps(event.payload, sort_keys=True, allow_nan=False)))
         stored = dataclasses.replace(event, seq=cur.lastrowid)
         self.events.append(stored)
         return stored

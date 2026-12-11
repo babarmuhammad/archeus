@@ -402,6 +402,8 @@ class Repository(Entity):
     _ID = 'repository'
     _STATE = ('architecture_state', 'architecture')
     _TEXT = ('path', 'path_key')
+    _ONE_LINE = ('path', 'path_key')
+    _WRITE_CAP = ('path', 'path_key')
     _CHOICES = {'kind': ('repo', 'submodule', 'worktree')}
     _REFS = {'last_inspection_id': 'repository_inspection'}
     _TYPED = {'id': 'str', 'workspace_id': 'str', 'project_id': 'str', 'path': 'str',
@@ -1310,6 +1312,8 @@ class Session(Entity):
     _ID = 'session'
     _STATE = ('state', 'session')
     _TEXT = ('harness_id', 'cwd')
+    _ONE_LINE = ('cwd', 'transcript_path')
+    _WRITE_CAP = ('cwd', 'transcript_path')
     _REFS = {'workspace_id': 'workspace', 'account_id': 'account', 'project_id': 'project',
              'mission_id': 'mission',
              'handoff_from_session_id': 'session', 'execution_id': 'execution',
