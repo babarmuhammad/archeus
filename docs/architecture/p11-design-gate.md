@@ -585,9 +585,12 @@ size; when it has not grown for `IDLE_OUTPUT_S` (1200 s, `manager.py`) and no to
 Core records the stop first (`executions.stop`, `stop_reason='output_idle'`), and the kill follows
 through the STOPPING path. The end is ENDED_KILLED and charged (a user stop is not), and the reason
 text names the window. A tool call is open from its `tool` line to the `tool_result` that names its
-id; the clock holds meanwhile and restarts at that result. The owner set no cap on the exemption, so
-a call whose result never comes holds the clock (open point). A restart rebuilds the open ids from
-the stream before any idle check. The first sample only records the baseline, and a read error pauses
+id; the clock holds meanwhile and restarts at that result. Two rules close a call that would
+otherwise hold the clock forever (owner answer Q155, 2026-12-11, option 3, both): a deny or halt
+that Core itself gives the request closes the open call it names (same tool and input; the request
+carries no id), and an open call stops holding the clock `OPEN_CALL_HOLD_S` (3600 s) after it was
+seen, the quiet time then counting from that moment. A restart rebuilds the open ids from
+the stream before any idle check; a call the replay reopens counts its age from the replay. The first sample only records the baseline, and a read error pauses
 the clock: it is not silence. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
 STOPPING and HANDING_OFF keep their own clocks. Design text: `docs/research/2026-12-q143-output-idle-timeout-proposal.md`.
 
