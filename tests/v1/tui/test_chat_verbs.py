@@ -144,3 +144,46 @@ def test_a_change_card_with_an_unknown_command_offers_no_save_and_posts_nothing(
     labels = [a['label'] for x in app._doc.lines for a in x['acts']]
     assert 'Save policy' not in labels and 'Set routing preferences' not in labels
     assert sent == []
+
+
+def _verb_app(verb, state='EXECUTING'):
+    """A pause, resume or cancel card as Core writes it (A-PAUSE-1206: asked with a card)."""
+    msgs = {'messages': [
+        {'id': 'msg_4', 'author': 'archeus', 'text': 'Confirm it on the card.',
+         'created_at': '2026-10-03T12:00:04Z', 'links': [],
+         'cards': [{'type': verb, 'ref': {'kind': 'mission', 'id': MID},
+                    'says': 'Pause "Ship"? Confirm it on the card.', 'based_on': 2}]}]}
+    app = _StubApp({
+        endpoints.get_mission(MID): {'id': MID, 'title': 'Ship', 'state': state,
+                                     'objective': 'o', 'version': 2},
+        endpoints.get_mission_plan(MID): {'versions': [], 'plan': {'tasks': []}},
+        endpoints.list_messages(MID): msgs,
+        endpoints.attention_items(): {'items': [], 'count': 0}, endpoints.digest(): {'groups': []},
+        endpoints.sync(): {'client': {'scopes': ['observe', 'control'],
+                                      'capabilities': {'step_up': 'local'}}}})
+    app.open('mission', MID, 'now')
+    app.frame()
+    return app
+
+
+def test_a_pause_card_posts_the_verb_confirming_its_own_message():
+    app = _verb_app('pause')
+    assert 'Pause "Ship"? Confirm it on the card.' in '\n'.join(app.frame())
+    (act,) = [a for x in app._doc.lines for a in x['acts'] if a['label'] == 'Pause mission']
+    assert act['scope'] == 'control'
+    sent = []
+    app.core.post = lambda path, body: sent.append((path, body)) or {}
+    act['run']('k3', {})
+    assert sent == [(endpoints.post_message(MID), {
+        'text': 'pause', 'confirm': {'message_id': 'msg_4'}, 'idempotency_key': 'k3'})]
+
+
+def test_a_resume_and_a_cancel_card_each_offer_their_own_verb():
+    for verb, label in (('resume', 'Resume mission'), ('cancel', 'Cancel mission')):
+        app = _verb_app(verb, state='PAUSED' if verb == 'resume' else 'EXECUTING')
+        (act,) = [a for x in app._doc.lines for a in x['acts'] if a['label'] == label]
+        sent = []
+        app.core.post = lambda path, body: sent.append((path, body)) or {}
+        act['run']('k4', {})
+        assert sent == [(endpoints.post_message(MID), {
+            'text': verb, 'confirm': {'message_id': 'msg_4'}, 'idempotency_key': 'k4'})]
