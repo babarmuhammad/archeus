@@ -327,7 +327,7 @@ Only categories with meaningful evidence are listed. Finding numbers (F-n) are u
 | 29 | X11 | Endpointing design: adaptive silence 50–350 ms, pre-speech audio, 14 s forced split, split at the quietest point, generation guard, warm-up, keep-warm | [S] | voice | — | **REF** (parameters to benchmark) | — | no | PV-1, PV-2 |
 | 30 | X11 | Blazing as an application or engine | [S] | — | macOS-only | **REJ** | — | no | — |
 | 31 | X11, X14, X15 | Where speech becomes text | [S]/[A] | ADR-0042 §7, 0003, 0011, 0035 | undecided | **RD** (XR-4) | post-V1 | ADR-0050 §8–9 frames it | PV-2 |
-| 32 | — | `Message` has no input-modality field, which ADR-0042 §7 requires | [A] `archeus/core/domain/entities.py:575-590` | ADR-0042 §7 | missing | **RD** (XR-7: timing) | V1 foundation or with voice | no | PV-3 |
+| 32 | — | `Message` has no input-modality field, which ADR-0042 §7 requires | [A] `archeus/core/domain/entities.py:746-762` (was :587-603) | ADR-0042 §7 | missing | **RD** (XR-7: timing) | V1 foundation or with voice | no | PV-3 |
 | 33 | X16 | Browser capture via `getUserMedia` (secure context: loopback, HTTPS tunnel) | [D] | ADR-0010, 0011 | — | **NV** (QtWebEngine permission handling) | post-V1 | no | PV-2 |
 | 34 | X15 | Silero VAD in the SPA via onnxruntime-web (WASM) | [S] | CSP `script-src 'self'` with no `'wasm-unsafe-eval'` (`archeus/api/auth.py:40`) | conflicts as configured | **RD** (XR-4, its CSP part) | post-V1 | no | PV-2 |
 | 35 | X14 | `web-whisper`: client VAD → local server Whisper | [S] | XR-4 option B | — | **REF** (evidence; its `0.0.0.0` / `debug=True` server is a counter-example) | — | no | PV-2 |
