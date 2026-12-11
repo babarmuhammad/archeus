@@ -25,7 +25,8 @@ def _temp_dir(os_name=os.name):
     d = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(_USERPROFILE, '.local', 'state'), 'archeus')
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)
-        if stat.S_IMODE(os.stat(d).st_mode) & 0o077:
+        # a linked state folder points at a folder we did not create: leave its mode alone
+        if not os.path.islink(d) and stat.S_IMODE(os.stat(d).st_mode) & 0o077:
             os.chmod(d, 0o700)
     except OSError:
         # import must not fail here; the first real write to this folder reports the error

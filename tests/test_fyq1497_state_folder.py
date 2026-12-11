@@ -68,3 +68,15 @@ def test_temp_dir_leaves_the_parent_folder_alone(tmp_path, monkeypatch):
     config._temp_dir(os_name='posix')
     assert stat.S_IMODE(os.stat(xdg).st_mode) == 0o755
     assert stat.S_IMODE(os.stat(xdg / 'archeus').st_mode) == 0o700
+
+
+@posix_only
+def test_temp_dir_leaves_a_linked_state_folder_alone(tmp_path, monkeypatch):
+    want = _home(monkeypatch, tmp_path)
+    want.parent.mkdir(parents=True)
+    other = tmp_path / 'someone-elses'
+    other.mkdir()
+    os.chmod(other, 0o755)
+    os.symlink(other, want)
+    config._temp_dir(os_name='posix')
+    assert stat.S_IMODE(os.stat(other).st_mode) == 0o755
