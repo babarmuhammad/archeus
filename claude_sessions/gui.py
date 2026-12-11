@@ -1376,6 +1376,31 @@ def _record_url(url):
         _c.write_json_atomic(_CLAIM_PATH, {'pid': os.getpid(), 'url': url}, mode=0o600)
 
 
+def _evict(path, holder):
+    """Remove the claim only if it still holds the record judged dead. It is renamed
+    aside first, so a holder that wrote its claim during the probe is put back, not
+    deleted. Ceiling: a second holder may still win the window between rename and
+    restore; the restore then fails and the moved file is kept and logged."""
+    moved = f'{path}.evict-{os.getpid()}'
+    try:
+        os.replace(path, moved)
+    except OSError as e:
+        _c.log.warning('gui claim %s not evicted: %s', path, e)
+        return
+    if _read_claim(moved) == holder:
+        with contextlib.suppress(OSError):
+            os.unlink(moved)
+        return
+    _c.log.warning('gui claim %s changed or unreadable during the probe, kept', path)
+    try:
+        os.link(moved, path)   # no clobber: fails when another holder has written its claim
+    except OSError as e:
+        _c.log.warning('gui claim %s not restored (%s), moved copy kept at %s', path, e, moved)
+        return
+    with contextlib.suppress(OSError):
+        os.unlink(moved)
+
+
 def run_gui(open_browser=True):
     """Show the GUI as a desktop app. Shell preference (settings gui_shell):
     'auto' tries PyQt6 native window → Edge app-mode window → browser tab.
@@ -1386,9 +1411,7 @@ def run_gui(open_browser=True):
     path = _claim_path()
     holder = _take_claim(path)
     if holder and holder.get('url') and _holder_gone(holder):
-        if _read_claim(path) == holder:   # a new holder may have written its claim during the probe
-            with contextlib.suppress(OSError):
-                os.unlink(path)
+        _evict(path, holder)
         holder = _take_claim(path)
     if holder is not None:
         deadline = time.monotonic() + _CLAIM_WAIT_S

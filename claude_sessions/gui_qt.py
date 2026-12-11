@@ -112,10 +112,14 @@ def run_desktop(on_ready=None):
 
     srv = make_server()   # OSError goes to gui._serve_gui: reported there, or the browser shell takes over
     port = srv.server_address[1]
-    origin = _origin(f'http://127.0.0.1:{port}/')
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
     try:
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-    except BaseException:   # no serve loop to shut down: only the listener to close
+        origin = _origin(f'http://127.0.0.1:{port}/')
+        thread.start()
+    except BaseException:
+        # a serve loop that did start is stopped first: closing its listener under it leaves it running
+        if getattr(thread, 'ident', None) is not None:
+            srv.shutdown()
         srv.server_close()
         raise
     try:
