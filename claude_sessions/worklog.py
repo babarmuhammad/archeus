@@ -49,7 +49,7 @@ def load_worklog(project_path):
 def save_worklog(project_path, entries):
     from . import jsonstore
     path = worklog_path(project_path)
-    if os.path.abspath(path) in jsonstore.unreadable:
+    if jsonstore.refused(path):
         return False
     return _c.write_json_atomic(path, entries[-CAP:])
 

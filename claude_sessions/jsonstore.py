@@ -19,7 +19,7 @@ import time
 
 from . import events
 
-__all__ = ['load', 'save']
+__all__ = ['load', 'save', 'refused']
 
 #: paths whose most recent read found a corrupt file, and where it was moved
 last_corruption = {}
@@ -76,11 +76,7 @@ def save(path, data):
         unreadable.discard(key)
         _os_error.discard(key)
     if key in unreadable:
-        try:
-            events.record('jsonstore', 'refused to overwrite %s: %s' % (
-                os.path.basename(path), _reason.get(key, 'unreadable')), level='warn', detail=path)
-        except Exception:       # the refusal stands even if the event log throws
-            pass
+        _refuse(path, key)
         return False
     # lazy: config.load_settings calls load() at import time, so a module-level
     # import here is a cycle
@@ -89,6 +85,26 @@ def save(path, data):
     if ok:
         last_corruption.pop(key, None)    # the path holds the caller's good copy now, not the corrupt one
     return ok
+
+
+def refused(path):
+    """True when *path* must not be written because its last read failed.
+
+    For writers that check before they write: records the same refusal event save() does.
+    """
+    key = os.path.abspath(path)
+    if key not in unreadable:
+        return False
+    _refuse(path, key)
+    return True
+
+
+def _refuse(path, key):
+    try:
+        events.record('jsonstore', 'refused to overwrite %s: %s' % (
+            os.path.basename(path), _reason.get(key, 'unreadable')), level='warn', detail=path)
+    except Exception:       # the refusal stands even if the event log throws
+        pass
 
 
 def _copy(default):
