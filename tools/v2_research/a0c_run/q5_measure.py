@@ -32,6 +32,11 @@ PS = ["powershell", "-NoProfile", "-Command"]
 
 
 def tree_mb(path):
+    # WHY: os.walk yields nothing for a missing folder, so a missing PySide6 or
+    # shiboken6 dir would silently measure 0.0 MB and let judge() pass on the
+    # remaining part. Fail loudly instead.
+    if not os.path.isdir(path):
+        raise FileNotFoundError("measured folder is missing: %s" % path)
     total = 0
     for root, _dirs, files in os.walk(path):
         for name in files:

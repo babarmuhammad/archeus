@@ -463,20 +463,32 @@ def harness_view(adapter, exempt):
         info = adapter.discover()
     except Exception:
         info = None
-    caps = None
+    # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it).
+    # Every capability field starts at "declares nothing", and only the guard below
+    # fills it in, so whichever way the capability answer fails this row still reads
+    # as installed with nothing declared (T-3410).
+    view = {'id': adapter.id, 'installed': bool(info and info.installed),
+            'installed_version': info.version if info else None,
+            'capabilities': [], 'enforcement': None, 'structured_output': None,
+            'efforts': [], 'models': [], 'exempt': bool(exempt)}
     if info is not None and info.installed:
         try:
+            # the shaping sits INSIDE the guard: a probe that raises and a probe
+            # that answers an object of the wrong shape are the same failure, and
+            # one bad adapter must not raise out of the snapshot for every harness
             caps = adapter.capabilities(None)
-        except Exception:      # a failing capability probe keeps what discover() answered
-            caps = None
-    # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it)
-    return {'id': adapter.id, 'installed': bool(info and info.installed),
-            'installed_version': info.version if info else None,
-            'capabilities': sorted(caps.capabilities) if caps else [],
-            'enforcement': caps.enforcement if caps else None,
-            'structured_output': caps.structured_output if caps else None,
-            'efforts': list(caps.efforts) if caps else [],
-            'models': _models(caps) if caps else [], 'exempt': bool(exempt)}
+            shaped = {'capabilities': sorted(caps.capabilities),
+                      'enforcement': caps.enforcement,
+                      'structured_output': caps.structured_output,
+                      'efforts': list(caps.efforts),
+                      'models': _models(caps)}
+        except Exception as ex:  # a failing capability probe keeps what discover() answered
+            # the harness and the kind of failure only: the message can carry a path
+            log.warning('harness %s: capabilities dropped after %s',
+                        adapter.id, type(ex).__name__)
+        else:
+            view.update(shaped)      # all of it or none of it: never a half-shaped row
+    return view
 
 
 def _terms(conn):
@@ -508,6 +520,9 @@ def _account_offers(accounts, adapters, hs, conn=None):
             e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
             e['usage_measures'] = sorted(caps.usage_measures)
         except Exception as err:            # the try also covers the helpers that shape the probe's answer
+            # T-3411 (r73): a broken adapter left no trace in the logs, only the note below.
+            # The type only, never the message: it can carry paths.
+            log.warning('account_offers: capabilities probe failed: %s', type(err).__name__)
             homes = _homes_once(homes, conn, (None, adapters))
             e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters), homes)
             e['usage_measures'] = []

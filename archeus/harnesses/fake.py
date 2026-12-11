@@ -140,7 +140,7 @@ class FakeHarness:
             return base.ProcStatus('running')
         ended = base.read_json(os.path.join(handle.exec_dir, 'ended')) or {}
         code = ended.get('exit_code')
-        if code is None:            # the agent's own last word (a Core that did not start it)
+        if code is None and not ended.get('error'):   # a refused start never ran: its stream is not its own
             code = next((e.get('code') for e in reversed(_this_process(self._whole(handle)))
                          if e.get('type') == 'exit'), None)
         return base.ProcStatus('exited', code)

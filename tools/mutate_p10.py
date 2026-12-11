@@ -59,9 +59,9 @@ MUTATIONS = [
      [U + '::test_structured_output_is_met_natively_or_in_the_prompt',
       U + '::test_native_unavailable_but_prompted_available_selects_the_prompted_one']),
     ('R04', 'prompted structured output rejected at the snapshot', RES,
-     "            'structured_output': caps.structured_output if caps else None,",
-     "            'structured_output': (caps.structured_output if caps.structured_output\n"
-     "                                  != 'prompted' else None) if caps else None,",
+     "'structured_output': caps.structured_output,",
+     "'structured_output': (caps.structured_output if caps.structured_output\n"
+     "                                  != 'prompted' else None),",
      [K1 + '::test_the_pass_runs_on_a_harness_that_is_not_claude_code']),
     ('R05', 'a model leaked across harnesses', RT,
      "    want = (req.get('models') or {}).get(h['id'])",
