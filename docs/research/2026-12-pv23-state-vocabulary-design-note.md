@@ -161,7 +161,7 @@ Gaps, each stated once:
 - PAUSED and LOST have no A2A name. PAUSED is a user choice, not a question, so it never maps to input-required.
 - SKIPPED has no A2A name. Mapping it to canceled would be wrong.
 - Task has no rejected terminal: an approval rejection moves a task to BLOCKED (`states.py:143`).
-- Mission BLOCKED covers challenges, denials, replan budget, questions and resource waits (`states.py:81-86, :95, :106, :109`). Its display value depends on the attention read, not on the state.
+- Mission BLOCKED covers challenges, denials, replan budget, questions and resource waits (`states.py:81-86, :95, :106, :109`). [STALE at 6aa53abd, 2026-12-11 (fyq1430): the `questions` part has no caller. `needs_clarification` (`states.py:81`) is fired nowhere in `archeus/core` (`commands.py:416` says it is never taken), and a planning question sits in PLANNING or REPLANNING, not BLOCKED (`attention.py:97-98`). The other four do enter BLOCKED: challenges `commands.py:444`, denials `authorization.py:498`, replan budget `work.py:302-303`, resource waits `work.py:376`.] Its display value depends on the attention read, not on the state.
 
 ## 5. Where the vocabulary lives
 
