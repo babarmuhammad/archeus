@@ -32,9 +32,9 @@ from .ui import text_input, _cls, wait_event, poll_event
 _MACHINE_BLOCKS = ((_MEMORY_START, _MEMORY_END),
                    (_AGENTS_START, _AGENTS_END),
                    (_LOOP_START, _LOOP_END))
-_BLOCK_MARKERS = {m for pair in _MACHINE_BLOCKS + ((_AUTOGEN_START, _AUTOGEN_END),
-                                                   (_SESSIONS_START, _SESSIONS_END))
-                  for m in pair}
+_ALL_BLOCKS = _MACHINE_BLOCKS + ((_AUTOGEN_START, _AUTOGEN_END),
+                                 (_SESSIONS_START, _SESSIONS_END))
+_BLOCK_MARKERS = {m for pair in _ALL_BLOCKS for m in pair}
 
 
 #: wall-clock ceiling for the streaming `claude -p` analysis. Generous — the
@@ -116,6 +116,13 @@ def well_formed(text, start, end):
     return len(kinds) % 2 == 0 and all(k == (i % 2 == 0) for i, k in enumerate(kinds))
 
 
+def markers_malformed(text):
+    """True when any archeus block's markers in `text` are not exactly START then END.
+    Rewriting such a file would append a fresh block beside the stray marker, so the
+    writers refuse instead (owner answer r52:345)."""
+    return not all(well_formed(text, start, end) for start, end in _ALL_BLOCKS)
+
+
 def splice_block(text, span, section):
     """`text` with the block at `span` replaced by `section` ('' removes it). The
     bytes around the block are spliced untouched, and the newline that closed the
@@ -178,6 +185,8 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
         else:
             name = os.path.basename(project_path) or project_path
             new = f"# {name}\n\n{section}"
+        if markers_malformed(new):
+            return False, old, old
         if new == old:
             return True, old, new
         # write_atomic, like every other writer of this file (`prune_claude_md`,
@@ -434,7 +443,7 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
             kept = list(existing_entries.values())
             kept = kept[:cap] if cap else kept
             return (_SESSIONS_NOTE + "\n## Session topics\n"
-                    + '\n'.join(kept) + "\n\n")
+                    + redact('\n'.join(kept)) + "\n\n")
         return ''
 
     merged = dict(existing_entries)  # key -> line, preserves all old entries
@@ -492,7 +501,7 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
         ordered = ordered[:cap]              # newest survive, oldest drop
 
     return (_SESSIONS_NOTE + "\n## Session topics\n"
-            + '\n'.join(merged[k] for k in ordered) + "\n\n")
+            + redact('\n'.join(merged[k] for k in ordered)) + "\n\n")
 
 
 def _quote_markers(lines):
@@ -554,8 +563,8 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             label = '.' if rel == '.' else rel
         origin = _no_userinfo((_git(['remote', 'get-url', 'origin'], repo) or '').strip())
         block += f"## Repo: {label}" + (f"  ({origin})" if origin else "") + "\n"
-        log = '\n'.join(clean(ln) for ln in
-                        (_git(['log', '--oneline', f'-{commits}'], repo) or '').splitlines()).strip()
+        log = redact('\n'.join(clean(ln) for ln in
+                               (_git(['log', '--oneline', f'-{commits}'], repo) or '').splitlines())).strip()
         if log:
             fence = '`' * max(3, max((len(r) for r in re.findall('`+', log)), default=0) + 1)
             block += f"{fence}\n{log}\n{fence}\n"
@@ -691,7 +700,7 @@ def _write_reviewed(md_path, existing, final, reblock):
         if now is None:
             return None
         text = final if now == existing else reblock(now)
-        if not _c.write_atomic(md_path, text):
+        if markers_malformed(text) or not _c.write_atomic(md_path, text):
             return None
     return text
 
@@ -828,6 +837,8 @@ def write_claude_md(md_path, existing, final, project_path, proj_folder, reason)
     .bak is the last-ditch copy; `diffview.record` is the browsable history the
     History card and its restore button read."""
     from . import diffview
+    if markers_malformed(final):
+        return False
     with _path_lock(md_path):
         # `final` was built from `existing`; if another writer changed the file since
         # it was read, refuse rather than overwrite that writer's block
@@ -1566,6 +1577,10 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         lines.insert(insert_at, _AI_MARKER)
     final = '\n'.join(lines)
 
+    if markers_malformed(final):
+        print("\n  Refused: a stray archeus marker in CLAUDE.md, untouched.")
+        time.sleep(2)
+        return
     if existing_for_sessions and not _c.write_atomic(md_path + '.bak', existing_for_sessions):
         print("\n  Backup error: CLAUDE.md untouched.")
         time.sleep(2)

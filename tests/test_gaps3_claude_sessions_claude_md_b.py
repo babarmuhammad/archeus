@@ -376,6 +376,7 @@ def test_sessions_block_before_autogen_is_still_capped(monkeypatch, tmp_path):
 
 # ── 7. reversed AUTOGEN sentinels ─────────────────────────────
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_reversed_autogen_markers_do_not_duplicate_manual_text(monkeypatch, tmp_path):
     """claude_md.py:428-430. END written before START is corruption the user can
     cause by editing; it may not be paid for in duplicated prose."""
@@ -399,6 +400,7 @@ def test_reversed_autogen_markers_do_not_duplicate_manual_text(monkeypatch, tmp_
 
 # ── 8. reversed SESSIONS sentinels ────────────────────────────
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_reversed_sessions_markers_do_not_duplicate_manual_text(monkeypatch, tmp_path):
     """claude_md.py:434-437. Same class as the AUTOGEN pair, on the session
     half — where the duplication is multiplied on every pass."""
@@ -476,6 +478,7 @@ def test_keep_placeholder_collision_cannot_overwrite_manual_text(monkeypatch, tm
 
 # ── 11. user prose keeps a stray marker; model output does not ───
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_manual_prose_keeps_text_after_a_stray_start_marker(monkeypatch, tmp_path):
     """claude_md.py `_drop_blocks` removes a START that never reaches its END with
     the paragraph under it. That is for model echoes. Manual prose saved from the

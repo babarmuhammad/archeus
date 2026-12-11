@@ -145,6 +145,7 @@ def test_an_instructions_file_that_cannot_be_read_is_never_overwritten(tmp_path,
 
 # ── 2 · fail-closed: sentinels that disagree are not a block ────────────────
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_sentinels_out_of_order_are_never_spliced(tmp_path, monkeypatch):
     """A torn pre-atomic write, a hand edit or a model that echoed one sentinel
     leaves `END ... START` in the file — a state tests/test_migration.py already
@@ -390,6 +391,7 @@ def test_an_empty_section_removes_only_its_own_block_and_writes_nothing(tmp_path
 
 # ── 8 · boundary: an unpaired start keeps the user's tail ───────────────────
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_appending_to_a_file_with_an_unpaired_start_keeps_the_users_tail(tmp_path,
                                                                           monkeypatch):
     """A start sentinel with no end (hand edit, torn write, model echo — the state

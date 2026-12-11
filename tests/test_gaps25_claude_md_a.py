@@ -82,6 +82,7 @@ def _gui_save(d):
     return _raw(d)
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_gui_save_keeps_prose_between_a_stray_start_and_a_real_block(tmp_path):
     text = f"# P\n\nPROSE A\n{S}\nPROSE B\n\nPROSE C\n\n{S}\nDIGEST\n{E}\n"
     d = _proj(tmp_path, text)

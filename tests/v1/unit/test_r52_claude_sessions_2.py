@@ -40,6 +40,7 @@ def test_a_block_appended_to_an_empty_file_gives_a_title_and_one_block(tmp_path)
     assert p.read_bytes().decode('utf-8') == new
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_an_unclosed_start_stays_as_prose_and_a_fresh_block_follows_it(tmp_path):
     (tmp_path / 'CLAUDE.md').write_text('keep\n' + MS + '\nprose\n', encoding='utf-8', newline='')
     ok, _old, new = cm.upsert_block(str(tmp_path), MS, ME, _section('fresh'))

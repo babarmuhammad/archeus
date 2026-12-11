@@ -2052,7 +2052,7 @@ def build_digest_micro(mem, max_tokens=250):
     text = '\n'.join(out)
     # trim from the end (reinforced facts, then links, then lesson detail, then
     # repo lines), never the pointer
-    while tokens_estimate(text) > max_tokens and len(out) > 2:
+    while tokens_estimate(text) > max_tokens and len(out) > 1:
         out.pop(-2)
         text = '\n'.join(out)
     return text
