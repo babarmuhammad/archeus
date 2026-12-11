@@ -7,6 +7,7 @@ import secrets
 import threading
 import time
 import shutil
+import stat
 import logging
 import tempfile
 from time import time as _wall_time
@@ -22,7 +23,13 @@ def _temp_dir(os_name=os.name):
     if os_name == 'nt':
         return tempfile.gettempdir()
     d = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(_USERPROFILE, '.local', 'state'), 'archeus')
-    os.makedirs(d, mode=0o700, exist_ok=True)
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        if stat.S_IMODE(os.stat(d).st_mode) & 0o077:
+            os.chmod(d, 0o700)
+    except OSError:
+        # import must not fail here; the first real write to this folder reports the error
+        pass
     return d
 
 
