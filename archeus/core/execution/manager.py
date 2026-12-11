@@ -68,6 +68,9 @@ TOOL_HOLD_S = 2.0
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = P.PRESSURE_HANDOFF, P.PRESSURE_PRECOMPACT
 #: how long a pause may wait for a tool boundary before it becomes a stop (§13)
 PAUSE_TIMEOUT_S = 120.0
+#: a RUNNING execution whose stream does not grow for this long, with no tool call open, is
+#: stopped as `output_idle` (p11-design-gate §15.4)
+IDLE_OUTPUT_S = 1200.0
 ACCOUNTS_S = 5.0
 USAGE_S = 30.0
 #: how often the pass re-checks that no ended execution still holds an isolation
@@ -582,7 +585,9 @@ class ExecutionManager:
         return {'adapter': adapter, 'handle': handle, 'seq': seq, 'offset': offset,
                 'reported': 0.0, 'events': 0, 'lines': [], 'usage': usage, 'since': None,
                 'flagged': False, 'decisions': [], 'last_error': None, 'pressure': None,
-                'window': None, 'window_source': 'none', 'context': None}
+                'window': None, 'window_source': 'none', 'context': None,
+                'size': None, 'advanced': time.monotonic(), 'tools_open': set(),
+                'tools_ready': True}
 
     def _continuation(self, e, prompt):
         """(prompt with the checkpoint suffix, hand-offs before this one)."""
@@ -682,6 +687,7 @@ class ExecutionManager:
         p = self._procs[e.id]
         adapter, handle = p['adapter'], p['handle']
         did = self._tail_budget(e, p)
+        self._replay_tools(p)
         if self.node.precompacted(e.id) and (p['context'] or {}).get('signal') != 'precompact':
             # the PreCompact backstop: the harness's own signal, recorded as
             # one (quality signalled), with the policy stand-in as its pressure
@@ -711,7 +717,60 @@ class ExecutionManager:
             self._collect(e, p, st, budget_left=not p.get('backlog'))
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
+        if e.state == 'RUNNING' and self._idle(e, p):
+            e = self._reload(e)                # _control may have moved it in this pass
+            if e.state == 'RUNNING':
+                self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
+                         stop_reason='output_idle')
         return did
+
+    @staticmethod
+    def _replaying(p, offset):
+        """A process taken in after a restart: its open tool ids are rebuilt from the stream
+        up to the offset the restart resumes at, before any idle check (p11 §15.4)."""
+        p.update(tools_ready=False, replay=0, replay_to=offset, closed=set())
+
+    def _replay_tools(self, p):
+        """One budget step of the restart replay. A call the live tail has already closed is
+        not reopened by an older line that is read later."""
+        if p.get('tools_ready', True):
+            return
+        try:
+            snap = p['adapter'].inspect(p['handle'], p['replay'])
+        except OSError as err:
+            log.warning('execution: restart replay of the tool calls waits: %s', err)
+            return
+        for ev in snap.events:
+            if ev.get('type') == 'tool' and ev.get('id') is not None \
+                    and ev['id'] not in p['closed']:
+                p['tools_open'].add(ev['id'])
+            elif ev.get('type') == 'tool_result':
+                p['tools_open'].discard(ev.get('tool_use_id'))
+        done = snap.offset >= p['replay_to'] or snap.offset <= p['replay']
+        p['replay'] = snap.offset
+        if done:
+            p.update(tools_ready=True, closed=set())
+
+    def _idle(self, e, p):
+        """p11 §15.4: True once the stream has not grown for IDLE_OUTPUT_S with no tool call
+        open. The clock holds while a tool call is open, while a restart's replay runs and
+        while the stream cannot be read: a read error is not silence."""
+        now = time.monotonic()
+        if p.get('tools_open') or not p.get('tools_ready'):
+            p['advanced'] = now
+            return False
+        try:
+            size = self._offset(e)
+        except OSError as err:
+            log.warning('execution %s: stream size unreadable this pass: %s', e.id, err)
+            p['advanced'] = now
+            return False
+        if p.get('size') is None:
+            p['size'] = size                   # the first sample is the baseline, no comparison
+            return False
+        if size > p['size']:
+            p['size'], p['advanced'] = size, now
+        return now - p.get('advanced', now) >= IDLE_OUTPUT_S
 
     def _tail_budget(self, e, p):
         # one budgeted read; p11 §19 caps a tick at 256 KiB, so after a full batch the tick reads
@@ -740,6 +799,14 @@ class ExecutionManager:
                 if isinstance(ev.get('model'), str) and ev['model']:
                     p['served'] = {'level': 'SERVED', 'model': ev['model']}
                 continue
+            # p11 §15.4: a tool call is open from its `tool` line to the `tool_result` that
+            # names its id; the idle clock holds meanwhile
+            if ev.get('type') == 'tool' and ev.get('id') is not None:
+                p.setdefault('tools_open', set()).add(ev['id'])
+            elif ev.get('type') == 'tool_result':
+                p.setdefault('tools_open', set()).discard(ev.get('tool_use_id'))
+                if not p.get('tools_ready', True):      # the replay must not reopen it
+                    p.setdefault('closed', set()).add(ev.get('tool_use_id'))
             if ev.get('billed'):
                 p['served'] = _billed(p.get('served'), ev['billed']) or p.get('served')
             p['events'] += 1
@@ -1211,6 +1278,7 @@ class ExecutionManager:
             return False
         self._procs[xid] = self._fresh(adapter, handle, line.get('process_seq', 1),
                                        row.entity.stream_offset, row.entity.usage)
+        self._replaying(self._procs[xid], row.entity.stream_offset)
         return True
 
     def _reconcile_one(self, e, disarmed):
@@ -1532,6 +1600,7 @@ class ExecutionManager:
     def _adopt(self, e, adapter, handle):
         self._procs[e.id] = self._fresh(adapter, handle, e.process_seq, e.stream_offset,
                                         e.usage)
+        self._replaying(self._procs[e.id], e.stream_offset)
         self._procs[e.id]['context'] = e.context      # the basis recorded so far
         self._do(X.adopted, execution_id=e.id, pid=handle.pid, offset=e.stream_offset)
 

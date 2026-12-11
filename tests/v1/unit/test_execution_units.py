@@ -322,8 +322,9 @@ def test_the_breaker_and_the_uncharged_ends_are_the_gates():
                                 'spawn',
                                 # FYQ-418: the ceiling has no policy; not the task's
                                 'policy_missing'}
-    # P11 §28 note 11: a workspace that cannot be made is the task's own end
-    assert set(entities.STOP_REASONS) - set(X.UNCHARGED) == {'workspace'}
+    # P11 §28 note 11: a workspace that cannot be made is the task's own end; an execution
+    # that went silent past its window is charged too (p11 §15.4, fyq1485)
+    assert set(entities.STOP_REASONS) - set(X.UNCHARGED) == {'workspace', 'output_idle'}
     # T-078: a refusal every attempt would repeat blocks its mission, uncharged
     assert X.BLOCKING == ('path_too_long',) and set(X.BLOCKING) <= set(X.UNCHARGED)
 

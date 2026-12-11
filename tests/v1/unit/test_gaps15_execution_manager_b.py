@@ -69,7 +69,7 @@ def _mgr(node, adapter='the-adapter', registry_error=None):
 
     def fresh(adapter_, handle, seq, offset, usage):
         m.adopted.append((adapter_, handle.pid, seq, offset, usage))
-        return 'fresh-entry'
+        return {'fresh': 'entry'}
     m._fresh = fresh
     return m
 
@@ -157,7 +157,7 @@ def test_a_known_harness_is_adopted_with_the_stored_offset_and_usage(rig):
     node = Node(unended=[_line('exe_ok', process_seq=3)])
     m = _mgr(node)
     assert m._adopt_orphan(_line('exe_ok', process_seq=3)) is True
-    assert m._procs['exe_ok'] == 'fresh-entry'
+    assert m._procs['exe_ok']['fresh'] == 'entry'
     assert m.adopted == [('the-adapter', 4242, 3, 11, 'u')]
     assert node.kills == [] and node.ended_calls == []
 

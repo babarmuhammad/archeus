@@ -223,7 +223,7 @@ halted and stopped.
 | `PAUSING → PAUSED: halted_at_boundary` | manager | the process exited after the hook halted it for pause | state_changed |
 | `PAUSING → STOPPING: pause_timeout` | manager | no boundary within `pause_timeout` (120 s) | state_changed |
 | `PAUSED → STARTING: resume` | manager | mission EXECUTING again, resume checks (§14) | `execution.started` |
-| `RUNNING → STOPPING: stop` | `executions.stop` / e-stop / ceiling / limit / breaker | — | state_changed |
+| `RUNNING → STOPPING: stop` | `executions.stop` / e-stop / ceiling / limit / breaker / output idle (§15.4) | — | state_changed |
 | `STOPPING → ENDED_KILLED: process_gone` | manager | the process is gone (by identity) | `execution.ended` |
 | `RUNNING → ENDED_OK: exited_success` / `ENDED_ERROR: exited_error` | manager | exit observed, exit code 0 / non-0 | `execution.ended` |
 | `RUNNING → LOST: heartbeat_missing` | reconciliation | the process is gone and no exit was recorded | state_changed |
@@ -578,6 +578,18 @@ Each tick checks every live process by identity. Gone without an observed exit �
 collected (the adapter reads `ended` / the stream's `result`); nothing collectable within
 `lost_after` (90 s) → `heartbeat_missing` → LOST → `reconciled_kill`. **A vanished process is
 never success**: without an observed exit code 0 there is no ENDED_OK.
+
+**Output idle (Q143, owner answer 2026-12-11, option (a), outcome A).** A RUNNING execution whose
+process still answers `status` as running is not covered above. Each pass Core reads the stream's
+size; when it has not grown for `IDLE_OUTPUT_S` (1200 s, `manager.py`) and no tool call is open,
+Core records the stop first (`executions.stop`, `stop_reason='output_idle'`), and the kill follows
+through the STOPPING path. The end is ENDED_KILLED and charged (a user stop is not), and the reason
+text names the window. A tool call is open from its `tool` line to the `tool_result` that names its
+id; the clock holds meanwhile and restarts at that result. The owner set no cap on the exemption, so
+a call whose result never comes holds the clock (open point). A restart rebuilds the open ids from
+the stream before any idle check. The first sample only records the baseline, and a read error pauses
+the clock: it is not silence. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
+STOPPING and HANDING_OFF keep their own clocks. Design text: `docs/research/2026-12-q143-output-idle-timeout-proposal.md`.
 
 A process whose identity cannot be confirmed either way (an unreadable record) is not ended at once: it stays watched and is retried each pass, and after `UNCONFIRMED_LOST_S` (600 s, `manager.py`) it is ended LOST (Q91); a process confirmed alive by identity never starts that clock (Q122). Owner answer Q148, 2026-12-11: keep 600 s; `lost_after` (90 s) is the separate window for a process that is gone with nothing collectable.
 
@@ -1054,3 +1066,11 @@ refuses the worktree's path; it blocks the mission) and `spawn` (T-106: the harn
 process, isolated or not, including an isolation decision that could not be taken, a hook stage
 that could not be made and an establishment failure found at a restart). `spawn` is uncharged
 (O7) and is the only end O7's start wait and spawn breaker count (p20-design-gate item 131).
+
+### Addendum 2026-12-11 (card fyq1485, Q143): `output_idle`
+
+`entities.STOP_REASONS` gains `output_idle`: a RUNNING execution whose stream stayed silent for
+`IDLE_OUTPUT_S` with no tool call open (§15.4). It is charged (not in `executions.UNCHARGED`), so
+the task spends an attempt, unlike a user stop, which is uncharged. It ends ENDED_KILLED through the
+user-stop path (STOPPING, then `process_gone`). Its stop-reason label in the client is the generic
+one until the client map gets a line for it (open point in the triage).
