@@ -341,14 +341,15 @@ def clear_scan_lock(project_path):
         else:
             # our own pid counts only if this process acquired the lock: a second thread here
             # must not delete a claim it never won
-            removable = _pid_alive(pid) is False or (pid == os.getpid() and root in _scan_lock_roots)
+            removable = _pid_alive(pid) is False or (
+                pid == os.getpid() and _scan_lock_owner.get(root) == threading.get_ident())
         if removable:
             try:
                 os.remove(p)
             except Exception:
                 pass                          # the real owner may have removed it first
-    if not removable:
-        return                                # a declined clear leaves the live owner's bookkeeping alone
+    if not removable and _scan_lock_owner.get(root) != threading.get_ident():
+        return                                # a declined clear leaves another thread's claim alone
     _scan_lock_roots.discard(root)
     _scan_lock_owner.pop(root, None)
     if _scan_lock_root == root:

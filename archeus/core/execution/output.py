@@ -23,7 +23,7 @@ def _size(path):
     try:
         with open(path, 'rb') as f:
             return os.fstat(f.fileno()).st_size
-    except FileNotFoundError:
+    except OSError:
         return 0
 
 
@@ -33,7 +33,7 @@ def _window(path, offset):
     tiny lines costs a tail too."""
     try:
         f = open(path, 'rb')
-    except FileNotFoundError:
+    except OSError:
         return offset, False
     with f:
         size = os.fstat(f.fileno()).st_size
