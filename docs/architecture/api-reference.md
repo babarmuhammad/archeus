@@ -45,6 +45,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/devices/{id}/revoke` | admin | required | — | `RevokeDeviceRequest` | `CommandResult` |
 | POST | `/v1/devices/pair/start` | admin | exempt | — | `PairStartRequest` | `PairingCode` |
 | POST | `/v1/devices/pair/redeem` | none | exempt | — | `PairRedeemRequest` | `Paired` |
+| POST | `/v1/devices/pair/withdraw` | admin | exempt | — | `PairWithdrawRequest` | `PairWithdrawn` |
 | GET | `/v1/devices` | observe | — | — | — | `DeviceList` |
 | GET | `/v1/sync` | observe | — | — | — | `Sync` |
 | GET | `/v1/status` | observe | — | `project` | — | `Status` |
@@ -1262,6 +1263,14 @@ interface OptInList {
 }
 ```
 
+### `PairWithdrawn`
+
+```ts
+interface PairWithdrawn {
+  withdrawn: boolean;
+}
+```
+
 ### `Paired`
 
 ```ts
@@ -2287,6 +2296,14 @@ interface PairRedeemRequest {
   platform: 'web' | 'desktop' | 'ios' | 'android';
   name?: string | null;
   pin?: string | null;
+}
+```
+
+### `PairWithdrawRequest`
+
+```ts
+interface PairWithdrawRequest {
+  code: string;
 }
 ```
 

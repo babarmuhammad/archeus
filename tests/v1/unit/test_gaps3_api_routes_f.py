@@ -63,6 +63,7 @@ TOKEN = 'msnabc123'                                     # never a literal segmen
 COLLABORATOR_ROWS = {
     ('POST', '/v1/devices/launch/code'): {'mint'},
     ('POST', '/v1/devices/pair/start'): {'mint'},
+    ('POST', '/v1/devices/pair/withdraw'): {'withdraw'},
     ('POST', '/v1/sessions'): {'launch', 'register'},
     ('POST', '/v1/sessions/{id}/resume'): {'resume'},
     ('POST', '/v1/sessions/{id}/handoff'): {'handoff'},
@@ -240,7 +241,7 @@ def test_an_observe_row_never_reaches_a_writer_and_a_writing_row_is_a_command_ro
     assert observe & writing == set()
     assert routes.PRIVILEGED & observe == set()
     # the analysis is not vacuous: the commands really are found, and the whole
-    # privileged set agrees with it but the five rows named above, which are
+    # privileged set agrees with it but the six rows named above, which are
     # alive through an Api collaborator and must still reach one
     assert len(writing) == 46
     assert routes.PRIVILEGED - writing == set(COLLABORATOR_ROWS)

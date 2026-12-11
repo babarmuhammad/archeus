@@ -202,7 +202,20 @@ class App:
 
     # ── navigation ──
 
+    def hide_pairing(self):
+        """Drop the shown pairing code and withdraw it from Core. A failed call still hides
+        it: the code dies in 120 s on its own, so nothing is said to the user."""
+        code = self.ui.pop('pairing', None)
+        if code and code.get('code'):
+            try:
+                self.core.post(endpoints.pair_withdraw(), {'code': code['code']})
+            except Exception:
+                logging.getLogger(__name__).info('pairing code not withdrawn', exc_info=True)
+
     def go(self, route):
+        if 'pairing' in self.ui and not (route.get('view') == 'control'
+                                         and route.get('section') == 'devices'):
+            self.hide_pairing()
         if route.get('view') == 'object':
             if self.route.get('view') != 'object':
                 self.under = self.route
@@ -372,7 +385,7 @@ class App:
             if rows:
                 self.follow(self._doc.lines[rows[self.cursor]]['target'])
         elif k == 'esc' and self.on_clients() and 'pairing' in self.ui:
-            del self.ui['pairing']          # Esc clears a shown code first; the next Esc goes back
+            self.hide_pairing()             # Esc clears a shown code first; the next Esc goes back
         elif k == 'esc':
             self.back()
         elif k == 'tab':

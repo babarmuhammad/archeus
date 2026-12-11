@@ -194,6 +194,8 @@ TYPES = {
         'scopes': {'type': 'array', 'items': {'type': 'string'}},
         'expires_at': {'type': 'string'}},
         'required': ['device_id', 'token', 'scopes', 'expires_at']},
+    'PairWithdrawn': {'type': 'object', 'properties': {'withdrawn': {'type': 'boolean'}},
+                      'required': ['withdrawn']},
     'Presence': {'type': 'object', 'properties': {
         'state': {'type': 'string', 'enum': ['connected', 'recent', 'absent', 'revoked']},
         'connections': {'type': 'integer'},
@@ -1319,6 +1321,8 @@ PAIR_REDEEM = {'type': 'object', 'properties': {
     'platform': {'type': 'string', 'enum': ['web', 'desktop', 'ios', 'android']},
     'name': {'type': 'string', 'nullable': True}, 'pin': {'type': 'string', 'nullable': True}},
     'required': ['code', 'platform']}
+PAIR_WITHDRAW = {'type': 'object', 'properties': {'code': {'type': 'string'}},
+                 'required': ['code']}
 #: pause/resume (P15 D15): P7's commands already took `expected_version`
 KEYED_VERSIONED = {'type': 'object', 'properties': {
     'idempotency_key': KEY, 'expected_version': {'type': 'integer', 'nullable': True}},

@@ -278,6 +278,20 @@ class PairingCodes(LaunchCodes):
                 raise PairingLocked()
         return None
 
+    def withdraw(self, code, device_id):
+        """Drop a live code that *device_id* started; True if it was dropped. Not a
+        redemption: the breaker never counts it, and another device's code stays live."""
+        if not isinstance(code, str) or not code:
+            return False
+        h = token_hash(code)
+        with self._lock:
+            self._sweep(self.clock())
+            hit = self._codes.get(h)
+            if hit is None or hit[1]['device_id'] != device_id:
+                return False
+            del self._codes[h]
+        return True
+
 
 class StepUpFailures:
     """Wrong step-up PIN proofs per client, in memory (p15 D19, A-PIN-1206e): the
