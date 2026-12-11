@@ -1,8 +1,8 @@
 """Q2 runner: Silero VAD (vad-web NonRealTimeVAD) in QtWebEngine under a test CSP. Run ONLY with the scratch venv python.
 
 Usage: [Q2_FIX=threads] [Q2_HARD_MS=ms] q2_run.py <arm a|b> <page dir> <clip.flac> <out.json> [seconds=60]
-  arm a: script-src 'self' 'wasm-unsafe-eval'   (test arm)
-  arm b: script-src 'self'                       (control, product shape)
+  arm a: the product CSP (archeus/api/auth.py) plus 'wasm-unsafe-eval' in script-src   (test arm)
+  arm b: the product CSP unchanged                                                       (control)
   Q2_FIX=threads: ort.env.wasm.numThreads = 1 and proxy = false before the session (diagnosis step 1).
 The page is served by a custom scheme handler (a0c://page/), not file://, so 'self' is the scheme origin and
 the CSP meta tag is enforced (file:// origins are not a reliable 'self' in Chromium). Page dir holds
@@ -25,11 +25,11 @@ from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngi
                                      QWebEngineUrlScheme, QWebEngineUrlSchemeHandler)
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
+from a0c_common import arm_csp
+
 SCHEME = b"a0c"
 SAMPLE_RATE = 16000
 HARD_LIMIT_MS = int(os.environ.get("Q2_HARD_MS", "240000"))
-
-CSP = {"a": "script-src 'self' 'wasm-unsafe-eval'", "b": "script-src 'self'"}
 
 FLAGS = {
     "base": "--disable-renderer-backgrounding --disable-background-timer-throttling "
@@ -302,7 +302,7 @@ def main(arm, page_dir, clip, out_path, seconds):
     page_dir = os.path.abspath(page_dir)
     with open(clip, "rb") as fh:
         payload = base64.b64encode(fh.read()).decode("ascii")
-    csp = CSP[arm]
+    csp = arm_csp(arm)
     fix = os.environ.get("Q2_FIX", "none")
     paced = os.environ.get("Q2_PACED") == "1"
     with open(os.path.join(page_dir, "run.js"), "w", encoding="utf-8") as fh:
@@ -448,7 +448,7 @@ if __name__ == "__main__":
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = FLAGS[os.environ.get("Q2_FLAGS", "base")]
     arm_arg, page_arg, clip_arg, out_arg = sys.argv[1:5]
     secs = int(sys.argv[5]) if len(sys.argv) > 5 else 60
-    if arm_arg not in CSP:
+    if arm_arg not in ("a", "b"):
         raise SystemExit("arm must be a or b")
     registration = QWebEngineUrlScheme(SCHEME)
     registration.setSyntax(QWebEngineUrlScheme.Syntax.Host)

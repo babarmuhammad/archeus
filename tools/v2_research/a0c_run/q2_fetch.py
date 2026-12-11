@@ -13,7 +13,9 @@ import sys
 import tarfile
 import urllib.request
 
-UA = "archeus-research/0.1"
+from a0c_common import check_run
+
+UA ="archeus-research/0.1"
 REGISTRY = "https://registry.npmjs.org/"
 VAD = "@ricky0123/vad-web"
 ORT = "onnxruntime-web"
@@ -92,6 +94,7 @@ def fetch_pkg(name, version, dest_root, lock):
 
 
 def main(dest_root):
+    check_run(dest_root)
     os.makedirs(dest_root, exist_ok=True)
     lock = {}
     vad_meta = json.loads(get(REGISTRY + VAD))
@@ -116,6 +119,7 @@ def main(dest_root):
 
 def fetch_pinned(dest_root, version):
     """Add one exact onnxruntime-web version to an existing lock.json (diagnosis step 2)."""
+    check_run(dest_root)
     lock_path = os.path.join(dest_root, "lock.json")
     with open(lock_path, encoding="utf-8") as fh:
         lock = json.load(fh)
