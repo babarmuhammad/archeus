@@ -112,8 +112,12 @@ def run_desktop(on_ready=None):
 
     srv = make_server()   # OSError goes to gui._serve_gui: reported there, or the browser shell takes over
     port = srv.server_address[1]
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
     origin = _origin(f'http://127.0.0.1:{port}/')
+    try:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    except BaseException:   # no serve loop to shut down: only the listener to close
+        srv.server_close()
+        raise
     try:
         # QtWebEngine's Chromium layer needs argv[0] (the program name) — an
         # empty list crashes it with STATUS_STACK_BUFFER_OVERRUN on load.

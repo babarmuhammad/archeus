@@ -48,9 +48,16 @@ def settings_hygiene(project_path):
     nothing here edits, untracks or gitignores a file."""
     from .memrules import RULE_PREFIX
     from .repos import _git
-    rules = os.path.join(project_path or '', '.claude', 'rules')
+    if not project_path:
+        return []
+    root = os.path.normcase(os.path.realpath(project_path))
+
+    def inside(p):
+        return os.path.normcase(os.path.realpath(p)).startswith(os.path.join(root, ''))
+
+    rules = os.path.join(project_path, '.claude', 'rules')
     files = [os.path.join('.claude', n) for n in ('settings.json', 'settings.local.json')]
-    if os.path.isdir(rules):
+    if inside(rules) and os.path.isdir(rules):
         try:
             files += [os.path.join('.claude', 'rules', n) for n in sorted(os.listdir(rules))
                       if n.startswith(RULE_PREFIX)]
@@ -61,8 +68,7 @@ def settings_hygiene(project_path):
         try:
             p = os.path.join(project_path, rel)
             # resolve the whole path: a symlinked or junctioned .claude points outside the project
-            root = os.path.normcase(os.path.realpath(project_path or ''))
-            if not os.path.normcase(os.path.realpath(p)).startswith(os.path.join(root, '')):
+            if not inside(p):
                 continue
             try:
                 st = os.stat(p)
