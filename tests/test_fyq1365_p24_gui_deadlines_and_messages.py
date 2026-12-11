@@ -248,3 +248,13 @@ def test_auto_shell_bind_failure_falls_through_to_the_browser_server(
     assert gui._serve_gui('auto', False) == 1
     assert len(binds) == 2
     assert capsys.readouterr().err.count('cannot bind a local port') == 1
+
+
+@NEEDS_NODE
+def test_plugins_failed_versions_read_keeps_the_last_good_version():
+    out = _run({
+        'responses': {'/api/versions': {'reject': {'message': 'ECONNREFUSED'}}},
+        'setup': 'VER = { claude: { latest: "1.0" } };',
+        'run': 'pgPlugins({})',
+    })
+    assert out['ver'] == '{"claude":{"latest":"1.0"}}'

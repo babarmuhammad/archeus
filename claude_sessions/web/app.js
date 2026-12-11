@@ -4984,7 +4984,8 @@ async function pgPlugins(nav){
       ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
     api('/api/versions?'+acq).catch(()=>({}))]);
   if(d._failed){shell(nav,pluginsFailed(d));return;}
-  VER=V&&!V._failed?V:{};PLDATA=d;
+  if(V&&!V._failed&&Object.keys(V).length)VER=V;   // a failed read keeps the versions already shown
+  PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
   const acctName=(accts.find(a=>(a.dir||'')===(PLACCT||''))||{}).name
