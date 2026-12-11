@@ -14,6 +14,7 @@ triggered it.
 """
 
 import os
+import stat
 import json
 import math
 import re
@@ -158,12 +159,11 @@ def _mtime_of(path):
 def _kept_on_disk(path):
     # only a path known to be gone is absent; an unreadable one is unknown, so its prior hash stays
     try:
-        os.lstat(path)
+        return stat.S_ISREG(os.stat(path).st_mode)
     except (FileNotFoundError, NotADirectoryError):
         return False
     except OSError:
         return True
-    return os.path.isfile(path)
 
 
 def _file_meta(path):

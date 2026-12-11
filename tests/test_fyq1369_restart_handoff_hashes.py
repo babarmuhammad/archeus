@@ -187,3 +187,11 @@ def test_a_job_refused_during_a_staged_restart_says_it_is_staged(restart_home, m
     msg = exc.value.body['error']
     assert 'archeus is restarting' not in msg
     assert 'staged' in msg and 'wait' in msg
+
+
+def test_a_path_that_cannot_be_statted_keeps_its_prior_hash(monkeypatch):
+    # Codex delta31: a symlink whose target raises PermissionError passes lstat but not stat
+    def deny(path, *a, **k):
+        raise PermissionError(13, 'denied')
+    monkeypatch.setattr(w.os, 'stat', deny)
+    assert w._kept_on_disk('anything') is True
