@@ -322,10 +322,10 @@ def mask_detail(text):
             out.append(line)
         elif sep and depth > block:
             out.append(pad + _mask_pair(body, sep))
-        elif sep and not (_is_field_label(body) and (depth == 0 or depth >= block)):
+        elif sep and not (_is_field_label(body) and depth == block):
             # a shallower line inside a value (a multi-line PEM, say), or a same-depth line
-            # that is not a field label, is still the value; an indented shallower label
-            # is one too, only column 0 or the block's own depth ends it
+            # that is not a field label, is still the value; a shallower label is one too,
+            # only the block's own depth ends it (a column-0 label may continue an indented value)
             out.append(pad + '[redacted]')
         else:
             m = _LABEL_LINE.match(body)
@@ -333,9 +333,7 @@ def mask_detail(text):
             block = depth
             if m and m.group(2):   # `Environment: KEY=val`: the value is masked, the block still opens
                 value = m.group(2)
-                masked = re.sub(r'\S+', lambda t: _mask_pair(t.group(0), sep), value) if sep == '=' \
-                    else _mask_pair(value, sep)
-                out.append(pad + m.group(1) + ': ' + masked)
+                out.append(pad + m.group(1) + ': ' + _mask_pair(value, sep))
             else:
                 out.append(line)
     return '\n'.join(out)

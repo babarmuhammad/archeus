@@ -91,7 +91,11 @@ def test_t3305_iter_sse_reads_with_a_size_limit(monkeypatch):
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64, raising=False)
     fp = _RecordingFP(b'data: {"a": 1}\n' + b'data: ' + b'x' * 4000 + b'\n'
                       + b'data: {"b": 2}\n' + b'data: [DONE]\n')
-    assert list(gateway.iter_sse(fp)) == [{'a': 1}, {'b': 2}]
+    # fyq1376: the oversized data line is a lost frame, so [DONE] after it raises instead of closing the reply
+    got = []
+    with pytest.raises(ConnectionError, match='lost a frame'):
+        got.extend(gateway.iter_sse(fp))
+    assert got == [{'a': 1}, {'b': 2}]
     assert fp.sizes, 'iter_sse iterated the upstream with no size limit'
     assert all(n <= 65 for n in fp.sizes), fp.sizes
 
