@@ -53,3 +53,9 @@ def test_iex_through_a_compound_chained_or_braced_assignment_is_destructive(comm
                    'Recommend: skip the recursion when the quote opens an assigned value.')
 def test_a_quoted_assigned_string_that_starts_with_iex_is_not_destructive():
     assert executions._recursive_delete('Bash', {'command': '$x = "iex hello"'}) is None
+
+
+@pytest.mark.parametrize('cmd', ['[object]$result = & $c', '[string[]]$r = & ($c)', '$a[0] = & $c', '$x.Prop = & $c', '$x -= & $c'])
+def test_a_typed_or_indexed_assignment_before_a_call_is_a_computed_program(cmd):
+    # Codex delta35: the assignment filter must fail closed on forms it does not list
+    assert executions._computed_program(cmd) == '&'

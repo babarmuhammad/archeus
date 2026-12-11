@@ -1078,10 +1078,11 @@ def _other_deleter(names, words, text):
 # the call operator & before a computed program: ( , $( or a $variable, at the start of a command (a
 # separator or an opening bracket before it), not an & inside an argument (`m & (1 << 3)`)
 _CALL_OP = re.compile(r'(?:^|[;|&(){}=\r\n])\s*(?:&(?!&)|\.(?!\.))\s*["\']?(?:\(|\$)')
-# an `=` starts a call only as an assignment (`$x = & ...`, `$a, $b += & ...`) or a hashtable key
-# (`@{k=& ...}`); `--format=&$x` is an argument
-_CALL_LHS = re.compile(r'\s*(?:\$[^\s=]+|[A-Za-z_][\w.:]*)(?:\s*,\s*(?:\$[^\s=]+|[A-Za-z_][\w.:]*))*'
-                       r'\s*[-+*/%?]*\s*')
+# an `=` inside an argument (`--format=&$x`, `echo key=&(x)`: a parameter, or a bare word after the
+# command) is not a call; any other `=` before one (`$x = & ...`, `[object]$r = & ...`, `@{k=& ...}`)
+# starts it: forms not listed here fail closed
+_PARAM = re.compile(r'-{1,2}[A-Za-z]')
+_BARE = re.compile(r'[A-Za-z_][\w.:-]*')
 _RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
 # every leading assignment (`$a = $b += `, compound or plain); a quoted value is not stripped: the
 # quote opens a string, so `$x = "iex hello"` keeps `iex` inside it
@@ -1098,7 +1099,9 @@ def _call_op(text):
             return True
         start = max(text.rfind(c, 0, m.start()) for c in ';|&(){}\r\n')
         lhs = re.split(r'[=,]', text[start + 1:m.start()])[-1]
-        if not lhs.strip() or _CALL_LHS.fullmatch(lhs):
+        words = lhs.split()
+        if not words or not (_PARAM.match(words[-1])
+                             or len(words) > 1 and _BARE.fullmatch(words[-1])):
             return True
     return False
 
