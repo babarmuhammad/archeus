@@ -154,3 +154,11 @@ def test_a_naive_expiry_is_the_utc_instant_whatever_the_machines_zone(zone_utc_m
     assert auth.live(c, h, now='2026-12-01T03:00:00.000Z') is False      # 00:00 UTC: gone
     c, h = _cred(expires_at='2026-12-01T10:00:00')
     assert auth.live(c, h, now='2026-12-01T03:00:00.000Z') is True       # 10:00 UTC: ahead
+
+
+def test_a_paired_credential_without_an_expiry_is_dead_and_a_local_one_lives():
+    # p15 D8: paired credentials expire; only local and launch ones carry none (Codex r80-1)
+    paired, h = _cred(device_origin='paired', expires_at=None)
+    assert auth.live(paired, h) is False
+    local, h = _cred(device_origin='local', expires_at=None)
+    assert auth.live(local, h) is True

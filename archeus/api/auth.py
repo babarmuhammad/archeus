@@ -89,7 +89,8 @@ def live(cred, presented_hash, now=None):
     if cred['revoked_at'] is not None or cred['device_state'] != 'ACTIVE':
         return False
     if cred['expires_at'] is None:
-        return True
+        # pairing always writes an expiry (p15 D8); only local and launch credentials have none
+        return cred.get('device_origin') != 'paired'
     at, until = instant(cred['expires_at']), instant(now or now_iso())
     return at is not None and until is not None and at > until
 

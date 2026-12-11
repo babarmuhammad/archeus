@@ -121,11 +121,23 @@ def test_r81_3_timing_inconclusive_without_paint():
 
 def test_r81_3_timing_uses_first_paint_only():
     judge = importlib.import_module("q5_measure").judge
-    assert judge(100.0, [{"first_paint_s": 0.5}])[1].startswith("PASS")
-    assert judge(100.0, [{"first_paint_s": 4.0}])[1].startswith("FAIL")
+    assert judge(100.0, [{"first_paint_s": 0.5}] * 3)[1].startswith("PASS")
+    assert judge(100.0, [{"first_paint_s": 4.0}] * 3)[1].startswith("FAIL")
 
 
 def test_r81_3_footprint_verdict_reported_apart_from_timing():
     judge = importlib.import_module("q5_measure").judge
     footprint, timing = judge(800.0, [{"first_paint_s": None}])
     assert footprint.startswith("FAIL") and timing.startswith("INCONCLUSIVE")
+
+
+def test_a_timing_pass_needs_every_warm_run_painted_codex_delta38():
+    from q5_measure import judge
+    runs = [{"first_paint_s": 1.0}, {"error": 1}, {"error": 1}]
+    assert judge(100.0, runs)[1].startswith("INCONCLUSIVE")
+
+
+def test_the_footprint_gate_counts_shiboken6_codex_delta38():
+    import q5_measure
+    src = open(q5_measure.__file__, encoding="utf-8").read()
+    assert 'judge(sizes["PySide6_MB"] + sizes["shiboken6_MB"], warm)' in src

@@ -102,6 +102,9 @@ def run_child(kind, index):
     return data
 
 
+WARM_RUNS = 3
+
+
 def judge(footprint_mb, warm_runs):
     """Footprint and window timing are judged apart; no paint or expose event means the timing is INCONCLUSIVE."""
     if footprint_mb < FOOTPRINT_LIMIT_MB:
@@ -109,8 +112,8 @@ def judge(footprint_mb, warm_runs):
     else:
         footprint = "FAIL (limit %d MB)" % FOOTPRINT_LIMIT_MB
     paints = [r["first_paint_s"] for r in warm_runs if r.get("first_paint_s") is not None]
-    if not paints:
-        timing = "INCONCLUSIVE (no paint or exposure event observed)"
+    if len(paints) < WARM_RUNS:
+        timing = "INCONCLUSIVE (%d of %d warm runs observed a paint or exposure event)" % (len(paints), WARM_RUNS)
     elif statistics.median(paints) < FIRST_PAINT_LIMIT_S:
         timing = "PASS (PROPOSED)"
     else:
@@ -141,7 +144,7 @@ def main(out_path, no_call_confirmed=False):
     }
     runs = []
     cache_rel = None
-    for index in range(1, 4):
+    for index in range(1, WARM_RUNS + 1):
         cache_rel = clear_cache()
         runs.append(run_child("cold", index))
         runs.append(run_child("warm", index))
@@ -156,7 +159,7 @@ def main(out_path, no_call_confirmed=False):
         return median_or_none([r["loaded_modules"]["sum_MB"] for r in rows
                                if "loaded_modules" in r], 1)
 
-    footprint_verdict, timing_verdict = judge(sizes["PySide6_MB"], warm)
+    footprint_verdict, timing_verdict = judge(sizes["PySide6_MB"] + sizes["shiboken6_MB"], warm)
     result = {
         "date": time.strftime("%Y-%m-%d"),
         "python": sys.version.split()[0],
