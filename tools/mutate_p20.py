@@ -841,8 +841,8 @@ MUTATIONS = [
      "self.idle_s")],
      [SB + 'test_T106r2_a_parked_mission_wakes_at_its_deadline_with_a_long_idle']),
     ('Q158', 'the streak counts a row twice (each harness row is read once: no json_extract, so no early stop)', [(EXE,
-     "        if at <= now:\n            found.append((at, x))",
-     "        if at <= now:\n            found.append((at, x))\n            found.append((at, x))")],
+     "        if placed is not None and placed[1] <= now:\n            found.append((placed[1], placed[0]))",
+     "        if placed is not None and placed[1] <= now:\n            found.append((placed[1], placed[0]))\n            found.append((placed[1], placed[0]))")],
      [XU + 'test_O7_the_streak_reads_at_most_the_600_newest_harness_rows_once']),
     # T-106 correction r3 (review of 3f385f8) and r4 (review of 58b5743)
     ('Q159', 'a naive provider reset goes through timestamp(), which fails on Windows', [(INST,
@@ -851,11 +851,12 @@ MUTATIONS = [
      [RU + 'test_T106r4_a_naive_reset_is_an_aware_instant_on_every_platform',
       SB + 'test_T106r2_a_malformed_provider_reset_never_stops_core']),
     ('Q160', 'a spawn end recorded ahead of the clock is counted (the window runs from it)',
-     [(EXE, "        if at <= now:\n            found.append((at, x))", "        if True:\n            found.append((at, x))")],
+     [(EXE, "        if placed is not None and placed[1] <= now:\n            found.append((placed[1], placed[0]))",
+       "        if placed is not None:\n            found.append((placed[1], placed[0]))")],
      [XU + 'test_O7_a_spawn_end_recorded_ahead_of_the_clock_is_not_counted']),
     ('Q161', 'a task waits for a spawn end recorded ahead of the clock', [(EXE,
-     "    xs = [x for at, x in sorted(decided, key=lambda p: p[0]) if at <= now]",
-     "    xs = [x for at, x in sorted(decided, key=lambda p: p[0])]")],
+     "          if at <= now]",
+     "          ]")],
      [XU + 'test_O7_a_task_wait_ignores_a_spawn_end_recorded_ahead_of_the_clock']),
     ('Q162', 'a naive reset is read in local time by route_wait (the r3 divergence)', [
      (INST, "    return {'at': at.isoformat(timespec='milliseconds').replace('+00:00', 'Z'), 'key': key}",
@@ -871,8 +872,8 @@ MUTATIONS = [
     # T-106 correction r5 (review of c290b87)
     ('Q164', 'the trip is read at tx.now, not the failure\'s own stamp (a second boundary hides it)',
      [(EXE,
-     "    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id, _epoch(e.ended_at)))",
-     "    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id, _epoch(tx.now)))")],
+     "    own = instants.instant(e.ended_at)",
+     "    own = instants.instant(tx.now)")],
      [SB + 'test_T106r5_the_trip_is_recorded_when_a_second_boundary_falls_inside_the_command']),
     ('Q165', 'a reset within a millisecond of now is not truncated before the comparison', [(INST,
      "    return at.replace(microsecond=at.microsecond // 1000 * 1000)",
@@ -889,8 +890,9 @@ MUTATIONS = [
       EX + 'test_T106r6_a_legacy_naive_limit_releases_at_its_local_time_as_before_r5']),
     ('Q168', 'a task wait reads a success by its end, not its start (the breaker reads its start)',
      [(EXE,
-     "    xs = [x for at, x in sorted(decided, key=lambda p: p[0]) if at <= now]",
-     "    xs = [x for at, x in sorted(decided, key=lambda p: p[0])\n"
+     "    xs = [x for x, at in sorted((p for p in decided if p is not None), key=lambda p: p[1])\n"
+     "          if at <= now]",
+     "    xs = [x for x, at in sorted((p for p in decided if p is not None), key=lambda p: p[1])\n"
      "          if not x.ended_at or _epoch(x.ended_at) <= now]")],
      [XU + 'test_T106r5_a_task_wait_reads_a_success_by_its_start_as_the_breaker_does']),
     # T-106 correction r6 (review of 5e8102d)
