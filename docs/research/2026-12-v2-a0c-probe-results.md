@@ -243,6 +243,7 @@ Scripts changed in this card: `tools/v2_research/a0c_run/q3_tray.py`, `q5_child.
   event reached the window in any run (diagnosed with `QWindow.isExposed()`). The timing is therefore spawn to
   `loadFinished` (plus a 2 s grace, no paint seen). This is a proxy for the first paint the brief names, not that
   measure. First paint stays not measured until a window can be exposed without breaking the off-screen rule.
+  Qualified 2026-12-11 (r81-3): the recorded runs did not observe paint (no Paint or Expose event); the window timing is INCONCLUSIVE, and the footprint verdict is judged apart from it at 700 MB.
 
 | Run | Load median (%) | Load samples (%) | Free RAM (GB) | Spawn to load finished (s) | Spawn to exit (s) | Peak WS (MB) | Venv modules (MB) |
 |---|---|---|---|---|---|---|---|

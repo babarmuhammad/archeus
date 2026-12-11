@@ -14,6 +14,8 @@ import subprocess
 import sys
 import time
 
+from a0c_common import check_run
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHILD = os.path.join(HERE, "q5_child.py")
 SITE = os.path.join(sys.prefix, "Lib", "site-packages")
@@ -23,6 +25,8 @@ CREATE_NO_WINDOW = 0x08000000
 BELOW_NORMAL = 0x00004000
 LOAD_LIMIT = 60
 RAM_MIN_GB = 4.0
+FOOTPRINT_LIMIT_MB = 700  # owner answer A-A0C-1206b (raised from 300 MB)
+FIRST_PAINT_LIMIT_S = 3
 GATE_WAIT_S = 900
 PS = ["powershell", "-NoProfile", "-Command"]
 
@@ -98,7 +102,27 @@ def run_child(kind, index):
     return data
 
 
-def main(out_path):
+def judge(footprint_mb, warm_runs):
+    """Footprint and window timing are judged apart; no paint or expose event means the timing is INCONCLUSIVE."""
+    if footprint_mb < FOOTPRINT_LIMIT_MB:
+        footprint = "PASS (PROPOSED, under %d MB)" % FOOTPRINT_LIMIT_MB
+    else:
+        footprint = "FAIL (limit %d MB)" % FOOTPRINT_LIMIT_MB
+    paints = [r["first_paint_s"] for r in warm_runs if r.get("first_paint_s") is not None]
+    if not paints:
+        timing = "INCONCLUSIVE (no paint or exposure event observed)"
+    elif statistics.median(paints) < FIRST_PAINT_LIMIT_S:
+        timing = "PASS (PROPOSED)"
+    else:
+        timing = "FAIL (limit %d s)" % FIRST_PAINT_LIMIT_S
+    return footprint, timing
+
+
+def main(out_path, no_call_confirmed=False):
+    # WHY: this probe opens a window, so the owner's no-call condition is checked before anything runs.
+    if not no_call_confirmed:
+        raise SystemExit("refused: this probe opens a window; pass --no-call-confirmed once no call is running")
+    check_run(out_path)
     import PySide6
     pyside_dir = os.path.join(SITE, "PySide6")
     sizes = {
@@ -132,15 +156,7 @@ def main(out_path):
         return median_or_none([r["loaded_modules"]["sum_MB"] for r in rows
                                if "loaded_modules" in r], 1)
 
-    warm_median = med(warm, "load_finished_s")
-    footprint_ok = sizes["PySide6_MB"] < 300
-    warm_ok = warm_median is not None and warm_median < 3
-    if warm_median is None:
-        verdict = "INCONCLUSIVE (no warm first-paint value)"
-    elif footprint_ok and warm_ok:
-        verdict = "PASS (PROPOSED)"
-    else:
-        verdict = "FAIL"
+    footprint_verdict, timing_verdict = judge(sizes["PySide6_MB"], warm)
     result = {
         "date": time.strftime("%Y-%m-%d"),
         "python": sys.version.split()[0],
@@ -151,9 +167,10 @@ def main(out_path):
         "sizes_total_MB": round(sizes["PySide6_MB"] + sizes["shiboken6_MB"], 1),
         "cold_runs": cold,
         "warm_runs": warm,
-        "timing_measure": "spawn to load finished (first paint not observable: window off-screen, never exposed)",
+        "timing_measure": "spawn to the child's first Paint or Expose event; load finished is recorded for reference only",
+        "paint_or_expose_events_observed": sum(1 for r in runs if r.get("first_paint_s") is not None),
         "cold_median_first_paint_s": med(cold, "first_paint_s"),
-        "warm_median_load_finished_s_for_verdict": warm_median,
+        "warm_median_first_paint_s": med(warm, "first_paint_s"),
         "cold_median_wall_s": med(cold, "wall_s"),
         "warm_median_wall_s": med(warm, "wall_s"),
         "cold_median_load_finished_s": med(cold, "load_finished_s"),
@@ -163,11 +180,10 @@ def main(out_path):
         "peak_ws_mb_median": med(runs, "peak_ws_mb", 1),
         "loaded_venv_sum_MB_median_cold": loaded_mb(cold),
         "loaded_venv_sum_MB_median_warm": loaded_mb(warm),
-        "footprint_limit_MB": 300,
-        "warm_limit_s": 3,
-        "footprint_ok": footprint_ok,
-        "warm_ok": warm_ok,
-        "verdict": verdict,
+        "footprint_limit_MB": FOOTPRINT_LIMIT_MB,
+        "first_paint_limit_s": FIRST_PAINT_LIMIT_S,
+        "footprint_verdict": footprint_verdict,
+        "timing_verdict": timing_verdict,
         "child_errors": [r for r in runs if "error" in r],
     }
     with open(out_path, "w", encoding="utf-8") as fh:
@@ -176,4 +192,4 @@ def main(out_path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], no_call_confirmed="--no-call-confirmed" in sys.argv[2:])

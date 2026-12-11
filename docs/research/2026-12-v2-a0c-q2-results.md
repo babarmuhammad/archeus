@@ -225,6 +225,8 @@ Not applied:
 - **FAIL** ("arm (a) still blocked, or a directive other than `script-src` must widen ... or CPU or first-frame time above the PROPOSED limits"): none of the clauses holds.
 - **INCONCLUSIVE** ("arm (b) is not blocked ... or the vendored bundle cannot be obtained ..."): arm (b) is blocked and the bundle was already vendored.
 
+Qualified 2026-12-11 (r81-1): the arms did not carry the product's default-src and connect-src; PASS holds for script execution only until re-measured.
+
 Caveats: one run per arm (the card asked for one arm (a) run and one arm (b) run). The clip is 5.08 s, padded to 9.08 s (the design doc says a 10 s WAV). The PASS is applied to the clip the probe already uses; this is recorded as a deviation.
 
 ### Arm (a), paced, 60 s window
