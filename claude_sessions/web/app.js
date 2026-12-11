@@ -5017,7 +5017,7 @@ async function pgPlugins(nav){
       ${accts.length>1?spread(m.on_accounts):''}
       <span style="flex:1;color:var(--dim);font-size:12px">${esc(m.repo||m.path||'')}</span>
       ${d.readonly?`<span class="tag">${m.plugins||0} plugin(s)</span>`
-        :`<button class="btn sm danger" onclick='mktRemove(${hesc(m.name)})'>${ic('del')}</button>`}
+        :`<button class="btn sm danger" onclick='mktRemove(${hesc(m.name)},${hesc(acct)})'>${ic('del')}</button>`}
     </div>`).join('');
   const vrows={};((vers||{}).plugins||[]).forEach(r=>{vrows[r.key]=r;});
   const plugs=(d.plugins||[]).map(p=>{
@@ -5041,7 +5041,7 @@ async function pgPlugins(nav){
         /* a CLI that lists what its marketplaces OFFER (Codex does) has rows
            that are not installed yet, and the button on those is Install. */
         :(p.installed===false
-          ?`<button class="btn sm pri" onclick='pluginInstall(${hesc(p.name)},${hesc(p.marketplace)})'>Install</button>`
+          ?`<button class="btn sm pri" onclick='pluginInstall(${hesc(p.name)},${hesc(p.marketplace)},${hesc(acct)})'>Install</button>`
           :`<button class="btn sm danger" title="Uninstall"
               onclick='pluginRemove(${hesc(p.key)},${hesc(p.provides||{})},${hesc(acctName)},${hesc(acct)})'>${ic('del')}</button>`)}
     </div>`;}).join('');
@@ -5095,7 +5095,7 @@ async function pgPlugins(nav){
         :`${cli} lists every plugin its marketplaces <b>offer</b> above, not only the ones you have — the rows marked <b>available</b> are the catalogue, so there is nothing for archeus to shortlist here.`}</p>
       ${recs}</div>
     <div class="card wide"><h3>Marketplaces <span class="sp"></span>
-      ${ro?'':`${can.includes('mkt_update')?`<button class="btn sm" onclick="mktUpdate()"
+      ${ro?'':`${can.includes('mkt_update')?`<button class="btn sm" onclick="mktUpdate(${hesc(acct)})"
         title="Runs ${esc(mktVerb)} — fetches every registered marketplace from its source, on ${esc(acctName)}">${ic('refresh')} Update</button>`:''}
       <button class="btn sm pri" onclick="mktAdd()">${ic('add')} Add marketplace</button>`}</h3>
       <p style="color:var(--dim);font-size:12.5px;margin:0 0 8px">${ro
@@ -5290,16 +5290,16 @@ function pluginUpdate(key,acct){
    always done: `plugin marketplace update` with no name FETCHES every
    registered marketplace from its source. "Refresh" described a re-read of
    what was already on disk, which is the one thing it is not. */
-function mktUpdate(){
-  inlineJob('#pluginCard','marketplace_refresh',{cfgdir:PLACCT||undefined},
+function mktUpdate(acct){
+  inlineJob('#pluginCard','marketplace_refresh',{cfgdir:acct||undefined},
             {redraw:()=>drawPage('plugins')});
 }
 /* Which home a plugin mutation names. Claude Code fans out — what you install
    is a property of YOU, not of whichever login was active — and any other CLI
    has one login per home, so the home on screen IS the target and there is
    nothing to fan out to. */
-function plTarget(){
-  return PLHID?{cfgdir:PLACCT||undefined}:{scope:'all'};
+function plTarget(acct){
+  return PLHID?{cfgdir:acct||undefined}:{scope:'all'};
 }
 function plAcct(dir){PLACCT=dir;drawPage('plugins');}
 /* Which CLI's plugin store the page is reading. It resolves to a HOME, which is
@@ -5317,17 +5317,18 @@ function pickPluginHarness(hid){
    property of you. Removing acts on the one account on screen, because deleting
    from four logins you did not name is a surprise, not a fan-out. */
 async function mktAdd(){
+  const acct=PLACCT;
   const v=await ask('Add marketplace',[{k:'src',label:'Repo, URL or path',ph:'owner/repo'}],
     'The CLI fetches and validates the manifest before it is registered.');
   if(!v||!v[0])return;
-  const r=await post('/api/plugins/marketplace/add',{source:v[0],...plTarget()});
+  const r=await post('/api/plugins/marketplace/add',{source:v[0],...plTarget(acct)});
   toast(r.message||(r.ok?'Added':'Failed'),r.ok?'ok':'err');drawPage('plugins');
 }
-async function mktRemove(name){
+async function mktRemove(name,acct){
   if(!await confirmBox('Remove marketplace '+name+'?',
     'Nothing already installed from it is removed — this only stops it being a '
     +'source for new installs and updates.'))return;
-  const r=await post('/api/plugins/marketplace/remove',{name,cfgdir:PLACCT||undefined});
+  const r=await post('/api/plugins/marketplace/remove',{name,cfgdir:acct||undefined});
   toast(r.message||'',r.ok?'ok':'err');drawPage('plugins');
 }
 /* Install one plugin you can name — the page's equivalent of
@@ -5335,7 +5336,7 @@ async function mktRemove(name){
    marketplaces on screen, so `name@marketplace` can be completed rather than
    remembered; anything else may still be typed. */
 async function pluginAdd(){
-  const d=PLDATA||{};
+  const acct=PLACCT,d=PLDATA||{};
   const names=(d.recommended||[]).filter(r=>!r.installed)
     .map(r=>r.name+'@'+r.marketplace)
     .concat((d.plugins||[]).filter(p=>p.installed===false).map(p=>p.key));
@@ -5348,10 +5349,10 @@ async function pluginAdd(){
   if(!v||!v[0])return;
   const [name,marketplace='']=v[0].trim().split('@');
   if(!name)return;
-  await pluginInstall(name,marketplace);
+  await pluginInstall(name,marketplace,acct);
 }
-async function pluginInstall(name,marketplace){
-  const r=await post('/api/plugins/install',{name,marketplace,...plTarget()});
+async function pluginInstall(name,marketplace,acct){
+  const r=await post('/api/plugins/install',{name,marketplace,...plTarget(acct)});
   toast(r.message||(r.ok?'Installed':'Failed'),r.ok?'ok':'err');drawPage('plugins');
 }
 /* One press for a recommendation whose marketplace is not registered yet:
@@ -5359,14 +5360,15 @@ async function pluginInstall(name,marketplace){
    both, because "add a source" and "install from it" are separately useful and
    the failure of the first has to be readable on its own. */
 async function recInstall(r){
+  const acct=PLACCT;
   if(!r.registered){
     if(!await confirmBox('Add the '+r.marketplace+' marketplace?',
       r.source+' — it is fetched and validated by the CLI, then '+r.name
       +' is installed from it.'))return;
-    const a=await post('/api/plugins/marketplace/add',{source:r.source,...plTarget()});
+    const a=await post('/api/plugins/marketplace/add',{source:r.source,...plTarget(acct)});
     if(!a.ok){toast(a.message||'Failed','err');return;}
   }
-  await pluginInstall(r.name,r.marketplace);
+  await pluginInstall(r.name,r.marketplace,acct);
 }
 async function pluginSpread(name,marketplace){
   if(!await confirmBox(`Install ${name} into every account?`,
