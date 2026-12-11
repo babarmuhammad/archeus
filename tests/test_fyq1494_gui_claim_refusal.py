@@ -57,6 +57,46 @@ def test_unreadable_claim_refuses_to_start_and_is_kept(home, served, monkeypatch
     assert any(home in r.getMessage() for r in caplog.records)
 
 
+HINT = 'safe to delete'
+
+
+def test_old_garbled_claim_prints_the_safe_to_delete_hint_and_is_kept(home, served, capsys):
+    _write_claim_text(home, '{not json', age_s=7200)
+
+    rc = gui.run_gui(open_browser=False)
+
+    assert rc != 0
+    assert served == []
+    assert os.path.exists(home)
+    err = capsys.readouterr().err
+    assert HINT in err
+    assert home in err
+
+
+def test_young_garbled_claim_prints_no_hint(home, served, capsys):
+    _write_claim_text(home, '{not json', age_s=600)
+
+    rc = gui.run_gui(open_browser=False)
+
+    assert rc != 0
+    assert served == []
+    assert os.path.exists(home)
+    assert HINT not in capsys.readouterr().err
+
+
+def test_old_malformed_claim_url_prints_the_safe_to_delete_hint(home, served, monkeypatch,
+                                                                capsys):
+    monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
+    _write_claim_text(home, json.dumps({'pid': 4242, 'url': 5555}), age_s=7200)
+
+    rc = gui.run_gui(open_browser=False)
+
+    assert rc != 0
+    assert served == []
+    assert os.path.exists(home)
+    assert HINT in capsys.readouterr().err
+
+
 def test_claim_that_cannot_be_stat_refuses_to_start_and_is_kept(home, served, monkeypatch,
                                                                 capsys):
     _write_claim_text(home, json.dumps({'pid': 4242}))
