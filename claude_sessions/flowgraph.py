@@ -217,7 +217,7 @@ def _claude(path, offset, tail_bytes=None):
             if lane is None:
                 lane = len(lane_of) % 8 + 1
             if len(lane_of) > _MAP_CAP:
-                lane_of.clear()
+                lane_of.pop(next(iter(lane_of)))
             if isinstance(obj.get('uuid'), str):
                 lane_of[obj['uuid']] = lane
 
@@ -281,9 +281,10 @@ def _claude(path, offset, tail_bytes=None):
             # printed the same command twice in the inspector
             yield _ev(o, t, 'spawn' if name == 'Task' else 'tool', lane=lane,
                       name=name, target=_target(b.get('input')))
-            if len(open_calls) > _MAP_CAP:
-                open_calls.pop(next(iter(open_calls)))
             if isinstance(b.get('id'), str) and b['id'] and t:
+                open_calls.pop(b['id'], None)
+                if len(open_calls) > _MAP_CAP:
+                    open_calls.pop(next(iter(open_calls)))
                 open_calls[b['id']] = (i, t)
 
 
@@ -383,6 +384,7 @@ def _codex(path, offset, tail_bytes=None):
             yield _ev(o, t, 'tool', name=name, target=_clip(_codex_args(pl)))
             cid = pl.get('call_id') or pl.get('id')
             if isinstance(cid, str) and cid and t:
+                open_calls.pop(cid, None)
                 if len(open_calls) > _MAP_CAP:
                     open_calls.pop(next(iter(open_calls)))
                 open_calls[cid] = (i, t)
@@ -455,6 +457,7 @@ def _pi(path, offset, tail_bytes=None):
                           target=_target(b.get('input') or b.get('args')))
                 cid = b.get('id') or b.get('toolUseId') or b.get('callId')
                 if isinstance(cid, str) and cid and t:
+                    open_calls.pop(cid, None)
                     if len(open_calls) > _MAP_CAP:
                         open_calls.pop(next(iter(open_calls)))
                     open_calls[cid] = (i, t)
@@ -508,7 +511,7 @@ def _events_memo(path, harness):
     try:
         st = os.stat(path)
     except OSError:
-        return list(build_events(path, harness=harness))
+        return iter(list(build_events(path, harness=harness)))
     if st.st_size > _TAIL_MEMO_MAX_BYTES:
         # from the start, not the poll offset: a result after the offset needs the call before it
         return build_events(path, harness=harness)
@@ -516,13 +519,13 @@ def _events_memo(path, harness):
     sig = (st.st_size, st.st_mtime_ns)
     hit = _TAIL_MEMO.get(key)
     if hit and hit[0] == sig:
-        return hit[1]
+        return iter(hit[1])
     events = list(build_events(path, harness=harness))
     with _TAIL_MEMO_LOCK:
         if key not in _TAIL_MEMO and len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
             del _TAIL_MEMO[next(iter(_TAIL_MEMO))]
         _TAIL_MEMO[key] = (sig, events)
-    return events
+    return iter(events)
 
 
 def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
