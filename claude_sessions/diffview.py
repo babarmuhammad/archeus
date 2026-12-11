@@ -178,14 +178,15 @@ def _read_text(p):
 
 
 def _read_exact(p):
-    """The file's bytes as text that write_atomic(errors='surrogateescape') writes back
-    unchanged except CRLF, which the universal-newline read folds to LF (residual, row #9).
-    Restore needs the undecodable bytes kept; a display read may use _read_text."""
+    """The file's bytes as text, as written: newline='' keeps CR, CRLF and LF, and
+    surrogateescape keeps undecodable bytes, so write_atomic writes back what was read.
+    None if unreadable: restore must abort, not write '' over the live file.
+    A display read may use _read_text."""
     try:
-        with open(p, encoding='utf-8', errors='surrogateescape') as f:
+        with open(p, encoding='utf-8', errors='surrogateescape', newline='') as f:
             return f.read()
     except Exception:
-        return ''
+        return None
 
 
 _SURROGATE = re.compile('[\udc80-\udcff]')
@@ -365,7 +366,7 @@ def _as_ts(ts):
 
 
 def read_version(project_path, proj_folder, key, ts):
-    """The stored text of one version; None if it is gone, '' for a bad timestamp."""
+    """The stored text of one version; None if gone or unreadable, '' for a bad timestamp."""
     t = _as_ts(ts)
     if t is None:
         return ''
@@ -401,6 +402,8 @@ def restore(project_path, proj_folder, key, ts):
     if text is None or _as_ts(ts) is None:
         return False, 'that version is no longer on disk'
     cur = _read_exact(p) if os.path.isfile(p) else ''
+    if cur is None:
+        return False, 'could not read the live file'
     if cur == text:
         return True, 'already at that version'
     record(project_path, proj_folder, key, cur, text)
