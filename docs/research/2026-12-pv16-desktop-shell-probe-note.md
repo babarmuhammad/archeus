@@ -44,7 +44,7 @@ Base: branch `pv20-int36` at `174a73e3`, read in the card worktree `pv20-fyq650`
 
 - `archeus/api/auth.py:41-42`: `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'`. No `'wasm-unsafe-eval'`.
 - V2 names the same CSP as the XR-4 option B cost (`ARCHEUS_V2_ASSISTANT_LAYER.md:373-374`). XR-4 is OPEN (`:369`), STALE-LABEL: ANSWERED, placement A (owner-answers-r59.md:43 item 6).
-- Not found: any scratch CSP test, any Silero WASM load in the repo.
+- Not found: any scratch CSP test, any Silero WASM load in the repo. [STALE at bfff19d9, 2026-12-11 (fyq1435): the repo now has a Silero VAD run in QtWebEngine under a test CSP (`tools/v2_research/a0c_run/q2_run.py:1`) and tests pinning the Q2 arm CSPs (`tests/v2_research/test_fyq1393_a0c_rows.py:37-38`).]
 
 ### 2d. Tray and idle invariant (probe Q3)
 
