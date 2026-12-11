@@ -97,11 +97,11 @@ Facts cite the repo. UNKNOWN means no repo file records the path.
 | faster-whisper 1.2.1 | Hub metadata or revision checks at load, even with a local folder | UNKNOWN | none in repo |
 | faster-whisper 1.2.1 | Update check, crash report, usage telemetry | UNKNOWN (none recorded) | none in repo; the XR-9 channel list is the rule (`docs/research/2026-12-xr9-telemetry-gate-design-note.md:41-59`) |
 | ctranslate2 4.9.2 (native, cp310 win_amd64 wheel) | Any runtime or install-time network call | UNKNOWN | `tools/v2_research/requirements-a0a.txt:3`; wheel `docs/research/2026-12-v2-py310-wheels-check.md` |
-| whisper.cpp (binary from GitHub release b5907, ggml model file) | Binary is a local executable; the bench never downloads a model and never searches PATH | KNOWN (bench rule) | `tools/v2_research/a0a_bench.py:86-94`, `:178-187`; run sheet `:104-106` |
+| whisper.cpp (binary from GitHub release b5907, ggml model file) | Binary is a local executable; the bench never downloads a model and never searches PATH | KNOWN (bench rule) | `tools/v2_research/a0a_bench.py:221-226`, `:178-187`; run sheet `:104-106` |
 | whisper.cpp | Runtime network call (none expected for a local ggml file) | UNKNOWN | none in repo |
 | whisper.cpp | Release download of the Windows zip (owner step, inbound only) | KNOWN | `docs/research/2026-12-v2-a0a-owner-run-sheet.md:156-167`; survey `:22` |
 | sherpa-onnx 2.0.3 (cp310 win_amd64 wheel) | Pretrained model download (Parakeet ONNX files from a model host) | UNKNOWN for the download host; Parakeet model card is on Hugging Face | `docs/research/2026-12-v2-a0a-survey.md:39-50`; `docs/research/2026-12-parakeet-licence-check.md:17-18` (that is the licence reader, not the engine) |
-| sherpa-onnx 2.0.3 | Runtime call, update check, telemetry | UNKNOWN | none in repo; adapter is a stub (`a0a_bench.py:117-118`) |
+| sherpa-onnx 2.0.3 | Runtime call, update check, telemetry | UNKNOWN | none in repo; adapter is a stub (`a0a_bench.py:255-256`) |
 | onnxruntime | Pulled in by sherpa-onnx or not; any network call | UNKNOWN (not pinned; `requirements-a0a.txt:5` says it is not pinned for Python 3.10) | `tools/v2_research/requirements-a0a.txt:5` |
 | pip install of any of the above (step 2 and 3 of the run sheet) | Reaches PyPI and GitHub (inbound, sends nothing about the user) | KNOWN | `docs/research/2026-12-v2-a0a-owner-run-sheet.md:107` |
 
@@ -116,12 +116,12 @@ Each switch needs a file:line in the pinned source (PV-14 note 3.1 step 3). None
 |---|---|---|
 | faster-whisper, huggingface_hub | `HF_HUB_OFFLINE=1` (set by the bench) | UNVERIFIED that the pinned hub client reads it. Set in `a0a_bench.py:36`. The bench comment says it is set before import; that is all the repo records. |
 | faster-whisper, huggingface_hub | `HF_HUB_DISABLE_TELEMETRY=1` | UNVERIFIED (PV-14 note 3.3 names it as a likely candidate, `pv14 note:103-110`). Not set by the bench today. |
-| faster-whisper | Local model folder only (`--model` folder); bench refuses a model name that would download | KNOWN for the bench (`docs/research/2026-12-v2-a0a-owner-run-sheet.md:104`, `a0a_bench.py:36-37`) |
+| faster-whisper | Local model folder only (`--model` folder); bench refuses a model name that would download | KNOWN for the bench (`docs/research/2026-12-v2-a0a-owner-run-sheet.md:104`, `a0a_bench.py:165-166`) |
 | faster-whisper | Options that disable any update check | UNKNOWN |
 | ctranslate2 | Any switch | UNKNOWN |
 | whisper.cpp | Child env `HF_HUB_OFFLINE` / `TRANSFORMERS_OFFLINE` | Set by the bench; no effect proven (G1). Advisory only. |
-| whisper.cpp | CLI flags `-m -f -t -l -np -otxt -of` | Upstream CLI flags, UNVERIFIED offline (`a0a_bench.py:179-180`). No network switch among them. |
-| whisper.cpp | Local-only model and explicit binary path (no PATH search, no download) | KNOWN for the bench (`a0a_bench.py:86-94`) |
+| whisper.cpp | CLI flags `-m -f -t -l -np -otxt -of` | Upstream CLI flags, UNVERIFIED offline (`a0a_bench.py:221-222`). No network switch among them. |
+| whisper.cpp | Local-only model and explicit binary path (no PATH search, no download) | KNOWN for the bench (`a0a_bench.py:221-226`) |
 | sherpa-onnx | Any switch | UNKNOWN; no adapter to test |
 | All Python engines | Python-level guard (section 0) | KNOWN, run-time only (G2, G3) |
 | Correction 2026-12-07 (fyq1100) | G2 closed by fyq1097 (section 0); G5 added (module bound before the guard) | Guard still fast check only (G3, G5) |
@@ -475,7 +475,7 @@ Verdicts:
   then `xet_get(...)`) hands the transfer to `hf_xet` (native Rust, reqwest/hyper/tokio). `is_xet_available()` is true
   when `hf_xet` is installed and `HF_HUB_DISABLE_XET` is not set (`utils/_runtime.py:157-162`). Call path:
   `faster_whisper.utils.download_model` (`utils.py:116`, `snapshot_download`) -> `file_download.py:2056` -> hf_xet ->
-  reqwest. The hook sees nothing. The bench passes a local model folder (`a0a_bench.py:132`, `OPTS["model"]`), so this
+  reqwest. The hook sees nothing. The bench passes a local model folder (`a0a_bench.py:164`, `OPTS["model"]`), so this
   path is not reached by the bench as written. Not traced: whether `HF_HUB_OFFLINE` (env, `constants.py:194`, the bench
   sets it in `OFFLINE_ENV`) stops the Xet branch before `xet_get`. UNKNOWN for that gate.
 - httpx2 2.14.0: COVERED (no binding, no socket call found).
