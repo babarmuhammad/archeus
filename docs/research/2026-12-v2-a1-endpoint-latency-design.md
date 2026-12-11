@@ -12,7 +12,7 @@ Sources: V2 = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`; readiness = `do
 ## 0. Problem
 
 The A1 gate asks for a latency that the A0a harness does not measure. A0a-H:18 records "NOT MEASURED. Needs a
-speech-end timestamp per clip". The bench times a whole clip handed in at once (`a0a_bench.py:236-244`), so it
+speech-end timestamp per clip". The bench times a whole clip handed in at once (`a0a_bench.py:454-462`), so it
 records processing time, not end-of-speech latency. Readiness C3 (`2026-12-v2-a1-readiness.md:124`) says A0a
 results are not A1 gate evidence until this measure exists. Codex design-v2plan6 #3 (`owner-questions-r55.md:685`)
 recommends two measures kept apart:
@@ -26,13 +26,13 @@ recommends two measures kept apart:
 design §1a) within the target the owner sets (PV1-Q1; open, `runs\owner-questions-r55.md` fyq991-Q1)."
 
 **Batch processing time** (kept as is):
-- Start: `t0 = time.perf_counter()` just before the adapter call, `a0a_bench.py:236`.
-- Stop: after the adapter returns its final string, `a0a_bench.py:244` (`elapsed`), written as `processing_time_s` (`:251`).
+- Start: `t0 = time.perf_counter()` just before the adapter call, `a0a_bench.py:454`.
+- Stop: after the adapter returns its final string, `a0a_bench.py:462` (`elapsed`), written as `processing_time_s` (`:469`).
 - Clock: `perf_counter`, seconds, rounded to 4 places.
 - Final text: the return value of a plain-string adapter, or the last yielded string of a generator (`_consume`,
-  `a0a_bench.py:198-208`).
+  `a0a_bench.py:416-426`).
 - It includes model load on the first clip of a process: `faster_whisper` loads inside the call
-  (`a0a_bench.py:40-42`), and `load_s` is only split out as a side field (`:42`, `:232`). So `processing_time_s`
+  (`a0a_bench.py:158-171`), and `load_s` is only split out as a side field (`:181`, `:474`). So `processing_time_s`
   is not a warm-only figure. This is a defect of the current measure, to be kept in mind when quoting it.
 
 **Endpoint latency** (new, per clip, per run):
@@ -46,7 +46,7 @@ design §1a) within the target the owner sets (PV1-Q1; open, `runs\owner-questio
 - Clock: `perf_counter` only; no wall-clock `time.time()` (it can step).
 - Units: seconds. Percentiles in seconds to 3 places.
 
-**Current bench gap:** `_consume` keeps only the first yield time (`a0a_bench.py:204-207`). The last yield time is
+**Current bench gap:** `_consume` keeps only the first yield time (`a0a_bench.py:422-425`). The last yield time is
 not recorded. It must be recorded (section 3).
 
 ## 2. Speech-end mark per clip, without VAD
@@ -95,7 +95,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
   and names the file, the line and the field, as `load_manifest` does now (`:131-133`).
 - The "audio is never decoded" rule (A0a-H:69) is a constraint on the design. The paced feeder (3.2) needs sample
   data. Options: (a) read PCM WAV with the stdlib `wave` module, which is not a decoder, and require 16 kHz mono
-  16-bit PCM clips (the sample rate the whisper.cpp path already assumes, `a0a_bench.py:87-88`); (b) convert clips
+  16-bit PCM clips (the sample rate the whisper.cpp path already assumes, `a0a_bench.py:231`); (b) convert clips
   at recording time. Recommendation: (a). Basis: `wave` is stdlib (no new dependency, V2 scope rule
   `ARCHEUS_V2_ASSISTANT_LAYER.md:98-100`). Owner or reviewer must accept that `wave` is a reader and not a decoder.
 
@@ -114,7 +114,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
 
 - `stream_adapter(frames) -> Iterator[str]`: `frames` is an iterator of 3200-byte PCM frames paced by the feeder;
   the adapter yields cumulative text; the last yield is final.
-- Registered beside `ENGINES` (`a0a_bench.py:121`) under a separate registry, `STREAM_ENGINES`, so the batch
+- Registered beside `ENGINES` (`a0a_bench.py:259`) under a separate registry, `STREAM_ENGINES`, so the batch
   `ENGINES` entries and `run_clip` stay as they are.
 - Stubs only in this design. Which candidate can stream is UNKNOWN: faster-whisper's README is batch-only
   (`2026-12-v2-a0a-survey.md:229`, UNKNOWN); whisper.cpp has a `whisper-stream` example that samples the mic every
@@ -126,7 +126,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
 - `first_frame_s` (0.0 by construction; kept to check the feeder start);
 - `speech_end_s` (from the manifest);
 - `first_partial_s` (existing field meaning, now on the stream clock);
-- `final_text_s`: the time of the last yield (the change to `_consume`, `a0a_bench.py:198-208`);
+- `final_text_s`: the time of the last yield (the change to `_consume`, `a0a_bench.py:416-426`);
 - `stream_end_s`: the time the feeder hands out the last frame (= `duration_s`, checked);
 - `pacer_max_lag_s`.
 
@@ -148,7 +148,7 @@ for the VAD proxy (not latency). Basis: none in repo for the count; the Italian 
 (`owner-answers-r59.md:48`).
 
 **Repeats and cold and warm.** A0a-H:53 says "3 runs per clip, as for cold and warm start", without defining
-them. Proposed definition (the bench caches models per process, `a0a_bench.py:40-41`, and runs whisper.cpp as a
+them. Proposed definition (the bench caches models per process, `a0a_bench.py:169-171`, and runs whisper.cpp as a
 new process per clip, `:95-105`):
 
 - Cold = a new process, model not loaded, the first clip of the run. Model load is outside the endpoint window
@@ -171,7 +171,7 @@ honest unit of sample count is the **distinct clip**, not the clip-run.
 
 **Machine state.** The global heavy-process rule applies (A0a-H:147-155): CPU load under 60 % (five samples, two
 seconds apart, median), free RAM over 4 GB, no other heavy job of ours, below-normal priority, no console window,
-threads at most half the cores (the bench default, `a0a_bench.py:25`). Additional recommendation: record the
+threads at most half the cores (the bench default, `a0a_bench.py:119`). Additional recommendation: record the
 power mode and whether the machine is on battery in the run header, because the mainstream class (V2:283) is a
 laptop and battery mode changes clocks. Basis: none in repo for the battery effect; UNKNOWN on this machine.
 
