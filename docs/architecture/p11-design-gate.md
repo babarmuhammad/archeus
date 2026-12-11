@@ -579,6 +579,8 @@ collected (the adapter reads `ended` / the stream's `result`); nothing collectab
 `lost_after` (90 s) → `heartbeat_missing` → LOST → `reconciled_kill`. **A vanished process is
 never success**: without an observed exit code 0 there is no ENDED_OK.
 
+A process whose identity cannot be confirmed either way (an unreadable record) is not ended at once: it stays watched and is retried each pass, and after `UNCONFIRMED_LOST_S` (600 s, `manager.py`) it is ended LOST (Q91); a process confirmed alive by identity never starts that clock (Q122). Owner answer Q148, 2026-12-11: keep 600 s; `lost_after` (90 s) is the separate window for a process that is gone with nothing collectable.
+
 *A7 correction recorded 2026-10-07 (ADR-0053 §7 A7; not admitted to production dispatch (PV-20 status 2026-11-01)):* for an isolated execution
 the stream's `result` is execution-authored content and **never a process exit**. The exit is what
 Core observes through the process handle it holds for the Job's root process (or the `ended`
