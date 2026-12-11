@@ -4,14 +4,19 @@ import time
 
 from .config import W, get_claude_exe, open_in_editor, find_editor
 from . import config as _c
+from .textdecode import bomless_utf16
 from .ui import text_input, menu, _cls, pause, flash
 
 
 def _read_prompt(path):
     with open(path, 'rb') as f:
         raw = f.read()
-    enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-    return raw.decode(enc, errors='ignore').strip()
+    if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
+        return raw.decode('utf-16', errors='ignore').strip()
+    text = bomless_utf16(raw)
+    if text is not None:
+        return text.strip()
+    return raw.decode('utf-8-sig', errors='ignore').strip()
 
 
 def merged_system_prompt(sp_file, pointer, out_path):

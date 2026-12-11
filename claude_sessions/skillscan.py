@@ -48,6 +48,8 @@ import unicodedata
 from bisect import bisect_right
 from collections import namedtuple
 
+from .textdecode import bomless_utf16
+
 #: file bodies larger than this are truncated before matching. A skill that
 #: needs a megabyte of prose is already worth a second look.
 _MAX_BYTES = 400_000
@@ -515,7 +517,10 @@ def _read(path):
         utf16 = raw[:2] in (b'\xff\xfe', b'\xfe\xff')
         # a NUL in the first 8 KB marks a binary file (image, archive); UTF-16 text has NULs too
         if b'\x00' in raw[:8192] and not utf16:
-            return []
+            text = bomless_utf16(raw)           # Node utf16le, iconv UTF-16LE, .NET UnicodeEncoding
+            if text is None:
+                return []
+            return [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES], text[:_MAX_BYTES]]
         readings = [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]]
         # Windows PowerShell 5.1 writes UTF-16 by default and no rule matches it read as utf-8;
         # both readings are scanned because a UTF-8 file can start with a UTF-16 mark to hide

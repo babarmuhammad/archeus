@@ -31,6 +31,8 @@ import re
 import time
 import uuid
 
+from archeus.core.domain.instants import instant
+
 from . import config as _c
 
 LIMIT_PCT = 100.0
@@ -346,14 +348,8 @@ def _drop_older_claims(stamp, bucket):
 
 def _window_reset_ts(cfgdir=None):
     """Epoch second the fullest window resets at, from the poller's cache; 0 when unknown."""
-    from datetime import datetime
-    reset = worst_window(cfgdir)[2]
-    if not reset:
-        return 0.0
-    try:
-        return datetime.fromisoformat(reset.replace('Z', '+00:00')).timestamp()
-    except Exception:
-        return 0.0
+    at = instant(worst_window(cfgdir)[2])
+    return at.timestamp() if at is not None else 0.0
 
 
 def note_limit(cfgdir=None, window=True, ttl=None):

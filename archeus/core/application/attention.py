@@ -23,6 +23,18 @@ ACCOUNT = (('UNAUTHENTICATED', 'reauth'), ('LIMITED', 'limited'), ('DEGRADED', '
            ('OPEN', 'open'))
 
 
+def _body(text):
+    """The route row's JSON as a dict, or None when the column is not readable JSON:
+    the same fail-closed answer the `'null'` body gets (T-736 pin, tests/v1/unit/
+    test_gaps_core_application_attention.py:415). A body that is not an object is not
+    a route either, which is what the `.get` below was already assuming."""
+    try:
+        value = json.loads(text)
+    except (ValueError, TypeError):                     # JSONDecodeError is a ValueError
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def _no_resource(conn, mission_id):
     """The route that left this BLOCKED mission with no eligible resource (P10:
     routing blocks the task and its mission), or None. Every BLOCKED task must
@@ -33,7 +45,7 @@ def _no_resource(conn, mission_id):
         last = conn.execute('SELECT body FROM route_decisions WHERE task_id = ? '
                             'ORDER BY created_at DESC, rowid DESC LIMIT 1',
                             (t.entity.id,)).fetchone()
-        route = json.loads(last[0]) if last else None
+        route = _body(last[0]) if last else None
         if not route or route.get('result') != 'blocked':
             return None
         found = found or route

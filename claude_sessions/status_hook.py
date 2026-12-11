@@ -35,7 +35,7 @@ _SID = re.compile(r'[\w-]+')
 
 def _cfgdir(data):
     tp = data.get('transcript_path')
-    if isinstance(tp, str) and is_absolute(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))) == 'projects':
+    if isinstance(tp, str) and is_absolute(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))).lower() == 'projects':
         return os.path.dirname(os.path.dirname(os.path.dirname(tp)))
     return os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
 
