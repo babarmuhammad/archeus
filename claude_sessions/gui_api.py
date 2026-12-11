@@ -3152,10 +3152,7 @@ def api_history_diff(q, body):
     p = diffview.target_path(path, folder, key)
     cur = ''
     if p and os.path.isfile(p):
-        try:
-            cur = open(p, encoding='utf-8', errors='ignore').read()
-        except Exception:
-            cur = ''
+        cur = diffview._read_exact(p) or ''      # the reader read_version uses: both sides compare equal
     if key == 'memory_graph':
         # a line diff of two serialised graphs is thousands of lines of JSON
         # punctuation. What changed is which FACTS came and went.

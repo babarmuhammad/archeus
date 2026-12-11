@@ -145,7 +145,8 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
             p = os.path.join(d, GRAPH_NAME)
             if not os.path.isfile(p):
                 continue
-            old_text = open(p, encoding='utf-8-sig', errors='ignore').read()
+            # the bytes as diffview's restore reader sees them, so the snapshot and the live file compare equal
+            old_text = open(p, encoding='utf-8-sig', errors='surrogateescape', newline='').read()
             try:
                 old = json.loads(old_text).get('entities') or []
                 old_keys = {(e.get('repo'), e.get('name')) for e in old}
@@ -326,6 +327,7 @@ def clear_scan_lock(project_path):
     global _scan_lock_root
     p = _scan_lock_path(project_path)
     root = _lock_root(project_path or '')
+    removable = True                          # no file: nothing of a live owner's to protect
     if p and os.path.isfile(p):
         try:
             with open(p, encoding='utf-8') as f:
@@ -344,6 +346,8 @@ def clear_scan_lock(project_path):
                 os.remove(p)
             except Exception:
                 pass                          # the real owner may have removed it first
+    if not removable:
+        return                                # a declined clear leaves the live owner's bookkeeping alone
     _scan_lock_roots.discard(root)
     _scan_lock_owner.pop(root, None)
     if _scan_lock_root == root:
