@@ -112,12 +112,12 @@ def judge(footprint_mb, warm_runs):
     else:
         footprint = "FAIL (limit %d MB)" % FOOTPRINT_LIMIT_MB
     paints = [r["first_paint_s"] for r in warm_runs if r.get("first_paint_s") is not None]
-    if len(paints) < WARM_RUNS:
-        timing = "INCONCLUSIVE (%d of %d warm runs observed a paint or exposure event)" % (len(paints), WARM_RUNS)
-    elif statistics.median(paints) < FIRST_PAINT_LIMIT_S:
-        timing = "PASS (PROPOSED)"
-    else:
+    if paints and statistics.median(paints) >= FIRST_PAINT_LIMIT_S:
         timing = "FAIL (limit %d s)" % FIRST_PAINT_LIMIT_S
+    elif len(paints) < WARM_RUNS:
+        timing = "INCONCLUSIVE (%d of %d warm runs observed a paint or exposure event)" % (len(paints), WARM_RUNS)
+    else:
+        timing = "PASS (PROPOSED)"
     return footprint, timing
 
 
