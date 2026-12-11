@@ -152,6 +152,8 @@ Rows added from `docs/research/2026-12-v2-a0b-py310-wheels-and-licences.md` (sou
 | 52 | winrt-Windows.Media.SpeechSynthesis 3.2.1 and winrt-runtime 3.2.1 | Python route to Windows speech (row 24) | MIT (PyPI SPDX; LICENSE on main, "Copyright (c) Microsoft Corporation") | not applicable | CLEAR (basis: registry field and LICENSE on main) | Binding licence only. Voice terms stay row 24 UNKNOWN. | row 24 (voice terms) | fyq1118 doc §1; https://raw.githubusercontent.com/pywinrt/pywinrt/main/LICENSE |
 | 53 | torch 2.14.1 | runtime of coqui-tts (row 33), extra `cpu` or `cuda` | BSD-style PyTorch notice (LICENSE at tag v2.14.1); PyPI SPDX mixed expression (Apache-2.0, BSD-2/3, MIT, ISC, Zlib, others) | not applicable | CLEAR (basis: LICENSE at tag and PyPI SPDX field; third-party notices in the file not checked one by one) | Not a V2 candidate on its own. | none named in V2 | fyq1118 doc §5; https://raw.githubusercontent.com/pytorch/pytorch/v2.14.1/LICENSE |
 
+Section 1.7 recount (card fyq1410, 2026-12-11): rows 51, 52 and 53 are all CLEAR (3 rows, no change to any row). Register count with row 34 (card fyq1120) included: CLEAR 40 (37 at the 2026-12-07 record, plus rows 51 to 53), CONFLICT 7, UNKNOWN 6 (19, 20, 24, 39, 45, 46), total 53. The count line in the section 1.7 intro (CLEAR 36 + 3 = 39) is the 2026-12-07 wording and is not edited.
+
 ### 1.8 Wake-word detectors and their data (card fyq1408, 2026-12-11)
 
 Rows added from `docs/research/2026-12-v2-wake-word-detector-licence-scan.md` (card fyq1407; key WW, sources in its section 6; read 2026-12-11 unless the row says otherwise). Status UNKNOWN where the scan could not read the licence. A non-commercial licence recorded in a source is CLEAR here (recorded, not permissive, as row 18); the PV21R-Q3 verdict is in the quote column.
@@ -341,3 +343,4 @@ Source: `docs/research/2026-12-v2-licence-register-primary-sources.md` (sections
 | 47 | UNKNOWN | RESOLVED-CLEAR |
 
 Row 28 (espeakng-loader) is also in that file, as an extra row: CONFLICT here, STILL-UNKNOWN there. It is not one of the 23.
+
