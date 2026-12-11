@@ -546,3 +546,26 @@ Rows (the Codex r75 review's cites, as the new section 2.49 and the A1 note use 
 - Not opened: `tests/v2_research/test_a0a_stream_adapters.py:260` (cited by Codex r75-1, not in this card's list). The file exists; the line was not checked.
 
 Denials: none.
+
+## r91 r76 hand-off (fyq1381)
+
+Base `a8268018` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1381`, branch `pv20-fyq1381`. HEAD checked as `a8268018` before editing (not stale). Edited: the PV-9 note (`docs/research/2026-12-pv9-truncation-sites-note.md`: row H6 after H5; two dated lines after the H5 paragraph; one dated PROPOSED paragraph after the 2026-12-10 measurement proposal) and this section. Nothing in `docs/architecture/` was touched. Verdicts: OK = the cite holds at base; CORRECTED = wording or cite fixed in the note named; NOT WRITTEN = the Codex row is NOT-REAL in the triage, so it was not written.
+
+Rows (Codex r76 hand-off review, Phase A1):
+- `claude_sessions/context_inject.py:194-197` (r76-1, input held whole before the cut): OK. `msgs = list(msgs)` at :194, redacted `bodies` at :195, `pieces` at :196-197. Dated line added in PV-9 after the H5 paragraph (`:108`-area, r76-1 line).
+- `claude_sessions/transcript.py:39-45` (r76-1, accumulation): OK. `out = []` at :39, loop :40-44, `out.append(m)` at :44, `return out` at :45.
+- `claude_sessions/context_inject.py:198-204` (budget loop, added to r76-1 line): OK.
+- `claude_sessions/context_inject.py:26` (`_BUDGET_CHARS = 60_000`): OK.
+- `claude_sessions/context_inject.py:190-220` (`_hand_off_body`) and `:239` (call): OK.
+- `docs/architecture/p12-design-gate.md:433-438` (r76-2, V1 never reads the legacy file): OK. The sentence is at :434 ("retirement gate; V1 never writes or reads it"); cited as :434 in the PV-9 "Legacy only" line.
+- `docs/architecture/p12-design-gate.md:431-438` (12.3, V1 delivery path `.archeus/sessions/<target-session-id>.md`): OK. Used as the source of the H6 "ends up in" column.
+- `archeus/core/sessions/render.py:138-143` (r76-2, V1 renderer cut): OK with wording. `TURNS = 40` at :17 and `ARTIFACT_CAP = 24000` at :16 (Codex values hold). Selection `turns[-TURNS:]` at :139; `_cap(..., ARTIFACT_CAP, keep='tail')` at :141. Wording point: the 40-turn selection is not fully silent, because the header at :138 states "the last 40"; only the count of dropped turns is unstated. Recorded in H6 as "partly marked", not as "silent".
+- `archeus/core/sessions/render.py:122` (`def handoff`): OK. The mission branch (`state` set) cuts its head with `_cap(..., ARTIFACT_CAP)` at :137; the H6 row covers it (not in the Codex row).
+- `archeus/core/sessions/render.py:23-29` (`_cap`, `keep='tail'` drops the oldest text, marker `[... N characters omitted ...]` at :28): OK.
+- `docs/research/2026-12-pv9-truncation-sites-note.md:106` (H5 row): OK at base; H6 row inserted after it.
+- `docs/research/2026-12-pv9-truncation-sites-note.md:162` (measurement proposal, PROPOSED 2026-12-10): OK at base; the new PV-9 PROPOSED (r76-2) paragraph follows it.
+- `claude_sessions/context_inject.py:210` (r76-3, `cut = len(newest) - budget`): NOT WRITTEN. The triage marks r76-3 NOT-REAL; the omitted body count is `len(newest) - budget`, which matches the code, so the H5 text stays as written. (The line was seen in the same read, not re-analysed.)
+
+r84 and r85 sections (`## r84 r68 gaps (fyq1348)`, `## r85 r69 gaps and r74 corrections (fyq1357)`): not edited.
+
+Denials: none.
