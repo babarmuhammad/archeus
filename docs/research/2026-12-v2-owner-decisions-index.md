@@ -180,6 +180,7 @@ These questions are raised by the design notes and are not in sections 2.1 to 2.
 | S14 | Refuse or silently move a task whose base is stale at dispatch? | Refuse, using the existing `binding` stop reason (PV28-Q5). | PV-28 (V1.x); PV-24 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:725` (was `:764` at 77c84b83), `:507` | Note: `docs/research/2026-12-v2-missing-seams-design-note.md` §1 and §6. Field name: C6 |
 | S15 | Add claim fields (`claimed_by`, `claimed_at`, lease) to Task now, and at what lease length? | Add no claim fields until the PV-24 design note is accepted. | PV-24 (V2 external lane) | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:726` (was `:765` at 77c84b83), `:503` | Note: `docs/research/2026-12-v2-missing-seams-design-note.md` §2 and §6 |
 | S16 | Which `review_gate` values does V1.x accept? (Same question as PV28-Q4.) | `none` and `human` only. `independent_code` waits for a full read of `reviewer.py`. | PV-28 (V1.x) | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:727` (was `:766` at 77c84b83), `:507` | Note: `docs/research/2026-12-v2-missing-seams-design-note.md` §3 and §6 Updated 2026-12-08 (fyq1248): the removed `:766` row (77c84b83) says `Task` has no `verify_command` or `review_gate`, not `independent_code`; the `independent_code` answer is not traced to that row and is left for the owner. |
+| dated note 2026-12-11 (fyq1447) | See Q78 (`.collab/runs/owner-answers-r60.md:21`, answered 2026-12-08): re-add the two removed V2 rows and re-point the index; C6 and S16 stay open. Row status unchanged. | | | | |
 
 ### 2.11 PV-13 confinement status note (`docs/research/2026-12-pv13-confinement-status-note.md`, section 4): 6 questions
 
@@ -1126,4 +1127,20 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 | R78-2 (2.50) | open | none | STILL-OPEN | Q139 not in answers |
 | R78-3 (2.50) | proposed docs line | none | STILL-OPEN | no owner decision needed |
 | R79-1, R79-2 (2.51) | open | none | STILL-OPEN | Q141 not in answers |
+
+### Round 60 check (fyq1447, 2026-12-11)
+
+Scope: `.collab/runs/owner-answers-r60.md` (61 lines, answers dated 2026-12-08 and 2026-12-09), read in full. It holds 41 question ids (Q71 is answered twice). Only Q78 (r60:21) bears on a V2 index row. The other 40 ids are V1 Archeus core (self-update, delete guard, router, redaction, statusline, memory prune, TUI, manager) and were skipped: none maps to a row here.
+
+Moved to DECIDED: none. Q78 says "C6 and S16 stay open", so neither row's status changes.
+
+Noted (dated note row, status unchanged): S16 in 2.10 (row added below it). C6 has no row of its own in the tables (its entry is in section 4); it is covered by this subsection only. Both are on r60:21 (Q78): re-add the two removed V2 rows from `77c84b83` and re-point the index.
+
+Re-point check (not fixed here, for the owner or the next card): the rows are back in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` at this base: base revision at :727, claim and lease at :728, `verify_command` and `review_gate` at :729. The index cites do not match them: S14 cites :725 (the table header row), S15 cites :726 (the separator row) and S16 cites :727 (the base revision row; the `verify_command` row is :729). Line 4 still says REMOVED.
+
+Contradictions: none found between r60 and an index recommendation or an earlier answer (r51, r52, r59) on a V2 row. Two overlaps, not resolved:
+- Q124 (r60:61, a rejected action gets failure class `rejected`) and PV23-Q6 (a mission reject ends CANCELLED, read from the approval row). They name different objects (action and mission), so no conflict is recorded.
+- R68-3 (`:717`) says "Carried by Q123". r60 has no Q123 (it has Q122 and Q124), so R68-3 has no answer.
+
+Out of scope, reported only: PV21R-Q1 cites `r64:44`, and no `owner-answers-r64` file exists in `D:\Archeus\.collab\runs` (only r60 among the r6x files).
 
