@@ -51,7 +51,10 @@ _FOR = re.compile(r'^(.*?)\s+for\s+(.+)$', re.I)
 
 
 def key(text):
-    return ' '.join(unicodedata.normalize('NFC', text.casefold()).split())
+    # ponytail: Cf (zero-width, soft hyphen, BOM) dropped after casefold and NFC, so a pasted
+    # or dictated title matches the plain one (T-2735 f9)
+    folded = unicodedata.normalize('NFC', text.casefold())
+    return ' '.join(''.join(c for c in folded if unicodedata.category(c) != 'Cf').split())
 
 
 def parse(text):
@@ -81,13 +84,34 @@ def _one(matches):
     return matches[0] if len(matches) == 1 else None
 
 
-def _mission(conn, arg):
-    live = [r.entity for r in rows.where(conn, entities.Mission)
+def _live_missions(conn):
+    return [r.entity for r in rows.where(conn, entities.Mission)
             if r.entity.state not in states.terminal('mission')]
+
+
+def _mission(conn, arg):
+    live = _live_missions(conn)
     if ids.is_id(arg, 'mission'):
         return _one([m for m in live if m.id == arg] or
                     [r.entity for r in rows.where(conn, entities.Mission) if r.entity.id == arg])
     return _one([m for m in live if key(m.title) == key(arg)])
+
+
+def ambiguous_missions(conn, text):
+    """The ids of the live missions a mission verb's title names when two or more
+    fold to one key (T-2735 f10, owner Q202 A). `resolve` is None for such a text (the
+    brain's, unchanged); the caller reports these missions to the user. [] otherwise."""
+    p = parse(text)
+    if p is None or p.verb not in MISSION_VERBS + ('stop', 'start') or not p.arg:
+        return []
+    if ids.is_id(p.arg, 'mission'):
+        return []
+    live = _live_missions(conn)
+    hits = [[m for m in live if key(m.title) == key(a)]
+            for a in dict.fromkeys((_raw_arg(text), p.arg))]
+    if any(len(h) == 1 for h in hits):             # resolve obeys one of them
+        return []
+    return [m.id for m in next((h for h in hits if len(h) > 1), [])]
 
 
 def _thread_mission(conn, mission):
