@@ -1105,14 +1105,10 @@ def devices(app, doc):
         app.ui['pairing'] = dict(out, since=app.now_ms())
     doc.act('P', 'Start pairing', 'admin',
             lambda k, v: app.core.post(endpoints.pair_start(), {
-                'name': v.get('name') or None, 'host_label': v.get('label') or None,
-                'scopes': ['observe', 'control', 'approve', 'admin']
-                if (v.get('admin') or '').lower().startswith('y')
-                else ['observe', 'control', 'approve']}),
+                'name': v.get('name') or None, 'host_label': v.get('label') or None}),
             fields=[('name', 'Name (what the new client is called here)', False),
                     ('label', 'Host label (your name for the machine or phone it runs on)',
-                     False),
-                    ('admin', 'Also grant admin (policy, resources, clients)? y/N', False)],
+                     False)],
             done=keep, sent='A pairing code was made.')
     if code:
         left = max(0, round(code['expires_in'] - (app.now_ms() - code['since']) / 1000))
@@ -1122,6 +1118,8 @@ def devices(app, doc):
             return
         doc.add('  ' + app.st.paint('Valid for %d s, once. Scopes: ' % left)
                 + T(app, ', '.join(code['scopes'])))
+        if code.get('code'):
+            doc.add('  ' + app.st.paint('Code: ') + T(app, code['code'], bold=True))
         if code.get('url'):
             doc.add('  ' + T(app, code['url'], bold=True))
             doc.hint('The terminal shows no QR code: open this link on the new client.')
