@@ -16,6 +16,7 @@ Counts addendum (fyq1367, 2026-12-10): section 8 entry 10 (Q136, R73-1) added fr
 Counts addendum (fyq1371, 2026-12-10): section 8 entry 11 (Q138, R75-1 and R75-2) added from index section 2.49. The R75-3 row is fixed in code (9e7c1e49), so it has no paste entry.
 
 Counts addendum (fyq1386, 2026-12-11): section 8 entry 12 (Q139, R78-2) added from index section 2.50. R78-1 is carried by Q136 (entry 10), so it has no new entry; R78-3 is a dated docs line with no owner decision, so it has no paste entry.
+Counts addendum (fyq1391, 2026-12-11): section 8 entry 13 (Q141, R79-1 and R79-2) added from index section 2.51. Neither row changes the ranking (count 1 each, PV-24 trigger B only), so the Counts line above is kept as written.
 
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
@@ -363,6 +364,11 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R78-2. Question: Should a stop or cancel confirmation through the message post need step-up, as ADR-0042 §6 says? Recommendation: Option (2), step-up for cancel only: cancel loses work and cannot be undone; stop, pause and resume keep the `control` scope, since a PIN on an emergency stop slows the one action that must be fast.
    - Source: index section 2.50, row R78-2 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.50); `.collab/reviews/CODEX-REVIEW-design-v2-r78-approvals.md`, row 2. Q139 in `D:\Archeus\.collab\runs\owner-questions-r55.md` also lists options (1) keep P19 and record the exemption in ADR-0042 §6, and (3) step-up for all four. OPEN owner question; no note text is proposed.
 
+13. **Q141 (R79-1, R79-2): index section 2.51, PV-24 dispatch against a live claim and claim disposition on LOST, from Codex r79 (PV-24 claim-lock design note).**
+   - R79-1. Question: Should dispatch skip a READY task that another client holds under a live claim, with a generation number on each claim that refuses late requests from an expired holder? Recommendation: Option (1) as recommended in Q141 (a): dispatch skips a task with a live claim held by someone else, and every claim carries a generation number checked on each later claim action; no new task state.
+   - R79-2. Question: When the claim holder's execution is LOST, what happens to the claim? Recommendation: Option (1) as recommended in Q141 (b): settle the claim in the same transaction as the execution's end, released when the task goes back to READY for a retry and closed when it FAILS; option (2), leaving it to expire on its lease, is not recommended.
+   - Source: index section 2.51, rows R79-1 and R79-2 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.51); `docs/research/2026-12-pv24-claim-lock-board-design-note.md`, "Open design gaps (Codex r79, 2026-12-11)" items 1 and 2. PROPOSED in the note; Q141 (a) and (b) in `D:\Archeus\.collab\runs\owner-questions-r55.md`. OPEN owner question; no decision recorded.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -376,3 +382,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - fyq1367 pass (2026-12-10): entry 10 (Q136, R73-1) added to section 8 from index section 2.48, text copied from the new row; Counts addendum added; R73-3 has no paste entry (correction in the PV-6 draft); no answered marker added; no test run; no network.
 - fyq1371 pass (2026-12-10): entry 11 (Q138, R75-1 and R75-2) added to section 8 from index section 2.49, text copied from the new rows; Counts addendum added; R75-3 has no paste entry (fixed in code 9e7c1e49); no answered marker added; no test run; no network.
 - fyq1386 pass (2026-12-11): entry 12 (Q139, R78-2) added to section 8 from index section 2.50, text copied from the new row; Counts addendum added; R78-1 is carried by Q136 (entry 10) and R78-3 is a docs line, so neither has an entry; no answered marker added; no test run; no network.
+- fyq1391 pass (2026-12-11): entry 13 (Q141, R79-1 and R79-2) added to section 8 from index section 2.51, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.

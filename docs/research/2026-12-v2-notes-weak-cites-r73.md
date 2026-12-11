@@ -617,3 +617,27 @@ Base `9cb93e50` (worktree `pv20-fyq1390`). Every cite below was opened at the ba
 - `tools/v2_research/a0a_bench.py:422-425`: OK. First-yield time.
 - `tools/v2_research/a0a_bench.py:528, 534, 547-549, 587` (`run_endpoint`): OK. `stream_t0`, piece stamps, `final_text_s` (a1:49, a1:129).
 - `archeus/core/application/conversation.py:435`: OK. Four verbs (chat-confirm:64, r76 item 1).
+
+## r94 r79 PV-24 (fyq1391)
+
+Source: `.collab/reviews/CODEX-REVIEW-design-v2-r79-pv24.md` (VERDICT CHANGES, 2 rows), triage `.collab/runs/triage-codex-design-v2-r79.md`. Base fcb02050 (worktree `pv20-fyq1391`). Every cite below was opened on that base in fyq1391. Docs only: no test, no network.
+
+- `archeus/core/engine.py:275` (`if t.state == 'READY' and self._admit(m, t)`): OK. The first READY task that `_admit` accepts is started; no holder check (r79-1). The review's "near :275" holds.
+- `archeus/core/engine.py:276` (`return self._start(m, t)`): OK.
+- `archeus/core/engine.py:293` (`def _admit`): OK, read only; the path rule per pv24:78 is the only gate named there.
+- `archeus/core/application/work.py:328` (`def dispatch_task`): OK, the def. Not in the review; added so the Task load cite is findable.
+- `archeus/core/application/work.py:336` (`t = lifecycle.load(tx, entities.Task, task_id)`): OK. The Task load of dispatch_task (r79-1).
+- `archeus/core/application/work.py:338-349` (mission EXECUTING check `:338-340`, plan version `:341-344`, `check_dispatch` authorisation `:345-349`): OK. No claim holder is checked in the range (r79-1).
+- `archeus/core/execution/manager.py:682` (`if st.exit_code is None and e.state in ('STARTING', 'RUNNING')`): OK, the state test.
+- `archeus/core/execution/manager.py:684-686` (grace: `start_timeout` for STARTING, `lost_after` otherwise): OK (r76 cite holds).
+- `archeus/core/execution/manager.py:695` (`self._do(X.lost, execution_id=e.id, reason='the process is gone and left no readable exit')`): OK as a call, CORRECTED in wording. The review says "lost() for RUNNING processes"; the call covers STARTING or RUNNING (`:682`), so a STARTING process with no exit is included (r79-2). Matches the r76 correction at pv24:108.
+- `archeus/core/application/executions.py:589` (`return lost(tx, actor=actor, execution_id=e.id, ...)`): OK, the one direct caller of `lost()`, for a STARTING execution with no output (pv24:106, pv24:107).
+- `archeus/core/application/executions.py:680` (`def lost`): OK.
+- `archeus/core/application/executions.py:684-685` (`to_lost` map: `STARTING` to `start_timeout`, `RUNNING` to `heartbeat_missing`): OK. The map opens at `:684`, the RUNNING entry is `:685` (pv24:106, pv24:108).
+- `archeus/core/application/executions.py:690` (`reconciled_kill` fire, `charged: True`): OK.
+- `archeus/core/application/executions.py:720` (`def charged_failure`): OK, the def. The retry and final fires are at `:725-726` and `:727-729` (the review's ":720 retries or fails" names the function, not a line that fires).
+- `docs/research/2026-12-pv24-claim-lock-board-design-note.md:106` (§2h: "No caller fires `heartbeat_missing` for a RUNNING execution"): CONTRADICTED by the r76 correction at `:108` and by `manager.py:682-695`; not edited here (fyq1391 adds entries only). Covered by gap r79-2.
+- `docs/research/2026-12-pv24-claim-lock-board-design-note.md:133` and `:137` (section 3b sentences "a claimed READY task stays READY" and "a process that is gone and left no exit ends through `lost()` ... the Task retries as today"): OK. Dated pointers "(see Open design gaps r79-1)" and "(see r79-2)" added after them.
+- `docs/research/2026-12-pv24-claim-lock-board-design-note.md:243-249` (the r67-2 proposal): OK. Its `engine.py:275-276` and `work.py:336` cites agree with the lines above; the r79-1 entry notes that it does not cover the late-request fence.
+
+r79-1 and r79-2 are design gaps, not runtime checks: no test run, no behaviour probed. Denials: none. Network: none.
