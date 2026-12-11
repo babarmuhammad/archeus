@@ -12,6 +12,10 @@ The owner (2026-12-12): every mission must carry the same living roadmap we use 
 - **Q158, unit:** Core-measured active hours are canonical; days are shown through a stated, configurable conversion; the weekly-quota view is an optional extra.
 - **Q159, who follows the contract:** every task Archeus dispatches is hard-gated (no dispatch without a persisted estimate; the hand-back is parsed). Sessions the user opens get the contract injected and are never blocked.
 
+## Evidence on estimates (2026-12-12 scan, docs/research/2026-12-agent-practice-scan-r1.md)
+
+Agents estimate their own runtime poorly (arXiv 2610.09944 "AgentTime": typical deviation 1.2x to 2.9x; a second study finds weak correlation). So the baseline estimate comes from the coordinator and from calibrated history (MR-11), and the worker only acknowledges or challenges it (MR-8); an agent's own guess is never the basis of the percentage. Any speedup or accuracy figure published from our records states its selection bias (which tasks were recorded, by whom), as METR does for its uplift studies (24 Feb 2026 update).
+
 ## Open points still to decide (recommendations from the design pass; not owner decisions)
 
 Progress after failed work (keep the spent formula, show accepted scope beside it); who estimates first (coordinator baseline before dispatch, worker acknowledgement before tools); re-estimation authority (workers propose, coordinator records); missing hand-backs (keep measurements, bounded repair, then reconciliation; never re-run coding for paperwork); legacy missions (unknown, estimate required before the next dispatch); coordinator and reviewer overhead (separate, counted once). These are settled card by card; any that changes scope goes to the owner.
