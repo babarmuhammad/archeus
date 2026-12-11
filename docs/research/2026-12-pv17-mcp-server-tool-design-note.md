@@ -41,7 +41,7 @@ Inbound MCP opt-ins for executions are closed: no MCP opt-in is admitted to an i
 
 ## 3. The Core API an MCP server would wrap
 
-The route table is `archeus/api/routes.py:1146` (`ROUTES`). Each row has a scope: `observe`, `control`, `approve` or `admin` (`archeus/api/auth.py:25`, `SCOPES`). The class map is `routes.py:1358` (`_NAMED`), `:1390` (`CLASS`) and `:1392` (`PRIVILEGED`). Every observe route is class `observe`. A route whose class is unclear counts as privileged (`routes.py:1355-1357`).
+The route table is `archeus/api/routes.py:1146` (`ROUTES`). Each row has a scope: `observe`, `control`, `approve` or `admin` (`archeus/api/auth.py:25`, `SCOPES`). [STALE at ad700e46, 2026-12-11 (fyq1433): not every row has a scope. Public rows have scope None: `/`, `/assets/*`, `/sw.js`, `/manifest.webmanifest` (`routes.py:1217-1221`), `launch/redeem` (`routes.py:1254`) and `pair/redeem` (`routes.py:1262`). The `ROUTES` docstring (`routes.py:3-5`) says the same.] The class map is `routes.py:1358` (`_NAMED`), `:1390` (`CLASS`) and `:1392` (`PRIVILEGED`). Every observe route is class `observe`. A route whose class is unclear counts as privileged (`routes.py:1355-1357`).
 
 Scope enforcement happens in one place: `archeus/api/server.py:529-530` (`route.scope not in self.principal['scopes']` gives `403 scope_required`). A handler checks the scope again for its own sub-operation: `routes.py:226-227` (grant scopes), `routes.py:284` (pair scopes), `routes.py:889-890` (approve scope on a chat-borne decision).
 
@@ -95,7 +95,7 @@ NEW items, all of them: the MCP transport adapter itself, the resource URI schem
 |---|---|---|
 | `POST /v1/approvals/{id}/decide` | `routes.py:1317` | approve scope; an outside agent must not approve (section 4) |
 | `POST /v1/plans/{id}/edit`, `POST /v1/verifications/{id}/decide`, `POST /v1/missions/{id}/review` | `routes.py:1162`, `:1324`, `:1328` | approve scope |
-| `POST /v1/devices/launch/code`, `.../pair/start`, `.../pair/redeem`, `.../revoke` | `routes.py:1182`, `:1190`, `:1192`, `:1186` | authority: create or extend a credential (`routes.py:1361`) |
+| `POST /v1/devices/launch/code`, `.../pair/start`, `.../pair/redeem`, `.../revoke` | `routes.py:1182`, `:1190`, `:1192`, `:1186` | authority: create or extend a credential (`routes.py:1361`) [STALE at ad700e46, 2026-12-11 (fyq1433): revoke is not in the authority class. `POST /v1/devices/{id}/revoke` is in the privileged class (`routes.py:1450`); `_NAMED['authority']` (`routes.py:1431-1433`) lists only the launch and pair routes.] |
 | `POST /v1/accounts`, `POST /v1/accounts/{id}/state` | `routes.py:1249`, `:1251` | admin; account homes |
 | `POST /v1/policies/*`, `POST /v1/opt-ins`, `POST /v1/automations*`, `POST /v1/provider-terms/{id}` | `routes.py:1303-1307`, `:1259`, `:1347-1349`, `:1244` | admin |
 | `POST /v1/estop`, `POST /v1/rearm` | `routes.py:1272`, `:1273` | control, but safety state; owner may add later (Q5) |
