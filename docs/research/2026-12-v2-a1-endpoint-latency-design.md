@@ -47,6 +47,7 @@ design §1a) within the target the owner sets (PV1-Q1; open, `runs\owner-questio
 - Units: seconds. Percentiles in seconds to 3 places.
 
 **Current bench gap:** `_consume` keeps only the first yield time (`a0a_bench.py:422-425`). The last yield time is
+Corrected 2026-12-11 (r76): true for the batch path only. `_consume` (`tools/v2_research/a0a_bench.py:416-426`) keeps the first yield time and the last text, not the last yield time. The streaming path `run_endpoint` (`a0a_bench.py:587`) records `final_text_s` from the last piece (`pieces[-1]`, `:547-549`, with `stream_t0` at `:528`).
 not recorded. It must be recorded (section 3).
 
 ## 2. Speech-end mark per clip, without VAD
@@ -127,6 +128,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
 - `speech_end_s` (from the manifest);
 - `first_partial_s` (existing field meaning, now on the stream clock);
 - `final_text_s`: the time of the last yield (the change to `_consume`, `a0a_bench.py:416-426`);
+Corrected 2026-12-11 (r76): the stream-relative timestamps are not in `_consume`. They are in `run_endpoint` (`tools/v2_research/a0a_bench.py:587`): `stream_t0` at `:528`, each piece stamped at `:534`, `final_text_s` set at `:549`. A change for `final_text_s` belongs in `run_endpoint`; `_consume` (`:416-426`) is the batch path.
 - `stream_end_s`: the time the feeder hands out the last frame (= `duration_s`, checked);
 - `pacer_max_lag_s`.
 

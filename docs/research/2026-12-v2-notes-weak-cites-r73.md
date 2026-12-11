@@ -589,3 +589,31 @@ Source: `.collab/reviews/CODEX-REVIEW-design-v2-r78-approvals.md` (VERDICT CHANG
 - `docs/research/2026-12-v2-chat-confirm-voice-note.md:32` (stop row, `Route: routes.py:880-882`): CORRECTION, not edited (outside this card's scope): the route is now `routes.py:885-891`.
 
 r78-1 is a cross-reference under Q136: no new line in this file. r84 and r85 sections not edited. Denials: none. Tests: none run. Network: none.
+
+## r93 r76 corrections (fyq1390)
+
+Base `9cb93e50` (worktree `pv20-fyq1390`). Every cite below was opened at the base; each is OK or the correction. The r76 note section 4 is marked item by item. The owner index and `docs/architecture/` were not edited.
+
+- `archeus/api/schemas.py:1159` (`POST_MESSAGE`): OK. Definition has no `open` key, so it is closed.
+- `archeus/api/schemas.py:1154`: CORRECTED. That is `IMPORT_MEETING`; `POST_MESSAGE` is at `:1159` (chat-confirm:28, pv3:4).
+- `archeus/api/schemas.py:1117-1128`: CORRECTED. Other shapes, not `POST_MESSAGE` (chat-confirm:28).
+- `archeus/core/domain/shapes.py:79-83`: CORRECTED. Refusal is at `:82-85`; `:79` is the required-key check (chat-confirm:28).
+- `archeus/core/domain/shapes.py:82-85`: OK. `if name not in props:` at `:82`, `raise Invalid(sub, 'is not a known field')` at `:85`.
+- `archeus/api/auth.py:277-287`: OK. `StepUpFailures`, `LIMIT = 5` at `:286`, `WAIT_S = 900.0` at `:287`; the device stays live (pv6:91, corrected at pv6:92).
+- `archeus/api/auth.py:278`: CORRECTED. Docstring line; the limit is at `:286` (pv6:91).
+- `archeus/core/application/executions.py:588`: CORRECTED. `if not output:`; the direct `lost()` call is at `:589` (pv24:106).
+- `archeus/core/application/executions.py:589`: OK. `return lost(tx, actor=actor, execution_id=e.id,`.
+- `archeus/core/application/executions.py:679-692`: OK. `def lost` at `:680`.
+- `archeus/core/application/executions.py:685`: OK. `'RUNNING': 'heartbeat_missing'`.
+- `archeus/core/execution/manager.py:682-697`: OK. Grace check and `self._do(X.lost, ...)` at `:695` for STARTING or RUNNING with no readable exit (pv24:106).
+- `archeus/core/execution/manager.py:1235, 1266, 1310, 1340, 1439, 1448, 1532`: OK as `X.lost` callers (seen in grep). 1448 and 1532 were missing from the r76 list (pv24:106).
+- `archeus/core/execution/manager.py:668-670`: CORRECTED. `:668` is `def _watch`; the reads are at `:685-686` (pv24:133 STALE text).
+- `archeus/core/execution/manager.py:685-686`: OK. `gone_since` grace; `start_timeout` for STARTING, `lost_after` otherwise.
+- `archeus/core/execution/manager.py:682`: CORRECTED. `if st.exit_code is None` check; the collect call is at `:698` (pv24:134 STALE text).
+- `archeus/core/execution/manager.py:698`: OK. `self._collect(e, p, st, ...)`.
+- `archeus/core/execution/manager.py:652`: CORRECTED. Inside `_seeded` (def `:640`), not `_workspace` (def `:610`); calls `_store_inputs` (pv24:166 STALE text).
+- `archeus/core/execution/manager.py:680`: OK. `st = adapter.status(handle)` in `_watch`.
+- `tools/v2_research/a0a_bench.py:416-426` (`_consume`): OK for the batch path. Keeps first yield and last text, no last time (a1:49).
+- `tools/v2_research/a0a_bench.py:422-425`: OK. First-yield time.
+- `tools/v2_research/a0a_bench.py:528, 534, 547-549, 587` (`run_endpoint`): OK. `stream_t0`, piece stamps, `final_text_s` (a1:49, a1:129).
+- `archeus/core/application/conversation.py:435`: OK. Four verbs (chat-confirm:64, r76 item 1).
