@@ -126,6 +126,8 @@ Open questions for the owner (not answered by evidence in this part):
 3. Q166 (new, proposed): if C is ever wanted, which sites and which legal review would be required? Recommended: none for now; A stands.
 Parked as owner questions only; not sent to the owner from this part (subagents cannot ask the user).
 
+- Q179 (2026-12-12): no card uses Obscura until a need appears; Playwright on the installed Chrome stays the test browser.
+
 ## Not checked
 
 - Windows build of Obscura (only the Linux builds ran); source build; WebGL preview build; real-world sites (by design: only our own pages); long-running memory beyond 50 pages; deno_core, wreq and BoringSSL licences at source.

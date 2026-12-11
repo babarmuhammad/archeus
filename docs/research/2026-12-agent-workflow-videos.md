@@ -7,6 +7,9 @@ Three long videos a short reel recommended, read from captions or a transcript b
 - Q173: a mission intake interview (one question at a time, each with a recommended answer) is stored as a Core record of the mission in V1.x; the conversational UI comes with V2. Row PV-47.
 - Q174: the coordinator approves a worker's plan against its card before the first edit; the owner is asked only when the plan changes the scope. Row PV-48.
 - Q175: the context-size warning threshold comes from the PV-9 measurements, not from the 100K tokens quoted in the videos.
+- Q176: rows PV-44, PV-46, PV-47 and PV-48 go into the V1.x phase after V1 (the V1 date does not move).
+- Q177: thin end-to-end slices, the away-safe flag, save-and-confirm stop, decision and next-step hand-back fields, side questions and a backup harness are acceptance lines on PV-28, PV-33, PV-37, PV-39 and MR-4; the coordinator's own cards are thin slices from 2026-12-12.
+- Q178: the motion items (sliding tab highlight, visible re-sort, animated undo, interruptible motion) and the row-action label audit fold into U1.
 - Not adopted: "do not read the PRD, trust alignment" (Pocock, 0:35:19): it conflicts with the rule that claims are checked against the diff and the test output.
 
 ## Sources and how the text was got
