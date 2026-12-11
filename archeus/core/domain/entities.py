@@ -1072,7 +1072,7 @@ MODEL_TIERS = ('small', 'mid', 'large')
 EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
 WORKSPACE_MODES = ('in_place', 'worktree')
 #: Why an execution was stopped (P11, p11-design-gate §20.1).
-STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'breaker', 'pause_timeout', 'cancel',
+STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
                 'binding', 'disarmed',
                 # P11 as built (§28 note 11): the task's workspace could not be made
                 'workspace',

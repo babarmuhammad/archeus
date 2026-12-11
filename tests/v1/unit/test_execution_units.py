@@ -297,7 +297,7 @@ def test_the_execution_machine_is_p1s_plus_exactly_the_six_p11_edges():
 def test_the_task_and_mission_machines_did_not_change():
     task = {(a, b, t) for a, b, t, _g in states.edges('task') if t is not None}
     assert ('RUNNING', 'PAUSED', 'pause') in task             # kept, unused in V1 (D7)
-    assert len(task) == 23
+    assert len(task) == 21
 
 
 # ── §19 redaction, §12.4 breaker constants, D9 ──────────────────────────────
@@ -312,7 +312,7 @@ def test_a_secret_never_reaches_an_event(secret):
 
 def test_the_breaker_and_the_uncharged_ends_are_the_gates():
     assert (X.STORM, X.STORM_WINDOW_S, X.PERSIST, X.BEAT_S, X.COOLDOWN_S) == (5, 600, 2, 60, 300)
-    assert set(X.UNCHARGED) == {'user', 'estop', 'ceiling', 'limit', 'breaker',
+    assert set(X.UNCHARGED) == {'user', 'estop', 'ceiling', 'limit',
                                 'pause_timeout', 'cancel', 'binding', 'disarmed',
                                 # P12: a hand-off spends no attempt (p12-design-gate D20)
                                 'pressure', 'handoff_user',

@@ -58,7 +58,7 @@ def mission_branch(mission_id):
     a task branch is `archeus/<mission-id>.<task-key>` beside it."""
     return 'archeus/%s' % mission_id
 #: stops that do not wait for a boundary
-_NOW = ('estop', 'limit', 'disarmed', 'breaker')
+_NOW = ('estop', 'limit', 'disarmed')
 PROGRESS_S = 1.0
 #: context pressure that hands an execution off (execution-architecture §6), and
 #: what the PreCompact backstop counts as (p12-design-gate §13.1; ADR-0047 §3)

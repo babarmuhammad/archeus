@@ -684,14 +684,14 @@ def test_redispatch_needs_a_plan_in_force(core):
     """Held before any plan: `unblock` then `redispatch` by name cannot reach
     EXECUTING; `resume` takes the mission back to UNDERSTANDING instead."""
     mid = core.mission()
-    for t in ('start', 'needs_clarification', 'unblock'):
+    for t in ('start', 'understood', 'context_ready', 'challenge_raised', 'unblock'):
         core.do(core.missions.fire, mission_id=mid, trigger=t, reason='x')
     with pytest.raises(lifecycle.GuardFailed, match='no approved plan is in force'):
         core.do(core.missions.fire, mission_id=mid, trigger='redispatch', reason='x')
     core.do(core.missions.fire, mission_id=mid, trigger='redispatch_before_plan', reason='x')
     assert core.row(entities.Mission, mid).entity.state == 'UNDERSTANDING'
     other = core.mission()
-    for t in ('start', 'needs_clarification'):
+    for t in ('start', 'understood', 'context_ready', 'challenge_raised'):
         core.do(core.missions.fire, mission_id=other, trigger=t, reason='x')
     assert core.do(core.missions.resume, mission_id=other)['state'] == 'UNDERSTANDING'
     assert core.engine.run(other)['state'] == 'COMPLETED'      # through a plan, like any other

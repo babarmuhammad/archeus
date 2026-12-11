@@ -240,7 +240,7 @@ def test_affinity_dropped_by_since_result_and_stop_reason(affinity):
     affinity['routes'] = [_route('rdA', '2026-03-01T00:00:00Z', harness='h1'),
                           _route('rdB', '2026-03-02T00:00:00Z', harness='h2', result='fallback')]
     assert resources._affinity(None, _mission())['harness'] == 'h2'
-    for stop in ('ceiling', 'limit', 'breaker'):
+    for stop in ('ceiling', 'limit'):
         affinity['executions'] = [SimpleNamespace(route_decision_id='rdB', stop_reason=stop)]
         assert resources._affinity(None, _mission())['harness'] == 'h1'
     affinity['executions'] = [SimpleNamespace(route_decision_id='rdB', stop_reason='done')]

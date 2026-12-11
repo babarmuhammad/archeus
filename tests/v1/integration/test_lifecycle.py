@@ -108,8 +108,8 @@ def _fire(run, facts, mid, trigger, **kw):
     return run('fire', mid, trigger=trigger, reason='test: %s' % trigger, **kw)
 
 
-#: RESUMED held from EXECUTING, so both of its exits are legal from there.
-PRE_PLAN_RESUMED = ('start', 'needs_clarification', 'unblock')
+#: RESUMED held from REASONING before any plan: `redispatch` is refused there.
+PRE_PLAN_RESUMED = ('start', 'understood', 'context_ready', 'challenge_raised', 'unblock')
 
 
 def _paths():
@@ -482,7 +482,6 @@ def test_pause_and_resume_return_to_execution(db, run, facts, new_mission):
 
 
 @pytest.mark.parametrize('held, block, back', [
-    ('UNDERSTANDING', 'needs_clarification', 'UNDERSTANDING'),
     ('REASONING', 'challenge_raised', 'UNDERSTANDING'),
     ('EXECUTING', 'block', 'EXECUTING'),
     ('VERIFYING', 'awaiting_human_acceptance', 'EXECUTING'),
@@ -658,7 +657,7 @@ def _prune_everything(db):
 
 
 @pytest.mark.parametrize('held, hold, back', [('EXECUTING', 'pause', 'EXECUTING'),
-                                              ('UNDERSTANDING', 'needs_clarification',
+                                              ('REASONING', 'challenge_raised',
                                                'UNDERSTANDING')])
 def test_event_retention_cannot_change_where_resume_goes(db, run, facts, new_mission,
                                                          held, hold, back):
