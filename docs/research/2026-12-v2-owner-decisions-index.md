@@ -818,3 +818,223 @@ Changed in pv20-fyq1149 (base 0fc2cfc5): sections 2.37 (Q58), 2.38 (Q60), 2.39 (
 Changed in pv20-fyq1156 (base 9ed9340a): section 2.41 (Q68, OPEN, recommendation (a) as written) added; a dated cite check added to the A0B-N3 row (its design-doc cite holds on this base). No recommendation was decided and no status word of an existing row was changed. Plan rows PV-5 and PV-16 were checked, not edited: Q4 is still INCONCLUSIVE and neither row points to a design.
 
 Changed in pv20-fyq1167 (base b8d37f23): sections 2.42 (Q72) and 2.43 (Q74) added, both OPEN, each with the recommendation copied from `.collab/runs/owner-questions-r55.md`. No recommendation was decided and no existing row changed.
+
+## Cross-check against owner answers (fyq1398, 2026-12-11)
+
+Method. Read in full: `D:\Archeus\.collab\runs\owner-answers-r51.md`, `owner-answers-r52.md`, `owner-answers-r59.md`, `owner-answers-r60.md`. The `owner-questions-*.md` files were not read in full; their ids were checked only as the index quotes them, so an answer that uses a question's own wording may have been missed. Each OPEN, PROPOSED or PENDING row was searched by id and by subject. Result words: MATCH (the cited answer says what the row says), ANSWERED-but-OPEN (an answer covers the row but the row still says open), UNCLEAR (an answer may cover it, reason given), CONFLICT (two answers or an answer and a row disagree), STILL-OPEN (no answer found). No status, question or recommendation was changed. Line numbers are the answer file's lines; `r59` is `owner-answers-r59.md`.
+
+DECIDED and CLOSED rows. The only DECIDED item is ADR-0054 (section 1 item 2, section 4). Its cite `owner-answers-r52.md:413` exists and says native AppContainer, named-pipe broker, no loopback exemption, no admin step: MATCH. No CLOSED row exists. No MISMATCH was found on a DECIDED or CLOSED row.
+
+Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPEN, 40 UNCLEAR, 18 MATCH, 3 out of scope or partly answered, plus the CONFLICT marks inside the UNCLEAR and ANSWERED rows.
+
+### Rows for the owner to look at (CONFLICT and ANSWERED-but-OPEN first)
+
+1. CONFLICT on the Windows backend. `r59:6` (2026-12-02) says the 2026-12-02 AppContainer ruling "stay[s] parked", while `r52:413` (2026-12-02) says the native AppContainer build and design "follow this until the owner says otherwise". The index shows ADR53-Q1, ADR53-Q2, SEAM-Q2 and PV13-Q2 as ANSWERED from `r52:413`, and F967-Q7 as OPEN. Owner to say which text stands.
+2. ANSWERED-but-OPEN, status not updated: PV2R-Q2, PV4-Q1, PV4-Q2, PV5-Q1, PV15-Q4 (`r59:43` item 5 uniform telemetry gate; PV4-Q1 also `r59:60` Q-A2-8); PV25-Q1 to PV25-Q6 (`r59:63`, all accepted); PV26-Q1, Q2, Q4, Q5, Q6, Q7 (`r59:66`, accepted); PV27-Q1 to PV27-Q7 (`r59:66`, accepted); PV1-Q15 (`r59:15` Q-A0a-1 and Q-A0a-7); ADR53-Q6 (`r52:413` and `r59:45` item 9); Q68 (`r52:441`, one supervised focus run, same as the row's option (a); the row asks whether this covers it); F959-Q1 (`r52:413`).
+3. CONFLICT inside the PV-26 note. PV26-Q3 and PV26-Q9 were accepted at `r59:66`, but R63-05 says the note contradicts itself on the outcome of an unmet model item (invalid answer versus `changes_requested`). Owner to pick the outcome before the accepted rows are final.
+4. CONFLICT on the Windows built-in speech baseline. PV1-Q9 recommends "Out". `r59:48` (Q-A1-13, PV-2) answers "Windows built-in speech included as baseline (sugg)". Same subject, opposite answers.
+5. CONFLICT on the Qt binding. `r59:45` item 8 says PyQt6 for the probe; `r52:430` (A-A0C-1206) approved a PySide6 install in a scratch venv. PV16R-Q2 and LIC-G2 are affected. A0C-QG (the product binding) is not answered by either.
+6. CONFLICT on origin enforcement. `r51:35` says turn origin enforcement on by default. `r52:80` and `r52:183` (later) say do not turn it on now. PV17R-Q5 is UNCLEAR on this; Q56 option (c) is consistent with `r52:80`, which the owner may want recorded.
+7. Owner order not carried out. `r60:21` (Q78) says re-add the two removed V2 rows (`77c84b83`) and re-point the index; C6 and S16 stay open. Index line 4 still says REMOVED. Check whether card fyq1212 did this.
+8. Id labels that do not match the note. The owner answers use the question numbers of the owner-questions sheets, which were not read in full here. Affected: PV5-Q5 (`r59:45` item 10 says "PV-5 Q1: separate process"); PV28-Q4, PV28-Q5, PV28-Q9 and S14 (`r59:56`); PV13-Q4 and PV13-Q5 (`r59:62`); PV16R-Q1 to PV16R-Q5 (`r59:43`, `r59:45`); PV21R-Q1 to PV21R-Q5 (`r59:66`); PV14R rows (`r59:53`, mapping not done per F967-Q5); PV5-Q2 and R65F-05 ("Q5 hold", `r59:49`); PV27-Q8 ("Q8 doc rows", `r59:66`). Owner to confirm the numbering.
+9. R73-3 (correction in the PV-6 draft). The row says the five-proof lockout. `r52:429` (A-PIN-1206e) gives a 15 min cool-down that doubles on each repeat lockout and an audit row; the five-proof threshold is not in the answer.
+10. PV25-Q7 was accepted at `r59:66` (with PV-26 Q8 and PV-27 Q8 wording), but the index has no PV25-Q7 row. PV26-Q8 is UNCLEAR: `r59:66` says "add the rows to layer doc section 13", while the row recommends a Core rule.
+11. A0C-QF: the footprint limit was answered (`r52:441`, 300 MB to 700 MB), the warm-start 3 s limit was not. Owner to answer the 3 s limit.
+
+### Table
+
+| Row | Index status | Owner answer found (file:line) | Result | Note |
+|---|---|---|---|---|
+| V2-XR2 (2.1) | open (build waits) | none | STILL-OPEN | r52:413 covers the Windows backend, not the browser word |
+| V2-XR3 (2.1) | open | none | STILL-OPEN | |
+| V2-XR4 (2.1) | decided by owner | r59:43 item 6; r59:48 (Q-A1-14) | MATCH | placement A, no raw-audio retention, no VAD in A1 |
+| V2-XR5 (2.1) | leave open | none | STILL-OPEN | |
+| V2-XR6 (2.1) | open | none | STILL-OPEN | |
+| V2-XR7 (2.1) | answered | r59:43 item 7 | MATCH | XR-7 (b) with V2-A1 |
+| V2-XR8 (2.1) | answered | r59:60 (Q-A2-8) | MATCH | playback stop only |
+| V2-XR9 (2.1) | answered | r59:43 item 5 | MATCH | uniform gate (a) |
+| V2-ADR37 (2.1) | open | none | STILL-OPEN | |
+| V2-ADR21 (2.1) | open | none | STILL-OPEN | |
+| AUD-D1 (2.2) | answered by ADR-0051 | none (not an owner row) | out of scope | |
+| AUD-D2 (2.2) | open | r59:43 item 6 (placement A, not option B) | UNCLEAR | owner picked placement A; row still says keep open |
+| AUD-D3 (2.2) | open | none | STILL-OPEN | V1 only |
+| PV28-Q1 (2.3) | parked to V1.x | r59:56 (parked) | STILL-OPEN | parked, r59:67 still open |
+| PV28-Q2 (2.3) | parked to V1.x | r59:56 (parked) | STILL-OPEN | |
+| PV28-Q3 (2.3) | open | none | STILL-OPEN | |
+| PV28-Q4 (2.3) | open | r59:56 "Q4 always STALE and re-plan" | UNCLEAR | owner id may mean another question (rec here is review_gate values); check against owner-questions-r55 |
+| PV28-Q5 (2.3) | open | r59:56 "Q5 acceptance checks only" | UNCLEAR | subject differs from stale spawn refusal |
+| PV28-Q6 (2.3) | parked to V1.x | r59:56 (parked) | STILL-OPEN | |
+| PV28-Q7 (2.3) | open | none | STILL-OPEN | r59:56 "Q7" is serialisation edge, other question |
+| PV28-Q8 (2.3) | parked to V1.x | r59:56 (parked) | STILL-OPEN | |
+| PV28-Q9 (2.21) | open | r59:56 "Q9 reuse Attention mission kind" | STILL-OPEN | id collision, subject differs |
+| PV28-Q10 (2.3) | parked to V1.x | r59:56 (parked) | STILL-OPEN | |
+| PV28-Q11 (2.21) | open | none | STILL-OPEN | |
+| PV28-Q12 (2.21) | open | none | STILL-OPEN | |
+| PV23-Q1 to PV23-Q10 (2.4) | open | none | STILL-OPEN | |
+| PV23-N1 to PV23-N6 (2.4) | open | none | STILL-OPEN | |
+| PV27-Q1 to PV27-Q7 (2.5) | open | r59:66 "PV-27 Q1 to Q7 accepted" | ANSWERED-but-OPEN | owner accepted the recommendations; rows not updated |
+| PV27-Q8 (2.5) | open | r59:66 "plus Q8 doc rows" | UNCLEAR | rec is move item out of P21; owner said doc rows |
+| PV27-Q9, PV27-Q10 (2.5) | open | none | STILL-OPEN | |
+| ADR53-Q1 (2.6) | answered | r52:413 | MATCH, CONFLICT | r52:413 says ruling replaces MXC; r59:6 says the 2026-12-02 AppContainer ruling stays parked. See list item 1 |
+| ADR53-Q2 (2.6) | answered | r52:413 | MATCH, CONFLICT | same conflict as ADR53-Q1 |
+| ADR53-Q3 (2.6) | open | r59:6 "defer, run probe P6 first" | UNCLEAR | F967-Q6: unclear whether this is the go-ahead |
+| ADR53-Q4 (2.6) | open | r52:413 (backend only) | UNCLEAR | ruling does not say what happens to MXC code |
+| ADR53-Q5 (2.6) | open | none | STILL-OPEN | |
+| ADR53-Q6 (2.6) | open | r52:413 (no admin step); r59:45 item 9 | ANSWERED-but-OPEN | r59:45 item 9 limits the no-admin rule to the product boundary; consistent with the row |
+| ADR53-Q7 (2.6) | open | r52:413 (backend only) | UNCLEAR | per-verification profile not stated |
+| PV1-Q1 (2.14) | no status word (section open) | none | STILL-OPEN | |
+| PV1-Q2 (2.14) | no status word | none (r59:15 Q-A0a-4 is a separate score, not a threshold) | STILL-OPEN | |
+| PV1-Q3 (2.14) | no status word | none | STILL-OPEN | |
+| PV1-Q4 (2.14) | no status word | none | STILL-OPEN | |
+| PV1-Q5 (2.14) | no status word | none | STILL-OPEN | |
+| PV1-Q6 (2.14) | no status word | none | STILL-OPEN | |
+| PV1-Q7 (2.14) | no status word | r59:15 Q-A0a-9 "this PC only to start" | UNCLEAR | rec is owner PC as mainstream class; owner said this PC to start |
+| PV1-Q8 (2.14) | no status word | none | STILL-OPEN | |
+| PV1-Q9 (2.14) | no status word | r59:48 Q-A1-13 "Windows built-in speech included as baseline" | UNCLEAR, CONFLICT | rec says Out; owner answer says included (for PV-2). See list item 4 |
+| PV1-Q10 (2.14) | = PAR-1 | none | STILL-OPEN | |
+| PV1-Q11 (2.14) | = LIC-G3 | none | STILL-OPEN | |
+| PV1-Q12 (2.14) | = LIC-PS-Q13 | none | STILL-OPEN | |
+| PV1-Q13 (2.14) | = LIC-PS-Q17 | none | STILL-OPEN | |
+| PV1-Q14 (2.14) | = LIC-G1 | none | STILL-OPEN | |
+| PV1-Q15 (2.14) | no status word | r59:15 Q-A0a-1, Q-A0a-7 | ANSWERED-but-OPEN | owner-recorded only; corpus in local untracked folder |
+| PV1-Q16 (2.14) | no status word | none | STILL-OPEN | |
+| SEAM-Q1 (2.8) | none | none | STILL-OPEN | |
+| SEAM-Q2 (2.8) | answered | r52:413 | MATCH, CONFLICT | named pipe, no loopback; same r59:6 conflict as ADR53-Q1 |
+| SEAM-Q3 (2.8) | "answered" by ADR-0053 line 439 | none (ADR text, not owner) | STILL-OPEN | row cites an ADR, not an owner answer; C5 open |
+| SEAM-Q4 (2.8) | open | r59:43 item 8 (PV-3 O2 Device.input plus voice-device rule) | UNCLEAR | related but not the same rule |
+| SEAM-Q5 (2.8) | open | none | STILL-OPEN | |
+| SEAM-Q6 (2.8) | open | none | STILL-OPEN | |
+| SEAM-Q7 (2.8) | open | r59:6 | UNCLEAR | same as ADR53-Q3 |
+| SEAM-Q8 (2.8) | open | none | STILL-OPEN | |
+| PAR-1 to PAR-5 (2.7) | open | none | STILL-OPEN | |
+| PV2R-Q1 (2.23) | answered | r59:43 item 6 | MATCH | option A |
+| PV2R-Q2 (2.23) | row says OPEN, note says answered | r59:43 item 5 | ANSWERED-but-OPEN | uniform gate (a) |
+| PV2R-Q3 (2.23) | open | none | STILL-OPEN | |
+| PV2R-Q4 (2.23) | answered | r59:43 item 6 | MATCH | no raw audio |
+| PV2R-Q5 (2.23) | open | r59:48 (no VAD in A1) | STILL-OPEN | does not settle the Silero licence |
+| PV8R-Q1 to PV8R-Q5 (2.23) | open | none | STILL-OPEN | |
+| PV21R-Q1 (2.23) | open | r59:66 "PV-21 Q1 to Q4 accepted" | UNCLEAR | owner numbering not mapped to these rows |
+| PV21R-Q2 (2.23) | open | r59:66 "PV-21 Q1 to Q4 accepted" | UNCLEAR | same |
+| PV21R-Q3 (2.23) | open | r59:66 "PV-21 Q5 (detector licence) stays open" | STILL-OPEN | consistent with open |
+| PV21R-Q4 (2.23) | open | r59:66 | UNCLEAR | same numbering issue |
+| PV21R-Q5 (2.23) | open | r59:66 | UNCLEAR | owner Q5 is detector licence, not on-device rule |
+| PV4-Q1 (2.24) | open (note says answered) | r59:60 (Q-A2-8, option a) | ANSWERED-but-OPEN | |
+| PV4-Q2 (2.24) | open (note says answered) | r59:43 item 5 | ANSWERED-but-OPEN | |
+| PV4-Q3 (2.24) | open | none | STILL-OPEN | |
+| PV4-Q4 (2.24) | open | r59:60 Q-A2-2, Q-A2-3 (engine narrowing before licence closure) | UNCLEAR | |
+| PV5-Q1 (2.25) | open (note says answered) | r59:43 item 5; r59:45 item 1 | ANSWERED-but-OPEN | |
+| PV5-Q2 (2.25) | open | r59:49 "Q5 hold" | UNCLEAR | numbering mapped only in F967-Q4 |
+| PV5-Q3 (2.25) | open | none | STILL-OPEN | |
+| PV5-Q4 (2.25) | open | none | STILL-OPEN | |
+| PV5-Q5 (2.25) | open | r59:45 item 10 "PV-5 Q1: separate process"; r59:12 (tray barred from local token) | UNCLEAR | subject matches, owner label says Q1 |
+| R65F-01 (2.26) | open | none | STILL-OPEN | |
+| R65F-02 (2.25) | open | r59:8 "key or button only" | UNCLEAR | supports hotkey stop, does not name it |
+| R65F-03 (2.25) | open | none | STILL-OPEN | |
+| R65F-04 (2.26) | open | none | STILL-OPEN | |
+| R65F-05 (2.25) | open | r59:49 "Q5 hold" | UNCLEAR | hold only; mapping as PV5-Q2 |
+| R65F-06 (2.26) | open | none | STILL-OPEN | |
+| PV15-Q1 (2.26) | open | none | STILL-OPEN | |
+| PV15-Q2 (2.26) | open | none | STILL-OPEN | |
+| PV15-Q3 (2.26) | open | none | STILL-OPEN | |
+| PV15-Q4 (2.26) | open (note says answered) | r59:43 item 5 | ANSWERED-but-OPEN | |
+| PV15-Q5 (2.26) | open | none | STILL-OPEN | |
+| PV15-Q6 (2.26) | open | none | STILL-OPEN | |
+| PV13-Q1 (2.11) | open | r59:6 "defer, P6 first" | UNCLEAR | |
+| PV13-Q2 (2.11) | answered | r52:413 | MATCH, CONFLICT | same r59:6 conflict |
+| PV13-Q3 (2.11) | open | none | STILL-OPEN | |
+| PV13-Q4 (2.11) | open | r59:62 "Q4 stays with Q-MXC-1" | UNCLEAR | deferred, not decided |
+| PV13-Q5 (2.11) | open | r59:62 "Q5 accept built-in file tools" | UNCLEAR | owner Q5 differs from hardlink residual |
+| PV13-Q6 (2.11) | open | none | STILL-OPEN | |
+| LIC-G1 (2.12) | open | none | STILL-OPEN | |
+| LIC-G2 (2.12) | open | r59:45 item 8 (PyQt6 for probe); r52:430 (PySide6 install approved) | UNCLEAR, CONFLICT | product binding not answered |
+| LIC-G3 (2.12) | open | none | STILL-OPEN | |
+| LIC-G4 (2.12) | open | none | STILL-OPEN | |
+| LIC-G5 (2.12) | open | none | STILL-OPEN | |
+| LIC-PS-Q13 to LIC-PS-Q18 (2.13) | open | none | STILL-OPEN | |
+| PV16R-Q1 (2.22) | open | r59:43 item 2 ("PV-16 Q1 B") | UNCLEAR | label and subject may differ |
+| PV16R-Q2 (2.22) | open | r59:45 item 8; r52:430 | UNCLEAR, CONFLICT | rec PyQt6 probe; A-A0C-1206 approved PySide6 install |
+| PV16R-Q3 (2.22) | open | r59:45 item 8 ("PV-16 Q3: PyQt6 for the probe") | UNCLEAR | owner text is about binding, row is the tray idle pass line |
+| PV16R-Q4 (2.22) | open | r59:43 item 3 ("PV-16 Q4 fail closed") | UNCLEAR | label and subject differ |
+| PV16R-Q5 (2.22) | open | r59:45 item 7 ("PV-16 Q5 and Q8 yes") | UNCLEAR | row asks whether survey counts as dated report |
+| PV18R-Q1 to PV18R-Q7 (2.22) | open | none | STILL-OPEN | |
+| PV19R-Q1 to PV19R-Q5 (2.22) | open | none | STILL-OPEN | |
+| PV14R-Q1 to PV14R-Q7 (2.30) | open | r59:53 (Q2, Q3, Q4, Q6, Q7 of PV-14 sheet) | UNCLEAR | mapping not done (F967-Q5) |
+| PV17R-Q1 to PV17R-Q4 (2.30) | open | none | STILL-OPEN | |
+| PV17R-Q5 (2.30) | open | r52:80 and r52:183 ("do not turn origin enforcement on now"); r51:35 ("turn it on by default") | UNCLEAR, CONFLICT | r51 and r52 disagree; r52 is later and keeps it off |
+| PV17R-Q6 (2.30) | open | none | STILL-OPEN | |
+| PV6R-Q1 to PV6R-Q8 (2.29) | open | none | STILL-OPEN | |
+| PV7-Q3 to PV7-Q11 (2.19) | open | none | STILL-OPEN | |
+| PV24-Q1 to PV24-Q9 (2.16) | open | none | STILL-OPEN | |
+| PV24-N1 to PV24-N3 (2.16) | open | none | STILL-OPEN | |
+| PV25-Q1 to PV25-Q6 (2.17) | open | r59:63 "PV-25 Q1 to Q6 all accepted" | ANSWERED-but-OPEN | rows not updated; PV25-Q7 has no row |
+| PV25-N1 to PV25-N3 (2.17) | open | none | STILL-OPEN | |
+| PV26-Q1, Q2, Q4, Q5, Q6, Q7 (2.18) | open | r59:66 "PV-26 Q1 to Q7 accepted (cap 40)" | ANSWERED-but-OPEN | "cap 40" matches no recommendation text |
+| PV26-Q3 (2.18) | open | r59:66 | ANSWERED-but-OPEN, CONFLICT | note is internally contested (R63-05) |
+| PV26-Q9 (2.18) | open | r59:66 | ANSWERED-but-OPEN, CONFLICT | same as PV26-Q3 |
+| PV26-Q8 (2.18) | open | r59:66 "add rows to layer doc section 13" | UNCLEAR | rec is a Core rule |
+| PV26-N1 to PV26-N4 (2.18) | open | none | STILL-OPEN | |
+| R63-01 to R63-04, R63-06, R63-07, R63-09, R63-10 (2.28) | open | none | STILL-OPEN | |
+| R63-05 (2.28) | open | r59:66 (PV26-Q3, Q9) | UNCLEAR | owner accepted a PV-26 rec; R63-05 asks which of two outcomes |
+| R63-08 (2.28) | open | none | STILL-OPEN | |
+| PV28T-Q9, PV28T-Q10 (2.27) | open | none | STILL-OPEN | |
+| PV28C-Q1 to PV28C-Q8 (2.29) | open | none | STILL-OPEN | |
+| PV28-Q9 to PV28-Q12 (2.21) | open | see PV28-Q9 above | STILL-OPEN | |
+| PV-24 placement PLACE-1 (2.20) | open | none | STILL-OPEN | |
+| PV13R-Q1 to PV13R-Q6 (2.22) | open | none | STILL-OPEN | |
+| XR8-Q2 (2.10) | open | r59:8 (spoken stop during playback dropped) | UNCLEAR | does not address cancel of a non-running mission |
+| PV20-ID (2.10) | open | none (r52:413 is backend, not identity) | STILL-OPEN | |
+| R61-02, R61-04, R61-06, R61-09 (2.10) | open | none | STILL-OPEN | |
+| S14 (2.10) | open | r59:56 "Q4 always STALE and re-plan" | UNCLEAR | owner id maybe PV-28 Q4 |
+| S15 (2.10) | open | none | STILL-OPEN | |
+| S16 (2.10) | open | r60:21 (Q78: "C6 and S16 stay open") | STILL-OPEN | r60:21 also orders the two removed rows re-added and the index re-pointed; index line 4 still says REMOVED |
+| CON-C01, CON-C02, CON-C05, CON-C07 (2.15) | open | none | STILL-OPEN | |
+| R62-OQ01 to R62-OQ05 (2.15) | open | none | STILL-OPEN | |
+| PV1-related A0a (section 2.14, Q-A0a-*) | n/a | r59:15 | see PV1-Q15, PV1-Q7 | |
+| A0C-QA (2.31) | answered | r52:430 | MATCH | PySide6 scratch install |
+| A0C-QB (2.31) | answered | r52:430 | MATCH | ORT pin not approved; row says so |
+| A0C-QC (2.31) | answered | r52:430 | MATCH | 10 s mic after button press |
+| A0C-QD (2.31) | answered | none (ADR-0024 item 2) | out of scope | not an owner answer |
+| A0C-QE (2.31) | answered | r52:430 | MATCH | |
+| A0C-QF (2.31) | footprint answered; 3 s open | r52:441 (footprint 300 to 700 MB) | PARTLY ANSWERED | warm-start 3 s limit: STILL-OPEN |
+| A0C-QG (2.31) | open | r59:45 item 8; r52:430 | UNCLEAR | product binding not answered |
+| A0C-Q4F (2.32) | answered | r52:441 | MATCH | one supervised focus run |
+| A0C-Q5S (2.32) | answered | r52:441 | MATCH | limit 700 MB |
+| R66-03 (2.32) | open | none | STILL-OPEN | |
+| R67-K6 (2.32) | open | none | STILL-OPEN | |
+| R68-OWNER-1 (2.32) | open | none | STILL-OPEN | |
+| R68-OWNER-4 (2.32) | open | none | STILL-OPEN | |
+| F959-Q1 (2.34) | open | r52:413 (no loopback exemption) | ANSWERED-but-OPEN | row itself says the ruling answers it |
+| F959-Q2 (2.34) | open | none | STILL-OPEN | |
+| F964-Q1 (2.34) | open | none | STILL-OPEN | |
+| F964-Q2 (2.34) | open | none | STILL-OPEN | audit method |
+| F967-Q1 (2.34) | open (PV-24) | none | STILL-OPEN | |
+| F967-Q2 (2.34) | answered | r59:43 item 6; r59:48 | MATCH | |
+| F967-Q3 (2.34) | open | r59:49, r59:50 | STILL-OPEN | |
+| F967-Q4 (2.34) | answered | r59:45 item 1; r59:49 | MATCH | numbering mapping relies on F967-Q4 |
+| F967-Q5 (2.34) | open | r59:53 | STILL-OPEN | mapping not done |
+| F967-Q6 (2.34) | open | r59:6 | UNCLEAR | |
+| F967-Q7 (2.34) | open | r59:6 (both parked) vs r52:413 (ruling) | UNCLEAR, CONFLICT | see list item 1 |
+| F967-Q8 (2.34) | open | none | STILL-OPEN | |
+| F967-Q9 (2.34) | open | none | STILL-OPEN | |
+| F967-Q10 (2.34) | open | none | STILL-OPEN | |
+| F967-Q11 (2.34) | open | none | STILL-OPEN | cite fix |
+| A0B-N3 (2.35) | open | none | STILL-OPEN | |
+| A0B-R2 (2.35) | open | none | STILL-OPEN | |
+| Q56 (2.36) | open | r52:80 (no origin enforcement now) | UNCLEAR | bears on option (c) |
+| Q58 (2.37) | open | none | STILL-OPEN | |
+| Q60 (2.38) | open | none | STILL-OPEN | |
+| Q64 (2.39) | open | none | STILL-OPEN | |
+| Q65 (2.40) | open | none | STILL-OPEN | |
+| Q68 (2.41) | open | r52:441 (A-A0C-1206b, one supervised focus run) | ANSWERED-but-OPEN | row asks whether this covers the run; likely yes |
+| Q72 (2.42) | open | none | STILL-OPEN | |
+| Q74 (2.43) | open | none | STILL-OPEN | |
+| R69-1 to R69-3 (2.45) | open | none (Q131 not in answers) | STILL-OPEN | |
+| R70-1 to R70-3 (2.46) | open | none | STILL-OPEN | |
+| R71-2, R71-3 (2.47) | open | none | STILL-OPEN | |
+| R73-1 (2.48) | open | none | STILL-OPEN | |
+| R73-3 (2.48) | correction in draft | r52:429 (A-PIN-1206e) | UNCLEAR | answer gives 15 min cool-down doubling; "five wrong proofs" not in answer |
+| R75-1, R75-2 (2.49) | open | none | STILL-OPEN | |
+| R78-1 (2.50) | open (via Q136) | none | STILL-OPEN | |
+| R78-2 (2.50) | open | none | STILL-OPEN | Q139 not in answers |
+| R78-3 (2.50) | proposed docs line | none | STILL-OPEN | no owner decision needed |
+| R79-1, R79-2 (2.51) | open | none | STILL-OPEN | Q141 not in answers |
