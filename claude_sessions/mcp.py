@@ -300,6 +300,10 @@ _LABEL_LINE = re.compile(r'(Environment|Headers):\s*(.*)')
 
 _KEY_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.-]*')
 
+# only these end a line: splitlines() also breaks on U+2028, U+0085 and \x0b inside a value,
+# and a fragment that reads as a field label would close the armed block
+_LINE_END = re.compile(r'\r\n|\r|\n')
+
 
 def _mask_pair(text, sep):
     key, found, _ = text.partition(sep)
@@ -312,9 +316,12 @@ def mask_detail(text):
     """`claude mcp get` text with each Environment and Headers value replaced by
     a mask and its key kept. A value is a credential under any name (MY_SETTING),
     so the pattern redactor cannot be trusted with it."""
-    text = text[1:] if text.startswith('\ufeff') else text
+    lines = _LINE_END.split(text)
+    if len(lines) > 1 and lines[-1] == '':   # the newline that ends the text opens no line
+        lines.pop()
     out, sep, block = [], None, 0
-    for line in text.splitlines():
+    for line in lines:
+        line = line.lstrip('\ufeff\u200b')   # a BOM or zero-width prefix on any line, not only the first
         depth = _INDENT.match(line).end()
         body = line[depth:]
         pad = line[:depth]
