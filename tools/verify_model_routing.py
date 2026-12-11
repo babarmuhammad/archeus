@@ -27,7 +27,7 @@ def is_provider_model(model):
 # ── Step 7 ──────────────────────────────────────────────────────────────
 def is_sonnet5(model):
     """Return True only for claude-sonnet-5 or claude-sonnet-5-* ids."""
-    m = (model or "")
+    m = (model or "").lower()
     return m == "claude-sonnet-5" or m.startswith("claude-sonnet-5-")
 
 

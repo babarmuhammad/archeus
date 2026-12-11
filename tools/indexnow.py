@@ -70,7 +70,7 @@ def urls_for(host):
 
 def key_is_served(host):
     try:
-        return _get('https://%s/%s.txt' % (host, KEY)).strip() == KEY
+        return _get('https://%s/%s.txt' % (host, KEY)).lstrip('\ufeff').strip() == KEY
     except urllib.error.HTTPError as e:
         return 'HTTP %s' % e.code
     except Exception as e:                                  # noqa: BLE001

@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from ..core.domain import ids
+from ..core.domain.instants import instant
 
 SCOPES = ('observe', 'control', 'approve', 'admin')
 #: The local token (the CLI, `archeus core --open`) holds every scope.
@@ -87,7 +88,10 @@ def live(cred, presented_hash, now=None):
         return False
     if cred['revoked_at'] is not None or cred['device_state'] != 'ACTIVE':
         return False
-    return cred['expires_at'] is None or cred['expires_at'] > (now or now_iso())
+    if cred['expires_at'] is None:
+        return True
+    at, until = instant(cred['expires_at']), instant(now or now_iso())
+    return at is not None and until is not None and at > until
 
 
 #: Who is on the other end of a connection (ADR-0053 R1-A, T-053 §4): only the
