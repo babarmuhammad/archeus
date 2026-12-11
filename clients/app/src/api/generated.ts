@@ -786,6 +786,10 @@ export interface OptInList {
   opt_ins: OptIn[];
 }
 
+export interface PairWithdrawn {
+  withdrawn: boolean;
+}
+
 export interface Paired {
   device_id: string;
   token: string;
@@ -1486,6 +1490,10 @@ export interface PairRedeemRequest {
   pin?: string | null;
 }
 
+export interface PairWithdrawRequest {
+  code: string;
+}
+
 export interface CreateProjectRequest {
   name: string;
   root_paths: string[];
@@ -1913,6 +1921,8 @@ export const api = {
     send<PairingCode>('POST', '/v1/devices/pair/start', body),
   pairRedeem: (send: Send, body: PairRedeemRequest) =>
     send<Paired>('POST', '/v1/devices/pair/redeem', body),
+  pairWithdraw: (send: Send, body: PairWithdrawRequest) =>
+    send<PairWithdrawn>('POST', '/v1/devices/pair/withdraw', body),
   listDevices: (send: Send) =>
     send<DeviceList>('GET', paths.listDevices()),
   sync: (send: Send) =>

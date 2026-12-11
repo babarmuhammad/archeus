@@ -266,6 +266,7 @@ P14 = {
 P15 = {
     ('POST', '/v1/devices/pair/start', 'admin', 'exempt'),
     ('POST', '/v1/devices/pair/redeem', None, 'exempt'),
+    ('POST', '/v1/devices/pair/withdraw', 'admin', 'exempt'),
     ('GET', '/v1/devices', 'observe', None),
     ('GET', '/v1/sync', 'observe', None),
 }
@@ -333,9 +334,9 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
               | P18 | P195 | P20 | P21 | T150 | P28)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
-    # P15: the only pairing paths are start and redeem; no route pairs a node
+    # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node
     assert {r.path for r in routes.ROUTES if 'pair' in r.path} == {
-        '/v1/devices/pair/start', '/v1/devices/pair/redeem'}
+        '/v1/devices/pair/start', '/v1/devices/pair/redeem', '/v1/devices/pair/withdraw'}
     # P14: an automation's only write routes are admin; no route takes an event
     assert {r.scope for r in routes.ROUTES if 'automation' in r.path
             and r.method == 'POST'} == {'admin'}

@@ -786,6 +786,13 @@ function PairStart() {
     setLeft(code.expires_in);
     return () => clearInterval(t);
   }, [code]);
+  const withdraw = (shown: PairingCode) => {
+    void api.pairWithdraw(send(), { code: shown.code }).catch(() => undefined);
+  };
+  const hide = () => {
+    if (code) withdraw(code);
+    setCode(null);
+  };
   return (
     <Section title="Pair a client">
       <form className="form" onSubmit={(e) => e.preventDefault()}>
@@ -801,13 +808,17 @@ function PairStart() {
           label="Start pairing"
           scope="admin"
           run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: ['observe', 'control', 'approve'] })}
-          onDone={(out) => setCode(out as PairingCode)}
+          onDone={(out) => {
+            if (code) withdraw(code);
+            setCode(out as PairingCode);
+          }}
         />
       </form>
       {code ? (
         <div className="pairing" role="status">
           <p>
-            Valid for <strong>{left} s</strong>, once. Scopes: {code.scopes.join(', ')}.
+            Valid for <strong>{left} s</strong>, once. Scopes: {code.scopes.join(', ')}.{' '}
+            <button type="button" onClick={hide}>Hide code</button>
           </p>
           {code.url ? (
             <>

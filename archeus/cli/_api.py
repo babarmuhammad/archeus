@@ -124,6 +124,10 @@ class endpoints:
         return _path('/v1/devices/pair/redeem')
 
     @staticmethod
+    def pair_withdraw():
+        return _path('/v1/devices/pair/withdraw')
+
+    @staticmethod
     def list_devices():
         return _path('/v1/devices')
 

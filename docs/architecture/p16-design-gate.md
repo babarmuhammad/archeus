@@ -552,7 +552,10 @@ digest up to its `up_to_seq` (`control`); acknowledging on one client clears it 
   countdown, the `url` when a remote host is configured, and a **QR code** of that URL (drawn
   locally, **D10**). Without a remote host, the screen explains that pairing a phone needs
   `archeus core --remote-host <name>` and a tunnel (ADR-0010, PROPOSED), and still shows the code
-  for a client on this machine or network path.
+  for a client on this machine or network path. A shown code is also withdrawn when it is hidden
+  (its Hide button, Esc in the TUI, leaving the screen) or replaced: `POST /v1/devices/pair/withdraw`
+  `{code}` (admin, local, fyq1509). Only the device that started the code can withdraw it; a
+  withdraw is not a failed redemption and does not count toward the breaker.
 - **Redeem** (`#pair=<code>`, public): the SPA reads the fragment, removes it at once, asks for a
   client name and an optional 6–12 digit PIN ("used to confirm step-up approvals"), and calls
   `POST /v1/devices/pair/redeem`. `401 invalid_pairing_code` → "this code is not valid any more —

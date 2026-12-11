@@ -149,7 +149,9 @@ def test_esc_clears_a_shown_code_and_a_new_p_is_allowed(monkeypatch):
     assert 'pairing' not in app.ui
     assert 'Valid for' not in said(render(app))
     press_p(app)
-    assert len(core.posts) == 2
+    # fyq1509: Esc withdraws the shown code from Core before the new P is allowed
+    assert [path for path, _ in core.posts] == [
+        '/v1/devices/pair/start', '/v1/devices/pair/withdraw', '/v1/devices/pair/start']
 
 
 def test_a_code_with_a_url_is_printed_once():

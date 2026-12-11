@@ -334,6 +334,15 @@ def pair_redeem(req):
                  'expires_at': expires}
 
 
+def pair_withdraw(req):
+    """Local admin only, as pair_start: a shown code leaves Core when its device hides
+    it. Another device's, an unknown or an expired code answers false and stays live.
+    It is not a failed redemption, so the breaker does not move."""
+    _loopback(req)
+    return 200, {'withdrawn': req.api.pairing.withdraw(req.body['code'],
+                                                       req.principal['device_id'])}
+
+
 def list_devices(req):
     with req.api.db.read() as conn:
         got = queries.devices(conn)
@@ -1261,6 +1270,8 @@ ROUTES = (
           'PairingCode'),
     Route('POST', '/v1/devices/pair/redeem', pair_redeem, None, 'exempt', schemas.PAIR_REDEEM,
           'Paired'),
+    Route('POST', '/v1/devices/pair/withdraw', pair_withdraw, 'admin', 'exempt',
+          schemas.PAIR_WITHDRAW, 'PairWithdrawn'),
     Route('GET', '/v1/devices', list_devices, 'observe', None, None, 'DeviceList'),
     Route('GET', '/v1/sync', sync, 'observe', None, None, 'Sync'),
     # ── the world (P4) ──
@@ -1447,7 +1458,8 @@ _NAMED = {
         'POST /v1/tasks/{id}/integration/abandon',
         'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
         'POST /v1/policies/profile',
-        'POST /v1/devices/{id}/revoke', 'POST /v1/projects', 'POST /v1/provider-terms/{id}',
+        'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',
+        'POST /v1/projects', 'POST /v1/provider-terms/{id}',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
