@@ -433,6 +433,7 @@ def _log_hits(project_path, proj_folder, names):
 
 
 FOLD_ORPHAN_AGE = 3600
+FAT_MIN_MTIME = 315532800      # 1980-01-01: FAT/exFAT refuse older mtimes, so the orphan mark cannot be 0
 
 
 def _older_than(path, cutoff):
@@ -499,7 +500,7 @@ def fold_hits(project_path, proj_folder, mem, defer=False):
         except OSError:
             if path == mine:
                 try:
-                    os.utime(mine, (0, 0))
+                    os.utime(mine, (FAT_MIN_MTIME, FAT_MIN_MTIME))
                 except OSError:
                     pass
             continue

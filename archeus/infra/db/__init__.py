@@ -39,7 +39,7 @@ class Database:
         before any migration runs; that name never collides with a daily backup
         or an earlier migration backup."""
         path = os.path.abspath(path or connection.db_path())
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         backups = backup.backups_dir(os.path.dirname(path))
 
         cache = {}
@@ -69,11 +69,18 @@ class Database:
         clean = False
         try:
             conn.execute('BEGIN')
+            body_done = False
             try:
                 yield conn
+                body_done = True
             finally:
-                conn.execute('ROLLBACK')        # read-only: ending the snapshot
-                clean = True
+                try:
+                    conn.execute('ROLLBACK')        # read-only: ending the snapshot
+                    clean = True
+                except Exception:
+                    if body_done:
+                        raise
+                    # a body error outranks a failed rollback; the connection is discarded below
         finally:
             if self._closed or not clean:
                 conn.close()
