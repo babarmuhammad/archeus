@@ -115,8 +115,11 @@ def test_claim_that_cannot_be_stat_refuses_to_start_and_is_kept(home, served, mo
 
 
 @pytest.mark.parametrize('url', [5555, None, ['http://127.0.0.1:5555/'],
-                                 'http://127.0.0.1:99999/?k=a', 'http://127.0.0.1:abc/?k=a'],
-                         ids=['int', 'null', 'list', 'port-out-of-range', 'port-not-number'])
+                                 'http://127.0.0.1:99999/?k=a', 'http://127.0.0.1:abc/?k=a',
+                                 'garbage', 'ftp://127.0.0.1:5555/', 'http://example.com:5555/',
+                                 'http://127.0.0.1/?k=a'],
+                         ids=['int', 'null', 'list', 'port-out-of-range', 'port-not-number',
+                              'no-scheme', 'not-http', 'not-loopback', 'no-port'])
 def test_malformed_claim_url_refuses_and_never_evicts_a_live_holder(home, served, monkeypatch,
                                                                     capsys, url):
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)

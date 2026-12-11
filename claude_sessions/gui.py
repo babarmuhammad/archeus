@@ -1306,10 +1306,12 @@ def _url_ok(url):
     if not isinstance(url, str):
         return False
     try:
-        urlparse(url).port   # ValueError for a non-numeric or out-of-range port
+        u = urlparse(url)
+        port = u.port        # ValueError for a non-numeric or out-of-range port
     except ValueError:
         return False
-    return True
+    # only the shape _record_url writes: anything else would be probed, fail, and evict a live holder
+    return u.scheme == 'http' and u.hostname == '127.0.0.1' and port is not None
 
 
 def _holder_verdict(rec, path):
