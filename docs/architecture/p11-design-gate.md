@@ -670,8 +670,12 @@ user's credentials.
 
 - **Capture**: stdout and stderr of the process go to `stream.jsonl` (P1 contract); a non-JSON
   line is kept as `{type: stderr}`.
-- **Tailing**: each tick reads at most 256 KiB past the execution's stored `stream_offset`,
-  through the adapter's `inspect(handle, offset)` (normalisation is the adapter's).
+- **Tailing**: each read is at most 256 KiB past the execution's stored `stream_offset`,
+  through the adapter's `inspect(handle, offset)` (normalisation is the adapter's). A tick stops
+  reading after a full read; the rest waits for the next tick. The line that crosses 256 KiB is
+  finished, so one read can pass the cap by that line.
+  - **Not yet built (a code card follows):** a pending tool request is answered after 2 s even when
+    the stream still has a backlog unread.
 - **Events**: `record_progress` (coalesced, ≤ 1/s per execution) stores the new offset and the
   cumulative usage and appends **`execution.progress`** `{offset, events, last: [≤ 20 lines, ≤ 2
   KiB]}`. The offset is monotonic: a progress report behind the stored offset is refused.
