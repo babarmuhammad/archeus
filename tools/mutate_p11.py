@@ -105,7 +105,7 @@ MUTATIONS = [
      [I + '::test_E42_an_unclassified_command_is_judged_as_the_strictest_class']),
     # ── runtime (§12) ──
     ('X15', 'the ceiling not enforced', [(MGR,
-     "        if worst >= allocation:",
+     "        if worst >= allocation and _fresh_reading(got):",
      "        if False:")],
      [I + '::test_E30_crossing_the_allocation_stops_the_execution_uncharged_and_drops_affinity']),
     ('X16', 'the breaker disabled', [(EX,
