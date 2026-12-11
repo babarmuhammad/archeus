@@ -60,6 +60,10 @@ def mission_branch(mission_id):
 #: stops that do not wait for a boundary
 _NOW = ('estop', 'limit', 'disarmed', 'breaker')
 PROGRESS_S = 1.0
+#: most budgeted reads (base.READ_BUDGET each) one pass takes from a stream: 4 MiB, the output
+#: window's size; a longer backlog is read on the next pass (collect drops the process, so
+#: whatever lies past this is not read: ponytail: a per-pass ceiling, not an EOF drain)
+TAIL_BATCHES = 16
 #: context pressure that hands an execution off (execution-architecture §6), and
 #: what the PreCompact backstop counts as (p12-design-gate §13.1; ADR-0047 §3)
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = P.PRESSURE_HANDOFF, P.PRESSURE_PRECOMPACT
@@ -700,6 +704,15 @@ class ExecutionManager:
         p.pop('gone_since', None)              # the next gap earns its own grace
         return did
 
+    def _tail_all(self, e, p):
+        # one inspect reads one budget (fyq1332); a full batch means more is waiting
+        for _ in range(TAIL_BATCHES):
+            before = p.get('offset', 0)
+            if not self._tail(e, p) or p.get('offset', 0) - before < base.READ_BUDGET:
+                return
+        log.warning('execution %s: stream backlog left for the next pass after %d reads',
+                    e.id, TAIL_BATCHES)
+
     def _tail(self, e, p):
         p.pop('unreadable', None)
         try:
@@ -780,7 +793,7 @@ class ExecutionManager:
             # what the agent wrote before it asked is read before it is answered:
             # a usage report just ahead of a tool call is the pressure that hands
             # the execution off at that very call (p12-design-gate §10.1)
-            self._tail(e, p)
+            self._tail_all(e, p)
             if p.pop('unreadable', False):
                 return False                # answered on a later pass, after a readable pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
@@ -862,7 +875,7 @@ class ExecutionManager:
 
     def _collect(self, e, p, st):
         adapter, handle = p['adapter'], p['handle']
-        self._tail(e, p)
+        self._tail_all(e, p)
         result = adapter.collect_result(handle)
         cancelled = getattr(self.node, 'cancelled', lambda handle, seq: False)(handle, p['seq'])
         self.node.ended(handle, st.exit_code, p['seq'])
