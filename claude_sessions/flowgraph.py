@@ -198,6 +198,8 @@ def _claude(path, offset, tail_bytes=None):
       depends on seeing one.
     """
     lane_of = {}          # sidechain uuid -> lane
+    lane_seq = 0          # unparented sidechains seen; NOT len(lane_of): the
+                          # cap pop below pins len() while lanes must keep growing
     open_calls = {}       # tool_use id -> (event index, content time)
     i = 0
     for o, obj in _scan(path, offset, tail_bytes):
@@ -215,7 +217,8 @@ def _claude(path, offset, tail_bytes=None):
             parent = obj.get('parentUuid')
             lane = lane_of.get(parent) if isinstance(parent, str) else None
             if lane is None:
-                lane = len(lane_of) % 8 + 1
+                lane = lane_seq % 8 + 1
+                lane_seq += 1
             if len(lane_of) > _MAP_CAP:
                 lane_of.pop(next(iter(lane_of)))
             if isinstance(obj.get('uuid'), str):
