@@ -1277,6 +1277,8 @@ _PROBE_GAP_S = 2.0
 #: one probe of a recorded page waits this long; a page that still misses two probes gets
 #: a third at three times this (Q150)
 _PROBE_TIMEOUT_S = 0.5
+#: a refused claim older than this is named as safe to delete by hand (Q156); never removed here
+_GARBLED_HINT_S = 3600
 #: the claim this process holds while run_gui runs
 _CLAIM_PATH = None
 
@@ -1422,6 +1424,13 @@ def _evict(path, holder):
         os.unlink(moved)
 
 
+def _claim_older_than(path, seconds):
+    try:
+        return time.time() - os.path.getmtime(path) > seconds
+    except OSError:
+        return False
+
+
 def run_gui(open_browser=True):
     """Show the GUI as a desktop app. Shell preference (settings gui_shell):
     'auto' tries PyQt6 native window → Edge app-mode window → browser tab.
@@ -1436,9 +1445,12 @@ def run_gui(open_browser=True):
             _evict(path, holder)
             holder = _take_claim(path)
     except _ClaimRefused as e:
-        _c.log.warning('%s', e)
+        msg = str(e)
+        if _claim_older_than(path, _GARBLED_HINT_S):
+            msg += f'; no running archeus is using it, so it is safe to delete {path}.'
+        _c.log.warning('%s', msg)
         if sys.stderr:
-            print(e, file=sys.stderr, flush=True)
+            print(msg, file=sys.stderr, flush=True)
         return 1
     if holder is not None:
         deadline = time.monotonic() + _CLAIM_WAIT_S
