@@ -148,7 +148,7 @@ interface Account {
   resource_policy: ResourcePolicy | null;
   usage: Record<string, unknown> | null;
   version: number;
-  policy: Record<string, unknown>;
+  policy: Record<string, unknown> | null;
   ledger: Ledger;
   consumers: Consumer[];
   [field: string]: unknown;

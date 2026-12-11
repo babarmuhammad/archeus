@@ -674,7 +674,7 @@ TYPES = {
         'resource_policy': {'ref': 'ResourcePolicy', 'nullable': True},
         'usage': {'type': 'object', 'nullable': True}, 'version': {'type': 'integer'},
         # ADR-0043 §3, §4 (P21): its consumption and effective policy, as the router reads them
-        'policy': {'type': 'object'}, 'ledger': {'ref': 'Ledger'},
+        'policy': {'type': 'object', 'nullable': True}, 'ledger': {'ref': 'Ledger'},
         'consumers': {'type': 'array', 'items': {'ref': 'Consumer'}}},
         'required': ['id', 'harness_id', 'label', 'auth_kind', 'health', 'resource_policy',
                      'usage', 'version', 'policy', 'ledger', 'consumers']},
