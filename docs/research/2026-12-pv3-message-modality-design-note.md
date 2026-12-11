@@ -30,9 +30,9 @@ ADR-0050 §2, `ADR-0050.md:30-32`: speech in is a user `Message` with its input 
 
 Owner answers that now bind PV-3 (the index records them; the source is r59):
 
-- `r59:43` item 7: "XR-7 (b) with V2-A1". So XR-7 is answered, not open. The register at `V2:401` still says OPEN, and the index row at `index:550` says ANSWERED.
-- `r59:43` items 8 and 9: "PV-3 O2 Device.input plus separate voice-device rule"; "PV-3 O3 option B: card to confirm from A1" (differs from the note's option A). O2 and O3 are about device scope and the confirm card, not the message field; they are recorded here for the refusal path only.
-- `r59:45` item 2: "PV-3 O8 + ADR §1.6 Q1: amend to 'never by voice alone'; confirm card needs a tap."
+- `r59:43` item 7: "XR-7 (b) with V2-A1". So XR-7 is answered, not open. The register at `V2:401` (was: OPEN) now says ANSWERED (per owner answer r59:43 item 7, applied 2026-12-11, fyq1464), and the index row at `index:550` says ANSWERED.
+- `r59:43` items 8 and 9: "PV-3 O2 Device.input plus separate voice-device rule"; "PV-3 O3 option B: card to confirm from A1" (differs from the note's option A). **Decided (per owner answer r59:43, items 8 and 9, applied 2026-12-11, fyq1464):** O2 = Device.input plus separate voice-device rule; O3 = option B, card to confirm from A1. No option A text for O3 is in a tracked file on this base, so "the note's option A" is taken from the answer line only. O2 and O3 are about device scope and the confirm card, not the message field; they are recorded here for the refusal path only.
+- `r59:45` item 2: "PV-3 O8 + ADR §1.6 Q1: amend to 'never by voice alone'; confirm card needs a tap." **Decided (per owner answer r59:45, item 2, applied 2026-12-11, fyq1464):** the wording is 'never by voice alone' and the confirm card needs a tap. The ADR quotes in this section (lines 23 and 29) are the current ADR text; the amendment is not made in the ADR file by this card.
 - `r59:55`: "PV-3: O4 keep stt_model; O5 refusal reason voice_origin_refused 403; O6 modality in message.created payload; O7 body JSON, no migration 0019."
 
 Gap: the option lists O2 to O8 are not in any tracked file on this base (index:150 says no PV-3 note exists). The answers above are taken as given. Where this note needs an option text it says UNKNOWN.
@@ -100,7 +100,7 @@ Written (A1, messages command path):
 2. `routes.py:890-894`: forward the three keys into `kw`, as `command` is forwarded today.
 3. `conversation.py:69` `_message` gets keyword arguments and passes them to the `Message` constructor. `post_message` (`:126`) passes them through.
 4. `message.created` payload (`conversation.py:76-78`) gains `modality` (O6). The stt fields stay out of the event payload unless a client needs them; they stay in the row. [2026-12-07, fyq1080] Answer, r59:55: "O6 modality in message.created payload". Settled.
-5. Voice refusal (O5, O8, `r59:45`): if `modality == 'voice'` and the request carries `decision` or `confirm` (or text approving a card), refuse with reason `voice_origin_refused`, HTTP 403. The check reads `modality` before `decide_by_message` runs. The current `decision` branch is `routes.py:888-897`; the refusal goes before the `approve` scope check at `:896`. [2026-12-07, fyq1080] Answers: r59:55 "O5 refusal reason voice_origin_refused 403" settles the reason and status; r59:45 item 2 "amend to 'never by voice alone'; confirm card needs a tap" settles the rule. r59:43 item 9 "option B: card to confirm from A1" is not expanded here: its option text is UNKNOWN in tracked files.
+5. Voice refusal (O5, O8, `r59:45`): if `modality == 'voice'` and the request carries `decision` or `confirm` (or text approving a card), refuse with reason `voice_origin_refused`, HTTP 403. The check reads `modality` before `decide_by_message` runs. The current `decision` branch is `routes.py:888-897`; the refusal goes before the `approve` scope check at `:896`. [2026-12-07, fyq1080] Answers: r59:55 "O5 refusal reason voice_origin_refused 403" settles the reason and status; r59:45 item 2 "amend to 'never by voice alone'; confirm card needs a tap" settles the rule. r59:43 item 9 "option B: card to confirm from A1" is not expanded here: its option text is UNKNOWN in tracked files. **Decided (per owner answer r59:45, item 2, applied 2026-12-11, fyq1464):** an approval needs a tap on the confirm card; a voice message never approves it.
 
 Limit (already in the XR-7 note, section 2): the client declares modality and provenance; the server cannot prove a transcript came from speech. The server validates shape and refuses approvals by voice origin. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): no voice-origin check exists: a search of `archeus/` for `modality` and `voice` finds nothing; the decision branch (`routes.py:899-903`) checks the `approve` scope only.] A voice client must never send `decision` or `confirm` bodies; that is a client rule, enforced by the refusal only when the client says `voice`. (see PV-3 note, Open design gaps r73-1)
 
@@ -115,7 +115,7 @@ Never stored:
 
 ## 6. What XR-7 decides, and the cost of each choice
 
-XR-7 is answered: option (b), `r59:43` item 7. This note records that as the decision and does not reopen it. The status cell in the layer document (`V2:401`, `V2:486` blocked-decision) and the index still need an update by the coordinator; this card does not edit them.
+XR-7 is answered: option (b), `r59:43` item 7. This note records that as the decision and does not reopen it. The status cell in the layer document (`V2:401`, was `blocked-decision` in `V2:486`) and the index still need an update by the coordinator; this card does not edit them. Checked 2026-12-11 (fyq1464): `V2:401` now says ANSWERED and `V2:486` no longer says blocked-decision.
 
 Option (a), V1 nullable column now:
 
@@ -177,7 +177,7 @@ Run at implementation time: `tests/v1/unit` for entities and rows, `tests/v1/con
 - Section 8 item 1: the pair (`stt_model`, `stt_version`) as the full O4 provenance. r59:55 answers only the name.
 - Section 8 item 2: downgrade support. Not in r59.
 - Section 8 item 3: old-row value (stored text or read-time default). Not in r59.
-- O2, O3 and O8 option texts (r59:43 items 8 and 9, r59:45 item 2): UNKNOWN in tracked files, so the card-to-confirm scope of O3 is not written here.
+- O2, O3 and O8 option texts (r59:43 items 8 and 9, r59:45 item 2): UNKNOWN in tracked files, so the card-to-confirm scope of O3 is not written here. Decided per the answers (applied 2026-12-11, fyq1464): O2 device rule, O3 option B, O8 "never by voice alone" with a tap on the confirm card (see section 1 and section 5 item 5).
 - Status (line 3): DRAFT stays. r59 has no acceptance of this note (readiness O-7).
 
 ## Open design gaps (Codex r73, 2026-12-10)
