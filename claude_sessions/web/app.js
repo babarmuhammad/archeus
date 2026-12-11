@@ -4978,18 +4978,22 @@ async function pgPlugins(nav){
      comparison from that same home's marketplace clones. `/api/versions` used
      to be asked without one, so every badge on the page was the DEFAULT
      account's the moment a different chip was selected. */
-  const acct=PLACCT,acq=qs(acct?{cfgdir:acct}:{});
+  const acct=PLACCT,acq=qs(acct?{cfgdir:acct}:{}),seq=++VER_SEQ;
   const [d,V]=await Promise.all([
     api('/api/plugins?'+acq).catch(e=>({_failed:true,ok:false,error:e&&e.name==='AbortError'
       ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
     api('/api/versions?'+acq).catch(()=>({}))]);
+  // the chip moved on while this answer was in flight: the redraw for the selected account renders
+  if(PLACCT!==acct)return;
   if(d._failed){shell(nav,pluginsFailed(d));return;}
-  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
-  else if(VER_ACCT!==acct)VER=null;   // a failed read keeps this account's versions, never another's
-  PLDATA=d;
   const accts=(d.accounts||[]);
+  if(!d.readonly&&accts[0])DEFAULT_HOME=accts[0].dir||'';
+  if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct;}
+  else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
+  const vers=sameAcct(VER_ACCT,acct)?VER:null;
+  PLDATA=d;
   const can=d.can||[];
-  const acctName=(accts.find(a=>(a.dir||'')===(PLACCT||''))||{}).name
+  const acctName=(accts.find(a=>sameAcct(a.dir,acct))||{}).name
                  ||(accts[0]||{}).name||'this account';
   /* The confirmation that a plugin reached every account. It only ever showed
      whichever account was active, so four of five having nothing at all was
@@ -5002,7 +5006,7 @@ async function pgPlugins(nav){
   // the account chips are CLAUDE CODE's — a Codex home is one login, so under
   // that tab there is nothing for them to pick between
   const picker=(accts.length>1&&!d.readonly)?`<div class="chips" style="margin-bottom:10px">
-      ${accts.map(a=>`<span class="chip${(PLACCT||'')===(a.dir||'')?' on':''}"
+      ${accts.map(a=>`<span class="chip${sameAcct(acct,a.dir)?' on':''}"
         onclick='plAcct(${hesc(a.dir||'')})'
         title="${a.plugins} plugin(s), ${a.marketplaces} marketplace(s)">${esc(a.name)} <b>${a.plugins}</b></span>`).join('')}
     </div>`:'';
@@ -5015,7 +5019,7 @@ async function pgPlugins(nav){
       ${d.readonly?`<span class="tag">${m.plugins||0} plugin(s)</span>`
         :`<button class="btn sm danger" onclick='mktRemove(${hesc(m.name)})'>${ic('del')}</button>`}
     </div>`).join('');
-  const vrows={};((V||{}).plugins||[]).forEach(r=>{vrows[r.key]=r;});
+  const vrows={};((vers||{}).plugins||[]).forEach(r=>{vrows[r.key]=r;});
   const plugs=(d.plugins||[]).map(p=>{
     const gives=Object.entries(p.provides||{})
       .map(([k,v])=>`<span class="tag">${esc(k)} ${v.length}</span>`).join(' ');
@@ -5032,14 +5036,14 @@ async function pgPlugins(nav){
       ${(accts.length>1&&(p.on_accounts||[]).length<accts.length)
         ?`<button class="btn sm pri" onclick='pluginSpread(${hesc(p.name)},${hesc(p.marketplace)})' title="Install it into the accounts that do not have it">Install everywhere</button>`:''}
       ${(vr.outdated&&can.includes('update'))
-        ?`<button class="btn sm pri" onclick='pluginUpdate(${hesc(p.key)})'>Update</button>`:''}
+        ?`<button class="btn sm pri" onclick='pluginUpdate(${hesc(p.key)},${hesc(acct)})'>Update</button>`:''}
       ${d.readonly?`<span class="tag">${p.installed?'installed':'available'}</span>`
         /* a CLI that lists what its marketplaces OFFER (Codex does) has rows
            that are not installed yet, and the button on those is Install. */
         :(p.installed===false
           ?`<button class="btn sm pri" onclick='pluginInstall(${hesc(p.name)},${hesc(p.marketplace)})'>Install</button>`
           :`<button class="btn sm danger" title="Uninstall"
-              onclick='pluginRemove(${hesc(p.key)},${hesc(p.provides||{})},${hesc(acctName)})'>${ic('del')}</button>`)}
+              onclick='pluginRemove(${hesc(p.key)},${hesc(p.provides||{})},${hesc(acctName)},${hesc(acct)})'>${ic('del')}</button>`)}
     </div>`;}).join('');
   const recs=(d.recommended||[]).map(r=>`
     <div class="hrow">
@@ -5109,6 +5113,10 @@ async function pgPlugins(nav){
    question asked of the whole toolchain, and a plugin update and a Claude Code
    update are the same kind of action with the same kind of risk. */
 let VER=null,VER_ACCT='';   // VER_ACCT: the account (PLACCT) VER was read for; '' is the default account
+let VER_SEQ=0,DEFAULT_HOME='';   // every read of VER takes a number, so a late answer never overwrites a newer one
+/* the server names the default home by its absolute dir; '' means that same home */
+const acctNorm=d=>String(d||DEFAULT_HOME).replace(/[\\/]+$/,'').toLowerCase();
+const sameAcct=(a,b)=>acctNorm(a)===acctNorm(b);
 /* archeus's own version. A separate card from Claude Code's on purpose: it
    has no channel and no rollback (PyPI is not a versions directory on disk),
    and the one thing it does have that Claude Code's does not is a refusal —
@@ -5215,7 +5223,8 @@ const verUrl=(acct,refresh)=>{const q=qs({...(acct?{cfgdir:acct}:{}),...(refresh
    card that is not on screen is exactly the cost the settings split removed. */
 async function drawVersionCards(refresh){
   if(!$('#verMount'))return;
-  const acct=PLACCT;   // captured before the await: the answer belongs to the account asked for, not to whichever is selected on return
+  /* no account picker here: claude, archeus and models ignore cfgdir, so this card asks for the default home */
+  const acct='',seq=++VER_SEQ;
   /* The other CLIs' versions come from their own `doctor`, one request each,
      and they are fetched WITH the Claude one rather than after it: three cards
      that appear in sequence read as three page loads. A CLI that is not
@@ -5225,10 +5234,11 @@ async function drawVersionCards(refresh){
   const [V,...docs]=await Promise.all([
     api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({})),
     ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
-  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}   // a failed read must not blank the versions already shown
+  if(seq===VER_SEQ&&V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
-  host.innerHTML=selfCard(V)+verCard(V)
-    +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(V);
+  const shown=sameAcct(VER_ACCT,acct)?VER:null;   // a failed read shows the versions kept, not the failed answer
+  host.innerHTML=selfCard(shown)+verCard(shown)
+    +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(shown);
 }
 /* One CLI's version card, the shape `verCard` has for Claude Code, minus
    everything archeus cannot do here: it does not install a chosen version and
@@ -5251,16 +5261,16 @@ function harnessVerCard(h,d){
       version back from the CLI rather than from a registry.</p></div>`;
 }
 async function verCheck(){
-  let V;const acct=PLACCT;
+  let V;const acct='',seq=++VER_SEQ;
   try{V=await api(verUrl(acct,true),{noDeadline:true});}
   catch(e){toast((e&&e.message)||'Check failed','err');return;}
-  if(V._failed){toast(V.error||'Check failed','err');return;}
-  VER=V;VER_ACCT=acct;
+  if(V._failed||!Object.keys(V).length){toast(V.error||'Check failed','err');return;}
+  if(seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');
 }
 async function verPick(){
-  const c=(VER||{}).claude||{};
+  const c=((sameAcct(VER_ACCT,'')&&VER)||{}).claude||{};
   const v=await ask('Install a specific Claude Code version',
     [{k:'v',label:'Version',ph:c.latest||'2.1.241'}],
     'An exact version, or the word stable or latest. Newer releases first: '
@@ -5272,8 +5282,8 @@ function claudeUpdate(target){
   inlineJob('#verCard','claude_update',{target:target||''},
             {redraw:()=>drawVersionCards()});
 }
-function pluginUpdate(key){
-  inlineJob('#pluginCard','plugin_update',{key,cfgdir:PLACCT||undefined},
+function pluginUpdate(key,acct){
+  inlineJob('#pluginCard','plugin_update',{key,cfgdir:acct||undefined},
             {redraw:()=>drawPage('plugins')});
 }
 /* Named `mktUpdate` and not `mktRefresh` because that is what it does and has
@@ -5370,7 +5380,7 @@ async function pluginSpread(name,marketplace){
    uninstalling never touches — so it now counts the plugin's own skills,
    agents, commands and hooks off the same `provides` the row already shows, and
    says out loud that your files are not in that list. */
-async function pluginRemove(key,provides,account){
+async function pluginRemove(key,provides,account,acct){
   const parts=Object.entries(provides||{})
     .map(([k,v])=>v.length+' '+k+(v.length===1?'':'s'));
   const what=parts.length
@@ -5379,7 +5389,7 @@ async function pluginRemove(key,provides,account){
     :'Removes the plugin from '+account+'.';
   if(!await confirmBox('Uninstall '+key+'?',
     what+' Your own files are untouched — nothing it wrote in a project is deleted.'))return;
-  const r=await post('/api/plugins/remove',{key,cfgdir:PLACCT||undefined});
+  const r=await post('/api/plugins/remove',{key,cfgdir:acct||undefined});
   toast(r.message||'',r.ok?'ok':'err');drawPage('plugins');
 }
 

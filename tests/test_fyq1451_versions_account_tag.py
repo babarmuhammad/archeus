@@ -86,6 +86,7 @@ def test_a_failed_read_on_return_does_not_show_the_default_versions_under_the_ot
 
 
 @NEEDS_NODE
+@pytest.mark.xfail(strict=True, reason='fyq1505 #1 (coordinator deferral): Settings > Updates no longer sends the Plugins page account; this pin expects cfgdir=B')
 def test_versions_read_is_tagged_with_the_account_it_was_requested_for():
     got = _run_steps([
         {'run': 'drawVersionCards(false)', 'acct': 'B', 'switch_to': '',
