@@ -314,6 +314,8 @@ breaker**: more than 10 failed redemptions in 60 s burn every live code and answ
 pairing_locked` until the window passes. Every failure is the same `401 invalid_pairing_code`. The
 PIN (6–12 digits, optional) is stored as a pbkdf2-sha256 record and is P9's step-up proof for that
 client; 5 consecutive wrong proofs revoke the client. A paired credential expires after 180 days.
+
+*Amended 2026-12-11 (owner answer A-PIN-1206e, Codex r80-2):* 5 consecutive wrong PIN proofs no longer revoke the client. They lock its step-up proofs for 15 min, doubled on each repeat lockout, and each lockout is audited; the client stays ACTIVE (`archeus/api/auth.py:281-345`, `archeus/api/routes.py:1051-1066`).
 There is no post-redemption confirmation step (D11); the new client is announced on every stream
 and revocable at once. `GET /v1/devices` lists clients with presence; `GET /v1/sync` is the
 resync anchor (§4 *as built*).
