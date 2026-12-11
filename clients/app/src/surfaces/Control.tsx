@@ -789,6 +789,12 @@ function PairStart() {
   const withdraw = (shown: PairingCode) => {
     void api.pairWithdraw(send(), { code: shown.code }).catch(() => undefined);
   };
+  // leaving the Clients page unmounts this form: a code still shown must not stay redeemable
+  const shown = useRef(code);
+  shown.current = code;
+  useEffect(() => () => {
+    if (shown.current) withdraw(shown.current);
+  }, []);
   const hide = () => {
     if (code) withdraw(code);
     setCode(null);
