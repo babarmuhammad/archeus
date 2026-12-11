@@ -507,7 +507,7 @@ def _account_offers(accounts, adapters, hs, conn=None):
                 homes = _homes_once(homes, conn, (None, adapters))
             e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
             e['usage_measures'] = sorted(caps.usage_measures)
-        except Exception as err:            # an adapter bug offers nothing
+        except Exception as err:            # the try also covers the helpers that shape the probe's answer
             homes = _homes_once(homes, conn, (None, adapters))
             e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters), homes)
             e['usage_measures'] = []
