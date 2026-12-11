@@ -5207,10 +5207,15 @@ function verCard(V){
       ${locals?`<span style="color:var(--dim2);font-size:12px">on disk:</span> ${locals}`:''}
     </div></div>`;
 }
+/* /api/versions answers the plugin rows per account, so every caller names the
+   account it asked for and VER_ACCT is set from that same value. */
+const verUrl=(acct,refresh)=>{const q=qs({...(acct?{cfgdir:acct}:{}),...(refresh?{refresh:1}:{})});
+  return '/api/versions'+(q?'?'+q:'');};
 /* Gated on its host like every other helper this page fires: a request for a
    card that is not on screen is exactly the cost the settings split removed. */
 async function drawVersionCards(refresh){
   if(!$('#verMount'))return;
+  const acct=PLACCT;   // captured before the await: the answer belongs to the account asked for, not to whichever is selected on return
   /* The other CLIs' versions come from their own `doctor`, one request each,
      and they are fetched WITH the Claude one rather than after it: three cards
      that appear in sequence read as three page loads. A CLI that is not
@@ -5218,9 +5223,9 @@ async function drawVersionCards(refresh){
      you have, and "not installed" is the Harnesses page's sentence to say. */
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
-    api('/api/versions'+(refresh?'?refresh=1':''),{noDeadline:true}).catch(()=>({})),
+    api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({})),
     ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
-  if(V&&!V._failed&&Object.keys(V).length)VER=V;   // a failed read must not blank the versions already shown
+  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}   // a failed read must not blank the versions already shown
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
   host.innerHTML=selfCard(V)+verCard(V)
     +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(V);
@@ -5246,11 +5251,11 @@ function harnessVerCard(h,d){
       version back from the CLI rather than from a registry.</p></div>`;
 }
 async function verCheck(){
-  let V;
-  try{V=await api('/api/versions?refresh=1',{noDeadline:true});}
+  let V;const acct=PLACCT;
+  try{V=await api(verUrl(acct,true),{noDeadline:true});}
   catch(e){toast((e&&e.message)||'Check failed','err');return;}
   if(V._failed){toast(V.error||'Check failed','err');return;}
-  VER=V;
+  VER=V;VER_ACCT=acct;
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');
 }
