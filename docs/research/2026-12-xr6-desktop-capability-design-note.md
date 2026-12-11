@@ -54,12 +54,12 @@ The word has to say which actions it permits. Each row states what V1 does today
 | Screenshot and UI Automation tree retention | Screenshots and trees are "execution artifacts under the data class" (`docs/research/2026-10-external-research.md:515-516`, research). The register's acceptance says "screenshots handled under the data class" (`ARCHEUS_V2_ASSISTANT_LAYER.md:239`). The data class rule is ADR-0035. | KNOWN as a rule. Retention period UNKNOWN. |
 | Installing the harness (writes into agent homes) | Research claim X3 `install-skill` writes into `~/.claude` (`external-research.md:142`). ADR-0049 governs the sources. | UNVERIFIED. Governed by ADR-0049, not by the desktop word. |
 
-Naming collision: `CAPABILITIES` already has `vision` (`archeus/core/domain/entities.py:1007`). It
+Naming collision: `CAPABILITIES` already has `vision` (`archeus/core/domain/entities.py:1071`). It
 names a model input the task needs, not desktop control. A desktop word must not reuse `vision`
 or `screen`.
 
 How a word takes effect today:
-- A capability is a word in `CAPABILITIES` (`entities.py:1007`). A task naming an unknown word is
+- A capability is a word in `CAPABILITIES` (`entities.py:1071`). A task naming an unknown word is
   refused (`entities.py:1096-1097`).
 - A word maps to an action class only through `IMPLIED` (`archeus/core/policy/rules.py:25`). A word
   with no `IMPLIED` row gives no class (`rules.py:104-113`, the `IMPLIED.get(cap)` at `:110`).

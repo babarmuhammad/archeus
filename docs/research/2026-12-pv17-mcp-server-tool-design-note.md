@@ -32,7 +32,7 @@ Reading: the surface is deferred until after V1. When it is scheduled, an ADR is
 
 ## 2. Two different things named "MCP"
 
-- **Archeus reads MCP config today.** `claude_sessions/mcp.py:30` (`get_mcp_status`) runs `<cli> mcp list` (`claude_sessions/mcp.py:289` `mcp_cli`, `:325` `_list_servers`). The legacy GUI routes are `claude_sessions/gui_api.py:5172`, `:5174`, `:5255` (`/api/mcp`, `/api/mcp/detail`, `/api/mcp/add`). This is a client of other harnesses' MCP configuration. It is not a server.
+- **Archeus reads MCP config today.** `claude_sessions/mcp.py:30` (`get_mcp_status`) runs `<cli> mcp list` (`claude_sessions/mcp.py:390` `mcp_cli`, `:325` `_list_servers`). The legacy GUI routes are `claude_sessions/gui_api.py:5172`, `:5174`, `:5255` (`/api/mcp`, `/api/mcp/detail`, `/api/mcp/add`). This is a client of other harnesses' MCP configuration. It is not a server.
 - **Archeus is an MCP server.** Does not exist. No `archeus/` module serves MCP. Core's MCP mentions are all inbound config: the opt-in kind `mcp` (`archeus/core/domain/entities.py:1683`, `archeus/core/application/optins.py:43-53`), the MCP config sweep (`archeus/core/execution/manager.py:1017`), the `.mcp.json` denylist entry (`archeus/core/execution/origin.py:16`) and the opt-in comment (`archeus/api/routes.py:636`). None of them serves MCP. The execution rule is in ADR-0049 and ADR-0053 (section 2, below).
 
 PV-17 is the second. Any work on the first must not be counted as progress on PV-17.
@@ -58,21 +58,21 @@ Read tools (scope `observe`, class `observe`; no state change):
 | `archeus_status` | `GET /v1/status` | `routes.py:1197` | observe | existing |
 | `list_projects`, `get_project` | `GET /v1/projects`, `GET /v1/projects/{id}` | `routes.py:1198`, `:1199` | observe | existing |
 | `list_missions`, `get_mission` | `GET /v1/missions`, `GET /v1/missions/{id}` | `routes.py:1156`, `:1157` | observe | existing |
-| `get_mission_plan` | `GET /v1/missions/{id}/plan` | `routes.py:1158` | observe | existing |
+| `get_mission_plan` | `GET /v1/missions/{id}/plan` | `routes.py:1228` | observe | existing |
 | `get_mission_trace`, `get_mission_replay` | `GET /v1/missions/{id}/trace`, `.../replay` | `routes.py:1339`, `:1340` | observe | existing |
 | `list_attention` | `GET /v1/attention` | `routes.py:1335` | observe | existing |
 | `get_digest` | `GET /v1/digest` | `routes.py:1210` | observe | existing |
 | `list_approvals`, `get_approval` | `GET /v1/approvals`, `GET /v1/approvals/{id}` | `routes.py:1315`, `:1316` | observe | existing (read only, see section 4) |
 | `list_events` | `GET /v1/events?after=&limit=` | `routes.py:1180` | observe | existing (cursor only; `routes.py:1180`) |
-| `get_execution` | `GET /v1/executions/{id}` | `routes.py:1262` | observe | existing |
+| `get_execution` | `GET /v1/executions/{id}` | `routes.py:1332` | observe | existing |
 | `search_knowledge`, `get_knowledge` | `GET /v1/search?q=`, `GET /v1/knowledge/{id}` | `routes.py:1219`, `:1220` | observe | existing |
-| `preview_context` | `POST /v1/context/preview` | `routes.py:1215` | observe | existing (writes nothing, no idempotency key) |
+| `preview_context` | `POST /v1/context/preview` | `routes.py:1285` | observe | existing (writes nothing, no idempotency key) |
 
 Control tools (scope `control`, idempotency key required, class privileged):
 
 | MCP tool | Route | file:line | scope | Status |
 |---|---|---|---|---|
-| `create_mission` | `POST /v1/missions` | `routes.py:1164` | control | existing (privileged, class list `routes.py:1365`) |
+| `create_mission` | `POST /v1/missions` | `routes.py:1234` | control | existing (privileged, class list `routes.py:1365`) |
 | `pause_mission`, `resume_mission`, `start_mission` | `POST /v1/missions/{id}/pause|resume|start` | `routes.py:1166`, `:1168`, `:1171` | control | existing |
 | `stop_mission`, `stop_execution` | `POST /v1/missions/{id}/stop`, `POST /v1/executions/{id}/stop` | `routes.py:1270`, `:1268` | control | existing |
 | `post_message` | `POST /v1/conversations/{id}/messages` (text turn only; a turn with `decision` is refused, see section 4) | `routes.py:1296`, `:889-890` | control | existing (privileged) |

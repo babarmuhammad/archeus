@@ -34,8 +34,8 @@ any other key is dropped there. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): the pl
 
 **Who reads it.** Nothing today. No `modality`, `voice` or `stt` name exists in `archeus/**/*.py`
 (`docs/research/2026-12-v2-seam-audit.md:24`, row S3). Future readers are the approval path
-(`routes.py:888-895`, then `conversation.py:132` `decide_by_message`) and the confirm path
-(`conversation.py:294` `confirm_by_message`).
+(`routes.py:888-895`, then `conversation.py:228` `decide_by_message`) and the confirm path
+(`conversation.py:427` `confirm_by_message`).
 
 **What voice must not do.** ADR-0042 §7 (`docs/architecture/decisions/ADR-0042.md:55-58`) and
 ADR-0050 §2 (`ADR-0050.md:30-32`) say an approval or destructive confirmation is never accepted
@@ -61,7 +61,7 @@ client never sends a `decision` or `confirm` body. That rule is a client rule an
 4. `archeus/api/schemas.py:1117-1128`, `POST_MESSAGE`: the schema is closed (`shapes.py:69-72`),
    so the key is refused until added. Adding an optional key is additive. The response schema
    `Message` at `schemas.py:806-816` is open, so it needs no change.
-5. `clients/app/src/api/generated.ts:674` (`Message`, which has an index signature) and `:1670`
+5. `clients/app/src/api/generated.ts:691` (`Message`, which has an index signature) and `:1670`
    (`PostMessageRequest`). Regenerate with `tools/gen_api_docs.py`. The check in
    `tests/v1/contract/test_api_generated.py` fails when the file is stale.
 6. Migrations: none if the field stays in `body`. `archeus/infra/db/rows.py:104-114` (`encode`)

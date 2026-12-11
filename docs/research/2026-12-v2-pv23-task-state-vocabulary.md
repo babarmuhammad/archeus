@@ -113,9 +113,9 @@ The stop reason list is `archeus/core/domain/entities.py:1075-1086` (15 values).
 | path_too_long | `manager.py:333` | ENDED_KILLED | failed | Git refuses the path; the mission waits for the user (index R63 and PV23-N2) |
 | spawn | `manager.py:309`, `:314`, `:325`, `:499`, `:1290`, `:1364`; `refuse()` at `executions.py:346` | INTENT goes to ABANDONED (`executions.py:363`); other states go to ENDED_KILLED (`:366`) | failed | the end state depends on the source state. The note's earlier table listed only ENDED_KILLED |
 | pause_timeout | `executions.py:831` | ENDED_KILLED (via PAUSING to STOPPING, states.py:175) | failed | a pause did not reach a boundary in time |
-| policy_missing | `manager.py:1030` (via `_stop_account`) | ENDED_KILLED (not a HANDOFF_CAUSES value, `executions.py:838`, so no handoff) | failed | no resource policy to check the usage by |
+| policy_missing | `manager.py:1081` (via `_stop_account`) | ENDED_KILLED (not a HANDOFF_CAUSES value, `executions.py:838`, so no handoff) | failed | no resource policy to check the usage by |
 | ceiling | `manager.py:1043` (via `_stop_account`); HANDOFF_CAUSES at `executions.py:838` | RUNNING: ENDED_HANDOFF (`manager.py:1004-1007`); other states: ENDED_KILLED | failed (killed case) | a RUNNING execution is handed off, not killed (PV23-N6) |
-| limit | `manager.py:719` (via `_stop_account`); `manager.py:872` (request handoff) | RUNNING: ENDED_HANDOFF; other states: ENDED_KILLED | failed (killed case) | same as ceiling |
+| limit | `manager.py:756` (via `_stop_account`); `manager.py:872` (request handoff) | RUNNING: ENDED_HANDOFF; other states: ENDED_KILLED | failed (killed case) | same as ceiling |
 | pressure | `manager.py:746` (request handoff) | ENDED_HANDOFF | handed_off label | context handoff, not a kill |
 | handoff_user | `executions.py:858` | ENDED_HANDOFF | handed_off label | the user asked for a fresh session |
 | breaker | no setter in `archeus/core`. Listed in `manager.py:61` (`_NOW`) and read in `resources.py:627` (was :629 at b6022071) only | unknown | failed (by the existing note) | no code sets it. Owner-visible gap; code check Q7 |

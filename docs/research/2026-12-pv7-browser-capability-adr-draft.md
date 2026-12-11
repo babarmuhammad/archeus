@@ -69,7 +69,7 @@ Why: it makes XR-2 answerable without asking for code, it matches the owner inde
 
 ## Consequences
 
-- No code, schema, policy row or test changes under this draft. `CAPABILITIES` (`entities.py:1013`), `ACTION_CLASSES` (`actions.py:15-18`) and `IMPLIED` (`rules.py:25`) stay as they are until a later build.
+- No code, schema, policy row or test changes under this draft. `CAPABILITIES` (`entities.py:1071`), `ACTION_CLASSES` (`actions.py:15-18`) and `IMPLIED` (`rules.py:25`) stay as they are until a later build.
 - If option 2 is accepted, the browser word and action class are added in the same change as ADR-0052 mapping rows (`ADR-0052.md:97-98`), and the ADR-0037 "Amended" text is cited, not edited.
 - PV-14 (telemetry-off verification, index item 1) depends on the same component and waits on XR-9.
 - The `A4` label clash in ADR-0053 (`ADR-0053.md:221-232`) should be renamed in the ADR text, as the r62 contradictions note recommends (`docs/research/2026-12-v2-contradictions-r62.md:141-142`). This draft does not edit ADR-0053.
