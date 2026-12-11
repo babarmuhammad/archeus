@@ -269,6 +269,10 @@ def _cancel_child(proc, *readers):
         r.join(timeout=max(0, deadline - time.monotonic()))
 
 
+# appended to the stderr list when a descendant still holds the pipe; a fallback reason, never the stderr text
+_OPEN_PIPE = 'output still open after the kill: a descendant holds the pipe'
+
+
 def _note_failure(args, env, code, errs, chunks=()):
     """One latch for a failed child, the same one gui_api._run_cancellable
     writes — so a caller has ONE place to read why, not two.
@@ -281,12 +285,13 @@ def _note_failure(args, env, code, errs, chunks=()):
     from . import memory as _m, quota
     from .gui_api import _claude_failure_reason
     from archeus.core.redact import redact
-    err = ''.join(c for c in errs if c).strip()
+    err = ''.join(c for c in errs if c and c != _OPEN_PIPE).strip()
     out_raw = ''.join(c for c in chunks if c)
     out = _claude_failure_reason(out_raw)
+    note = _OPEN_PIPE if _OPEN_PIPE in errs else ''
     # redact before the cut: a secret split by the 300-char cut would survive
     _m.last_call_error = 'claude exited %s: %s' % (
-        code, redact(err or out or '(no output)')[:300])
+        code, redact(err or out or note or '(no output)')[:300])
     # the raw text of BOTH streams, for the same reason _run_cancellable passes
     # the envelope: a marker may sit in a field the sentence does not carry
     quota.note_failure(args, env, redact(err + '\n' + out_raw))
@@ -395,7 +400,7 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     # read after the joins: the readers and the feeder report only once the kill has released them
     errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
     if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
-        errs_at_exit.append('output still open after the kill: a descendant holds the pipe')
+        errs_at_exit.append(_OPEN_PIPE)
     flush_input()
     if proc.returncode or feed_at_exit:
         _note_failure(args, env, proc.returncode, errs_at_exit + feed_at_exit, chunks_at_exit)

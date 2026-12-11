@@ -12,10 +12,14 @@ unparseable is a fault: it is moved aside as `<name>.corrupt-<ts>` and
 reported, never overwritten in place.
 """
 
+import codecs
 import copy
+import io
 import json
 import os
 import time
+
+from . import textdecode
 
 __all__ = ['load', 'save', 'refused']
 
@@ -30,6 +34,18 @@ _os_error = set()
 _reason = {}
 
 
+def _decode(raw):
+    """The text of a state file: UTF-16 with a BOM, BOM-less UTF-16 (a NUL byte is never in UTF-8 JSON,
+    and is valid UTF-8 itself, so it is tested first), else UTF-8 with or without a BOM."""
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode('utf-16')
+    if b'\x00' in raw:
+        text = textdecode.bomless_utf16(raw)
+        if text is not None:
+            return text
+    return raw.decode('utf-8-sig')
+
+
 def load(path, default=None, *, expect=dict, quarantine=True):
     """Parsed JSON from *path*, or a copy of *default* when absent or corrupt.
 
@@ -41,8 +57,9 @@ def load(path, default=None, *, expect=dict, quarantine=True):
         default = expect()
     key = os.path.abspath(path)
     try:
-        with open(path, 'r', encoding='utf-8-sig') as f:
-            data = json.load(f)
+        with open(path, 'r', encoding='latin-1', newline='') as f:
+            raw = f.read().encode('latin-1')   # the exact bytes; _decode picks the encoding
+        data = json.load(io.StringIO(_decode(raw)))
     except FileNotFoundError:
         unreadable.discard(key)
         _os_error.discard(key)
