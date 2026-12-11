@@ -22,3 +22,8 @@ test('the shown code is withdrawn when hidden and when a new one replaces it', (
 test('the withdraw sends the code shown, not the form values', () => {
   assert.match(pairStart, /api\.pairWithdraw\(send\(\), \{ code: shown\.code \}\)/);
 });
+
+test('a code still shown is withdrawn when the form unmounts (Codex delta47 #1)', () => {
+  assert.match(pairStart, /useEffect\(\(\) => \(\) => \{\s*if \(shown\.current\) withdraw\(shown\.current\);\s*\}, \[\]\)/);
+  assert.match(pairStart, /shown\.current = code;/);
+});
