@@ -274,15 +274,30 @@ def _waiting(conn, a, quarantined=None):
     (*quarantined*: the worker's map, read by the view). A held time stays due and
     fires once together when it may run again. Claiming it anyway would write a
     denied or condition_false run every period, and neither reason counts toward
-    the loop guard. A stored time the domain refuses is held too, and says so (T-3348)."""
-    if a.next_run_at and instants.instant(a.next_run_at) is None:
-        return 'next_run_at %r is not a time' % a.next_run_at
+    the loop guard. A stored time the domain refuses is held too, and says so (T-3348);
+    that stamp reason comes last, so the gate that holds the time is the one shown."""
     if a.project_id is not None:
         p = rows.get(conn, entities.Project, a.project_id)
         if p is None or p.entity.state != 'ACTIVE':
             return 'project gone or archived'
     disarmed = 'Core disarmed' if authorization.estop_armed() else None
-    return disarmed or (quarantined or {}).get(a.id)
+    held = disarmed or (quarantined or {}).get(a.id)
+    if held:
+        return held
+    if not a.next_run_at:
+        return 'no next run time'
+    if instants.instant(a.next_run_at) is None:
+        return 'next_run_at %s is not a time' % _echo(a.next_run_at)
+    return None
+
+
+#: the longest stored stamp the `waiting` reason echoes; a row can hold any length
+_ECHO_MAX = 64
+
+
+def _echo(stamp):
+    s = repr(stamp)
+    return s if len(s) <= _ECHO_MAX else s[:_ECHO_MAX - 3] + '...'
 
 
 def settles(e):
@@ -386,7 +401,7 @@ def _view(conn, row, quarantined=None):
     nxt = a.next_run_at if a.state == 'ENABLED' else None
     # a gate that holds a due time says why: such a schedule is not in Upcoming
     held = (_waiting(conn, a, quarantined)
-            if nxt and a.trigger.get('kind') == 'schedule' else None)
+            if a.state == 'ENABLED' and a.trigger.get('kind') == 'schedule' else None)
     return dict(a.to_dict(), next_run_at=nxt, waiting=held, version=row.version,
                 created_at=row.created_at, updated_at=row.updated_at)
 
