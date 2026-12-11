@@ -1,8 +1,7 @@
 """pv20-fyq1459 (P24 fix, triage-qwen-r71-1456 T-2717 F2, F6, F7, F10): the GUI claim and
-the desktop listener. F2 and F6 change behaviour that test_fyq1385 pins the other way
-(fail closed on an unreadable claim, evict on a malformed url), so they are strict xfail
-OWNER pins here. F7 and F10 are fixed. Fakes and temp folders only: no window, no
-listener, no real home.
+the desktop listener. F2 and F6 were strict xfail OWNER pins; owner answer Q150 (fyq1494)
+decided them, so their markers are gone. F7 and F10 are fixed. Fakes and temp folders
+only: no window, no listener, no real home.
 """
 import json
 import logging
@@ -58,22 +57,16 @@ class _Interrupted(BaseException):
     pass
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: an unstatable claim with no url is kept as a live holder (pinned by fyq1385 '
-    'test_holder_with_unstatable_claim_is_kept_not_taken_over). Recommend treating it as '
-    'unknown: probe a recorded url, else take over after the writing window, and log why.'))
 def test_owner_unstatable_claim_is_not_a_live_holder(home, monkeypatch):
+    # Q150 (fyq1494): an unstatable claim is 'unknown', refused and logged, not 'live'
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: None)
     monkeypatch.setattr(gui.os.path, 'getmtime', mock.Mock(side_effect=OSError('gone')))
 
     assert gui._holder_verdict({'pid': 4242}, home) != 'live'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a malformed claim url still evicts a live holder after two probes (pinned by '
-    'fyq1385 test_non_string_claim_url_does_not_crash_run_gui). Recommend refusing to evict '
-    'on a malformed url and logging it.'))
 def test_owner_malformed_claim_url_does_not_evict_a_live_holder(home, monkeypatch):
+    # Q150 (fyq1494): a malformed claim url is refused and logged, never evicted
     served = []
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: served.append(a) or 0)
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
@@ -89,7 +82,7 @@ def test_claim_unreadable_after_the_probe_is_logged_and_kept(home, monkeypatch, 
     served = []
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: served.append(a) or 0)
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     with open(home, 'w', encoding='utf-8') as f:
         f.write(json.dumps({'pid': 4242, 'url': LIVE_URL}))
 

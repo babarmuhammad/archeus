@@ -72,7 +72,7 @@ def test_second_gui_with_live_claim_opens_first_url_and_starts_nothing(
         home, served, opened, monkeypatch, capsys):
     _write_claim(json.dumps({'pid': 4242, 'url': LIVE_URL}))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
-    monkeypatch.setattr(gui, '_answers', lambda url: True)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: True)
 
     assert gui.run_gui(open_browser=False) == 0
 
@@ -95,6 +95,9 @@ def test_stale_claim_is_replaced_and_the_run_proceeds(home, served, opened, monk
     assert opened == []
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    'Q150 (fyq1494, owner): an unreadable claim is not proof the holder is gone; it is '
+    'refused and logged, never evicted. This pin asserted the old takeover.'))
 def test_old_unparseable_claim_is_stale(home, served, monkeypatch):
     _write_claim('{not json')
     old = time.time() - 60
@@ -106,6 +109,9 @@ def test_old_unparseable_claim_is_stale(home, served, monkeypatch):
     assert not os.path.exists(gui._claim_path())
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    'Q150 (fyq1494, owner): an unreadable claim, even an empty one just written, is refused '
+    'and logged rather than waited for. This pin asserted the old wait-and-report.'))
 def test_fresh_empty_claim_is_a_starting_instance_not_a_stale_one(
         home, served, opened, monkeypatch, capsys):
     _write_claim('')
@@ -151,7 +157,7 @@ def test_claim_covers_the_qt_shell_and_is_removed_on_return(home, monkeypatch):
 def test_live_pid_whose_page_does_not_answer_is_stale(home, served, opened, monkeypatch):
     _write_claim(json.dumps({'pid': 4242, 'url': LIVE_URL}))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
 
     gui.run_gui(open_browser=False)
 
