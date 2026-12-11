@@ -146,7 +146,7 @@ Wake word stays deferred (PV-21 needs an ADR-0050 §2 amendment,
 PyQt6 (row 35), PyQt6-WebEngine (row 36) and the Qt libraries (row 37). PySide6 is the alternative
 (row 38). UNVERIFIED for all: whether Qt itself sends any telemetry. Qt has no telemetry switch
 that the repo records. The repo only sets `QTWEBENGINE_CHROMIUM_FLAGS` for GPU behaviour
-(`claude_sessions/gui_qt.py:72`, `tools/probe_qt.py:443-446`). That variable is the place
+(`claude_sessions/gui_qt.py:72`, `tools/probe_qt.py:443-446`). [STALE at bfff19d9, 2026-12-11 (fyq1435): `claude_sessions/gui_qt.py:72` is the origin check in `_origin` (`return url_origin[0] in ('http', 'https', 'data') ...`), not a setter; gui_qt.py mentions the variable only in a comment (`:101`). The only assignment in the repo is `tools/probe_qt.py:444`.] That variable is the place
 where Chromium switches would go. The switches are UNVERIFIED for this Qt build.
 
 **Class F. Browser engine and browser harnesses.**
@@ -293,7 +293,7 @@ New questions:
 - `tools/check_wheel.py:1-12`: a built-artefact check. Its rule (check the wheel, not the source)
   is the static pre-scan rule in 3.1.
 - `claude_sessions/gui_qt.py:72` and `tools/probe_qt.py:443-446`: the only place the repo sets
-  `QTWEBENGINE_CHROMIUM_FLAGS`. Chromium switches would go here.
+  `QTWEBENGINE_CHROMIUM_FLAGS`. Chromium switches would go here. [STALE at bfff19d9, 2026-12-11 (fyq1435): `claude_sessions/gui_qt.py:72` does not set the variable; the only assignment in the repo is `tools/probe_qt.py:444`, and `gui_qt.py:101` is a comment.]
 - `claude_sessions/netsafe.py`: a redirect guard for HTTP clients. It refuses cross-origin redirects
   and does not see outbound telemetry from third-party processes. Not reused for the proof.
 

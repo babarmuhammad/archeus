@@ -38,7 +38,7 @@ The row is a set of decisions followed by one build. The five parts are:
 ### 2a. Not found: voice capture, VAD, STT or audio code
 
 - A search of `*.py`, `*.ts`, `*.tsx`, `*.js`, `*.html` and `*.json` for `whisper`, `getUserMedia`, `silero`, `vad`, `stt`, `microphone` and `speech` returns no voice code. The only hits are the word "whisper" in prose in `claude_sessions/web/stage.js:1756` and `:2636`, and in `tests/test_stage.py:1188`. None is a speech path.
-- No audio or voice code under `archeus/` or `claude_sessions/`. The word "voice" appears only in prose, for example `claude_sessions/plan_execute.py:337` ("council voice"), `claude_sessions/versions.py:619` ("worker's only voice") and `claude_sessions/web/app.js:5509` (vendor JS excluded).
+- No audio or voice code under `archeus/` or `claude_sessions/`. The word "voice" appears only in prose, for example `claude_sessions/plan_execute.py:337` ("council voice"), `claude_sessions/versions.py:619` ("worker's only voice") and `claude_sessions/web/app.js:5509` (vendor JS excluded). [STALE at bfff19d9, 2026-12-11 (fyq1435): `claude_sessions/versions.py:619` is a comment about the update button; `git grep -i voice` finds no hit in `claude_sessions/versions.py`.]
 - No `modality` field exists in `archeus/` or `claude_sessions/` (grep returned nothing). `Message` is at `archeus/core/domain/entities.py:698`, and its docstring names no modality. V2:77 says the same; the grep is the re-check on base.
 
 ### 2b. The CSP that a browser VAD would need to change

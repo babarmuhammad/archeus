@@ -37,7 +37,7 @@ The section 9 rule (V2, "What must never enter V1") already forbids "any third-p
 
 ### 2b. Local skill installs do not reach the scanner
 
-`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen. The callers are `claude_sessions/gui_api.py:2399`, `:2404` and `:2472`, and `claude_sessions/provision.py:353`; neither file calls `review_gate`.
+`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen. The callers are `claude_sessions/gui_api.py:2399`, `:2404` and `:2472`, and `claude_sessions/provision.py:353`; neither file calls `review_gate`. [STALE at bfff19d9, 2026-12-11 (fyq1435): the calls are `claude_sessions/gui_api.py:2464` (install_personal), `:2469` (install_project), `:2538` (install_personal) and `claude_sessions/provision.py:355` (install_skill); `gui_api.py:2399` (memory_budget) and `:2404` (project_defaults read) are not callers.]
 
 ### 2c. CI does not scan skills
 
