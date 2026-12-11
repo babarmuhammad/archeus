@@ -30,7 +30,7 @@ stored in the JSON `body` of the row, so no SQL migration is needed for it.
 insert at `:100`). Archeus-authored messages also call `_message` (`:108`, `:126`, `:197`;
 `archeus/core/application/planning.py:104`). The HTTP route `post_message`
 (`archeus/api/routes.py:871-887`) forwards only `text`, `conversation_id` and `in_reply_to`, so
-any other key is dropped there. The clarify path also calls `post_message` (`routes.py:919`).
+any other key is dropped there. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): the plain-turn branch also forwards `command` (and the read `homes`): `routes.py:895-897`.] The clarify path also calls `post_message` (`routes.py:919`).
 
 **Who reads it.** Nothing today. No `modality`, `voice` or `stt` name exists in `archeus/**/*.py`
 (`docs/research/2026-12-v2-seam-audit.md:24`, row S3). Future readers are the approval path

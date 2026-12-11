@@ -86,8 +86,8 @@ is `user` (`:733`).
 2. **Spoken "stop" in the grammar.** ADR-0050 §4 says a spoken "stop" goes through the grammar. The
    grammar sends a `stop` on a mission that is not `EXECUTING` to `cancel` (`archeus/core/application/grammar.py:160-162`).
    `cancel` then acts at once with no card (`archeus/core/application/conversation.py:246-248`,
-   `:323-333`; seam S7). So a spoken "stop" barge-in on a paused or planned mission would cancel
-   it. The owner must decide before A1's spoken barge-in (`ARCHEUS_V2_ASSISTANT_LAYER.md:159-161`)
+   `:323-333`; seam S7). [STALE at c6ceb1bf, 2026-12-11 (fyq1427): a cancel from words asks for a card and moves nothing (`conversation.py:357-363`, `:482-484`); cancel acts only on the card's confirm (`:466`). `:246-248` is the denied-decision reply in `decide_by_message`.] So a spoken "stop" barge-in on a paused or planned mission would cancel
+   it. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): the spoken stop reaches `apply_control`'s cancel branch (`conversation.py:357-363`), which asks for a card; nothing is cancelled until that card is confirmed.] The owner must decide before A1's spoken barge-in (`ARCHEUS_V2_ASSISTANT_LAYER.md:159-161`)
    whether a voice message may reach that path, or whether cancel needs a confirmation card. This is
    not XR-8's answer, but it decides what voice interruption means in practice.
 3. **The partial.** Core returns whole messages (ADR-0050 §3), and no Core write exists for a
