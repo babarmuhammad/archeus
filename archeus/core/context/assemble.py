@@ -525,10 +525,16 @@ def memory_text(conn, package_id, homes):
         if k is not None and k.entity.state == 'CONFIRMED':
             lines.append('- %s %s: %s%s' % (k.entity.type, _one_line(k.entity.title),
                                             _one_line(k.entity.text), _labels(it)))
-    if not lines:
-        return ''
-    text = redact('\n'.join([MEMORY_HEADER % package_id] + lines))
-    return scrub_shape(scrub_text(text, homes))
+    # the header and labels cost tokens too (select counts item text only): drop
+    # trailing items until the rendered text fits the package's limit
+    limit = (getattr(pkg.entity, 'budget', None) or {}).get('limit_tokens') if pkg is not None else None
+    while lines:
+        text = scrub_shape(scrub_text(redact('\n'.join([MEMORY_HEADER % package_id] + lines)),
+                                      homes))
+        if limit is None or tokens_estimate(text) <= limit:
+            return text
+        lines.pop()
+    return ''
 
 
 def assemble(conn, subject_kind, subject_id, *, query=None, levels=P.LEVELS,
