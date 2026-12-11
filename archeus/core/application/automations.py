@@ -40,12 +40,20 @@ def _iso(dt):
     return dt.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
+def _instant(stamp):
+    """A stamp's instant, or ValueError naming it: the helpers never compute on None (T-3348)."""
+    at = instants.instant(stamp)
+    if at is None:
+        raise ValueError('automation stamp is not an instant: %r' % (stamp,))
+    return at
+
+
 def _ago(now, seconds):
-    return _iso(instants.instant(now) - timedelta(seconds=seconds))
+    return _iso(_instant(now) - timedelta(seconds=seconds))
 
 
 def _epoch(iso):
-    return instants.instant(iso).timestamp()
+    return _instant(iso).timestamp()
 
 
 def _at(epoch):
@@ -266,7 +274,9 @@ def _waiting(conn, a, quarantined=None):
     (*quarantined*: the worker's map, read by the view). A held time stays due and
     fires once together when it may run again. Claiming it anyway would write a
     denied or condition_false run every period, and neither reason counts toward
-    the loop guard."""
+    the loop guard. A stored time the domain refuses is held too, and says so (T-3348)."""
+    if a.next_run_at and instants.instant(a.next_run_at) is None:
+        return 'next_run_at %r is not a time' % a.next_run_at
     if a.project_id is not None:
         p = rows.get(conn, entities.Project, a.project_id)
         if p is None or p.entity.state != 'ACTIVE':
