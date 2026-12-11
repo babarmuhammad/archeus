@@ -14,6 +14,7 @@ from .sessions import (get_session_stats, scan_sessions, format_age, load_name,
                        _is_anthropic_model, _used_provider)
 from . import sessions as _sessions
 from . import config as _c
+from . import jsonstore
 from . import render
 from . import store
 
@@ -35,7 +36,6 @@ def _load_disk_cache():
     global _disk_cache
     if _disk_cache is not None:
         return _disk_cache
-    from . import jsonstore
     _disk_cache = jsonstore.load(cache_file, expect=dict)
     return _disk_cache
 
@@ -51,7 +51,7 @@ def save_disk_cache():
     # raised "dictionary changed size during iteration" and lost the whole save
     snapshot = dict(_disk_cache)
     pruned = {p: v for p, v in snapshot.items() if os.path.exists(p)}
-    if not _c.write_json_atomic(cache_file, pruned):
+    if not jsonstore.save(cache_file, pruned):
         _cache_dirty = True
 
 
