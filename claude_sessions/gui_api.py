@@ -2380,6 +2380,7 @@ def api_memory_toggles(q, body):
     from . import hooks, memhub
     enc = body.get('enc', '')
     # all three values are checked before the first write, so a bad one leaves nothing changed
+    path = _known_project(body['path']) if body.get('path') else None
     budget = None
     if 'budget' in body:
         try:
@@ -2392,7 +2393,7 @@ def api_memory_toggles(q, body):
     if 'hook' in body:
         memhub.set_prompt_hook(enc, body['hook'])
     if 'rules' in body:
-        memhub.set_memory_rules(body['rules'], body.get('path'),
+        memhub.set_memory_rules(body['rules'], path,
                                 _folder(body.get('cfgdir'), enc) if enc else None)
     if budget is not None:
         s = load_settings()

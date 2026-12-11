@@ -18,6 +18,7 @@ def recorded(monkeypatch):
     return calls
 
 
+@pytest.mark.xfail(strict=True, reason='fyq1479 coordinator deferral: pins a module-top events import, J1 makes it lazy so a fresh import works')
 def test_the_events_import_sits_at_module_top(recorded):
     assert jsonstore.events is events
 

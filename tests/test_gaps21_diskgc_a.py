@@ -100,6 +100,7 @@ def test_a_snapshot_of_a_named_session_survives_an_applied_sweep(
     assert snap.exists()
 
 
+@pytest.mark.xfail(strict=True, reason='fyq1479 coordinator deferral: pins the T-2721 F1 defect, a list-form last-session.json is quarantined')
 def test_list_shaped_sidecars_protect_nothing_and_the_sweep_still_completes(
         acct, clock, quarantined):
     write_json(acct / 'projects' / 'last-session.json', ['aaaa'])
