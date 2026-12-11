@@ -4984,7 +4984,8 @@ async function pgPlugins(nav){
       ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
     api('/api/versions?'+acq).catch(()=>({}))]);
   if(d._failed){shell(nav,pluginsFailed(d));return;}
-  if(V&&!V._failed&&Object.keys(V).length)VER=V;   // a failed read keeps the versions already shown
+  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=PLACCT;}
+  else if(VER_ACCT!==PLACCT)VER=null;   // a failed read keeps this account's versions, never another's
   PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
@@ -5107,7 +5108,7 @@ async function pgPlugins(nav){
    page of its own because "what is installed and is it current" is one
    question asked of the whole toolchain, and a plugin update and a Claude Code
    update are the same kind of action with the same kind of risk. */
-let VER=null;
+let VER=null,VER_ACCT='';   // VER_ACCT: the account (PLACCT) VER was read for; '' is the default account
 /* archeus's own version. A separate card from Claude Code's on purpose: it
    has no channel and no rollback (PyPI is not a versions directory on disk),
    and the one thing it does have that Claude Code's does not is a refusal —

@@ -4,6 +4,7 @@ the process's stream file, from a byte offset, every string passed through the
 one redactor. A read of the stream file, never a write; nothing here moves the
 execution or trusts what the output says."""
 
+import collections
 import json
 import os
 
@@ -16,6 +17,14 @@ MAX_EVENTS = 1000
 #: The most stream bytes one answer reads: the newest whole lines, so a long
 #: stream costs a tail's memory, not its own (a read from 0 skips the older part).
 MAX_BYTES = 4 << 20
+
+
+def _size(path):
+    try:
+        with open(path, 'rb') as f:
+            return os.fstat(f.fileno()).st_size
+    except FileNotFoundError:
+        return 0
 
 
 def _window(path, offset):
@@ -50,17 +59,19 @@ def read(execution, adapter, offset=0):
     handle = base.ProcessHandle(execution.id, execution.pid, execution.create_time,
                                 ExecPaths(execution.id).dir)
     path = ExecPaths(execution.id).stream
+    # taken once, before the reads: a writer that appends during them does not extend this call
+    end = _size(path)
     start, cut = _window(path, offset)
-    end = os.path.getsize(path) if os.path.exists(path) else start
     # one inspect reads one budget (fyq1332): read the window on, while full batches come back
-    cur, got = start, []
+    cur, kept, total = start, collections.deque(maxlen=MAX_EVENTS), 0
     while True:
         snap = adapter.inspect(handle, cur)
-        got += snap.events
+        kept.extend(snap.events)
+        total += len(snap.events)
         if snap.offset >= end or snap.offset - cur < base.READ_BUDGET:
             break
         cur = snap.offset
-    events = [redact_json(e) for e in got[-MAX_EVENTS:]]
+    events = [redact_json(e) for e in kept]
     return dict(out, events=events,
-                truncated=cut or snap.offset < end or len(got) > MAX_EVENTS,
+                truncated=cut or snap.offset < end or total > MAX_EVENTS,
                 next_offset=snap.offset, available=True)
