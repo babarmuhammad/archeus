@@ -27,14 +27,14 @@ Tags used:
 ### 2.1 Archeus's own outbound telemetry (what a session can send)
 
 - `claude_sessions/config.py:291` `'otel_enabled': False`. PINNED.
-- `config.py:1523` `otel_env()`: when `otel_enabled` is set and an endpoint is given, it returns `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_LOGS_EXPORTER=otlp`, and optional headers (`:1365`). It returns `{}` otherwise (`:1353-1354`). PINNED.
-- The docstring says prompt content is not exported, only prompt length, unless `OTEL_LOG_USER_PROMPTS=1`, which Archeus does not set (`config.py:1533`). PINNED (docstring); the behaviour of Claude Code itself is not read in this run (INFERRED).
+- `config.py:1632` (was :1523) `otel_env()`: when `otel_enabled` is set and an endpoint is given, it returns `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_LOGS_EXPORTER=otlp`, and optional headers (`:1365`). It returns `{}` otherwise (`:1353-1354`). PINNED.
+- The docstring says prompt content is not exported, only prompt length, unless `OTEL_LOG_USER_PROMPTS=1`, which Archeus does not set (`config.py:1642` (was :1533)). PINNED (docstring); the behaviour of Claude Code itself is not read in this run (INFERRED).
 - `claude_sessions/launch.py:57`: `env.update(otel_env(settings))` merges the OTLP variables into the launch environment for every session Archeus starts from its launcher. PINNED.
 - `claude_sessions/gui.py:390-392` exposes `otel_enabled` in the settings UI. PINNED.
 
 ### 2.2 Claude Code's non-essential traffic switch (where it is set)
 
-- `claude_sessions/config.py:1625` (inside `provider_env`; the `def` line is not re-pinned [STALE: re-check, was :1389]; the old cite `:1418-1423` is now `launch_presets` at :1417): `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'`. PINNED.
+- `claude_sessions/config.py:1734` (was :1625) (inside `provider_env`; the `def` line is not re-pinned [STALE: re-check, was :1389]; the old cite `:1418-1423` is now `launch_presets` at :1417): `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'`. PINNED.
 - `claude_sessions/plan_execute.py:465`: the same variable is set on the plan executor's copy of `os.environ`. PINNED.
 - `claude_sessions/launch.py:113` comment: the variable is not set on the interactive launch path, because it "also stops feature-flag fetching, which makes Remote Control unavailable in the session". PINNED (comment). The reason is the author's; the effect is INFERRED from the comment, not from a run.
 - Consequence (INFERRED): an interactive session launched by Archeus keeps Claude Code's non-essential traffic on, unless the user sets it outside Archeus. A proof that covers only `provider_env` or `plan_execute` does not cover the interactive path.
@@ -61,9 +61,9 @@ Tags used:
 
 ### 2.6 Parent environment (PINNED at archeus-int35 4b5e7003; Codex review finding 1)
 
-- `claude_sessions/config.py:1092` (`account_env`) starts from `os.environ.copy()`, so every variable of the parent environment reaches a child that Archeus launches, credentials included. PINNED. The Codex review cited `config.py:904`; in that tree line 904 is a file-write helper, so the cite is corrected here.
+- `claude_sessions/config.py:1164` (was :1092) (`account_env`) starts from `os.environ.copy()`, so every variable of the parent environment reaches a child that Archeus launches, credentials included. PINNED. The Codex review cited `config.py:904`; in that tree line 904 is a file-write helper, so the cite is corrected here.
 - `claude_sessions/harnesses.py:125` (`env_pops` for Claude Code) removes only `ANTHROPIC_API_KEY`. PINNED.
-- `claude_sessions/config.py:1624` (`provider_env`) sets `ANTHROPIC_AUTH_TOKEN` from the profile's `api_key`. PINNED.
+- `claude_sessions/config.py:1733` (was :1624) (`provider_env`) sets `ANTHROPIC_AUTH_TOKEN` from the profile's `api_key`. PINNED.
 - Consequence (INFERRED): a full dump of the launch environment for Q1 would copy credential values into a dated report (for example a parent `GITHUB_TOKEN`). Q1 therefore records an allowlist of telemetry switches only, and redacts credential values before anything is recorded (§3, §7).
 
 ## 3. What PV-14 must answer
@@ -74,7 +74,7 @@ Per adopted component, one dated report with these lines:
 |---|---|---|---|
 | Q1 | Is every telemetry switch the component documents set to off, in the exact configuration Archeus launches it with? | configuration proof: an allowlist of telemetry switches only (the documented switch names, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_ENABLE_TELEMETRY` and `OTEL_*`), read from the launch environment and the config file and compared with the documented switch list. Credential values (keys, tokens, secrets) are redacted before anything is recorded (PROPOSED, §2.6) | every documented switch is off or absent; the allowlisted names and values are in the report; no credential value is in the report (PROPOSED) |
 | Q2 | Does the component send no request outside loopback, in a full session? | network capture (§4 method) over a scripted session of at least 20 minutes that exercises start, one model call, one tool call and exit | zero destinations other than loopback and the model endpoint the owner configured; any other destination is a fail, not a warning |
-| Q3 | Does the Archeus-side telemetry path stay off for that session? | `otel_env()` output is `{}` for the settings used (`config.py:1542`) | `{}`; no `OTEL_*` variable in the child's environment |
+| Q3 | Does the Archeus-side telemetry path stay off for that session? | `otel_env()` output is `{}` for the settings used (`config.py:1651` (was :1542)) | `{}`; no `OTEL_*` variable in the child's environment |
 | Q4 | Does the proof still hold after the component is updated or re-pinned? | re-run Q1 to Q3 on each pin change | a new dated report per pin; an old report does not carry over |
 
 Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 are cheap and catch configuration drift. Both are needed.
@@ -112,8 +112,8 @@ Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 ar
 
 | seam | V1 file:line | gated V2 phase | work or decision needed | owner decision |
 |---|---|---|---|---|
-| Archeus OTLP export is an opt-in switch in the launch environment | `claude_sessions/config.py:1523` (`otel_env`), `:284` (default off), `claude_sessions/launch.py:57` (merged) | V2-A4, V2-A5 (Q3) | Keep the default off. A proof run requires `otel_enabled` false, recorded in the report. The switch itself stays V1 behaviour | yes (§9 Q3) |
-| Non-essential traffic is set on some launch paths and not on the interactive one | `claude_sessions/launch.py:113` (not set), `config.py:1625` (set in `provider_env`), `plan_execute.py:465` (set) | V2-A4, V2-A5 (Q1) | Name the launch path in each report. Decide whether the interactive path sets the flag, at the cost of feature-flag fetching the comment describes | yes (§9 Q2) |
+| Archeus OTLP export is an opt-in switch in the launch environment | `claude_sessions/config.py:1632` (was :1523) (`otel_env`), `:284` (default off), `claude_sessions/launch.py:57` (merged) | V2-A4, V2-A5 (Q3) | Keep the default off. A proof run requires `otel_enabled` false, recorded in the report. The switch itself stays V1 behaviour | yes (§9 Q3) |
+| Non-essential traffic is set on some launch paths and not on the interactive one | `claude_sessions/launch.py:113` (not set), `config.py:1734` (was :1625) (set in `provider_env`), `plan_execute.py:465` (set) | V2-A4, V2-A5 (Q1) | Name the launch path in each report. Decide whether the interactive path sets the flag, at the cost of feature-flag fetching the comment describes | yes (§9 Q2) |
 | NEW: a telemetry row in §13 | `ARCHEUS_V2_ASSISTANT_LAYER.md` §13 (no row) | V2-A4, V2-A5 | Add a row pointing to this note and to XR-9, so the gate is visible in the seam table as well as the backlog | no (follows from XR-9) |
 | NEW: the launch environment dump is not recorded anywhere | `claude_sessions/launch.py:49-57` (environment assembled; no record kept) | PV-14 Q1 | Q1 needs the allowlisted switch values as the child sees them. The probe reads only the §3 Q1 allowlist from the child process; a full dump is not taken, because the parent environment carries credentials (§2.6). No product change is proposed | no (probe method; allowlist rule PROPOSED) |
 

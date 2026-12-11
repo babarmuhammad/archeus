@@ -133,7 +133,7 @@ Option A now. Option C with PV-11, when the owner decides own-call streaming. Op
 
 - A 429 sample that is not in the repo would make Option B a guess. Mitigation: no Option B without a sample.
 - The R-invalid retry reads like a transport retry to a reader of the V2 doc. Mitigation: the terms in the header of this note, and Conflict 1 below.
-- A retry on own calls shifts cost to the account's allocation (`archeus/core/domain/entities.py:1638`, `ResourcePolicy` [STALE: re-check, was :1472; the `size` field line not re-pinned], cited from the PV-27 note and not re-read here). Not measured.
+- A retry on own calls shifts cost to the account's allocation (`archeus/core/domain/entities.py:1755` (was :1638), `ResourcePolicy` [STALE: re-check, was :1472; the `size` field line not re-pinned], cited from the PV-27 note and not re-read here). Not measured.
 
 ---
 

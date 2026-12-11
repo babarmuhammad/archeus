@@ -30,7 +30,7 @@ Tags used:
 - `claude_sessions/gui_qt.py:76-77` imports `PyQt6.QtWidgets`, `PyQt6.QtWebEngineWidgets`, `PyQt6.QtGui`, `PyQt6.QtCore`. PINNED.
 - `gui_qt.py:169` imports `QSystemTrayIcon` from `PyQt6.QtWidgets`; `:198` creates `tray = QSystemTrayIcon(plain, app)`; `:295` connects the activation signal, and `:296` calls `tray.show()`. PINNED.
 - `gui_qt.py:178-179`: the page lives in a named `QWebEngineProfile('archeus', app)` with `setPersistentStoragePath(store)`. A permission granted in one run therefore persists into the next, unless the scratch build uses a fresh store. PINNED.
-- `gui_qt.py:242` creates `view = QWebEngineView()`; the tray and the view share one function and one process. PINNED.
+- `gui_qt.py:290` (was :242) creates `view = QWebEngineView()`; the tray and the view share one function and one process. PINNED.
 - `gui_qt.py:160-165` (docstring): while the window is hidden, the tray reads Core's events every `shell.NOTICE_EVERY_S` seconds; showing the window stops the timer. PINNED.
 - A search of `gui_qt.py` for `permission`, `Permission`, `feature` and `microphone` finds nothing: no permission handler is set in the shipped shell (grep, PINNED for absence within that file). `RegisterHotKey` and `QShortcut` do not appear in the Python tree (grep of `archeus/` and `claude_sessions/`). PINNED.
 - `tests/v1/e2e/test_gui_qt.py:206` is a test that keeps the profile across a restart and checks the tray acts. PINNED (name only, body not read).

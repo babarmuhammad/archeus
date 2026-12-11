@@ -37,8 +37,8 @@ Out of scope: wake word (PV-21, XR-10), spoken output and interruption (A2), the
 | F9 | The local token holds every scope and is a plaintext file | PINNED | `archeus/api/auth.py:10`, `:27`; `archeus/core/runtime.py:603-605` |
 | F10 | Pairing: the starter's principal mints a code with the scopes it chooses. The claimant declares its platform, which is display-only | PINNED | `archeus/api/routes.py:261` (`pair_start`); `PAIR_PLATFORMS` at `auth.py:38` (`web, desktop, ios, android`); `Device.platform` docstring per PV-3 note §2.6 |
 | F11 | `Device` has no input-kind field. A voice device kind does not exist in V1 | PINNED | `archeus/core/domain/entities.py:297` (class `Device`); PV-3 note §4 and §13 (grep 2026-12-02) |
-| F12 | `Message` has no modality, engine or version field | PINNED | `archeus/core/domain/entities.py:698` (class `Message`); PV-3 note §13 row |
-| F13 | The message write path is one function for every author, `post_message` | PINNED | `archeus/core/application/conversation.py:82`; route at `archeus/api/routes.py:855` |
+| F12 | `Message` has no modality, engine or version field | PINNED | `archeus/core/domain/entities.py:746` (was :698) (class `Message`); PV-3 note §13 row |
+| F13 | The message write path is one function for every author, `post_message` | PINNED | `archeus/core/application/conversation.py:134` (was :82); route at `archeus/api/routes.py:879` (was :855) |
 | F14 | The `POST_MESSAGE` body schema is closed. A new field must be named in the schema before a client may send it | PINNED (via PV-3 note §2.5) | `archeus/api/schemas.py:1116`; `shapes.py:50-62` (PV-3 note) |
 | F15 | Push-to-talk: the microphone opens only on an explicit user act, is visibly active while open, and closes when the act ends. Nothing is captured between activations. A model or automation never opens it | PINNED (doc) | ADR-0050 §2 |
 | F16 | Speech engines are device components, not routed models. No provider credential. Telemetry off and verified (XR-9, open) | PINNED (doc) | ADR-0050 §8 |
@@ -170,7 +170,7 @@ ADR-0050 §2 and the V2-A1 security boundary (`ARCHEUS_V2_ASSISTANT_LAYER.md` §
 |---|---|---|---|
 | Raw audio | nowhere durable | in memory only, from key-down to discard | No file, no DB blob, no log. If an engine needs a file path, the file is written to a temp path and deleted in `finally`. Tested by a directory scan (§10, T-a5) |
 | Pre-roll (audio before the act) | not kept | none | Forbidden in A1 (§9, D9). Keeping it would capture between acts (F15) |
-| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:698`, threat model A-6) | same as typed text (proposed; Q-A1-10) | Same row shape as typed text |
+| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:750` (was :698), threat model A-6) | same as typed text (proposed; Q-A1-10) | Same row shape as typed text |
 | Engine provenance | `Message.stt_engine`, `stt_version`, optional `stt_model` (PV-3 §3.1) | with the message | Label only, not an authority proof (PV-3 §6.5) |
 | Sidecar logs | sidecar's own log file | owner decides (Q-A1-11) | Log act start and end times, durations, engine id, error codes. No text, no audio |
 | Device token | see Q-A1-8 | token life per PAIRED_TOKEN_DAYS (`auth.py:37`, 180 days, INFERRED for a paired device) | A plaintext file like `run/local-token` (F9) is not accepted by this note |

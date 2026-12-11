@@ -25,10 +25,10 @@ The plan already says the opposite on the same point (PINNED, `ARCHEUS_V2_ASSIST
 
 The code makes the conflict real (PINNED):
 - `archeus/core/application/grammar.py:142-153`: a bare `stop` (`MISSION_VERBS + ('stop',)`) with no argument resolves to the mission of the current thread (`:144-145`). In an EXECUTING mission it becomes `stop_running` (`:152`), otherwise `cancel` (`:152`).
-- `conversation.py:232-233`: `pause`, `resume`, `cancel` go to `_mission_verb`.
+- `conversation.py:357-358` (was :232-233): `pause`, `resume`, `cancel` go to `_mission_verb`.
 - `conversation.py:248-252`: `stop_running` posts a stop card and says "Confirm it on the card".
-- `conversation.py:280-287`: `confirm_by_message` parses the text and requires `p.verb == 'stop'` to confirm a stop card. Its pause and cancel calls are at `:296-299`.
-- `conversation.py:125-138`: `decide_by_message` reads the decision verb from the text (`decision=p.verb`, `:138`). The grammar is modality-blind: `Message` has no modality field (threat model T1, PINNED `entities.py:697-711`).
+- `conversation.py:427-435` (was :280-287): `confirm_by_message` parses the text and requires `p.verb == 'stop'` to confirm a stop card. Its pause and cancel calls are at `:296-299`.
+- `conversation.py:228-241` (was :125-138): `decide_by_message` reads the decision verb from the text (`decision=p.verb`, `:138`). The grammar is modality-blind: `Message` has no modality field (threat model T1, PINNED `entities.py:746-760` (was :697-711)).
 
 The threat model rates this HIGH (T3, PINNED: `2026-12-v2-speech-threat-model-draft.md` §4) and asks for owner decision D2 (§5). Its reference "conversation.py:296-299 requires verb stop" points at the pause and cancel lines; the verb check itself is at `:286-287`.
 
@@ -69,7 +69,7 @@ Notes on the wording: `command <verb> mission <ref>` is a spoken form that avoid
 - `ARCHEUS_V2_ASSISTANT_LAYER.md` A2 (lines 165-171, 177-178): already written to the new rule. It needs only a pointer to §4a.
 - XR-8 (`:429-438`): the "under either option" line already says a spoken stop never cancels a mission. No change beyond the ADR text.
 - Threat model: T3, T1, T9 and D1/D2 change status. D2 would be answered "playback only; voice mission verbs by card (§4a)".
-- `grammar.py` is not changed by this proposal. The enforcement is in `decide_by_message` (`conversation.py:125`) and `confirm_by_message` (`:280`), and in the voice path that creates the card.
+- `grammar.py` is not changed by this proposal. The enforcement is in `decide_by_message` (`conversation.py:228` (was :125)) and `confirm_by_message` (`:280`), and in the voice path that creates the card.
 - PV-11 and PV-4 (interrupting a stream, `:510`, `:517`): these are own-call cancellation under XR-8, not mission verbs. Unchanged.
 - A3a hotkey (`:193-195`): no change; the hotkey only opens capture.
 - ADR-0042 §1 (`stop` as a mission verb) and §7 (approval by voice): not read in this pass. Check before the amendment is written.
