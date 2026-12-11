@@ -25,7 +25,7 @@ Rule text relied on:
 
 ## 1. Which confirm-by-word paths would accept a spoken word
 
-Premise: V2 sends the transcript as the `text` of an ordinary `POST /v1/conversations/{id}/messages`. Nothing in V1 marks it as voice. `Message` has no modality field (`archeus/core/domain/entities.py:699-715`), and `POST_MESSAGE` is closed (`archeus/api/schemas.py:1117-1128`; unknown keys refused by `archeus/core/domain/shapes.py:79-83`). The route dispatches on body keys, not on text origin (`archeus/api/routes.py:872-899`).
+Premise: V2 sends the transcript as the `text` of an ordinary `POST /v1/conversations/{id}/messages`. Nothing in V1 marks it as voice. `Message` has no modality field (`archeus/core/domain/entities.py:746-785`, was :699-715), and `POST_MESSAGE` is closed (`archeus/api/schemas.py:1159-1176`, was :1117-1128; unknown keys refused by `archeus/core/domain/shapes.py:82-85`, was :79-83). The route dispatches on body keys, not on text origin (`archeus/api/routes.py:872-899`).
 Corrected 2026-12-11 (r76): `POST_MESSAGE` is at `archeus/api/schemas.py:1159` (`:1154` is `IMPORT_MEETING`; `:1117-1128` holds other shapes, not `POST_MESSAGE`). Its definition has no `open` key, so the closed claim holds. Unknown keys are refused at `archeus/core/domain/shapes.py:82-85` (`if name not in props:` at `:82`, `raise Invalid(sub, 'is not a known field')` at `:85`), not `:79-83`; `:79` is the required-key check.
 
 | Path | Accepts a spoken word today? | Why | Rule broken | Seam needed |
@@ -80,7 +80,7 @@ Corrected 2026-12-10 (r75): `confirm_by_message` handles four verbs: stop, cance
 2. Confirm that stop and cancel are destructive for ADR-0050 §2. **Recommend: yes**, the card texts already say the mission "does not come back" (`conversation.py:276`, `:362`).
 3. May voice narrow a mission (`don't use X`) at once without a card? **Recommend: yes, with two exceptions**, both ruled by the owner (A-T151-Q1, `.collab/runs/owner-answers-r52.md:425`) and coded at `conversation.py:867` and `narrowing.py:30-41`: (a) a forbid that hits an account used by a live execution of the mission, or leaves the mission with no eligible account, asks with a change card; (b) a brain-proposed narrowing always asks (`conversation.py:865`). Otherwise narrowing applies at once and the reply says so. Keep widening on a card (ADR-0042 §3). It is reversible.
 4. Who stamps modality, and how does the server trust it? **Recommend: the server stamps it from the channel**: a separate voice device principal, never a client field.
-5. Does the voice device get a token without the `approve` scope and without `control` for confirms? **Recommend: yes**, a voice principal with neither, since `LOCAL_SCOPES` is every scope today (S6) and confirm uses `control` (`routes.py:1296` [STALE at d92dc98e: LOCAL_SCOPES is now `archeus/api/auth.py:28` (= SCOPES); routes.py has no LOCAL_SCOPES]).
+5. Does the voice device get a token without the `approve` scope and without `control` for confirms? **Recommend: yes**, a voice principal with neither, since `LOCAL_SCOPES` is every scope today (S6) and confirm uses `control` (`routes.py:1296` [STALE at d92dc98e: LOCAL_SCOPES is now `archeus/api/auth.py:29` (was :28 at ddf39f54) (= SCOPES); routes.py has no LOCAL_SCOPES]).
 6. May a voice "emergency stop" raise the card? **Recommend: yes**, ask only (section 1), the card is confirmed by a click or device call.
 
 ## 5. UNVERIFIED
