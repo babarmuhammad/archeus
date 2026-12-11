@@ -119,8 +119,22 @@ def test_hooks_read_the_whole_backlog_before_answering_a_request(tmp_path):
     m._isolated = lambda e, iso: False
     p = _pstate(_Adapter(), exec_dir)
     e = _exe_state()
-    assert m._hooks(e, p, False) is True
-    assert p['events'] == lines and node.responses == [(1, 'halt')]
+    ticks = 1
+    while not m._hooks(e, p, False):       # one budget per tick: no answer while a backlog remains
+        assert node.responses == []
+        ticks += 1
+    assert ticks > 1 and p['events'] == lines and node.responses == [(1, 'halt')]
+
+
+def test_collect_waits_for_the_next_tick_while_a_live_backlog_remains(tmp_path):
+    exec_dir = str(tmp_path / 'exec')
+    _write_stream(os.path.join(exec_dir, 'stream.jsonl'), 13000)
+    m = _manager()
+    e = _exe_state()
+    p = _pstate(_Adapter(), exec_dir)
+    m._procs[e.id] = p
+    m._collect(e, p, SimpleNamespace(exit_code=0))
+    assert m._procs.get(e.id) is p and 0 < p['events'] < 13000
 
 
 def test_one_small_batch_is_one_inspect_call(tmp_path):
@@ -135,16 +149,16 @@ def test_one_small_batch_is_one_inspect_call(tmp_path):
 
     m = _manager()
     p = _pstate(_Spy(), exec_dir)
-    m._tail_all(_exe_state(), p)
+    assert m._tail_full(_exe_state(), p) is False
     assert len(calls) == 1 and p['events'] == 5
 
 
-def test_a_read_that_never_ends_is_bounded_by_the_batch_ceiling(tmp_path):
+def test_a_read_that_never_ends_takes_one_budget_per_call(tmp_path):
     adapter = _Endless()
     m = _manager()
     p = _pstate(adapter, str(tmp_path / 'exec'))
-    m._tail_all(_exe_state(), p)
-    assert 1 < adapter.calls <= M.TAIL_BATCHES
+    assert m._tail_full(_exe_state(), p) is True
+    assert adapter.calls == 1
 
 
 def _output_exe():
@@ -211,7 +225,7 @@ def test_an_invalid_record_on_an_intent_with_no_process_ends_lost_after_the_limi
     assert [name for name, _ in m.calls] == ['tombstone', 'lost']
 
 
-def test_tail_all_reports_whether_the_backlog_was_drained():
+def test_tail_full_reports_whether_more_is_waiting():
     # Codex delta32: a hook is not answered while a backlog is still unread
     class Fake:
         def __init__(self, step):
@@ -222,5 +236,5 @@ def test_tail_all_reports_whether_the_backlog_was_drained():
             return True
 
     e = SimpleNamespace(id='x')
-    assert M.ExecutionManager._tail_all(Fake(base.READ_BUDGET), e, {}) is False
-    assert M.ExecutionManager._tail_all(Fake(1), e, {}) is True
+    assert M.ExecutionManager._tail_full(Fake(base.READ_BUDGET), e, {}) is True
+    assert M.ExecutionManager._tail_full(Fake(1), e, {}) is False
