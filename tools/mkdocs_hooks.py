@@ -32,6 +32,8 @@ block for anything neither shape fits.
 import json
 import os
 import re
+import secrets
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -198,7 +200,7 @@ def on_post_build(config, **kw):
     if kw.get('dirty', _DIRTY):
         print('llms-full.txt: partial build, only the changed pages')
     # Temp + os.replace: a failed write must not truncate the published manual.
-    tmp = out + '.tmp'
+    tmp = '%s.%d.%d.%s.tmp' % (out, os.getpid(), threading.get_ident(), secrets.token_hex(4))
     try:
         with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(parts) + '\n')
