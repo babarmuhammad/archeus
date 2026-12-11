@@ -985,6 +985,8 @@ def waiting_approval(conn, e):
 _DELETES = frozenset(('remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir'))
 # en, em and horizontal bar typed for a hyphen: the shell parses `–r` as the switch -r
 _DASHES = {0x2013: '-', 0x2014: '-', 0x2015: '-'}
+# Windows shim suffixes: rm.bat, rd.cmd, del.com and git.cmd name the same programs as rm, rd, del, git
+_SHIM = re.compile(r'\.(exe|cmd|bat|com)$')
 # a splat (@p, @{...}), a variable as the program (& $x, . $x) or as a dash switch (-$x)
 _EXPR = re.compile(r'(?:^|[\s;|(])(?:@(?:\w|\{)|[&.]\s*\(?\s*\$|-\$\w)')
 # deleters that always remove recursively, with or without a switch
@@ -1000,6 +1002,11 @@ _RECURSIVE_CALLS = {
 _ABSOLUTE = re.compile(r'(?:[a-z]:)?[\\/]')
 # a shell word: a quoted span (which may hold spaces or separators) stays one word
 _WORD = re.compile(r'(?:"[^"]*"|\'[^\']*\'|[^\s;|&(){},+=\'"])+')
+
+
+def _base(word):
+    """The program name a command word stands for: quotes, shim suffix and path dropped."""
+    return re.split(r'[\\/]', _SHIM.sub('', re.sub(r'["\'`]', '', word)))[-1]
 
 
 def _slash_s(word):
@@ -1029,8 +1036,8 @@ def _git_clean(text):
     """Whether a git clean in *text* removes directories by force. Each command is judged on its own
     flags: words after `clean`, up to `--`; -n and --dry-run remove nothing; the word after -e is a pattern."""
     for segment in re.split(r'[;&|(){}\r\n]+', text):
-        words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in segment.split()]
-        names = [re.split(r'[\\/]', w)[-1] for w in words]
+        words = [_SHIM.sub('', re.sub(r'["\'`]', '', w)) for w in segment.split()]
+        names = [_base(w) for w in words]
         if 'clean' not in names or 'git' not in names[:names.index('clean')]:
             continue
         flags, args = [], iter(words[names.index('clean') + 1:])
@@ -1183,7 +1190,7 @@ def _programs(text):
     for segment in re.split(r'[;&|(){}\r\n]+', text):
         wrapped = False
         for i, word in enumerate(w for w in re.split(r'[\s,+]+', segment) if w):
-            name = re.split(r'[\\/]', re.sub(r'["\'`]', '', word).removesuffix('.exe'))[-1]
+            name = _base(word)
             if i == 0 or wrapped:
                 names.add(name)
             # a wrapper starts a program position only where one can stand (or is a -exec style switch):
@@ -1252,15 +1259,15 @@ def _judge_command(cmd):
     # program named by path or module (`C:\tools\rm.exe`, `/usr/bin/rm`) is judged by its basename
     text = cmd.translate(_DASHES).lower()
     spans = [(m.start(), m.group()) for m in _WORD.finditer(text)]
-    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for _, w in spans]
-    names = {re.split(r'[\\/]', w)[-1] for w in words}
+    words = [_SHIM.sub('', re.sub(r'["\'`]', '', w)) for _, w in spans]
+    names = {_base(w) for w in words}
     # A bare delete word counts wherever it stands (an env prefix, su -c or wsl must not hide it); only
     # two argument shapes are dropped: git's own `rm` subcommand (git leading its command), and a
     # relative path whose last part is a delete name (`src/del`). An absolute path (`/bin/rm`) counts.
     at_program = _programs(text)
     progs = set()
     for i, w in enumerate(words):
-        name = re.split(r'[\\/]', w)[-1]
+        name = _base(w)
         if name not in _DELETES or (i and words[i - 1] == 'git' and _leads_command(text, spans[i - 1][0])):
             continue
         if name != w and name not in at_program and not _ABSOLUTE.match(w):
@@ -1402,7 +1409,7 @@ def _label(a):
     if a.target in ('shell', 'command'):      # the canonicaliser's fixed words
         return a.target
     name = re.split(r'[\\/]', a.argv[0])[-1].lower()
-    name = re.sub(r'\.(exe|cmd|bat|com)$', '', name)
+    name = _SHIM.sub('', name)
     if name not in _TOOLS:
         return 'a program'
     verb = a.argv[1].lower() if len(a.argv) > 1 else ''

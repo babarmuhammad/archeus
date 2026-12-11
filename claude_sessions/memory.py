@@ -11,6 +11,7 @@ stored graph.
 Inspired by cognee (Apache-2.0); implemented from scratch.
 """
 
+import calendar
 import glob
 import os
 import re
@@ -1556,14 +1557,14 @@ def _enum(v, allowed, default):
 
 
 def _age_days(iso):
-    """Days since an ISO stamp, or None when it cannot be read."""
+    """Days since an ISO stamp (UTC, as `_iso()` writes it), or None when it cannot be read."""
     if not iso:
         return None
     try:
         t = time.strptime(str(iso)[:19], '%Y-%m-%dT%H:%M:%S')
     except (ValueError, TypeError):
         return None
-    return max(0.0, (time.time() - time.mktime(t) + time.timezone) / 86400.0)
+    return max(0.0, (time.time() - calendar.timegm(t)) / 86400.0)
 
 
 def forget_pass(project_path, proj_folder=None):
