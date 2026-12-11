@@ -18,10 +18,12 @@ _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
 
 
 def _temp_dir(os_name=os.name):
-    # POSIX /tmp is shared and the names in it are predictable: archeus's own folder instead
+    # POSIX /tmp is shared and the names in it are predictable: a private per-user state folder instead
     if os_name == 'nt':
         return tempfile.gettempdir()
-    return os.path.join(_USERPROFILE, '.claude')
+    d = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(_USERPROFILE, '.local', 'state'), 'archeus')
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return d
 
 
 _TEMP        = _temp_dir()

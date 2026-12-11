@@ -117,7 +117,11 @@ def test_history_diff_live_side_uses_restore_reader(tmp_path, monkeypatch):
 
 def test_config_temp_dir_is_user_state_folder_on_posix(tmp_path, monkeypatch):
     monkeypatch.setattr(config, '_USERPROFILE', str(tmp_path))
-    assert config._temp_dir(os_name='posix') == os.path.join(str(tmp_path), '.claude')
+    monkeypatch.delenv('XDG_STATE_HOME', raising=False)
+    want = os.path.join(str(tmp_path), '.local', 'state', 'archeus')
+    assert config._temp_dir(os_name='posix') == want and os.path.isdir(want)
+    monkeypatch.setenv('XDG_STATE_HOME', str(tmp_path / 'xdg'))
+    assert config._temp_dir(os_name='posix') == os.path.join(str(tmp_path / 'xdg'), 'archeus')
     assert config._temp_dir(os_name='nt') == tempfile.gettempdir()
 
 
