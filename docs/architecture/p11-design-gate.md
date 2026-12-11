@@ -587,11 +587,12 @@ through the STOPPING path. The end is ENDED_KILLED and charged (a user stop is n
 text names the window. A tool call is open from its `tool` line to the `tool_result` that names its
 id; the clock holds meanwhile and restarts at that result. Two rules close a call that would
 otherwise hold the clock forever (owner answer Q155, 2026-12-11, option 3, both): a deny or halt
-that Core itself gives the request closes the open call it names (same tool and input; the request
-carries no id), and an open call stops holding the clock `OPEN_CALL_HOLD_S` (3600 s) after it was
+that Core itself gives the request closes the open call it names (by the request's `tool_use_id`,
+or by the same tool and input when a request carries none; fyq1500), and an open call stops holding the clock `OPEN_CALL_HOLD_S` (3600 s) after it was
 seen, the quiet time then counting from that moment. A restart rebuilds the open ids from
 the stream before any idle check; a call the replay reopens counts its age from the replay. The first sample only records the baseline, and a read error pauses
-the clock: it is not silence. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
+the clock (of the size or of the stream itself, fyq1500): it is not silence. A tool id that is
+not a non-empty string names no call. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
 STOPPING and HANDING_OFF keep their own clocks. Design text: `docs/research/2026-12-q143-output-idle-timeout-proposal.md`.
 
 A process whose identity cannot be confirmed either way (an unreadable record) is not ended at once: it stays watched and is retried each pass, and after `UNCONFIRMED_LOST_S` (600 s, `manager.py`) it is ended LOST (Q91); a process confirmed alive by identity never starts that clock (Q122). Owner answer Q148, 2026-12-11: keep 600 s; `lost_after` (90 s) is the separate window for a process that is gone with nothing collectable.
