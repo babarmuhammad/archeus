@@ -180,7 +180,7 @@ def test_default_home_dir_and_empty_account_are_the_same_account():
         mountOn = false; PLACCT = {json.dumps(DEFAULT_DIR)};
         const p2 = pgPlugins({{}});
         const a = await take('/api/plugins'); const b = await take('/api/versions');
-        a.ok({json.dumps(_plugins('D', [('default', DEFAULT_DIR), ('B', HOME_B)]))}); b.down();
+        a.ok({json.dumps(dict(_plugins('D', [('default', DEFAULT_DIR), ('B', HOME_B)]), active_dir=DEFAULT_DIR))}); b.down();
         await p2;
         return {{ installed: VER && VER.claude && VER.claude.installed }};
     """)
