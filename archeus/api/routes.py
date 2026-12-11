@@ -2,8 +2,8 @@
 
 Each row is `(method, path, handler, scope, idempotent, request_schema,
 response_schema)`. `scope` is the credential scope the route needs (None:
-public — only the static SPA and `launch/redeem`, which authenticates by its
-code). `idempotent` is 'required' for a command that must carry an
+public — only the static SPA, `launch/redeem` and `pair/redeem`, which
+authenticate by their code). `idempotent` is 'required' for a command that must carry an
 `idempotency_key`, 'exempt' for `launch/*` (a response holding a secret must
 not be stored in `idempotency_keys`), None for a read. The docs and the
 TypeScript client are generated from this table (tools/gen_api_docs.py).
