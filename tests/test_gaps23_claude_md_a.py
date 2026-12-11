@@ -87,6 +87,7 @@ def test_file_that_is_only_markers_without_final_newline_refreshes_cleanly(tmp_p
     assert b'fresh' in updated
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: fyq1450 refuses a CLAUDE.md whose archeus markers are not exactly one START then one END (owner r52:345); this pin expects the old repair. Recommend: keep the refusal and retire or rewrite this pin.')
 def test_nested_start_keeps_the_stray_outer_start_line_and_the_text_after_the_block(tmp_path):
     original = (b"A\n" + MS.encode() + b"\nB\n" + MS.encode() + b"\nold\n"
                 + ME.encode() + b"\nC\n")
