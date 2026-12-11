@@ -4978,14 +4978,14 @@ async function pgPlugins(nav){
      comparison from that same home's marketplace clones. `/api/versions` used
      to be asked without one, so every badge on the page was the DEFAULT
      account's the moment a different chip was selected. */
-  const acq=qs(PLACCT?{cfgdir:PLACCT}:{});
+  const acct=PLACCT,acq=qs(acct?{cfgdir:acct}:{});
   const [d,V]=await Promise.all([
     api('/api/plugins?'+acq).catch(e=>({_failed:true,ok:false,error:e&&e.name==='AbortError'
       ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
     api('/api/versions?'+acq).catch(()=>({}))]);
   if(d._failed){shell(nav,pluginsFailed(d));return;}
-  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=PLACCT;}
-  else if(VER_ACCT!==PLACCT)VER=null;   // a failed read keeps this account's versions, never another's
+  if(V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
+  else if(VER_ACCT!==acct)VER=null;   // a failed read keeps this account's versions, never another's
   PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
