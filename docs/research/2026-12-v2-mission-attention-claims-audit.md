@@ -67,7 +67,7 @@ Columns: note:line | claim (short) | verdict | code line at 6aa53abd. Rows are g
 | pv23-design:156 | Plan DRAFT is unmapped (states.py:119-122) | HOLDS | states.py:119-122 |
 | pv23-design:160 | Mission FAILED is open in Core (states.py:103, :115) | HOLDS | states.py:103, 115 |
 | pv23-design:163 | Task has no rejected terminal; an approval rejection moves a task to BLOCKED (states.py:143) | HOLDS (qualified: route-kind approvals only) | states.py:143; authorization.py:776-778 (kind `route` only) |
-| pv23-design:164 | Mission BLOCKED covers challenges, denials, replan budget, questions and resource waits | CONTRADICTED (questions) | states.py:81 has no caller (see STALE marker); attention.py:97-98; commands.py:416. Challenges commands.py:444, denials authorization.py:498, replan budget work.py:302-303 and resource waits work.py:376 do hold |
+| pv23-design:164 | Mission BLOCKED covers challenges, denials, replan budget, questions and resource waits | HOLDS (qualified: questions reach BLOCKED only in the first planning round, REASONING via challenge_raised; in PLANNING or REPLANNING they wait in place) (corrected 2026-12-11, fyq1457, Codex r91) | planning.py:106-108 (REASONING fires challenge_raised); planning.py:110 _block only writes planning_blocked, no state change; p8-design-gate.md:290 (D6); states.py:81 has no caller; commands.py:416; challenges commands.py:444, denials authorization.py:498, replan budget work.py:302-303 and resource waits work.py:376 do hold |
 | pv23-design:172 | states.py is authoritative (:3-8, :10-14) | HOLDS | states.py:1-14 |
 | pv23-design:178 | the edge table and terminal sets (states.py:52-366, :426-428); PV-23 adds no edge | HOLDS | states.py:52-366, 426-428 |
 | pv23-design:189 | the attention item's state stays the raw row state (attention.py:55-58) | HOLDS (cite drift) | attention.py:65-70 |
@@ -126,12 +126,12 @@ Columns: note:line | claim (short) | verdict | code line at 6aa53abd. Rows are g
 ## Counts
 
 - Rows in the table: 105 (one row per claim or short block of cites; counted from the table with awk on the verdict column).
-- HOLDS: 100 (60 plain; 36 carry a "cite drift" note; 4 are HOLDS (qualified), true only for the path named in their code column).
-- CONTRADICTED: 4, each with a STALE marker in its note: `2026-12-pv24-claim-lock-board-design-note.md` lines 83 and 259; `2026-12-pv27-resource-gate-adr-draft.md` line 88; `2026-12-pv23-state-vocabulary-design-note.md` line 164.
+- HOLDS: 101 (60 plain; 36 carry a "cite drift" note; 5 are HOLDS (qualified), true only for the path named in their code column) (corrected 2026-12-11, fyq1457, Codex r91).
+- CONTRADICTED: 3, each with a STALE marker in its note: `2026-12-pv24-claim-lock-board-design-note.md` lines 83 and 259; `2026-12-pv27-resource-gate-adr-draft.md` line 88 (corrected 2026-12-11, fyq1457, Codex r91: `2026-12-pv23-state-vocabulary-design-note.md` line 164 removed, now HOLDS (qualified)).
 - UNCLEAR: 0.
 - NOT CHECKED: 1 (pv15:129, a test-coverage claim).
 
-Check: 100 + 4 + 0 + 1 = 105.
+Check: 101 + 3 + 0 + 1 = 105. (corrected 2026-12-11, fyq1457, Codex r91)
 
 The in/out edge lines of the 17 mission states (pv23-design:24-44) and the 12 task states (pv23-design:47-60) were checked mechanically against `states.py` and all 29 match. Each table is one grouped row in the count above.
 
@@ -140,7 +140,7 @@ The in/out edge lines of the 17 mission states (pv23-design:24-44) and the 12 ta
 1. `2026-12-pv24-claim-lock-board-design-note.md:83`: "RUNNING to BLOCKED `merge_conflict`". No code fires the trigger. The merge-conflict path (`verification.py:529-532`) fires `conflict` on the integration machine, blocks the mission, and leaves `Task.state` alone; `verification/worker.py:136` reads `integration_state`. The `merge_conflict` name appears only in `states.py:149` and the UI table `cli/tui/_tables.py:455`. Marked STALE.
 2. `2026-12-pv24-claim-lock-board-design-note.md:259`: "Section 2c describes `_admit` as the path-conflict check only". `_admit` (`engine.py:293-314`) also returns False when the node is disarmed (`:297-298`), a spawn or route wait is open (`:301-302`), or the mission is at `MISSION_PARALLEL` (`:305-306`). Marked STALE.
 3. `2026-12-pv27-resource-gate-adr-draft.md:88`: "Today a mission blocked by a resource has no Attention item". A resource-blocked mission does get one: `work.py:373-376` blocks the task and the mission on a route with result `blocked`, and `attention.py:103-110` writes the `no_resource` item when every BLOCKED task's last route is `blocked`. Marked STALE.
-4. `2026-12-pv23-state-vocabulary-design-note.md:164`: "Mission BLOCKED covers ... questions". The edge `needs_clarification` (`states.py:81`) has no caller in `archeus/core` (`commands.py:416` says it is never taken). A planning question sits in PLANNING or REPLANNING, not BLOCKED (`attention.py:97-98`). The other four entries (challenges, denials, replan budget, resource waits) do enter BLOCKED. Marked STALE.
+4. (corrected 2026-12-11, fyq1457, Codex r91) `2026-12-pv23-state-vocabulary-design-note.md:164`: "Mission BLOCKED covers ... questions" is HOLDS (qualified), not CONTRADICTED. A blocking question in the first planning round goes REASONING to BLOCKED through `challenge_raised` (`planning.py:106-108`, as `p8-design-gate.md:290` D6 requires). In PLANNING or REPLANNING it does not: `planning.py:110` (`_block`) only writes `planning_blocked`, so the mission waits in place (`attention.py:97-98`). The `needs_clarification` edge (`states.py:81`) has no caller (`commands.py:416`). No STALE marker is left for this row.
 
 ## Deviations from the brief
 
