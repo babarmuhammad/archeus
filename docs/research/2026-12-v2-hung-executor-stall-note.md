@@ -63,3 +63,31 @@ OWNER QUESTION TO FILE (coordinator files it; not numbered here): "A RUNNING exe
 ## 6. Cite list (verified at base `4b220343`)
 
 manager.py: 62, 152, 163, 265-267, 671, 680-701, 711, 722, 744, 773-782, 829-870, 858, 863-864, 1033-1035, 1046-1077, 1071-1072. executions.py: 47, 589, 680-692, 685, 689-691. states.py: 185, 198. entities.py: 1075, 1188, 1755. adapter.py (claude_code): 275-288. engine.py: 110-115. execution-architecture.md: 33, 371. p11-design-gate.md: 218, 434-441, 575-580. state-machines.md: 407-408. pv20-threat-model.md: 88, 139-159. ADR-0022 (line 7 of the file).
+
+## Prior art for the idle timeout N (fyq1414, 2026-12-11)
+
+Primary vendor documentation only, read 2026-12-11 by a read-only fetch (User-Agent of the fetch tool, no account, no login). Q143 option (a) asks for N; these are the defaults vendors ship.
+
+| System | Setting | What counts as activity | Default | Silent step exempt? | Source |
+| :- | :- | :- | :- | :- | :- |
+| CircleCI | `run` step `no_output_timeout` | "Elapsed time the command can run without output" (what counts as output not defined) | 10 min per run step; job cap by plan (1 h Free, 3 h Performance, 5 h Scale) | Raise the key on that step only | circleci.com/docs/reference/configuration-reference/ |
+| GitLab CI | project `Timeout` (Settings > CI/CD) | Wall clock; separately "Jobs without an output for one hour are dropped regardless of the timeout" | 60 min (min 10 min) | No per-job override on the page; a runner timeout can only lower it | docs.gitlab.com/ee/ci/pipelines/settings.html |
+| Jenkins | Build Timeout plugin, "No activity" strategy | Not confirmed: the plugin page lists the strategy names only; the README fetch failed | not confirmed | not confirmed | plugins.jenkins.io/build-timeout/ (partial) |
+| Buildkite | command step `timeout_in_minutes` | Wall clock ("maximum number of minutes a job ... is allowed to run"); no output-idle key | not stated (set in the UI) | Raise the key on that step | buildkite.com/docs/pipelines/configure/step-types/command-step |
+| Azure Pipelines | job `timeoutInMinutes`, `cancelTimeoutInMinutes` | Wall clock; no idle key | 60 min | Raise the key on that job | learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/jobs-job |
+| GitHub Actions | `jobs.<id>.timeout-minutes`, `steps[*].timeout-minutes` | Wall clock; no idle key seen | Max 360 stated; the job default (360) is not in the fetched excerpt | Raise the key, up to 360 | docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions (read in two parts) |
+| Travis CI | build no-output limit (no key) | "If no output is received from a build for 10 minutes" (output not defined on the page) | 10 min | Yes, by `travis_wait [minutes]`, which prints a line every minute; default window 20 min | docs.travis-ci.com/user/common-build-problems/ |
+| Claude Code | `BASH_DEFAULT_TIMEOUT_MS`, `BASH_MAX_TIMEOUT_MS` | Wall clock on a foreground Bash or PowerShell command; no idle key | 120000 ms (2 min); max 600000 ms (10 min) | No; the model sets a value up to the max | code.claude.com/docs/en/env-vars |
+| Claude Code | `MCP_TOOL_TIMEOUT` | Wall clock on an MCP tool call | 100000000 ms (about 28 h) | Per-server `timeout` in `.mcp.json` overrides it | code.claude.com/docs/en/env-vars |
+| Claude Code | `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | "no response and no progress notification" for this long aborts the call | 300000 ms network, 1800000 ms stdio | Yes: `0` disables; per-server `timeout` of at least 1000 sets that server's idle window | code.claude.com/docs/en/env-vars |
+| Claude Code | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | Elapsed time, not idle: a slow MCP call moves to a background task | 120000 ms | `0` turns it off | code.claude.com/docs/en/env-vars |
+| OpenAI Codex CLI | `mcp_servers.<id>.tool_timeout_sec` | Wall clock per MCP tool call (no idle rule shown) | 60 s | Raise per server | learn.chatgpt.com/docs/config-file/config-reference (redirect from developers.openai.com/codex/config-reference) |
+| OpenAI Codex CLI | `model_providers.<id>.stream_idle_timeout_ms` | Idle on the model SSE stream | 300000 ms | Not stated | same page |
+
+Shell or command timeout for Codex: not found in the first 100000 characters of the page (the rest was not read). Not verified.
+
+Defaults seen run from 60 s (Codex MCP tool, a per-call wall clock) to about 28 h (Claude Code MCP overall); the idle windows that end a silent run run from 10 min (Travis, CircleCI-style output limits) and 5 min (Claude Code network MCP, Codex model stream) to 30 min (Claude Code stdio MCP) and 1 h (GitLab drops silent jobs). Vendors that have an idle rule use 5 to 60 min; the wall clocks are 60 min to 6 h for CI jobs.
+
+A legitimately silent step is handled in one of three ways: a per-step or per-server raise of the limit (CircleCI, Buildkite, Azure, GitHub, Claude Code `MCP_TOOL_TIMEOUT`); a heartbeat that counts as activity (Travis `travis_wait` prints a line each minute; Claude Code counts a progress notification as activity and lets `0` switch the idle check off); or no exemption at all, the step is simply killed (GitLab, Azure, Buildkite). Only the progress-notification rule of Claude Code is an activity-based exemption that the harness itself sends.
+
+Suggestion for the owner (proposed, not decided): N in the 10 to 30 min range fits the vendor idle windows, with 10 min the common CI figure and 30 min the stdio MCP figure. For Q143's silent-tool-call question, the vendors that exempt a silent step do it per step or per server with an explicit raise, or with a heartbeat that counts as activity; none turns the rule off for a whole run. So a silent tool call could be exempt only while its tool request is open, with a longer window, and the exemption should be stated in the design, not left as a blanket.
