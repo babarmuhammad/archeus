@@ -240,6 +240,7 @@ A scope list must be a non-empty subset of the four coarse scopes, and `observe`
 - **Lockout**: 5 consecutive wrong PIN proofs from one client revoke that client (reason
   `step_up_failures`). The counter is per Core process (a restart needs local access); any correct
   proof resets it.
+  *Amended 2026-12-11 (owner answer A-PIN-1206e, Codex r80-2):* the lockout does not revoke the client. The 5th wrong proof in a row locks that device's step-up proofs for 15 min (`StepUpFailures.WAIT_S`, `archeus/api/auth.py:291`); the wait doubles on each repeat lockout of the same device; the device stays ACTIVE and its tokens are not revoked (`archeus/api/routes.py:1051-1066`, `_step_up_failed`); each lockout is written to the audit log. When the wait has passed the count clears (`archeus/api/auth.py:322-345`).
 - *Consequence recorded 2026-10-07 (PV-20, ADR-0053 R1-A and §7 A3; not admitted to production dispatch (PV-20 status 2026-11-01)).* For a PV-20
   §3.6 effect, `origin != 'paired'` stays **necessary but is no longer sufficient**. A trusted local
   request also needs (1) an OS-attested connection origin that satisfies the approved user-origin
@@ -464,6 +465,7 @@ Threats and controls are §8.4. Residual risks, stated rather than implied:
 
 1. **A leaked pairing code** within its 120 s by someone who can reach the tunnel pairs a client with
    the start's scopes (not admin unless chosen). Announced on every connected client; revocable.
+   *Amended 2026-12-11 (owner answer 180, round 52 follow-up at owner-answers-r52.md:39; Codex r80-3):* pairing refuses admin. A grant asking for a scope outside `auth.PAIR_SCOPES` (observe, control, approve) is refused with 400 `invalid_request` (`archeus/api/routes.py:288-289`; `Invalid` maps to 400 in `archeus/api/server.py:175-176`), so admin is never granted by pairing, even when the starter holds admin.
 2. **A stolen unlocked phone** holds a valid credential until revoked or 180 days pass; it can
    observe, control and approve non-step-up items. Step-up items need the PIN.
 3. **A cloned credential** is indistinguishable from its client (no attestation, D2).
@@ -620,6 +622,7 @@ Same runner as P11–P14. Each mutation must be killed by the named tests.
 - **D17** Local-only routes require loopback peer **and** loopback Host (R2).
 - **D18** Offline queuing is server-declared: only the digest ack is replayable.
 - **D19** Step-up PIN: 6–12 digits, pbkdf2-sha256 200k, per-client; 5 consecutive failures revoke.
+  *Amended 2026-12-11 (owner answer A-PIN-1206e, Codex r80-2):* 5 consecutive failures lock the device's step-up proofs for 15 min, doubled on each repeat lockout, each lockout audited; the client is not revoked (`archeus/api/auth.py:281-345`, `archeus/api/routes.py:1051-1066`).
 - **D21** A credential whose client is not `paired` is honoured on the loopback Host only
   (added during implementation, §22).
 - **D20** Deferred to P16: pairing and device screens, QR rendering, PWA manifest and service worker,
