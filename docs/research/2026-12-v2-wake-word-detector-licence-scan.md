@@ -82,3 +82,63 @@ Snowboy was not checked: its project is no longer maintained (openWakeWord READM
 - S18: https://raw.githubusercontent.com/Picovoice/porcupine/master/LICENSE and README.md; https://api.github.com/repos/Picovoice/porcupine (read 2026-12-11; Apache-2.0; AccessKey from Picovoice Console; Windows x86_64 and arm64; push 2026-12-10; v4.0 2025-12-11)
 - S19: https://picovoice.ai/docs/terms-of-use/ (read 2026-12-11; commercial inquiries and Free Trial clauses)
 - S20: https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/LICENSE; https://api.github.com/repos/cmusphinx/pocketsphinx (read 2026-12-11; BSD-style CMU text; spdx NOASSERTION; push 2026-10-13; release v5.1.1 2026-06-06)
+
+## Follow-up 2026-12-11 (fyq1409)
+
+Scope: register rows 54-66 (the UNKNOWN rows and row 57, Piper sample generator). Rule as in section 1 (PV21R-Q3). Method: READ ONLY. GET requests only, User-Agent `wake-scan/0.1`, no personal data in headers, URLs or queries. No login, no form, no POST, no weights or archives downloaded. Fetched text was read as data only. Not legal advice.
+
+Limits seen: GitHub REST API returned HTTP 403 "rate limit exceeded" for unauthenticated calls from the shared address on several endpoints, so raw and HTML pages were read instead. Not retried. Full list in section 6 below.
+
+**Verdict change: Pocketsphinx moves from UNCLEAR to PASS on the sources read.** Row 65 (en-us acoustic model) now has a licence text (BSD-style, Alpha Cephei Inc., 2015). With row 64 (CMU code licence, BSD-style), both licences allow commercial use and no account key is needed. Two caveats the owner must accept or reject: (1) no source read names the training corpus of that acoustic model; (2) the holder in the model file (Alpha Cephei Inc.) differs from the holder in the code licence (Carnegie Mellon University). Row 65 is still UNKNOWN in the register, so under PV21R-Q3 condition (a) the status change to CLEAR has to happen first.
+
+### Per-row results
+
+| Row | Item | Result | Source (HTTP) | Read date | PV21R-Q3 verdict change |
+|---|---|---|---|---|---|
+| 54 | microWakeWord code | Not re-read; already CLEAR (Apache-2.0). | none | 2026-12-11 (scan) | none |
+| 55 | microWakeWord published negative features | Not re-read; already CLEAR as label (cc-by-nc-4.0). | none | 2026-12-11 (scan) | none; FAIL for shipping stands |
+| 56 | microWakeWord pre-trained models | Still UNKNOWN. HF model page HTTP 401 (scan; not retried). GitHub release `stop` read: assets `stop.json` and `stop.tflite`, release body empty; no licence statement. microWakeWord README has no model licence. | https://api.github.com/repos/kahrendt/microWakeWord/releases/tags/stop (200); https://raw.githubusercontent.com/kahrendt/microWakeWord/main/README.md (200) | 2026-12-11 | none |
+| 57 | Piper sample generator (rhasspy/piper-sample-generator) | LICENSE read: "MIT License", "Copyright (c) 2023 Michael Hansen". The file is `LICENSE.md`; `LICENSE` and `COPYING` returned 404. Status CLEAR now rests on the text, not only the registry field. | https://raw.githubusercontent.com/rhasspy/piper-sample-generator/master/LICENSE.md (200) | 2026-12-11 | none |
+| 59 | Mycroft Precise communal models | Still UNKNOWN. `MycroftAI/precise-models` repo page 404 (HTML and API). `precise-data` default branch has no LICENSE (tree: CODE_OF_CONDUCT.md, CONTRIBUTING.md, README.md). Its `models` branch lists .pb, .pb.params and .tar.gz files, no licence file; raw LICENSE on master and models returned 404. Model archives not downloaded. | https://github.com/MycroftAI/precise-models (404); https://github.com/MycroftAI/precise-data (200); https://github.com/MycroftAI/precise-data/tree/models (200); raw LICENSE master (404) and models (404) | 2026-12-11 | none |
+| 61 | sherpa-onnx KWS models (gigaspeech and wenetspeech, 2024-01-01) | Still UNKNOWN. HF cards HTTP 401 (scan; not retried). GitHub release tag `kws-models` (HTML) is a JavaScript page with no licence text and no readable asset list. The k2-fsa docs page for pre-trained models returned 404. | https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models (200); https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models.html (404) | 2026-12-11 | none |
+| 62 | GigaSpeech (training data of row 61) | Still UNKNOWN. The repo LICENSE is Apache-2.0, but it covers the GigaSpeech repo code, not the corpus; it is not used as the dataset licence. README: data is obtained through a Google Form (form not used); no corpus licence statement found. HF dataset card HTTP 401 (not retried). arXiv 2106.06909 abstract page shows only the arXiv paper licence link, which is not a corpus licence. | https://raw.githubusercontent.com/SpeechColab/GigaSpeech/main/README.md (200); https://raw.githubusercontent.com/SpeechColab/GigaSpeech/main/LICENSE (200, Apache-2.0 code); https://arxiv.org/abs/2106.06909 (200) | 2026-12-11 | none |
+| 63 | WenetSpeech (training data of row 61) | Still UNKNOWN. README: "read the license" on the official website, then apply for a password. Official site https://wenet-e2e.github.io/WenetSpeech/ unreachable (TLS error, scan). https://wenet.org.cn/WenetSpeech/ returned a TLS error (certificate expired). Repo LICENSE is Apache-2.0 (code, not corpus). HF dataset card HTTP 401 (not retried). arXiv 2110.03370 abstract (200): no corpus licence. | https://raw.githubusercontent.com/wenet-e2e/WenetSpeech/main/README.md (200); https://raw.githubusercontent.com/wenet-e2e/WenetSpeech/main/LICENSE (200, Apache-2.0 code); https://wenet.org.cn/WenetSpeech/ (TLS, certificate expired); https://arxiv.org/abs/2110.03370 (200) | 2026-12-11 | none |
+| 65 | Pocketsphinx acoustic model (en-us) | Licence text found. File `model/en-us/en-us/README`: BSD-style text, "Copyright (c) 2015 Alpha Cephei Inc.", "Redistribution and use in source and binary forms, with or without modification, are permitted", no non-commercial term, no key. It says only "trained with latest sphinxtrain"; training corpus not named. Register status still UNKNOWN. | https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/model/en-us/en-us/README (200); tree https://github.com/cmusphinx/pocketsphinx/tree/master/model/en-us/en-us (200) | 2026-12-11 | UNCLEAR to PASS on the sources read (see verdict change above) |
+| 66 | openWakeWord embedding model (Google speech_embedding) | Still UNKNOWN. https://tfhub.dev/google/speech_embedding/1 redirects to the Kaggle model page: a JavaScript shell with no licence text or licence field in the HTML. openWakeWord releases page (HTML) has no embedding licence. | https://tfhub.dev/google/speech_embedding/1 (200 after redirect); https://www.kaggle.com/models/google/speech-embedding (200); https://github.com/dscripka/openWakeWord/releases (200) | 2026-12-11 | none |
+
+### Verdict per detector after this follow-up
+
+- openWakeWord pre-trained models: FAIL (unchanged; models CC BY-NC-SA 4.0).
+- openWakeWord own models: UNCLEAR (row 66 still UNKNOWN; TTS voices and negatives not read in this card).
+- microWakeWord: UNCLEAR (row 56 still UNKNOWN; negatives row 55 are NC, so no commercial model from them; row 57 now read as MIT).
+- Mycroft Precise: UNCLEAR (row 59 still UNKNOWN; no Windows build named).
+- sherpa-onnx KWS: UNCLEAR (rows 61, 62, 63 still UNKNOWN).
+- Picovoice Porcupine: FAIL (unchanged; AccessKey required, commercial use needs a contract).
+- Pocketsphinx: PASS on the sources read (rows 64 and 65). Owner to confirm the two caveats above and to change row 65 status to CLEAR before the rule applies literally.
+
+### Denials and limits
+
+- HF model and dataset pages returned HTTP 401: `kahrendt/microwakeword` (earlier scan), `csukuangfj/sherpa-onnx-kws-*` (earlier scan), `datasets/speechcolab/gigaspeech` and `datasets/wenet-e2e/wenetspeech` (this card). Not retried, no login.
+- GitHub REST API HTTP 403 (rate limit, unauthenticated): contents or release-tag endpoints for MycroftAI/precise-data, k2-fsa/sherpa-onnx (kws-models), SpeechColab/GigaSpeech, wenet-e2e/WenetSpeech, cmusphinx/pocketsphinx (model contents), dscripka/openWakeWord (releases, contents). Not retried; HTML and raw pages were used instead.
+- HTTP 404: `github.com/MycroftAI/precise-models` (repo page and API); `raw.githubusercontent.com/cmusphinx/cmusphinx-models` (repo not found); `rhasspy/piper-sample-generator` `LICENSE` and `COPYING` (the file is `LICENSE.md`).
+- TLS error (certificate expired): `wenet.org.cn/WenetSpeech/`.
+- JavaScript-only pages with no licence text in the HTML: Kaggle speech_embedding model page (via TFHub redirect) and the sherpa-onnx `kws-models` release page.
+- Not done, by rule: GigaSpeech Google Form and WenetSpeech password application (no form filled); no login; no POST; no model weights, `.tflite`, `.pb`, `.tar.gz` or code archive downloaded.
+- The arXiv "view license" links are the paper licence, not the corpus licence; not recorded as dataset licences.
+
+### Sources (all read 2026-12-11, User-Agent `wake-scan/0.1`)
+
+- P1: https://raw.githubusercontent.com/rhasspy/piper-sample-generator/master/LICENSE.md (200; MIT, 2023 Michael Hansen)
+- P2: https://raw.githubusercontent.com/rhasspy/piper/master/LICENSE.md (200; MIT, 2022 Michael Hansen; repo flagged archived in https://api.github.com/repos/rhasspy/piper, 200). Read for context; row 25 (Piper TTS) is not changed here.
+- P3: https://api.github.com/repos/kahrendt/microWakeWord/releases/tags/stop (200; assets stop.json, stop.tflite; published 2026-07-08; empty body)
+- P4: https://raw.githubusercontent.com/kahrendt/microWakeWord/main/README.md (200; no model licence)
+- P5: https://github.com/MycroftAI/precise-data (200); https://github.com/MycroftAI/precise-data/tree/models (200); https://raw.githubusercontent.com/MycroftAI/mycroft-precise/master/README.md (200; communal models said to come from datasets at precise.mycroft.ai, which was not read; no licence stated)
+- P6: https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models (200; JavaScript page)
+- P7: https://raw.githubusercontent.com/SpeechColab/GigaSpeech/main/README.md (200); https://raw.githubusercontent.com/SpeechColab/GigaSpeech/main/LICENSE (200; Apache-2.0, repo code)
+- P8: https://arxiv.org/abs/2106.06909 (200; abstract page)
+- P9: https://raw.githubusercontent.com/wenet-e2e/WenetSpeech/main/README.md (200); https://raw.githubusercontent.com/wenet-e2e/WenetSpeech/main/LICENSE (200; Apache-2.0, repo code)
+- P10: https://arxiv.org/abs/2110.03370 (200; abstract page)
+- P11: https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/model/en-us/en-us/README (200; BSD-style, Alpha Cephei Inc., 2015)
+- P12: https://github.com/cmusphinx/pocketsphinx/tree/master/model/en-us/en-us (200; directory listing: README, feat.params, mdef, means, noisedict, sendump, transition_matrices, variances, lm files)
+- P13: https://tfhub.dev/google/speech_embedding/1 (200 after redirect to Kaggle); https://www.kaggle.com/models/google/speech-embedding (200; JavaScript page)
+- P14: https://github.com/dscripka/openWakeWord/releases (200; no embedding licence in the page)

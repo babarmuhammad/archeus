@@ -172,6 +172,22 @@ Rows added from `docs/research/2026-12-v2-wake-word-detector-licence-scan.md` (c
 | 65 | Pocketsphinx acoustic models | wake-word candidate (PV-21) | not applicable | not read | UNKNOWN | Acoustic-model licence and training data not read (WW section 2, Pocketsphinx row; no source gives a licence). | PV-21 (V2:500) | WW S20, section 2 |
 | 66 | openWakeWord embedding model (Google speech_embedding, TFHub) | embedding model under openWakeWord own models (row 21 family) | not applicable | Apache-2.0 per README (vendor claim); TFHub page not read | UNKNOWN | README claim: Google speech_embedding, Apache-2.0 (WW S2, read 2026-12-11). Stays UNKNOWN until the TFHub page is read (WW section 2, S2 row). | PV-21 (V2:500) | WW S2 |
 
+Note 2026-12-11 (fyq1409), row 56: status UNKNOWN unchanged. Release `stop` (GitHub API, 200) has assets stop.json and stop.tflite and no licence text; README has no model licence; HF page HTTP 401, not retried. PV21R-Q3 verdict: still UNCLEAR. Source: docs/research/2026-12-v2-wake-word-detector-licence-scan.md, follow-up P3, P4.
+
+Note 2026-12-11 (fyq1409), row 57: LICENSE read. The file is `LICENSE.md` (not `LICENSE`, which is 404): "MIT License", "Copyright (c) 2023 Michael Hansen" (https://raw.githubusercontent.com/rhasspy/piper-sample-generator/master/LICENSE.md, 200, read 2026-12-11). Status CLEAR unchanged; now rests on the text. Source: scan follow-up P1.
+
+Note 2026-12-11 (fyq1409), row 59: status UNKNOWN unchanged. No licence file on precise-data (default branch or `models` branch); precise-models repo page 404; communal models said to come from precise.mycroft.ai, not read. Source: scan follow-up P5.
+
+Note 2026-12-11 (fyq1409), row 61: status UNKNOWN unchanged. GitHub release `kws-models` is a JavaScript page with no licence text; k2-fsa docs page 404; HF 401 (not retried). Source: scan follow-up P6.
+
+Note 2026-12-11 (fyq1409), row 62: status UNKNOWN unchanged. The Apache-2.0 LICENSE in SpeechColab/GigaSpeech covers the repo code, not the corpus; do not copy it into this row. No corpus licence in the README (download is via a Google Form, not used); HF dataset card 401 (not retried); arXiv abstract gives no corpus licence. Source: scan follow-up P7, P8.
+
+Note 2026-12-11 (fyq1409), row 63: status UNKNOWN unchanged. The Apache-2.0 LICENSE in wenet-e2e/WenetSpeech covers the repo code, not the corpus; do not copy it into this row. Official site unreachable (TLS); wenet.org.cn certificate expired (TLS); HF dataset card 401 (not retried). Source: scan follow-up P9, P10.
+
+Note 2026-12-11 (fyq1409), row 65: status UNKNOWN unchanged in this register; licence text now found. `model/en-us/en-us/README` (cmusphinx/pocketsphinx, master, read 2026-12-11): BSD-style text, "Copyright (c) 2015 Alpha Cephei Inc.", permits redistribution and use in source and binary forms. No non-commercial term, no key. Training corpus still not named (only "trained with latest sphinxtrain"); the holder differs from row 64 (CMU). PV21R-Q3 verdict for Pocketsphinx: PASS on the sources read, pending the owner's review of the caveats and a status change of this row to CLEAR. Source: scan follow-up P11, P12.
+
+Note 2026-12-11 (fyq1409), row 66: status UNKNOWN unchanged. https://tfhub.dev/google/speech_embedding/1 (200) redirects to the Kaggle model page (200), which is a JavaScript shell with no licence text. Source: scan follow-up P13.
+
 ## 2. Conflicts, quoted side by side
 
 Quotes are copied from the documents. Nothing here is resolved by this section; the current status is in §1 (superseded items are marked).
