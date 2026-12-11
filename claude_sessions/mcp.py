@@ -290,8 +290,11 @@ def fence_operands(ops):
 _SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
 # the labels `claude mcp get` prints: only these end an armed block, so `TOKEN: a:b` stays masked
 _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environment', 'Headers'}
-# a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent
-_INDENT = re.compile(r'[\t\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*')
+# a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent; a BOM or zero-width
+# character may sit before or after the indent, so the lead run takes both
+_LEAD = re.compile(r'[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000'
+                   r'\ufeff\u200b\u2060\u200e\u200f\u00ad]*')
+_INVISIBLE = re.compile(r'[\ufeff\u200b\u2060\u200e\u200f\u00ad]')
 
 
 # a label with its value on the same line; a tab, no space or a no-break space may follow the colon
@@ -303,6 +306,8 @@ _KEY_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.-]*')
 # only these end a line: splitlines() also breaks on U+2028, U+0085 and \x0b inside a value,
 # and a fragment that reads as a field label would close the armed block
 _LINE_END = re.compile(r'\r\n|\r|\n')
+# the breaks _LINE_END does not cut on: a secret label after one of them is still a label
+_BREAK = re.compile(r'[\u2028\u2029\u0085\x0b\x0c\x1c-\x1e]')
 
 
 def _mask_pair(text, sep):
@@ -310,6 +315,15 @@ def _mask_pair(text, sep):
     if not (found and _KEY_NAME.fullmatch(key)):   # keep the text before the separator only if it is a key
         return '[redacted]'
     return key + sep + (' ' if sep == ':' else '') + '[redacted]'
+
+
+def _break_label(body):
+    """The separator of a secret label that follows a line break inside this line, or None."""
+    for frag in _BREAK.split(body)[1:]:
+        m = _LABEL_LINE.match(frag[_LEAD.match(frag).end():])
+        if m:
+            return _SECRET_BLOCKS[m.group(1) + ':']
+    return None
 
 
 def mask_detail(text):
@@ -321,26 +335,30 @@ def mask_detail(text):
         lines.pop()
     out, sep, block = [], None, 0
     for line in lines:
-        line = line.lstrip('\ufeff\u200b')   # a BOM or zero-width prefix on any line, not only the first
-        depth = _INDENT.match(line).end()
-        body = line[depth:]
-        pad = line[:depth]
+        lead = _LEAD.match(line).end()
+        pad, body = _INVISIBLE.sub('', line[:lead]), line[lead:]   # the printed line drops them too
+        line = pad + body
+        depth = len(pad)
+        hidden = _break_label(body) if _BREAK.search(body) else None
         if not body:
             out.append(line)
         elif sep and depth > block:
             out.append(pad + _mask_pair(body, sep))
-        elif sep and not (_is_field_label(body) and depth == block):
+        elif hidden:   # `Scope: x<U+2028>Environment: K=v` arms the block; the line is masked whole
+            sep, block = hidden, depth
+            out.append(pad + '[redacted]')
+        elif sep and (_BREAK.search(body) or not (_is_field_label(body) and depth == block)):
             # a shallower line inside a value (a multi-line PEM, say), or a same-depth line
-            # that is not a field label, is still the value; a shallower label is one too,
-            # only the block's own depth ends it (a column-0 label may continue an indented value)
+            # that is not a field label, is still the value; a line with a break is not split
+            # here, so it is masked whole. A shallower label is one too: only the block's own
+            # depth is a field boundary (a column-0 label may continue an indented value)
             out.append(pad + '[redacted]')
         else:
             m = _LABEL_LINE.match(body)
-            sep = _SECRET_BLOCKS[m.group(1) + ':'] if m else None
-            block = depth
+            if m:   # a secret label re-arms; a plain field label leaves an armed block armed
+                sep, block = _SECRET_BLOCKS[m.group(1) + ':'], depth
             if m and m.group(2):   # `Environment: KEY=val`: the value is masked, the block still opens
-                value = m.group(2)
-                out.append(pad + m.group(1) + ': ' + _mask_pair(value, sep))
+                out.append(pad + m.group(1) + ': ' + _mask_pair(m.group(2), sep))
             else:
                 out.append(line)
     return '\n'.join(out)

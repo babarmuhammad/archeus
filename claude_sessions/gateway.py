@@ -334,16 +334,19 @@ def iter_sse(fp):
     off and raises, so the relay sends its error event rather than closing a
     partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
-    seen = finished = lost = False
+    seen = finished = lost = lost_any = False
     while True:
         raw = fp.readline(SSE_MAX_LINE + 1)
         if not raw:
             break
         if len(raw.rstrip(b'\r\n')) > SSE_MAX_LINE:
-            is_data = raw.lstrip().startswith(b'data:')
+            is_data = raw.decode('utf-8', 'replace').strip().startswith('data:')
             while raw and not raw.endswith(b'\n'):
                 raw = fp.readline(SSE_MAX_LINE + 1)
-            lost = lost or is_data      # only a dropped data frame: a body that then ends without [DONE] is cut
+            # a dropped data frame: a body that then ends without [DONE] is cut, whatever came before
+            lost_any = lost_any or is_data
+            # but once the reply finished, a frame dropped after it loses nothing
+            lost = lost or (is_data and not finished)
             continue
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
@@ -363,7 +366,7 @@ def iter_sse(fp):
                                        for c in v.get('choices') or ()):
             finished = True
         yield v
-    if lost:
+    if lost_any:
         raise ConnectionError('upstream stream lost a frame before [DONE]')
     if seen and not finished:
         raise ConnectionError('upstream stream ended before [DONE]')
