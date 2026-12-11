@@ -1382,8 +1382,8 @@ MUTATIONS += [
      "        if k is not None:")],
      [MCU + 'test_memory_text_is_the_packages_confirmed_items_in_its_order_secrets_redacted']),
     ('Q272', 'injected memory not redacted', [(CX,
-     "    text = redact('\\n'.join([MEMORY_HEADER % package_id] + lines))",
-     "    text = '\\n'.join([MEMORY_HEADER % package_id] + lines)")],
+     "redact('\\n'.join([MEMORY_HEADER % package_id] + lines))",
+     "'\\n'.join([MEMORY_HEADER % package_id] + lines)")],
      [MCU + 'test_memory_text_is_the_packages_confirmed_items_in_its_order_secrets_redacted']),
     ('Q273', 'anyone may ask for a consolidation', [(KNOW,
      "    if actor.kind != 'user_device':\n"
