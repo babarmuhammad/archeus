@@ -293,8 +293,8 @@ _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environme
 # a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent; a BOM or zero-width
 # character may sit before or after the indent, so the lead run takes both
 _LEAD = re.compile(r'[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000'
-                   r'\ufeff\u200b\u2060\u200e\u200f\u00ad]*')
-_INVISIBLE = re.compile(r'[\ufeff\u200b\u2060\u200e\u200f\u00ad]')
+                   r'\ufeff\u200b\u2060\u200e\u200f\u00ad\u2066-\u2069]*')
+_INVISIBLE = re.compile(r'[\ufeff\u200b\u2060\u200e\u200f\u00ad\u2066-\u2069]')
 
 
 # a label with its value on the same line; a tab, no space or a no-break space may follow the colon
