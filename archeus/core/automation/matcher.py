@@ -83,7 +83,8 @@ def validate_trigger(trigger, types):
             pattern = next(iter(v.values()))
             if len(pattern) > MAX_VALUE:
                 raise Invalid('a glob pattern is at most %d characters' % MAX_VALUE)
-            if pattern.count('*') > MAX_STARS:
+            n = pattern.count('*') + pattern.count('?') + pattern.count('[')
+            if n > MAX_STARS:
                 raise Invalid('a glob pattern has at most %d wildcards' % MAX_STARS)
         elif not isinstance(v, _SCALARS):
             raise Invalid('a where value is a string, number, boolean or null: %r' % (v,))
