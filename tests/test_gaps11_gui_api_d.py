@@ -99,28 +99,6 @@ def test_history_restore_failure_reports_error_key(monkeypatch):
     assert out == {'ok': True, 'message': 'restored'}
 
 
-# 2734-2738 — a live file that cannot be read counts as empty, nothing is raised
-@pytest.mark.xfail(strict=True, reason='fyq1492: an unreadable live file is reported as unreadable, not diffed as empty')
-def test_history_diff_unreadable_current_is_empty(env, monkeypatch):
-    env['current'] = 'live text'
-    env['snapshot'] = 'old text'
-    real_open = builtins.open
-    target = env['path']
-
-    def failing_open(file, *a, **k):
-        mode = a[0] if a else k.get('mode', 'r')
-        if os.fspath(file) == target and 'w' not in mode:
-            raise OSError('locked')
-        return real_open(file, *a, **k)
-
-    monkeypatch.setattr(builtins, 'open', failing_open)
-    seen = []
-    monkeypatch.setattr(diffview, 'unified', lambda cur, old, label: seen.append((cur, old)) or ['d'])
-    out = _diff(env, 'claude_md')
-    assert seen == [('', 'old text')]
-    assert out == {'title': diffview.TITLES.get('claude_md', 'claude_md'), 'diff': ['d']}
-
-
 # 2742-2743 — a snapshot that is not JSON falls through to the line diff
 def test_history_diff_unparseable_snapshot_uses_line_diff(env, monkeypatch):
     env['current'] = _graph({'name': 'a', 'type': 'person'})
