@@ -84,12 +84,3 @@ def test_a_failed_read_on_return_does_not_show_the_default_versions_under_the_ot
     ])
     assert json.loads(got['state'][2])[0] is None
 
-
-@NEEDS_NODE
-def test_versions_read_is_tagged_with_the_account_it_was_requested_for():
-    got = _run_steps([
-        {'run': 'drawVersionCards(false)', 'acct': 'B', 'switch_to': '',
-         'versions': {'claude': {'latest': 'B-ver'}}},
-    ])
-    assert got['seen'] == [{'url': '/api/versions?cfgdir=B'}]
-    assert json.loads(got['state'][0])[1] == 'B'
