@@ -49,8 +49,18 @@ def read(execution, adapter, offset=0):
         return out
     handle = base.ProcessHandle(execution.id, execution.pid, execution.create_time,
                                 ExecPaths(execution.id).dir)
-    start, cut = _window(ExecPaths(execution.id).stream, offset)
-    snap = adapter.inspect(handle, start)
-    events = [redact_json(e) for e in snap.events[-MAX_EVENTS:]]
-    return dict(out, events=events, truncated=cut or len(snap.events) > MAX_EVENTS,
+    path = ExecPaths(execution.id).stream
+    start, cut = _window(path, offset)
+    end = os.path.getsize(path) if os.path.exists(path) else start
+    # one inspect reads one budget (fyq1332): read the window on, while full batches come back
+    cur, got = start, []
+    while True:
+        snap = adapter.inspect(handle, cur)
+        got += snap.events
+        if snap.offset >= end or snap.offset - cur < base.READ_BUDGET:
+            break
+        cur = snap.offset
+    events = [redact_json(e) for e in got[-MAX_EVENTS:]]
+    return dict(out, events=events,
+                truncated=cut or snap.offset < end or len(got) > MAX_EVENTS,
                 next_offset=snap.offset, available=True)
