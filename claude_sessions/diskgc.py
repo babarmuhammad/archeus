@@ -99,10 +99,10 @@ def _referenced_sessions(cfgdir, apply):
     from . import store
     root = store.projects_root(cfgdir)
     lastpath = os.path.join(root, 'last-session.json')
-    last = jsonstore.load(lastpath, expect=dict, quarantine=apply)
+    last = jsonstore.load(lastpath, default=[], expect=(list, dict), quarantine=apply)
     if _faulted(lastpath):
         return None
-    for v in last.values() if isinstance(last, dict) else []:
+    for v in last.values() if isinstance(last, dict) else last:
         sid = v.get('session_id') if isinstance(v, dict) else v
         if isinstance(sid, str) and sid:
             ids.add(sid)

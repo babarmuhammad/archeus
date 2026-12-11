@@ -107,6 +107,7 @@ def test_memory_budget_non_numeric_saves_nothing(settings):
 
 
 # 2055-2057 — rules get no folder when the request names no project
+@pytest.mark.xfail(strict=True, reason='fyq1479 coordinator deferral: pins a raw path, T-2721 F5 rejects a path that is not a known project')
 def test_memory_rules_folder_none_without_enc(settings, monkeypatch):
     calls = []
     monkeypatch.setattr(memhub, 'set_memory_rules', lambda *a: calls.append(a))

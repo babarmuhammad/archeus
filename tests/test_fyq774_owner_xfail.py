@@ -31,7 +31,6 @@ def test_lessons_post_refuses_a_path_that_is_not_a_known_project(monkeypatch, tm
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: memory toggles take raw path; pin test_gaps11_gui_api_c.py:104')
 def test_memory_toggles_refuses_a_path_that_is_not_a_known_project(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(memhub, 'set_memory_rules', lambda *a: calls.append(a))

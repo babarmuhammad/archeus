@@ -17,8 +17,6 @@ import json
 import os
 import time
 
-from . import events
-
 __all__ = ['load', 'save', 'refused']
 
 #: paths whose most recent read found a corrupt file, and where it was moved
@@ -101,6 +99,7 @@ def refused(path):
 
 def _refuse(path, key):
     try:
+        from . import events     # lazy: config imports jsonstore at import time, and events imports config
         events.record('jsonstore', 'refused to overwrite %s: %s' % (
             os.path.basename(path), _reason.get(key, 'unreadable')), level='warn', detail=path)
     except Exception:       # the refusal stands even if the event log throws
@@ -156,6 +155,7 @@ def _quarantine(path):
     # `last_corruption` is in-memory, so the one thing a user needs to know
     # about — a state file moved aside — used to die with the process.
     try:
+        from . import events     # lazy: see _refuse
         events.record('jsonstore', 'moved a corrupt state file aside',
                       detail='%s -> %s' % (path, dest or '(move failed)'))
     except Exception:
