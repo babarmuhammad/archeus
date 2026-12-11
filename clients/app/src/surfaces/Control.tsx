@@ -773,7 +773,6 @@ function Devices() {
 function PairStart() {
   const [name, setName] = useState('');
   const [label, setLabel] = useState('');
-  const [admin, setAdmin] = useState(false);
   const [code, setCode] = useState<PairingCode | null>(null);
   const [left, setLeft] = useState(0);
   useEffect(() => {
@@ -798,13 +797,10 @@ function PairStart() {
           Host label (your name for the machine or phone it runs on)
           <input value={label} onChange={(e) => setLabel(e.target.value)} />
         </label>
-        <label className="check">
-          <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /> Also grant admin (policy, resources, clients) — usually not for a phone
-        </label>
         <ActionButton
           label="Start pairing"
           scope="admin"
-          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: admin ? ['observe', 'control', 'approve', 'admin'] : ['observe', 'control', 'approve'] })}
+          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: ['observe', 'control', 'approve'] })}
           onDone={(out) => setCode(out as PairingCode)}
         />
       </form>

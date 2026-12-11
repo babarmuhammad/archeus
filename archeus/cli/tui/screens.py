@@ -8,6 +8,7 @@ route, a session or a verdict.
 
 import json
 import logging
+import math
 import os
 import time
 
@@ -1062,6 +1063,14 @@ def sessions(app, doc):
                 target=open_('session', x['id']))
 
 
+def pairing_left(code):
+    """Whole seconds left on a shown pairing code, from its monotonic deadline; None when
+    Core sent no expires_in (the code is then shown with no countdown)."""
+    if code.get('deadline') is None:
+        return None
+    return max(0, math.ceil(code['deadline'] - time.monotonic()))
+
+
 def devices(app, doc):
     doc.h('Clients' + fresh(app, endpoints.list_devices()))
     doc.hint('A client is one registered installation of an Archeus app. “Connected” means an '
@@ -1120,23 +1129,29 @@ def devices(app, doc):
     code = app.ui.get('pairing')
 
     def keep(out, values):
-        app.ui['pairing'] = dict(out, since=app.now_ms())
+        secs = out.get('expires_in')
+        deadline = time.monotonic() + secs if isinstance(secs, (int, float)) else None
+        app.ui['pairing'] = dict(out, deadline=deadline)
     doc.act('P', 'Start pairing', 'admin',
             lambda k, v: app.core.post(endpoints.pair_start(), {
                 'name': v.get('name') or None, 'host_label': v.get('label') or None}),
             fields=[('name', 'Name (what the new client is called here)', False),
                     ('label', 'Host label (your name for the machine or phone it runs on)',
                      False)],
-            done=keep, sent='A pairing code was made.')
+            done=keep, sent='A pairing code was made.',
+            disabled=('A code is shown: Esc clears it before a new one is made.'
+                      if code else None))
     if code:
-        left = max(0, round(code['expires_in'] - (app.now_ms() - code['since']) / 1000))
-        if not left:
+        left = pairing_left(code)
+        if left == 0:
             app.ui.pop('pairing', None)
             doc.empty('[P] makes a code that works once, for two minutes.')
             return
-        doc.add('  ' + app.st.paint('Valid for %d s, once. Scopes: ' % left)
-                + T(app, ', '.join(code['scopes'])))
-        if code.get('code'):
+        scopes = ', '.join(code['scopes']) if code.get('scopes') else ''
+        head = ('Valid for %d s, once.' % left) if left is not None else 'Single use.'
+        doc.add('  ' + app.st.paint(head + (' Scopes: ' if scopes else ''))
+                + (T(app, scopes) if scopes else ''))
+        if code.get('code') and code['code'] not in (code.get('url') or ''):
             doc.add('  ' + app.st.paint('Code: ') + T(app, code['code'], bold=True))
         if code.get('url'):
             doc.add('  ' + T(app, code['url'], bold=True))
