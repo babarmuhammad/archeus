@@ -329,11 +329,29 @@ def _is_wrapped_value(text, at):
 
 
 def _mask_wrapped(text):
-    if ('\n' not in text and '\r' not in text) or not _hinted(text):
+    if '\n' not in text and '\r' not in text:
         return text
+    # the gate and the search read the NFKC copy, so `ＰＡＳＳＷＯＲＤ=` (full width) arms it;
+    # each span is mapped back to the original characters it covers
+    folded = _folded(text)
+    work = text if folded is None else folded[0]
+    if not _hinted(work):
+        return text
+    spans = _wrapped_spans(work)
+    if folded is not None:
+        at = folded[1]
+        spans = [(at[a], at[b - 1] + 1) for a, b in spans]
+    parts, pos = [], 0
+    for a, b in spans:
+        parts += text[pos:a], '[redacted]'
+        pos = b
+    return ''.join(parts) + text[pos:]
+
+
+def _wrapped_spans(text):
     breaks = [b for chain in _chains(text) if _may_join(text, chain) for b in chain]
     if not breaks:
-        return text
+        return []
     starts, ends, jpos, cum = [b.start() for b in breaks], [b.end() for b in breaks], [], [0]
     for b in breaks:
         jpos.append(b.start() - cum[-1])
@@ -357,11 +375,7 @@ def _mask_wrapped(text):
             i += 1
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
-    parts, pos = [], 0
-    for a, b in spans:
-        parts += text[pos:a], '[redacted]'
-        pos = b
-    return ''.join(parts) + text[pos:]
+    return spans
 
 
 def redact(text):

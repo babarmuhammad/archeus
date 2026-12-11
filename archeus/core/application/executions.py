@@ -1078,21 +1078,42 @@ def _other_deleter(names, words, text):
 # the call operator & before a computed program: ( , $( or a $variable, at the start of a command (a
 # separator or an opening bracket before it), not an & inside an argument (`m & (1 << 3)`)
 _CALL_OP = re.compile(r'(?:^|[;|&(){}=\r\n])\s*(?:&(?!&)|\.(?!\.))\s*["\']?(?:\(|\$)')
+# an `=` starts a call only as an assignment (`$x = & ...`, `$a, $b += & ...`) or a hashtable key
+# (`@{k=& ...}`); `--format=&$x` is an argument
+_CALL_LHS = re.compile(r'\s*(?:\$[^\s=]+|[A-Za-z_][\w.:]*)(?:\s*,\s*(?:\$[^\s=]+|[A-Za-z_][\w.:]*))*'
+                       r'\s*[-+*/%?]*\s*')
 _RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
-_ASSIGN = re.compile(r'^\s*\$[\w:.]+\s*=\s*')
+# every leading assignment (`$a = $b += `, compound or plain); a quoted value is not stripped: the
+# quote opens a string, so `$x = "iex hello"` keeps `iex` inside it
+_ASSIGN = re.compile(r'^(?:\s*\$[\w:.]+\s*(?:[-+*/%]|\?\?)?=(?!\s*["\'])\s*)+')
+# a braced name (`${x}`) is masked to the same length before the statement start is found, so
+# its `}` is not read as a separator
+_BRACED = re.compile(r'\$\{[^}]*\}')
 _PLAIN_LITERAL = re.compile(r'''\s*(?:'[^'$`]*'|"[^"$`]*")\s*''')
+
+
+def _call_op(text):
+    for m in _CALL_OP.finditer(text):
+        if text[m.start()] != '=':
+            return True
+        start = max(text.rfind(c, 0, m.start()) for c in ';|&(){}\r\n')
+        lhs = re.split(r'[=,]', text[start + 1:m.start()])[-1]
+        if not lhs.strip() or _CALL_LHS.fullmatch(lhs):
+            return True
+    return False
 
 
 def _computed_program(text):
     """A run of a computed program: `&` before ( , $( or $var, or iex / Invoke-Expression at a program
     position whose argument is not a plain literal with no delete word (piped input counts as computed).
     Returns the name, else None."""
-    if _CALL_OP.search(text):
+    if _call_op(text):
         return '&'
+    masked = _BRACED.sub(lambda g: '$' + '_' * (len(g.group()) - 1), text)
     for m in _RUN_EXPR.finditer(text):
-        start = max(text.rfind(c, 0, m.start()) for c in ';&|(){}\r\n')
+        start = max(masked.rfind(c, 0, m.start()) for c in ';&|(){}\r\n')
         # an assignment runs it too (`$x = iex ...`); `--format=iex` is an argument
-        lead = _ASSIGN.sub('', text[start + 1:m.start()])
+        lead = _ASSIGN.sub('', masked[start + 1:m.start()])
         if m.group(1) not in _programs(lead + m.group(1)):
             continue
         arg = m.group(2)
