@@ -1297,9 +1297,9 @@ def _holder_may_be_live(rec, path):
     alive = _proc.pid_alive(rec.get('pid'))
     if alive is None and not rec.get('url'):
         try:
-            return time.time() - os.path.getmtime(path) < _CLAIM_WAIT_S
+            return time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S
         except OSError:
-            return False
+            return True
     return alive is not False
 
 
@@ -1335,7 +1335,8 @@ def _answers(url):
     try:
         socket.create_connection(('127.0.0.1', urlparse(url).port), 0.5).close()
         return True
-    except (OSError, ValueError, TypeError):
+    # AttributeError: a non-string url from a hand-edited claim
+    except (OSError, ValueError, TypeError, AttributeError):
         return False
 
 
@@ -1366,8 +1367,9 @@ def run_gui(open_browser=True):
     path = _claim_path()
     holder = _take_claim(path)
     if holder and holder.get('url') and _holder_gone(holder):
-        with contextlib.suppress(OSError):
-            os.unlink(path)
+        if _read_claim(path) == holder:   # a new holder may have written its claim during the probe
+            with contextlib.suppress(OSError):
+                os.unlink(path)
         holder = _take_claim(path)
     if holder is not None:
         deadline = time.monotonic() + _CLAIM_WAIT_S
