@@ -255,7 +255,7 @@ def test_restore_to_the_current_content_is_a_noop(tmp_path, ticking_clock):
     root = str(tmp_path)
     D.record(root, '', 'claude_md', 'v1\n', 'v2\n')
     ts = D.versions(root, '', 'claude_md')[0]['ts']
-    (tmp_path / 'CLAUDE.md').write_text('v1\n', encoding='utf-8')
+    (tmp_path / 'CLAUDE.md').write_bytes(b'v1\n')
     assert D.restore(root, '', 'claude_md', ts) == (True, 'already at that version')
     assert len(D.versions(root, '', 'claude_md')) == 1
 
@@ -265,7 +265,7 @@ def test_restore_snapshots_the_current_text_first(tmp_path, ticking_clock):
     root = str(tmp_path)
     D.record(root, '', 'claude_md', 'v1\n', 'v2\n')
     ts = D.versions(root, '', 'claude_md')[0]['ts']
-    (tmp_path / 'CLAUDE.md').write_text('live\n', encoding='utf-8')
+    (tmp_path / 'CLAUDE.md').write_bytes(b'live\n')
     ok, msg = D.restore(root, '', 'claude_md', ts)
     assert ok is True and msg == 'restored CLAUDE.md'
     assert (tmp_path / 'CLAUDE.md').read_text(encoding='utf-8') == 'v1\n'
@@ -279,7 +279,7 @@ def test_restore_of_an_empty_stored_version(tmp_path, ticking_clock):
     CLAUDE.md is a real state, so restore must succeed. The fixture is sound: record() with old='' writes
     an empty file (test_gaps12_diffview_a.py:133-138 pins that), and versions() lists it."""
     root = str(tmp_path)
-    (tmp_path / 'CLAUDE.md').write_text('x\n', encoding='utf-8')
+    (tmp_path / 'CLAUDE.md').write_bytes(b'x\n')
     D.record(root, '', 'claude_md', '', 'x\n')
     ts = D.versions(root, '', 'claude_md')[0]['ts']
     ok, msg = D.restore(root, '', 'claude_md', ts)
