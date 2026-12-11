@@ -77,7 +77,7 @@ def _answer_setup(tmp_path, monkeypatch, body_text):
     tool_input = {'command': 'ls'}
     digest = hook.request_digest({'token': 'hook_' + 'T' * 43, 'tool': 'Bash',
                                   'input': tool_input, 'cwd': str(cwd), 'nonce': NONCE,
-                                  'seq': 1})
+                                  'tool_use_id': None, 'seq': 1})
     (exec_dir / 'res' / '1.res.json').write_text(
         body_text.replace('NONCE', NONCE).replace('DIGEST', digest), encoding='utf-8')
     env = {'ARCHEUS_HOME': str(home), 'ARCHEUS_EXECUTION_ID': EXEC_ID,

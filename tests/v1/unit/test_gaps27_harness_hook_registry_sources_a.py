@@ -69,7 +69,7 @@ def _request(home, seq=1):
 def _core_answer(home, monkeypatch, fields):
     monkeypatch.setattr(os, 'urandom', lambda n: bytes.fromhex(NONCE))
     request = {'token': TOKEN, 'tool': 'Read', 'input': None, 'cwd': None,
-               'nonce': NONCE, 'seq': 1}
+               'nonce': NONCE, 'tool_use_id': None, 'seq': 1}
     res = os.path.join(str(home), 'run', 'exec', EID, 'res')
     os.makedirs(res, exist_ok=True)
     doc = dict({'nonce': NONCE, 'digest': hook.request_digest(request)}, **fields)
@@ -109,7 +109,7 @@ def test_non_text_cwd_and_extra_fields_reach_core_as_given_and_the_rest_is_dropp
     assert hook.run(payload, _env(hook_home)) == ('halt', NO_ANSWER)
     req = _request(hook_home)
     assert (req['tool'], req['cwd']) == ('Bash', 5)
-    assert set(req) == {'token', 'tool', 'input', 'cwd', 'nonce', 'seq'}
+    assert set(req) == {'token', 'tool', 'input', 'cwd', 'nonce', 'tool_use_id', 'seq'}
 
 
 def test_a_failed_read_never_echoes_its_text_or_the_hook_token(hook_home, monkeypatch, capsys):

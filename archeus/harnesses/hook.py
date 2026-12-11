@@ -253,7 +253,8 @@ def run(payload, environ):
     # an answer is this request's only when it echoes this nonce
     nonce = os.urandom(16).hex()
     body = {'token': token, 'tool': payload.get('tool_name'),
-            'input': payload.get('tool_input'), 'cwd': payload.get('cwd'), 'nonce': nonce}
+            'input': payload.get('tool_input'), 'cwd': payload.get('cwd'), 'nonce': nonce,
+            'tool_use_id': payload.get('tool_use_id')}
     if len(json.dumps(body)) > MAX_REQUEST_BYTES - 64:      # 64: the `seq` key _reserve adds
         why = 'the tool call is too large for Archeus to judge; halted (fail closed)'
         _halted(box, None, why)
