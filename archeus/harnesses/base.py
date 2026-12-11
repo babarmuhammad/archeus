@@ -833,10 +833,11 @@ def _keep(path, f, head, points):
 
 
 def _state_at(f, points, offset, budget=False):
-    """(the first line start at or after *offset*, the key state there), folded
-    from the nearest checkpoint before it; *offset* itself when that line is not
-    yet complete. With *budget* the fold stops at *offset* inside an over-MAX_LINE line,
-    so a budgeted read resumes there. Every point passed is added to *points*."""
+    """(the first line start at or after *offset*, the state there), folded from the
+    nearest checkpoint before it; *offset* itself when that line is not yet complete. The
+    state is a key state, or an open skip (a tuple) inside an over-MAX_LINE line: with
+    *budget* the fold stops at *offset* there, so a budgeted read resumes there. Every
+    point passed is added to *points*."""
     pos, state = points[bisect.bisect_right(points, offset, key=lambda p: p[0]) - 1]
     f.seek(pos)
     while pos < offset:
