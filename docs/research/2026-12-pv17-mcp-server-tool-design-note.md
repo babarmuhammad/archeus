@@ -56,16 +56,16 @@ Read tools (scope `observe`, class `observe`; no state change):
 | MCP tool | Route | file:line | scope | Status |
 |---|---|---|---|---|
 | `archeus_status` | `GET /v1/status` | `routes.py:1197` | observe | existing |
-| `list_projects`, `get_project` | `GET /v1/projects`, `GET /v1/projects/{id}` | `routes.py:1198`, `:1199` | observe | existing |
-| `list_missions`, `get_mission` | `GET /v1/missions`, `GET /v1/missions/{id}` | `routes.py:1156`, `:1157` | observe | existing |
+| `list_projects`, `get_project` | `GET /v1/projects`, `GET /v1/projects/{id}` | `routes.py:1268`, `:1199` | observe | existing |
+| `list_missions`, `get_mission` | `GET /v1/missions`, `GET /v1/missions/{id}` | `routes.py:1226`, `:1157` | observe | existing |
 | `get_mission_plan` | `GET /v1/missions/{id}/plan` | `routes.py:1228` | observe | existing |
 | `get_mission_trace`, `get_mission_replay` | `GET /v1/missions/{id}/trace`, `.../replay` | `routes.py:1339`, `:1340` | observe | existing |
 | `list_attention` | `GET /v1/attention` | `routes.py:1335` | observe | existing |
 | `get_digest` | `GET /v1/digest` | `routes.py:1210` | observe | existing |
-| `list_approvals`, `get_approval` | `GET /v1/approvals`, `GET /v1/approvals/{id}` | `routes.py:1315`, `:1316` | observe | existing (read only, see section 4) |
+| `list_approvals`, `get_approval` | `GET /v1/approvals`, `GET /v1/approvals/{id}` | `routes.py:1386`, `:1316` | observe | existing (read only, see section 4) |
 | `list_events` | `GET /v1/events?after=&limit=` | `routes.py:1180` | observe | existing (cursor only; `routes.py:1180`) |
 | `get_execution` | `GET /v1/executions/{id}` | `routes.py:1332` | observe | existing |
-| `search_knowledge`, `get_knowledge` | `GET /v1/search?q=`, `GET /v1/knowledge/{id}` | `routes.py:1219`, `:1220` | observe | existing |
+| `search_knowledge`, `get_knowledge` | `GET /v1/search?q=`, `GET /v1/knowledge/{id}` | `routes.py:1289`, `:1220` | observe | existing |
 | `preview_context` | `POST /v1/context/preview` | `routes.py:1285` | observe | existing (writes nothing, no idempotency key) |
 
 Control tools (scope `control`, idempotency key required, class privileged):
@@ -73,10 +73,10 @@ Control tools (scope `control`, idempotency key required, class privileged):
 | MCP tool | Route | file:line | scope | Status |
 |---|---|---|---|---|
 | `create_mission` | `POST /v1/missions` | `routes.py:1234` | control | existing (privileged, class list `routes.py:1365`) |
-| `pause_mission`, `resume_mission`, `start_mission` | `POST /v1/missions/{id}/pause|resume|start` | `routes.py:1166`, `:1168`, `:1171` | control | existing |
-| `stop_mission`, `stop_execution` | `POST /v1/missions/{id}/stop`, `POST /v1/executions/{id}/stop` | `routes.py:1270`, `:1268` | control | existing |
+| `pause_mission`, `resume_mission`, `start_mission` | `POST /v1/missions/{id}/pause|resume|start` | `routes.py:1236`, `:1168`, `:1171` | control | existing |
+| `stop_mission`, `stop_execution` | `POST /v1/missions/{id}/stop`, `POST /v1/executions/{id}/stop` | `routes.py:1340`, `:1268` | control | existing |
 | `post_message` | `POST /v1/conversations/{id}/messages` (text turn only; a turn with `decision` is refused, see section 4) | `routes.py:1296`, `:889-890` | control | existing (privileged) |
-| `record_feedback` | `POST /v1/feedback` | `routes.py:1234` | control | existing |
+| `record_feedback` | `POST /v1/feedback` | `routes.py:1304` | control | existing |
 
 Resources (MCP resources are read-only URIs; none exist in Core today):
 
@@ -108,7 +108,7 @@ Each row says what must not reach an outside agent, the code that stops it now, 
 1. **Approval by the agent itself.** Only a user device may decide. `archeus/core/application/authorization.py:613-618` (`_principal`) requires `kind == 'user_device'` and the `approve` scope. `decide` calls it at `authorization.py:743`. The decide route needs the approve scope (`routes.py:1317`). **Gap:** `decide` never compares the approval's `requested_by` (`authorization.py:408`, field `archeus/core/domain/entities.py:2022`) with the deciding actor. A device holding both `control` and `approve` can start a mission (gate_start records the ask with the starting actor, `authorization.py:936-970` and `request` at `:393-408`) and then approve its own start request. Traced in code; a run was not made (UNVERIFIED runtime). The MCP layer must never hold `approve`, and Core should also refuse self-approval (Q3).
 2. **Step-up bypass.** Step-up is the PIN of a paired device. `authorization.py:652-660` (`_step_up_valid`): with no proof, it passes only when no paired device exists. `pin_verdict` at `authorization.py:640-650` is the only way a proof counts. `routes.py:1005-1030` (`_with_step_up`) says the guard is access control only and the decision is taken in the application layer. An MCP client must never satisfy step-up (Q4).
 3. **Secrets and token hashes.** `queries.devices` returns no PIN record and no token hash (`archeus/core/application/queries.py:176-180`, docstring). The token itself is returned once at mint (`routes.py:259`, `:330`) and is stored only as `token_hash` (`routes.py:249`, `auth.py:55`). `GET /v1/devices` (`routes.py:1194`, `:334-337`) is safe to expose but adds nothing an agent needs. Rule for the MCP layer: no route that returns a token, PIN hash or `token_hash` is wrapped.
-4. **Account homes.** `GET /v1/accounts` (`routes.py:1248`, `:590-592`) reads `resources.homes` (`archeus/core/application/resources.py:922-934`). Whether the response carries home paths: UNVERIFIED (`resources.accounts` was not opened). The MCP layer must not wrap accounts at all in the first slice.
+4. **Account homes.** `GET /v1/accounts` (`routes.py:1318`, `:590-592`) reads `resources.homes` (`archeus/core/application/resources.py:1023-1041`). Whether the response carries home paths: UNVERIFIED (`resources.accounts` was not opened). The MCP layer must not wrap accounts at all in the first slice.
 5. **Execution output that is not redacted.** `execution_stream` says it returns "the output tail ... redacted" (`routes.py:669-677`). The MCP layer may wrap `GET /v1/executions/{id}` only. Wrapping the raw output stream needs its own check (UNVERIFIED: redaction rules in `archeus/core/execution/output.py` not opened).
 6. **Account homes and config dirs in tool results.** Same rule as 4: no tool result may carry a path under an account home. Enforcement today: none at the MCP layer, since none exists.
 
@@ -174,7 +174,7 @@ These estimates exclude the ADR (one sitting, not sized), the index rows and the
 ## 10. UNVERIFIED items
 
 - Runtime proof of the self-approval path (section 4.1). Traced in code only.
-- Whether `resources.accounts` (`archeus/core/application/resources.py:1010` (was `:981` at 810c7d2b)) returns home paths (section 4.4). `resources.py:922-934` opened; `accounts()` not opened.
+- Whether `resources.accounts` (`archeus/core/application/resources.py:1010` (was `:981` at 810c7d2b)) returns home paths (section 4.4). `resources.py:1023-1041` opened; `accounts()` not opened.
 - Redaction rules behind `execution_stream` (section 4.5). `archeus/core/execution/output.py` not opened.
 - Where a client stores its token on disk (section 5).
 - Resolved in the final pass: loopback Host check `server.py:530-537`, `_own_revoke` `server.py:350`, REPLAYABLE `routes.py:1416`. Not run, only read.
