@@ -719,7 +719,7 @@ def _load(cfgdir=None):
 
 
 def _unreadable(cfgdir=None):
-    return os.path.abspath(settings_path_for(cfgdir)) in jsonstore.unreadable
+    return jsonstore.refused(settings_path_for(cfgdir))
 
 
 def _save(d, cfgdir=None):

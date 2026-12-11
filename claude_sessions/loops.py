@@ -97,7 +97,7 @@ def _num(v):
 
 
 def _unreadable(cfgdir=None):
-    return os.path.abspath(registry_path(cfgdir)) in jsonstore.unreadable
+    return jsonstore.refused(registry_path(cfgdir))
 
 
 def _load(cfgdir=None):

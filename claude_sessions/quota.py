@@ -377,7 +377,7 @@ def note_limit(cfgdir=None, window=True, ttl=None):
             _latch = (0.0, {})          # another process may have written since our cached read
             d = dict(_latch_read())
             # a locked latch read as {}: writing now would erase the other accounts' latches
-            if os.path.abspath(latch_file()) in jsonstore.unreadable:
+            if jsonstore.refused(latch_file()):
                 return False
             # expired entries are dropped on the way past rather than by a sweep:
             # this file is written only when an account is refused, so a pass here

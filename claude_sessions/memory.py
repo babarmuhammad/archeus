@@ -189,7 +189,7 @@ def save_memory(project_path, proj_folder, m):
     # Write to BOTH the working-dir and encoded-folder locations so the graph
     # is discoverable for cross-project scanning (conventions) regardless of
     # which one a caller resolves. Success if at least one write lands.
-    if any(os.path.abspath(os.path.join(d, GRAPH_NAME)) in jsonstore.unreadable
+    if any(jsonstore.refused(os.path.join(d, GRAPH_NAME))
            for d in _mem_dirs(project_path, proj_folder)):
         return False
     _snapshot_if_shrinking(project_path, proj_folder, m)

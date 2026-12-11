@@ -1059,7 +1059,7 @@ def _non_finite_at(v, at='$', seen=None):
 def save_settings(s):
     """Write settings dict. Returns True on success."""
     from . import jsonstore     # lazy: jsonstore imports this module
-    if os.path.abspath(settings_file) in jsonstore.unreadable:
+    if jsonstore.refused(settings_file):
         return False
     out = {k: v for k, v in s.items() if k != _UNKNOWN_KEYS}
     out.update(s.get(_UNKNOWN_KEYS) or {})
