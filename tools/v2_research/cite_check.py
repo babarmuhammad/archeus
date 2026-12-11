@@ -161,6 +161,12 @@ def dated_lines(lines):
     return found
 
 
+def cite_key(match):
+    # Built from the groups, not match.group(0): the backtick of the `path`:N form sits inside group(0).
+    span = match.group("first") + ("-" + match.group("last") if match.group("last") else "")
+    return "%s%s:%s" % ((match.group("sha") + ":") if match.group("sha") else "", match.group("path"), span)
+
+
 def reanchors(lines, dated):
     # A dated line gives old -> new as "`path:old` ... now `path:new`" (no other cite and no ";" between,
     # so a "-> line N" item is not paired with the next one) or as "`path:new` (was :old)" (the path of the
@@ -179,7 +185,7 @@ def reanchors(lines, dated):
             for old, new in zip(cites, cites[1:]):
                 between = line[old.end():new.start()]
                 if NOW.search(between) and ";" not in between:
-                    found.setdefault(old.group(0), new)
+                    found.setdefault(cite_key(old), new)
     return found
 
 
@@ -289,7 +295,7 @@ def check_notes(root, notes):
                 row = {"note": note.name, "line": number, "cite": match.group(0)}
                 quotes = spans_near(line, match.start(), match.end())
                 row["cls"], row["detail"] = check_cite(root, quotes, match, cache)
-                new = found.get(match.group(0))
+                new = found.get(cite_key(match))
                 if new is not None and row["cls"] != "OK":     # a cite that still holds stays OK
                     cls, detail = check_cite(root, quotes, new, cache)
                     if cls == "OK":
