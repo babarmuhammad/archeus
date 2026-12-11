@@ -26,7 +26,7 @@ stored in the JSON `body` of the row, so no SQL migration is needed for it.
 ## 2. What modality would change
 
 **Who writes it.** User messages are created in one function, `_message`
-(`archeus/core/application/conversation.py:70-80`). The user path is `post_message` (`:82`, row
+(`archeus/core/application/conversation.py:70-80`). The user path is `post_message` (`:134`, row
 insert at `:100`). Archeus-authored messages also call `_message` (`:108`, `:126`, `:197`;
 `archeus/core/application/planning.py:104`). The HTTP route `post_message`
 (`archeus/api/routes.py:871-887`) forwards only `text`, `conversation_id` and `in_reply_to`, so
