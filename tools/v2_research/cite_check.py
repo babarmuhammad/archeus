@@ -8,7 +8,8 @@ cite that a dated paragraph re-anchored to a new `path:line` which is OK; a stal
 own class).
 A cite on a line of a dated paragraph (Re-anchored / Re-checked / Dated check / Citation check) is an
 echo of an old cite and is not checked. A `<sha>:path:line` or `<sha>^:path:line` cite is read with
-`git show`, not from the working tree.
+`git show`, not from the working tree. A sha cite needs the exact repository path at that commit: partial
+paths are resolved for working-tree cites only.
 
 Usage: py cite_check.py --root <repo root> <note.md> [<note.md> ...]
 """
@@ -38,6 +39,7 @@ BEFORE, AFTER, SLACK = 80, 40, 15
 CLASSES = ("OK", "REANCHORED", "MOVED", "GONE", "WEAK", "UNRESOLVED")
 WAS = re.compile(r"\bwas :(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 NOW = re.compile(r"\bnow\b")
+GIT_TIMEOUT_S = 30
 
 
 def identifier(quote):
@@ -183,6 +185,7 @@ def reanchors(lines, dated):
 
 def split_lines(data):
     # Lines end at "\n" only, as grep and editors count them; str.splitlines() also breaks on form feed, U+2028, U+0085.
+    # Every trailing "\r" is dropped too, so CRLF sources keep the line numbers an editor shows.
     lines = data.decode("utf-8", errors="replace").split("\n")
     if lines[-1] == "":
         lines.pop()
@@ -195,34 +198,63 @@ def history_lines(root, ref):
 
 
 def tracked_files(root, cache):
-    if "git ls-files" not in cache:
-        listing = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True) if shutil.which("git") else None
-        cache["git ls-files"] = split_lines(listing.stdout) if listing and listing.returncode == 0 else []
+    if "git ls-files" in cache:
+        return cache["git ls-files"]
+    try:
+        listing = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, subprocess.SubprocessError):
+        return []           # not cached: the next cite asks git again
+    if listing.returncode != 0:
+        return []
+    cache["git ls-files"] = [name.decode("utf-8", errors="replace") for name in listing.stdout.split(b"\0") if name]
     return cache["git ls-files"]
 
 
 def resolve_partial(root, path, cache):
-    hits = [f for f in tracked_files(root, cache)
-            if (f == path or f.endswith("/" + path)) and (root / f).is_file()]
-    return root / hits[0] if len(hits) == 1 else None
+    # Returns (repository path or None, reason). Memoised per cited path; a failed listing is not memoised.
+    key = ("partial", path)
+    if key in cache:
+        return cache[key]
+    files = tracked_files(root, cache)
+    if "git ls-files" not in cache:
+        return None, "git ls-files failed"
+    hits = [f for f in files if (f == path or f.endswith("/" + path)) and (root / f).is_file()]
+    if len(hits) == 1:
+        cache[key] = (hits[0], None)
+    elif hits:
+        cache[key] = (None, "ambiguous partial path: %d tracked files end in it" % len(hits))
+    else:
+        cache[key] = (None, "path not in repository")
+    return cache[key]
+
+
+def _inside(root, path):
+    return path.resolve().is_relative_to(root.resolve())
 
 
 def target_lines(root, match, cache):
+    # Returns (lines or None, repository path a partial cite resolved to or None, reason when lines is None).
     sha, path = match.group("sha"), match.group("path")
     if sha:
         key = (sha, path)
         if key not in cache:
             cache[key] = history_lines(root, "%s:%s" % (sha, path))
-        return cache[key]
-    target_file = root / path
-    if not target_file.is_file():
-        target_file = resolve_partial(root, path, cache)
-        if target_file is None:
-            return None
-    key = str(target_file)
+        if cache[key] is None:
+            return None, None, "path not in commit"
+        return cache[key], None, None
+    target, via = root / path, None
+    if not (target.is_file() and _inside(root, target)):
+        via, reason = resolve_partial(root, path, cache)
+        if via is None:
+            return None, None, reason
+        target = root / via
+    key = str(target.resolve())
     if key not in cache:
-        cache[key] = split_lines(target_file.read_bytes())
-    return cache[key]
+        try:
+            cache[key] = split_lines(target.read_bytes())
+        except OSError:
+            return None, via, "file unreadable"
+    return cache[key], via, None
 
 
 def check_cite(root, quotes, match, cache):
@@ -230,10 +262,13 @@ def check_cite(root, quotes, match, cache):
     last = int(match.group("last") or first)
     if match.group("sha") and shutil.which("git") is None:
         return "UNRESOLVED", "git not available"
-    target = target_lines(root, match, cache)
+    target, via, reason = target_lines(root, match, cache)
     if target is None:
-        return "UNRESOLVED", "path not in commit" if match.group("sha") else "path not in repository"
-    return classify(quotes, first, last, target)
+        return "UNRESOLVED", reason
+    cls, detail = classify(quotes, first, last, target)
+    if via:
+        detail += " (resolved to %s)" % via
+    return cls, detail
 
 
 def check_notes(root, notes):
