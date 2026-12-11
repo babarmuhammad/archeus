@@ -26,6 +26,7 @@ Rule text relied on:
 ## 1. Which confirm-by-word paths would accept a spoken word
 
 Premise: V2 sends the transcript as the `text` of an ordinary `POST /v1/conversations/{id}/messages`. Nothing in V1 marks it as voice. `Message` has no modality field (`archeus/core/domain/entities.py:699-715`), and `POST_MESSAGE` is closed (`archeus/api/schemas.py:1117-1128`; unknown keys refused by `archeus/core/domain/shapes.py:79-83`). The route dispatches on body keys, not on text origin (`archeus/api/routes.py:872-899`).
+Corrected 2026-12-11 (r76): `POST_MESSAGE` is at `archeus/api/schemas.py:1159` (`:1154` is `IMPORT_MEETING`; `:1117-1128` holds other shapes, not `POST_MESSAGE`). Its definition has no `open` key, so the closed claim holds. Unknown keys are refused at `archeus/core/domain/shapes.py:82-85` (`if name not in props:` at `:82`, `raise Invalid(sub, 'is not a known field')` at `:85`), not `:79-83`; `:79` is the required-key check.
 
 | Path | Accepts a spoken word today? | Why | Rule broken | Seam needed |
 |---|---|---|---|---|
