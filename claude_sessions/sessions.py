@@ -690,6 +690,9 @@ def project_session_folders(proj_folder):
 def _well_formed(e):
     return (isinstance(e, dict)
             and isinstance(e.get('timestamp', 0), (int, float))
+            # isfinite only after the isinstance guard: a str timestamp is
+            # refused there, never reaches math.isfinite as a TypeError
+            and math.isfinite(e.get('timestamp', 0))
             and all(isinstance(e.get(k) or '', str)
                     for k in ('project_path', 'encoded_name', 'session_id', 'cfgdir')))
 

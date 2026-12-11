@@ -83,7 +83,11 @@ class Database:
                     # a body error outranks a failed rollback; the connection is discarded below
         finally:
             if self._closed or not clean:
-                conn.close()
+                # a close() error here must not replace a body exception
+                try:
+                    conn.close()
+                except Exception:
+                    pass
             else:
                 self._idle.put(conn)
 

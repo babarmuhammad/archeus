@@ -27,10 +27,12 @@ def _body(text):
     """The route row's JSON as a dict, or None when the column is not readable JSON:
     the same fail-closed answer the `'null'` body gets (T-736 pin, tests/v1/unit/
     test_gaps_core_application_attention.py:415). A body that is not an object is not
-    a route either, which is what the `.get` below was already assuming."""
+    a route either, which is what the `.get` below was already assuming. A body
+    nested so deep the parser gives up raises `RecursionError`, not a
+    `ValueError` (T-3409), and is answered the same way."""
     try:
         value = json.loads(text)
-    except (ValueError, TypeError):                     # JSONDecodeError is a ValueError
+    except (ValueError, TypeError, RecursionError):      # JSONDecodeError is a ValueError
         return None
     return value if isinstance(value, dict) else None
 

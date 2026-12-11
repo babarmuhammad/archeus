@@ -48,6 +48,11 @@ _DECIDED_TTL = 900
 #: how long a limit error we actually SAW is trusted, independent of the poller
 _OBSERVED_TTL = 900
 _MAX_LATCH = 30 * 86400
+#: ceiling for a reset-derived observed span: the longest plan window (weekly).
+#: `_window_reset_ts` returns whatever instant the poller's cache holds, and a
+#: corrupt far-future reset would otherwise make an account "spent" for years.
+#: A default the owner may change; the clamp is the point, not this number.
+_MAX_WINDOW_SPAN = 7 * 24 * 3600
 
 _observed = {}     # normalised cfgdir -> until_ts
 _decided = {}      # normalised cfgdir -> (choice, until_ts)
@@ -365,8 +370,10 @@ def note_limit(cfgdir=None, window=True, ttl=None):
     now = time.time()
     span = ttl or _OBSERVED_TTL
     if window and not ttl:
-        # a plan window stays spent until it resets; 900 s only when the reset is unknown
-        span = max(span, _window_reset_ts(cfgdir) - now)
+        # a plan window stays spent until it resets; 900 s only when the reset is
+        # unknown, and never longer than the longest plan window no matter what
+        # reset instant the cache holds
+        span = max(span, min(_MAX_WINDOW_SPAN, _window_reset_ts(cfgdir) - now))
     until = now + span
     _observed[key] = until
     if window:
