@@ -102,7 +102,7 @@ def test_wait_loop_does_not_open_a_url_that_does_not_answer(
         home, served, opened, monkeypatch, capsys):
     _write_claim(json.dumps({'pid': 4242}))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     monkeypatch.setattr(gui, '_CLAIM_WAIT_S', 2.0)
 
     def holder_publishes_url(_seconds):
@@ -122,7 +122,7 @@ def test_live_holder_is_kept_when_one_probe_misses(
     monkeypatch.setattr(gui, '_PROBE_GAP_S', 0.01, raising=False)
     calls = {'n': 0}
 
-    def first_probe_misses(url):
+    def first_probe_misses(url, *a):
         calls['n'] += 1
         return calls['n'] > 1
     monkeypatch.setattr(gui, '_answers', first_probe_misses)
@@ -143,7 +143,7 @@ def test_live_holder_whose_page_misses_two_probes_is_taken_over(
     _write_claim(json.dumps({'pid': 4242, 'url': LIVE_URL}))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
     monkeypatch.setattr(gui, '_PROBE_GAP_S', 0.01, raising=False)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
 
     assert not gui.run_gui(open_browser=False)
 

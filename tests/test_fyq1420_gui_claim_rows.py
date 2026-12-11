@@ -112,10 +112,10 @@ def test_both_holder_checks_read_one_verdict(home, monkeypatch):
     monkeypatch.setattr(gui, '_holder_verdict',
                         lambda rec, path: seen.append(rec) or real(rec, path))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: None)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     rec = {'pid': 4242, 'url': LIVE_URL}
 
-    assert gui._holder_may_be_live(rec, home) is True
+    assert gui._holder_verdict(rec, home) != 'gone'
     assert gui._holder_gone(rec) is True
     assert len(seen) >= 2
 
@@ -132,9 +132,9 @@ def test_decisive_records_get_the_same_answer_from_both_checks(
     if url:
         rec['url'] = url
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: pid_alive)
-    monkeypatch.setattr(gui, '_answers', lambda u: bool(answers))
+    monkeypatch.setattr(gui, '_answers', lambda u, *a: bool(answers))
 
-    assert gui._holder_may_be_live(rec, home) is may_be_live
+    assert (gui._holder_verdict(rec, home) != 'gone') is may_be_live
     if url:
         assert gui._holder_gone(rec) is gone
 
@@ -143,7 +143,7 @@ def test_dead_holder_is_taken_over_without_the_gap(home, monkeypatch):
     _write_claim(home, {'pid': 4242, 'url': LIVE_URL})
     served = []
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: False)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: served.append(a) or 0)
     slept = []
     monkeypatch.setattr(gui.time, 'sleep', lambda s: slept.append(s))

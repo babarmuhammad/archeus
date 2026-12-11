@@ -54,7 +54,7 @@ def test_holder_with_unstatable_claim_is_kept_not_taken_over(home, monkeypatch):
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: None)
     monkeypatch.setattr(gui.os.path, 'getmtime', mock.Mock(side_effect=OSError('gone')))
 
-    assert gui._holder_may_be_live(rec, home) is True
+    assert gui._holder_verdict(rec, home) != 'gone'
 
 
 def test_young_claim_window_is_the_writing_constant(home, monkeypatch):
@@ -63,25 +63,27 @@ def test_young_claim_window_is_the_writing_constant(home, monkeypatch):
     monkeypatch.setattr(gui, '_CLAIM_WAIT_S', 0.0)
     _write_claim(home, rec)
 
-    assert gui._holder_may_be_live(rec, home) is True
+    assert gui._holder_verdict(rec, home) != 'gone'
 
 
 def test_non_string_claim_url_does_not_crash_run_gui(home, monkeypatch):
+    # Q150 (fyq1494): a malformed url is refused, not evicted; it used to start a second GUI
     seen = []
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: seen.append(a) or 0)
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
     monkeypatch.setattr(gui, '_PROBE_GAP_S', 0.0)
     _write_claim(home, {'pid': 4242, 'url': 5555})
 
-    assert gui.run_gui(open_browser=False) == 0
-    assert len(seen) == 1
+    assert gui.run_gui(open_browser=False) != 0
+    assert seen == []
+    assert os.path.exists(home)
 
 
 def test_eviction_keeps_a_claim_that_changed_during_the_probe(home, monkeypatch):
     seen = []
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: seen.append(a) or 0)
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     _write_claim(home, {'pid': 4242, 'url': LIVE_URL})
 
     def gone_after_a_new_holder_wrote_its_claim(holder):
@@ -158,7 +160,7 @@ def test_owner_second_gui_with_unanswering_holder_exits_nonzero(home, monkeypatc
     monkeypatch.setattr(gui, '_serve_gui', lambda *a: seen.append(a) or 0)
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
     monkeypatch.setattr(gui, '_holder_gone', lambda holder: False)
-    monkeypatch.setattr(gui, '_answers', lambda url: False)
+    monkeypatch.setattr(gui, '_answers', lambda url, *a: False)
     _write_claim(home, {'pid': 4242, 'url': LIVE_URL})
 
     assert gui.run_gui(open_browser=False) != 0

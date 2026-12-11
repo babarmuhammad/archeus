@@ -1270,10 +1270,13 @@ else:
 
 #: a second --gui waits this long for a first instance that has no url recorded yet
 _CLAIM_WAIT_S = 5.0
-#: an unreadable claim this young is a holder still writing it, not a stale one
+#: a claim with no pid or url this young is a holder still writing it, not a stale one
 _CLAIM_WRITING_S = 5.0
 #: a busy holder can miss one probe of its page: a second probe this much later decides
 _PROBE_GAP_S = 2.0
+#: one probe of a recorded page waits this long; a page that still misses two probes gets
+#: a third at three times this (Q150)
+_PROBE_TIMEOUT_S = 0.5
 #: the claim this process holds while run_gui runs
 _CLAIM_PATH = None
 
@@ -1293,12 +1296,29 @@ def _read_claim(path):
     return rec if isinstance(rec, dict) else None
 
 
+class _ClaimRefused(Exception):
+    """A claim that proves neither a live nor a gone holder: start nothing, evict nothing."""
+
+
+def _url_ok(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        urlparse(url).port   # ValueError for a non-numeric or out-of-range port
+    except ValueError:
+        return False
+    return True
+
+
 def _holder_verdict(rec, path):
-    """The one verdict both holder checks read: 'live', 'gone', or 'silent' (a recorded
-    page that refuses; only a second probe _PROBE_GAP_S later can call it gone)."""
+    """The one verdict both holder checks read: 'live', 'gone', 'silent' (a recorded
+    page that refuses; only the probes in _holder_gone can call it gone), or 'unknown'
+    (no stat, or a malformed url: not proof the holder is live, not proof it is gone)."""
     alive = _proc.pid_alive(rec.get('pid'))
     if alive is False:
         return 'gone'
+    if 'url' in rec and not _url_ok(rec['url']):
+        return 'unknown'
     if rec.get('url'):
         return 'live' if _answers(rec['url']) else 'silent'
     if alive is not None:
@@ -1306,16 +1326,13 @@ def _holder_verdict(rec, path):
     try:
         return 'live' if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S else 'gone'
     except OSError:
-        return 'live'
-
-
-def _holder_may_be_live(rec, path):
-    return _holder_verdict(rec, path) != 'gone'
+        return 'unknown'
 
 
 def _take_claim(path):
     """None when this process now holds the claim, else the live holder's record
-    ({} while a holder is still writing its first one)."""
+    ({} when the claim changed hands twice during this call). Raises _ClaimRefused when
+    the claim cannot be read or proves neither a live nor a gone holder (Q150)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for _ in range(2):
         try:
@@ -1324,12 +1341,13 @@ def _take_claim(path):
         except FileExistsError:
             rec = _read_claim(path)
             if rec is None:
-                try:
-                    if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S:
-                        return {}
-                except OSError:
-                    continue
-            elif _holder_may_be_live(rec, path):
+                raise _ClaimRefused(f'archeus GUI not started: claim {path} cannot be read, '
+                                    'its holder is unknown; nothing evicted')
+            verdict = _holder_verdict(rec, path)
+            if verdict == 'unknown':
+                raise _ClaimRefused(f'archeus GUI not started: claim {path} has no usable pid '
+                                    'or url, its holder is unknown; nothing evicted')
+            if verdict != 'gone':
                 return rec
             with contextlib.suppress(OSError):
                 os.unlink(path)
@@ -1340,7 +1358,7 @@ def _take_claim(path):
     return {}
 
 
-def _answers(url):
+def _answers(url, timeout=_PROBE_TIMEOUT_S):
     # A pid can be reused, and a port can pass to another program: the token url goes
     # only to a loopback page that refuses an unauthenticated GET with archeus's own 403.
     # AttributeError: a non-string url from a hand-edited claim
@@ -1348,7 +1366,7 @@ def _answers(url):
         u = urlparse(url)
         if u.hostname not in ('127.0.0.1', 'localhost'):
             return False
-        conn = http.client.HTTPConnection(u.hostname, u.port, timeout=0.5)
+        conn = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
         try:
             conn.request('GET', '/')
             resp = conn.getresponse()
@@ -1361,12 +1379,15 @@ def _answers(url):
 
 
 def _holder_gone(holder):
-    """A dead pid, or a recorded page that refuses a second probe _PROBE_GAP_S later."""
+    """A dead pid, or a recorded page that refuses two probes (_PROBE_GAP_S apart) and a
+    third at three times the timeout. Anything else is not gone."""
     verdict = _holder_verdict(holder, None)
     if verdict == 'silent':
         time.sleep(_PROBE_GAP_S)
         verdict = _holder_verdict(holder, None)
-    return verdict != 'live'
+    if verdict == 'silent':
+        verdict = 'live' if _answers(holder['url'], 3 * _PROBE_TIMEOUT_S) else 'gone'
+    return verdict == 'gone'
 
 
 def _record_url(url):
@@ -1409,10 +1430,16 @@ def run_gui(open_browser=True):
     global _CLAIM_PATH
     shell = load_settings().get('gui_shell', 'auto')
     path = _claim_path()
-    holder = _take_claim(path)
-    if holder and holder.get('url') and _holder_gone(holder):
-        _evict(path, holder)
+    try:
         holder = _take_claim(path)
+        if holder and holder.get('url') and _holder_gone(holder):
+            _evict(path, holder)
+            holder = _take_claim(path)
+    except _ClaimRefused as e:
+        _c.log.warning('%s', e)
+        if sys.stderr:
+            print(e, file=sys.stderr, flush=True)
+        return 1
     if holder is not None:
         deadline = time.monotonic() + _CLAIM_WAIT_S
         while not holder.get('url') and time.monotonic() < deadline:
