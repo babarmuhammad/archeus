@@ -4701,6 +4701,10 @@ def api_plugins(q, body):
     cfgdir = q.get('cfgdir')
     out = plugins.summary(cfgdir)
     out['recommended'] = plugins.recommendations(cfgdir)
+    # a blank cfgdir means the ACTIVE home (of(None) is always Claude Code), not accounts[0]
+    out['active_dir'] = _c.resolve_config_dir(None)
+    # macOS volumes are case-insensitive by default, as Windows; folding stopped there would split one home in two
+    out['case_insensitive'] = sys.platform in ('win32', 'darwin')
     per = [(n, d, plugins.summary(d)) for n, d in _h.homes(_h.of(cfgdir)['id'])]
     out['accounts'] = [{'name': n, 'dir': d,
                         'plugins': len(a['plugins']),

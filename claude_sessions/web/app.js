@@ -4987,7 +4987,8 @@ async function pgPlugins(nav){
   if(PLACCT!==acct)return;
   if(d._failed){shell(nav,pluginsFailed(d));return;}
   const accts=(d.accounts||[]);
-  if(!d.readonly&&accts[0])DEFAULT_HOME=accts[0].dir||'';
+  if(!d.readonly)DEFAULT_HOME=d.active_dir||'';
+  CASE_INS=!!d.case_insensitive;
   if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
   const vers=sameAcct(VER_ACCT,acct)?VER:null;
@@ -5113,9 +5114,9 @@ async function pgPlugins(nav){
    question asked of the whole toolchain, and a plugin update and a Claude Code
    update are the same kind of action with the same kind of risk. */
 let VER=null,VER_ACCT='';   // VER_ACCT: the account (PLACCT) VER was read for; '' is the default account
-let VER_SEQ=0,DEFAULT_HOME='';   // every read of VER takes a number, so a late answer never overwrites a newer one
-/* the server names the default home by its absolute dir; '' means that same home */
-const acctNorm=d=>String(d||DEFAULT_HOME).replace(/[\\/]+$/,'').toLowerCase();
+let VER_SEQ=0,DEFAULT_HOME='',CASE_INS=false;   // every read of VER takes a number, so a late answer never overwrites a newer one
+/* the server names the active home by its absolute dir (active_dir); '' means that same home */
+const acctNorm=d=>{const s=String(d||DEFAULT_HOME).replace(/[\\/]+$/,'');return CASE_INS?s.toLowerCase():s};
 const sameAcct=(a,b)=>acctNorm(a)===acctNorm(b);
 /* archeus's own version. A separate card from Claude Code's on purpose: it
    has no channel and no rollback (PyPI is not a versions directory on disk),
