@@ -547,8 +547,8 @@ digest up to its `up_to_seq` (`control`); acknowledging on one client clears it 
   open streams close. It cannot be undone; the client must be paired again."). Revoking *this*
   client signs this page out.
 - **Pair a client** (`admin`, **local only** — the button is offered only when this client's
-  origin is local, and Core enforces it): name, host label, scopes (observe always; control,
-  approve; admin opt-in with a warning) → `POST /v1/devices/pair/start` → the code, a 120-second
+  origin is local, and Core enforces it): name, host label, scopes (observe, control and
+  approve; pairing never grants admin, routes.pair_start refuses it, fyq1504) → `POST /v1/devices/pair/start` → the code, a 120-second
   countdown, the `url` when a remote host is configured, and a **QR code** of that URL (drawn
   locally, **D10**). Without a remote host, the screen explains that pairing a phone needs
   `archeus core --remote-host <name>` and a tunnel (ADR-0010, PROPOSED), and still shows the code
