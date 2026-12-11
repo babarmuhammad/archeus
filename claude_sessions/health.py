@@ -40,6 +40,30 @@ def check_project(project_path, proj_folder):
     return out
 
 
+def _inside(project_path, p):
+    # resolves the whole path: a symlinked or junctioned .claude points outside the project
+    root = os.path.normcase(os.path.realpath(project_path))
+    return os.path.normcase(os.path.realpath(p)).startswith(os.path.join(root, ''))
+
+
+def _refusal(project_path, p):
+    """Why the settings path p must not be read or written: '' when it is a plain file,
+    or nothing at all, inside the project."""
+    if os.path.islink(p):
+        return 'a symlink'
+    if not _inside(project_path, p):
+        return 'outside the project'
+    try:
+        st = os.stat(p)
+    except OSError:
+        return ''                            # absent or un-stat-able: the read answers it
+    if not stat.S_ISREG(st.st_mode):
+        return 'not a regular file'          # a FIFO would block the read
+    if st.st_size > MAX_SETTINGS_BYTES:
+        return 'larger than %d bytes' % MAX_SETTINGS_BYTES
+    return ''
+
+
 def settings_hygiene(project_path):
     """[{'path', 'line', 'rule', 'sample'}]: what the shared redactor finds in this
     project's Claude Code settings files and in Archeus's own memory rule files (Claude
@@ -50,14 +74,10 @@ def settings_hygiene(project_path):
     from .repos import _git
     if not project_path:
         return []
-    root = os.path.normcase(os.path.realpath(project_path))
-
-    def inside(p):
-        return os.path.normcase(os.path.realpath(p)).startswith(os.path.join(root, ''))
 
     rules = os.path.join(project_path, '.claude', 'rules')
     files = [os.path.join('.claude', n) for n in ('settings.json', 'settings.local.json')]
-    if inside(rules) and os.path.isdir(rules):
+    if _inside(project_path, rules) and os.path.isdir(rules):
         try:
             files += [os.path.join('.claude', 'rules', n) for n in sorted(os.listdir(rules))
                       if n.startswith(RULE_PREFIX)]
@@ -65,18 +85,10 @@ def settings_hygiene(project_path):
             pass
     out, present = [], []
     for rel in files:
+        p = os.path.join(project_path, rel)
+        if _refusal(project_path, p):
+            continue                         # silent: pinned by T-3304 and fyq1327 (OWNER, fyq1458)
         try:
-            p = os.path.join(project_path, rel)
-            # resolve the whole path: a symlinked or junctioned .claude points outside the project
-            if not inside(p):
-                continue
-            try:
-                st = os.stat(p)
-            except OSError:
-                st = None                    # un-stat-able name: open() below still answers it
-            if st is not None and (os.path.islink(p) or not stat.S_ISREG(st.st_mode)
-                                   or st.st_size > MAX_SETTINGS_BYTES):
-                continue                     # a symlink, a FIFO (blocks the read) or an oversized file
             with open(p, encoding='utf-8-sig', errors='replace') as f:
                 text = f.read(MAX_SETTINGS_BYTES + 1)   # bounded even if it grew after the stat
         except OSError:
@@ -306,7 +318,7 @@ def propose_allowlist(project_path, proj_folder):
     if not cands:
         return 0, 'no repeated Bash commands found in history'
     sp = os.path.join(project_path, '.claude', 'settings.json')
-    cur, err = _read_settings(sp)
+    cur, err = _read_settings(project_path, sp)
     if err:
         return 0, err
     allow = list((cur.get('permissions') or {}).get('allow') or [])
@@ -321,7 +333,7 @@ def propose_allowlist(project_path, proj_folder):
         return 0, 'rejected'
     # the file may have changed while the diff was open: add the rules to what is on disk now
     with _c.SETTINGS_EDIT:
-        cur, err = _read_settings(sp)
+        cur, err = _read_settings(project_path, sp)
         if err:
             return 0, err
         if not _c.write_atomic(sp, json.dumps(_with_rules(cur, new_rules), indent=2)):
@@ -329,9 +341,13 @@ def propose_allowlist(project_path, proj_folder):
     return len(new_rules), ''
 
 
-def _read_settings(sp):
+def _read_settings(project_path, sp):
     """(settings object, error). A missing file is an empty object; an unreadable one is
-    not: approving a diff would replace the user's settings with only the new rules."""
+    not: approving a diff would replace the user's settings with only the new rules.
+    A link, or a path outside the project, is refused and never followed (T-2717 F1)."""
+    why = _refusal(project_path, sp)
+    if why:
+        return None, '%s is %s: not read or written' % (sp, why)
     if not os.path.isfile(sp):
         return {}, ''
     try:
