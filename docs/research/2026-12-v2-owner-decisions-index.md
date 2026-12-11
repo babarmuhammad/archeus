@@ -891,7 +891,7 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 3. CONFLICT inside the PV-26 note. PV26-Q3 and PV26-Q9 were accepted at `r59:66`, but R63-05 says the note contradicts itself on the outcome of an unmet model item (invalid answer versus `changes_requested`). Owner to pick the outcome before the accepted rows are final.
 4. CONFLICT on the Windows built-in speech baseline. PV1-Q9 recommends "Out". `r59:48` (Q-A1-13, PV-2) answers "Windows built-in speech included as baseline (sugg)". Same subject, opposite answers.
 5. CONFLICT on the Qt binding. `r59:45` item 8 says PyQt6 for the probe; `r52:430` (A-A0C-1206) approved a PySide6 install in a scratch venv. PV16R-Q2 and LIC-G2 are affected. A0C-QG (the product binding) is not answered by either.
-6. CONFLICT on origin enforcement. `r51:35` says turn origin enforcement on by default. `r52:80` and `r52:183` (later) say do not turn it on now. PV17R-Q5 is UNCLEAR on this; Q56 option (c) is consistent with `r52:80`, which the owner may want recorded.
+6. CONFLICT on origin enforcement. `r51:35` says turn origin enforcement on by default. `r52:80` (later) says do not turn it on now (was :183). PV17R-Q5 is UNCLEAR on this; Q56 option (c) is consistent with `r52:80`, which the owner may want recorded.
 7. Owner order not carried out. `r60:21` (Q78) says re-add the two removed V2 rows (`77c84b83`) and re-point the index; C6 and S16 stay open. Index line 4 still says REMOVED. Check whether card fyq1212 did this.
 8. Id labels that do not match the note. The owner answers use the question numbers of the owner-questions sheets, which were not read in full here. Affected: PV5-Q5 (`r59:45` item 10 says "PV-5 Q1: separate process"); PV28-Q4, PV28-Q5, PV28-Q9 and S14 (`r59:56`); PV13-Q4 and PV13-Q5 (`r59:62`); PV16R-Q1 to PV16R-Q5 (`r59:43`, `r59:45`); PV21R-Q1 to PV21R-Q5 (`r59:66`); PV14R rows (`r59:53`, mapping not done per F967-Q5); PV5-Q2 and R65F-05 ("Q5 hold", `r59:49`); PV27-Q8 ("Q8 doc rows", `r59:66`). Owner to confirm the numbering.
 9. R73-3 (correction in the PV-6 draft). The row says the five-proof lockout. `r52:429` (A-PIN-1206e) gives a 15 min cool-down that doubles on each repeat lockout and an audit row; the five-proof threshold is not in the answer.
@@ -1048,7 +1048,7 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 | PV19R-Q1 to PV19R-Q5 (2.22) | open | none | STILL-OPEN | |
 | PV14R-Q1 to PV14R-Q7 (2.30) | open | r59:53 (Q2, Q3, Q4, Q6, Q7 of PV-14 sheet) | UNCLEAR | mapping not done (F967-Q5) |
 | PV17R-Q1 to PV17R-Q4 (2.30) | open | none | STILL-OPEN | |
-| PV17R-Q5 (2.30) | open | r52:80 and r52:183 ("do not turn origin enforcement on now"); r51:35 ("turn it on by default") | UNCLEAR, CONFLICT | r51 and r52 disagree; r52 is later and keeps it off |
+| PV17R-Q5 (2.30) | open | r52:80 ("do not turn origin enforcement on now", was :183); r51:35 ("turn it on by default") | UNCLEAR, CONFLICT | r51 and r52 disagree; r52 is later and keeps it off |
 | PV17R-Q6 (2.30) | open | none | STILL-OPEN | |
 | PV6R-Q1 to PV6R-Q8 (2.29) | open | none | STILL-OPEN | |
 | PV7-Q3 to PV7-Q11 (2.19) | open | none | STILL-OPEN | |
