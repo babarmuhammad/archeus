@@ -13,6 +13,7 @@ import os
 import sys
 
 from . import config as _c
+from . import health
 
 HEAVY_DIRS =['node_modules', 'dist', 'build', 'out', '.venv', 'venv',
               '__pycache__', 'target', 'vendor', '.next', '.nuxt', 'coverage',
@@ -86,11 +87,14 @@ def merge_deny(project_path, patterns):
     """Merge deny patterns into <project>/.claude/settings.json →
     permissions.deny (create keys as needed, dedupe, preserve everything
     else). Returns (added, already_present), or None when the existing file
-    is not a JSON object, its permissions.deny is not a list, or the write
-    failed: nothing is written then, so the user's content is never replaced."""
+    is not a JSON object, its permissions.deny is not a list, the file is a
+    link, outside the project, not regular or oversized (health._refusal), or
+    the write failed: nothing is written then, so the user's content is never replaced."""
     if not project_path:
         return None
     sp = os.path.join(os.path.abspath(project_path), '.claude', 'settings.json')
+    if health._refusal(project_path, sp):
+        return None
     data = {}
     if os.path.exists(sp):
         try:

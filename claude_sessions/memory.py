@@ -142,14 +142,21 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
     decay are the operations a user needs to be able to walk back, and they are
     exactly the ones that shrink it. Best-effort, never blocks the save."""
     try:
+        from . import diffview
         for d in _mem_dirs(project_path, proj_folder):
             p = os.path.join(d, GRAPH_NAME)
             if not os.path.isfile(p):
                 continue
             # the bytes as diffview's restore reader sees them, so the snapshot and the live file compare equal
-            old_text = open(p, encoding='utf-8-sig', errors='surrogateescape', newline='').read()
+            old_text = diffview._read_exact(p)
+            if old_text is None:
+                continue
             try:
-                old = json.loads(old_text).get('entities') or []
+                try:
+                    text = jsonstore._decode(old_text.encode('utf-8', 'surrogateescape'))
+                except UnicodeDecodeError:       # not UTF-8: keep the surrogate text, as before
+                    text = old_text.lstrip('\ufeff')
+                old = json.loads(text).get('entities') or []
                 old_keys = {(e.get('repo'), e.get('name')) for e in old}
             except Exception:
                 continue
@@ -157,7 +164,6 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
                         for e in new.get('entities') or []}
             if old_keys <= new_keys and len(old) <= len(new.get('entities') or []):
                 continue
-            from . import diffview
             diffview.record(project_path, proj_folder, 'memory_graph',
                             old_text, json.dumps(new, indent=1))
             return
