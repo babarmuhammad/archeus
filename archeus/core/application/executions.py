@@ -184,7 +184,10 @@ def _newest(conn, harness_id, now):
         if x.harness_id != harness_id or not (
                 x.stop_reason == 'spawn' or x.started_at or x.state == 'INTENT'):
             continue
-        at = _epoch(_decided(x, rec['created_at']))
+        stamp = _decided(x, rec['created_at'])
+        if instants.instant(stamp) is None:
+            continue
+        at = _epoch(stamp)
         if at <= now:
             found.append((at, x))
     found.sort(key=lambda p: p[0], reverse=True)          # stable: rowid order breaks ties
@@ -207,7 +210,8 @@ def spawn_wait(conn, task_id, now):
     """Until when (epoch) the task waits after its failed starts in a row, or None."""
     # a row decided after now is a backward clock step's, not history yet (as _newest)
     decided = [(_epoch(_decided(r.entity, r.created_at)), r.entity)
-               for r in rows.where(conn, entities.Execution, task_id=task_id)]
+               for r in rows.where(conn, entities.Execution, task_id=task_id)
+               if instants.instant(_decided(r.entity, r.created_at)) is not None]
     xs = [x for at, x in sorted(decided, key=lambda p: p[0]) if at <= now]
     n = next((i for i, x in enumerate(reversed(xs)) if x.stop_reason != 'spawn'), len(xs))
     if not n:
@@ -1442,8 +1446,11 @@ def _iso(epoch):
 
 
 def _epoch(iso):
-    from datetime import datetime
-    return datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp()
+    """Through `instants.instant`: a naive stamp is UTC, not the machine's clock (T-3346)."""
+    at = instants.instant(iso)
+    if at is None:
+        raise ValueError('execution stamp is not a time: %r' % (iso,))
+    return at.timestamp()
 
 
 def limit_until(resets_at, now):
@@ -1492,7 +1499,8 @@ def accounts_tick(tx, *, actor, now=None):
     now = time.time() if now is None else now
     moved = []
     ended = [r.entity for r in tx.where(entities.Execution)
-             if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at]
+             if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at
+             and instants.instant(r.entity.ended_at) is not None]
     for r in tx.where(entities.Account):
         a, since = r.entity, _epoch(r.updated_at)
         if a.health == 'LIMITED' and a.limited_until and limit_passed(a.limited_until, now):

@@ -21,6 +21,7 @@ begin with "stop" is read, not obeyed.
 """
 
 import re
+import unicodedata
 from collections import namedtuple
 
 from ...infra.db import rows
@@ -50,7 +51,7 @@ _FOR = re.compile(r'^(.*?)\s+for\s+(.+)$', re.I)
 
 
 def key(text):
-    return ' '.join(text.casefold().split())
+    return ' '.join(unicodedata.normalize('NFC', text.casefold()).split())
 
 
 def parse(text):
