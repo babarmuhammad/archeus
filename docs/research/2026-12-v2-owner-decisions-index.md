@@ -8,9 +8,11 @@ Citation check 2026-12-07 (fyq1126): GONE: `docs/research/2026-12-pv5-tray-hotke
 
 Status: research index, docs only. Dated 2026-12-03. Updated 2026-12-11 in pv20-fyq1399 (base 75089d29): 24 rows moved to DECIDED from owner answers r59 and r52 (the fyq1398 ANSWERED-but-OPEN set; one dated note per row); 4 rows left OPEN with reasons (PV1-Q15, Q68) or waiting on Q142 (ADR53-Q6, F959-Q1); PV26-Q3 and PV26-Q9 skipped (CONFLICT), no row text changed. Updated 2026-12-07 in pv20-fyq1138 (base 72e22a9d): sections 2.35 (A0b harness questions) and 2.36 (owner question Q56) added; dated corrections in sections 2.12, 2.13 and 2.22 (LIC-G1, LIC-G4, LIC-PS-Q14, LIC-PS-Q16, LIC-PS-Q17, PV18R-Q4). Updated 2026-12-07 in pv20-fyq986 (base 7e9c94b7): section 2.33 records every r59 owner answer (`.collab/runs/owner-answers-r59.md`, answered 2026-12-02) and section 2.34 the questions of `.collab/runs/owner-questions-r55.md` fyq959, fyq964 and fyq967. Older rows keep their text. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. Section 2.21 added in pv20-fyq643 (base c8e0847b) for the PV-28 code evidence addendum questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering. Updated 2026-12-10 (fyq1349): section 2.44 added (14 rows, the Codex r65 to r68 design gaps, all PROPOSED in their notes). Updated 2026-12-10 (fyq1358): section 2.45 added (3 rows, the Codex r69 voice path gaps, all PROPOSED in the PV-2 note, Q131). Updated 2026-12-10 (fyq1359): section 2.46 added (3 rows, the Codex r70 PV-14 telemetry proof gaps, all PROPOSED in the procedure note, Q133). Updated 2026-12-10 (fyq1361, base 6262eb1b): section 2.47 added (rows R71-2 and R71-3 OPEN, PROPOSED in the PV-4 and PV-5 notes, Q134; R71-1 FIXED in code, no note entry). Updated 2026-12-10 (fyq1367, base d372e080): section 2.48 added (row R73-1 OPEN, PROPOSED in the PV-3 note, Q136; row R73-3 CORRECTED in the PV-6 draft at :91, no owner question).
 
+Status 2026-12-11 (fyq1401), recounted from the table rows, base f2f3b779: 339 table rows in sections 2.1 to 2.32 and 2.34 to 2.51 (the 2.33 owner-answer table and the cross-check table are not counted). 24 DECIDED (rows listed in fyq1399). 315 not DECIDED (OPEN, or no DECIDED mark; section 1 calls XR-4, XR-7, XR-8 and XR-9 answered, but their rows are not DECIDED, left for the owner): 4 left OPEN by fyq1399 (PV1-Q15, Q68, ADR53-Q6, F959-Q1) and 2 CONFLICT rows left unchanged (PV26-Q3, PV26-Q9). Count lines that disagree: section 2.23 header ("all OPEN"; now 1 DECIDED) and section 5 ("49 rows, all with status open"; now 12 DECIDED); each has a dated line below it.
+
 Scope: every open owner question about V2, and the V1 seams V2 depends on, found in the sources listed in section 3. Each question has exactly one recommendation. A recommendation is not a decision. Where a question is already answered by an existing ADR or ruling, the row says so and does not ask again. The Note column links the design note for the question, where one exists. Where the note's recommendation differs from the index text, both are kept and the row says why.
 
-Rows in section 2.4 (PV23-N1 to N6) and sections 2.16 to 2.20 are drawn from the PV-23 ADR draft, the PV-24, PV-25 and PV-26 design notes, the PV-7 ADR draft and the PV-24 to PV-26 placement note. They were added on 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3). The PV28-Q9 to PV28-Q12 rows in section 2.21 come from the PV-28 code evidence addendum (`docs/research/2026-12-pv28-code-evidence-addendum.md`, section 9), added on 2026-12-03. Section 2.22 (round 65 questions) and section 2.23 (questions from the PV-2, PV-8 and PV-21 design notes, `index:359-379`) were added after this paragraph was written. Section 2.18 gained PV26-Q9, and sections 2.24 to 2.28 (PV-4, PV-5, PV-15, PV-28 task-fields items 9 and 10, R63) were added in pv20-fyq702 (base 3abf2dbd).
+Rows in section 2.4 (PV23-N1 to N6) and sections 2.16 to 2.20 are drawn from the PV-23 ADR draft, the PV-24, PV-25 and PV-26 design notes, the PV-7 ADR draft and the PV-24 to PV-26 placement note. They were added on 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3). The PV28-Q9 to PV28-Q12 rows in section 2.21 come from the PV-28 code evidence addendum (`docs/research/2026-12-pv28-code-evidence-addendum.md`, section 9), added on 2026-12-03. Section 2.22 (round 65 questions) and section 2.23 (questions from the PV-2, PV-8 and PV-21 design notes, `index:359-379 [now :385-399, 2026-12-11]`) were added after this paragraph was written. Section 2.18 gained PV26-Q9, and sections 2.24 to 2.28 (PV-4, PV-5, PV-15, PV-28 task-fields items 9 and 10, R63) were added in pv20-fyq702 (base 3abf2dbd).
 
 All paths are relative to the repository root. The file `.collab/runs/owner-answers-r52.md` is cited by one source; it is not tracked in this worktree.
 
@@ -271,6 +273,8 @@ Rows PV24-Q1 to Q9 and PV24-N1 to N3, all from section 6 of the note. Each recom
 
 Rows PV25-Q1 to Q6 and PV25-N1 to N3, all from section 6 of the note. Each recommendation is the note's own. Status of every row: open.
 
+Updated 2026-12-11 (fyq1401): 6 of 9 rows DECIDED (PV25-Q1 to Q6); PV25-N1 to N3 OPEN.
+
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
 | PV25-Q1 | Where does the claim check run: in Core at verification time, or in the coordinator on report files? | Core at verification time (section 3e) for the product row. The coordinator's report parse follows the PV-24 to PV-26 placement decision and is not built under PV-25. | PV-25 product row; PLACE-1 | `docs/research/2026-12-pv25-reports-as-data-design-note.md:149` | Status: DECIDED. Depends on PLACE-1 (section 2.20). Decided 2026-12-02 (owner-answers-r59.md:63): PV-25 Q1 accepted, Core at verification time for the product row; the coordinator part still follows PLACE-1. |
@@ -286,6 +290,8 @@ Rows PV25-Q1 to Q6 and PV25-N1 to N3, all from section 6 of the note. Each recom
 ### 2.18 PV-26 evaluator rubric design note (`docs/research/2026-12-pv26-evaluator-rubric-design-note.md`, section 6): 13 questions, 9 Q and 4 N
 
 Rows PV26-Q1 to Q9 and PV26-N1 to N4, all from section 6 of the note. Each recommendation is the note's own. Status of every row: open.
+
+Updated 2026-12-11 (fyq1401): 6 of 13 rows DECIDED (PV26-Q1, Q2, Q4, Q5, Q6, Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT, R63-05); PV26-Q8 and N1 to N4 OPEN.
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
@@ -370,6 +376,8 @@ Each row copies the question from its note and the note's one recommendation, sh
 
 ### 2.23 Questions from the 2026-12 design notes (PV-2, PV-8, PV-21): 15 questions, 5 + 5 + 5, all OPEN
 
+Updated 2026-12-11 (fyq1401): 1 of 15 rows DECIDED (PV2R-Q2).
+
 Each row copies the question from its note and the note's one recommendation, shortened. A recommendation is not a decision. Status of every row: OPEN. The ids are defined only in their notes; no owner has ruled on any of them.
 
 | ID | Question | Recommendation | Blocks | Source | Note |
@@ -380,7 +388,7 @@ Each row copies the question from its note and the note's one recommendation, sh
 | PV8R-Q4 | Must the install-time review gate cover local-copy installs as well as git and marketplace installs? | Yes, every install path, since a local folder can hold the same scripts. | PV-8 install paths | `docs/research/2026-12-pv8-skill-trust-design-note.md:106` | Note: same as Source, section 6. Status: OPEN. |
 | PV8R-Q5 | Where does the review record live: a sidecar file beside the skill, or the skill's own `SKILL.md` frontmatter? | A sidecar file, so the skill's bytes stay as written and the hash covers exactly those bytes. | PV-8 review record | `docs/research/2026-12-pv8-skill-trust-design-note.md:107` | Note: same as Source, section 6. Status: OPEN. |
 | PV2R-Q1 | Is option A the working XR-4 option, decided after the A0a report? | Yes. Decide XR-4 after A0a, and call A0c only if option B is kept. | PV-2 XR-4 choice | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:82`; `docs/research/2026-12-pv16-desktop-shell-probe-note.md:78-80` [cite unverified at f1635cd1], `:95`, `:101-102`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:134` | Note: same as Source, section 6. R66-04 (fyq884 triage): answering this sets whether probe Q1 and Q2 run at all. Status: ANSWERED. Updated 2026-12-08 (fyq1248): option A (placement A) is the working XR-4 option, per `owner-answers-r59.md:43` item 6 (cited in the pv2 note, section header block). |
-| PV2R-Q2 | Does the XR-9 uniform gate (index:42, option a) apply to every voice engine? | Yes, every voice engine passes the same telemetry-off check before adoption. | PV-2 engine adoption (XR-9) | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:82` | Note: same as Source, section 6. Status: DECIDED. (answered: uniform gate (a), r59:43 item 5, so it covers every voice engine.) Decided 2026-12-02 (owner-answers-r59.md:43): XR-9 uniform gate (a), so every voice engine passes the telemetry-off check. |
+| PV2R-Q2 | Does the XR-9 uniform gate (index:42 [now :51, 2026-12-11], option a) apply to every voice engine? | Yes, every voice engine passes the same telemetry-off check before adoption. | PV-2 engine adoption (XR-9) | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:82` | Note: same as Source, section 6. Status: DECIDED. (answered: uniform gate (a), r59:43 item 5, so it covers every voice engine.) Decided 2026-12-02 (owner-answers-r59.md:43): XR-9 uniform gate (a), so every voice engine passes the telemetry-off check. |
 | PV2R-Q3 | Is Parakeet TDT v3 excluded from any PV-2 engine candidate on a shipping path until PAR-1 is settled? | Yes. A local benchmark that ships nothing may still run. | PV-2 engine list (PAR-1) | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:83` | Note: same as Source, section 6. Status: OPEN. |
 | PV2R-Q4 | Is raw audio kept after transcription? | No. Audio stays in memory for the one utterance and is discarded after transcription. | PV-2 audio retention (V2:377 sub-choice) | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:84` | Note: same as Source, section 6. Status: ANSWERED. Updated 2026-12-08 (fyq1248): no raw-audio retention, per `owner-answers-r59.md:43` item 6. |
 | PV2R-Q5 | Must the Silero licence question be settled before any VAD engine is chosen? | Yes. Silero is the VAD candidate in the row, and its licence is open (LIC-G3, CON-C05). | PV-2 VAD choice | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:85` | Note: same as Source, section 6. Status: OPEN. |
@@ -394,6 +402,8 @@ Each row copies the question from its note and the note's one recommendation, sh
 
 PV4-Q1 to PV4-Q4 are the note's four numbered owner questions. PV4-Q1 is the same question as V2-XR8 (section 2.1) and PV4-Q2 overlaps V2-XR9; both are kept with the note's wording. Each row copies the note's one recommendation. Status of every row: open.
 
+Updated 2026-12-11 (fyq1401): 2 of 4 rows DECIDED (PV4-Q1, PV4-Q2).
+
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
 | PV4-Q1 | XR-8 interruption scope: client-local playback stop only (a), or also cancel the producing call as a recorded command distinct from `stop` (b)? | Option (a), as the owner index already recommends. Under (b), PV-4 needs a cancel command in the V1 command set. | V2-A2 acceptance; PV-11 (waits on XR-8) | `docs/research/2026-12-pv4-spoken-output-design-note.md:101` | Status: DECIDED. (answered: option (a), playback stop only, r59:60 Q-A2-8.) Same question as V2-XR8 (section 2.1, V2 doc line 409). Decided 2026-12-02 (owner-answers-r59.md:60): Q-A2-8, interrupting press stops playback only, option (a). |
@@ -404,6 +414,8 @@ PV4-Q1 to PV4-Q4 are the note's four numbered owner questions. PV4-Q1 is the sam
 ### 2.25 PV-5 tray and push-to-talk hotkey design note (`docs/research/2026-12-pv5-tray-hotkey-design-note.md`, section 6): 8 questions, 5 PV5 and 3 R65F
 
 Rows PV5-Q1 to PV5-Q5 are the note's five owner questions. Each copies the note's one recommendation. Status of every row: open. Rows R65F-02, R65F-03 and R65F-05 were added in pv20-fyq716 from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r65-fyq711.md`, section 1): questions the notes cannot decide, one recommendation each, the same ids in the notes.
+
+Updated 2026-12-11 (fyq1401): 1 of 8 rows DECIDED (PV5-Q1).
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
@@ -419,6 +431,8 @@ Rows PV5-Q1 to PV5-Q5 are the note's five owner questions. Each copies the note'
 ### 2.26 PV-15 spoken Attention items design note (`docs/research/2026-12-pv15-spoken-attention-design-note.md`, section 6): 9 questions, 6 PV15 and 3 R65F
 
 Rows PV15-Q1 to PV15-Q6 are the note's six owner questions. Each copies the note's one recommendation. Status of every row: open. Rows R65F-01, R65F-04 and R65F-06 were added in pv20-fyq716 from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r65-fyq711.md`, section 1), with the same ids in PV-4 section 7, PV-5 section 6 and PV-15 section 6.
+
+Updated 2026-12-11 (fyq1401): 1 of 9 rows DECIDED (PV15-Q4).
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
@@ -462,30 +476,30 @@ R63-11 to R63-16 (r63 lines 45-50) are not owner questions. They were applied in
 
 ### 2.29 Questions from the 2026-12 notes (PV-28 mission cards, PV-6 desktop ADR draft): 16 questions, 8 + 8, all OPEN (r67)
 
-Each row copies the question from its note and the note's one recommendation, shortened. Status of every row: OPEN. Not repeated here: PV28 Q9 of the mission-card note is PV28-Q7 (section 2.3, index:70); the PV-6 note's questions that the index already held (XR-6 at index:39, PV20-ID at index:156, AUD-D1 at index:56, C8 at index:471) are cited by the note and not copied. PV6R-Q1 and PV6R-Q5 extend V2-XR6 (index:39), and the rows say so. The PV-28 card view's stale-base question (PV28C-Q8) rests on PV28-Q10 (index:326).
+Each row copies the question from its note and the note's one recommendation, shortened. Status of every row: OPEN. Not repeated here: PV28 Q9 of the mission-card note is PV28-Q7 (section 2.3, index:70 [now :79, 2026-12-11]); the PV-6 note's questions that the index already held (XR-6 at index:39 [now :48, 2026-12-11], PV20-ID at index:156 [now :169, 2026-12-11], AUD-D1 at index:56 [now :65, 2026-12-11], C8 at index:471 [now :792, 2026-12-11]) are cited by the note and not copied. PV6R-Q1 and PV6R-Q5 extend V2-XR6 (index:39 [now :48, 2026-12-11]), and the rows say so. The PV-28 card view's stale-base question (PV28C-Q8) rests on PV28-Q10 (index:326 [now :343, 2026-12-11]).
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
 | PV28C-Q1 | Plan tab view, or a new chat card type? | Plan tab view only. No `task` entry in `CARD_TYPES` (`archeus/core/domain/entities.py:724`). | PV-28 client view | `docs/research/2026-12-pv28-mission-cards-design-note.md:71` | Note: section 4 Q1. Status: OPEN. |
 | PV28C-Q2 | Name: "mission card" or "task card"? | "Task card" for the new view, in the UI and new docs; keep "mission card" for the chat reply. The V2 row is titled "Mission cards" (V2:507), so the row title is an owner call too. | PV-28 wording | `docs/research/2026-12-pv28-mission-cards-design-note.md:72`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:507` | Note: section 4 Q2. R67-K3 (fyq884 triage) is this row. Status: OPEN. |
-| PV28C-Q3 | Which fields show now? | The seven fields that exist today (objective, expected output, boundaries, touches, acceptance, kind, depends_on). Base revision, verification command and review gate only after the task-fields Core card (PV28-Q1 to Q4). This differs from PV28-Q7 (index:70), which waits for the Core fields. | PV-28 client view; sequencing | `docs/research/2026-12-pv28-mission-cards-design-note.md:73` | Note: section 4 Q3. Owner picks the order. Status: OPEN. |
+| PV28C-Q3 | Which fields show now? | The seven fields that exist today (objective, expected output, boundaries, touches, acceptance, kind, depends_on). Base revision, verification command and review gate only after the task-fields Core card (PV28-Q1 to Q4). This differs from PV28-Q7 (index:70 [now :79, 2026-12-11]), which waits for the Core fields. | PV-28 client view; sequencing | `docs/research/2026-12-pv28-mission-cards-design-note.md:73` | Note: section 4 Q3. Owner picks the order. Status: OPEN. |
 | PV28C-Q4 | Read only, or editable on the card? | Read only. Edits stay in `PlanEditor` (`clients/app/src/surfaces/Mission.tsx:355`). | PV-28 write path | `docs/research/2026-12-pv28-mission-cards-design-note.md:74` | Note: section 4 Q4. Status: OPEN. |
 | PV28C-Q5 | Which plan does the card show? | The plan in force from `mission_plan` (`archeus/core/application/queries.py:486`), with its `plan_version`. Older versions are not cards. | PV-28 data | `docs/research/2026-12-pv28-mission-cards-design-note.md:75` | Note: section 4 Q5. Status: OPEN. |
-| PV28C-Q6 | Raw state or display state on the card? | Raw `state` until the PV-23 display value is accepted; then the display value, with the raw state in a tooltip or detail line. | PV-28 card; PV-23 display | `docs/research/2026-12-pv28-mission-cards-design-note.md:76` | Note: section 4 Q6. Related: PV23-Q1 (index:77), cited not repeated. Status: OPEN. |
+| PV28C-Q6 | Raw state or display state on the card? | Raw `state` until the PV-23 display value is accepted; then the display value, with the raw state in a tooltip or detail line. | PV-28 card; PV-23 display | `docs/research/2026-12-pv28-mission-cards-design-note.md:76` | Note: section 4 Q6. Related: PV23-Q1 (index:77 [now :86, 2026-12-11]), cited not repeated. Status: OPEN. |
 | PV28C-Q7 | Where does the card appear? | The mission's Plan tab only, not the Now thread. | PV-28 placement | `docs/research/2026-12-pv28-mission-cards-design-note.md:77` | Note: section 4 Q7. Status: OPEN. |
-| PV28C-Q8 | Is there a stale-base line on the card now? | No git-base line until PV28-Q1 and PV28-Q10 are decided. Show the existing `current` and `why` from `get_plan`, labelled as context, not as the git base. | PV-28 card; stale-base check | `docs/research/2026-12-pv28-mission-cards-design-note.md:78` | Note: section 4 Q8. Related: PV28-Q10 (index:326). Status: OPEN. |
-| PV6R-Q1 | One shared action class `desktop` for every integration, or one class per integration? | One shared class `desktop`, with one word per integration. Extends V2-XR6 (index:39). | PV-6 class and word design | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:128` | Note: section "Owner questions" Q1. Status: OPEN. |
+| PV28C-Q8 | Is there a stale-base line on the card now? | No git-base line until PV28-Q1 and PV28-Q10 are decided. Show the existing `current` and `why` from `get_plan`, labelled as context, not as the git base. | PV-28 card; stale-base check | `docs/research/2026-12-pv28-mission-cards-design-note.md:78` | Note: section 4 Q8. Related: PV28-Q10 (index:326 [now :343, 2026-12-11]). Status: OPEN. |
+| PV6R-Q1 | One shared action class `desktop` for every integration, or one class per integration? | One shared class `desktop`, with one word per integration. Extends V2-XR6 (index:39 [now :48, 2026-12-11]). | PV-6 class and word design | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:128` | Note: section "Owner questions" Q1. Status: OPEN. |
 | PV6R-Q2 | Add `desktop` to `STEP_UP_CLASSES` (`archeus/core/policy/rules.py:23`)? | Yes. Every desktop ASK then needs a PIN proof, as `deploy` and `destructive` do today. | PV-6 approval path | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:129` | Note: Q2. Status: OPEN. |
 | PV6R-Q3 | Is SendInput input injection in V2 at all, and in which slice? | Not in the first slice. A later slice under its own ADR, after a read-only slice has run under approval. | PV-6 input slice (V2:596-597 keeps input injection out of V1) | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:130` | Note: Q3. Status: OPEN. |
 | PV6R-Q4 | Is PowerShell a desktop integration, or does it stay under `exec`? | It stays under `exec` (`archeus/core/execution/canonical.py:131`). | PV-6 scope | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:131` | Note: Q4. Status: OPEN. |
-| PV6R-Q5 | Which screen-capture retention rule applies? | In memory for one step, deleted at task end, nothing kept by default. A keep rule needs its own owner decision. Extends the V2-XR6 retention sub-choice (`ARCHEUS_V2_ASSISTANT_LAYER.md:392`; index:39). | PV-6 capture slice | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:132` | Note: Q5. Status: OPEN. |
+| PV6R-Q5 | Which screen-capture retention rule applies? | In memory for one step, deleted at task end, nothing kept by default. A keep rule needs its own owner decision. Extends the V2-XR6 retention sub-choice (`ARCHEUS_V2_ASSISTANT_LAYER.md:392`; index:39 [now :48, 2026-12-11]). | PV-6 capture slice | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:132` | Note: Q5. Status: OPEN. |
 | PV6R-Q6 | UI subsystem and UI posture under ADR-0054: keep it blocked? | Keep the UI subsystem blocked by default (`docs/architecture/decisions/ADR-0053.md:105`; ADR-0054 open point 7, `ADR-0054.md:92`). | PV-6 full UI; ADR-0054 open point 7 | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:133` | Note: Q6. Status: OPEN. |
 | PV6R-Q7 | Who makes the desktop call: a Core-side helper, or a Claude Code execution? | A Core-side helper, after approval, never an execution (ADR-0054 `:80-81` keeps Core's effect check for execution origins). | PV-6 build design; PV20-ID | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:134` | Note: Q7. Status: OPEN. |
 | PV6R-Q8 | Which F-51 is meant on PV-6 and on V2 row `:540`? | The desktop meaning (narrow typed integrations, `docs/research/2026-10-external-research.md:504`). The owner confirms, and the V2 citation is corrected by a separate change. | V2 citation; PV-6 evidence | `docs/research/2026-12-pv6-desktop-control-adr-draft.md:135` | Note: Q8. Status: OPEN. |
 
 ### 2.30 Questions from the 2026-12 notes (PV-14 telemetry-off verification, PV-17 MCP server tool design): 13 questions, 7 + 6, all OPEN (r68)
 
-Each row copies the question from its note and the note's one recommendation, shortened. Status of every row: OPEN. Not repeated here: the XR-9 option question (index:42, V2-XR9), the XR-9 gate for each voice engine (index:376, PV2R-Q2), the telemetry rows for the browser version (index:312, PV7-Q10), the A2 telemetry line (index:500, C10) and the MCP opt-in question for CON-C02 (index:235). PV17-Q6 is the same question as CON-C02 in its scope; the row here only asks the owner to state the answer in the ADR.
+Each row copies the question from its note and the note's one recommendation, shortened. Status of every row: OPEN. Not repeated here: the XR-9 option question (index:42 [now :51, 2026-12-11], V2-XR9), the XR-9 gate for each voice engine (index:376 [now :391, 2026-12-11], PV2R-Q2), the telemetry rows for the browser version (index:312 [now :325, 2026-12-11], PV7-Q10), the A2 telemetry line (index:500 [now :794, 2026-12-11], C10) and the MCP opt-in question for CON-C02 (index:235 [now :244, 2026-12-11]). PV17-Q6 is the same question as CON-C02 in its scope; the row here only asks the owner to state the answer in the ADR.
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
@@ -501,7 +515,7 @@ Each row copies the question from its note and the note's one recommendation, sh
 | PV17R-Q3 | Should Core refuse a decision where the deciding actor is the `requested_by` of the approval? | Yes, add the guard in `decide` (`archeus/core/application/authorization.py:733-770`) now, independent of PV-17. The gap exists for every approve-scope device. | PV-17 approve tools; any approve-scope device | `docs/research/2026-12-pv17-mcp-server-tool-design-note.md:136` | Note: section 7 PV17-Q3, section 4.1. Status: OPEN. |
 | PV17R-Q4 | Does an MCP client satisfy step-up? | No. Any approval that needs step-up is refused to an MCP client, enforced by grant kind, not by PIN checks. | PV-17 step-up; `authorization.py:652-660` | `docs/research/2026-12-pv17-mcp-server-tool-design-note.md:137` | Note: section 7 PV17-Q4. Status: OPEN. |
 | PV17R-Q5 | Must origin enforcement (R1-A) be on before any MCP server ships? | Yes, as a precondition in the ADR, since `archeus/api/origin.py:17` is `False` today and a local process is attested as the user (`archeus/api/auth.py:94-97`). | PV-17 ship gate; R1-A | `docs/research/2026-12-pv17-mcp-server-tool-design-note.md:138` | Note: section 7 PV17-Q5. Status: OPEN. |
-| PV17R-Q6 | Is an outbound Archeus MCP server an "MCP opt-in" under ADR-0053 and CON-C02? | State in the ADR that it is not an execution opt-in and does not change the isolated-execution rule (ADR-0053:320). | PV-17 ADR; CON-C02 (index:235) | `docs/research/2026-12-pv17-mcp-server-tool-design-note.md:139` | Note: section 7 PV17-Q6. Status: OPEN. |
+| PV17R-Q6 | Is an outbound Archeus MCP server an "MCP opt-in" under ADR-0053 and CON-C02? | State in the ADR that it is not an execution opt-in and does not change the isolated-execution rule (ADR-0053:320). | PV-17 ADR; CON-C02 (index:235 [now :244, 2026-12-11]) | `docs/research/2026-12-pv17-mcp-server-tool-design-note.md:139` | Note: section 7 PV17-Q6. Status: OPEN. |
 
 ### 2.31 Open A0c owner questions from the probe design (`docs/research/2026-12-v2-a0c-probe-design.md`, section 5): 7 questions, 2 OPEN and 5 ANSWERED (fyq819, fyq856)
 
@@ -799,6 +813,8 @@ Already answered (do not ask again):
 
 Rows added 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3): 49 rows, all with status open. Section 2.4: 6 rows (PV23-N1 to N6). Sections 2.16 to 2.20: 12, 9, 12, 9 and 1 rows. Each recommendation is copied from the source note, not from the audit. No existing row was changed.
 
+Updated 2026-12-11 (fyq1401): 12 of the 49 rows are DECIDED (PV25-Q1 to Q6, PV26-Q1, Q2, Q4 to Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT).
+
 Rows added in pv20-fyq702 (base 3abf2dbd): 22 rows, all status open. Section 2.18: 1 row (PV26-Q9). Section 2.24 (PV-4): 4 rows. Section 2.25 (PV-5): 3 rows. Section 2.26 (PV-15): 6 rows. Section 2.27 (PV-28 task-fields items 9 and 10): 2 rows, ids PV28T-Q9 and PV28T-Q10. Section 2.28 (R63-01 to R63-06): 6 rows. No existing row was changed, and no recommendation was altered or decided.
 
 Changed in pv20-fyq706 (base 9574c930): section 2.25 (PV-5) grows from 3 to 5 rows. Two rows added: PV5-Q4 (amend ADR-0050 to allow toggle) and PV5-Q5 (tray reader versus V1 shell process and credential). PV5-Q2 recommendation changed: the press-to-toggle fallback is dropped, because ADR-0050 section 2 requires capture to close when the act ends. All rows status open. No recommendation was decided.
@@ -840,6 +856,37 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 9. R73-3 (correction in the PV-6 draft). The row says the five-proof lockout. `r52:429` (A-PIN-1206e) gives a 15 min cool-down that doubles on each repeat lockout and an audit row; the five-proof threshold is not in the answer.
 10. PV25-Q7 was accepted at `r59:66` (with PV-26 Q8 and PV-27 Q8 wording), but the index has no PV25-Q7 row. PV26-Q8 is UNCLEAR: `r59:66` says "add the rows to layer doc section 13", while the row recommends a Core rule.
 11. A0C-QF: the footprint limit was answered (`r52:441`, 300 MB to 700 MB), the warm-start 3 s limit was not. Owner to answer the 3 s limit.
+
+- 2026-12-11 (fyq1401), fyq1399 result: PV2R-Q2 moved to DECIDED (owner-answers-r59.md:43, item 5, uniform gate (a)).
+- 2026-12-11 (fyq1401), fyq1399 result: PV4-Q1 moved to DECIDED (owner-answers-r59.md:60, Q-A2-8, playback stop only, option (a)).
+- 2026-12-11 (fyq1401), fyq1399 result: PV4-Q2 moved to DECIDED (owner-answers-r59.md:43, item 5, uniform gate (a), A2 gated).
+- 2026-12-11 (fyq1401), fyq1399 result: PV5-Q1 moved to DECIDED (owner-answers-r59.md:45, Q-XR9-tray, tray covered by the gate, A3a).
+- 2026-12-11 (fyq1401), fyq1399 result: PV15-Q4 moved to DECIDED (owner-answers-r59.md:43, item 5, uniform gate (a), A3b gated).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q1 moved to DECIDED (owner-answers-r59.md:63, accepted; product row only, coordinator part stays with PLACE-1).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q2 moved to DECIDED (owner-answers-r59.md:63, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q3 moved to DECIDED (owner-answers-r59.md:63, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q4 moved to DECIDED (owner-answers-r59.md:63, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q5 moved to DECIDED (owner-answers-r59.md:63, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV25-Q6 moved to DECIDED (owner-answers-r59.md:63, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q1 moved to DECIDED (owner-answers-r59.md:66, accepted; the "cap 40" parenthetical maps to no recommendation text and is not applied, see the row).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q2 moved to DECIDED (owner-answers-r59.md:66, accepted; same "cap 40" caveat as PV26-Q1).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q4 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q5 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q6 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q7 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q1 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q2 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q3 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q4 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q5 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q6 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV27-Q7 moved to DECIDED (owner-answers-r59.md:66, accepted).
+- 2026-12-11 (fyq1401), fyq1399 result: PV1-Q15 left OPEN (owner-answers-r59.md:15 records Q-A0a-1 and Q-A0a-7 as answered, but the who-records and privacy-basis points are not settled; dated note in the row).
+- 2026-12-11 (fyq1401), fyq1399 result: ADR53-Q6 left OPEN, waits on Q142 (owner-answers-r59.md:45 item 9 not applied; one-time admin step vs no-admin boundary).
+- 2026-12-11 (fyq1401), fyq1399 result: Q68 left OPEN (owner-answers-r52.md:441, one supervised run; option (a) says owner away from keyboard, the answer does not).
+- 2026-12-11 (fyq1401), fyq1399 result: F959-Q1 left OPEN, waits on Q142 (owner-answers-r52.md:413, no loopback exemption).
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q3 not changed, CONFLICT (R63-05), accepted at owner-answers-r59.md:66 but row not moved to DECIDED.
+- 2026-12-11 (fyq1401), fyq1399 result: PV26-Q9 not changed, CONFLICT (R63-05), accepted at owner-answers-r59.md:66 but row not moved to DECIDED.
 
 ### Table
 
