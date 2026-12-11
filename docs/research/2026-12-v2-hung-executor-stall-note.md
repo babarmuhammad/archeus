@@ -12,11 +12,11 @@ Date 2026-12-11. Card fyq1404, phase A1 (V2 research). Base `4b220343` (staging 
 - No field of the execution entity or of `ResourcePolicy` holds a stall or idle timeout: `archeus/core/domain/entities.py:1188` (Execution), `:1755` (ResourcePolicy); grep for `lost_after` and `start_timeout` in `entities.py` finds nothing.
 
 What ends it, if anything:
-- A user stop, the e-stop, or a mission that ends or is cancelled: `_control` (`manager.py:829-870`), edge `RUNNING → STOPPING: stop` (`archeus/core/domain/states.py:185`). The kill follows the grace `grace_s` = 10 s (`manager.py:863-864`; `p11-design-gate.md:439`).
+- A user stop, the e-stop, or a mission that ends or is cancelled: `_control` (`manager.py:829-870`), edge `RUNNING → STOPPING: stop` (`archeus/core/domain/states.py:185`). The kill follows the grace `grace_s` = 10 s (`manager.py:863-864`; `p11-design-gate.md:439`). [STALE at 57b047ab, 2026-12-11 (fyq1429): the e-stop is not on the grace. `estop` is in `_NOW` (`manager.py:61`), and at `manager.py:862-863` a STOPPING process is killed at once when `disarmed` or its `stop_reason` is in `_NOW`; only a user stop waits for `grace_s`.]
 - An account usage ceiling: `_ceilings` (`manager.py:1046-1053`) and `_ceiling_of` (`manager.py:1058-1077`) stop every execution on an account when the worst usage window reaches `allocation_pct`. With no windows in the feed it returns 0 (`manager.py:1071-1072`). This is account usage, not time per execution, and it does not see a silent process.
-- A limit error or the breaker (`STOP_REASONS`, `archeus/core/domain/entities.py:1075`).
+- A limit error or the breaker (`STOP_REASONS`, `archeus/core/domain/entities.py:1075`). [STALE at 57b047ab, 2026-12-11 (fyq1429): nothing ends a run with `breaker`. No code writes `stop_reason='breaker'` (grep of `archeus/`: the value appears only in tuples, `resources.py:653` reads and the `manager.py:61` list). A stream limit does end it: `manager.py:738-743` calls `_stop_account` with `limit`.]
 - No wall clock: `docs/architecture/execution-architecture.md:33` says the wall-clock timeout "neither exists for an execution"; the only one is `limits['timeout_s']` for Archeus's own calls.
-- Nothing else. The pause timeout exists only in PAUSING (`manager.py:858`).
+- Nothing else. The pause timeout exists only in PAUSING (`manager.py:858`). [STALE at 57b047ab, 2026-12-11 (fyq1429): `pause_timeout` is also read for HANDING_OFF at `manager.py:855-856`, which kills the process after the same timeout.]
 
 ## 2. What the design documents require for this case
 
