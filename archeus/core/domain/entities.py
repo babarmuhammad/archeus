@@ -1085,7 +1085,10 @@ STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
                 # T-106 (O7): the harness started no process; its breaker counts these
                 'spawn',
                 # FYQ-418 (owner answer 136-138): the ceiling has no policy to check by
-                'policy_missing')
+                'policy_missing',
+                # p11 §15.4: a RUNNING execution whose stream stayed silent for IDLE_OUTPUT_S
+                # (charged: it is not in executions.UNCHARGED)
+                'output_idle')
 #: How an adapter classifies an end (p11-design-gate §9.1): who owns it.
 FAILURES = ('resource', 'task', 'auth', 'limit')
 # Task.failure_class: guards.NOT_RETRYABLE reads policy, credential and human; the rest are
