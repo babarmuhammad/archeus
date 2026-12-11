@@ -21,9 +21,11 @@ entry points (a boundary test holds it to that).
 """
 
 import contextlib
+import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 import re
 import time
 from datetime import datetime, timezone
@@ -39,6 +41,8 @@ from . import authorization, lifecycle
 from .commands import active_plan
 from .public import system_value
 from .queries import _homes
+
+log = logging.getLogger('archeus.core')
 
 #: live states: a process may exist, or the execution may still get one
 LIVE = ('INTENT', 'STARTING', 'RUNNING', 'AWAITING_APPROVAL', 'PAUSING', 'PAUSED',
@@ -149,6 +153,27 @@ def _decided(x, created_at):
     return x.started_at or created_at
 
 
+def _placed(x, created_at):
+    """(x, epoch): *x* placed in the streak by its `_decided` stamp. A stamp that
+    `instants.instant` cannot read (out of window, not a time) is replaced in the
+    returned row by the creation stamp, so the failure still counts (owner Q200,
+    option A), and one warning names the row. None when no stamp reads: the row is
+    logged and not counted. The replaced row reads back through `_epoch` everywhere."""
+    stamp = _decided(x, created_at)
+    at = instants.instant(stamp)
+    if at is not None:
+        return x, at.timestamp()
+    at = instants.instant(created_at)
+    if at is None:
+        log.warning('execution %s: no readable time (%r, created %r), not counted',
+                    x.id, stamp, created_at)
+        return None
+    log.warning('execution %s: stamp %r is not a time, counted by its creation %r',
+                x.id, stamp, created_at)
+    field = 'ended_at' if x.stop_reason == 'spawn' else 'started_at'
+    return dataclasses.replace(x, **{field: created_at}), at.timestamp()
+
+
 def _newest(conn, harness_id, now):
     """The harness's counting executions (a failed start, a start, a trial INTENT)
     decided at or before *now*, newest first by when each was decided (a failed start's
@@ -180,16 +205,18 @@ def _newest(conn, harness_id, now):
             " AND NOT (state = 'INTENT' AND mission_id IN"
             " (SELECT id FROM missions WHERE state != 'EXECUTING'))"
             " ORDER BY rowid DESC LIMIT 600", ('%' + like + '%',)):
-        x = rows.decode(entities.Execution, rec).entity
+        try:
+            x = rows.decode(entities.Execution, rec).entity
+        except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
+            log.warning('execution %s will not decode, not counted by the breaker: %s',
+                        rec['id'], err)
+            continue
         if x.harness_id != harness_id or not (
                 x.stop_reason == 'spawn' or x.started_at or x.state == 'INTENT'):
             continue
-        stamp = _decided(x, rec['created_at'])
-        if instants.instant(stamp) is None:
-            continue
-        at = _epoch(stamp)
-        if at <= now:
-            found.append((at, x))
+        placed = _placed(x, rec['created_at'])
+        if placed is not None and placed[1] <= now:
+            found.append((placed[1], placed[0]))
     found.sort(key=lambda p: p[0], reverse=True)          # stable: rowid order breaks ties
     for _, x in found:
         yield x
@@ -209,10 +236,10 @@ def spawn_wait_s(n):
 def spawn_wait(conn, task_id, now):
     """Until when (epoch) the task waits after its failed starts in a row, or None."""
     # a row decided after now is a backward clock step's, not history yet (as _newest)
-    decided = [(_epoch(_decided(r.entity, r.created_at)), r.entity)
-               for r in rows.where(conn, entities.Execution, task_id=task_id)
-               if instants.instant(_decided(r.entity, r.created_at)) is not None]
-    xs = [x for at, x in sorted(decided, key=lambda p: p[0]) if at <= now]
+    decided = [_placed(r.entity, r.created_at) for r in rows.where(conn, entities.Execution,
+                                                                  task_id=task_id)]
+    xs = [x for x, at in sorted((p for p in decided if p is not None), key=lambda p: p[1])
+          if at <= now]
     n = next((i for i, x in enumerate(reversed(xs)) if x.stop_reason != 'spawn'), len(xs))
     if not n:
         return None
@@ -224,8 +251,12 @@ def _spawn_failed(tx, actor, e, reason):
     """The breaker opening on this failure is said once (P21 D1: the tray says
     it); a failed half-open trial only keeps it open."""
     # the failure's own stamp, not tx.now: refuse stamps whole seconds inside the
-    # command, so a second boundary between the two would drop this very failure
-    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id, _epoch(e.ended_at)))
+    # command, so a second boundary between the two would drop this very failure.
+    # A stamp the clock wrote out of window cannot be read: the clock now bounds the
+    # streak instead, and the failure is placed by its creation (_placed)
+    own = instants.instant(e.ended_at)
+    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id,
+                                    own.timestamp() if own is not None else time.time()))
     times = [_epoch(x.ended_at) for x in fails]
     if _tripped(times) and not _tripped([t for x, t in zip(fails, times) if x.id != e.id]):
         tx.append(new_event('harness.state_changed', Ref('harness', e.harness_id), actor,
