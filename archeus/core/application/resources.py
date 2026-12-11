@@ -22,7 +22,7 @@ from ...node.pv20_switches import checked
 from ..domain import actions, entities, ids, instants, states
 from ..domain.events import new_event
 from ..domain.values import Ref
-from ..homes import scrub_shape, scrub_text
+from ..homes import cut_safe, scrub_shape, scrub_text
 from ..redact import redact
 from ..routing import router as R
 from . import authorization as A
@@ -45,6 +45,8 @@ POLICY_FIELDS = ('priority', 'allocation_pct', 'reserve_pct', 'brain_reserve_pct
                  'budgets', 'project_allow', 'project_deny', 'consumption')
 #: How long a fallback question waits for its answer (as a task approval does).
 ROUTE_TTL = timedelta(hours=24)
+#: A free-text note an adapter returns is cut to this many characters before it is scrubbed.
+NOTE_CHARS = 300
 #: Where each recorded requirement came from (K5, p21-design-gate D11): `requirements._source`
 #: maps every requirement key to one of these. The keys in REQ_IDENTITY name the subject and
 #: are not requirements, so they carry no source.
@@ -84,6 +86,11 @@ def _homes_or_none(conn, live):
 _UNREAD = object()     # the homes of one snapshot, read on first use
 
 
+def _homes_once(homes, conn, live):
+    # a failed read leaves None, which the next entry reads again (a busy DB is transient)
+    return _homes_or_none(conn, live) if homes is _UNREAD or homes is None else homes
+
+
 def _snapshot_error(err, conn, live, homes=_UNREAD):
     try:
         return _adapter_error(err, _homes_or_none(conn, live) if homes is _UNREAD else homes)
@@ -95,19 +102,21 @@ def _snapshot_error(err, conn, live, homes=_UNREAD):
 
 
 def _note_text(text, conn, live, homes=_UNREAD):
-    # the same scrub as _snapshot_error's text, for a free-text note an adapter returns
+    # a free-text note an adapter returns: redacted, cut, then scrubbed by shape and by the homes
     if not text:
         return text
     text = redact(text)
     if homes is _UNREAD:
         homes = _homes_or_none(conn, live)
-    return scrub_shape(text) if homes is None else scrub_shape(scrub_text(text, homes))
+    if homes is None:
+        return scrub_shape(text[:NOTE_CHARS])
+    return scrub_shape(scrub_text(cut_safe(text, homes, NOTE_CHARS), homes))
 
 
 def _probe_reason(tx, auth):
-    homes = _homes_or_none(tx.conn, tx.live)
-    text = redact(auth.get('detail') or 'the adapter probed the login')
-    return scrub_shape(text) if homes is None else scrub_shape(scrub_text(text, homes))
+    detail = auth.get('detail')
+    return (_note_text(detail if isinstance(detail, str) else None, tx.conn, tx.live)
+            or 'the adapter probed the login')
 
 
 def _epoch(iso):
@@ -485,7 +494,7 @@ def _account_offers(accounts, adapters, hs, conn=None):
     from ...harnesses.base import AccountRef
     by = {a.id: a for a in adapters}
     installed = {h['id'] for h in hs if h['installed']}
-    homes = _UNREAD                         # one homes read for this snapshot, only if needed
+    homes = _UNREAD                         # homes read on first use, again only after a failed read
     for e in accounts:
         ad = by.get(e['harness'])
         if ad is None or e['harness'] not in installed:
@@ -494,13 +503,12 @@ def _account_offers(accounts, adapters, hs, conn=None):
             caps = ad.capabilities(AccountRef(e['id'] or e['ref'] or e['harness'],
                                               e['home_ref']))
             e['models'] = _models(caps)
-            if caps.models_note and homes is _UNREAD:
-                homes = _homes_or_none(conn, (None, adapters))
+            if caps.models_note:
+                homes = _homes_once(homes, conn, (None, adapters))
             e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
             e['usage_measures'] = sorted(caps.usage_measures)
         except Exception as err:            # an adapter bug offers nothing
-            if homes is _UNREAD:
-                homes = _homes_or_none(conn, (None, adapters))
+            homes = _homes_once(homes, conn, (None, adapters))
             e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters), homes)
             e['usage_measures'] = []
 
@@ -583,7 +591,7 @@ def call_snapshot(conn, *, callers, feed, preference, purpose, schema, project_i
         if h['installed'] and 'headless' in h['capabilities'] and a.id not in have:
             try:
                 ref = a.default_account()
-                why = a.why_not(ref)
+                why = _note_text(a.why_not(ref), conn, (None, callers))
             except Exception as e:          # an adapter bug is an unusable account
                 ref, why = None, _snapshot_error(e, conn, (None, callers))
             accounts.append({'id': None, 'ref': ref and ref.account_id,
