@@ -966,15 +966,15 @@ def build_memory_hierarchy(project_path, proj_folder=None):
             continue
         if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:', 'lessons:', 'agents:', 'agent:')):
             continue
+        if _nonempty_str(name):
+            name2id[name] = eid
+        if eid in nodes:                      # first writer wins; the skipped name still resolves above
+            continue
         rid, mid = 'mrepo:' + repo, 'mmod:' + repo + '/' + module
         if rid not in nodes:
             add(rid, label=repo, parent='root:', type='repo', repo=repo)
         if mid not in nodes:
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
-        if _nonempty_str(name):
-            name2id[name] = eid
-        if eid in nodes:                      # first writer wins; the skipped name still resolves above
-            continue
         add(eid, label=name if _nonempty_str(name) else eid, parent=mid, type=e.get('type', 'concept'),
             repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
             rank=_num(e.get('rank')), summary=e.get('summary', ''),

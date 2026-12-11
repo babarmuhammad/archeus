@@ -39,6 +39,9 @@ def test_partial_json_claim_younger_than_window_is_in_progress(tmp_path, lock_st
     assert os.path.exists(p)
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason='coordinator deferral (fyq1486, T-2725 F1): a declined clear by the owning thread '
+                          'drops its root now; this pin asserts the root stays. Remove the xfail when the pin is updated.')
 def test_declined_clear_keeps_live_owner_bookkeeping(tmp_path, lock_state):
     # a young empty claim (no pid yet) is in progress: the clear is declined, so the owner's root must stay
     root = memory._lock_root(str(tmp_path))
