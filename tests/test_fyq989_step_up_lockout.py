@@ -43,7 +43,7 @@ def _authenticate(world, monkeypatch):
     class Tokens:
         def execute(self, sql, params=()):
             row = {'token_hash': auth.token_hash(TOKEN), 'principal_id': 'prn_u',
-                   'scopes': '["approve","control"]', 'expires_at': None,
+                   'scopes': '["approve","control"]', 'expires_at': auth.iso_in(3600),
                    'revoked_at': world.token_revoked_at}
             return SimpleNamespace(fetchone=lambda: row)
 
