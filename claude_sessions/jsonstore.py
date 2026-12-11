@@ -17,6 +17,8 @@ import json
 import os
 import time
 
+from . import events
+
 __all__ = ['load', 'save']
 
 #: paths whose most recent read found a corrupt file, and where it was moved
@@ -26,6 +28,8 @@ last_corruption = {}
 unreadable = set()
 #: the subset of `unreadable` that is an OS error, which a save may retry (a parse fault is not retried)
 _os_error = set()
+#: why each path in `unreadable` is refused, named in the refusal event
+_reason = {}
 
 
 def load(path, default=None, *, expect=dict, quarantine=True):
@@ -48,6 +52,7 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     except OSError:
         unreadable.add(key)
         _os_error.add(key)
+        _reason[key] = 'is a directory' if os.path.isdir(path) else 'open error'
         return _copy(default)
     except Exception:
         _corrupt(path, key, quarantine)
@@ -72,10 +77,9 @@ def save(path, data):
         _os_error.discard(key)
     if key in unreadable:
         try:
-            from . import events
-            events.record('jsonstore', 'refused to overwrite a state file it could not read',
-                          detail=path)
-        except Exception:
+            events.record('jsonstore', 'refused to overwrite %s: %s' % (
+                os.path.basename(path), _reason.get(key, 'unreadable')), level='warn', detail=path)
+        except Exception:       # the refusal stands even if the event log throws
             pass
         return False
     # lazy: config.load_settings calls load() at import time, so a module-level
@@ -107,6 +111,7 @@ def _corrupt(path, key, quarantine):
     _os_error.discard(key)
     if not quarantine:
         unreadable.add(key)
+        _reason[key] = 'unparseable or wrong type, kept in place'
     elif _quarantine(path):
         unreadable.discard(key)
 
@@ -130,11 +135,11 @@ def _quarantine(path):
     except (OSError, ValueError):
         dest = ''
         unreadable.add(os.path.abspath(path))
+        _reason[os.path.abspath(path)] = 'could not be moved aside'
     last_corruption[os.path.abspath(path)] = dest
     # `last_corruption` is in-memory, so the one thing a user needs to know
     # about — a state file moved aside — used to die with the process.
     try:
-        from . import events
         events.record('jsonstore', 'moved a corrupt state file aside',
                       detail='%s -> %s' % (path, dest or '(move failed)'))
     except Exception:
