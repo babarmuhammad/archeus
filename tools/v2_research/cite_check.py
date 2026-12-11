@@ -23,7 +23,7 @@ from pathlib import Path
 CITE = re.compile(
     r"(?<![\w/.-])(?:(?P<sha>[0-9a-f]{7,40}\^?):)?"
     r"(?P<path>(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|ts|tsx|js|mjs|md|json|toml|yml|yaml"
-    r"|html|css|sh|ps1|txt|cfg|ini|csv)):(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
+    r"|html|css|sh|ps1|txt|cfg|ini|csv))`?:(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 SPAN = re.compile(r"`([^`]{2,})`")
 CLAUSE_END = re.compile(r"[.;:!?](?=\s|$)|,(?=\s)|\s(?:so|but)(?=\s)")
 SKIP_CLAUSE = re.compile(r"\b(?:neither|nor|never|not in|does not|do not|proposed|would be named|planned|new test)\b"
