@@ -76,29 +76,42 @@ def handle(data):
             os.replace(tmp, path)
         except PermissionError:     # Windows: a reader holds the state file open; write it in place
             previous = None
-            with contextlib.suppress(OSError):
-                with open(path, 'rb') as old:
-                    previous = old.read()
+            existed = os.path.exists(path)
+            if existed:
+                with contextlib.suppress(OSError):
+                    with open(path, 'rb') as old:
+                        previous = old.read()
             try:
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(body)
                     f.flush()
                     os.fsync(f.fileno())
             except OSError:
-                if previous is not None:        # the truncation above must not leave the session empty
-                    try:
-                        with open(path, 'wb') as f:
-                            f.write(previous)
-                            f.flush()
-                            os.fsync(f.fileno())
-                    except OSError as restore_err:      # name the error class only: the bytes are session state
-                        if sys.stderr is not None:      # pythonw has no stderr; a closed one must not hide the original error
-                            with contextlib.suppress(OSError, ValueError):
-                                sys.stderr.write('status_hook: state file restore failed: %s\n' % type(restore_err).__name__)
+                _restore(path, previous, existed)   # the truncation above must not leave the session empty
                 raise
     finally:
         with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
             os.remove(tmp)
+
+
+def _restore(path, previous, existed):
+    if previous is None:
+        if existed:
+            _warn('state file was unreadable before the failed write and cannot be restored')
+        return
+    try:
+        with open(path, 'wb') as f:
+            f.write(previous)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as restore_err:              # name the error class only: the bytes are session state
+        _warn('state file restore failed: %s' % type(restore_err).__name__)
+
+
+def _warn(text):
+    with contextlib.suppress(Exception):        # runs inside an error path: the report must never raise
+        if sys.stderr is not None:              # pythonw has no stderr
+            sys.stderr.write('status_hook: %s\n' % text)
 
 
 def read_all(cfgdir):
