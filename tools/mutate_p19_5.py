@@ -732,7 +732,7 @@ MUTATIONS = [
      [ORBIT_TS, STRIP]),
     ('N159', 'a refused event turns anyway (replay, reduced motion)', [(ORBIT,
      "    if (seq === null || !this.timeline.start('presence-orbit', 'shell', seq, now, this.host.reduced())) return;",
-     "    this.timeline.start('presence-orbit', 'shell', seq ?? undefined, now, this.host.reduced());")],
+     "    if (seq === null || (this.timeline.start('presence-orbit', 'shell', seq, now, this.host.reduced()), false)) return;")],
      [ORBIT_TS, STRIP, STRIP_RM]),
     ('N160', 'any frame with a seq turns the node', [(ORBIT,
      '    if (!pulseSubject(f)) return;', '    if (!pulseSubject(f) && f.id === undefined) return;')],
@@ -1228,7 +1228,7 @@ MUTATIONS = [
      "  animation: attention-arrival var(--dur-pulse) var(--ease) infinite;\n")],
      [ARRIVAL_TS, DG + 'test_transitions_move_only_transform_and_opacity_and_nothing_loops']),
     ('N303', 'a null mission id counts as a mission in the strip', [(ORBIT,
-     '.filter((m): m is string => !!m)', '.filter((m): m is string => true)')],
+     '.filter((m): m is string => !!m)', '.filter((m): m is string => m !== undefined)')],
      [ORBIT_TS, FINITE_TS]),
 ]
 
