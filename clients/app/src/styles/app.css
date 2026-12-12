@@ -626,7 +626,8 @@ h1:focus {
 
 .row-item:has(> .state:first-child)::after {
   left: var(--row-text-inset);
-  left: anchor(--row-title left, var(--row-text-inset));
+  /* max(): a wrapped title's box starts at the row edge, under the badge; keep the static inset then */
+  left: max(var(--row-text-inset), anchor(--row-title left, var(--row-text-inset)));
 }
 
 /* a linked row (state badge inside .row-link): the divider starts at the title,
