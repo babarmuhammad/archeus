@@ -149,7 +149,7 @@ def test_three_escalations_or_three_rate_limits_suspend_and_fewer_do_not():
 # ── boundaries B1–B2 (§17) ──
 
 def test_B1_the_matcher_is_pure():
-    assert {i.split('.')[0] for i in _imports(P14[0])} <= {'fnmatch', 're'}
+    assert {i.split('.')[0] for i in _imports(P14[0])} <= {'fnmatch', 'math', 're'}
 
 
 def test_B2_no_p14_module_reaches_routing_execution_sessions_verification_or_a_process():

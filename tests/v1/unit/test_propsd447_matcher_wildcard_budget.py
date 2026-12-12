@@ -1,4 +1,4 @@
-"""Glob wildcards `*`, `?` and `[` share one budget of MAX_STARS in validate_trigger."""
+"""Only glob `*` counts against MAX_STARS in validate_trigger (fyq1538: `?` and `[...]` do not)."""
 
 import pytest
 
@@ -23,29 +23,27 @@ def _validate(pattern):
 
 
 @pytest.mark.parametrize('pattern', ['?' * 9, '?' * 30], ids=['nine', 'thirty'])
-def test_a_pattern_of_question_marks_beyond_the_budget_is_refused(pattern):
+def test_question_marks_do_not_count_against_the_star_budget(pattern):
+    # fyq1538: '?' matches one character and cannot backtrack, so it is not budgeted
     assert len(pattern) <= M.MAX_VALUE
-    with pytest.raises(M.Invalid):
-        _validate(pattern)
+    assert _validate(pattern)['where'] == {'f': {'glob': pattern}}
 
 
 
 @pytest.mark.parametrize('pattern', ['[a-z]' * 9, '[0-9]' * 20], ids=['nine', 'twenty'])
-def test_a_pattern_of_character_classes_beyond_the_budget_is_refused(pattern):
+def test_character_classes_do_not_count_against_the_star_budget(pattern):
     assert len(pattern) <= M.MAX_VALUE
-    with pytest.raises(M.Invalid):
-        _validate(pattern)
+    assert _validate(pattern)['where'] == {'f': {'glob': pattern}}
 
 
 
-def test_the_budget_is_one_budget_across_the_three_forms():
-    nine = 'a*b?' + '[x]' * 7
-    eight = 'a*b?' + '[x]' * 6
-    assert len(nine) <= M.MAX_VALUE and len(eight) <= M.MAX_VALUE
-    with pytest.raises(M.Invalid):
-        _validate(nine)
-    assert _validate(eight) == {'kind': 'event', 'type': MODEL_ADDED,
-                                'where': {'f': {'glob': eight}}}
+def test_only_the_stars_share_the_budget():
+    stars_and_marks = '*' * 8 + '?' * 10 + '[x]' * 5
+    assert len(stars_and_marks) <= M.MAX_VALUE
+    assert _validate(stars_and_marks) == {'kind': 'event', 'type': MODEL_ADDED,
+                                          'where': {'f': {'glob': stars_and_marks}}}
+    with pytest.raises(M.Invalid, match='8 wildcards'):
+        _validate('*' * 9 + '?' * 10)
 
 
 

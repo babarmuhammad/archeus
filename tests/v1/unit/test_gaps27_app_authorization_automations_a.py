@@ -239,9 +239,8 @@ def test_a_malformed_event_trigger_is_refused(trigger, why):
         matcher.validate_trigger(trigger, ev.REGISTRY)
 
 
-@pytest.mark.xfail(strict=True, reason="matcher.py:79-80 a NaN where value passes the scalar "
-                   "check; NaN equals nothing, so the rule is accepted and can never fire")
 def test_a_nan_where_value_is_refused_at_write_time():
+    # fyq1538: the xfail that stood here is fixed; a NaN where value is refused on write
     with pytest.raises(matcher.Invalid):
         matcher.validate_trigger({'kind': 'event', 'type': 'mission.state_changed',
                                   'where': {'to': float('nan')}}, ev.REGISTRY)
