@@ -301,7 +301,7 @@ Updated 2026-12-11 (fyq1401): 6 of 9 rows DECIDED (PV25-Q1 to Q6); PV25-N1 to N3
 
 Rows PV26-Q1 to Q9 and PV26-N1 to N4, all from section 6 of the note. Each recommendation is the note's own. Status of every row: open.
 
-Updated 2026-12-11 (fyq1401): 6 of 13 rows DECIDED (PV26-Q1, Q2, Q4, Q5, Q6, Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT, R63-05); PV26-Q8 and N1 to N4 OPEN.
+Updated 2026-12-11 (fyq1401): 6 of 13 rows DECIDED (PV26-Q1, Q2, Q4, Q5, Q6, Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT, R63-05); PV26-Q8 and N1 to N4 OPEN. Updated 2026-12-12 (v2idx15): PV26-Q3 and Q9 closed by owner-answers r59 line 66 (R63-05 closed), so 8 of 13 rows are DECIDED.
 
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
@@ -873,7 +873,7 @@ Already answered (do not ask again):
 
 Rows added 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3): 49 rows, all with status open. Section 2.4: 6 rows (PV23-N1 to N6). Sections 2.16 to 2.20: 12, 9, 12, 9 and 1 rows. Each recommendation is copied from the source note, not from the audit. No existing row was changed.
 
-Updated 2026-12-11 (fyq1401): 12 of the 49 rows are DECIDED (PV25-Q1 to Q6, PV26-Q1, Q2, Q4 to Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT).
+Updated 2026-12-11 (fyq1401): 12 of the 49 rows are DECIDED (PV25-Q1 to Q6, PV26-Q1, Q2, Q4 to Q7). PV26-Q3 and PV26-Q9 are not DECIDED (CONFLICT). Updated 2026-12-12 (v2idx15): both closed by owner-answers r59 line 66, so 14 of the 49 rows are DECIDED.
 
 Rows added in pv20-fyq702 (base 3abf2dbd): 22 rows, all status open. Section 2.18: 1 row (PV26-Q9). Section 2.24 (PV-4): 4 rows. Section 2.25 (PV-5): 3 rows. Section 2.26 (PV-15): 6 rows. Section 2.27 (PV-28 task-fields items 9 and 10): 2 rows, ids PV28T-Q9 and PV28T-Q10. Section 2.28 (R63-01 to R63-06): 6 rows. No existing row was changed, and no recommendation was altered or decided.
 
@@ -901,7 +901,7 @@ Method. Read in full: `.collab/runs/owner-answers-r51.md`, `owner-answers-r52.md
 
 DECIDED and CLOSED rows. The only DECIDED item is ADR-0054 (section 1 item 2, section 4). Its cite `owner-answers-r52.md:413` exists and says native AppContainer, named-pipe broker, no loopback exemption, no admin step: MATCH. No CLOSED row exists. No MISMATCH was found on a DECIDED or CLOSED row.
 
-Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPEN, 40 UNCLEAR, 18 MATCH, 3 out of scope or partly answered, plus the CONFLICT marks inside the UNCLEAR and ANSWERED rows.
+Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPEN (12 after 2026-12-12: PV26-Q3 and Q9 closed, v2idx15), 40 UNCLEAR, 18 MATCH, 3 out of scope or partly answered, plus the CONFLICT marks inside the UNCLEAR and ANSWERED rows.
 
 ### Rows for the owner to look at (CONFLICT and ANSWERED-but-OPEN first)
 
