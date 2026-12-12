@@ -652,7 +652,8 @@ h1:focus {
 
 .row-item:has(> .row-link > .state:first-child)::after {
   left: calc(var(--space-4) + var(--row-text-inset));
-  left: anchor(--row-title left, calc(var(--space-4) + var(--row-text-inset)));
+  /* fyq1582: max() as for the unlinked row: a wrapped title's box starts at the row edge */
+  left: max(calc(var(--space-4) + var(--row-text-inset)), anchor(--row-title left, calc(var(--space-4) + var(--row-text-inset))));
 }
 
 .row-link {

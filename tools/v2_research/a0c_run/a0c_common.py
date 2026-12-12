@@ -19,16 +19,32 @@ def product_csp():
     raise SystemExit("no CSP in archeus/api/auth.py")
 
 
+def _script_src_index(csp):
+    # fyq1582: the directive is found by its name, not by a substring of the whole policy
+    for i, directive in enumerate(csp.split(";")):
+        if directive.split()[:1] == ["script-src"]:
+            return i
+    return None
+
+
 def arm_csp(arm):
     base = product_csp()
     if arm == "a":
         anchor = "script-src 'self'"
-        if anchor not in base:
+        parts = base.split(";")
+        i = _script_src_index(base)
+        if i is None or parts[i].split()[:2] != ["script-src", "'self'"]:
             raise SystemExit(
                 "refused: the product CSP has no arm a anchor \"%s\", so arm a would equal arm b "
                 "and the CSP experiment would measure nothing" % anchor
             )
-        return base.replace(anchor, anchor + " 'wasm-unsafe-eval'", 1)
+        if "'wasm-unsafe-eval'" in parts[i].split():
+            raise SystemExit(
+                "refused: script-src already has 'wasm-unsafe-eval', so arm a would equal arm b "
+                "and a second copy would change nothing"
+            )
+        parts[i] = parts[i].replace(anchor, anchor + " 'wasm-unsafe-eval'", 1)
+        return ";".join(parts)
     if arm == "b":
         return base
     raise SystemExit("arm must be a or b")

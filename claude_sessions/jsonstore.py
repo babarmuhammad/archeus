@@ -138,8 +138,8 @@ def _refuse(path, key):
     try:
         from . import events     # lazy: config imports jsonstore at import time, and events imports config
         # the last TWO components: two accounts each hold a settings.json, and the
-        # events dedupe key is the message alone (events.py:111 ignores detail), so a
-        # basename-only message makes the second refusal look like a repeat of the first.
+        # events dedupe key is (src, message shape) (events.py:111, the detail is not in
+        # it), so a basename-only message makes the second refusal look like a repeat of the first.
         where = os.path.join(os.path.basename(os.path.dirname(path)), os.path.basename(path))
         events.record('jsonstore', 'refused to overwrite %s: %s' % (
             where, _reason.get(key, 'unreadable')), level='warn', detail=path)
@@ -179,6 +179,7 @@ def _quarantine(path):
     while os.path.exists(dest):
         dest = '%s.corrupt-%d-%d' % (path, stamp, n)
         n += 1
+    outcome = ''
     try:
         os.replace(path, dest)
         # the copy keeps the mode it had: a file an editor left 0644 holds secrets (the API key)
@@ -193,17 +194,22 @@ def _quarantine(path):
         gone = os.path.abspath(path)
         unreadable.add(gone)
         _os_error.add(gone)
+        outcome = '(gone since the read)'
     except (OSError, ValueError):
         dest = ''
         unreadable.add(os.path.abspath(path))
         _reason[os.path.abspath(path)] = 'could not be moved aside'
+        # an OS error is retried like the other OS errors (_clear_if_absent): a file gone
+        # later must not leave the path refused for good (fyq1582)
+        _os_error.add(os.path.abspath(path))
+        outcome = '(move failed)'
     last_corruption[os.path.abspath(path)] = dest
     # `last_corruption` is in-memory, so the one thing a user needs to know
     # about — a state file moved aside — used to die with the process.
     try:
         from . import events     # lazy: see _refuse
         events.record('jsonstore', 'moved a corrupt state file aside',
-                      detail='%s -> %s' % (path, dest or '(move failed)'))
+                      detail='%s -> %s' % (path, dest or outcome))
     except Exception:
         pass
     return dest

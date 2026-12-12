@@ -269,7 +269,13 @@ def target_lines(root, match, cache):
             if target.stat().st_size > MAX_TARGET_BYTES:
                 # Measured before the read: an oversized file is neither decoded nor cached.
                 return None, via, "target file is over the %d byte limit" % MAX_TARGET_BYTES
-            cache[key] = split_lines(target.read_bytes())
+            # fyq1582: the read itself is bounded too (MAX+1 bytes): a file that grows between
+            # the stat and the read is still refused, not read whole
+            with target.open("rb") as fh:
+                data = fh.read(MAX_TARGET_BYTES + 1)
+            if len(data) > MAX_TARGET_BYTES:
+                return None, via, "target file is over the %d byte limit" % MAX_TARGET_BYTES
+            cache[key] = split_lines(data)
         except OSError:
             return None, via, "file unreadable"
     return cache[key], via, None

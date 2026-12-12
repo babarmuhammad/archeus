@@ -40,9 +40,14 @@ def _this_process(events, pid=None):
     here — not the previous process's `exit`, not its `result` — and an exit code of None
     is what lets the LOST grace apply. `pid` left out folds at the last `started` of any
     pid (the pinned T-9350 F1 case); both callers pass the handle's pid."""
-    last = max((i for i, e in enumerate(events)
-                if e.get('type') == 'started' and (pid is None or e.get('pid') == pid)),
-               default=len(events))
+    starts = [i for i, e in enumerate(events) if e.get('type') == 'started']
+    mine = [i for i in starts if pid is None or events[i].get('pid') == pid]
+    # fyq1582: a stream whose `started` events carry no pid at all (an untagged run) has no
+    # tagged start to match; its last `started` is then this process's. A stream with any
+    # tagged start keeps the rule above: a start of another pid is not ours.
+    if not mine and pid is not None and not any(events[i].get('pid') is not None for i in starts):
+        mine = starts[-1:]
+    last = mine[-1] if mine else len(events)
     return events[last:]
 
 
