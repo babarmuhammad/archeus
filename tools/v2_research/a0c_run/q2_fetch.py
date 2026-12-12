@@ -19,7 +19,13 @@ UA ="archeus-research/0.1"
 REGISTRY = "https://registry.npmjs.org/"
 VAD = "@ricky0123/vad-web"
 ORT = "onnxruntime-web"
-VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z]{1,16}(\.[0-9A-Za-z]{1,16})*)?")
+# WHY: the SemVer 2.0.0 grammar (build metadata, hyphens in pre-release ids). [0-9] not \d: \d matches non-ASCII digits.
+# No '/', '\' or empty identifier is possible in this grammar, so path parts and '..' stay refused.
+VERSION = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?"
+    r"(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?"
+)
 
 
 def get(url):

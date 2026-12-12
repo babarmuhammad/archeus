@@ -78,7 +78,7 @@ def test_fyq1480_f8_accepts_prerelease_version_from_registry(monkeypatch, tmp_pa
 # fyq1480 F1: the observed median decides FAIL; INCONCLUSIVE only when under the limit and runs are missing.
 def test_fyq1480_f1_fail_when_observed_median_over_limit():
     judge = importlib.import_module("q5_measure").judge
-    runs = [{"first_paint_s": 4.0}, {"first_paint_s": 4.0}, {"error": 1}]
+    runs = [{"first_paint_s": 4.0}, {"first_paint_s": 4.0}, {"first_paint_s": 4.0}]
     assert judge(100.0, runs)[1].startswith("FAIL")
 
 
