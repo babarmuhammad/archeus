@@ -28,7 +28,7 @@ A small always-visible companion window (the Pet) that shows the state of runnin
 | Thing | Where at 8baf2e5dc | Note for the Pet |
 |---|---|---|
 | The tray is still inside the window process. `QSystemTrayIcon` is created in `run_v1` | `claude_sessions/gui_qt.py:187` (run_v1), `:219` (import), `:247` (`tray = QSystemTrayIcon(plain, app)`), `:263` (`closeEvent`, hide to tray) | The `archeus-tray` process does not exist yet (grep for `archeus-tray` in code: no hits; only in docs). PV-32 cannot run before PV-5 splits it out. |
-| Core is a separate detached process started by the GUI | `archeus/cli/gui.py:98` (`start_core`), `:102` (`proc.spawn_detached`) | Core outlives the window (INFERRED from start_core + closeEvent; the tray does not stop it). |
+| Core is a separate detached process started by the GUI | `archeus/cli/gui.py:98` (`start_core`), `:104` (`proc.spawn_detached`) | Core outlives the window (INFERRED from start_core + closeEvent; the tray does not stop it). |
 | Tray attention read, `None` when Core is unreachable | `archeus/cli/gui.py:198` (`attention()`), reads `endpoints.attention_items()` | Pet's Core-down state can reuse this `None` contract. |
 | Event read with a cursor that starts at head | `archeus/cli/gui.py:207` (`notices`), `:200` comment: read when menu opens or window hides, no timer; `NOTICE_EVERY_S = 10` at `:39` | Pet does not need events; a poll is enough (see option A). |
 | Fixed-words notice table (kind only, never content) | `archeus/cli/gui.py:51` (`notice`), `:41` (`APPROVAL_WORDS`), `:43` (`ESTOPPED`) | Reuse the fixed-words rule for Pet labels. |
@@ -102,7 +102,7 @@ Each has options and a recommendation first.
 - The `docs/research/2026-12-pv30-pv31-roadmap-assistant-design-note.md` and `docs/research/2026-12-pv41-tool-output-design-note.md` mentions of PV-32 were read as grep lines only (PV-41 note says PV-32 is "a Mission Pet companion window ... research"; no conflict found).
 - The V1.x card index (`docs/research/2026-12-v1x-card-index.md`) was grepped for PV-32, DQ and PV-29: no PV-32 hit and no DQ card id. No DQ card in `docs/` at HEAD. No conflict.
 - Windows focus behaviour of `WA_ShowWithoutActivating`, layered-window capture exclusion and per-monitor DPI with PyQt6: not checked (research note section 9).
-- Accounts route cite (`routes.py:593` / `:1318`) not re-checked.
+- Accounts route cite (`routes.py:593` / `:1318` (STALE 2026-12-12: :1318 is now the meeting-import route; the accounts routes are at routes.py:602-618)) not re-checked.
 - The `mission_title` key line (about `live.py:84`) is read from the dict in one sed range; line number approximate.
 
 TIME-RECORD: phase=A1 card=pv32-note worker=haiku kind=research est=1/2/3.5 active=0.7 outcome=done

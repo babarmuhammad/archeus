@@ -54,7 +54,7 @@ No route submits an estimate or a hand-back. Writes on missions and plans are co
 
 `docs/research/2026-12-pv17-mcp-server-tool-design-note.md` (section 3.1 and 3.2) maps the read routes to MCP tools (observe scope), the control routes, and the excluded routes (approve, authority, admin, estop). It keeps approval, step-up and token routes out. Its open questions PV17-Q1 to Q6 are in the owner index as PV17R-Q1 to Q6 (all OPEN). The note states that an outbound MCP server needs an ADR first, and cites ADR-0006 (`docs/architecture/decisions/ADR-0006.md:7`: "Exposing Archeus as an MCP server to a harness is deferred").
 
-Existing gates PV-30 would reuse: scope enforcement in one place (`archeus/api/server.py:529-530`), the approve-scope self-decision gap (PV17R-Q3, `archeus/core/application/authorization.py:733-770`).
+Existing gates PV-30 would reuse: scope enforcement in one place (`archeus/api/server.py:533-535`), the approve-scope self-decision gap (PV17R-Q3, `archeus/core/application/authorization.py:733-770`).
 
 ### 1e. Event stream and snapshot
 

@@ -28,8 +28,8 @@ So this note must settle three things: the rubric format, what "provable" means 
 
 ### 1b. Criteria and what an automatic criterion runs
 
-- Mission criteria: `archeus/core/domain/entities.py:834` `CRITERION_CHECKS = ('automatic', 'human')`; `Mission.success_criteria` `{text, check, origin}` at about `:905`.
-- Automatic mission criteria do not each run their own command. `archeus/core/verification/worker.py:522` `_verify_mission` builds one battery `cmds = [('test', c) for c in tests] + [('build', c) for c in builds]` (`:530` region) and runs it for every automatic criterion that has no row at the head. So a criterion cannot be bound to one specific command today.
+- Mission criteria: `archeus/core/domain/entities.py:834` `CRITERION_CHECKS = ('automatic', 'human')`; `Mission.success_criteria` `{text, check, origin}` at about `:906`.
+- Automatic mission criteria do not each run their own command. `archeus/core/verification/worker.py:522` `_verify_mission` builds one battery `cmds = [('test', c) for c in tests] + [('build', c) for c in builds]` (`:543` region) and runs it for every automatic criterion that has no row at the head. So a criterion cannot be bound to one specific command today.
 - Task acceptance `{text, check}` is `entities.py:1151`. `worker.py:232` indexes it; `worker.py:266` starts one verification per index. The commands are the same battery (INFERRED from the same `evidence.commands` call path at `:212`; not traced line by line).
 - `verified` guard: `archeus/core/domain/guards.py:196` (every automatic criterion PASSED, no human criterion open). `states.py:106` moves VERIFYING to REVIEWING on it.
 

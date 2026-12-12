@@ -34,16 +34,16 @@ Progress after failed work (keep the spent formula, show accepted scope beside i
 | **PINNED** | `entities.py:1117`, `:1152`, `:1171` | `Task.estimate` already frozen, integer **1–5**. It is not low/likely/high time. Preserve its meaning. |
 | **PINNED** | `entities.py:1193`, `:1243`, `:1249` | Execution has harness/account/model identity, cumulative usage, start/end timestamps and process generation. |
 | **PINNED** | `entities.py:1077`, `:1201`, `:1247` | Stop reasons, exit reasons and attempt charging already separate several end conditions. |
-| **PINNED** | `archeus/core/application/executions.py:388`, `:406`, `:525` | Core records process start and execution end. Suitable automatic measurement seams. |
+| **PINNED** | `archeus/core/application/executions.py:431`, `:449`, `:524` | Core records process start and execution end. Suitable automatic measurement seams. |
 | **PINNED** | `executions.py:632`, especially `:637` and `:647` | Usage ledger already distinguishes incomplete resumed-process accounting. Roadmap must retain that uncertainty. |
 | **PINNED** | `entities.py:1874`, `:1905` | Account snapshots and attributable usage ledger are separate concepts; ledger supports `reported_total`, `partial`, `none`. |
 | **PINNED** | `archeus/core/routing/usage.py:15`, `:53` | Weekly window maps to `7d`; legacy feed currently supplies Claude Code account readings, unknown for other harnesses. |
 | **PINNED** | `archeus/core/engine.py:293`, `archeus/core/application/work.py:328` | Admission handles capacity/conflicts; transactional dispatch checks mission and active plan. Put mandatory estimate guard in dispatch, not only scheduler. |
-| **PINNED** | `archeus/core/execution/manager.py:411`, `:421`, `archeus/harnesses/base.py:148` | Execution specification already carries prompt and task contract. |
-| **PINNED** | `manager.py:968`, `:1025` | Adapter result reaches Core’s end-recording path. Natural hand-back parser seam. |
-| **PINNED** | `archeus/api/routes.py:140`, `:145`, `:755` | Existing mission, mission-plan and task-execution reads. |
-| **PINNED** | `routes.py:1250`, `:1251`; `clients/app/src/api/stream.ts:120` | Event polling/stream and client resynchronization already exist. |
-| **PINNED** | `clients/app/src/surfaces/Mission.tsx:35`, `:292`, `:489`; `archeus/cli/tui/screens.py:246` | GUI already exposes mission plan/current work; TUI already renders missions. |
+| **PINNED** | `archeus/core/execution/manager.py:411`, `:422`, `archeus/harnesses/base.py:148` | Execution specification already carries prompt and task contract. |
+| **PINNED** | `manager.py:968` (STALE 2026-12-12: now the deny check, not end-recording), `:1026` | Adapter result reaches Core’s end-recording path. Natural hand-back parser seam. |
+| **PINNED** | `archeus/api/routes.py:140`, `:145`, `:764` | Existing mission, mission-plan and task-execution reads. |
+| **PINNED** | `routes.py:1259`, `:1260`; `clients/app/src/api/stream.ts:120` | Event polling/stream and client resynchronization already exist. |
+| **PINNED** | `clients/app/src/surfaces/Mission.tsx:35`, `:292`, `:489`; `archeus/cli/tui/screens.py:247` | GUI already exposes mission plan/current work; TUI already renders missions. |
 
 **INFERRED from inspected entities and paths:** Missing dedicated mission phases/milestones, three-point time estimates, remaining-effort revisions, durable active intervals, structured roadmap hand-back, calibration statistics and formula-based roadmap read model. Existing timestamps alone cannot establish active time across pauses/resumes.
 

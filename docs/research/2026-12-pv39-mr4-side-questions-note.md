@@ -9,17 +9,17 @@ Direction, read as the scan reads it: the owner asks the running agent (peek and
 
 ## Owner questions parked (2026-12-12, owner away)
 
-Q-A to Q-D are parked as Q212 to Q215 with the recommendations below. The sibling PV-47/48 note cites serve_hook at executions.py:1296, which was right at its commit 194112f9; the function is at :1327 after fyq1511.
+Q-A to Q-D are parked as Q212 to Q215 with the recommendations below. The sibling PV-47/48 note cites serve_hook at executions.py:1296, which was right at its commit 194112f9; the function is at :1327 after fyq1511 (now :1339 at HEAD).
 
 ## 1. What exists (cites)
 
 Harness and approvals:
 - The hook is the only channel from a running agent to Core: `archeus/harnesses/hook.py:1-30` (header) and `:84-102` (answer shapes: allow, deny, halt; "only allow, halt and continue answer on stdout"). A deny is exit 2 with the reason on stderr; a halt is `continue: false` plus a PreToolUse deny (hook.py:1-30, PINNED).
-- `serve_hook` is at `archeus/core/application/executions.py:1327` (PINNED). It halts unless the state is STARTING or RUNNING (`:1338-1339`, PINNED), halts on a repeated `seq` (`:1340-1341`, PINNED), checks the hook token, then judges the actions. The sibling PV-47/48 note cites 1296 for this function; that is stale (1296 is the destructive-command judge).
-- An action needing approval (ASK) is recorded as `hook_asked` and the call is answered `halt` with "waiting for your approval (<id>)" (`executions.py:1349-1351`, PINNED from the 1325-1360 read). So an approval stops the run at the call.
-- State machine: `RUNNING -> AWAITING_APPROVAL` on `hook_asked`, `AWAITING_APPROVAL -> STARTING` on `resume_approved` (`archeus/core/domain/states.py:167-168`, PINNED). `record_process` picks `resume_approved` at `executions.py:421-430` (PINNED) and refuses it if the approval is no longer granted (`:430-434`, PINNED from the read).
-- `_hooks` (`archeus/core/execution/manager.py:917-968`, PINNED) reads pending requests, answers with `self.node.respond(...)`, and calls `_close_denied` on a deny or halt (`:966`, PINNED).
-- `_close_denied` (`manager.py:783-794`, PINNED) closes the one open call the denied request named and restarts the idle clock. It does not end or fail the run. This is what makes a deny usable as a note without a stop.
+- `serve_hook` is at `archeus/core/application/executions.py:1339` (PINNED). It halts unless the state is STARTING or RUNNING (`:1351-1352`, PINNED), halts on a repeated `seq` (`:1353-1354`, PINNED), checks the hook token, then judges the actions. The sibling PV-47/48 note cites 1296 for this function; that is stale (1296 is the destructive-command judge).
+- An action needing approval (ASK) is recorded as `hook_asked` and the call is answered `halt` with "waiting for your approval (<id>)" (`executions.py:1392-1393`, PINNED from the 1325-1360 read). So an approval stops the run at the call.
+- State machine: `RUNNING -> AWAITING_APPROVAL` on `hook_asked`, `AWAITING_APPROVAL -> STARTING` on `resume_approved` (`archeus/core/domain/states.py:167-168`, PINNED). `record_process` picks `resume_approved` at `executions.py:437-438` (PINNED) and refuses it if the approval is no longer granted (`:442-444`, PINNED from the read).
+- `_hooks` (`archeus/core/execution/manager.py:920-969`, PINNED) reads pending requests, answers with `self.node.respond(...)`, and calls `_close_denied` on a deny or halt (`:969`, PINNED).
+- `_close_denied` (`manager.py:786-797`, PINNED) closes the one open call the denied request named and restarts the idle clock. It does not end or fail the run. This is what makes a deny usable as a note without a stop.
 - An exception in judging becomes a halt (`manager.py` `_hooks`, PINNED): the path fails closed.
 
 Needs-input lane (client side):
@@ -28,14 +28,14 @@ Needs-input lane (client side):
 - Negative search (PINNED): no peek, side-question, needs-input or reply feature in `archeus/` or `clients/app/src/`. The only "Peek" hit is `archeus/node/win32_mxc.py:295` (a Win32 pipe read, unrelated).
 
 Reply to a running agent:
-- Claude adapter `send()` raises `NotImplementedError` (`archeus/harnesses/claude_code/adapter.py:269-270`, PINNED). Fake harness `send()` raises too (`archeus/harnesses/fake.py:118-120`, PINNED). The protocol declares `send` at `archeus/harnesses/base.py:288` (PINNED); no headless path calls it.
+- Claude adapter `send()` raises `NotImplementedError` (`archeus/harnesses/claude_code/adapter.py:269-270`, PINNED). Fake harness `send()` raises too (`archeus/harnesses/fake.py:125-127`, PINNED). The protocol declares `send` at `archeus/harnesses/base.py:288` (PINNED); no headless path calls it.
 - So the only mid-run text to the agent is a hook answer at a tool boundary. A text-only turn with no tool call never reaches the hook (stop note, Gap 4).
 
 Hand-back and final report:
 - The Claude adapter keeps `text[:2000]` of the `result` event as the summary (`adapter.py:127`, PINNED). The cap cuts a trailing field.
-- `ExecutionResult` (`archeus/harnesses/base.py:255-272` and fields to 285, PINNED) carries `reported_summary`, `transcript_path`, `failure`, `halted`, `adapter_state`. Its docstring: "the reported summary is NEVER the completion signal".
-- `_collect` (`manager.py:1012`, PINNED) calls `adapter.collect_result(handle)` at line 1023 (PINNED). The mission design already names this seam: "Adapter result reaches Core's end-recording path. Natural hand-back parser seam" (mission note line 43, citing `manager.py:968` and `:1025`).
-- The ended record stores `'summary': summary or e.summary` (`executions.py:595-596`, PINNED from the 585-600 read; line number from grep).
+- `ExecutionResult` (`archeus/harnesses/base.py:255-272` and fields to 274, PINNED) carries `reported_summary`, `transcript_path`, `failure`, `halted`, `adapter_state`. Its docstring: "the reported summary is NEVER the completion signal".
+- `_collect` (`manager.py:1015`, PINNED) calls `adapter.collect_result(handle)` at line 1026 (PINNED). The mission design already names this seam: "Adapter result reaches Core's end-recording path. Natural hand-back parser seam" (mission note line 43, citing `manager.py:968` (STALE 2026-12-12: now the deny check, not end-recording) and `:1025` (now `:1026`)).
+- The ended record stores `'summary': summary or e.summary` (`executions.py:607-608`, PINNED from the 585-600 read; line number from grep).
 - No hand-back field exists today: no "decisions taken", "next steps" or "Goal:" anywhere in `archeus/` or `clients/app/src/` (PINNED, negative search).
 - The mission design already defines the missing-report rule (mission note line 146): "Missing/malformed hand-back: preserve measured time/usage, mark `report_missing`/`report_invalid`, request bounded repair or coordinator reconciliation. Do not retry completed coding automatically merely to obtain paperwork. Existing verification decides acceptance; agent report never decides success." The schema is in mission note line 129: "schema-validated hand-back: completed/missing work, claimed outcome, evidence references, blockers and remaining estimate". MR-4 (line 157) names "new shared report parser". Neither exists in code (PINNED negative: no `report_missing` in `archeus/` except unrelated `isolation.py` names).
 - Mission accept: `archeus/core/application/commands.py:551` `accept` moves REVIEWING -> COMPLETED guarded by `accepted` (PINNED from the 551-562 read), and the guard is `archeus/core/domain/guards.py:256` `accepted`: the latest review of the plan in force must accept (PINNED).
@@ -59,7 +59,7 @@ Records to reuse:
 Feasibility, stated plainly: a side question answered in the middle of a running text turn is impossible with the current harness. Claude's headless adapter has no send channel (adapter.py:269-270), and the hook is the only path in, at tool boundaries. The smallest honest version is:
 
 - Ask: the owner asks from the lane (a route, `POST` of a question on an execution). It is stored as a MissionQuestion row with `kind = 'side'` plus one new field `execution_id` (the extension of PQ-1: the record stays mission-scoped, and the execution is a reference). The state is open (Q180 states unchanged). No event that halts: the run stays RUNNING, and no `hook_asked` is written.
-- Delivery: at the next tool boundary, `serve_hook` answers that one request `deny` with the reason "Owner question <id>: <text>. Reply in your next message, then go on." It goes through the existing `_hook_answer` and the existing deny close (`_close_denied`, manager.py:783-794), so the agent's call is closed and retried; the run is not failed. The row gets a new field `delivered_at` (set once). The state does not change to a new value: `delivered` is not a MissionQuestion state.
+- Delivery: at the next tool boundary, `serve_hook` answers that one request `deny` with the reason "Owner question <id>: <text>. Reply in your next message, then go on." It goes through the existing `_hook_answer` and the existing deny close (`_close_denied`, manager.py:786-797), so the agent's call is closed and retried; the run is not failed. The row gets a new field `delivered_at` (set once). The state does not change to a new value: `delivered` is not a MissionQuestion state.
 - Answer: the owner's answer is stored on the row (state answered). It is delivered the same way at the next tool boundary, once, as a deny reason with the answer text. A second answer is refused.
 - Ceilings: (1) delivery needs a tool call; a text-only stretch gets nothing until its next call; (2) the deny costs one call; (3) whether the model acts on the reason is INFERRED (stop note line 72); (4) if the run ends first, the row is superseded and shown on the mission; (5) mid-sentence reply is impossible.
 
@@ -115,10 +115,10 @@ Real-CLI confirmation that a deny reason reaches the model is not in these cards
 
 - No tests run (design only). Only this note was written; no commit, no remote, no network.
 - Whether Claude Code shows a hook deny reason to the model mid-run: not verified; stop-note BQ-2 must check it with the real CLI. SQQ-4 depends on it.
-- Whether a `deny` closed by `_close_denied` affects any retry budget or charge of the run: `_close_denied` was read (manager.py:783-794); the charge path was not traced.
+- Whether a `deny` closed by `_close_denied` affects any retry budget or charge of the run: `_close_denied` was read (manager.py:786-797); the charge path was not traced.
 - The policy judge inside `serve_hook` (after 1340) was not traced; SQQ-4 places delivery before it, and that placement is INFERRED to be safe.
 - The Attention.tsx and TUI lane code was read at the lines cited, not as whole files.
-- The full path from `result.reported_summary` to storage was read only at `executions.py:595-596`.
+- The full path from `result.reported_summary` to storage was read only at `executions.py:607-608`.
 - The `accepted` guard's effect on other mission paths (guards.py:256) was not checked beyond its docstring-level body.
 - The owner-answers file lives in the main repo; its line numbers are from grep.
 - Effort numbers are estimates, not measured.
