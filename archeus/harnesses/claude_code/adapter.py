@@ -287,12 +287,12 @@ class ClaudeCodeAdapter:
                                                        # grace then charges it LOST (fyq1575)
         if ended is not None and not isinstance(ended, dict):
             return base.ProcStatus('exited', None)
-        tombstone = ended is not None
         ended = ended or {}
         code = ended.get('exit_code')
-        # any tombstone (a refused start, a reconciled or killed end) is the answer: its stream
-        # is not its own, so it is not scanned for an exit (fyq1583 F5)
-        if code is None and not tombstone:
+        # a refused start never ran (its stream is not its own) and a reconciled tombstone is
+        # no exit; an {exit_code: None} end of a process that may have run reads its own
+        # stream's result (test_g24 no-code; T-2766 F5 reverted in review, fyq1583b)
+        if code is None and 'error' not in ended and ended.get('reconciled') is not True:
             res = _scan(handle)[0]
             if res:
                 code = 1 if res.get('is_error') else 0
