@@ -201,8 +201,9 @@ def _claude(path, offset, tail_bytes=None):
                           # _MAP_CAP + 1 (the pop runs only before an insert)
     lane_of_agent = {}    # sidechain agentId -> lane: one subagent, one lane
                           # (one entry per agent in this file, so not capped)
-    lane_seq = 0          # lanes handed out so far; NOT len(lane_of), which
-                          # stops growing at the cap and would reuse lanes
+    lane_seq = 0          # lanes handed out so far, NOT len(lane_of), which stops
+                          # growing at the cap; the 9th lane wraps to lane 1 on
+                          # purpose (owner Q283: 9+ parallel subagents are rare)
     open_calls = {}       # tool_use id -> (event index, content time)
     i = 0
     for o, obj in _scan(path, offset, tail_bytes):
