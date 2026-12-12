@@ -775,7 +775,10 @@ function PairStart() {
   const [label, setLabel] = useState('');
   const [code, setCode] = useState<PairingCode | null>(null);
   const [left, setLeft] = useState(0);
+  // Hide pressed and the withdraw failed: the code stays shown and still works (owner Q297)
+  const [stuck, setStuck] = useState(false);
   useEffect(() => {
+    setStuck(false);
     if (!code) return;
     const until = performance.now() + code.expires_in * 1000;
     const t = setInterval(() => {
@@ -786,8 +789,13 @@ function PairStart() {
     setLeft(code.expires_in);
     return () => clearInterval(t);
   }, [code]);
-  const withdraw = (shown: PairingCode) => {
-    void api.pairWithdraw(send(), { code: shown.code }).catch(() => undefined);
+  const withdraw = (shown: PairingCode): Promise<boolean> => {
+    try {
+      return api.pairWithdraw(send(), { code: shown.code }).then(() => true, () => false);
+    } catch {
+      // no session to send with (Q303): the code still expires on its own
+      return Promise.resolve(false);
+    }
   };
   // leaving the Clients page unmounts this form: a code still shown must not stay redeemable
   const shown = useRef(code);
@@ -801,8 +809,13 @@ function PairStart() {
     };
   }, []);
   const hide = () => {
-    if (code) withdraw(code);
-    setCode(null);
+    if (!code) return;
+    const was = code;
+    void withdraw(was).then((ok) => {
+      if (!mounted.current) return;
+      if (ok) setCode((c) => (c === was ? null : c));
+      else setStuck(true);
+    });
   };
   return (
     <Section title="Pair a client">
@@ -836,6 +849,9 @@ function PairStart() {
             Valid for <strong>{left} s</strong>, once. Scopes: {code.scopes.join(', ')}.{' '}
             <button type="button" onClick={hide}>Hide code</button>
           </p>
+          {stuck ? (
+            <p className="warn">Could not withdraw this code; it stays valid for {left} s.</p>
+          ) : null}
           {code.url ? (
             <>
               <QR text={code.url} label="QR code of the pairing link" />
