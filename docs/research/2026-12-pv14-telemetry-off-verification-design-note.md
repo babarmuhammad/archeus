@@ -15,7 +15,7 @@ PV-14 row, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:493`:
 
 The acceptance is "network capture + configuration proof". The row is gated on XR-9
 (`ARCHEUS_V2_ASSISTANT_LAYER.md:414-420`), which asks for "telemetry off and verified" before any
-third-party component or harness is adopted. XR-9 is still OPEN. STALE-LABEL (card fyq1033): ANSWERED, uniform gate (a) (owner-answers-r59.md:43 item 5). Its options are a uniform gate (a)
+third-party component or harness is adopted. XR-9 is answered: uniform gate (a) (owner-answers-r59.md:43 item 5; card fyq1033 label corrected). Its options are a uniform gate (a)
 and a case-by-case decision (b). The owner index recommends (a) (`docs/research/2026-12-v2-owner-decisions-index.md:42`).
 
 F-6 is "telemetry on by default" with status "requires decision" (`ARCHEUS_V2_ASSISTANT_LAYER.md:538`).
@@ -110,8 +110,7 @@ Configuration switches. UNVERIFIED for all of them: faster-whisper, CTranslate2,
 webrtcvad. The likely candidates are the Hugging Face hub offline flag (`HF_HUB_OFFLINE=1`) and
 `HF_HUB_DISABLE_TELEMETRY=1`, which controls hub download metadata calls. The repo does not record
 either. Pass gate: the pinned source must show a switch for every outbound call found in the
-static pre-scan. A call with no switch is a fail. Under XR-9 option (a), which the owner index recommends but the owner has not decided
-(`ARCHEUS_V2_ASSISTANT_LAYER.md:414`, `docs/research/2026-12-v2-owner-decisions-index.md:42`), the component is then not adopted.
+static pre-scan. A call with no switch is a fail. Under XR-9 uniform gate (a), decided by the owner (owner-answers-r59.md:43 item 5), the component is then not adopted.
 
 **Class B. Browser-side VAD (SPA).**
 Component: ricky0123/vad with onnxruntime-web (register rows 10 and 14; `docs/research/2026-12-v2-licence-register.md:52` and `:56`).

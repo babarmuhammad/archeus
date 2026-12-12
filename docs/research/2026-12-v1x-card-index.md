@@ -313,9 +313,9 @@ The added totals use the notes' likely values. Low and high are not summed here.
 Parked in `owner-questions-r55.md` (Q206-Q215, original):
 - Q206 (BQ-1): save timeout, 60 / 120 / 300 s (note recommends 120 s).
 - Q207 (BQ-2): what counts as saved (note recommends a new commit read by Core).
-- Q208 (BQ-6): where the backup harness is named (note recommends an ordered list in project resource preferences).
-- Q209 (BQ-5): when a harness counts as out (note recommends the spawn breaker, 3 in 600 s).
-- Q210 (BQ-7): account on the backup harness (note recommends only accounts the project already allows).
+- Q208 (Q-BQ3, card BQ-6): where the backup harness is named (note recommends an ordered list in project resource preferences).
+- Q209 (Q-BQ4, card BQ-5): when a harness counts as out (note recommends the spawn breaker, 3 in 600 s).
+- Q210 (Q-BQ5, card BQ-7): account on the backup harness (note recommends only accounts the project already allows).
 - Q212 (SQQ-4, SQQ-5; SQQ-3 and SQQ-6 at risk): how a side question reaches a running agent (note recommends one-time deny at the next tool boundary).
 - Q213 (SQQ-2): incomplete hand-back (note recommends report_invalid with a coordinator waiver).
 - Q214 (SQQ-1): parse before the 2000-character cut (note recommends this).

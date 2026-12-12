@@ -35,7 +35,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv12-own-call-retry-evidence-note.md | row 1 | retry a request whose header timeout may already have billed | Q65 | open |  |
 | docs/research/2026-12-pv12-own-call-retry-evidence-note.md | row 2 | failover stream that dies mid-reply closes with no error | Q64 | open |  |
 | docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q1 | authorise the minimal confinement proof now | Q-R60-PV13 | open |  |
-| docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q2 | MXC (ADR-0053) or native AppContainer as backend | Q-R60-PV13; Q-MXC-1 | open (contested: note reads 2026-12-02 ruling as the answer; index keeps ADR-0053) | CONFLICT |
+| docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q2 | MXC (ADR-0053) or native AppContainer as backend | Q-R60-PV13; Q-MXC-1 | open (contested: note reads 2026-12-02 ruling as the answer; index keeps ADR-0053); doc fixed (v2docfix17) | CONFLICT |
 | docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q3 | keep Windows Sandbox as optional tier | Q-R60-PV13 | open |  |
 | docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q4 | where the B2 trigger is defined | Q-R60-PV13; Q-MXC-1 | open |  |
 | docs/research/2026-12-pv13-confinement-status-note.md | PV13-Q5 | disposition of post-scan hardlink residual | Q-R60-PV13 | open |  |
@@ -59,7 +59,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q5 | idle window for an always-on component | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q6 | Porcupine AccessKey call allowed | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q7 | raw capture location | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
-| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 XR-9 option (a) or (b) | XR-9 gate form | r59 'V2 first ten' item 5 | answered r59 (2026-12-02) (uniform gate (a)) | CONFIRM |
+| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 XR-9 option (a) or (b) | XR-9 gate form | r59 'V2 first ten' item 5 | answered r59 (2026-12-02) (uniform gate (a)); doc fixed (v2docfix17) | CONFIRM |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 XR-9 sec 4 open point | bench install counts as adoption | Q-FYQ749 (note-level) | open |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 PV2R-Q2 link | XR-9 gate for every voice engine | r59 'V2 first ten' item 5 | answered r59 (2026-12-02) (Q142: to confirm) | CONFIRM |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 PV7-Q10 link | telemetry rows for exact browser version | Q-R60-PV7DRAFT | open |  |
@@ -107,8 +107,8 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-7 | local owner action on the machine | r59 'V2 second ten' item 3 | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-8 | OS-protected store for the sidecar token | r59 'V2 second ten' item 4 | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-9 | sidecar own Python environment | r59 'V2 cheap voice' | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-10 | transcript retention as typed text | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-11 | sidecar log content | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-10 | transcript retention as typed text | r59 'V2 cheap voice' | answered r59 (2026-12-02); doc fixed (v2docfix17) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-11 | sidecar log content | r59 'V2 cheap voice' | answered r59 (2026-12-02); doc fixed (v2docfix17) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-12 | Italian required | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-13 | Windows built-in STT as baseline | r59 'V2 cheap voice' | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-14 | no VAD in A1 | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
@@ -143,7 +143,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | PV23-N5 | key display on end state before stop reason | Q-R60-PV23DRAFT | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | PV23-N6 | ADR number assignment | Q-R60-PV23DRAFT | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-design-note.md | sec 10 items 1-10 | same ten questions as the ADR draft | Q-R60-PV23DRAFT | open |  |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q1 | persist a claim record in Core for V2 | Q-R60-PV24NOTE; Q141 (claim fields on Task, 2026-12-11) | open (Q141 contradicts the recommendation) | CONFLICT |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q1 | persist a claim record in Core for V2 | Q-R60-PV24NOTE; Q141 (claim fields on Task, 2026-12-11) | open (Q141 contradicts the recommendation); doc fixed (v2docfix17) | CONFLICT |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q2 | FAILED dependency: skip dependents or leave PENDING | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q3 | claim Attention items | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q4 | lease length and heartbeat | Q-R60-PV24NOTE | open |  |
@@ -260,9 +260,9 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ1 (BQ-1) | save-and-confirm timeout 60/120/300 s | Q206 | open |  |
 | docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ2 (BQ-2) | what counts as saved | Q207 | open |  |
 | docs/research/2026-12-pv33-pv37-stop-backup-note.md | Q-BQ6 (BQ-2a) | save window during STOPPING | Q267 | open |  |
-| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ3 | where the backup harness is named | Q208 | open (v1x index calls Q208 'BQ-6') | CLASH |
-| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ4 | when a harness counts as out | Q209 | open (v1x index calls Q209 'BQ-5') | CLASH |
-| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ5 | account on the backup harness | Q210 | open (v1x index calls Q210 'BQ-7') | CLASH |
+| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ3 | where the backup harness is named | Q208 | open (v1x index calls Q208 'BQ-6'); doc fixed (v2docfix17) | CLASH |
+| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ4 | when a harness counts as out | Q209 | open (v1x index calls Q209 'BQ-5'); doc fixed (v2docfix17) | CLASH |
+| docs/research/2026-12-pv33-pv37-stop-backup-note.md | sec 5 Q-BQ5 | account on the backup harness | Q210 | open (v1x index calls Q210 'BQ-7'); doc fixed (v2docfix17) | CLASH |
 | docs/research/2026-12-pv34-pv35-checker-gate-design-note.md | Q-CQ-a | which paths count as tests | Q228 | open |  |
 | docs/research/2026-12-pv34-pv35-checker-gate-design-note.md | Q-CQ-b | where the checker's tests come from | Q229 | open |  |
 | docs/research/2026-12-pv34-pv35-checker-gate-design-note.md | Q-CQ-c | in-session completion feedback | Q230 | open |  |
@@ -315,9 +315,9 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-b | who judges the plan | Q174; Q183 | answered by owner 2026-12-12 (Q174, Q183); note sec 4 still open | STALE-OPEN |
 | docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-c | how the plan arrives | Q183 | answered by owner 2026-12-12 (Q183); note sec 4 still open | STALE-OPEN |
 | docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PQ7a | allowlisted archeus plan submit row | Q268 | open |  |
-| docs/research/2026-12-pv42-obscura-evaluation.md | open Q1 (note: Q164) | is a non-Chromium engine needed | Q167 in substance; owner Q164 is a different topic | answered by owner 2026-12-12 (Q167 Obscura internal only; PV-7 stays Playwright); numbering clash | CLASH |
-| docs/research/2026-12-pv42-obscura-evaluation.md | open Q2 (note: Q165) | may the Obscura test run in an isolated container | Q166; owner Q165 is a different topic | answered by owner 2026-12-12 (Q166); numbering clash | CLASH |
-| docs/research/2026-12-pv42-obscura-evaluation.md | open Q3 (note: Q166) | if option C is wanted, which sites and legal review | Q167; owner Q166 is a different topic | answered by owner 2026-12-12 (Q167); numbering clash | CLASH |
+| docs/research/2026-12-pv42-obscura-evaluation.md | open Q1 (note: Q164) | is a non-Chromium engine needed | Q167 in substance; owner Q164 is a different topic | answered by owner 2026-12-12 (Q167 Obscura internal only; PV-7 stays Playwright); numbering clash; doc fixed (v2docfix17) | CLASH |
+| docs/research/2026-12-pv42-obscura-evaluation.md | open Q2 (note: Q165) | may the Obscura test run in an isolated container | Q166; owner Q165 is a different topic | answered by owner 2026-12-12 (Q166); numbering clash; doc fixed (v2docfix17) | CLASH |
+| docs/research/2026-12-pv42-obscura-evaluation.md | open Q3 (note: Q166) | if option C is wanted, which sites and legal review | Q167; owner Q166 is a different topic | answered by owner 2026-12-12 (Q167); numbering clash; doc fixed (v2docfix17) | CLASH |
 | docs/research/2026-12-pv5-tray-attention-design-note.md | sec 14 Q1,Q3-Q13 | tray process; poll; 30 s; hold; toasts; quiet hours; switch; identity; expiry; pairing; budgets; approvals spoken | r59 'V2 cheap voice and tray details'; r59 'V2 second ten' | answered in note (2026-12-02) (r59) |  |
 | docs/research/2026-12-pv5-tray-attention-design-note.md | sec 14 Q2 | tray may start Core at sign-in; follow-up OPEN-PV5-STARTCORE | r59 'V2 cheap voice' (flag for next pass) | open |  |
 | docs/research/2026-12-pv5-tray-hotkey-design-note.md | sec 6 PV5-Q1 | XR-9 gate applies to A3a | r59 'V2 second ten' item 1 | answered in note (2026-12-02) (r59) |  |
@@ -449,9 +449,9 @@ The note needs the answer copied in. Each row names the answer.
 
 Conflicts (owner entry and note disagree):
 
-- docs/research/2026-12-pv13-confinement-status-note.md, PV13-Q2: MXC (ADR-0053) or native AppContainer as backend (open (contested: note reads 2026-12-02 ruling as the answer; index keeps ADR-0053)).
+- docs/research/2026-12-pv13-confinement-status-note.md, PV13-Q2: MXC (ADR-0053) or native AppContainer as backend (open (contested: note reads 2026-12-02 ruling as the answer; index keeps ADR-0053)). Doc fixed (v2docfix17).
 - docs/research/2026-12-pv17-mcp-server-tool-design-note.md, sec 7 PV17-Q2: grant kind and scopes; expiry (note: under 180 days; Q-FYQ757: 30 days) (open).
-- docs/research/2026-12-pv24-claim-lock-board-design-note.md, sec 6 PV24-Q1: persist a claim record in Core for V2 (open (Q141 contradicts the recommendation)).
+- docs/research/2026-12-pv24-claim-lock-board-design-note.md, sec 6 PV24-Q1: persist a claim record in Core for V2 (open (Q141 contradicts the recommendation)). Doc fixed (v2docfix17).
 - docs/research/2026-12-pv39-mr4-side-questions-note.md, Q-B: what an execution with an incomplete hand-back becomes (open (conflict with Q186)).
 
 Label or numbering clashes (match by number is uncertain, so the coordinator must confirm before copying an answer):
@@ -464,18 +464,18 @@ Label or numbering clashes (match by number is uncertain, so the coordinator mus
 - docs/research/2026-12-pv28-task-fields-design-note.md, sec 9 Q4: which review_gate values in V1.x (open (label clash)).
 - docs/research/2026-12-pv28-task-fields-design-note.md, sec 9 Q7: client card view as a separate V2 card (open (label clash)).
 - docs/research/2026-12-pv28-task-fields-design-note.md, sec 9 Q9: seed check at first spawn (open (label clash)).
-- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ3: where the backup harness is named (open (v1x index calls Q208 'BQ-6')).
-- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ4: when a harness counts as out (open (v1x index calls Q209 'BQ-5')).
-- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ5: account on the backup harness (open (v1x index calls Q210 'BQ-7')).
-- docs/research/2026-12-pv42-obscura-evaluation.md, open Q1 (note: Q164): is a non-Chromium engine needed (answered by owner 2026-12-12 (Q167 Obscura internal only; PV-7 stays Playwright); numbering clash).
-- docs/research/2026-12-pv42-obscura-evaluation.md, open Q2 (note: Q165): may the Obscura test run in an isolated container (answered by owner 2026-12-12 (Q166); numbering clash).
-- docs/research/2026-12-pv42-obscura-evaluation.md, open Q3 (note: Q166): if option C is wanted, which sites and legal review (answered by owner 2026-12-12 (Q167); numbering clash).
+- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ3: where the backup harness is named (open (v1x index calls Q208 'BQ-6')). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ4: when a harness counts as out (open (v1x index calls Q209 'BQ-5')). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv33-pv37-stop-backup-note.md, sec 5 Q-BQ5: account on the backup harness (open (v1x index calls Q210 'BQ-7')). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv42-obscura-evaluation.md, open Q1 (note: Q164): is a non-Chromium engine needed (answered by owner 2026-12-12 (Q167 Obscura internal only; PV-7 stays Playwright); numbering clash). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv42-obscura-evaluation.md, open Q2 (note: Q165): may the Obscura test run in an isolated container (answered by owner 2026-12-12 (Q166); numbering clash). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv42-obscura-evaluation.md, open Q3 (note: Q166): if option C is wanted, which sites and legal review (answered by owner 2026-12-12 (Q167); numbering clash). Doc fixed (v2docfix17).
 
 Answers to confirm or verify in the note:
 
 - docs/research/2026-12-pv13-windows-sandbox-study.md, sec 6 item 5: accept Claude Code built-in file tools outside sandbox; r55 'V2 / PV-13' item 4; r59 'V2 PV-4, PV-12, PV-13, PV-25' (answered r59 (2026-12-02) as suggestion, not explicit).
 - docs/research/2026-12-pv13-windows-sandbox-study.md, sec 6 item 6: PV-20 target edition: Home only?; r55 'V2 / PV-13' item 5; r59 'V2 first ten'/second ten (ADR 2.7 Q6) (answered r59 (2026-12-02) as suggestion (Home only)).
-- docs/research/2026-12-pv14-telemetry-off-verification-design-note.md, sec 6 XR-9 option (a) or (b): XR-9 gate form; r59 'V2 first ten' item 5 (answered r59 (2026-12-02) (uniform gate (a))).
+- docs/research/2026-12-pv14-telemetry-off-verification-design-note.md, sec 6 XR-9 option (a) or (b): XR-9 gate form; r59 'V2 first ten' item 5 (answered r59 (2026-12-02) (uniform gate (a))). Doc fixed (v2docfix17).
 - docs/research/2026-12-pv14-telemetry-off-verification-design-note.md, sec 6 PV2R-Q2 link: XR-9 gate for every voice engine; r59 'V2 first ten' item 5 (answered r59 (2026-12-02) (Q142: to confirm)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-1: activation source and key (key-state probe); r59 'V2 second ten' item 5 (answered r59 (2026-12-02)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-2: review required before send; r59 'V2 cheap voice' (answered r59 (2026-12-02)).
@@ -484,8 +484,8 @@ Answers to confirm or verify in the note:
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-7: local owner action on the machine; r59 'V2 second ten' item 3 (answered r59 (2026-12-02) (suggestion)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-8: OS-protected store for the sidecar token; r59 'V2 second ten' item 4 (answered r59 (2026-12-02) (suggestion)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-9: sidecar own Python environment; r59 'V2 cheap voice' (answered r59 (2026-12-02) (suggestion)).
-- docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-10: transcript retention as typed text; r59 'V2 cheap voice' (answered r59 (2026-12-02)).
-- docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-11: sidecar log content; r59 'V2 cheap voice' (answered r59 (2026-12-02)).
+- docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-10: transcript retention as typed text; r59 'V2 cheap voice' (answered r59 (2026-12-02)). Doc fixed (v2docfix17).
+- docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-11: sidecar log content; r59 'V2 cheap voice' (answered r59 (2026-12-02)). Doc fixed (v2docfix17).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-12: Italian required; r59 'V2 cheap voice' (answered r59 (2026-12-02)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-13: Windows built-in STT as baseline; r59 'V2 cheap voice' (answered r59 (2026-12-02) (suggestion)).
 - docs/research/2026-12-pv2-voice-capture-design-note.md, Q-A1-14: no VAD in A1; r59 'V2 cheap voice' (answered r59 (2026-12-02)).

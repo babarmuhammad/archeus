@@ -120,11 +120,11 @@ Options (recommended first):
 
 Recommended owner decision: A now, with B as an optional test-only step (no product impact). Update PV-7 acceptance: no stealth, anti-detection, persona or TLS impersonation; Playwright on the installed Chrome with per-profile contexts.
 
-Open questions for the owner (not answered by evidence in this part):
-1. Q164 (new, proposed): is there any use case that needs a non-Chromium engine, or is Chrome-only enough? (A assumes Chrome-only.)
-2. Q165 (new, proposed): for option B, may we run the Obscura test in an isolated container on the PC (no install on the host, no credentials)? Recommended: yes, after the CPU and RAM check.
-3. Q166 (new, proposed): if C is ever wanted, which sites and which legal review would be required? Recommended: none for now; A stands.
-Parked as owner questions only; not sent to the owner from this part (subagents cannot ask the user).
+Questions for the owner (all answered by the owner on 2026-12-12, see each item):
+1. Answered, owner Q167 (`.collab/runs/owner-answers-r60.md:98`): Chrome stays the agent browser and Obscura is for internal tests only. The question was whether a non-Chromium engine is needed. The id Q164 clashed with the owner's Q164 (PV-8 audit, `.collab/runs/owner-answers-r60.md:95`), so it is not used.
+2. Answered, owner Q166 (`.collab/runs/owner-answers-r60.md:97`): run the Obscura container test (about 2 h, locked-down Docker, own pages, no logins), then decide on stealth with measurements. The id Q165 clashed with the owner's Q165 (PV-41), so it is not used.
+3. Answered, owner Q167 (`.collab/runs/owner-answers-r60.md:98`): option C is not wanted; Obscura is never used for agent browsing of other sites. The id Q166 clashed with the owner's Q166, so it is not used.
+Answered by the owner on 2026-12-12 (Q166, Q167 above); none is open.
 
 - Q179 (2026-12-12): no card uses Obscura until a need appears; Playwright on the installed Chrome stays the test browser.
 
