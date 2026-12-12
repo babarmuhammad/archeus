@@ -122,7 +122,7 @@ Open questions from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r
 - **R65F-02**: does the push-to-talk hotkey stop playback? This note limits the hotkey to opening capture (section 4); PV-4 section 1 names no interrupt trigger (`docs/research/2026-12-pv4-spoken-output-design-note.md:16`), and ADR-0050 section 4 lets the client stop playback.
 - **R65F-03**: does a hotkey press during playback open the microphone? PV-4 section 1 mutes it while speaking when A1 is present (`docs/research/2026-12-pv4-spoken-output-design-note.md:18`). No rule is set here.
 - **R65F-04**: which process speaks Attention items, the tray or a separate observe-only reader? See PV-15 section 6.
-- **R65F-05**: hold only, or "held or pressed" (V2:187, V2:189)? Question 2 recommends hold, matching ADR-0050 section 2 (`docs/architecture/decisions/ADR-0050.md:33-34`); the V2 wording is the owner's to amend.
+- **R65F-05**: hold only, or "held or pressed" (V2:187, V2:189)? Question 2 recommends hold, matching ADR-0050 section 2 (`docs/architecture/decisions/ADR-0050.md:33-34`); the V2 wording is the owner's to amend. Answered by the owner 2026-12-02 (r59, PV-5 Q5): hold only; the V2 wording at V2:187 and V2:189 is still to be amended to match.
 
 ## 7. Risks without a mitigation yet
 

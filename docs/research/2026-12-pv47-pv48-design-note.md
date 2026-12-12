@@ -98,23 +98,23 @@ Order: PQ-1, PQ-3 (parallel), PQ-2, PQ-4, PQ-5, PQ-6, PQ-7a, PQ-7, PQ-8. The V2 
 
 ## 4. Owner questions (with recommendations)
 
-- **Q-PV47-a (storage):** where intake Q&A lives.
+- **Q-PV47-a (storage):** Answered by the owner 2026-12-12 (Q180): a new MissionQuestion record (open, answered, superseded), one per question. where intake Q&A lives.
   1. New `MissionQuestion` entity (Recommended): history survives replans; one row per question.
   2. A list field on Mission: one row, but no per-question state.
   3. Events only: no query by state; the gate would scan the log.
-- **Q-PV47-b (what blocks settle):** which open questions stop a plan.
+- **Q-PV47-b (what blocks settle):** Answered by the owner 2026-12-12 (Q181): every open intake question blocks settling the plan. which open questions stop a plan.
   1. Every open intake question blocks settle (Recommended): simplest and matches "cannot be marked settled while open".
   2. Only questions the planner flags as blocking: less interview, a flag to maintain.
   3. Advisory only: fails the PV-47 check; not recommended.
-- **Q-PV48-a (write class for the gate):** which calls count as the first edit.
+- **Q-PV48-a (write class for the gate):** Answered by the owner 2026-12-12 (Q182): every write-class action, Bash writes included, is refused until the plan is approved; reads stay free. which calls count as the first edit.
   1. Every write-class action, including Bash that writes (Recommended): matches the policy classes the hook already judges.
   2. Only Edit and Write tools: Bash writes slip through.
   3. Every call except Read: blocks test runs before approval, too strict.
-- **Q-PV48-b (who judges the plan):** what the coordinator checks.
+- **Q-PV48-b (who judges the plan):** Answered by the owner 2026-12-12 (Q174, Q183): the coordinator approves the plan against the card before the first edit, and checks planned paths against Task.touches plus a read of the goal. what the coordinator checks.
   1. Deterministic check of declared paths against `Task.touches`, plus a coordinator read of the stated goal (Recommended): repeatable; the goal read is judgement.
   2. Deterministic only: fast, misses goal drift.
   3. Model judgement only: not repeatable; not recommended.
-- **Q-PV48-c (how the plan arrives):** a submit verb or parsing the worker's output.
+- **Q-PV48-c (how the plan arrives):** Answered by the owner 2026-12-12 (Q183): the worker sends the plan with `archeus plan submit`. a submit verb or parsing the worker's output.
   1. `archeus plan submit` verb (Recommended): explicit contract, allowed by the hook as a non-write call.
   2. Parse the first assistant message: no contract, fragile.
 

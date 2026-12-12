@@ -86,17 +86,17 @@ Order: AQ-1, AQ-2 (parallel after AQ-1 is merged), PQ-1 (from the pv47 note), AQ
 
 ## 5. Owner questions
 
-Q-AQ1 (away_safe default). What is the default of `away_safe` for a new task?
+Q-AQ1 (away_safe default). What is the default of `away_safe` for a new task? Answered by the owner 2026-12-12 (Q197): away_safe defaults to false, the first option.
 - Recommended: `false` (attended until the planner or owner marks it safe). Safe by default; costs a few confirmations.
 - `true` for read-only kinds (tests, reviews, reads), `false` for writes. Less friction; needs the planner to classify action classes correctly.
 - `true` everywhere. Not recommended: it makes the question-hold rule a no-op.
 
-Q-AQ2 (what "unattended" means). Which dispatches are held while a question is open?
+Q-AQ2 (what "unattended" means). Which dispatches are held while a question is open? Answered by the owner 2026-12-12 (Q198): unattended means automations and the engine loop; a command the owner starts always runs, so the first option applies.
 - Recommended: any dispatch whose actor is an automation or the engine loop (not a user command). No presence needed; matches what Core can see.
 - Also hold dispatches from a client that has gone `absent` in presence. Needs a new meaning for presence, which D6 (`presence.py:8-10`) rules out for now.
 - Hold everything, including user commands. Simplest, but blocks the owner from answering work he asked for.
 
-Q-AQ3 (thin-slice check strength). How strict is the planner's `e2e_check` rule?
+Q-AQ3 (thin-slice check strength). How strict is the planner's `e2e_check` rule? Answered by the owner 2026-12-12 (Q199): the planner refuses a code task without an end-to-end check that names a path in its touches; the coordinator judges thinness at plan approval.
 - Recommended: presence and `touches` containment in the planner (AQ-2), plus review by the coordinator that the named check reaches the stored result. Code cannot prove a slice is thin.
 - Planner also requires the check to be on an allowlist of test runners or entry-point patterns. Stricter, but brittle across harnesses.
 - Human review only, no planner rule. Least work, no enforcement.

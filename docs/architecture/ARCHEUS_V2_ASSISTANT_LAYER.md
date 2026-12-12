@@ -188,9 +188,9 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - no new agent loop;
   - no Core change;
   - the hotkey only opens push-to-talk capture (ADR-0050 §2).
-- **Security boundary:** the hotkey opens push-to-talk capture only while the key is held or pressed (ADR-0050 §2); the tray reads only the existing status mark (ADR-0027), never audio or transcripts.
+- **Security boundary:** the hotkey opens push-to-talk capture only while the key is held, hold only (ADR-0050 §2; owner r59 PV-5 Q5); the tray reads only the existing status mark (ADR-0027), never audio or transcripts.
 - **Acceptance:** the idle invariant for the tray process; the hotkey never opens the microphone
-  without the key held or pressed.
+  without the key held.
 - **Evidence:** idle CPU and wakeup measurements.
 
 ### V2-A3b — spoken Attention items (production)
