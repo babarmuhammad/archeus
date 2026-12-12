@@ -515,11 +515,12 @@ def _labels(item):
     return out
 
 
-def memory_text(conn, package_id, homes):
+def memory_text(conn, package_id, homes, cut=None):
     """The knowledge items of package *package_id* that are still CONFIRMED, as prompt
     text in the package's order, or '' when there are none (T-1093: what a project's
     `context injection` opt-in adds to an execution's prompt). The package's budget is
-    the size cap; secrets are redacted and homes scrubbed."""
+    the size cap; secrets are redacted and homes scrubbed. A dict passed as *cut* is
+    filled with what the trim did (Q270): bytes_in, bytes_kept and the dropped item ids."""
     pkg = rows.get(conn, entities.ContextPackage, package_id)
     entries = []                                    # (item id, rendered line), package order
     for it in pkg.entity.items if pkg is not None else ():
@@ -537,6 +538,7 @@ def memory_text(conn, package_id, homes):
     text = scrub_shape(scrub_text(redact('\n'.join([MEMORY_HEADER % package_id] + lines)), homes))
     limit = (getattr(pkg.entity, 'budget', None) or {}).get('limit_tokens') if pkg is not None else None
     if limit is None or tokens_estimate(text) <= limit:
+        _cut(cut, text, text, [])
         return text
     out = text.split('\n')
     size, kept = len(out[0]), 1                     # the header line
@@ -548,12 +550,23 @@ def memory_text(conn, package_id, homes):
     if kept == 1:
         log.warning('memory text of package %s not rendered: the header and its first item '
                     'need more than the limit of %s tokens', package_id, limit)
+        _cut(cut, text, '', [item_id for item_id, _ in entries])
         return ''
     dropped = [item_id for item_id, _ in entries[kept - 1:]]
     if dropped:
         log.info('memory text of package %s trimmed to its limit of %s tokens; dropped items: %s',
                  package_id, limit, ' '.join(dropped))
-    return '\n'.join(out[:kept])
+    rendered = '\n'.join(out[:kept])
+    _cut(cut, text, rendered, dropped)
+    return rendered
+
+
+def _cut(cut, before, after, dropped):
+    """Fill *cut* (memory_text's out-dict, Q270) with the bytes before and after the trim
+    and the ids of the items it dropped."""
+    if cut is not None:
+        cut.update(bytes_in=len(before.encode('utf-8')), bytes_kept=len(after.encode('utf-8')),
+                   dropped=list(dropped))
 
 
 def assemble(conn, subject_kind, subject_id, *, query=None, levels=P.LEVELS,
