@@ -818,7 +818,7 @@ function PairStart() {
         <ActionButton
           label="Start pairing"
           scope="admin"
-          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: ['observe', 'control', 'approve'] })}
+          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: null })}
           onDone={(out) => {
             // the request outlived the form: nothing shows this code, so withdraw it now
             if (!mounted.current) {

@@ -738,8 +738,9 @@ def test_the_request_bodies_that_take_an_enum_use_the_same_words_as_their_types(
     assert (set(schemas.SET_OPT_IN['properties']['kind']['enum'])
             == set(schemas.TYPES['OptIn']['properties']['kind']['enum'])
             == set(entities.OPT_IN_KINDS))
+    # fyq1557: a pairing offers only what Core grants a paired client, a subset of the launch scopes
     assert (set(schemas.PAIR_START['properties']['scopes']['items']['enum'])
-            == set(schemas.LAUNCH_CODE['properties']['scopes']['items']['enum']))
+            <= set(schemas.LAUNCH_CODE['properties']['scopes']['items']['enum']))
     assert set(schemas.REDEEM['properties']['platform']['enum']) == {'web', 'desktop'}
     assert set(schemas.PAIR_REDEEM['properties']['platform']['enum']) == {
         'web', 'desktop', 'ios', 'android'}
