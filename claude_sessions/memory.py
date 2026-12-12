@@ -259,6 +259,14 @@ def _pid_alive(pid):
     return proc.pid_alive(pid)
 
 
+def _lock_age(p):
+    """Seconds since the lock file was written; 0 when it cannot be stat'ed (then it is kept)."""
+    try:
+        return time.time() - os.path.getmtime(p)
+    except OSError:
+        return 0.0
+
+
 def _claim_in_progress(p):
     """An empty lock file a few seconds old: an O_EXCL claim whose JSON is not written yet."""
     try:
@@ -334,16 +342,21 @@ def clear_scan_lock(project_path):
     global _scan_lock_root
     p = _scan_lock_path(project_path)
     root = _lock_root(project_path or '')
+    me = threading.get_ident()
     removable = True                          # no file: nothing of a live owner's to protect
     if p and os.path.isfile(p):
         try:
             with open(p, encoding='utf-8') as f:
                 data = json.load(f)
         except Exception:
-            data = None                       # unparsable / truncated: undescribable, removable
+            data = None                       # unparsable / truncated: no pid to judge by
         pid = data.get('pid') if isinstance(data, dict) else None
         if pid is None:
-            removable = not _claim_in_progress(p)     # an O_EXCL claim whose JSON is not written yet stays
+            # no pid to judge by: an O_EXCL claim whose JSON is not written yet stays; otherwise only
+            # the thread that won the lock may clear it, or the lock is old enough to be dead
+            removable = (not _claim_in_progress(p)
+                         and (_scan_lock_owner.get(root) == me
+                              or _lock_age(p) > SCAN_LOCK_STALE_SEC))
         else:
             # our own pid counts only if this process acquired the lock: a second thread here
             # must not delete a claim it never won
@@ -354,7 +367,10 @@ def clear_scan_lock(project_path):
                 os.remove(p)
             except Exception:
                 pass                          # the real owner may have removed it first
-    if not removable and _scan_lock_owner.get(root) != threading.get_ident():
+    owner = _scan_lock_owner.get(root)
+    if owner is not None and owner != me:
+        return                                # another thread of this process owns the record: keep it
+    if not removable and owner != me:
         return                                # a declined clear leaves another thread's claim alone
     _scan_lock_roots.discard(root)
     _scan_lock_owner.pop(root, None)
