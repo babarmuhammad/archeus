@@ -40,7 +40,7 @@ Progress after failed work (keep the spent formula, show accepted scope beside i
 | **PINNED** | `archeus/core/routing/usage.py:15`, `:53` | Weekly window maps to `7d`; legacy feed currently supplies Claude Code account readings, unknown for other harnesses. |
 | **PINNED** | `archeus/core/engine.py:293`, `archeus/core/application/work.py:328` | Admission handles capacity/conflicts; transactional dispatch checks mission and active plan. Put mandatory estimate guard in dispatch, not only scheduler. |
 | **PINNED** | `archeus/core/execution/manager.py:411`, `:422`, `archeus/harnesses/base.py:148` | Execution specification already carries prompt and task contract. |
-| **PINNED** | `manager.py:968` (STALE 2026-12-12: now the deny check, not end-recording), `:1026` | Adapter result reaches Core’s end-recording path. Natural hand-back parser seam. |
+| **PINNED** | `manager.py:1026` (`collect_result` call; `:968` is the deny check, not end-recording) | Adapter result reaches Core’s end-recording path. Natural hand-back parser seam. |
 | **PINNED** | `archeus/api/routes.py:140`, `:145`, `:764` | Existing mission, mission-plan and task-execution reads. |
 | **PINNED** | `routes.py:1259`, `:1260`; `clients/app/src/api/stream.ts:120` | Event polling/stream and client resynchronization already exist. |
 | **PINNED** | `clients/app/src/surfaces/Mission.tsx:35`, `:292`, `:489`; `archeus/cli/tui/screens.py:247` | GUI already exposes mission plan/current work; TUI already renders missions. |

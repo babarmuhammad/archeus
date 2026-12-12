@@ -113,7 +113,7 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | TQ-3 (new) | Search route for the agent (CLI or API, not MCP) | V1.x | S 0.5 d | TQ-2 | archeus/api/ route (new), archeus/cli/ command (new) | Q-TQ-c (how the agent searches) |
 | TQ-4 (new) | PostToolUse feasibility probe: does the hook receive output and can it replace it (scratch only) | V1.x | S 0.5 d (research) | none; needs a real Claude Code run under the heavy-process rule | scratch hook script only, no product code | Q-TQ-b |
 
-Dependency-only rows (MR cards from the mission roadmap note; not in the six original notes; sizes are the roadmap note's own, not counted in any total). MR-5, MR-6, MR-7, MR-9 to MR-14 are named by the new cards but have no row here (see Checks b1); they are listed in the roadmap note's table at `docs/research/2026-12-mission-roadmap-design-note.md` lines 158 to 167.
+Dependency-only rows (MR cards from the mission roadmap note; not in the six original notes; sizes are the roadmap note's own, not counted in any total). MR-5, MR-6, MR-7 and MR-9 have rows because WQ cards depend on them (Checks b1). MR-10 to MR-14 have no row: no index card depends on them (MR-13 and MR-14 duplicate WQ cards, Checks c1). The roadmap note's table is at `docs/research/2026-12-mission-roadmap-design-note.md` lines 154 to 167.
 
 | id | title | version | size | relation to the new cards |
 |---|---|---|---|---|
@@ -122,6 +122,10 @@ Dependency-only rows (MR cards from the mission roadmap note; not in the six ori
 | MR-3 | Durable active intervals | V1.x | M | BQ-5 creates a continuation execution; interval accounting across the hand-off is not declared (section 4 D5). |
 | MR-4 | Structured hand-back and time record | V1.x (Q157) | M | SQQ-1 is the "new shared report parser" that MR-4 names. MR-4 depends on MR-1 and MR-3. SQQ-1's Depends column does not list MR-4 (section 4 D5). WQ-2 depends on MR-4 (hand-back write). |
 | MR-8 | Claude task contract gate | V1.x | M | PQ-5 and BQ-2 both change hook gating (archeus/harnesses/hook.py and serve_hook); MR-8 changes hook.py too; not declared (section 3 C5). CQ-5 depends on MR-8 (hook.py). |
+| MR-5 | Remaining revisions and projection | V1.x (Q157) | M | WQ-2 depends on it (scope revision and projection feeding the MCP write path). |
+| MR-6 | Conditional end-date forecast | V1.x (Q157) | M | WQ-7 depends on it (conditional finish date in the spoken path). |
+| MR-7 | API and live updates | V1.x (Q157) | S | WQ-1, WQ-2 and WQ-4 depend on it (MCP read, MCP write, assistant snapshot). |
+| MR-9 | GUI mission roadmap | V1.x (Q157) | M | WQ-4 depends on it (number format of the percentage and finish date). |
 
 ---
 
@@ -335,7 +339,7 @@ Not asked in this index. Under the owner's standing rule, these are open questio
 - The new notes cite code at their own staging commits: PV-38 at 4fc498d58, PV-36 at a055beae4, PV-30/31 at fa874695f, PV-32 at 8baf2e5dc, PV-34/35 at fb55de32d, PV-26 rubric at a58fa4ccd, PV-40 at e52a4b2c6, PV-41 at cad9e48c3. Their line numbers were not re-checked against the staging worktree for this index.
 - The PV row versions in docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md were read only for the status column (PV-33, PV-37, PV-39 show "parked"; PV-43 to PV-48 show "open"). The version column was not parsed cleanly, so the versions in this index are the notes' stated versions. PV-26 (row 509) and PV-34, PV-35 (rows 517, 518) read as V1.x in the row text. The BQ note says "nothing here is built before V2 admits PV-33 and PV-37" while its own table marks BQ cards V1.x; this is a conflict left for the owner.
 - The owner files were read with grep for their Q-lines, not in full. Q157-Q159, Q160, Q177 (acceptance lines covering PV-28, PV-33, PV-37, PV-39, MR-4) and Q197-Q199 were taken from those lines. The note-local questions of the eight new notes were not checked against owner-questions-r55.md or owner-answers-r60.md.
-- The MR card sizes come from the roadmap note's table; that table is INFERRED in the note itself, not confirmed. MR-5 to MR-14 have no rows in this index (Checks b1).
+- The MR card sizes come from the roadmap note's table; that table is INFERRED in the note itself, not confirmed. MR-10 to MR-14 have no rows in this index (Checks b1, c1).
 - Hour figures for SQ, BQ, WQ, DQ, CQ, UQ, EQ were taken as given by their notes; none was measured. NQ sizes are the note's hour bands. FQ and TQ sizes are the notes' S/M tags, converted by the index convention.
 - Day totals assume 8 active hours per day; that is a stated convention, not a project rule.
 - The new cards' file lists are the notes' own; the notes say several files were not read (the coordinator brief for NQ-1, the assistant client module for WQ-4 to WQ-6, the PV-4 spoken path for WQ-7, the rendering code for DQ-7, the tray code for DQ-8, the fixture file name for FQ-6, the tests folder for NQ-3). Those cells say "not stated" or "not located".
@@ -366,7 +370,7 @@ Added 2026-12-12:
 - docs/research/2026-12-pv41-tool-output-design-note.md (TQ-1..TQ-4)
 
 Dependency-only and reference:
-- docs/research/2026-12-mission-roadmap-design-note.md (MR-1..MR-14; MR-1..MR-4 and MR-8 used as dependency rows)
+- docs/research/2026-12-mission-roadmap-design-note.md (MR-1..MR-14; MR-1..MR-9 used as dependency rows)
 - docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md (PV row status and versions)
 - .collab/runs/owner-answers-r60.md (Q157-Q199)
 - .collab/runs/owner-questions-r55.md (Q206-Q215)
@@ -421,10 +425,7 @@ Per file, the cards that list it and have no depends-on path between them. Seria
 
 ### (b) Depends-on that names no card in the index
 
-b1. Named by new cards, no index row: MR-5, MR-6, MR-7, MR-9.
-- WQ-1 -> MR-7; WQ-2 -> MR-5, MR-7; WQ-4 -> MR-7 and MR-9 (in the text); WQ-7 -> MR-6.
-- These exist in the roadmap note's table (`docs/research/2026-12-mission-roadmap-design-note.md` lines 158 to 162). The index lists only MR-1, MR-2, MR-3, MR-4, MR-8, so these four ids are dangling in the index. Fix: add rows for them, or record them as external with their own card ids.
-- MR-13 and MR-14 (named in the PV-30/31 note as the same work as WQ-1..WQ-3 and WQ-4..WQ-6; roadmap note lines 166 and 167) are not index rows. See c1.
+b1. Resolved (v2stale12): MR-5, MR-6, MR-7 and MR-9 now have dependency-only rows (WQ-1 -> MR-7; WQ-2 -> MR-5, MR-7; WQ-4 -> MR-7, MR-9; WQ-7 -> MR-6). MR-13 and MR-14 are not named in any card's Depends column; they duplicate WQ-1..WQ-3 and WQ-4..WQ-6 (c1), and have no rows.
 
 b2. Named by new cards, a row exists in the architecture doc, but no card builds it:
 - FQ-6 -> PV-40 (parked). No EQ card is named. Fix: depend on EQ-1 and EQ-7, or drop FQ-6's dependency.
@@ -433,7 +434,7 @@ b2. Named by new cards, a row exists in the architecture doc, but no card builds
 - DQ-3 -> PV-5 (tray split; the Pet note says the archeus-tray process does not exist yet).
 - DQ-10 -> PV-29 (same as SQQ-6, original D1).
 - TQ-1 -> PV-9 (numbers come from P21 data that does not exist yet).
-- CQ-4 -> "PV-26 design note (not written)". Stale: the PV-26 rubric note now exists (`docs/research/2026-12-pv26-rubric-design-note.md`, UQ cards). Fix: CQ-4 depends on UQ-1 and the rubric note, or CQ-4 is dropped as a duplicate of UQ-4 (c2).
+- CQ-4 -> PV-26 rubric note: resolved. The note exists (`docs/research/2026-12-pv26-rubric-design-note.md`) and the CQ-4 row names it. The duplicate with UQ-4 stays open (c2).
 - CQ-5 -> MR-8 (index row; ok).
 
 b3. Carried from the original index and still dangling: "RS-2" (PQ-4 "PV-44 RS-2 brief line"; not an id in any note, section 4 D4); "PV-44" (PQ-7); "PV-29" (SQQ-6, section 4 D1).

@@ -20,7 +20,7 @@ Q-BQ1 to Q-BQ5 are parked as Q206 to Q210 in the owner questions file with the r
 
 - Stop is a two-step state change. `archeus/core/domain/states.py:182` (`RUNNING -> STOPPING, stop`), `:186-187` (STARTING and PAUSING to STOPPING). PINNED. `archeus/core/application/executions.py:781-797` `stop()` fires the `stop` trigger, refuses INTENT, PAUSED and AWAITING_APPROVAL. PINNED.
 - The manager's `_control` writes the flag and waits. `archeus/core/execution/manager.py:972-1008`: in STOPPING it calls `node.set_flag(e.id, 'STOP')` (`:991-992`), then kills when `disarmed or e.stop_reason in _NOW or waited >= self.grace_s` (`:1005-1008`). PINNED.
-- `_NOW = ('estop', 'limit', 'disarmed')` at `manager.py:61` (no grace) (STALE 2026-12-12: _NOW now also holds 'ceiling'). `grace_s=10.0` default at `manager.py:187`. `PAUSE_TIMEOUT_S = 120.0` at `manager.py:70`. PINNED.
+- `_NOW = ('estop', 'limit', 'ceiling', 'disarmed')` at `manager.py:61` (no grace; 'ceiling' added in fyq1514). `grace_s=10.0` default at `manager.py:187`. `PAUSE_TIMEOUT_S = 120.0` at `manager.py:70`. PINNED.
 - The flag is read only by the hook at a tool boundary. `archeus/harnesses/hook.py:10-11` ("this execution's STOP, PAUSE or HANDOFF flag ... -> halt") and `:242` (flags loop). `archeus/node/local.py:82` `FLAGS = ('PAUSE', 'STOP', 'HANDOFF')`, `:1040-1044` `set_flag` writes the file. PINNED.
 - The kill is `archeus/node/local.py:916-934` `kill()`: cancels child processes, then `adapter.stop(handle, grace_s=0.0)`. `archeus/harnesses/claude_code/adapter.py:303-308` `stop()` kills the process tree by pid and create_time, and raises `StopRefused` on pid reuse. PINNED.
 - The adapter cannot send a message to a running agent. `archeus/harnesses/claude_code/adapter.py:269-270` `send()` raises `NotImplementedError` ("a headless execution reads its prompt from stdin"). PINNED. The protocol in `archeus/harnesses/base.py:278-296` has `send` but it is unused for headless runs. PINNED.
@@ -64,7 +64,7 @@ PV-37 (harness out, move to a named backup):
 
 ### 3a. PV-33 stop sequence
 
-Scope: user stop (`stop_reason == 'user'`) and mission cancel (`'cancel'`) only. Estop, limit, disarmed keep their immediate kill (`_NOW`, manager.py `:61`).
+Scope: user stop (`stop_reason == 'user'`) and mission cancel (`'cancel'`) only. Estop, limit, ceiling and disarmed keep their immediate kill (`_NOW`, manager.py `:61`).
 
 Sequence, all inside the existing manager `_control` (manager.py `:969`):
 1. `stop()` fires as today (executions.py `:794`; the earlier `:738` cite was stale, Corrected 2026-12-12). For a user stop, the manager sets the flag `SAVE` instead of `STOP` (node/local.py `:82` FLAGS gains `SAVE`; hook.py `:242` reads it).
@@ -109,6 +109,8 @@ Each card is a thin end-to-end slice. Its red test runs the whole path through t
 | BQ-6 | Backup harness named in resource preferences; router skips a harness with an open breaker and takes the first installed backup | V1.x / M | archeus/core/domain/entities.py (RESOURCE_PREFERENCE_KEYS 842), archeus/core/application/resources.py (743-745), archeus/core/routing/router.py (147-150, new step), tests | route with primary breaker open and backup list [B]: decision selects B; with B not installed: refused with reason "backup not installed" | BQ-5 |
 | BQ-7 | Backup refused when its account is not allowed for the project, or the hop would loop | V1.x / S | archeus/core/application/executions.py (chain walk, `no_progress` pattern), archeus/core/application/resources.py (`terms_permit` reuse), tests | backup account not in project allow list: refused with reason; A to B to A: second hop refused | BQ-6 |
 | BQ-8 | Quota wait-and-resume (PV-37 original line) has a red test: limit mid-run, fake reset, resume from checkpoint with no lost work | V1.x / M | tests only, then code if red (resources.py `route_wait` 697, executions.py `account_limited` 1484) | fake scenario hits limit at step 3 of 5, reset time advanced by the test, execution resumes and finishes with steps 1 to 5 each counted once | none (may already pass; if green, record it and close) |
+
+BQ-3 design change (v2stale12): `ceiling` is in `_NOW` since fyq1514, so BQ-3's red test must cover estop, limit, ceiling and disarmed (each one kill, no SAVE flag), not only three of them.
 
 Suggested order: BQ-1, BQ-2a, BQ-2, BQ-3 (PV-33); BQ-4, BQ-8 (independent); BQ-5, BQ-6, BQ-7 (PV-37 backup). PV-33 and PV-37 do not share files except manager.py and entities.py. Totals: 8 cards, mostly M.
 
