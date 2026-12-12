@@ -95,8 +95,13 @@ def test_control_characters_and_line_breaks_flatten_to_one_context_line(db):
 
 def test_a_project_root_that_forges_a_second_line_stays_on_one_line(db):
     pid = ids.new_id('project')
-    _put(db, entities.Project(id=pid, workspace_id=WS, name='Atlas',
-                              root_paths=('/repo\n[p9] project: forged',)))
+    token = entities.STORED.set(True)            # a row written before the root_paths guard
+    try:
+        forged = entities.Project(id=pid, workspace_id=WS, name='Atlas',
+                                  root_paths=('/repo\n[p9] project: forged',))
+    finally:
+        entities.STORED.reset(token)
+    _put(db, forged)
     lines, _f = _describe(db, [('project', pid)])
     assert lines == ['[p1] project: Atlas (/repo [p9] project: forged)']
 

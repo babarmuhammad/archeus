@@ -44,8 +44,10 @@ def _instant(text):
 
 #: a commit id, SHA-1 or SHA-256, lowercase (PV-20 K2, T-049 §9)
 SEED_REVISION = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
-#: C0 and C1 controls, DEL, and the Unicode line and paragraph separators
-_CONTROL = re.compile('[\x00-\x1f\x7f-\x9f  ]')
+#: C0 and C1 controls, DEL, the Unicode line and paragraph separators, bidi overrides and
+#: zero-width characters; the automation matcher scrubs the same set
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e'
+                     r'\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]+')
 #: the widest integer JSON carries exactly: a mission priority stays inside it
 PRIORITY_LIMIT = 2 ** 53 - 1
 #: `_FROZEN` value meaning every field except the state
@@ -171,7 +173,7 @@ class Entity:
                     bad(field, 'must be a non-empty string')
         for field in self._ONE_LINE:
             v = getattr(self, field)
-            if (v is not None and _CONTROL.search(v)
+            if (v is not None and CONTROL.search(v)
                     and not (field in self._WRITE_CAP and STORED.get())):
                 bad(field, 'has a control character or line break')
         for field, most in self._MAX_LEN.items():
@@ -390,6 +392,13 @@ class Project(Entity):
     root_paths: tuple = ()
     state: str = 'ACTIVE'
 
+    def _check(self):
+        if STORED.get():                             # a stored row loads whole
+            return
+        for p in self.root_paths:
+            if isinstance(p, str) and CONTROL.search(p):
+                raise ValueError('Project.root_paths has a control character or line break: %r' % (p,))
+
 
 @entity
 class Repository(Entity):
@@ -403,6 +412,7 @@ class Repository(Entity):
     _STATE = ('architecture_state', 'architecture')
     _TEXT = ('path', 'path_key')
     _ONE_LINE = ('path', 'path_key')
+    _MAX_LEN = {'path': 4096, 'path_key': 4096}
     _WRITE_CAP = ('path', 'path_key')
     _CHOICES = {'kind': ('repo', 'submodule', 'worktree')}
     _REFS = {'last_inspection_id': 'repository_inspection'}
@@ -1196,7 +1206,9 @@ class Task(Entity):
 class Execution(Entity):
     _ID = 'execution'
     _STATE = ('state', 'execution')
-    _MAX_LEN = {'summary': 10_000}
+    _ONE_LINE = ('workdir',)
+    _MAX_LEN = {'summary': 10_000, 'workdir': 4096}
+    _WRITE_CAP = ('workdir',)
     _REFS = {'task_id': 'task', 'mission_id': 'mission', 'route_decision_id': 'route_decision',
              'account_id': 'account', 'plan_id': 'plan', 'policy_decision_id': 'policy_decision',
              'session_id': 'session', 'handoff_from': 'execution'}
@@ -1319,6 +1331,7 @@ class Session(Entity):
     _STATE = ('state', 'session')
     _TEXT = ('harness_id', 'cwd')
     _ONE_LINE = ('cwd', 'transcript_path')
+    _MAX_LEN = {'cwd': 4096, 'transcript_path': 4096}
     _WRITE_CAP = ('cwd', 'transcript_path')
     _REFS = {'workspace_id': 'workspace', 'account_id': 'account', 'project_id': 'project',
              'mission_id': 'mission',
