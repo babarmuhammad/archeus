@@ -976,9 +976,9 @@ function bindSideGrips(){
    faked. An unlisted key is supported, so a page naming a capability nothing
    declares would read as available — which is what the orphan gate is for. */
 function harnessOf(cfgdir){
-  const want=(cfgdir||ST.active_cfgdir||'').toLowerCase();
+  const want=cfgdir||ST.active_cfgdir||'';
   const hs=ST.harnesses||[];
-  return hs.find(h=>(h.homes||[]).some(x=>(x||'').toLowerCase()===want))||hs[0]||null;
+  return hs.find(h=>(h.homes||[]).some(x=>sameHome(x,want)))||hs[0]||null;
 }
 function capOf(key,cfgdir){
   if(!key)return{ok:true,why:''};
@@ -3505,8 +3505,8 @@ async function handoffS(i){
      pi-only machine does not default to a Claude account it cannot run. */
   const opts=ST.accounts.map(a=>[a.dir,a.name]).concat((ST.launch_targets||[])
     .filter(t=>t.kind==='harness'&&t.hid!=='claude').map(t=>[t.cfgdir,t.label]));
-  const own=(s.cfgdir||'').toLowerCase();
-  opts.sort((a,b)=>((b[0]||'').toLowerCase()===own)-((a[0]||'').toLowerCase()===own));
+  const own=s.cfgdir||'';
+  opts.sort((a,b)=>sameHome(b[0],own)-sameHome(a[0],own));
   const v=await ask('Hand off — '+(s.title||s.sid.slice(0,8)),
     [{label:'Start the new chat under account',type:'select',options:opts}],
     "A new chat opens in this project, seeded with this session's transcript as "
@@ -4993,8 +4993,9 @@ async function pgPlugins(nav){
   const accts=(d.accounts||[]);
   // a read-only CLI has no home of its own to name, so it must not keep the one from another CLI
   DEFAULT_HOME=d.readonly?'':(d.active_dir||'');
-  CASE_INS=!!d.case_insensitive;
-  if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct;}
+  ACTIVE_KEY=d.readonly?'':(d.active_key||'');
+  HOMEKEYS=new Map((d.accounts||[]).filter(a=>a.key).map(a=>[a.dir,a.key]));
+  if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct||DEFAULT_HOME;}
   else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
   const vers=sameAcct(VER_ACCT,acct)?VER:null;
   PLDATA=d;
@@ -5120,10 +5121,14 @@ async function pgPlugins(nav){
    question asked of the whole toolchain, and a plugin update and a Claude Code
    update are the same kind of action with the same kind of risk. */
 let VER=null,VER_ACCT='';   // VER_ACCT: the account (PLACCT) VER was read for; '' is the default account
-let VER_SEQ=0,DEFAULT_HOME='',CASE_INS=false;   // every read of VER takes a number, so a late answer never overwrites a newer one
-/* the server names the active home by its absolute dir (active_dir); '' means that same home */
-const acctNorm=d=>{const s=String(d||DEFAULT_HOME).replace(/[\\/]+$/,'');return CASE_INS?s.toLowerCase():s};
-const sameAcct=(a,b)=>acctNorm(a)===acctNorm(b);
+let VER_SEQ=0,DEFAULT_HOME='',ACTIVE_KEY='',HOMEKEYS=new Map();   // every read of VER takes a number, so a late answer never overwrites a newer one
+/* the server names the active home by its absolute dir (active_dir) and sends one key per home
+   (active_key, accounts[].key: normcase(realpath), see gui_api._home_key). Homes are compared by
+   that key only; '' is the active home. A dir no listed account names compares as itself. */
+const homeKey=d=>!d||d===DEFAULT_HOME?ACTIVE_KEY:(HOMEKEYS.has(d)?HOMEKEYS.get(d):d);
+const sameAcct=(a,b)=>homeKey(a)===homeKey(b);
+/* for a cfgdir that may be blank: blank matches only blank, never the active home */
+const sameHome=(a,b)=>(a||'')&&(b||'')?sameAcct(a,b):(a||'')===(b||'');
 /* archeus's own version. A separate card from Claude Code's on purpose: it
    has no channel and no rollback (PyPI is not a versions directory on disk),
    and the one thing it does have that Claude Code's does not is a refusal —
@@ -7828,8 +7833,7 @@ const targetRow=k=>targets().find(t=>t.key===k)||targets()[0]||
 /* A session already on disk belongs to whichever home it was recorded under —
    the row is the source, never the picker. */
 function targetOfCfgdir(cfgdir){
-  const hit=targets().find(t=>t.cfgdir&&cfgdir&&
-    t.cfgdir.toLowerCase()===String(cfgdir).toLowerCase());
+  const hit=targets().find(t=>t.cfgdir&&cfgdir&&sameHome(t.cfgdir,cfgdir));
   return hit?hit.key:'claude';
 }
 /* (ok, why) for one control under the CURRENT target. Same table the nav rows

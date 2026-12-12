@@ -4712,6 +4712,13 @@ def api_plan_edit(q, body):
 
 # ── plugins & worktrees ──────────────────────────────────────
 
+def _home_key(d, fold):
+    """The one key the Plugins page compares a home by: normcase(realpath), folded to
+    lower case only where the filesystem folds case (macOS as Windows)."""
+    k = os.path.normcase(os.path.realpath(d))
+    return k.lower() if fold else k
+
+
 def api_plugins(q, body):
     """Marketplaces, installed plugins, and what each one ships — for ONE
     account, plus which OTHER accounts have each of them.
@@ -4728,17 +4735,23 @@ def api_plugins(q, body):
     ponytail: one `codex plugin list` per Codex home on that tab. Fine at the one
     or two homes a Codex user has; revisit if that ever grows.
     """
+    from . import denygen
     from . import harnesses as _h
     from . import plugins
     cfgdir = q.get('cfgdir')
     out = plugins.summary(cfgdir)
     out['recommended'] = plugins.recommendations(cfgdir)
-    # a blank cfgdir means the ACTIVE home (of(None) is always Claude Code), not accounts[0]
-    out['active_dir'] = _c.resolve_config_dir(None)
     # macOS volumes are case-insensitive by default, as Windows; folding stopped there would split one home in two
-    out['case_insensitive'] = sys.platform in ('win32', 'darwin')
+    fold = denygen._case_insensitive_fs()
+    out['case_insensitive'] = fold
+    # the page compares these keys and nothing else: one key per home, so spellings of one dir agree
+    # a blank cfgdir means the ACTIVE home, read per request (the module attribute is set once at import)
+    # only the Claude harness has an active home; of(None) is Claude Code
+    if _h.of(cfgdir)['id'] == 'claude':
+        out['active_dir'] = _c.get_config_dir()
+        out['active_key'] = _home_key(out['active_dir'], fold)
     per = [(n, d, plugins.summary(d)) for n, d in _h.homes(_h.of(cfgdir)['id'])]
-    out['accounts'] = [{'name': n, 'dir': d,
+    out['accounts'] = [{'name': n, 'dir': d, 'key': _home_key(d, fold),
                         'plugins': len(a['plugins']),
                         'marketplaces': len(a['marketplaces'])}
                        for n, d, a in per]

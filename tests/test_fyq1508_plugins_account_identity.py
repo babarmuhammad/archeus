@@ -13,10 +13,9 @@ sameAcct, in the node harness of fyq1505 (a vm with a scripted fetch).
 """
 import json
 import os
-import sys
 
 from claude_sessions import config as _c
-from claude_sessions import gui_api, plugins
+from claude_sessions import denygen, gui_api, plugins
 from test_fyq1505_plugins_versions_races import _run
 
 USERPROFILE = os.path.join(os.sep, 'h')
@@ -26,9 +25,11 @@ ACTIVE = os.path.join(USERPROFILE, 'work')       # the second home, set as activ
 
 def _api(monkeypatch):
     """What api_plugins({}) answers for a blank account while ACTIVE is the active home."""
+    monkeypatch.delenv('CLAUDE_CONFIG_DIR', raising=False)
     monkeypatch.setattr(_c, 'config_dir', ACTIVE)
     monkeypatch.setattr(_c, '_USERPROFILE', USERPROFILE)
-    monkeypatch.setattr(_c, 'load_settings', lambda: {'accounts': [{'name': 'Work', 'dir': ACTIVE}]})
+    monkeypatch.setattr(_c, 'load_settings', lambda: {
+        'accounts': [{'name': 'Work', 'dir': ACTIVE}], 'claude_config_dir': ACTIVE})
     monkeypatch.setattr(plugins, 'summary', lambda cfg_dir=None: {
         'plugins': [], 'marketplaces': [], 'can': [], 'readonly': False})
     monkeypatch.setattr(plugins, 'recommendations', lambda cfg_dir=None: [])
@@ -54,17 +55,20 @@ def test_blank_account_is_the_active_home_not_the_first_account(monkeypatch):
     assert _page_same(answer, '', DEFAULT)['same'] is False
 
 
-def test_case_only_difference_stays_distinct_when_server_is_case_sensitive(monkeypatch):
+def test_page_follows_the_server_key_for_a_case_only_difference(monkeypatch):
+    # the server decides whether two spellings are one home (fyq1564); the page compares the key it sends
     answer = _api(monkeypatch)
-    answer['case_insensitive'] = False
-    assert _page_same(answer, os.path.join(USERPROFILE, 'Work'), ACTIVE)['same'] is False
+    answer['accounts'] = [{'name': 'Work', 'dir': ACTIVE, 'key': 'K-ACTIVE'},
+                          {'name': 'WORK', 'dir': ACTIVE.upper(), 'key': 'K-OTHER'}]
+    answer['active_key'] = 'K-ACTIVE'
+    assert _page_same(answer, ACTIVE.upper(), ACTIVE)['same'] is False
+    answer['accounts'][1]['key'] = 'K-ACTIVE'
+    assert _page_same(answer, ACTIVE.upper(), ACTIVE)['same'] is True
 
 
-def test_case_only_difference_folds_when_server_is_case_insensitive(monkeypatch):
-    answer = _api(monkeypatch)
-    answer['case_insensitive'] = True
-    assert _page_same(answer, os.path.join(USERPROFILE, 'Work'), ACTIVE)['same'] is True
-
-
-def test_server_reports_the_case_rule_of_its_own_os(monkeypatch):
-    assert _api(monkeypatch)['case_insensitive'] is (sys.platform in ('win32', 'darwin'))
+def test_server_case_rule_is_the_one_the_filesystem_helper_gives(monkeypatch):
+    # was a pin of the expression against itself; now the helper the server uses decides
+    monkeypatch.setattr(denygen, '_case_insensitive_fs', lambda: True)
+    assert _api(monkeypatch)['case_insensitive'] is True
+    monkeypatch.setattr(denygen, '_case_insensitive_fs', lambda: False)
+    assert _api(monkeypatch)['case_insensitive'] is False
