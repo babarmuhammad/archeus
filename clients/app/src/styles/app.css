@@ -6,11 +6,20 @@
      (navigation placement) uses @media. */
 
 :root {
-  /* A kept divider: 7 % of the text colour over the surface (Q172, rule 2). */
-  --divider: color-mix(in srgb, var(--text) 7%, transparent);
+  /* A kept divider: the line colour; 7 % of the text colour where color-mix() works (below). */
+  --divider: var(--line);
   /* Where a row's text starts past its state glyph. Clears the widest glyph
      measured (label at 1.15em); a wider glyph needs a larger value. */
   --row-text-inset: 1.25em;
+}
+
+/* A kept divider: 7 % of the text colour over the surface (Q172, rule 2). Set only
+   where color-mix() is supported: a custom property is not checked at parse time, so
+   an earlier --divider would be overwritten, not kept as a fallback. */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  :root {
+    --divider: color-mix(in srgb, var(--text) 7%, transparent);
+  }
 }
 
 *,
@@ -1853,8 +1862,11 @@ html[data-motion='reduced'] *::after {
    client's own choice. `:where` adds no specificity, so the forced-colours
    block below still wins on source order, as it must. */
 @media (prefers-contrast: more) {
+  html:not([data-contrast='standard']) {
+    --divider: var(--line-strong);
+  }
+
   :where(html:not([data-contrast='standard'])) .rows,
-  :where(html:not([data-contrast='standard'])) .row-item,
   :where(html:not([data-contrast='standard'])) .row-item::after,
   :where(html:not([data-contrast='standard'])) .att,
   :where(html:not([data-contrast='standard'])) .card,
@@ -1876,8 +1888,11 @@ html[data-motion='reduced'] *::after {
   }
 }
 
+html[data-contrast='high'] {
+  --divider: var(--line-strong);
+}
+
 :where(html[data-contrast='high']) .rows,
-:where(html[data-contrast='high']) .row-item,
 :where(html[data-contrast='high']) .row-item::after,
 :where(html[data-contrast='high']) .att,
 :where(html[data-contrast='high']) .card,

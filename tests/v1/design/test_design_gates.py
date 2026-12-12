@@ -230,12 +230,20 @@ def test_the_left_edge_of_a_row_belongs_to_the_thread():
 
 
 def _rule(css, selectors):
-    """The body of the one rule whose selector list is `selectors`."""
+    """The bodies of every rule whose selector list is `selectors`, joined: the
+    sheet may state the same selector twice (.row-item is at two places), and a
+    gate must see all of them, not only the first."""
     flat = re.sub(r'@[^{]+\{', '', css)
-    for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', flat):
-        if {s.strip() for s in sel.split(',')} == selectors:
-            return body
-    raise AssertionError('no rule for %s' % sorted(selectors))
+    bodies = [body for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', flat)
+              if {s.strip() for s in sel.split(',')} == selectors]
+    if not bodies:
+        raise AssertionError('no rule for %s' % sorted(selectors))
+    return '\n'.join(bodies)
+
+
+def test_rule_reads_every_rule_with_the_selector_list():
+    """fyq1561 (Qwen T-2760 row 10): _rule must not stop at the first matching rule."""
+    assert 'border-bottom' in _rule('a{color:red} a{border-bottom:1px solid}', {'a'})
 
 
 @pytest.mark.parametrize('theme', sorted(TOKENS['themes']))
