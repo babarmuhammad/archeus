@@ -31,6 +31,11 @@ const STOPPED: Record<string, string> = {
   workspace: 'stopped: its workspace could not be made',
   path_too_long: 'stopped: its workspace path is too long for Git; use a shorter Archeus folder',
   spawn: 'stopped: its agent CLI could not start a process; Archeus tries again',
+  pressure: 'stopped: its context was nearly full, so Archeus handed it off',
+  handoff_user: 'stopped: you handed it off',
+  policy_missing: 'stopped: its account has no policy to check the ceiling by',
+  output_idle: 'stopped: it wrote no output for 20 minutes',
+  stream_unreadable: 'stopped: Archeus could not read its output',
 };
 const FAILED: Record<string, string> = {
   resource: 'the account or its provider failed',
