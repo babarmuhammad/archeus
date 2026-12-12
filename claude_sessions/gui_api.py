@@ -4712,13 +4712,6 @@ def api_plan_edit(q, body):
 
 # ── plugins & worktrees ──────────────────────────────────────
 
-def _home_key(d, fold):
-    """The one key the Plugins page compares a home by: normcase(realpath), folded to
-    lower case only where the filesystem folds case (macOS as Windows)."""
-    k = os.path.normcase(os.path.realpath(d))
-    return k.lower() if fold else k
-
-
 def api_plugins(q, body):
     """Marketplaces, installed plugins, and what each one ships — for ONE
     account, plus which OTHER accounts have each of them.
@@ -4749,9 +4742,9 @@ def api_plugins(q, body):
     # only the Claude harness has an active home; of(None) is Claude Code
     if _h.of(cfgdir)['id'] == 'claude':
         out['active_dir'] = _c.get_config_dir()
-        out['active_key'] = _home_key(out['active_dir'], fold)
+        out['active_key'] = _h.home_key(out['active_dir'], fold)
     per = [(n, d, plugins.summary(d)) for n, d in _h.homes(_h.of(cfgdir)['id'])]
-    out['accounts'] = [{'name': n, 'dir': d, 'key': _home_key(d, fold),
+    out['accounts'] = [{'name': n, 'dir': d, 'key': _h.home_key(d, fold),
                         'plugins': len(a['plugins']),
                         'marketplaces': len(a['marketplaces'])}
                        for n, d, a in per]
