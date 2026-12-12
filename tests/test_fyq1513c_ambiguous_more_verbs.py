@@ -87,8 +87,11 @@ def test_helper_names_both_for_each_new_verb_and_nothing_for_the_rest(make):
         assert got('reprioritise ' + a.id + ' 3') == []  # an id is never ambiguous
 
 
-@pytest.mark.parametrize('text', ['reprioritise Ship it 3', 'use fake for Ship it'])
-def test_a_verb_that_needs_more_words_gets_no_misleading_example(make, text):
+@pytest.mark.parametrize('text', ["don't use fake for Ship it"])
+def test_a_dont_use_directive_gets_no_example(make, text):
+    # fyq1577 replaced the no-example pin for `reprioritise` and `use` with a
+    # verb-shaped example (tests/test_fyq1577_ambiguous_example.py); `don't use` keeps none
+
     r = make()
     r.mission(title='Ship it')
     r.mission(title='Ship it' + ZWJ)
