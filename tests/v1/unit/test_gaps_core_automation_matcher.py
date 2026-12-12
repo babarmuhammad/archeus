@@ -471,11 +471,9 @@ def test_a_glob_test_only_ever_tests_a_string_and_never_folds_it(test, value, fi
     (None, 'path', None, True),                           # an explicit null matches null
     (None, 'path', '', False),                            # null is not the empty string
     ('None', 'path', None, False),
-    (float('nan'), 'n', float('nan'), False),             # == is never true for NaN
-    (1e309, 'n', 1e309, True),                            # inf == inf, same type
+    # NaN and inf are refused when the trigger is written (fyq1538), so they never reach here
 ], ids=['str-hit', 'str-case', 'int-hit', 'bool-vs-int', 'int-vs-bool', 'int-vs-float',
-        'float-hit', 'zero-vs-false', 'null-hit', 'null-vs-empty', 'None-text',
-        'nan', 'inf'])
+        'float-hit', 'zero-vs-false', 'null-hit', 'null-vs-empty', 'None-text'])
 def test_a_value_test_is_type_strict_before_it_is_equal(test, key, value, fired):
     # matcher.py:137 `type(want) is type(got) and want == got` — the type half is
     # what stops True firing on 1, 1 on 1.0 and 'None' on null; drop it and a

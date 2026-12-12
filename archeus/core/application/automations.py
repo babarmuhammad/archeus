@@ -15,6 +15,7 @@ never taken from the caller: no caller can hand this command an event that was
 not committed (§13).
 """
 
+import logging
 from datetime import datetime, timedelta, timezone
 
 from ...infra.db import rows
@@ -26,6 +27,10 @@ from ..domain.values import Ref
 from . import authorization, commands, lifecycle
 from .public import public_event, system_value
 from .queries import _homes
+
+log = logging.getLogger('archeus.core')
+#: automations whose stored trigger was refused at match time, already logged
+_REFUSED_LOGGED = set()
 
 #: entity kind -> class, for resolving an event's subject
 KINDS = {cls._ID: cls for cls in rows.TABLES}
@@ -147,6 +152,20 @@ def enabled(conn):
     return [r.entity for r in rows.listed(conn, entities.Automation, state='ENABLED')]
 
 
+def _armed_trigger(automation_id, stored):
+    """The stored trigger validated again at match time (fyq1538): a row written
+    before a bound existed is refused here, logged once, and never fires. None if
+    refused; never raises into the writer."""
+    try:
+        return matcher.validate_trigger(stored, ev.REGISTRY)
+    except matcher.Invalid as exc:
+        if automation_id not in _REFUSED_LOGGED:
+            _REFUSED_LOGGED.add(automation_id)
+            log.warning('automation %s: stored trigger refused at match time: %s',
+                        automation_id, exc)
+        return None
+
+
 def candidates(conn, e):
     """[(automation, rationale)] the event fires, before any run is claimed:
     ENABLED, armed before it, of its exact scope, and its trigger matches."""
@@ -156,7 +175,10 @@ def candidates(conn, e):
     for a in enabled(conn):
         if e.seq <= a.armed_seq:
             continue
-        hit, why = matcher.matches(a.trigger, e.type, e.payload)
+        trigger = _armed_trigger(a.id, a.trigger)
+        if trigger is None:
+            continue
+        hit, why = matcher.matches(trigger, e.type, e.payload)
         if not hit:
             continue
         scope = scope or scope_of(conn, e)
@@ -561,6 +583,9 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
     if a['trigger'].get('kind') == 'schedule':
         return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': [],
                 'scheduled': days * 86400 // matcher.every_s(a['trigger'])}
+    trigger = _armed_trigger(automation_id, a['trigger'])
+    if trigger is None:
+        return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': []}
     get = _lazy(conn, homes)
     since = _ago(now, days * 86400)
     hits, examined = [], 0
@@ -570,7 +595,7 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
             break
         e = outbox.decode(r)
         examined += 1
-        hit, why = matcher.matches(a['trigger'], e.type, e.payload)
+        hit, why = matcher.matches(trigger, e.type, e.payload)
         if hit and scope_of(conn, e) == (a['workspace_id'], a['project_id']):
             hits.append({'seq': e.seq, 'at': e.at, 'subject': {'kind': e.subject.kind,
                                                                'id': e.subject.id},

@@ -13,6 +13,7 @@ without writing anything.
 """
 
 import fnmatch
+import math
 import re
 
 #: the only keys a template may have: a mission's title, objective and success
@@ -23,7 +24,7 @@ TEMPLATE_KEYS = ('title', 'objective', 'success_criteria')
 FORBIDDEN_PREFIXES = ('automation.', 'automation_run.')
 #: a value substituted from an event is data: one line, this long at most
 MAX_VALUE = 200
-#: a glob with more wildcards backtracks too long in fnmatch on the writer thread
+#: a glob with more '*' backtracks too long in fnmatch on the writer thread
 MAX_STARS = 8
 MAX_OBJECTIVE = 10_000      # the Mission objective cap (entities.Mission._MAX_LEN)
 #: three escalations or three rate-limited runs in the window suspend (§10)
@@ -83,9 +84,11 @@ def validate_trigger(trigger, types):
             pattern = next(iter(v.values()))
             if len(pattern) > MAX_VALUE:
                 raise Invalid('a glob pattern is at most %d characters' % MAX_VALUE)
-            n = pattern.count('*') + pattern.count('?') + pattern.count('[')
-            if n > MAX_STARS:
+            # only '*' backtracks; '?' and '[...]' each match one character
+            if pattern.count('*') > MAX_STARS:
                 raise Invalid('a glob pattern has at most %d wildcards' % MAX_STARS)
+        elif isinstance(v, float) and not math.isfinite(v):
+            raise Invalid('trigger.where.%s is not a finite number: %r' % (k, v))
         elif not isinstance(v, _SCALARS):
             raise Invalid('a where value is a string, number, boolean or null: %r' % (v,))
     return {'kind': 'event', 'type': t, 'where': dict(where)}
