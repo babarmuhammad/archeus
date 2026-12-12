@@ -50,6 +50,9 @@ SEED_REVISION = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 # them (Q300); the matcher scrubs them too, so its set is wider
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u180e\u200b\u2028\u2029\u202a-\u202e'
                      r'\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]+')
+#: the rule before fyq1539: a stored row and an unchanged field are held to it, so a row
+#: written then still loads and stays updatable (Codex delta53c #1)
+STORED_CONTROL = re.compile('[\x00-\x1f\x7f-\x9f\u2028\u2029]')
 #: the widest integer JSON carries exactly: a mission priority stays inside it
 PRIORITY_LIMIT = 2 ** 53 - 1
 #: `_FROZEN` value meaning every field except the state
@@ -175,7 +178,7 @@ class Entity:
                     bad(field, 'must be a non-empty string')
         for field in self._ONE_LINE:
             v = getattr(self, field)
-            if (v is not None and CONTROL.search(v)
+            if (v is not None and (STORED_CONTROL if STORED.get() else CONTROL).search(v)
                     and not (field in self._WRITE_CAP and STORED.get())):
                 bad(field, 'has a control character or line break')
         for field, most in self._MAX_LEN.items():
@@ -248,8 +251,14 @@ def rebuilt(stored, **changes):
     """dataclasses.replace of a stored entity. A _WRITE_CAP field the change does not
     move off its stored value keeps its stored length (owner Q148), so an old row stays
     updatable, also when a form re-posts it whole."""
-    type(stored).refuse_wrong_types(changes)
-    if any(getattr(stored, k) != v for k, v in changes.items() if k in type(stored)._WRITE_CAP):
+    cls = type(stored)
+    cls.refuse_wrong_types(changes)
+    for k, v in changes.items():                # a changed one-line value is a new write
+        if (k in cls._ONE_LINE and isinstance(v, str) and v != getattr(stored, k)
+                and CONTROL.search(v)):
+            raise ValueError('%s.%s has a control character or line break: %r'
+                             % (cls.__name__, k, v))
+    if any(getattr(stored, k) != v for k, v in changes.items() if k in cls._WRITE_CAP):
         return dataclasses.replace(stored, **changes)
     token = STORED.set(True)
     try:
