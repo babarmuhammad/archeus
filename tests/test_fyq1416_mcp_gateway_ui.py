@@ -77,10 +77,8 @@ def test_label_line_at_block_depth_prints_as_a_field_label_owner_q151():
 
 # ── T-2711 F1: an oversized frame after the finish chunk does not fail a [DONE] reply ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'coordinator deferral (fyq1481 T-2726 F1): a dropped frame after the finish chunk now fails the [DONE] '
-    'exit as the EOF exit does. This pin asserts the opposite; no owner answer covers it.'))
 def test_oversized_frame_after_the_finish_chunk_does_not_fail_a_done_reply(monkeypatch):
+    # owner Q320 (2026-12-12): a [DONE] after a full answer ends normally; the dropped frame is logged
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
     body = CHUNK + FINISH + BIG + b'data: [DONE]\n'
     assert len(list(gateway.iter_sse(io.BytesIO(body)))) == 2
