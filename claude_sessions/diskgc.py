@@ -94,12 +94,6 @@ class _Unreadable(Exception):
         self.why = why
 
 
-def _faulted(path):
-    # the most recent read of this path failed: jsonstore marks it unreadable
-    # when it is kept in place (quarantine=False), and clears the mark on success
-    return os.path.abspath(path) in jsonstore.unreadable
-
-
 def _referenced_sessions(cfgdir):
     """Session ids archeus's own state points at. These are never candidates.
 
@@ -114,8 +108,9 @@ def _referenced_sessions(cfgdir):
     from . import store
     root = store.projects_root(cfgdir)
     lastpath = os.path.join(root, 'last-session.json')
-    last = jsonstore.load(lastpath, default=[], expect=(list, dict), quarantine=False)
-    if _faulted(lastpath):
+    last, trusted = jsonstore.load_checked(lastpath, default=[], expect=(list, dict),
+                                           quarantine=False)
+    if not trusted:
         raise _Unreadable(lastpath, 'unreadable or wrong type')
     last_ids = set()
     for v in last.values() if isinstance(last, dict) else last:
@@ -125,14 +120,14 @@ def _referenced_sessions(cfgdir):
     if last and not last_ids:
         raise _Unreadable(lastpath, 'no session id in it')
     ids |= last_ids
-    for proj in _subdirs(root):
-        for n in _listdir(proj):
+    for proj in _subdirs(root, strict=True):
+        for n in _listdir(proj, strict=True):
             # a .name or a tag entry means the user did something deliberate
             if n.endswith('.name'):
                 ids.add(n[:-len('.name')])
         tagpath = os.path.join(proj, 'tags.json')
-        tags = jsonstore.load(tagpath, expect=dict, quarantine=False)
-        if _faulted(tagpath):
+        tags, trusted = jsonstore.load_checked(tagpath, expect=dict, quarantine=False)
+        if not trusted:
             raise _Unreadable(tagpath, 'unreadable or wrong type')
         ids.update(k for k, v in tags.items() if v)
     return ids
@@ -276,20 +271,27 @@ def _stat(p):
         return None
 
 
-def _listdir(p):
+def _listdir(p, strict=False):
+    """Entries of *p*. Lenient (empty on any OSError) for the candidate walk;
+    strict for the reference pass, where a folder that cannot be listed may hold
+    the names that protect its sessions, so it raises _Unreadable instead."""
     try:
         return os.listdir(p)
-    except OSError:
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        if strict:
+            raise _Unreadable(p, 'cannot list folder: %s' % (e.strerror or e))
         return []
 
 
-def _subdirs(p):
+def _subdirs(p, strict=False):
     """Real folders directly under *p*. A link or junction resolves elsewhere,
     so comparing the resolved path catches it on every Python (os.path.isjunction
     is 3.12+ only)."""
     base = os.path.realpath(p)
     out = []
-    for n in _listdir(p):
+    for n in _listdir(p, strict):
         child = os.path.join(p, n)
         resolved = os.path.normcase(os.path.realpath(child))
         if os.path.isdir(child) and resolved == os.path.normcase(os.path.join(base, n)):
