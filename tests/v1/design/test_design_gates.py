@@ -659,3 +659,14 @@ def test_the_python_path_gate_finds_a_spelled_path():
     assert _py_raw_paths("app.read('/v1/attention')")
     assert _py_raw_paths("x = '/v1/missions/%s/plan' % mid")
     assert not _py_raw_paths("print('Core did not answer /v1/health')")
+
+
+def test_a_needs_you_row_puts_the_title_right_after_the_badge():
+    # Q238 (fyq1593): the title is the first text after the StateBadge, so the
+    # row divider starts at the title, not mid-sentence in attentionLabel.
+    src = _src('surfaces', 'Now.tsx')
+    row = src[src.index('data-ref={i.ref.kind'):src.index('</li>', src.index('data-ref={i.ref.kind'))]
+    badge = row.index('<StateBadge')
+    title = row.index('<span className="title"> · {title}</span>')
+    label = row.index('{attentionLabel(i)}')
+    assert badge < title < label, row
