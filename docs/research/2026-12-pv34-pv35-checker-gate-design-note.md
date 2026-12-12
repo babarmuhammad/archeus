@@ -56,7 +56,7 @@ So PV-34's real gap is: a worker can change the tests the checker runs, and noth
 
 ### 1f. Neighbour designs that touch the same code
 
-- PV-26 (the evaluator rubric, row `ARCHEUS_V2_ASSISTANT_LAYER.md:509`): no design note exists for it (`ls docs/research | grep pv26` returns nothing). PV-35 depends on it, so PV-35 cannot be built before PV-26's rubric exists.
+- PV-26 (the evaluator rubric, row `ARCHEUS_V2_ASSISTANT_LAYER.md:509`): its design is `docs/research/2026-12-pv26-evaluator-rubric-design-note.md` (DRAFT, owner answer PV26-Q2 accepted) and the add-on `docs/research/2026-12-pv26-rubric-design-note.md` (format, provable conditions, cards UQ-1 to UQ-8). An earlier `ls | grep pv26` missed the first because its name differs. PV-35 depends on it.
 - MR-4 / SQQ-2 (`docs/research/2026-12-pv39-mr4-side-questions-note.md`, lines 68-76 and card table line 87): a new hand-back status `report_invalid` and a new condition on the `accepted` guard (`guards.py:256`). Owner decision Q-B (option 1 recommended) is open in that note.
 - PQ-5 (`docs/research/2026-12-pv47-pv48-design-note.md` line 67, card index line 27): a plan gate inside `serve_hook`, before the policy judge, answering `deny` for write-class calls while the plan is not approved.
 - SQQ-4 (pv39 note line 89): a side-question deny inside `serve_hook`, before the policy judge.
@@ -132,7 +132,7 @@ Estimate for the cards (hours, low / likely / high): CQ-1 2 / 3 / 5; CQ-2 0.5 / 
 - The route-table pin test (the "deliberately absent" list in `archeus/api/routes.py:32-39`) was not opened; CQ-2 may already be covered by it.
 - `archeus/core/application/work.py:463` `record_review` was read only at its docstring; its callers were not traced beyond the grep.
 - The completion event name and whether a completion-event exit 2 makes Claude Code continue the turn were not checked against the docs (no network). NOT-PROVEN.
-- The PV-26 rubric has no design note, so CQ-4's rubric format is not designed here.
+- CQ-4's rubric format is designed in `docs/research/2026-12-pv26-rubric-design-note.md` (cards UQ-1 to UQ-8), not here.
 - The `ERROR_ATTEMPTS` line number is INFERRED from a sed read and was not re-grepped.
 - The 0.5 h active time is a self-estimate, not a measured figure.
 
