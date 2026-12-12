@@ -144,16 +144,18 @@ def pause_over_cap(tx, *, actor, missions, mission_id):
 
 
 def _ended_provenance(execution_id):
-    """Who wrote the `ended` tombstone: 'refused' (a refused spawn, nothing ran) is the only
-    answer that REFUSEs a restart. 'reconciled' (a process may have run) and 'unknown' (not
-    readable or not an object: a process may have run too, fyq1518) are both charged LOST."""
+    """Who wrote the `ended` tombstone: 'refused' is the only answer that REFUSEs a restart, and
+    it is a refused spawn only: base._refuse writes exit_code None with an `error`. An exit
+    record {exit_code, at} (a process may have run, fyq1575), a reconciled tombstone and
+    'unknown' (not readable or not an object, fyq1518) are all charged LOST."""
     try:
         ended = base.read_json(ExecPaths(execution_id).ended)
     except (OSError, ValueError):
         return 'unknown'
     if not isinstance(ended, dict):
         return 'unknown'
-    return 'reconciled' if ended.get('reconciled') is True else 'refused'
+    refused = ended.get('exit_code') is None and 'error' in ended
+    return 'refused' if refused else 'reconciled'
 
 
 def _readable_pid(pid):

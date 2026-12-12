@@ -42,7 +42,9 @@ def test_a_reconciled_tombstone_never_takes_the_stream_result_as_exit(tmp_path):
     assert ClaudeCodeAdapter().status(handle) == base.ProcStatus('exited', None)
 
 
-def test_an_unreadable_ended_file_propagates_the_os_error_for_retry(tmp_path, monkeypatch):
+def test_an_unreadable_ended_file_is_no_readable_exit_not_an_error(tmp_path, monkeypatch):
+    # fyq1575 (owner Q310): an OSError on the ended record is no readable exit; the manager's
+    # grace then charges the execution LOST, so the pass never raises
     handle = _handle(tmp_path)
     real_read = base.read_json
 
@@ -52,8 +54,7 @@ def test_an_unreadable_ended_file_propagates_the_os_error_for_retry(tmp_path, mo
         return real_read(path)
 
     monkeypatch.setattr(base, 'read_json', denied)
-    with pytest.raises(PermissionError):
-        ClaudeCodeAdapter().status(handle)
+    assert ClaudeCodeAdapter().status(handle) == base.ProcStatus('exited', None)
 
 
 def test_a_corrupt_ended_file_is_still_no_readable_exit(tmp_path):
