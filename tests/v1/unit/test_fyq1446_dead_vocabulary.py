@@ -1,4 +1,4 @@
-"""Q146 option 1: the state edges and the stop reason that no code fires are gone.
+"""Owner decision Q146, option 1 (card fyq1446): the state edges and the stop reason that no code fires are gone.
 
 Each removed item was grepped at dd4d3e2f with zero firing sites (see
 D:/Archeus/.collab/runs/triage-fyq1446.md). These pins keep them from coming back
