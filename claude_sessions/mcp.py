@@ -12,6 +12,7 @@ from .ui import (menu, _cls, pause, run_with_progress, text_input,
                  confirm, flash, paths_menu, pager)
 from . import config as _c
 from . import render
+from .skillscan import _HIDDEN_CHARS
 
 
 # ── MCP status ────────────────────────────────────────────────
@@ -290,11 +291,12 @@ def fence_operands(ops):
 _SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
 # the labels `claude mcp get` prints: only these end an armed block, so `TOKEN: a:b` stays masked
 _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environment', 'Headers'}
-# a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent; a BOM or zero-width
-# character may sit before or after the indent, so the lead run takes both
-_LEAD = re.compile(r'[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000'
-                   r'\ufeff\u200b\u2060\u200e\u200f\u00ad\u2066-\u2069]*')
-_INVISIBLE = re.compile(r'[\ufeff\u200b\u2060\u200e\u200f\u00ad\u2066-\u2069]')
+# a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent; a BOM, zero-width
+# or bidi character may sit before or after the indent, so the lead run takes both. The hidden
+# set is skillscan's plus the Arabic letter mark, which skillscan shows but does not flag
+_HIDDEN = '(?:' + _HIDDEN_CHARS + '|\u061c)'
+_INVISIBLE = re.compile(_HIDDEN)
+_LEAD = re.compile(r'(?:[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]|' + _HIDDEN + ')*')
 
 
 # a label with its value on the same line; a tab, no space or a no-break space may follow the colon
@@ -336,7 +338,8 @@ def mask_detail(text):
     out, sep, block = [], None, 0
     for line in lines:
         lead = _LEAD.match(line).end()
-        pad, body = _INVISIBLE.sub('', line[:lead]), line[lead:]   # the printed line drops them too
+        # the printed line drops the hidden characters, in the indent and inside the label too
+        pad, body = _INVISIBLE.sub('', line[:lead]), _INVISIBLE.sub('', line[lead:])
         line = pad + body
         depth = len(pad)
         hidden = _break_label(body) if _BREAK.search(body) else None
