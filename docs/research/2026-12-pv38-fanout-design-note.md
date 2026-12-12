@@ -22,9 +22,9 @@ Archeus has no "fan-out" unit. The nearest units are a mission's tasks (run as e
 
 - `archeus/core/application/replay.py:1` and `:157` `def replay(conn, mission_id, *, homes=None)` is the "Replay & Recovery read": it reads durable rows and attributes settlements. It does not start or rerun anything. Its rows carry `charged` (`archeus/core/application/replay.py:197`).
 - `archeus/core/application/queries.py:471` derives "the parallel waves" of one plan version from its tasks. That is a read-only grouping. No code re-dispatches a wave.
-- `archeus/core/application/executions.py:755` `charged_failure` retries while charged attempts remain. A retry starts a new execution from the task's current brief. Nothing stores per-agent output keyed by prompt, so nothing can be reused (INFERRED from the grep below; NOT-PROVEN for the whole repo, see section 7).
+- `archeus/core/application/executions.py:767` `charged_failure` retries while charged attempts remain. A retry starts a new execution from the task's current brief. Nothing stores per-agent output keyed by prompt, so nothing can be reused (INFERRED from the grep below; NOT-PROVEN for the whole repo, see section 7).
 - `archeus/core/application/executions.py:102` `charged_attempts(tx, task_id)` counts charged executions of one task.
-- `archeus/core/application/executions.py:351` and `:364` show seeds and continuations, which carry a base from an earlier link. This is the closest thing to "continue from a saved point". It continues one execution chain, not a fan-out.
+- `archeus/core/application/executions.py:351` and `:371` show seeds and continuations, which carry a base from an earlier link. This is the closest thing to "continue from a saved point". It continues one execution chain, not a fan-out.
 
 Grep used: `git grep -n -i "replay\|budget\|max_replans\|fan.out\|parallel\|charge" HEAD -- archeus/core/execution archeus/core/application`. Hits for "replay" in execution code are the restart tool-call replay (`archeus/core/execution/manager.py:747-770`, `_replaying`, `_replay_tools`), which re-reads a live stream after a Core restart. It is not a rerun of agent work.
 
@@ -33,8 +33,8 @@ Grep used: `git grep -n -i "replay\|budget\|max_replans\|fan.out\|parallel\|char
 - `archeus/core/domain/entities.py:846` `SPEND_CAP_KEYS = ('max_tokens', 'max_cost_usd')`. `:844` lists them among `RESOURCE_PREFERENCE_KEYS`. Default None (no cap).
 - `archeus/core/application/resources.py:418` `mission_spend(conn, mission_id)` sums `UsageLedger` rows of the mission's executions: tokens for every account, cost only for API-key accounts. A measure is None when nothing reported it, never 0. The sum is a lower bound (its docstring).
 - `archeus/core/application/resources.py:436` `spend_over_cap(spend, mission)` returns the reason text when spend >= cap, e.g. `spend cap reached: <got> of <cap> tokens`.
-- `archeus/core/execution/manager.py:128` `pause_over_cap(tx, *, actor, missions, mission_id)` pauses an EXECUTING mission through the existing `pause` edge (`:136` the check, reason stored). A cap pauses once; resume is the owner's.
-- `archeus/core/execution/manager.py:1226-1232` the tick loop checks only missions with a cap key set, reading first and writing only on a crossing.
+- `archeus/core/execution/manager.py:129` `pause_over_cap(tx, *, actor, missions, mission_id)` pauses an EXECUTING mission through the existing `pause` edge (`:136` the check, reason stored). A cap pauses once; resume is the owner's.
+- `archeus/core/execution/manager.py:1189-1219` the tick loop checks only missions with a cap key set, reading first and writing only on a crossing.
 
 So the token ceiling exists per mission, as a pause at a boundary, after the fact. It is not per run and not per agent. It does not stop an execution mid-run by itself (the pause happens at the next tick boundary; the overshoot is not measured, NOT-PROVEN).
 
@@ -50,7 +50,7 @@ So a per-account concurrency limit exists. It limits how many executions run on 
 ### 1d. Replan budget (exists, different unit)
 
 - `archeus/core/domain/entities.py:892` `max_replans: int = 2` on Mission, validated non-negative (`:864`).
-- `archeus/core/domain/guards.py:221-224` `replan_budget_exhausted(mission, f)`: `used = plan_version - 1`; exhausted when `used >= mission.max_replans`; text `'%d of %d replans used'`.
+- `archeus/core/domain/guards.py:220-225` `replan_budget_exhausted(mission, f)`: `used = plan_version - 1`; exhausted when `used >= mission.max_replans`; text `'%d of %d replans used'`.
 - `archeus/core/application/work.py:145-163` judges the budget first from REPLANNING; over budget the mission goes BLOCKED and no plan is recorded. `:298` `replan_budget_spent` is the writer.
 - `archeus/core/application/commands.py:79` default `max_replans=2` at mission creation.
 

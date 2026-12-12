@@ -27,13 +27,13 @@ So the repo already has the three parts PV-40 needs: a JSON case file, a shape t
 
 ### 1b. The fake harness (the scripted agent)
 
-- `archeus/harnesses/fake.py:42` `class FakeHarness`: a real subprocess adapter. `start` (line 90) reads the scenario from `task_contract['fake_scenario']` (line 92). `collect_result` (line 178) builds the result the manager stores.
+- `archeus/harnesses/fake.py:49` `class FakeHarness`: a real subprocess adapter. `start` (line 97) reads the scenario from `task_contract['fake_scenario']` (line 99). `collect_result` (line 185) builds the result the manager stores.
 - `archeus/harnesses/fake_agent.py:1-20` is the scenario runner, stdlib only. Step format: `{"emit": {...}}` writes one JSON line (tool calls, usage, assistant text with `DECISION:` lines, limit errors), `{"sleep": s}` waits, `{"exit": n}` exits. It also calls `ARCHEUS_HOOK_CMD` before tool calls, so a hook deny can be scripted.
 - `archeus/core/execution/manager.py:443` puts `fake_scenario` into the spec, from `self.scenarios.get(t.key, _DEFAULT)`. So a case can pick a scenario per task key with no change to Core.
-- `FakeCaller` (`archeus/harnesses/fake.py:212`, constructor at 224) answers Archeus's own model calls from a script per purpose. Its `replies` queue repeats the last reply.
+- `FakeCaller` (`archeus/harnesses/fake.py:219`, constructor at 231) answers Archeus's own model calls from a script per purpose. Its `replies` queue repeats the last reply.
 - Existing whole-path use: `tests/v1/contract/test_adapter_contract.py:27` (scenario steps passed as `task_contract`), `:51` and `:59` (`FakeHarness()`). `tests/v1/e2e/test_spa_*.py` also construct `FakeHarness`.
 
-Consequence for pass^k (see section 2): the fake harness and `FakeCaller` are scripted. The same case gives the same result on every run unless the case itself varies between trials. So pass^k is not informative on the fake tier (INFERRED from the scripted design; the docstrings at `fake.py:1-20` and `fake.py:212-222` say so). Stability needs a live model run, which costs money and is owner-run.
+Consequence for pass^k (see section 2): the fake harness and `FakeCaller` are scripted. The same case gives the same result on every run unless the case itself varies between trials. So pass^k is not informative on the fake tier (INFERRED from the scripted design; the docstrings at `fake.py:1-20` and `fake.py:219-229` say so). Stability needs a live model run, which costs money and is owner-run.
 
 ### 1c. What grades an outcome today
 
@@ -118,7 +118,7 @@ Parked, not asked this session (the owner is away). Each has options and the rec
 
 - No test was run, no mutation run, no code changed. The fake harness, FakeCaller and `verdict_of` were read, not executed. Timing of a whole-path case on this PC was not measured (the heavy-process rule applies before any run).
 - `tests/test_recall_eval.py` and `.collab/runs/known-failures-base-r60.md` were not read in full. The triage files were not read.
-- The claim that pass^k is uninformative on the fake tier is read from the scripted design (`fake.py:1-20`, `fake.py:212-222`), not measured with two runs.
+- The claim that pass^k is uninformative on the fake tier is read from the scripted design (`fake.py:1-20`, `fake.py:219-229`), not measured with two runs.
 - The Anthropic eval guidance was taken from the scan note (`docs/research/2026-12-agent-practice-scan-r1.md:69` and `:104`), not re-fetched. No network request was made for this note.
 - The live tier's cost per run is not estimated; it needs the owner's account and a measured run.
 - The V2 doc was read only at rows PV-9, PV-25, PV-26, PV-34, PV-35, PV-40 and PV-41 (lines 492, 508, 509, 517, 518, 523, 524); the rest was not read.
