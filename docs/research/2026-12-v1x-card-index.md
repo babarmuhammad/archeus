@@ -28,7 +28,8 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | PQ-4 | Coordinator review: approve or refuse a worker plan against its card | V1.x | M 1.5 d | PQ-3; RQ-3 (cited as "PV-44 RS-2 brief line", see section 4 D4) | archeus/core/application/work.py, archeus/core/domain/guards.py (coordinator actor for worker_plan) | Q183, Q174 |
 | PQ-5 | Hook gate: first write-class call denied until plan approved | V1.x | S 0.5 d | PQ-4 | archeus/core/application/executions.py (serve_hook), hook tests | Q182 (answered) |
 | PQ-6 | Scope change raises an owner question (intake-kind row, kind scope) | V1.x | S 0.5 d | PQ-1, PQ-4 | archeus/core/application/work.py (review), archeus/core/application/executions.py | Q174, Q183 |
-| PQ-7 | Brief line and `archeus plan submit` verb (worker round trip) | V1.x | S 0.5 d | PQ-5; RQ-3 (cited as "PV-44") | brief template (outside archeus/, not read), archeus/cli/main.py, archeus/cli/_api.py | Q183 (answered) |
+| PQ-7a (new) | Allowlisted `archeus plan submit` and `archeus question ask` (SQQ-7) with an execution-authenticated submission: the hook admits exactly these two verbs, each with its own narrow argv, when the execution's token is valid; any other archeus call stays unclassified and is judged as exec. Covers the SQQ-7 question verb too (Corrected 2026-12-12 after Codex review design-v2-index12 #3) | V1.x | S 0.5 d | PQ-3, PQ-5 | archeus/core/execution/command_allowlist.py (new rows beside A01-A09), archeus/core/execution/canonical.py (archeus verb class), archeus/core/application/executions.py (serve_hook, token path), tests | Q268 (how the worker's plan reaches Core; Recommended: one narrow row) |
+| PQ-7 | Brief line and `archeus plan submit` verb (worker round trip) | V1.x | S 0.5 d | PQ-5, PQ-7a; RQ-3 (cited as "PV-44") | brief template (outside archeus/, not read), archeus/cli/main.py, archeus/cli/_api.py | Q183 (answered) |
 | PQ-8 | Read-only display of intake Q&A and plan_state | V1.x | S 0.5 d | PQ-1, PQ-3 | archeus/cli/tui/screens.py, archeus/cli/tui/app.py, archeus/cli/gui.py | Q173 (V2 conversational UI is not a card here) |
 | RQ-1 | Intake gate in apply_intent: ask for a yes on an uncertain or large reading; choose applies the stored proposal | V2 | M 1.5 d | none | archeus/core/application/conversation.py (apply_intent, choose, _pending_clarification) | Q169 (answered), Q184 (answered) |
 | RQ-2 | Rule constants (INTENT_CONFIRM_BELOW 0.6, INTENT_CONFIRM_ITEMS 6) and restatement text | V2 | S 0.5 d | RQ-1 | archeus/core/application/conversation.py (constants beside _commit), test | Q184 (answered) |
@@ -46,7 +47,8 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | AQ-4 | Scheduled automation on a mission with an open question records `held` | V1.x | S 0.5 d | AQ-3 | archeus/core/application/automations.py (fire_due) | Q198 (answered) |
 | AQ-5 | TUI and GUI show the away-safe chip and "held: owner question open" | V2 (as the note says, although V1.x in its order line) | S 0.5 d | AQ-3, PQ-8 | archeus/cli/tui/screens.py, archeus/cli/gui.py | Q197, Q198 (answered) |
 | BQ-1 | User stop writes a SAVE flag, not STOP; kill at SAVE_CONFIRM_S with saved false if no commit | V1.x | M 4 h (note) | none | archeus/core/execution/manager.py (_control, constant), archeus/node/local.py (FLAGS), archeus/harnesses/hook.py (flag read), tests | BLOCKED Q206 (timeout, parked; note proposes 120 s) |
-| BQ-2 | Hook denies with the save request, allows only git add and commit in the workdir; commit read by HEAD, saved true | V1.x | M 4 h (note) | BQ-1 | archeus/harnesses/hook.py (answer and allow list), archeus/core/execution/manager.py (HEAD check), tests | BLOCKED Q207 (what counts as saved, parked) |
+| BQ-2a (new) | Core `serve_hook` under a save stop: when the execution is STOPPING with the user or cancel stop reason, the hook token is checked first, then only `git add` and `git commit` inside `e.workdir` are allowed; every other call halts; estop and disarmed keep refusing before auth (Corrected 2026-12-12 after Codex review design-v2-index12 #2) | V1.x | M 4 h (note's M rule) | BQ-1 | archeus/core/application/executions.py (serve_hook state check line 1351, token check 1355; stop 794), tests | Q267 (save window during STOPPING; Recommended: this card) |
+| BQ-2 | Hook denies with the save request, allows only git add and commit in the workdir; commit read by HEAD, saved true | V1.x | M 4 h (note) | BQ-1, BQ-2a (Corrected 2026-12-12 after Codex review design-v2-index12 #2) | archeus/harnesses/hook.py (answer and allow list), archeus/core/execution/manager.py (HEAD check), tests | BLOCKED Q207 (what counts as saved, parked) |
 | BQ-3 | Estop, limit and disarmed keep the immediate kill (no SAVE phase) | V1.x | S 2 h (note) | BQ-1 | archeus/core/execution/manager.py (_control) | Rides on Q206 through BQ-1 (BLOCKED transitively) |
 | BQ-4 | Outage is its own failure class `harness`; a 429 stays `limit` | V1.x | S 2 h (note) | none | archeus/harnesses/claude_code/adapter.py (collect_result, markers), archeus/core/domain/entities.py (FAILURES) | none (not in a parked question) |
 | BQ-5 | Breaker-tripping harness failure hands off to the named backup from the checkpoint | V1.x | L 8 h (note) | BQ-4 | archeus/core/application/executions.py (HANDOFF_CAUSES, request_handoff, record_handoff), archeus/core/domain/entities.py (STOP_REASONS), archeus/core/execution/manager.py (_collect, _maybe_handoff), tests | BLOCKED Q209 (when a harness counts as out, parked) |
@@ -59,7 +61,7 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | SQQ-4 | Deliver an open side question once, as a deny at the next tool boundary; run keeps going | V1.x | M 1.5 d | SQQ-3, PQ-5 (pattern) | archeus/core/application/executions.py (serve_hook, before the policy judge), archeus/core/domain/entities.py (delivered_at), hook tests | BLOCKED Q212 (how a side question reaches the agent, parked) |
 | SQQ-5 | Owner answer delivered once at the next tool boundary; second answer refused | V1.x | S 0.5 d | SQQ-4 | archeus/core/application/work.py (answer), archeus/core/application/executions.py (serve_hook), archeus/api/routes.py | BLOCKED Q212 |
 | SQQ-6 | Lane shows the side question as a question, with peek and reply box, not as an approval | V1.x | M 1.5 d | SQQ-3, PV-29 (no card builds it, see section 4 D1) | clients/app/src/surfaces/Attention.tsx, clients/app/src/state/presentation.ts, archeus/cli/tui/_tables.py, the read route of SQQ-3 | Q212 (parked; not held by the note's list) |
-| SQQ-7 | Agent-side side question: CLI verb `archeus question ask` (a Bash call, not a write) | V1.x | S 0.5 d | SQQ-3, PQ-7 (verb pattern) | archeus/cli/main.py, archeus/cli/_api.py, archeus/core/application/work.py | BLOCKED Q215 (agents asking side questions, parked) |
+| SQQ-7 | Agent-side side question: CLI verb `archeus question ask` (a Bash call, not a write) | V1.x | S 0.5 d | SQQ-3, PQ-7 (verb pattern), PQ-7a (hook admits the verb; Corrected 2026-12-12 after Codex review design-v2-index12 #3) | archeus/cli/main.py, archeus/cli/_api.py, archeus/core/application/work.py | BLOCKED Q215 (agents asking side questions, parked) |
 | FQ-1 (new) | Count the mission's executions and pause over an agent-count cap, reusing the T-1101 spend-cap path | V1.x | S 0.5 d | none | archeus/core/domain/entities.py (SPEND_CAP_KEYS, RESOURCE_PREFERENCE_KEYS at about :844-846), archeus/core/application/resources.py (mission_spend :418, spend_over_cap :436), archeus/core/execution/manager.py (pause_over_cap :128, tick :1226), one new test file | Q-PV38-3 (count charged executions only), Q-PV38-4 (values 25 warn / 100 pause); note-local, not checked against owner-questions-r55 |
 | FQ-2 (new) | Large-run warning at 25 executions, read-only, on the mission read | V1.x | S 0.5 d | FQ-1 | archeus/core/application/resources.py (threshold and text), archeus/core/application/queries.py (warning field), archeus/api/schemas.py, one test file | Q-PV38-4 |
 | FQ-3 (new) | Per-execution token ceiling ends that execution UNCHARGED (stop reason `ceiling`) | V1.x | M 1.5 d | FQ-1 | archeus/core/execution/manager.py (_ceilings :1189, _ceiling_of :1201), archeus/core/application/executions.py (UNCHARGED :51), one test file | Q-PV38-2 (per mission or per execution) |
@@ -67,7 +69,7 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | FQ-5 (new) | Replay a plan: rerun from the first changed brief, exact suffix | V1.x | M 1.5 d | FQ-4 | archeus/core/application/work.py (command beside the plan flow), archeus/api/routes.py, archeus/api/schemas.py, one test file | Q-PV38-5 (what triggers a replay) |
 | FQ-6 (new, optional) | Replay and cap cases added to the PV-40 eval set; skipped if PV-40 stays parked | V1.x | S 0.5 d | FQ-1, FQ-5, PV-40 (parked row; no EQ card named) | fixture case file used by the PV-40 design (file name not given), one shape test | PV-40 parked |
 | NQ-1 (new) | Write the peer-message rule (plain text, never consent, commands inert, inbound held, size cap) into the coordinator brief and the V2 row status | V1.x | S (note: under 2 h) | none | coordinator brief (location not located, NOT-PROVEN), docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md (row 519) | none |
-| NQ-2 (new) | Plain-text gate for run-to-Core text: refuse above the cap with an event `execution.peer_text_refused` | V1.x | S (note: under 2 h) | Q-1 answered | new small module under archeus/core/application/ (name INFERRED), archeus/core/application/executions.py (end record, line 596), archeus/core/domain/entities.py (cap value reused, read only) | BLOCKED Q-1 (note-local: refuse, cut, or raise the cap) |
+| NQ-2 (new) | Plain-text gate for run-to-Core text, checked on the full text before the display cut: the adapter keeps the raw length and the text up to the cap, and the end recording refuses above the cap with an event `execution.peer_text_refused`; the 2000-character cut stays for display only (Corrected 2026-12-12 after Codex review design-v2-index12 #4: adapter.py:127 cuts to 2000 before the end is recorded, so a 15000-character hand-back reached the gate as 2000) | V1.x | S (note: under 2 h) | Q-1 answered; Q264 (cut ordering with SQQ-1) | new small module under archeus/core/application/ (name INFERRED), archeus/harnesses/claude_code/adapter.py (summary cut, line 127: keep the raw length and the text up to the cap), archeus/core/application/executions.py (end record, line 596), archeus/core/domain/entities.py (cap value reused, read only) | BLOCKED Q-1 (note-local: refuse, cut, or raise the cap); Q264 |
 | NQ-3 (new) | Regression lock: an approval claim in a summary changes no approval row and no execution state; a command in a summary is not run | V1.x | M (note: 2 to 4 h) | none | tests/v1/unit/ (file name INFERRED), archeus/core/application/executions.py (read only) | none |
 | NQ-4 (new) | Inbound hold: owner text to a running execution stored and delivered once as a deny at the next tool boundary, held to expiry, then refused | V1.x | M (note: 2 to 4 h) | SQQ-4 (and SQQ-3 if the row is reused) | archeus/core/application/executions.py (serve_hook, line 1327), archeus/core/execution/manager.py (_hooks, lines 917-968), archeus/core/domain/entities.py (held row, if new) | BLOCKED Q-2 (note-local: hold, expiry 5 min, at most 100 held) |
 | NQ-5 (new, not scheduled) | Agent-to-agent message channel (Option C of the PV-36 note) | V1.x | L (note: over 4 h) | Q-3 answered yes, NQ-4 | not stated | BLOCKED Q-3 (note-local; recommendation is no) |
@@ -100,7 +102,7 @@ Original six notes first (38 cards, unchanged rows), then the eight notes added 
 | CQ-2 (new) | Pin test: no route, CLI verb or hook action reaches verification.record, record_review, accept or the review writers | V1.x | S 0.5 / 1 / 1.5 h (note) | none | tests/v1/unit/test_checker_only.py (same file as CQ-1) | none (may already pass: the routes.py:32-39 pin was not read) |
 | CQ-3 (new) | Checker runs the base revision's tests (only if Q-CQ-b = option 2) | V1.x | L 6 / 9 / 14 h (note) | Q-CQ-b | archeus/core/verification/worker.py (workspace assembly near line 371), archeus/core/verification/evidence.py | Q-CQ-b (BLOCKED, note-local; recommendation is worker's tree) |
 | CQ-4 (new) | PV-26 rubric loader refuses a condition with no stored fact reference and any evaluator without a turn or time bound | V1.x | M 2 / 3 / 5 h (note) | PV-26 rubric note (written 2026-12-12; the CQ note said not written), Q-CQ-d | archeus/core/verification/reviewer.py (rubric check), tests/v1/unit/test_rubric_gate.py (new) | Q-CQ-d (bound = existing counters; recommendation yes); same card as UQ-4 (Checks c2) |
-| CQ-5 (new) | Completion hook: exit 2 with the stored verdict's reason while the task is not PASSED (only if Q-CQ-c = option 2) | V1.x | L 5 / 7 / 10 h (note) | CQ-4, MR-8 | archeus/harnesses/claude_code/adapter.py (lines 193-196), archeus/harnesses/hook.py, archeus/harnesses/fake_agent.py, tests/v1/unit/test_completion_hook.py (new) | Q-CQ-c (BLOCKED, note-local; recommendation no completion hook yet) |
+| CQ-5 (new) | Completion hook, advisory only (only if Q-CQ-c = option 2): on the completion event the adapter prints the stored verdict's reason into the turn and always exits 0; it never refuses exit. Reads the verdict, decides nothing (Corrected 2026-12-12 after Codex review design-v2-index12 #1: exit 2 while not PASSED deadlocks, because verification starts only after the execution ends) | V1.x | L 5 / 7 / 10 h (note) | CQ-4, MR-8, Q-CQ-e (Q266; advisory exit 0, Recommended) | archeus/harnesses/claude_code/adapter.py (lines 193-196), archeus/harnesses/hook.py, archeus/harnesses/fake_agent.py, tests/v1/unit/test_completion_hook.py (new) | Q-CQ-c (BLOCKED, note-local; recommendation no completion hook yet); Q266 = Q-CQ-e |
 | EQ-1 (new) | Case file and shape test: 5 seed cases, each from a record the owner confirms | V1.x | S 1 / 1.5 / 2 h (note) | none (owner check of the seed cases) | tests/v1/fixtures/orchestration_eval/cases.json (new), tests/v1/unit/test_orchestration_eval.py (new) | Q-EQ-c (note-local: owner confirms the seeds; BLOCKED for the seed content) |
 | EQ-2 (new) | Runner: each case runs through Core with FakeHarness and FakeCaller; grade reads stored rows, never agent text | V1.x | M 3 / 4.5 / 7 h (note) | EQ-1 | tools/orchestration_eval.py (new), tests/v1/unit/test_orchestration_eval.py | none (Q-EQ-a: file location recommended as written) |
 | EQ-3 (new) | pass^k option (`--k n`); output header says the fake tier is k=1 | V1.x | S 0.5 / 1 / 1.5 h (note) | EQ-2 | tools/orchestration_eval.py, its test | none |
@@ -144,7 +146,7 @@ Wave 1:
 - PQ-2 (after PQ-1); PQ-8 (after PQ-1, PQ-3); PQ-4 (after PQ-3, RQ-3); RQ-4 (after RQ-3, PQ-3); SQQ-3 (after PQ-1; see the Q212 note in section 3 C4).
 - AQ-2 (after AQ-1); AQ-3 (after AQ-1, PQ-1).
 - RQ-2 (after RQ-1); SQ-2, SQ-3, SQ-5 (after SQ-1).
-- BQ-5 (after BQ-4; BLOCKED Q209); BQ-2 (after BQ-1; BLOCKED Q207); BQ-3 (after BQ-1; BLOCKED transitively by Q206).
+- BQ-5 (after BQ-4; BLOCKED Q209); BQ-2 (after BQ-1 and BQ-2a; BLOCKED Q207); BQ-2a (after BQ-1; Q267); BQ-3 (after BQ-1; BLOCKED transitively by Q206).
 
 Wave 2:
 - PQ-5 (after PQ-4); PQ-6 (after PQ-1, PQ-4); RQ-5 (after RQ-4, PQ-4).
@@ -153,14 +155,14 @@ Wave 2:
 - BQ-6 (after BQ-5; BLOCKED Q208).
 
 Wave 3:
-- PQ-7 (after PQ-5, RQ-3).
+- PQ-7a (after PQ-3, PQ-5; Q268); PQ-7 (after PQ-5, PQ-7a, RQ-3).
 - SQQ-4 (after SQQ-3, PQ-5; BLOCKED Q212).
 - SQQ-2 (after SQQ-1; BLOCKED Q213).
 - BQ-7 (after BQ-6; BLOCKED Q210).
 
 Wave 4:
 - SQQ-5 (after SQQ-4; BLOCKED Q212).
-- SQQ-7 (after SQQ-3, PQ-7; BLOCKED Q215).
+- SQQ-7 (after SQQ-3, PQ-7, PQ-7a; BLOCKED Q215).
 
 Counts for the original 38: wave 0 = 9 (8 open, 1 BLOCKED), wave 1 = 14, wave 2 = 9, wave 3 = 4, wave 4 = 2. Total 38.
 
@@ -179,7 +181,7 @@ Critical path of the original 38 (longest chain, 5 cards): PQ-3 → PQ-4 → PQ-
 The notes give their own order; these are not merged into the waves above. A new card's depends-on that names an original card (for example FQ-4 on RQ-3 and PQ-3, NQ-4 on SQQ-4, WQ-2 on MR-4) must not start before that card is merged.
 
 - FQ (PV-38 note, section 3): FQ-1, FQ-2 first; then after the owner answers FQ-3 or FQ-4, then FQ-5, FQ-6 (optional).
-- NQ (PV-36 note, section 4): NQ-1, then NQ-3 (red now or green as a lock), then NQ-2 after Q-1, then NQ-4 after SQQ-4. NQ-5 not scheduled.
+- NQ (PV-36 note, section 4): NQ-1, then NQ-3 (red now or green as a lock), then NQ-2 after Q-1 and Q264, then NQ-4 after SQQ-4. NQ-5 not scheduled.
 - WQ (PV-30/31 note, section 4): WQ-1 to WQ-3 wait for the PV-17 ADR (MCP); WQ-4, WQ-5, WQ-6 wait for MR-7 and the owner answers; WQ-7 waits for PV-4.
 - DQ (PV-32 note, section 5): DQ-1, DQ-2 are pure code and can start first; DQ-3 needs the PV-5 tray split; DQ-4 to DQ-8 after DQ-3; DQ-9 after DQ-3, DQ-5, DQ-8; DQ-10 after PV-29.
 - UQ (PV-26 rubric note, section 5): UQ-1 and UQ-6 first (no owner dependency); UQ-2 after Q-UQ-b; UQ-4 after Q-UQ-a; UQ-7 last.
@@ -199,7 +201,7 @@ C3. Hand-back rule text (MR-4, Q186, SQQ-2, Q213). MR-4's red test says a hand-b
 
 C4. MissionQuestion kind and the hold rule (PQ-1, PQ-2, PQ-6, SQQ-3, AQ-3, AQ-4). PQ-1 defines kind intake and scope; SQQ-3 adds kind side and execution_id; SQQ-4 adds delivered_at. PQ-2's settle gate reads intake only (correct). AQ-3's hold rule reads "the mission has an open question" with no kind filter. So an open side question would hold unattended automations and loop work (AQ-3), which the owner did not decide. Not in any parked question. Recommendation for the owner: state in AQ-3 which kinds hold, or accept that all kinds hold. Separately, SQQ-3 is not in the note's list of cards held by Q212, though Q212 option 3 would remove it.
 
-C5. Hook gate ordering in executions.py serve_hook (PQ-5, SQQ-4, SQQ-5, and BQ-2 in hook.py; now also NQ-4 and FQ-related hook paths). PQ-5 denies every write-class call until the plan is approved; SQQ-4 denies the next tool call (reads included) with the side question; SQQ-5 denies once with the answer; BQ-2 allows git add and commit under SAVE; NQ-4 delivers owner text the same way as SQQ-4; CQ-1 adds a policy deny for test-path writes (archeus/core/policy/, through evaluate_action). No card states the order of these checks. Two effects: (a) under PQ-5, an unapproved worker's git commit is a write and would be denied during BQ-2's save window, so the save cannot succeed; (b) a side question's one-time delivery can be consumed by a call that PQ-5 denies anyway. Needs a precedence rule; not parked. MR-8 also changes hook gating (section 4 D5). Proposed order is in the coordinator proposals (item 3).
+C5. Hook gate ordering in executions.py serve_hook (PQ-5, SQQ-4, SQQ-5, and BQ-2 in hook.py; now also NQ-4 and FQ-related hook paths, BQ-2a (STOPPING branch) and PQ-7a (token path)). PQ-5 denies every write-class call until the plan is approved; SQQ-4 denies the next tool call (reads included) with the side question; SQQ-5 denies once with the answer; BQ-2 allows git add and commit under SAVE; NQ-4 delivers owner text the same way as SQQ-4; CQ-1 adds a policy deny for test-path writes (archeus/core/policy/, through evaluate_action). No card states the order of these checks. Two effects: (a) under PQ-5, an unapproved worker's git commit is a write and would be denied during BQ-2's save window, so the save cannot succeed; (b) a side question's one-time delivery can be consumed by a call that PQ-5 denies anyway. Needs a precedence rule; not parked. MR-8 also changes hook gating (section 4 D5). Proposed order is in the coordinator proposals (item 3).
 
 C6. Brief text (RQ-3 in manager.py, PQ-7 in the brief template). Both add lines to the worker brief; the PV-44 row says the manual brief template already has the restatement line. Order: RQ-3 first, then PQ-7 adds the submit line. Low risk, but two places hold the brief wording. NQ-1 writes a peer-message rule into the coordinator brief as well: a third brief edit; the coordinator brief location is not located.
 
@@ -279,6 +281,8 @@ V2 (8 cards):
 
 All original cards: 28.625 d.
 
+Added by pv20-v2index13 (2026-12-12): BQ-2a (M, 4 h = 0.5 d) and PQ-7a (S, 0.5 d) add 1.0 d to the V1.x figures above (BQ +0.5 d, PQ +0.5 d); the per-line sums above were not re-added.
+
 Added on 2026-12-12 (52 cards, hours at 8 h per day; likely values where the note gives low/likely/high):
 
 V1.x (35 cards):
@@ -316,6 +320,10 @@ Parked in `owner-questions-r55.md` (Q206-Q215, original):
 - Q213 (SQQ-2): incomplete hand-back (note recommends report_invalid with a coordinator waiver).
 - Q214 (SQQ-1): parse before the 2000-character cut (note recommends this).
 - Q215 (SQQ-7): agents asking side questions through a CLI verb (note recommends yes).
+- Q264 (NQ-2, SQQ-1): one owner of the hand-back summary cut (Recommended: SQQ-1 parses first, NQ-2 adds the refusal on top).
+- Q266 (CQ-5, Q-CQ-e): completion hook advisory, exit 0, settle_task stays the gate (Recommended).
+- Q267 (BQ-2a, Q-BQ6): save window during STOPPING allows only git add and git commit in the workdir, token checked first (Recommended).
+- Q268 (PQ-7a, Q-PQ7a): one narrow allowlisted archeus plan submit row (Recommended).
 
 Parked in the new notes (note-local ids; the notes say the owner is away; not checked against `owner-questions-r55.md`):
 - PV-38 (FQ): Q-PV38-1 (what is a fan-out: plan tasks, recommended), Q-PV38-2 (per-run ceiling: per mission, recommended), Q-PV38-3 (count charged executions only, recommended), Q-PV38-4 (warn 25, pause 100, recommended; 100 is a guess), Q-PV38-5 (replay trigger: edited plan only, recommended).
@@ -403,7 +411,7 @@ Per file, the cards that list it and have no depends-on path between them. Seria
 - archeus/api/mcp.py (new file): WQ-2 x WQ-3, both after WQ-1. Create it in WQ-1 only.
 - archeus/cli/gui.py: PQ-8 and DQ-1, DQ-2 (new, unordered); AQ-5 and DQ-1, DQ-2 (new, unordered). AQ-5 is ordered after PQ-8 only.
 - archeus/core/application/conversation.py: RQ-1, RQ-2 x SQ-1, SQ-2 (original C13; the ordering is by function, not by depends-on).
-- archeus/core/application/executions.py: PQ-5, PQ-6, RQ-4, BQ-5, BQ-7, BQ-8, SQQ-2, SQQ-4, SQQ-5, FQ-3, FQ-4, NQ-2, NQ-4. Original C5 extended: NQ-4 (serve_hook), FQ-3 (ceiling stop), FQ-4 (summary write), NQ-2 (end record, line 596).
+- archeus/core/application/executions.py: PQ-5, PQ-6, RQ-4, BQ-5, BQ-7, BQ-8, SQQ-2, SQQ-4, SQQ-5, FQ-3, FQ-4, NQ-2, NQ-4, BQ-2a, PQ-7a. Original C5 extended: NQ-4 (serve_hook), FQ-3 (ceiling stop), FQ-4 (summary write), NQ-2 (end record, line 596).
 - archeus/core/application/resources.py: BQ-6, BQ-7, BQ-8 x FQ-1, FQ-2 (new conflict: the mission spend and cap code of FQ-1 and FQ-2 is the code BQ-6/BQ-7 read and change for the backup route).
 - archeus/core/application/work.py: PQ-1, PQ-3, PQ-4, PQ-6, RQ-5, AQ-2, AQ-3, SQQ-3, SQQ-5, SQQ-7, FQ-5 (original C7 and C12; FQ-5 is new).
 - archeus/core/domain/entities.py: PQ-1, PQ-3, RQ-4, AQ-1, BQ-4, BQ-5, BQ-6, SQQ-1, SQQ-3, SQQ-4, FQ-1, FQ-4, NQ-4 (original C1, C10, C8; new: FQ-1 SPEND_CAP_KEYS at about line 846 sits beside BQ-6's RESOURCE_PREFERENCE_KEYS at line 844; FQ-4 and NQ-4 add fields).
@@ -412,7 +420,7 @@ Per file, the cards that list it and have no depends-on path between them. Seria
 - archeus/core/verification/reviewer.py: CQ-4, UQ-1, UQ-3, UQ-4, UQ-5, UQ-6 (all new; CQ-4 and UQ-4 are the same card, see c2).
 - archeus/core/verification/worker.py: CQ-3, UQ-1, UQ-2 (all new).
 - archeus/core/verification/evidence.py: CQ-3, UQ-2 (all new; CQ-3 is conditional).
-- archeus/harnesses/claude_code/adapter.py: BQ-4, SQQ-1, CQ-5, TQ-1 (new conflicts: BQ-4 edits collect_result and the markers; SQQ-1 the text cut at line 127; CQ-5 the hook events at lines 193-196; TQ-1 the output read at line 116).
+- archeus/harnesses/claude_code/adapter.py: BQ-4, SQQ-1, NQ-2, CQ-5, TQ-1 (new conflicts: BQ-4 edits collect_result and the markers; SQQ-1 and NQ-2 the text cut at line 127 (c4); CQ-5 the hook events at lines 193-196; TQ-1 the output read at line 116).
 - archeus/harnesses/hook.py: BQ-1, BQ-2, CQ-5 (CQ-5 is new; BQ-2 is ordered after BQ-1 only).
 - assistant client module (not located): WQ-5, WQ-6 (both after WQ-4; WQ-5 and WQ-6 are unordered with each other).
 - tests/v1/unit/test_rubric_gate.py: CQ-4, UQ-4, UQ-5 (same file; CQ-4 and UQ-4 are the same card).
@@ -449,7 +457,7 @@ c2. CQ-4 and UQ-4 are the same loader. CQ-4 is defined in the PV-34/35 note (sec
 
 c3. NQ-4 and SQQ-4 are one mechanism: a held text delivered once as a deny at the next tool boundary through serve_hook. NQ-4 says so ("through SQQ-4"). NQ-4 adds only the source (owner text to a running execution, not a side question). Fold NQ-4 into SQQ-4 as a source flag, or keep NQ-4 as a thin card on top, decided once.
 
-c4. NQ-2 and SQQ-1 change the same hand-back text cut. NQ-2 refuses text over the cap (PV-36 Q-1, recommended); SQQ-1 parses the full text before the 2000-character cut (Q214, recommended). They are on the same line (`archeus/harnesses/claude_code/adapter.py:127` and the end record at `archeus/core/application/executions.py:596`) and their recommended options differ in intent (refuse versus parse-first). One owner decision should settle both (coordinator proposal 8).
+c4. NQ-2 and SQQ-1 change the same hand-back text cut. NQ-2 refuses text over the cap (PV-36 Q-1, recommended); SQQ-1 parses the full text before the 2000-character cut (Q214, recommended). They are on the same line (`archeus/harnesses/claude_code/adapter.py:127` and the end record at `archeus/core/application/executions.py:596`) and their recommended options differ in intent (refuse versus parse-first). One owner decision should settle both (coordinator proposal 8). Corrected 2026-12-12 after Codex review design-v2-index12 #4: the cut at adapter.py:127 runs before the end record, so NQ-2 as written would see at most 2000 characters. NQ-2 now keeps the raw length in the adapter; both cards need the raw text there, and Q264 orders them.
 
 c5. FQ-4 and RQ-4 / SQQ-1 / PQ-3 add Execution fields. FQ-4's stored result overlaps the decisions and next-steps fields of SQQ-1 and the plan text of PQ-3. Add FQ-4 to the single migration (C1) and to the coordinator proposal 1; without it FQ-4 would be a second migration on Execution.
 
