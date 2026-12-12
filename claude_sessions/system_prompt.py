@@ -1,11 +1,17 @@
 import os
+import re
 import subprocess
 import time
 
 from .config import W, get_claude_exe, open_in_editor, find_editor
 from . import config as _c
-from .textdecode import bomless_utf16
+from .textdecode import bomless_utf16, bomless_utf16_readings
 from .ui import text_input, menu, _cls, pause, flash
+
+#: a control character other than tab, CR and LF
+_CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
+#: a visible ASCII character (space is not one)
+_ASCII_VISIBLE = re.compile(r'[!-~]')
 
 
 def _read_prompt(path):
@@ -19,6 +25,15 @@ def _read_prompt(path):
         utf8 = None
     # UTF-16 of ASCII text is valid UTF-8 with a NUL in every second byte; a stray NUL is not
     if utf8 is not None and raw.count(b'\x00') * 3 < len(raw):
+        if not _CONTROL.search(utf8):
+            return utf8.strip()
+        # BOM-less UTF-16 CJK text reads as UTF-8 with NULs and control characters: prefer a reading
+        # with no control character and no visible ASCII (a real CJK prompt has none; a stray NUL in
+        # ASCII text leaves letters in the UTF-16 reading, so the UTF-8 text is kept)
+        clean = [r for r in bomless_utf16_readings(raw)
+                 if not _CONTROL.search(r[1]) and not _ASCII_VISIBLE.search(r[1])]
+        if clean:
+            return max(clean, key=lambda r: r[0])[1].strip()
         return utf8.strip()
     text = bomless_utf16(raw)
     if text is not None:

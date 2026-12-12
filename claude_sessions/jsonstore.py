@@ -34,16 +34,34 @@ _os_error = set()
 _reason = {}
 
 
-def _decode(raw):
-    """The text of a state file: UTF-16 with a BOM, BOM-less UTF-16 (a NUL byte is never in UTF-8 JSON,
-    and is valid UTF-8 itself, so it is tested first), else UTF-8 with or without a BOM."""
+def _texts(raw):
+    """The candidate texts of a state file, best first: UTF-16 with a BOM, else every BOM-less UTF-16
+    reading by score (a NUL byte is never in UTF-8 JSON, and is valid UTF-8 itself, so it is tested
+    first), else UTF-8 with or without a BOM."""
     if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return raw.decode('utf-16')
+        return [raw.decode('utf-16')]
     if b'\x00' in raw:
-        text = textdecode.bomless_utf16(raw)
-        if text is not None:
-            return text
-    return raw.decode('utf-8-sig')
+        readings = sorted(textdecode.bomless_utf16_readings(raw), key=lambda r: -r[0])
+        if readings:
+            return [text for _score, text in readings]
+    return [raw.decode('utf-8-sig')]
+
+
+def _decode(raw):
+    """The best text of a state file (see _texts)."""
+    return _texts(raw)[0]
+
+
+def _parse(raw):
+    """The parsed JSON of a state file: the first candidate text that json accepts. When none does,
+    the error of the best candidate is raised, so the caller quarantines the file."""
+    first_error = None
+    for text in _texts(raw):
+        try:
+            return json.load(io.StringIO(text))
+        except ValueError as e:
+            first_error = first_error or e
+    raise first_error
 
 
 def load(path, default=None, *, expect=dict, quarantine=True):
@@ -59,7 +77,7 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     try:
         with open(path, 'r', encoding='latin-1', newline='') as f:
             raw = f.read().encode('latin-1')   # the exact bytes; _decode picks the encoding
-        data = json.load(io.StringIO(_decode(raw)))
+        data = _parse(raw)
     except FileNotFoundError:
         unreadable.discard(key)
         _os_error.discard(key)
