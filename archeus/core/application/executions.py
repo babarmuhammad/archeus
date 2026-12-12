@@ -179,6 +179,22 @@ def _placed(x, created_at, now):
     return dataclasses.replace(x, started_at=created_at), at.timestamp()
 
 
+# the newest rows read by the spawn breaker (per harness) and by the accounts check (all
+# executions); Q259 and Q318 (fyq1586) set the window at 600
+NEWEST_ROWS = 600
+
+
+def _other_harness(body, harness_id):
+    """True when a body that will not decode names another harness at its top level (T-2769
+    F3b). A body that names no harness, or is not a JSON object, is not known to be another's:
+    it is held for the harness the caller asks about."""
+    try:
+        top = json.loads(body).get('harness_id')
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        return False
+    return top is not None and top != harness_id
+
+
 def _newest(conn, harness_id, now, unreadable=None):
     """The harness's counting executions (a failed start, a start, a trial INTENT)
     decided at or before *now*, newest first by when each was decided (a failed start's
@@ -209,10 +225,12 @@ def _newest(conn, harness_id, now, unreadable=None):
             " OR body LIKE '%\"stop_reason\": \"spawn\"%' OR body LIKE '%\"started_at\": \"%')"
             " AND NOT (state = 'INTENT' AND mission_id IN"
             " (SELECT id FROM missions WHERE state != 'EXECUTING'))"
-            " ORDER BY rowid DESC LIMIT 600", ('%' + like + '%',)):
+            " ORDER BY rowid DESC LIMIT ?", ('%' + like + '%', NEWEST_ROWS)):
         try:
             x = rows.decode(entities.Execution, rec).entity
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
+            if _other_harness(rec['body'], harness_id):
+                continue            # the LIKE matched a nested "harness_id": not this harness's row
             log.warning('execution %s will not decode, not counted by the breaker: %s',
                         rec['id'], err)
             if unreadable is not None:
@@ -1547,7 +1565,10 @@ def account_limited(tx, *, actor, account_id, resets_at=None, now=None):
 def _held_accounts(unreadable):
     """The accounts that unreadable execution rows belong to, by the account_id in each
     row's body (account_id is not a column). None when a body is not JSON: its account is
-    unknown, so every account is held this pass (fyq1523)."""
+    unknown, so every account is held this pass (fyq1523). A malformed account_id (not a
+    string) holds every account too. A null or '' account_id names no account: the row holds
+    nothing (T-2772 F3; a harness-only row stores null, and holding all for it would stop
+    every account for as long as the row stays in the window)."""
     held = set()
     for rec in unreadable:
         try:
@@ -1556,7 +1577,7 @@ def _held_accounts(unreadable):
             return None
         if not isinstance(account, (str, type(None))):
             return None                 # a malformed account_id names no account: hold them all
-        if account:
+        if account:                     # None and '' name no account
             held.add(account)
     return held
 
@@ -1571,7 +1592,15 @@ def accounts_tick(tx, *, actor, now=None):
     ended = [r.entity for r in tx.listed(entities.Execution, unreadable=unreadable)
              if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at
              and instants.instant(r.entity.ended_at) is not None]
+    if unreadable:                  # Q318: only rows inside the newest executions hold accounts
+        inside = set(tx.newest_ids(entities.Execution, NEWEST_ROWS))
+        unreadable = [rec for rec in unreadable if rec['id'] in inside]
     held = _held_accounts(unreadable)
+    if unreadable:
+        log.warning('accounts held this pass by execution rows that will not decode (inside the '
+                    'newest %d executions): %s; accounts %s', NEWEST_ROWS,
+                    ', '.join(rec['id'] for rec in unreadable),
+                    'all' if held is None else ', '.join(sorted(held)) or 'none')
     for r in tx.where(entities.Account):
         a, since = r.entity, _epoch(r.updated_at)
         if held is None or a.id in held:

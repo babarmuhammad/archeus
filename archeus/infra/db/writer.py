@@ -211,6 +211,10 @@ class Tx:
         each skipped one, so the caller can hold the subject it belongs to."""
         return rows.listed(self.conn, cls, unreadable=unreadable, **eq)
 
+    def newest_ids(self, cls, n):
+        """The ids of the *n* newest rows of *cls* (rowid order)."""
+        return rows.newest_ids(self.conn, cls, n)
+
     def insert(self, entity, *, actor):
         """A new entity row at version 1. `actor` is the causing principal."""
         _principal(actor, 'created_by')

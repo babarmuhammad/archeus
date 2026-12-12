@@ -188,6 +188,12 @@ def listed(conn, cls, *, after_rowid=None, unreadable=None, **eq):
     return out
 
 
+def newest_ids(conn, cls, n):
+    """The ids of the *n* newest rows of *cls* by creation (rowid), newest first."""
+    return [r['id'] for r in conn.execute(
+        'SELECT id FROM %s ORDER BY rowid DESC LIMIT ?' % table(cls), (n,))]
+
+
 def where_not(conn, cls, column, values):
     """Every row of *cls* whose promoted *column* is not one of *values*, oldest first."""
     name = table(cls)

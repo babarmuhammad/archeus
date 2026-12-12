@@ -145,7 +145,7 @@ def test_accounts_tick_and_spawn_wait_hold_a_row_that_will_not_decode(x, monkeyp
     with caplog.at_level(logging.WARNING, logger='archeus.core'):
         caplog.clear()                               # the failed starts above log too
         x.do(lambda tx, actor: X.accounts_tick(tx, actor=actor, now=now))
-        assert caplog.text.count(bad) == 1
+        assert caplog.text.count(bad) == 2      # the skip line, and the accounts-held line (Q318)
         caplog.clear()
         with x.db.read() as r:
             until = X.spawn_wait(r, a.task_id, now)
