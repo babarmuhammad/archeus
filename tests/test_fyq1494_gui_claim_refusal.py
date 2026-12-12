@@ -84,8 +84,9 @@ def test_young_garbled_claim_prints_no_hint(home, served, capsys):
     assert HINT not in capsys.readouterr().err
 
 
-def test_old_malformed_claim_url_prints_the_safe_to_delete_hint(home, served, monkeypatch,
-                                                                capsys):
+def test_old_malformed_claim_url_of_a_live_holder_prints_no_safe_to_delete_hint(
+        home, served, monkeypatch, capsys):
+    # fyq1554 row c: a live pid is never told its claim is safe to delete
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
     _write_claim_text(home, json.dumps({'pid': 4242, 'url': 5555}), age_s=7200)
 
@@ -94,7 +95,7 @@ def test_old_malformed_claim_url_prints_the_safe_to_delete_hint(home, served, mo
     assert rc != 0
     assert served == []
     assert os.path.exists(home)
-    assert HINT in capsys.readouterr().err
+    assert HINT not in capsys.readouterr().err
 
 
 def test_claim_that_cannot_be_stat_refuses_to_start_and_is_kept(home, served, monkeypatch,

@@ -1299,7 +1299,12 @@ def _read_claim(path):
 
 
 class _ClaimRefused(Exception):
-    """A claim that proves neither a live nor a gone holder: start nothing, evict nothing."""
+    """A claim that proves neither a live nor a gone holder: start nothing, evict nothing.
+    holder_alive: the claim's pid is alive, so the 'safe to delete' hint must not be given."""
+
+    def __init__(self, msg, holder_alive=False):
+        super().__init__(msg)
+        self.holder_alive = holder_alive
 
 
 def _url_ok(url):
@@ -1318,7 +1323,9 @@ def _holder_verdict(rec, path):
     """The one verdict both holder checks read: 'live', 'gone', 'silent' (a recorded
     page that refuses; only the probes in _holder_gone can call it gone), or 'unknown'
     (no stat, or a malformed url: not proof the holder is live, not proof it is gone)."""
-    alive = _proc.pid_alive(rec.get('pid'))
+    pid = rec.get('pid')
+    # no pid: liveness is unknown, not 'gone' (a hand-edited or still-writing claim)
+    alive = _proc.pid_alive(pid) if pid is not None else None
     if alive is False:
         return 'gone'
     if 'url' in rec and not _url_ok(rec['url']):
@@ -1327,17 +1334,23 @@ def _holder_verdict(rec, path):
         return 'live' if _answers(rec['url']) else 'silent'
     if alive is not None:
         return 'live'
+    if path is None:      # no claim file to stat: not proof either way
+        return 'unknown'
     try:
         return 'live' if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S else 'gone'
     except OSError:
         return 'unknown'
 
 
-def _take_claim(path):
+def _take_claim(path, evicted=False):
     """None when this process now holds the claim, else the live holder's record
-    ({} when the claim changed hands twice during this call). Raises _ClaimRefused when
-    the claim cannot be read or proves neither a live nor a gone holder (Q150)."""
+    ({} when the claim changed hands twice during this call, or a young empty claim is
+    still being written). Raises _ClaimRefused when the claim cannot be read or created,
+    or proves neither a live nor a gone holder (Q150). evicted: a stale claim was
+    evicted before this call, so the refusal says so instead of 'nothing evicted'."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    tail = ('the stale claim was evicted and another one took its place' if evicted
+            else 'nothing evicted')
     for _ in range(2):
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
@@ -1345,30 +1358,52 @@ def _take_claim(path):
         except FileExistsError:
             rec = _read_claim(path)
             if rec is None:
+                if not os.path.exists(path):
+                    continue
+                if _claim_is_writing(path):
+                    return {}     # a holder has just created it and is still writing it
                 raise _ClaimRefused(f'archeus GUI not started: claim {path} cannot be read, '
-                                    'its holder is unknown; nothing evicted')
+                                    f'its holder is unknown; {tail}')
             verdict = _holder_verdict(rec, path)
             if verdict == 'unknown':
                 raise _ClaimRefused(f'archeus GUI not started: claim {path} has no usable pid '
-                                    'or url, its holder is unknown; nothing evicted')
+                                    f'or url, its holder is unknown; {tail}',
+                                    holder_alive=_proc.pid_alive(rec.get('pid')) is True)
             if verdict != 'gone':
                 return rec
             with contextlib.suppress(OSError):
                 os.unlink(path)
             continue
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            f.write(json.dumps({'pid': os.getpid()}))
+        except OSError as e:
+            raise _ClaimRefused(f'archeus GUI not started: cannot create claim {path}: {e}') from e
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(json.dumps({'pid': os.getpid()}))
+        except OSError as e:
+            with contextlib.suppress(OSError):
+                os.unlink(path)     # the 0-byte file this call created
+            raise _ClaimRefused(f'archeus GUI not started: cannot write claim {path}: {e}') from e
         return None
     return {}
 
 
-def _answers(url, timeout=_PROBE_TIMEOUT_S):
+def _claim_is_writing(path):
+    """A 0-byte claim this young: its holder created it and has not written the pid yet."""
+    try:
+        return os.path.getsize(path) == 0 and not _claim_older_than(path, _CLAIM_WRITING_S)
+    except OSError:
+        return False
+
+
+def _answers(url, timeout=None):
     # A pid can be reused, and a port can pass to another program: the token url goes
     # only to a loopback page that refuses an unauthenticated GET with archeus's own 403.
     # AttributeError: a non-string url from a hand-edited claim
+    if timeout is None:
+        timeout = _PROBE_TIMEOUT_S     # read now, so a changed constant is honoured
     try:
         u = urlparse(url)
-        if u.hostname not in ('127.0.0.1', 'localhost'):
+        if u.hostname != '127.0.0.1':  # the hosts _url_ok accepts, and no others
             return False
         conn = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
         try:
@@ -1390,6 +1425,7 @@ def _holder_gone(holder):
         time.sleep(_PROBE_GAP_S)
         verdict = _holder_verdict(holder, None)
     if verdict == 'silent':
+        time.sleep(_PROBE_GAP_S)       # a busy holder gets a gap before the longer probe too
         verdict = 'live' if _answers(holder['url'], 3 * _PROBE_TIMEOUT_S) else 'gone'
     return verdict == 'gone'
 
@@ -1445,10 +1481,10 @@ def run_gui(open_browser=True):
         holder = _take_claim(path)
         if holder and holder.get('url') and _holder_gone(holder):
             _evict(path, holder)
-            holder = _take_claim(path)
+            holder = _take_claim(path, evicted=True)
     except _ClaimRefused as e:
         msg = str(e)
-        if _claim_older_than(path, _GARBLED_HINT_S):
+        if not e.holder_alive and _claim_older_than(path, _GARBLED_HINT_S):
             msg += f'; no running archeus is using it, so it is safe to delete {path}.'
         _c.log.warning('%s', msg)
         if sys.stderr:
@@ -1459,7 +1495,7 @@ def run_gui(open_browser=True):
         while not holder.get('url') and time.monotonic() < deadline:
             time.sleep(0.1)
             holder = _read_claim(path) or {}
-        if holder.get('url') and _answers(holder['url']):
+        if _url_ok(holder.get('url')) and _answers(holder['url']):
             webbrowser.open(holder['url'])
         if sys.stdout:
             print('archeus GUI already running', flush=True)
