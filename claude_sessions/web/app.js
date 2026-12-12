@@ -3506,7 +3506,10 @@ async function handoffS(i){
   const opts=ST.accounts.map(a=>[a.dir,a.name]).concat((ST.launch_targets||[])
     .filter(t=>t.kind==='harness'&&t.hid!=='claude').map(t=>[t.cfgdir,t.label]));
   const own=s.cfgdir||'';
-  opts.sort((a,b)=>sameHome(b[0],own)-sameHome(a[0],own));
+  /* the row's own home is matched by the key the server sent with the row (cfgdir_key), so two
+     spellings of one home (a junction, a case or separator variant) both sort as own */
+  const isOwn=d=>(d||'')&&own?homeKey(d)===s.cfgdir_key:(d||'')===own;
+  opts.sort((a,b)=>isOwn(b[0])-isOwn(a[0]));
   const v=await ask('Hand off — '+(s.title||s.sid.slice(0,8)),
     [{label:'Start the new chat under account',type:'select',options:opts}],
     "A new chat opens in this project, seeded with this session's transcript as "
@@ -5125,20 +5128,20 @@ let VER_SEQ=0,DEFAULT_HOME='',ACTIVE_KEY='',HOMEKEYS=new Map();   // every read 
 /* the server names the active home by its absolute dir (active_dir) and sends one key per home
    (active_key, accounts[].key: normcase(realpath), see gui_api._home_key). Homes are compared by
    that key only; '' is the active home. A dir no listed account names compares as itself. */
-/* harness homes (ST.harnesses[].home_keys) and launch targets (ST.launch_targets[].cfgdir_key) carry the
-   same key as the account homes (harnesses.home_key), so they compare by it too */
+/* harness homes (ST.harnesses[].home_keys), launch targets (ST.launch_targets[].cfgdir_key) and session
+   rows (SESS, ST.recent: cfgdir_key) carry the same key as the account homes (harnesses.home_key) */
 const keyFromState=d=>{
   for(const h of (ST.harnesses||[])){const k=(h.home_keys||{})[d];if(k)return k;}
   for(const t of (ST.launch_targets||[])){if(t.cfgdir===d&&t.cfgdir_key)return t.cfgdir_key;}
+  for(const r of [...(SESS||[]),...(ST.recent||[])]){if(r.cfgdir===d&&r.cfgdir_key)return r.cfgdir_key;}
+  for(const a of (ST.accounts||[])){if(a.dir===d&&a.key)return a.key;}
   return '';
 };
-/* the last resort for a value that truly has no key (a session's own cfgdir the server never listed):
-   a Windows path folds case and separators as normcase does, a POSIX path compares as written */
-const pathKey=d=>{const s=String(d);return /^[A-Za-z]:|\\/.test(s)?s.replace(/\//g,'\\').replace(/(.)\\+$/,'$1').toLowerCase():s.replace(/(.)\/+$/,'$1')};
+/* a value no list has sent a key for compares as written: the server keys every home it sends */
 const homeKey=d=>{
   if(!d||d===DEFAULT_HOME)return ACTIVE_KEY;
   if(HOMEKEYS.has(d))return HOMEKEYS.get(d);
-  return keyFromState(d)||pathKey(d);
+  return keyFromState(d)||d;
 };
 const sameAcct=(a,b)=>homeKey(a)===homeKey(b);
 /* for a cfgdir that may be blank: blank matches only blank, never the active home */

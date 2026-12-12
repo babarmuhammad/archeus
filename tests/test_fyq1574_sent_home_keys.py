@@ -114,12 +114,14 @@ def test_harness_lookup_compares_the_sent_keys_for_two_spellings():
 
 
 @NEEDS_NODE
-def test_a_home_with_no_sent_key_still_compares_by_path():
-    # the one case with no key left: a value the server never sent (a session's own cfgdir)
+def test_a_value_no_list_keys_compares_as_written():
+    # fyq1579: no key left means no fold either (pathKey is gone). The exact spelling still
+    # matches; a case or separator variant is not folded into the home.
     got = _run("""
         ST = { harnesses: [{ id: 'claude', homes: ['C:\\\\Users\\\\X\\\\.claude'], home_keys: {} },
                            { id: 'codex', homes: ['C:\\\\Users\\\\X\\\\.codex'], home_keys: {} }],
                launch_targets: [{ key: 'codex', kind: 'harness', hid: 'codex', cfgdir: 'C:\\\\Users\\\\X\\\\.codex' }] };
-        return { target: targetOfCfgdir('c:/users/x/.codex/') };
+        return { exact: targetOfCfgdir('C:\\\\Users\\\\X\\\\.codex'), variant: targetOfCfgdir('c:/users/x/.codex/') };
     """)
-    assert got['target'] == 'codex'
+    assert got['exact'] == 'codex'
+    assert got['variant'] != 'codex'

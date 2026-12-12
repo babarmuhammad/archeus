@@ -1301,7 +1301,7 @@ def api_archived(q, body):
                         'mtime': mtime, 'count': count, 'account': acct_name,
                         'cfgdir': cfgdir, 'provider': provider})
     out.sort(key=lambda r: r['mtime'], reverse=True)
-    return {'sessions': out}
+    return {'sessions': _harnesses.with_home_keys(out)}
 
 
 def api_tags_get(q, body):

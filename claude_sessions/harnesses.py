@@ -616,6 +616,19 @@ def home_key(d, fold=None):
     return k.lower() if fold else k
 
 
+def with_home_keys(rows):
+    """Stamp `cfgdir_key` on every session row (dicts with a `cfgdir`): home_key of that cfgdir,
+    '' when the row names none. The fold is decided once per payload, as launch_targets does."""
+    fold = None
+    for r in rows:
+        cfgdir = r.get('cfgdir')
+        if cfgdir and fold is None:
+            from . import denygen
+            fold = denygen._case_insensitive_fs()
+        r['cfgdir_key'] = home_key(cfgdir, fold) if cfgdir else ''
+    return rows
+
+
 def launch_targets():
     """[{key, kind, label, hid, cfgdir, cfgdir_key, provider, caps}] — everything a new
     session can start ON, in the order the picker shows them.
