@@ -268,7 +268,7 @@ def _fits(field, value):
     most = entities.Device._MAX_LEN[field]
     if value is not None and len(value) > most:
         raise Invalid(field, 'is longer than %d characters' % most)
-    if value is not None and entities._CONTROL.search(value):
+    if value is not None and entities.CONTROL.search(value):
         raise Invalid(field, 'has a control character or line break')
 
 

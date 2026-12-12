@@ -92,6 +92,8 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     for p in root_paths:
         unique.setdefault(inspection.path_key(p), p)
     root_paths = tuple(unique.values())
+    p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
+                         root_paths=root_paths)                 # the guards run before any walk
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:
@@ -101,8 +103,6 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
                           'project_id': r.entity.project_id})
     if taken:
         raise Conflict('repository already registered', {'repositories': taken})
-    p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
-                         root_paths=root_paths)
     prow = tx.insert(p, actor=actor)
     tx.append(new_event('project.created', Ref('project', p.id), actor,
                         payload={'name': name, 'repositories': len(found)},
