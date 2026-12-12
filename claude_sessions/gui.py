@@ -132,7 +132,7 @@ def list_sessions(encoded):
                         'count': count, 'account': acct_name,
                         'cfgdir': cfgdir, 'tokens': tokens, 'provider': provider})
     out.sort(key=lambda r: r['mtime'], reverse=True)
-    return out
+    return _harnesses.with_home_keys(out)
 
 
 def _harness_payload():
@@ -317,7 +317,7 @@ def state_payload():
                                        s.get('extract_model', ''))
     return {
         'projects': list_projects(),
-        'recent': recent,
+        'recent': _harnesses.with_home_keys(recent),
         'accounts': [{'name': n, 'dir': d} for n, d in all_config_dirs()],
         'active_cfgdir': _c.config_dir,
         'options': {

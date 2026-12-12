@@ -154,14 +154,16 @@ def test_harness_lookup_does_not_fold_case_of_a_posix_home():
 
 
 @NEEDS_NODE
-def test_a_windows_home_off_the_plugins_page_still_folds_case_and_separators():
-    # review of fyq1564: harnessOf, targetOfCfgdir and the hand-off sort see homes the
-    # Plugins page never keyed (HOMEKEYS empty); a Windows path must still fold as before
+def test_a_home_no_list_keys_compares_as_written_not_folded():
+    # fyq1579 removed pathKey: harnessOf and targetOfCfgdir see homes the Plugins page never
+    # keyed (HOMEKEYS empty) and no sent key either. Such a home compares as written, so the
+    # exact spelling matches and a case or separator variant does not fold into it.
     got = _run("""
         ST = { harnesses: [{ id: 'claude', homes: ['C:\\\\Users\\\\X\\\\.claude'] },
                            { id: 'codex', homes: ['C:\\\\Users\\\\X\\\\.codex'] }],
                launch_targets: [{ key: 'codex', cfgdir: 'C:\\\\Users\\\\X\\\\.codex' }] };
-        return { harness: harnessOf('c:/users/x/.codex/').id, target: targetOfCfgdir('c:\\\\users\\\\x\\\\.codex') };
+        return { exact: harnessOf('C:\\\\Users\\\\X\\\\.codex').id,
+                 variant: targetOfCfgdir('c:\\\\users\\\\x\\\\.codex') };
     """)
-    assert got['harness'] == 'codex'
-    assert got['target'] == 'codex'
+    assert got['exact'] == 'codex'
+    assert got['variant'] != 'codex'
