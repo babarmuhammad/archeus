@@ -562,9 +562,13 @@ class Conversations:
                      resolution='clarification_requested', reason='ambiguous mission title')
         named = ['"%s" (%s)' % (lifecycle.load(tx, entities.Mission, i).entity.title, i)
                  for i in mission_ids]
+        verb = msg.text.split()[0].lower()
+        # only a bare mission verb makes a whole command from verb + id; "reprioritise" and
+        # "use" need more words, so their example would mislead
+        example = (' for example "%s %s"' % (verb, mission_ids[0])
+                   if verb in ('pause', 'resume', 'cancel', 'stop', 'start') else '')
         return _reply(tx, actor, msg, it, 'More than one open mission has that title: %s. Which '
-                      'one do you mean? Reply with its id, for example "%s %s".'
-                      % ('; '.join(named), msg.text.split()[0].lower(), mission_ids[0]))
+                      'one do you mean? Reply with its id%s.' % ('; '.join(named), example))
 
     def apply_intent(self, tx, *, actor, message_id, proposal, called):
         """Apply a validated, resolved reading and end its call, in one

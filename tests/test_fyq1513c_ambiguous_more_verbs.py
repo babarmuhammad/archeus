@@ -85,3 +85,14 @@ def test_helper_names_both_for_each_new_verb_and_nothing_for_the_rest(make):
         assert got('use fake') == []                     # no title: the thread's mission
         assert got('reprioritise') == []                 # no object at all
         assert got('reprioritise ' + a.id + ' 3') == []  # an id is never ambiguous
+
+
+@pytest.mark.parametrize('text', ['reprioritise Ship it 3', 'use fake for Ship it'])
+def test_a_verb_that_needs_more_words_gets_no_misleading_example(make, text):
+    r = make()
+    r.mission(title='Ship it')
+    r.mission(title='Ship it' + ZWJ)
+    posted = r.post(text)
+    r.pass_once()
+    reply = r.reply(posted['message_id']).text
+    assert 'for example' not in reply and reply.endswith('Reply with its id.')
