@@ -124,7 +124,7 @@ def normalise(raw):
         if raw.get('is_error') and quota.is_limit_error(text):
             out.append({'type': 'limit', 'window': quota.is_window_limit(text), 'text': text})
         billed = raw.get('modelUsage')
-        out.append({'type': 'result', 'summary': text[:2000], 'is_error': bool(raw.get('is_error')),
+        out.append({'type': 'result', 'summary': text[:PEER_TEXT_READ], 'is_error': bool(raw.get('is_error')),
                     'subtype': raw.get('subtype'),
                     'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None,
                     'usage': usage,
@@ -135,6 +135,12 @@ def normalise(raw):
         out.append({'type': 'system', 'subtype': raw.get('subtype'),
                     'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None})
     return out
+
+
+# fyq1592 (Q245): the text read from a result is kept up to one character over the Core text
+# cap (entities.Message._MAX_LEN['text'], pinned in test_fyq1592_peer_text_gate.py), so the end
+# record sees over-cap text as over the cap. Core cuts the display summary; this file does not.
+PEER_TEXT_READ = 10_001
 
 
 class ClaudeCodeAdapter:

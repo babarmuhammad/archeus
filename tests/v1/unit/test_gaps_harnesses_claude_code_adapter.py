@@ -266,7 +266,7 @@ def test_g04_the_reported_summary_is_cut_at_exactly_two_thousand_characters():
     assert _events(_result(result=exact))[0]['summary'] == exact
     long_ = 'k' * 4500
     cut = _events(_result(result=long_))[0]['summary']
-    assert len(cut) == 2000 and long_.startswith(cut)
+    assert cut == long_       # fyq1592 (Q245): read up to the peer text bound; Core cuts the display
     assert _events(_result(result=425))[0]['summary'] == '425'
     for missing in (None, {}, [], False):
         assert _events(_result(result=missing))[0]['summary'] == ''
