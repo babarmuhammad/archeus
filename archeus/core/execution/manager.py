@@ -746,6 +746,7 @@ class ExecutionManager:
             elif e.state == 'RUNNING':
                 self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
                          stop_reason='output_idle')
+            did = True                         # a stop is work done this pass (Qwen T-2749 #8)
         return did
 
     @staticmethod
