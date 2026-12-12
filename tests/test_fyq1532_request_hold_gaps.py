@@ -79,10 +79,15 @@ def test_an_unreadable_stream_refuses_a_due_request_and_halts_the_execution(tmp_
     clock[0] += 2.5
     m._tail_budget(e, p)
     m._hooks(e, p, False)
+    assert node.responses == [], 'refused before the 10 s grace (Q317, fyq1584)'
+    clock[0] += 8.0
+    m._tail_budget(e, p)
+    m._hooks(e, p, False)
     assert node.responses == [(1, 'deny')]
     stops = _stop_calls(m)
     assert len(stops) == 1, 'the execution was not halted once'
-    assert 'unreadable' in stops[0]['reason'] and 'disk gone' in stops[0]['reason']
+    assert 'unreadable' in stops[0]['reason'] and 'OSError' in stops[0]['reason']
+    assert 'disk gone' not in stops[0]['reason'], 'the OSError text reached the halt reason (F-E)'
 
 
 def test_a_request_denied_before_its_tool_line_closes_the_call_when_the_line_is_read(tmp_path, clock):
