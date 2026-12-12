@@ -18,6 +18,8 @@ Base: commit `50425073` (branch `pv20-fyq583`, a worktree of `pv20-int36`). Ever
 
 Owner question: are PV-24 to PV-27 development process (coordinator tooling: agent coordination, task claims, resource gates for builders) rather than V2 product, and so do they belong in the coordinator backlog? PV-28 is included as context because it sits next to PV-27 and depends on PV-23.
 
+DECIDED by the owner Q290 2026-12-12: the product gate stays in V2 (PV-27); the coordinator's builder gate moves to the coordinator backlog. The process-or-product question above stays open (Q-R60-PV24).
+
 Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (lines 503 to 507), `docs/research/2026-12-agent-coordination-research.md`, `docs/research/2026-12-pv27-resource-gate-adr-draft.md`, `docs/research/2026-12-pv28-task-fields-design-note.md`, `docs/research/2026-12-v2-missing-seams-design-note.md`, `docs/research/2026-12-v2-doc-audit-r61.md`, `docs/research/2026-12-v2-owner-decisions-index.md`, and `docs/architecture/decisions/ADR-0050.md`.
 
 ## 1. Per row

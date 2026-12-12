@@ -49,7 +49,7 @@ It is not:
 - cross-mission dependency: no present need;
 - a new lifecycle: ADR-0050 section 1 says the assistant layer owns no task state and Core stays the single writer (`docs/architecture/decisions/ADR-0050.md:24-29`).
 
-Main finding: a dependency field and auto-unblock on completion already exist in Core. What does not exist is a persisted claim record. Today nothing in the code read needs one, because one writer dispatches every task and each attempt is already an Execution row. The claim design below is a trigger-based design, not a build now. Whether the "V2 external lane" that the index and the missing-seams note attach to PV-24 is a second holder is an open point (PV24-Q9); if it is, the trigger in section 3b fires.
+Main finding: a dependency field and auto-unblock on completion already exist in Core. What does not exist is a claim: DECIDED by the owner Q276 2026-12-12 (Q141 wins): claim fields on Task, not a separate persisted claim record; those fields are not built yet. Today nothing in the code read needs one, because one writer dispatches every task and each attempt is already an Execution row. The claim design below is a trigger-based design, not a build now. Whether the "V2 external lane" that the index and the missing-seams note attach to PV-24 is a second holder is an open point (PV24-Q9); if it is, the trigger in section 3b fires.
 
 ## 2. What exists today (base `a4475671`)
 

@@ -173,6 +173,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - CPU while speaking;
   - an interruption never changes mission state unless XR-8 says so, and then only through a
     recorded command.
+  - telemetry off and verified (DECIDED by the owner Q291 2026-12-12): the A2 engine runs with telemetry off, verified by the XR-9 gate (`docs/research/2026-12-pv14-telemetry-off-verification-design-note.md`, section 6); XR-9 stays a blocker.
 - **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop". Interruption latency is
   wall time from the cancel or barge-in event to the last audible sample of playback, from a playback probe in the
   A2 build. A0b cannot supply it: its adapter contract has no cancel operation (A0b design §4). A2 is not ready
