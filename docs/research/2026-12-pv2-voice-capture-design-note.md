@@ -170,9 +170,9 @@ ADR-0050 §2 and the V2-A1 security boundary (`ARCHEUS_V2_ASSISTANT_LAYER.md` §
 |---|---|---|---|
 | Raw audio | nowhere durable | in memory only, from key-down to discard | No file, no DB blob, no log. If an engine needs a file path, the file is written to a temp path and deleted in `finally`. Tested by a directory scan (§10, T-a5) |
 | Pre-roll (audio before the act) | not kept | none | Forbidden in A1 (§9, D9). Keeping it would capture between acts (F15) |
-| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:750` (was :698), threat model A-6) | same as typed text (proposed; Q-A1-10) | Same row shape as typed text |
+| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:750` (was :698), threat model A-6) | same as typed text (decided, owner-answers-r59.md:48, Q-A1-10) | Same row shape as typed text |
 | Engine provenance | `Message.stt_engine`, `stt_version`, optional `stt_model` (PV-3 §3.1) | with the message | Label only, not an authority proof (PV-3 §6.5) |
-| Sidecar logs | sidecar's own log file | owner decides (Q-A1-11) | Log act start and end times, durations, engine id, error codes. No text, no audio |
+| Sidecar logs | sidecar's own log file | decided (owner-answers-r59.md:48, Q-A1-11) | Log act start and end times, durations, engine id, error codes. No text, no audio |
 | Device token | see Q-A1-8 | token life per PAIRED_TOKEN_DAYS (`auth.py:37`, 180 days, INFERRED for a paired device) | A plaintext file like `run/local-token` (F9) is not accepted by this note |
 | Message event payload | `message.created` carries no text today (`conversation.py:73-75` per PV-3 §2.1) | unchanged | PV-3 O6 decides whether `modality` joins |
 

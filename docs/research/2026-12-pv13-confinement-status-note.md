@@ -105,7 +105,7 @@ Each question has a recommendation. None is decided here.
 - **PV13-Q1.** Authorise the minimal confinement proof (option A-a) now? Recommendation: no, wait
   for the PV-20 go-ahead (A-b).
 - **PV13-Q2.** Which backend stands: MXC (ADR-0053) or native AppContainer (the 2026-12 proposal)?
-  Recommendation: keep ADR-0053 until the owner rules, and mark the proposal as a proposal.
+  Answered (owner, 2026-12-11): owner Q142 (`.collab/runs/owner-answers-r60.md:70`): the AppContainer ruling (r52) wins and the build follows it now; only the MXC choice (ADR-0053) waits for probe P6. Owner Q153 (`.collab/runs/owner-answers-r60.md:78`): ADR-0053 status reads "MXC: pending probe P6; r52 decision otherwise stands".
 - **PV13-Q3.** Keep Windows Sandbox as an optional tier? Recommendation: keep it optional, and
   decide its V2-A5 role in the desktop capability ADR.
 - **PV13-Q4.** Where is the B2 trigger defined? Recommendation: in the PV-20 ADR, starting from the

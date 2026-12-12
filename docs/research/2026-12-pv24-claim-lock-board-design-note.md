@@ -174,7 +174,7 @@ Corrected 2026-12-11 (r76): `manager.py:652` is in `_seeded` (def `:640`), not `
 
 ## 6. Owner questions
 
-1. **PV24-Q1. Persist a claim record in Core for V2?** Recommendation: no. The Execution row is the claim; revisit when a second holder or a second Engine exists.
+1. **PV24-Q1. Persist a claim record in Core for V2?** Answered (owner, 2026-12-11): claim fields on Task, as Q141 proposed (`.collab/runs/owner-questions-r55.md:1522`), each claim carrying a generation number; owner Q152 (`.collab/runs/owner-answers-r60.md:75`) accepted the revised proposal: a claim is consumed into the execution it starts and settled at every end. V2 design only.
 2. **PV24-Q2. A FAILED dependency: skip its dependents transitively, or leave them PENDING?** Recommendation: skip transitively, reason "dependency failed", with a red test first. This does not release the mission (PV24-Q8).
 3. **PV24-Q3. Claim Attention items?** Recommendation: no. Claim the underlying row only if PV24-Q1 is yes; Approval and Verification decisions are already one-shot edges.
 4. **PV24-Q4. Lease length and heartbeat cadence.** Recommendation: no number chosen here. Executors need no heartbeat for process death (the per-tick poll, section 3b). A heartbeat is needed only for human or client holders and untracked processes, if any exist. A human claim gets a lease length the owner sets.
