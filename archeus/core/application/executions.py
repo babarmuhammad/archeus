@@ -594,6 +594,34 @@ def imports(state, exit_code, killed, halted, output):
             and (state == 'RUNNING' or state == 'STARTING' and output))
 
 
+def hold_text(tx, *, actor, execution_id, text, now=None):
+    """Hold owner text for a running execution (fyq1592 Q246, NQ-4). False when refused; when
+    the hold was full, the oldest text is dropped and execution.peer_text_dropped is written."""
+    dropped = peer_hold.hold(execution_id, text, now)
+    if dropped is None:
+        return False
+    if dropped:
+        e = lifecycle.load(tx, entities.Execution, execution_id).entity
+        for _ in range(dropped):
+            _event(tx, 'execution.peer_text_dropped', e, actor,
+                   {'limit': peer_hold.HOLD_MAX, 'dropped': 1})
+    return True
+
+
+def waive_handback(tx, *, actor, execution_id, reason):
+    """The coordinator's waiver of an incomplete hand-back (Q321, MR-4): the accept of the
+    mission is allowed past it. A waiver needs a reason, which is recorded on the execution
+    and as an event."""
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError('a hand-back waiver needs a reason')
+    e = lifecycle.load(tx, entities.Execution, execution_id).entity
+    if e.report_status is None:
+        raise ValueError('execution %s has no incomplete hand-back to waive' % e.id)
+    tx.update(entities.Execution, e.id, {'handback_waiver': reason.strip()}, actor=actor)
+    _event(tx, 'execution.handback_waived', e, actor,
+           {'reason': reason.strip(), 'report_status': e.report_status})
+
+
 #: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q186)
 HANDBACK_LABELS = ('Goal:', 'Decisions taken:', 'Next steps:')
 
@@ -628,13 +656,11 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     charged failure of class `import` (§7, owner A), *no_import* saying why."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     if len(summary or '') > PEER_TEXT_CAP and e.state in ('RUNNING', 'PAUSING', 'HANDING_OFF'):
-        # fyq1592 (Q245): over-cap run text is refused, never stored. The run is not an
-        # ENDED_OK: it ends as an error, with the event, and the text is dropped.
+        # fyq1592 (Q245, NQ-2): over-cap run text is refused, never stored. The run keeps its
+        # real end state; the text is dropped, so its hand-back is missing (report_missing).
         _event(tx, 'execution.peer_text_refused', e, actor,
                {'length': len(summary), 'cap': PEER_TEXT_CAP})
         summary = ''
-        exit_code = 1 if exit_code == 0 else exit_code
-        failure = failure or 'peer_text_refused'
     _import_once(e, import_revision)
     clean = exit_code == 0 and not killed
     if import_revision is not None or no_import is not None:
@@ -694,7 +720,8 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     ok = exit_code == 0 and not killed and not halted
     missing = _missing_import(e, import_revision, no_import) if ok else None
     # SQQ-2 (Q277): an ok end whose hand-back is incomplete is flagged, never blocked
-    report, lacking = handback_check(summary or e.summary) if ok else (None, [])
+    # Q322: the check reads the full text record_end received, before the display cut
+    report, lacking = handback_check(summary) if ok else (None, [])
     # a resource's failure spends no attempt only where the breaker can see it: a
     # registered account (§12.4); on a harness's own account it is charged, so it
     # cannot retry forever. A halt Core did not ask for (the hook failed closed) is

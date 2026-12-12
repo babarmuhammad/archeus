@@ -49,6 +49,10 @@ TYPES = (
     ('execution.handback_incomplete', 'execution', 'system', False,
      'an ok end\'s hand-back is flagged, never blocked (payload: report_status, missing: the '
      'labelled fields it lacks)'),
+    ('execution.peer_text_dropped', 'execution', 'system', False,
+     'held owner text was dropped at the hold limit, the oldest first (payload: limit, dropped)'),
+    ('execution.handback_waived', 'execution', 'user', False,
+     'the coordinator waived an incomplete hand-back, with a reason (payload: reason, report_status)'),
     ('execution.halted', 'execution', 'system', False,
      'the process of an execution waiting for approval exited at its halt'),
     ('execution.peer_text_refused', 'execution', 'system', False,

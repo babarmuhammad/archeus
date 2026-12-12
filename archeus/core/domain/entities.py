@@ -1252,6 +1252,8 @@ class Execution(Entity):
     summary: str = ''           # reported by the harness; never the completion signal
     # SQQ-2 (Q277): an ok end whose hand-back lacks a labelled field, or has none; flag only
     report_status: str = None
+    # Q321 (MR-4): the coordinator's waiver of that incomplete hand-back, with its reason
+    handback_waiver: str = None
     # P11 (p11-design-gate §6, §7, §20): the binding it was dispatched under,
     # where it runs, its processes (the row holds the current one; history is
     # the registry and one `execution.started` per process), the hook's token

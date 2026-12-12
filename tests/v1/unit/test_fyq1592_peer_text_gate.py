@@ -55,7 +55,7 @@ def _run_end(monkeypatch, summary):
     monkeypatch.setattr(X, '_fire', lambda tx, e_id, trigger, *a, **k: _exe())
     monkeypatch.setattr(X, '_event', lambda tx, typ, *a, **k: events.append(typ)
                         or SimpleNamespace(seq=1))
-    monkeypatch.setattr(X, '_ended', lambda tx, actor, e, *a, **k: {'state': 'ENDED_ERROR'},
+    monkeypatch.setattr(X, '_ended', lambda tx, actor, e, *a, **k: {'state': 'ENDED_OK'},
                         raising=False)
     tx = _Tx()
     res = X.record_end(tx, actor=None, execution_id='ex-1', exit_code=0, summary=summary)
@@ -66,7 +66,8 @@ def test_a_run_text_over_the_cap_is_refused_with_an_event_and_not_stored(monkeyp
     res, events, tx = _run_end(monkeypatch, 'k' * (CAP + 1))
     assert 'execution.peer_text_refused' in events
     assert 'k' * 2001 not in repr(tx.writes)
-    assert res.get('state') != 'ENDED_OK'
+    # NQ-2 (fyq1594): the run keeps its real end state; the dropped text makes it report_missing
+    assert res.get('state') == 'ENDED_OK'
 
 
 def test_the_adapter_keeps_the_text_up_to_one_over_the_cap_not_the_display_cut():
@@ -85,7 +86,7 @@ from archeus.core.application import peer_hold
 
 def test_held_text_is_delivered_once_at_the_next_boundary(monkeypatch):
     peer_hold.reset()
-    assert peer_hold.hold('ex-1', 'stop after this file', now=100.0) is True
+    assert peer_hold.hold('ex-1', 'stop after this file', now=100.0) == 0
     assert peer_hold.take('ex-1', now=101.0) == 'stop after this file'
     assert peer_hold.take('ex-1', now=102.0) is None
 
@@ -98,14 +99,15 @@ def test_held_text_expires_after_five_minutes_and_is_refused_after(monkeypatch):
 
 def test_at_most_one_hundred_are_held_and_the_oldest_is_refused():
     peer_hold.reset()
-    assert all(peer_hold.hold('ex-1', 'm%d' % i, now=0.0) for i in range(101))
+    # NQ-4 (fyq1594): hold returns the count dropped to make room; the 101st drops one
+    assert [peer_hold.hold('ex-1', 'm%d' % i, now=0.0) for i in range(101)] == [0] * 100 + [1]
     parts = peer_hold.take('ex-1', now=1.0).split('\n\n')
     assert len(parts) == 100 and parts[0] == 'm1' and parts[-1] == 'm100'
 
 
 def test_text_over_the_core_cap_is_refused_at_the_hold():
     peer_hold.reset()
-    assert peer_hold.hold('ex-1', 'k' * (CAP + 1), now=0.0) is False
+    assert peer_hold.hold('ex-1', 'k' * (CAP + 1), now=0.0) is None
     assert peer_hold.take('ex-1', now=1.0) is None
 
 

@@ -4,7 +4,7 @@ and the worker is told to retry it. A held text is delivered once; it expires af
 most HOLD_MAX are held per execution, the oldest going first. Text over the Core text cap is refused.
 
 ponytail: held in this Core process's memory. A Core restart drops held text; a stored row (a
-migration) is the upgrade when that has to survive. Nothing calls `hold` yet: no inbound route.
+migration) is the upgrade when that has to survive. `executions.hold_text` is the one caller.
 """
 
 import threading
@@ -26,14 +26,16 @@ def reset():
 
 
 def hold(execution_id, text, now=None):
-    """Hold *text* for the execution. False when refused (not text, or over the cap)."""
+    """Hold *text* for the execution. None when refused (not text, or over the cap); else the
+    number of older held texts dropped to make room (0 unless the hold was full, NQ-4)."""
     if not isinstance(text, str) or len(text) > CAP:
-        return False
+        return None
     now = time.time() if now is None else now
     with _lock:
         live = [h for h in _held.get(execution_id, []) if h[0] > now]
-        _held[execution_id] = (live + [(now + EXPIRY_S, text)])[-HOLD_MAX:]
-    return True
+        kept = (live + [(now + EXPIRY_S, text)])[-HOLD_MAX:]
+        _held[execution_id] = kept
+    return len(live) + 1 - len(kept)
 
 
 def take(execution_id, now=None):
