@@ -180,7 +180,8 @@ def test_a_pause_card_posts_the_verb_confirming_its_own_message():
 
 def test_a_resume_and_a_cancel_card_each_offer_their_own_verb():
     for verb, label in (('resume', 'Resume mission'), ('cancel', 'Cancel mission')):
-        app = _verb_app(verb, state='PAUSED' if verb == 'resume' else 'EXECUTING')
+        # fyq1537: cancel is pinned from PLANNING, a state Core reaches (EXECUTING has no edge)
+        app = _verb_app(verb, state='PAUSED' if verb == 'resume' else 'PLANNING')
         (act,) = [a for x in app._doc.lines for a in x['acts'] if a['label'] == label]
         sent = []
         app.core.post = lambda path, body: sent.append((path, body)) or {}
