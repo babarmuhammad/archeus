@@ -357,6 +357,8 @@ def iter_sse(fp):
         try:
             v = json.loads(payload)
         except Exception:
+            # a truncated data frame is a lost frame too, the same as an oversized one
+            lost_any = True
             continue
         seen = True
         # some OpenAI-compatible servers end after the finish_reason chunk without [DONE]
