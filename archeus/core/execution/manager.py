@@ -738,7 +738,14 @@ class ExecutionManager:
         p.pop('gone_since', None)              # the next gap earns its own grace
         if e.state == 'RUNNING' and self._idle(e, p):
             e = self._reload(e)                # _control may have moved it in this pass
-            if e.state == 'RUNNING':
+            if e.state == 'RUNNING' and p.get('unreadable'):
+                if p.get('halted'):            # _refuse_unreadable halted it already
+                    return did
+                p['halted'] = True
+                self._do(X.stop, execution_id=e.id, stop_reason='stream_unreadable',
+                         reason='the execution stream has been unreadable for %d s (%s)'
+                         % (IDLE_OUTPUT_S, p['unreadable']))
+            elif e.state == 'RUNNING':
                 self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
                          stop_reason='output_idle')
         return did
@@ -826,6 +833,8 @@ class ExecutionManager:
         silence."""
         now = time.monotonic()
         self._expire_calls(p, now)
+        if p.get('unreadable') and now - p['unreadable_since'] >= IDLE_OUTPUT_S:
+            return True                        # the hold is bounded too (fyq1536)
         if p.get('tools_open') or not p.get('tools_ready') or p.get('unreadable'):
             p['advanced'] = now
             return False
@@ -858,7 +867,9 @@ class ExecutionManager:
             # an unreadable stream must not hold up the control and liveness checks (§8.1)
             log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
             p['unreadable'] = str(err) or 'read error'   # _hooks refuses a due request (F2)
+            p.setdefault('unreadable_since', time.monotonic())
             return False
+        p.pop('unreadable_since', None)
         if not snap.events and snap.offset == p['offset']:
             return False
         p['offset'] = snap.offset
