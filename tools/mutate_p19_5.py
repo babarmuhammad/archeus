@@ -1230,6 +1230,10 @@ MUTATIONS = [
     ('N303', 'a null mission id counts as a mission in the strip', [(ORBIT,
      '.filter((m): m is string => !!m)', '.filter((m): m is string => m !== undefined)')],
      [ORBIT_TS, FINITE_TS]),
+    # fyq1561 (Qwen T-2760 row 10): the row-divider gate must see the direct-child divider's left inset
+    ('N304', 'a direct-child row divider loses its start inset', [(CSS,
+     "  left: var(--row-text-inset);\n", "")],
+     [DG + 'test_a_row_divider_starts_past_the_leading_state_glyph']),
 ]
 
 if __name__ == '__main__':
