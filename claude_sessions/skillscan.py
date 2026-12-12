@@ -522,7 +522,7 @@ def _read(path):
             if not readings:
                 return []
             return [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]] + [
-                text[:_MAX_BYTES] for _score, text in readings]
+                text[:_MAX_BYTES] for _score, text in sorted(readings, key=lambda r: -r[0])]
         readings = [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]]
         # Windows PowerShell 5.1 writes UTF-16 by default and no rule matches it read as utf-8;
         # both readings are scanned because a UTF-8 file can start with a UTF-16 mark to hide
