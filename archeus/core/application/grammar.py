@@ -99,18 +99,32 @@ def _mission(conn, arg):
     return _one([m for m in live if key(m.title) == key(arg)])
 
 
+def _titles(text, p):
+    """The mission title(s) *p* names, read the way `resolve` reads them (fyq1513c)."""
+    if p.verb in MISSION_VERBS + ('stop', 'start'):
+        return list(dict.fromkeys((_raw_arg(text), p.arg)))
+    if p.verb == 'reprioritise':
+        got = _PRIORITY.match(p.arg)
+        return [got.group(1) if got else p.arg]
+    if p.verb in ('use', 'dont_use'):
+        got = _FOR.match(p.arg)                    # no `for <mission>`: the thread's, no title
+        return [got.group(2)] if got else []
+    return []
+
+
 def ambiguous_missions(conn, text):
     """The ids of the live missions a mission verb's title names when two or more
-    fold to one key (T-2735 f10, owner Q202 A). `resolve` is None for such a text (the
-    brain's, unchanged); the caller reports these missions to the user. [] otherwise."""
+    fold to one key (T-2735 f10, owner Q202 A; fyq1513c: also `reprioritise` and
+    `use` / `don't use ... for`). `resolve` is None for such a text (the brain's,
+    unchanged); the caller reports these missions to the user. [] otherwise."""
     p = parse(text)
-    if p is None or p.verb not in MISSION_VERBS + ('stop', 'start') or not p.arg:
+    if p is None or not p.arg:
         return []
-    if ids.is_id(p.arg, 'mission'):
+    titles = _titles(text, p)
+    if any(ids.is_id(t, 'mission') for t in titles):
         return []
     live = _live_missions(conn)
-    hits = [[m for m in live if key(m.title) == key(a)]
-            for a in dict.fromkeys((_raw_arg(text), p.arg))]
+    hits = [[m for m in live if key(m.title) == key(t)] for t in titles]
     if any(len(h) == 1 for h in hits):             # resolve obeys one of them
         return []
     return [m.id for m in next((h for h in hits if len(h) > 1), [])]
