@@ -13,6 +13,12 @@ def bomless_utf16_readings(raw):
     """
     if len(raw) % 2 or b'\x00' not in raw:
         return []
+    # trailing zero code units are padding, not text: strip them before judging.
+    # A NUL left inside the text still refuses the reading (the check below).
+    end = len(raw)
+    while end >= 2 and raw[end - 2:end] == b'\x00\x00':
+        end -= 2
+    raw = raw[:end]
     readings = []
     for cand in ('utf-16-le', 'utf-16-be'):
         try:
