@@ -288,7 +288,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv4-spoken-output-design-note.md | sec 7 item 5 | open questions from r65 audit | Q-R60-R65 | open |  |
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-2,3,4,6,7,9,10,11 | Piper, Kokoro, Italian, cap, redaction, typed replies, SAPI, ADR | r55 'V2 PV-4/PV-11'; r59 'V2 PV-4, PV-12...' | answered r59 (2026-12-02) (several as suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-1 and Q-A2-8 | XR-8 playback stop only; press stops playback | r55 'V2 PV-4/PV-11'; r59 Q-A2-8 | answered r59 (2026-12-02) (partial) |  |
-| docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-5 | not found in the r59 extract | r55 'V2 PV-4/PV-11' | open (not found in r59) | VERIFY-NOTE |
+| docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-5 | TTS output placement (owner-questions-r55.md:179; not XR-4, which is speech input) | Q299 | parked (v2loc18) | VERIFY-NOTE |
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Codex r71-2 (gap) | queued speech can say text no longer true | Q134(a) | open (Codex gap) |  |
 | docs/research/2026-12-pv40-eval-set-design-note.md | Q-EQ-a | where the case file lives | Q224 | open |  |
 | docs/research/2026-12-pv40-eval-set-design-note.md | Q-EQ-b | when the live tier runs | Q225 | open |  |
@@ -496,7 +496,7 @@ Answers to confirm or verify in the note:
 - docs/research/2026-12-pv3-message-modality-design-note.md, O1: XR-7 timing: nullable field now or with A1; r55 'V2 PV-3 / XR-7'; r59 'V2 first ten' item 7 (answered r59 (2026-12-02) (option text not visible)).
 - docs/research/2026-12-pv4-spoken-output-design-note.md, sec 7 item 2: XR-9 gate applies to A2 engine; Q-FYQ699; r59 'V2 first ten' item 5 (answered r59 (2026-12-02) (Q142: to confirm)).
 - docs/research/2026-12-pv4-spoken-output-design-note.md, Q-A2-2,3,4,6,7,9,10,11: Piper, Kokoro, Italian, cap, redaction, typed replies, SAPI, ADR; r55 'V2 PV-4/PV-11'; r59 'V2 PV-4, PV-12...' (answered r59 (2026-12-02) (several as suggestion)).
-- docs/research/2026-12-pv4-spoken-output-design-note.md, Q-A2-5: not found in the r59 extract; r55 'V2 PV-4/PV-11' (open (not found in r59)).
+- docs/research/2026-12-pv4-spoken-output-design-note.md, Q-A2-5: TTS output placement, source owner-questions-r55.md:179; parked as Q299 (v2loc18). The PV-28 "section 11" items are owner-questions-r55.md:152 items 1-10 (the note has sections 1-9); items 4, 5, 7, 9 are answered at owner-answers-r59.md:56, the others stay parked.
 
 ## Not checked
 
