@@ -111,17 +111,19 @@ WARM_RUNS = 3
 
 
 def judge(footprint_mb, warm_runs):
-    """Footprint and window timing are judged apart; no paint or expose event means the timing is INCONCLUSIVE."""
+    """Footprint and window timing are judged apart. Timing: a median at or over the limit is FAIL; otherwise
+    fewer than WARM_RUNS paint or expose events is INCONCLUSIVE; otherwise PASS."""
     if footprint_mb < FOOTPRINT_LIMIT_MB:
         footprint = "PASS (PROPOSED, under %d MB)" % FOOTPRINT_LIMIT_MB
     else:
         footprint = "FAIL (limit %d MB)" % FOOTPRINT_LIMIT_MB
     paints = [r["first_paint_s"] for r in warm_runs if r.get("first_paint_s") is not None]
-    # WHY: the count check comes first, so a few slow paints beside errored runs cannot decide FAIL on their own.
-    if len(paints) < WARM_RUNS:
-        timing = "INCONCLUSIVE (%d of %d warm runs observed a paint or exposure event)" % (len(paints), WARM_RUNS)
-    elif statistics.median(paints) >= FIRST_PAINT_LIMIT_S:
+    # WHY: the median is checked first (fyq1587 F5), so an errored run beside a slow median still gives FAIL.
+    # Only an under-limit median with too few paints is INCONCLUSIVE.
+    if paints and statistics.median(paints) >= FIRST_PAINT_LIMIT_S:
         timing = "FAIL (limit %d s)" % FIRST_PAINT_LIMIT_S
+    elif len(paints) < WARM_RUNS:
+        timing = "INCONCLUSIVE (%d of %d warm runs observed a paint or exposure event)" % (len(paints), WARM_RUNS)
     else:
         timing = "PASS (PROPOSED)"
     return footprint, timing

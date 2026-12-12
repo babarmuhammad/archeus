@@ -46,10 +46,11 @@ def _fake_registry(monkeypatch, fetch, version, tarball_url, data):
     return calls
 
 
-# fyq1533 F1: one slow paint and two errored runs is INCONCLUSIVE, not FAIL (the judge counts paints before the median).
-def test_fyq1533_f1_one_slow_paint_with_two_errors_is_inconclusive():
+# fyq1533 F1 was INCONCLUSIVE here (count before median). fyq1587 F5 reverses it: the median at or over the limit is FAIL
+# even beside errored runs. Owner question on a one-sample FAIL is parked in the fyq1587 triage.
+def test_fyq1533_f1_one_slow_paint_with_two_errors_is_fail_fyq1587_f5():
     judge = importlib.import_module("q5_measure").judge
-    assert judge(100.0, [{"first_paint_s": 4.0}, {"error": 1}, {"error": 1}])[1].startswith("INCONCLUSIVE")
+    assert judge(100.0, [{"first_paint_s": 4.0}, {"error": 1}, {"error": 1}])[1].startswith("FAIL")
 
 
 # fyq1533 F1 keeps the FAIL pin: with enough painted runs the slow median still fails.

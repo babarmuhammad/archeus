@@ -35,18 +35,18 @@ def get(url):
 
 
 def semver_key(v):
-    return tuple(int(p) for p in re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups())
+    return tuple(int(p) for p in re.match(r"([0-9]+)\.([0-9]+)\.([0-9]+)", v).groups())
 
 
 def pick_range(spec, versions):
     """Resolve a dependency spec to one published version (exact, or caret/tilde against the newest match)."""
-    if re.fullmatch(r"\d+\.\d+\.\d+", spec):
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", spec):
         return spec
-    m = re.fullmatch(r"\^(\d+)\.(\d+)\.(\d+)", spec) or re.fullmatch(r"~(\d+)\.(\d+)\.(\d+)", spec)
+    m = re.fullmatch(r"\^([0-9]+)\.([0-9]+)\.([0-9]+)", spec) or re.fullmatch(r"~([0-9]+)\.([0-9]+)\.([0-9]+)", spec)
     if not m:
         raise SystemExit("unsupported dependency spec: %r" % spec)
     base = tuple(int(x) for x in m.groups())
-    stable = [v for v in versions if re.fullmatch(r"\d+\.\d+\.\d+", v) and semver_key(v) >= base]
+    stable = [v for v in versions if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v) and semver_key(v) >= base]
     if spec.startswith("^"):
         stable = [v for v in stable if semver_key(v)[0] == base[0]]
     else:
@@ -62,6 +62,9 @@ def check_member(name):
 def fetch_pkg(name, version, dest_root, lock):
     if not VERSION.fullmatch(version):
         raise SystemExit("unsafe version for %s: %r" % (name, version))
+    # WHY: registry-controlled length; a long pre-release would reach the tarball and folder names (fyq1587 F-I).
+    if len(version) > 256:
+        raise SystemExit("version too long for %s: %d characters" % (name, len(version)))
     meta = json.loads(get(REGISTRY + name + "/" + version))
     dist = meta["dist"]
     if not dist["tarball"].startswith(REGISTRY):
