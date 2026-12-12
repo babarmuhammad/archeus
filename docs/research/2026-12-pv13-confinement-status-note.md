@@ -68,7 +68,9 @@ Verified by reading:
     broker (`docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`, `:88`);
   - (c) hold both until a decision.
 - Recommendation: (a) as the record, with the proposal kept as a proposal. The proposal is not
-  applied to ADR-0053 and this note does not choose between them.
+  applied to ADR-0053 and this note does not choose between them. Superseded by the owner's
+  answers to PV13-Q2 below (Q142, Q153, 2026-12-11): native AppContainer governs the build; only
+  the MXC choice waits for probe P6.
 
 ### C. Windows Sandbox tier
 
