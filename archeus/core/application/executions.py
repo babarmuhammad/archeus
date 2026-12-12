@@ -37,7 +37,7 @@ from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
 from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
-from . import authorization, lifecycle
+from . import authorization, lifecycle, peer_hold
 from .commands import active_plan
 from .public import system_value
 from .queries import _homes
@@ -62,6 +62,10 @@ SPAWN_WAIT_S, SPAWN_WAIT_MAX_S = 15, 300
 #: how an end is reported, by the state it is observed in (§8.1)
 _EXIT = {'ok': 'exited_success', 'error': 'exited_error'}
 _USAGE_KEYS = ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'cost_usd')
+#: fyq1592 (Q245, Q248): run text over this cap is refused at the end record; the cap is the
+#: Core text cap itself, not a copy. SUMMARY_SHOWN is the display cut, kept for the summary field.
+PEER_TEXT_CAP = entities.Message._MAX_LEN['text']
+SUMMARY_SHOWN = 2000
 EVENT_LINES, EVENT_BYTES, LINE_CAP = 20, 2048, 200
 
 
@@ -623,6 +627,14 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     transaction (K3, T-051 §5); without one the end stands and the task takes the
     charged failure of class `import` (§7, owner A), *no_import* saying why."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
+    if len(summary or '') > PEER_TEXT_CAP and e.state in ('RUNNING', 'PAUSING', 'HANDING_OFF'):
+        # fyq1592 (Q245): over-cap run text is refused, never stored. The run is not an
+        # ENDED_OK: it ends as an error, with the event, and the text is dropped.
+        _event(tx, 'execution.peer_text_refused', e, actor,
+               {'length': len(summary), 'cap': PEER_TEXT_CAP})
+        summary = ''
+        exit_code = 1 if exit_code == 0 else exit_code
+        failure = failure or 'peer_text_refused'
     _import_once(e, import_revision)
     clean = exit_code == 0 and not killed
     if import_revision is not None or no_import is not None:
@@ -645,7 +657,7 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     if final_offset is not None and final_offset > e.stream_offset:
         tx.update(entities.Execution, e.id, {'stream_offset': final_offset}, actor=actor)
     fields = {'adapter_state': dict(adapter_state) if adapter_state else e.adapter_state,
-              'failure': failure, 'summary': summary or e.summary}
+              'failure': failure, 'summary': (summary or e.summary)[:SUMMARY_SHOWN]}
     end = {'end_state_digest': (facts or {}).get('end_state')}
     got = _usage(usage)
     reported = {'usage': got} if got else {}
@@ -1417,6 +1429,13 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
                             % e.workdir, act)
     if not branch_ok:
         return _hook_answer(tx, actor, e, seq, 'halt', 'HEAD is not branch %s' % e.branch, act)
+    held = peer_hold.take(e.id)
+    if held is not None:
+        # fyq1592 (Q246): owner text held for this boundary: the call is denied, the text
+        # delivered once (a second request gets none), and the worker retries the call if needed
+        return _hook_answer(tx, actor, e, seq, 'deny', 'the owner sent a message while you '
+                            'worked: %s (this call was not run; retry it if still needed)' % held,
+                            act)
     worst, reasons, asked = 'allow', [], None
     approved = bool(actions)
     denier = asker = None          # the action that decided the answer; the chip names it

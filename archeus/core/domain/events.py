@@ -51,6 +51,9 @@ TYPES = (
      'labelled fields it lacks)'),
     ('execution.halted', 'execution', 'system', False,
      'the process of an execution waiting for approval exited at its halt'),
+    ('execution.peer_text_refused', 'execution', 'system', False,
+     'run text over the Core text cap was refused at the end record, not stored (payload: '
+     'length, cap)'),
     ('execution.adopted', 'execution', 'user', False,
      'a restarted Core took over a live process (payload: pid, process_seq, offset)'),
     ('session.created', 'session', 'user', False,
