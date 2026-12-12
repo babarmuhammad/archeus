@@ -114,10 +114,10 @@ def test_a_late_answer_for_the_account_left_is_dropped_not_rendered():
     # #4: A is requested, the chip moves to B, B answers, then A answers late.
     got = _run(f"""
         PLACCT = {json.dumps(HOME_A)};
-        const pA = pgPlugins({{}});
+        const pA = pgPlugins(NAV_ID);
         const a1 = await take('/api/plugins'); const a2 = await take('/api/versions');
         PLACCT = {json.dumps(HOME_B)};
-        const pB = pgPlugins({{}});
+        const pB = pgPlugins(NAV_ID);
         const b1 = await take('/api/plugins'); const b2 = await take('/api/versions');
         b1.ok({json.dumps(_plugins('B', [('A', HOME_A), ('B', HOME_B)]))}); b2.ok({{}});
         await pB;
@@ -178,7 +178,7 @@ def test_default_home_dir_and_empty_account_are_the_same_account():
         const p1 = drawVersionCards(false); const f1 = await take('/api/versions');
         f1.ok({{ claude: {{ installed: 'GOOD' }} }}); await p1;
         mountOn = false; PLACCT = {json.dumps(DEFAULT_DIR)};
-        const p2 = pgPlugins({{}});
+        const p2 = pgPlugins(NAV_ID);
         const a = await take('/api/plugins'); const b = await take('/api/versions');
         a.ok({json.dumps(dict(_plugins('D', [('default', DEFAULT_DIR), ('B', HOME_B)]), active_dir=DEFAULT_DIR))}); b.down();
         await p2;

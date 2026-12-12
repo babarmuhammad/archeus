@@ -92,7 +92,7 @@ def _signal(out, prefix):
 
 @NEEDS_NODE
 def test_plugins_versions_read_has_a_request_deadline():
-    out = _run({'run': "pgPlugins({})"})
+    out = _run({'run': "pgPlugins(NAV_ID)"})
     assert _signal(out, '/api/versions') == [True]
 
 
@@ -144,7 +144,7 @@ def test_verck_network_failure_does_not_throw_and_toasts_it():
 def test_plugins_throw_names_the_error_instead_of_no_answer():
     out = _run({
         'responses': {'/api/plugins': {'reject': {'message': 'ECONNREFUSED'}}},
-        'run': 'pgPlugins({})',
+        'run': 'pgPlugins(NAV_ID)',
     })
     assert len(out['shells']) == 1
     assert 'ECONNREFUSED' in out['shells'][0]
@@ -155,7 +155,7 @@ def test_plugins_throw_names_the_error_instead_of_no_answer():
 def test_plugins_timeout_still_says_no_answer():
     out = _run({
         'responses': {'/api/plugins': {'reject': {'name': 'AbortError', 'message': 'aborted'}}},
-        'run': 'pgPlugins({})',
+        'run': 'pgPlugins(NAV_ID)',
     })
     assert 'no answer from the local server' in out['shells'][0]
 
@@ -164,7 +164,7 @@ def test_plugins_timeout_still_says_no_answer():
 def test_plugins_http_error_shows_the_server_error():
     out = _run({
         'responses': {'/api/plugins': {'status': 500, 'body': {'error': 'boom'}}},
-        'run': 'pgPlugins({})',
+        'run': 'pgPlugins(NAV_ID)',
     })
     assert 'Could not read it: boom' in out['shells'][0]
 
@@ -173,7 +173,7 @@ def test_plugins_http_error_shows_the_server_error():
 def test_plugins_failure_card_has_no_save_button():
     out = _run({
         'responses': {'/api/plugins': {'reject': {'message': 'ECONNREFUSED'}}},
-        'run': 'pgPlugins({})',
+        'run': 'pgPlugins(NAV_ID)',
     })
     assert 'Could not read it' in out['shells'][0]
     assert 'Save' not in out['shells'][0]
@@ -255,6 +255,6 @@ def test_plugins_failed_versions_read_keeps_the_last_good_version():
     out = _run({
         'responses': {'/api/versions': {'reject': {'message': 'ECONNREFUSED'}}},
         'setup': 'VER = { claude: { latest: "1.0" } };',
-        'run': 'pgPlugins({})',
+        'run': 'pgPlugins(NAV_ID)',
     })
     assert out['ver'] == '{"claude":{"latest":"1.0"}}'

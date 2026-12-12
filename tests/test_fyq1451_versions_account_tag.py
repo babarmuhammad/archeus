@@ -78,9 +78,9 @@ def _run_steps(steps):
 @NEEDS_NODE
 def test_a_failed_read_on_return_does_not_show_the_default_versions_under_the_other_account():
     got = _run_steps([
-        {'run': 'pgPlugins({})', 'acct': 'B', 'versions': {'claude': {'latest': 'B-ver'}}},
+        {'run': 'pgPlugins(NAV_ID)', 'acct': 'B', 'versions': {'claude': {'latest': 'B-ver'}}},
         {'run': 'drawVersionCards(false)', 'acct': '', 'versions': {'claude': {'latest': 'D-ver'}}},
-        {'run': 'pgPlugins({})', 'acct': 'B', 'fail': True},
+        {'run': 'pgPlugins(NAV_ID)', 'acct': 'B', 'fail': True},
     ])
     assert json.loads(got['state'][2])[0] is None
 

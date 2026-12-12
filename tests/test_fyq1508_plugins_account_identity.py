@@ -39,7 +39,7 @@ def _page_same(answer, a, b):
     """Feed ANSWER to pgPlugins for the blank chip, then compare A and B with sameAcct."""
     return _run(f"""
         PLACCT = '';
-        const pg = pgPlugins({{}});
+        const pg = pgPlugins(NAV_ID);
         const p1 = await take('/api/plugins'); const p2 = await take('/api/versions');
         p1.ok({json.dumps(answer)}); p2.ok({{}});
         await pg;
