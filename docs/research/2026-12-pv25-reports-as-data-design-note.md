@@ -1,6 +1,6 @@
 # PV-25 design note: reports as data
 
-Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push or a row change. Owner questions PV25-Q1 to PV25-Q6 and PV25-N1 to PV25-N3 are open; each has one recommendation, and a recommendation is not a decision.
+Status: **DRAFT.** Not accepted as a whole; PV25-Q1 to PV25-Q6 are accepted as recommended (owner, 2026-12-02, r59). Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push or a row change. Owner questions PV25-Q1 to PV25-Q6 are answered (see section 6); PV25-N1 to PV25-N3 are open, each with one recommendation that is not yet a decision.
 Owner status (fyq974): owner-answers-r59.md:63 accepts PV-25 Q1-Q6 and owner-answers-r59.md:66 adds the Q7 rows to the layer doc (2026-12-02). PV25-N1 to N3 are not in the answers and stay open. The DRAFT status above is unchanged by this line.
 
 Base: branch `pv20-int36` at `cc16ede6`, read in the card worktree `pv20-fyq625` (created from that SHA). Every file:line below was opened on this base; no line number was copied from another note. Short paths are under `archeus/core/` unless a full path is given. Where a cite comes from another note and was re-checked, the section says so.
@@ -151,14 +151,14 @@ Option B for the Core part, with the schema in 3b, the checks in 3c, the mismatc
 
 ## 6. Owner questions
 
-Each question has one recommendation. The owner decides; nothing here is accepted.
+Each question below has one recommendation. PV25-Q1 to PV25-Q6 were accepted as recommended by the owner on 2026-12-02 (r59); PV25-N1 to PV25-N3 are open.
 
-1. **PV25-Q1. Where does the claim check run: in Core at verification time, or in the coordinator on report files?** Recommendation: Core at verification time (section 3e) for the product row; the coordinator's report parse follows the PV-24 to PV-26 placement decision and is not built under PV-25.
-2. **PV25-Q2. Does a mismatch fail the verification or only annotate it?** Recommendation: fail, as a `report: ...` check with result `fail` and the field names in `detail`, with the claim dropped and Core's facts kept.
-3. **PV25-Q3. Which report fields exist in V1.x?** Recommendation: `commands` and `diff_stat` as in section 3b, plus `summary` as CLAIM text; no agent verdict field and no other free-text field a verdict reads.
-4. **PV25-Q4. Which channel carries the report?** Recommendation: one optional object on the existing `record_end` call (`executions.py:521` (was :520 at cc16ede6)); never a file the agent writes in the workspace.
-5. **PV25-Q5. What does a missing or malformed report mean?** Recommendation: missing means no claim and no check; malformed means the claim is refused with an error `detail`, and the verification is not failed for the absence of a claim.
-6. **PV25-Q6. How far does the test-output comparison go?** Recommendation: exact command string and exit code only; the output text is never compared, and Core keeps only the artifact id as it does now.
+1. **PV25-Q1. Where does the claim check run: in Core at verification time, or in the coordinator on report files?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: Core at verification time (section 3e) for the product row; the coordinator's report parse follows the PV-24 to PV-26 placement decision and is not built under PV-25.
+2. **PV25-Q2. Does a mismatch fail the verification or only annotate it?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: fail, as a `report: ...` check with result `fail` and the field names in `detail`, with the claim dropped and Core's facts kept.
+3. **PV25-Q3. Which report fields exist in V1.x?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: `commands` and `diff_stat` as in section 3b, plus `summary` as CLAIM text; no agent verdict field and no other free-text field a verdict reads.
+4. **PV25-Q4. Which channel carries the report?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: one optional object on the existing `record_end` call (`executions.py:521` (was :520 at cc16ede6)); never a file the agent writes in the workspace.
+5. **PV25-Q5. What does a missing or malformed report mean?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: missing means no claim and no check; malformed means the claim is refused with an error `detail`, and the verification is not failed for the absence of a claim.
+6. **PV25-Q6. How far does the test-output comparison go?** Answered by the owner 2026-12-02 (r59): accepted as recommended. Recommendation: exact command string and exit code only; the output text is never compared, and Core keeps only the artifact id as it does now.
 
 **New findings (PV25-N), each with one recommendation:**
 

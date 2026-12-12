@@ -404,46 +404,46 @@ The note needs the answer copied in. Each row names the answer.
 
 | note file | question id | question | owner answer | note status |
 |---|---|---|---|---|
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r67-2 (gap) | claimed READY task has no dispatch ownership check | Q128; Q152 (2026-12-11: claim consumed into execution) | answered by owner 2026-12-11 (Q152); note gap section still open |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-1 (gap) | dispatch ignores live claim; no generation fence | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); note gap section still open |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-2 (gap) | no claim disposition when holder execution is LOST | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); note gap section still open |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q1 | claim check in Core at verification time | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q2 | mismatch fails the verification | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q3 | which report fields exist in V1.x | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q4 | report channel: record_end object | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q5 | missing or malformed report meaning | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q6 | test-output comparison depth | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q1 | rubric file format and location | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q2 | which items block | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q3 | verdict for failing rubric | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q4 | separate evaluator call | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q5 | loop bound | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q6 | user override | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q7 | review findings in lesson pass | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q9 | recovery after retries exhausted | Q-FYQ692; r59 'V2 PV-25 Q7, PV-26...' (accepted) | answered r59 (2026-12-02); note still says open |
-| docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-a | model items gate completion or only accept | Q232; r59 PV26-Q2 accepted (r59:66) | open; r59 answered option 1 |
-| docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-c | PV26-Q3/Q9 conflict (index R63-05) still open | Q234; r59 PV26-Q9 accepted | open; r59 answered Q9 |
-| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item a | away_safe default | Q197 | answered by owner 2026-12-12 (Q197 away_safe default false); note sec 5 still open |
-| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item b | unattended: which actor counts | Q198 | answered by owner 2026-12-12 (Q198 unattended = automations and engine loop); note still open |
-| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item c | hold scope: include owner-started commands? | Q198 | answered by owner 2026-12-12 (Q198 owner-started commands always run); note still open |
-| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item d | planner check for a thin end-to-end slice | Q199 | answered by owner 2026-12-12 (Q199 refuse without a named path); note still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-a | what counts as large before a plan exists | Q184 | answered by owner 2026-12-12 (Q184); note sec 5 still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-b | what counts as low confidence | Q184 | answered by owner 2026-12-12 (Q184); note sec 5 still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-c | where owner tunes the two numbers | Q184 (constants tuned later) | answered by owner 2026-12-12 (Q184); note sec 5 still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-a | where restatement is required | Q185 | answered by owner 2026-12-12 (Q185); note sec 5 still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-b | hand-back without Goal line | Q186 | answered by owner 2026-12-12 (Q186); note sec 5 still open |
-| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-c | card objective in the brief | Q187 | answered by owner 2026-12-12 (Q187); note sec 5 still open |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A1 | where the switch lives | Q188 | answered by owner 2026-12-12 (Q188 one Settings toggle, default off); note still open |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A2 | model-written answers (status first) | Q189 | answered by owner 2026-12-12 (Q189); note still open |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A3 | plan summary (untouched) | Q190 | answered by owner 2026-12-12 (Q190); note still open |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A5 | Claude Code output style alternative | Q191 | answered by owner 2026-12-12 (Q191 Archeus only); note still open |
-| docs/research/2026-12-pv46-radius-audit.md | options A/B/C | radius rule scope (P1-P5, P7, 2 px floor) | Q192-Q196 | answered by owner 2026-12-12 (Q192-Q196); Q195 (2 px on nested buttons only) is not one of A/B/C (conflict) |
-| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV47-a | where intake Q&A lives | Q180 | answered by owner 2026-12-12 (Q180); note sec 4 still open |
-| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV47-b | which open questions stop a plan | Q181 | answered by owner 2026-12-12 (Q181); note sec 4 still open |
-| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-a | write class for the gate | Q182 | answered by owner 2026-12-12 (Q182); note sec 4 still open |
-| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-b | who judges the plan | Q174; Q183 | answered by owner 2026-12-12 (Q174, Q183); note sec 4 still open |
-| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-c | how the plan arrives | Q183 | answered by owner 2026-12-12 (Q183); note sec 4 still open |
-| docs/research/2026-12-pv5-tray-hotkey-design-note.md | R65F-05 | hold only, or held/pressed | Q-R60-R65; r59 Q5 hold | answered r59 (2026-12-02); note still open |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r67-2 (gap) | claimed READY task has no dispatch ownership check | Q128; Q152 (2026-12-11: claim consumed into execution) | copied into note (v2stale13) |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-1 (gap) | dispatch ignores live claim; no generation fence | Q141 (2026-12-11) | copied into note (v2stale13) |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-2 (gap) | no claim disposition when holder execution is LOST | Q141 (2026-12-11) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q1 | claim check in Core at verification time | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q2 | mismatch fails the verification | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q3 | which report fields exist in V1.x | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q4 | report channel: record_end object | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q5 | missing or malformed report meaning | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q6 | test-output comparison depth | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q1 | rubric file format and location | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q2 | which items block | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q3 | verdict for failing rubric | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q4 | separate evaluator call | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q5 | loop bound | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q6 | user override | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q7 | review findings in lesson pass | Q-R60-PV26NOTE; r59 'V2 PV-25 Q7, PV-26...' (accepted r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-evaluator-rubric-design-note.md | sec 6 PV26-Q9 | recovery after retries exhausted | Q-FYQ692; r59 'V2 PV-25 Q7, PV-26...' (accepted) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-a | model items gate completion or only accept | Q232; r59 PV26-Q2 accepted (r59:66) | copied into note (v2stale13) |
+| docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-c | PV26-Q3/Q9 conflict (index R63-05) still open | Q234; r59 PV26-Q9 accepted | copied into note (v2stale13) |
+| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item a | away_safe default | Q197 | copied into note (v2stale13) |
+| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item b | unattended: which actor counts | Q198 | copied into note (v2stale13) |
+| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item c | hold scope: include owner-started commands? | Q198 | copied into note (v2stale13) |
+| docs/research/2026-12-pv28-slices-away-note.md | sec 5 item d | planner check for a thin end-to-end slice | Q199 | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-a | what counts as large before a plan exists | Q184 | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-b | what counts as low confidence | Q184 | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV43-c | where owner tunes the two numbers | Q184 (constants tuned later) | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-a | where restatement is required | Q185 | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-b | hand-back without Goal line | Q186 | copied into note (v2stale13) |
+| docs/research/2026-12-pv43-pv44-design-note.md | Q-PV44-c | card objective in the brief | Q187 | copied into note (v2stale13) |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A1 | where the switch lives | Q188 | copied into note (v2stale13) |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A2 | model-written answers (status first) | Q189 | copied into note (v2stale13) |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A3 | plan summary (untouched) | Q190 | copied into note (v2stale13) |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A5 | Claude Code output style alternative | Q191 | copied into note (v2stale13) |
+| docs/research/2026-12-pv46-radius-audit.md | options A/B/C | radius rule scope (P1-P5, P7, 2 px floor) | Q192-Q196 | copied into note (v2stale13) |
+| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV47-a | where intake Q&A lives | Q180 | copied into note (v2stale13) |
+| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV47-b | which open questions stop a plan | Q181 | copied into note (v2stale13) |
+| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-a | write class for the gate | Q182 | copied into note (v2stale13) |
+| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-b | who judges the plan | Q174; Q183 | copied into note (v2stale13) |
+| docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV48-c | how the plan arrives | Q183 | copied into note (v2stale13) |
+| docs/research/2026-12-pv5-tray-hotkey-design-note.md | R65F-05 | hold only, or held/pressed | Q-R60-R65; r59 Q5 hold | copied into note (v2stale13) |
 
 ## Conflicts, clashes and items to confirm
 

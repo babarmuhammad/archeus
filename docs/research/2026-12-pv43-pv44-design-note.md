@@ -108,26 +108,26 @@ Order: RQ-3 and RQ-1 (parallel, different versions), RQ-2, RQ-4, RQ-5. RQ-4 and 
 
 ## 5. Owner questions (with recommendations)
 
-- **Q-PV43-a (what "large" counts, before a plan exists).**
+- **Q-PV43-a (what "large" counts, before a plan exists).** Answered by the owner 2026-12-12 (Q184): ask for a yes when requirements plus constraints are 6 or more, or when confidence is missing or below 0.6.
   1. Requirements plus constraints in the reading, at least 6 (Recommended): available at intake, from the validated reading.
   2. Plan size (task count or estimate sum), checked after PLANNING: exists only after planning, so it adds a second stop after the plan, not before a mission.
   3. Message length: simple, but it does not track how much work the request holds.
-- **Q-PV43-b (what counts as low confidence).**
+- **Q-PV43-b (what counts as low confidence).** Answered by the owner 2026-12-12 (Q184): confidence is low when it is missing or below 0.6.
   1. Below 0.6, and a null confidence counts as low (Recommended): balanced; null means the model gave no number.
   2. Below 0.8: stricter, more questions for the owner.
   3. Ignore confidence and ask only on material ambiguity (today's behaviour): fewest questions, but PV-43's "low-confidence" wording is not met.
-- **Q-PV43-c (where the owner tunes the two numbers).**
+- **Q-PV43-c (where the owner tunes the two numbers).** Answered by the owner 2026-12-12 (Q184): module constants, tuned later from data.
   1. Module constants in `conversation.py` now, a per-project override later (Recommended): the same shape as `AUTO_APPROVE_CEILING`, no new record.
   2. A per-project field now: needs a Project column and a migration (INFERRED: no such field exists today).
   3. A workspace setting: broadest, needs a settings store that this read did not find.
-- **Q-PV44-a (where the restatement is required).**
+- **Q-PV44-a (where the restatement is required).** Answered by the owner 2026-12-12 (Q185): at plan submit, before any edit, and again in the hand-back.
   1. At plan submit, before any edit, and checked again on the hand-back (Recommended): PQ-4 can compare the goal before the first edit, which is what PV-48 wants.
   2. Hand-back only, as Q170 literally says: the comparison happens after the edits, too late to stop a wrong goal from being acted on.
-- **Q-PV44-b (a hand-back without the `Goal:` line).**
+- **Q-PV44-b (a hand-back without the `Goal:` line).** Answered by the owner 2026-12-12 (Q186): the hand-back is flagged; the coordinator decides; no automatic block.
   1. Flag it on the record and show it to the coordinator; the hand-back is still recorded and the coordinator decides (Recommended): matches PV-44's word "flagged".
   2. Block the merge until a new hand-back carries the line: stricter, one extra round trip per miss.
   3. Re-run the worker automatically: costs a full execution for a formatting miss.
-- **Q-PV44-c (the card's objective in the brief).** Today the worker gets only the mission objective and the task title (manager.py:422).
+- **Q-PV44-c (the card's objective in the brief).** Answered by the owner 2026-12-12 (Q187): the brief sends the task's objective as well as its title. Today the worker gets only the mission objective and the task title (manager.py:422).
   1. Send `Task.objective` too (Recommended): without it the worker cannot restate the card's goal.
   2. Send the title only and ask for a restatement of the title: weak, the title is short.
 

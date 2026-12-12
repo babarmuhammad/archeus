@@ -76,6 +76,10 @@ Pills that hold an icon: none. Grep of clients/app/src for chip, tag, badge, btn
 
 ## Options for the owner
 
+Answered by the owner 2026-12-12: Q192 (owner, verbatim in the decision section above): nested buttons become icons where they can, then the rule is applied. Q193: which ones was checked with advisor and Codex. Q194: only the row Pin/Unpin becomes an icon (accessible name, label on hover and keyboard focus, text kept on touch); row actions get a "More actions" menu with text items; Approve/Reject, dialog buttons and slash-menu items keep words. Q195: 2 px corners on buttons nested in approval cards, cards, the row menu, dialogs and the slash menu; standalone buttons keep 6 px. Q196: built with U1, after V1.
+
+Q195 does not match options A/B/C; the answer stands as written.
+
 - A: change nothing. The nested corners stay as they are (6 px inside 8, 12 and 16 px containers).
 - B: apply the rule where the difference is 2 px or more. On this audit that is P1 to P5 (a 4 px change each) and P7 (8 px). Recommended scope: P1 to P5 only; P7 is a count badge, and a 2 px radius would turn a pill into a box.
   - Lines it touches (new scoped rules, no change to the base .btn rule):
