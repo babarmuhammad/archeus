@@ -396,7 +396,9 @@ def _save_cache(c):
         if not got:
             return False
         current = _load_cache()
-        if os.path.abspath(_cache_file()) in jsonstore.unreadable:
+        if jsonstore.refused(_cache_file()):
+            # the same refusal save() makes, WITH the event the user sees: a cache
+            # that stops updating is otherwise silent
             return False
         for part in ('repos', 'roots'):
             merged = dict(current.get(part) or {})

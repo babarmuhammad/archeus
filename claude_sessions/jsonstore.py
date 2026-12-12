@@ -85,11 +85,7 @@ def save(path, data):
     # the file holds state this process could not read or move aside: writing
     # would replace the last copy of it
     key = os.path.abspath(path)
-    if key in _os_error and _absent(path):
-        # only a file that is gone now clears the flag: one readable again holds state
-        # the caller never saw, and the data in hand was built on the default
-        unreadable.discard(key)
-        _os_error.discard(key)
+    _clear_if_absent(path, key)
     if key in unreadable:
         _refuse(path, key)
         return False
@@ -105,20 +101,35 @@ def save(path, data):
 def refused(path):
     """True when *path* must not be written because its last read failed.
 
-    For writers that check before they write: records the same refusal event save() does.
+    For writers that check before they write: records the same refusal event save() does,
+    and, like save(), a path whose file is gone since that failed read is cleared and passes.
     """
     key = os.path.abspath(path)
+    _clear_if_absent(path, key)
     if key not in unreadable:
         return False
     _refuse(path, key)
     return True
 
 
+def _clear_if_absent(path, key):
+    # shared by save() and refused(): only a file that is gone now clears the flag:
+    # one readable again holds state the caller never saw, and the data in hand was
+    # built on the default. An OS error is retried; a parse fault (not in _os_error) is not.
+    if key in _os_error and _absent(path):
+        unreadable.discard(key)
+        _os_error.discard(key)
+
+
 def _refuse(path, key):
     try:
         from . import events     # lazy: config imports jsonstore at import time, and events imports config
+        # the last TWO components: two accounts each hold a settings.json, and the
+        # events dedupe key is the message alone (events.py:111 ignores detail), so a
+        # basename-only message makes the second refusal look like a repeat of the first.
+        where = os.path.join(os.path.basename(os.path.dirname(path)), os.path.basename(path))
         events.record('jsonstore', 'refused to overwrite %s: %s' % (
-            os.path.basename(path), _reason.get(key, 'unreadable')), level='warn', detail=path)
+            where, _reason.get(key, 'unreadable')), level='warn', detail=path)
     except Exception:       # the refusal stands even if the event log throws
         pass
 
@@ -163,7 +174,12 @@ def _quarantine(path):
         except OSError:
             pass
     except FileNotFoundError:
-        dest = ''                       # gone since the read: nothing left to protect
+        dest = ''                       # gone since the read: nothing was moved
+        # the file may have reappeared and no one read that copy: refuse the
+        # path as an OS error, so save() clears the flag only once it is absent
+        gone = os.path.abspath(path)
+        unreadable.add(gone)
+        _os_error.add(gone)
     except (OSError, ValueError):
         dest = ''
         unreadable.add(os.path.abspath(path))

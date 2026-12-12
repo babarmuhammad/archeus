@@ -57,6 +57,7 @@ def test_a_quarantine_that_finds_the_file_gone_does_not_block_later_saves(monkey
 
     monkeypatch.setattr(jsonstore.os, 'replace', gone)
     assert jsonstore.load(str(path)) == {}
+    path.unlink()
     assert jsonstore.save(str(path), {'a': 1}) is True
     assert jsonstore.load(str(path), expect=dict) == {'a': 1}
 

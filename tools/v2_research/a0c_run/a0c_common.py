@@ -22,7 +22,13 @@ def product_csp():
 def arm_csp(arm):
     base = product_csp()
     if arm == "a":
-        return base.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", 1)
+        anchor = "script-src 'self'"
+        if anchor not in base:
+            raise SystemExit(
+                "refused: the product CSP has no arm a anchor \"%s\", so arm a would equal arm b "
+                "and the CSP experiment would measure nothing" % anchor
+            )
+        return base.replace(anchor, anchor + " 'wasm-unsafe-eval'", 1)
     if arm == "b":
         return base
     raise SystemExit("arm must be a or b")

@@ -33,9 +33,16 @@ AGENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fake_agent.py'
 FAKE_MODEL = base.ModelInfo('fake-model', 'large', 200000)
 
 
-def _this_process(events):
-    """Everything after the last `started`: the stream is appended to by every process."""
-    last = max((i for i, e in enumerate(events) if e.get('type') == 'started'), default=len(events))
+def _this_process(events, pid=None):
+    """Everything from the last `started` of THIS pid: the stream is appended to by every
+    process of the execution, so the last `started` of any pid is not enough.
+    A resumed run that died before it emitted its own `started` has no events of its own
+    here — not the previous process's `exit`, not its `result` — and an exit code of None
+    is what lets the LOST grace apply. `pid` left out folds at the last `started` of any
+    pid (the pinned T-9350 F1 case); both callers pass the handle's pid."""
+    last = max((i for i, e in enumerate(events)
+                if e.get('type') == 'started' and (pid is None or e.get('pid') == pid)),
+               default=len(events))
     return events[last:]
 
 
@@ -141,7 +148,7 @@ class FakeHarness:
         ended = base.read_json(os.path.join(handle.exec_dir, 'ended')) or {}
         code = ended.get('exit_code')
         if code is None and not ended.get('error'):   # a refused start never ran: its stream is not its own
-            code = next((e.get('code') for e in reversed(_this_process(self._whole(handle)))
+            code = next((e.get('code') for e in reversed(_this_process(self._whole(handle), handle.pid))
                          if e.get('type') == 'exit'), None)
         return base.ProcStatus('exited', code)
 
@@ -179,7 +186,7 @@ class FakeHarness:
         st = self.status(handle)
         if st.state == 'running':
             raise RuntimeError('execution %s is still running' % handle.execution_id)
-        events = _this_process(self._whole(handle))
+        events = _this_process(self._whole(handle), handle.pid)
         results = [e for e in events if e.get('type') == 'result']
         usage = [e['usage'] for e in events if isinstance(e.get('usage'), dict)]
         failure = None

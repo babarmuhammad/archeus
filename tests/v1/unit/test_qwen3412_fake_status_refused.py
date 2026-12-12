@@ -35,5 +35,5 @@ def test_a_tombstone_without_an_error_still_folds_the_streams_exit_code(tmp_path
     this process) still takes the stream's exit. Fails if the fold is dropped or
     the guard widens to every `exit_code` None."""
     handle = _exec_dir(tmp_path, {'exit_code': None},
-                       {'type': 'started'}, {'type': 'exit', 'code': 3})
+                       {'type': 'started', 'pid': 2 ** 22 - 1}, {'type': 'exit', 'code': 3})
     assert FakeHarness().status(handle) == base.ProcStatus('exited', 3)
