@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: `72cc936e` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1405`, branch `pv20-fyq1405`. HEAD checked as `72cc936e` before editing (not stale). Round 76 ran at `ddf39f54`.
+Base: `72cc936e` (staging head), worktree `the card worktree`, branch `pv20-fyq1405`. HEAD checked as `72cc936e` before editing (not stale). Round 76 ran at `ddf39f54`.
 
 Notes in scope (10): every `docs/research/*.md` touched by `git log --name-only 9cb93e50..72cc936e -- docs/research docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`. All 10 are V2 notes (`2026-12-pv*` or `2026-12-v2-*`). `ARCHEUS_V2_ASSISTANT_LAYER.md` is not touched in the range.
 

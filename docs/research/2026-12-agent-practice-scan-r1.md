@@ -7,7 +7,7 @@ Coordinator note (2026-12-12): the top-12 below were placed as backlog rows PV-3
 
 ## Method
 
-- Local reads: `D:\archeus-worktrees\_scratch\m850\docs\research\2026-12-agent-coordination-research.md` (F1 to F12, ranked changes 1 to 12, "What NOT to change"); `D:\archeus-worktrees\_scratch\m850\docs\architecture\ARCHEUS_V2_ASSISTANT_LAYER.md` section 8 (X1 to X16) and the PV backlog rows PV-20 to PV-31 (lines 503 to 514). Read only, nothing edited.
+- Local reads: `docs/research/2026-12-agent-coordination-research.md` (F1 to F12, ranked changes 1 to 12, "What NOT to change"); `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` section 8 (X1 to X16) and the PV backlog rows PV-20 to PV-31 (lines 503 to 514). Read only, nothing edited.
 - `agent-reach doctor`: 5 of 15 channels live (V2EX, RSS, Jina Reader for any page, Bilibili search, Xueqiu). No Reddit/X.
 - `opencli list`: checked. `opencli google search` failed with BROWSER_CONNECT (Browser Bridge not connected), so no Google SERP was used. `opencli hackernews` also printed an "Update available" notice; I did not run the suggested npm install.
 - HN: `curl` to the public Algolia API (`hn.algolia.com/api/v1/search`) with UA `rs-agents/0.1`. Gave 2026 story titles and dates (listing only, items not read).

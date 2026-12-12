@@ -12,7 +12,7 @@ Nothing here authorises a V2 production phase or a push.
 
 File name: the plain name `2026-12-v2-notes-consistency-r65.md` already exists on base `aa725635` (round 65 of card pv20-fyq657, 102 lines), so this audit takes the suffix `-fyq711`. Finding ids use `R65F-` for the same reason (`R65-` ids are already used there).
 
-Base: branch `pv20-fyq711` at `aa725635`, equal to the card base (not stale). Worktree `D:/archeus-worktrees/pv20-fyq711`. Cites were opened on this base. The notes were written on other bases (`3d7b8a74`, `dd306a96`, `982e2bfa`, `21f3494c`, `f16e48fd`); a cite that no longer holds here is STALE.
+Base: branch `pv20-fyq711` at `aa725635`, equal to the card base (not stale). Worktree `the card worktree`. Cites were opened on this base. The notes were written on other bases (`3d7b8a74`, `dd306a96`, `982e2bfa`, `21f3494c`, `f16e48fd`); a cite that no longer holds here is STALE.
 
 ## Scope and method
 

@@ -1,7 +1,7 @@
 # V2-A1 microphone threat entry: coverage check against ADR-0051 §3 (draft, card fyq1072)
 
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
-- `archeus/core/application/authorization.py:116` (GONE row, note line 54, M11 precedent): CHANGED in use. Line 116 is the docstring of `policy_version` (`:115`): a policy-version stamp recorded on decisions and approvals, not a pin of a file, and nothing refuses on mismatch (same finding as the paste note). The M11 precedent this entry relies on does not hold; owner question Q72 in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+- `archeus/core/application/authorization.py:116` (GONE row, note line 54, M11 precedent): CHANGED in use. Line 116 is the docstring of `policy_version` (`:115`): a policy-version stamp recorded on decisions and approvals, not a pin of a file, and nothing refuses on mismatch (same finding as the paste note). The M11 precedent this entry relies on does not hold; owner question Q72 in `.collab/runs/owner-questions-r55.md`.
 - `scrub_text` (N2): an identifier, not a file cite. It is defined at `archeus/core/homes.py:235` and imported at `archeus/core/brain/intent.py:18`.
 
 Citation check 2026-12-07 (fyq1126): GONE: `archeus/core/application/authorization.py:116` (`artifact` not in the file; no removing commit).
@@ -98,4 +98,4 @@ Each row: the surface, the existing draft row (M#) or NEW, the control, its labe
 - Docs only. No capture, no engine load, no test, no network call. Nothing was run.
 - Every cite is re-read on base `452c2015`. Line numbers in the fyq1024 draft come from `5b41530f` and are not reused
   here without a re-read.
-- Owner answers are in the untracked coordination folder (`D:\Archeus\.collab\runs\owner-answers-r59.md`, `r59:N`).
+- Owner answers are in the untracked coordination folder (`.collab/runs/owner-answers-r59.md`, `r59:N`).

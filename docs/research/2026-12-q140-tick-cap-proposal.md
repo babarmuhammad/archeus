@@ -132,7 +132,7 @@ Not pinned now: the `_hooks` pre-read gate (`if not p.get('backlog')`, manager.p
 
 ## 5. Checks made on this document
 
-- Brief files, all present: the four code and doc sources (`docs/architecture/p11-design-gate.md`, `archeus/core/execution/manager.py`, `archeus/harnesses/base.py`, `archeus/core/execution/output.py`) are tracked at `c074452f` (`git ls-files`). The three `runs/` files (`owner-questions-r55.md`, `triage-qwen-r68-1413.md`, `triage-qwen-r70-1431.md`) exist under `D:\Archeus\.collab\runs` but are not tracked by the `D:\Archeus` git repo (`git ls-files` returns nothing for them), so they were read from disk.
+- Brief files, all present: the four code and doc sources (`docs/architecture/p11-design-gate.md`, `archeus/core/execution/manager.py`, `archeus/harnesses/base.py`, `archeus/core/execution/output.py`) are tracked at `c074452f` (`git ls-files`). The three `runs/` files (`owner-questions-r55.md`, `triage-qwen-r68-1413.md`, `triage-qwen-r70-1431.md`) exist under `.collab/runs` but are not tracked by the `the main checkout` git repo (`git ls-files` returns nothing for them), so they were read from disk.
 - Cites were read from the worktree at `c074452f`. The triage files cite other commits (`236c4251`, `4e2e450a`); their line numbers are not used here.
 - Doc sweep: `docs/` has no other "256 KiB per tick" statement that contradicts section 19 (`grep -rn "256 KiB" docs`). The other hits are about output retention and check output, not the tick.
 - Not run: tests, the browser, and any network call.

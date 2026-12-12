@@ -1,6 +1,6 @@
 # V2 notes: claim audit of conversation.py and the chat confirm/decide path
 
-Card fyq1427, phase A1, kind docs. Checked at `c6ceb1bf` (worktree `D:/archeus-worktrees/pv20-fyq1427`, branch `pv20-fyq1427`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted.
+Card fyq1427, phase A1, kind docs. Checked at `c6ceb1bf` (worktree `the card worktree`, branch `pv20-fyq1427`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted.
 
 ## Method
 

@@ -4,7 +4,7 @@ Status: SHEET for the owner. Items 1 to 10 were ANSWERED by the owner on 2026-12
 
 Base: worktree `v2note-am` at `c7638159`, written 2026-12-02. No code, tests or web access were used.
 
-Sources: `2026-12-v2-critical-path.md` (steps 12 to 21, section 1 voice slice, section 4 owner questions), `2026-12-v2-owner-decisions-index.md` (decision table, ranking, C12 conflict), `2026-12-pv2-voice-capture-design-note.md` (section 13 and the O-list at its end), `2026-12-pv3-message-modality-design-note.md` (sections 7 and 8), `2026-12-pv5-tray-attention-design-note.md` (section 14), `2026-12-pv16-desktop-shell-probe-design-note.md` (section 10), `2026-12-p6-broker-reach-probe-runbook.md` (sections 1 and 5), `2026-12-v2-adr-amendment-proposals.md` (section 1.6), `2026-12-v2-owner-first-ten.md` (format). Owner answers read from `D:\Archeus\.collab\runs\owner-answers-r59.md`.
+Sources: `2026-12-v2-critical-path.md` (steps 12 to 21, section 1 voice slice, section 4 owner questions), `2026-12-v2-owner-decisions-index.md` (decision table, ranking, C12 conflict), `2026-12-pv2-voice-capture-design-note.md` (section 13 and the O-list at its end), `2026-12-pv3-message-modality-design-note.md` (sections 7 and 8), `2026-12-pv5-tray-attention-design-note.md` (section 14), `2026-12-pv16-desktop-shell-probe-design-note.md` (section 10), `2026-12-p6-broker-reach-probe-runbook.md` (sections 1 and 5), `2026-12-v2-adr-amendment-proposals.md` (section 1.6), `2026-12-v2-owner-first-ten.md` (format). Owner answers read from `.collab/runs/owner-answers-r59.md`.
 
 Cost labels: the index's three labels, `DECIDE FIRST`, `CHEAP` and `WAIT`. Where an item is not in the index's groups, the label is marked INFERRED.
 
@@ -92,7 +92,7 @@ Answered 2026-12-02: PyQt6 for the probe; licence read before product choice (ma
 **9. OPEN-P6-ADMIN: does the 2026-12-02 "no admin step" ruling bind the one-time owner creation of the P6 scratch account?**
 
 Answered 2026-12-02: the one-time owner admin step is allowed; the no-admin ruling binds the product boundary only; runbook §5 unchanged (Claude's suggestion).
-- Note: P6 runbook §5 (intro) and the owner ruling at `D:\Archeus\.collab\runs\owner-answers-r52.md` (2026-12-02 section, "native AppContainer ... no admin step"). Quote from the runbook: "Pre-run, once, by the owner (not by the probe): create a standard local scratch account (creating an account needs admin, so this is an owner step outside the probe) or use a clean Windows VM with a standard user."
+- Note: P6 runbook §5 (intro) and the owner ruling at `.collab/runs/owner-answers-r52.md` (2026-12-02 section, "native AppContainer ... no admin step"). Quote from the runbook: "Pre-run, once, by the owner (not by the probe): create a standard local scratch account (creating an account needs admin, so this is an owner step outside the probe) or use a clean Windows VM with a standard user."
 - Recommendation: none stated. The index lists the options: "a clean Windows VM with a standard user, or another no-admin route".
 - Unblocks: the P6 probe run. Q-MXC-1 was answered "defer, run probe P6 first", so P6 is the next step on that decision (the runbook: "P6 is the only probe that can move the choice"). The MXC route feeds V1 P20 (critical path R1, step 5). [PINNED: runbook line 15 and the Q-MXC-1 answer; INFERRED: the P20 effect.]
 - Cost: DECIDE FIRST (INFERRED; the item is outside the numbered set and not labelled in the index).

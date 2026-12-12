@@ -1,7 +1,7 @@
 # V2 M11 note: pin the STT model file (option a of Q72)
 
 Status: **DRAFT, not accepted. No decision.** Research note, docs only, base `36a4a08f`; no code, model, network or test. Owner questions: Q72 in
-`D:\Archeus\.collab\runs\owner-questions-r55.md` (is M11 a new control: recommended yes),
+`.collab/runs/owner-questions-r55.md` (is M11 a new control: recommended yes),
 and Q74 in the same file (where the pin lives: recommended repo manifest).
 Sources: threat draft `docs/research/2026-12-v2-microphone-threat-entry-draft.md` (M11 row line 58,
 section 2 line 78); paste note `docs/research/2026-12-v2-a1-microphone-adr0051-paste.md` (M11 row line 56,

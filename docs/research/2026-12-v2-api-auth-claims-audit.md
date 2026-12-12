@@ -1,6 +1,6 @@
 # V2 notes: claim audit of the API routes, scopes and authentication
 
-Card fyq1433, phase A1, kind docs. Checked at `ad700e46` (worktree `D:/archeus-worktrees/pv20-fyq1433`, branch `pv20-fyq1433`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "HOLDS (cite drift)"; a cite that points at the wrong code while the claim itself holds is "HOLDS (cite wrong)".
+Card fyq1433, phase A1, kind docs. Checked at `ad700e46` (worktree `the card worktree`, branch `pv20-fyq1433`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "HOLDS (cite drift)"; a cite that points at the wrong code while the claim itself holds is "HOLDS (cite wrong)".
 
 ## Method
 

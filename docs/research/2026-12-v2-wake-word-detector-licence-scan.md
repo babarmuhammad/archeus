@@ -145,7 +145,7 @@ Limits seen: GitHub REST API returned HTTP 403 "rate limit exceeded" for unauthe
 
 ## Pocketsphinx keyphrase spotting (fyq1415, 2026-12-11)
 
-Scope: Q144 (owner question, `D:\Archeus\.collab\runs\owner-questions-r55.md`). What the Pocketsphinx project's own documentation says about keyphrase spotting as a wake-word detector. Phase A1 research. READ ONLY: GET requests only, User-Agent `pocketsphinx-scan/0.1`, no personal data in headers, URLs or queries. No login, no form, no POST, no package, wheel, model or archive downloaded or installed. Fetched text was read as data only. Not legal advice.
+Scope: Q144 (owner question, `.collab/runs/owner-questions-r55.md`). What the Pocketsphinx project's own documentation says about keyphrase spotting as a wake-word detector. Phase A1 research. READ ONLY: GET requests only, User-Agent `pocketsphinx-scan/0.1`, no personal data in headers, URLs or queries. No login, no form, no POST, no package, wheel, model or archive downloaded or installed. Fetched text was read as data only. Not legal advice.
 
 Read date for every source below: 2026-12-11. The default branch is `main` (GitHub API); the raw files were read at `master`, which served the same content.
 

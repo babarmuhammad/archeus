@@ -1,6 +1,6 @@
 # V2 claims audit: summary and never-taken transitions
 
-Card fyq1437, phase A1, kind docs. Base `4ede25a9` (worktree `D:/archeus-worktrees/pv20-fyq1437`, branch `pv20-fyq1437`). Docs only: no product code, no test run, no network. The cite checker was not run.
+Card fyq1437, phase A1, kind docs. Base `4ede25a9` (worktree `the card worktree`, branch `pv20-fyq1437`). Docs only: no product code, no test run, no network. The cite checker was not run.
 
 This note closes the six claim audits of the V2 notes:
 

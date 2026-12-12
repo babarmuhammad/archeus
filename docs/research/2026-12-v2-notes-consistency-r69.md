@@ -2,7 +2,7 @@
 
 Status: research note, docs only. No product code, no tests, no network, no heavy run. The architecture document (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) and the ADRs were read and not edited. Nothing here authorises a build.
 
-Base: branch `pv20-fyq819` at `b22905d8` (the card base; worktree `D:/archeus-worktrees/pv20-fyq819`). Not stale: the base is `b22905d8` as briefed.
+Base: branch `pv20-fyq819` at `b22905d8` (the card base; worktree `the card worktree`). Not stale: the base is `b22905d8` as briefed.
 
 Abbreviations: `conv:n` = `archeus/core/application/conversation.py` line n. `narrow:n` = `archeus/core/application/narrowing.py` line n. `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `A0c-probe:n` = `docs/research/2026-12-v2-a0c-probe-design.md` line n. `A0c-survey:n` = `docs/research/2026-12-v2-a0c-survey.md` line n. `voice:n` = `docs/research/2026-12-v2-chat-confirm-voice-note.md` line n. `reg:n` = `docs/research/2026-12-v2-licence-register.md` line n. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md` line n.
 
@@ -91,11 +91,11 @@ Decision: status stays CONFLICT under the rule. A note sentence was added to row
 
 ## 7. Deviations and denials
 
-- Base check: `git -C D:/archeus-worktrees/archeus-int36 merge-base --is-ancestor b22905d8 HEAD` printed nothing. The worktree was then created at `b22905d8` as the brief names; the base is correct, so the card is not stale.
+- Base check: `git -C the staging worktree merge-base --is-ancestor b22905d8 HEAD` printed nothing. The worktree was then created at `b22905d8` as the brief names; the base is correct, so the card is not stale.
 - Python is not on PATH; the edit scripts ran with `py -3 -I`.
 - A0c-survey rows 83 and 126 were edited although the brief names only the seam audit and the index. The brief says to fix NOW WRONG claims in `docs/research/` notes, and these are NOW WRONG.
 - Voice note: only the NOW WRONG sentence (row 1) was edited. Cite drift (rows 4 to 8) is listed, not fixed.
 - Nothing run: no tests, no pins, no product code.
 - No denied tool calls.
 - No network request. No push, no stash, no kill, no file deleted.
-- The brief names `D:\Archeus\.collab\runs\triage-fyq819.md` for a copy of the report. Not written: the report goes in the caller's hand-off, and this note already carries the detail.
+- The brief names `.collab/runs/triage-fyq819.md` for a copy of the report. Not written: the report goes in the caller's hand-off, and this note already carries the detail.

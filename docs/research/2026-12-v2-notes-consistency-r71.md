@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no network, 
 
 ## 1. Base and cites checked
 
-Base: `318c94d1` (staging head, last two batches merged), worktree `D:/archeus-worktrees/pv20-fyq1247`, branch `pv20-fyq1247`. Base checked as ancestor of HEAD before editing (not stale).
+Base: `318c94d1` (staging head, last two batches merged), worktree `the card worktree`, branch `pv20-fyq1247`. Base checked as ancestor of HEAD before editing (not stale).
 
 Changed since round 70: round 70 (`docs/research/2026-12-v2-notes-consistency-r70.md`) was added in `1ffe6481`. From `1ffe6481` to `318c94d1`, 37 V2 files changed (`git diff --name-only 1ffe6481 318c94d1 -- docs/research/2026-12-v2-*.md docs/research/2026-12-pv*.md docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`). Findings below are limited to those files and the rows they touch. Note: `docs/research/2026-12-v2-notes-consistency-r70.md` itself was touched by `bd5ea075` (fyq1246), so it is in the list.
 
@@ -63,7 +63,7 @@ Stale cites seen (not fixed here): layer `:78` cites register `:59` for row 13 (
 ## 4. Gates
 
 - `cite_check.py` after this card: see the line in section 5 (filled after the run). Expected: OK 282, REANCHORED 45, MOVED 4, GONE 1, unchanged, because no existing note was edited and the new note's cites are checked in the same run.
-- Tests: `py D:/Archeus/.collab/testlock.py -- py -m pytest -q -p no:cacheprovider tests/v2_research`, `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, new `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR` in the scratch folder: `206 passed in 9.85s`. Log: `C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq1247\green-v2research.log`. No new failures against `D:\Archeus\.collab\runs\known-failures-base-r60.md`.
+- Tests: `py .collab/testlock.py -- py -m pytest -q -p no:cacheprovider tests/v2_research`, `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, new `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR` in the scratch folder: `206 passed in 9.85s`. Log: `the session scratch folder`. No new failures against `.collab/runs/known-failures-base-r60.md`.
 - Not run: `tests/v1/contract`, `tests/v1/design` (no entities, routes, schemas, card types or clients changed).
 
 ## 5. What was edited and not read

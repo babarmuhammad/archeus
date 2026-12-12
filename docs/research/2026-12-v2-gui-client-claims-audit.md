@@ -1,6 +1,6 @@
 # V2 notes: claim audit of the current desktop GUI and web client
 
-Card fyq1435, phase A1, kind docs. Checked at `bfff19d9` (worktree `D:/archeus-worktrees/pv20-fyq1435`, branch `pv20-fyq1435`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "HOLDS (cite drift)"; a cite that points at the wrong code while the claim itself holds is "HOLDS (cite wrong)".
+Card fyq1435, phase A1, kind docs. Checked at `bfff19d9` (worktree `the card worktree`, branch `pv20-fyq1435`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "HOLDS (cite drift)"; a cite that points at the wrong code while the claim itself holds is "HOLDS (cite wrong)".
 
 ## Method
 

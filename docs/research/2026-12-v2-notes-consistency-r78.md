@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: `05763c92` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1421`, branch `pv20-fyq1421`. HEAD checked as `05763c92` before editing (not stale). Round 77 ran at `72cc936e`.
+Base: `05763c92` (staging head), worktree `the card worktree`, branch `pv20-fyq1421`. HEAD checked as `05763c92` before editing (not stale). Round 77 ran at `72cc936e`.
 
 Notes in scope (9): every `docs/research/*.md` touched by `git log --name-only fcaca772..05763c92 -- docs/research docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`. All 9 are V2 notes (`2026-12-pv*` or `2026-12-v2-*`). `ARCHEUS_V2_ASSISTANT_LAYER.md` is not touched in the range.
 
@@ -85,7 +85,7 @@ Carried items from r77 section 4, checked at HEAD and still correct as corrected
 
 ## 5. Not checked
 
-- The 956 WEAK and 242 UNRESOLVED rows of the nine notes, except the cites named in sections 3 and 4. Most UNRESOLVED rows are `.collab/runs/*` cites (outside the worktree; not read from `D:\Archeus`, to keep that tree untouched) and partial paths.
+- The 956 WEAK and 242 UNRESOLVED rows of the nine notes, except the cites named in sections 3 and 4. Most UNRESOLVED rows are `.collab/runs/*` cites (outside the worktree; not read from `the main checkout`, to keep that tree untouched) and partial paths.
 - Body cites the tool passed as OK or WEAK that were neither added in the range nor into a moved file, for example `pv24:61` `validate.py:50-76` and `:79-93`, `pv24:92` `intent.py:89` and `automations.py:283`, `pv24:79`, `:88`, `:89`, `:150` (`writer.py` lines), `owner-decisions-index:436` (`gui.py:28`), `:770-775` (`routes.py:884`, `:885-889`), `hung` rows other than 11 and 12. Their line numbers were not re-opened.
 - The r73 record rows (`memory.py`, `recall.py`, `gui_api.py`, `output.py`, `agents.py`, `loops.py`, `worklog.py`, `assemble.py`, `lessons.py`, `main.py`, `recall_hook.py`) and the r76 and r77 record rows: records, not re-verified at HEAD.
 - Docs cites, not code: `docs/architecture/state-machines.md:407`-`408` (owner index 2.52 rows and paste pack), `ARCHEUS_V2_ASSISTANT_LAYER.md:385`, `:486`, `:492`, `docs/research/...` pointers.

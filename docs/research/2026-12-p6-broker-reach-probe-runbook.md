@@ -5,7 +5,7 @@ Status: runbook only. Nothing here has been run. No code, no tests, no Windows i
 Question: can a confined process (AppContainer, or the MXC process container) that runs the Claude CLI reach the provider broker (a) through a named pipe, (b) through a loopback URL with no loopback exemption, (c) through the MXC network proxy? The answer feeds Q-MXC-1 (`docs/research/2026-12-q-mxc-1-decision-brief.md` §3: "run P6 first"). Decision brief row 774 and study §4 item 6 name this probe.
 
 Tags:
-- **V**: read in this run. Code and ADR lines are at `pv20-int35` = `c1c08722` (`git -C D:/archeus-worktrees/archeus-int35 show pv20-int35:<path>`). Docs in the branch are read at `origin/archeus-v1-rearchitecture` = `954ec4ba` (this worktree).
+- **V**: read in this run. Code and ADR lines are at `pv20-int35` = `c1c08722` (`git -C the staging worktree show pv20-int35:<path>`). Docs in the branch are read at `origin/archeus-v1-rearchitecture` = `954ec4ba` (this worktree).
 - **I**: INFERRED from the cited facts. Not run on a machine. Every **I** below is a thing the probe must measure, not assume.
 
 ---
@@ -65,7 +65,7 @@ Order (I, reconciling the brief and the amendment): run P9 and P1 first (cheap, 
 
 ## 4. Throwaway harness (scratch only, no repo change)
 
-Everything lives in a new folder outside the repo, for example `C:\p6-scratch\` (generic; no user name, hostname or personal path in any file or log). The repo is read-only for this probe. Nothing is imported from `archeus/`. The harness is built by the builder from the parts below; the probe does not ship code.
+Everything lives in a new folder outside the repo, for example `the P6 scratch folder/` (generic; no user name, hostname or personal path in any file or log). The repo is read-only for this probe. Nothing is imported from `archeus/`. The harness is built by the builder from the parts below; the probe does not ship code.
 
 Components:
 - **H1 canned provider.** A small loopback HTTP stub on `127.0.0.1:<port>`, run from the Core side (outside the container). Returns one fixed JSON body for `POST /v1/messages`. It logs method, path, and the header names only (never values). It is not a provider and holds no key.

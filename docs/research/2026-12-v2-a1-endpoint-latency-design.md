@@ -7,7 +7,7 @@ their basis, or "basis: none in repo".
 Sources: V2 = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`; readiness = `docs/research/2026-12-v2-a1-readiness.md`
 (rows E15, E16, conflict C3); A0a design = `docs/research/2026-12-v2-a0a-harness-design.md` (A0a-H); bench =
 `tools/v2_research/a0a_bench.py`; test = `tests/v2_research/test_a0a_harness.py`; owner answers r59 =
-`D:\Archeus\.collab\runs\owner-answers-r59.md`; owner questions r55 = `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+`.collab/runs/owner-answers-r59.md`; owner questions r55 = `.collab/runs/owner-questions-r55.md`.
 
 ## 0. Problem
 
@@ -236,7 +236,7 @@ recording the clip set, and the first measurement run. The first run is a separa
 
 ## Open design gaps (Codex r75, 2026-12-10)
 
-Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r75-phases.md` (VERDICT: CHANGES, rows 1 and 2) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r75.md` (r75-1 and r75-2 REAL). Cite check at base `130971f9` (card fyq1371): each cite is marked below as opened at base. Nothing here is decided. Each item is a proposal for the owner, carried by owner question Q138 in `D:\Archeus\.collab\runs\owner-questions-r55.md` (part (a) for item 1, part (b) for item 2). No threshold, gate or acceptance text in this note is changed. Codex r75-3 (whisper.cpp runs labelled warm) is fixed in code at `9e7c1e49`, so it has no entry here.
+Source: `.collab/reviews/CODEX-REVIEW-design-v2-r75-phases.md` (VERDICT: CHANGES, rows 1 and 2) and `.collab/runs/triage-codex-design-v2-r75.md` (r75-1 and r75-2 REAL). Cite check at base `130971f9` (card fyq1371): each cite is marked below as opened at base. Nothing here is decided. Each item is a proposal for the owner, carried by owner question Q138 in `.collab/runs/owner-questions-r55.md` (part (a) for item 1, part (b) for item 2). No threshold, gate or acceptance text in this note is changed. Codex r75-3 (whisper.cpp runs labelled warm) is fixed in code at `9e7c1e49`, so it has no entry here.
 
 1. **r75-1. The bench's windowed path gives endpoint numbers for engines with no streaming API (P2 in Codex r75; this note `:122-123`; `tools/v2_research/a0a_bench.py:275-305`, `_window_stream` and its callers `faster_whisper_stream` and `whisper_cpp_stream`; `run_endpoint` at `:587`).** Section 3.3 (`:122-123`) says a candidate with no streaming path is recorded as "no streaming adapter", not measured by chunked batch calls. `_window_stream` does exactly that: it re-decodes the growing audio every `STREAM_STEP_FRAMES` frames and once on all audio at the end, and `run_endpoint` writes those rows as endpoint results. Its docstring says "Design 3.3 leaves the method open", which the design text at `:122-123` does not support. Effect: endpoint rows exist for engines that the design says must be recorded as unmeasured.
    PROPOSED: Q138 (a), recommendation (2): keep the windowed numbers but label them "windowed batch, not streaming" and never use them for the A1 gate. Option (1), dropping the windowed path and recording those engines as unmeasured for endpoint latency, is the design's rule as written. Not decided; owner question Q138 (a).

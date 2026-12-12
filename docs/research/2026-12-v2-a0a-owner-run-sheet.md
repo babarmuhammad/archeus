@@ -7,8 +7,8 @@ Every claim cites file:line on base b46a1bbd. UNKNOWN = the repo does not say.
 Short keys: **A1R** = `docs/research/2026-12-v2-a1-readiness.md`. **A0a-R** = `docs/research/2026-12-v2-a0a-results.md`.
 **A0a-H** = `docs/research/2026-12-v2-a0a-harness-design.md`. **A0a-S** = `docs/research/2026-12-v2-a0a-survey.md`.
 **A0a-C** = `docs/research/2026-12-v2-a0a-clip-sources.md`. **REG** = `docs/research/2026-12-v2-licence-register.md`.
-**EL** = `docs/research/2026-12-v2-a1-endpoint-latency-design.md`. **r59** = `D:\Archeus\.collab\runs\owner-answers-r59.md`.
-**r52** = `D:\Archeus\.collab\runs\owner-answers-r52.md`. **Bench** = `tools/v2_research/a0a_bench.py`.
+**EL** = `docs/research/2026-12-v2-a1-endpoint-latency-design.md`. **r59** = `.collab/runs/owner-answers-r59.md`.
+**r52** = `.collab/runs/owner-answers-r52.md`. **Bench** = `tools/v2_research/a0a_bench.py`.
 **Fetch** = `tools/v2_research/a0a_fetch.py`.
 
 ---
@@ -56,7 +56,7 @@ Only `sherpa_onnx` is still a stub (`Bench:117-118`). A0a-R is dated 2026-12-06 
   A0a-R:73 and A1R:64 (O-2) leave the installs as an owner decision. Do not install until the owner says yes.
 - **Clip download approval** is already given: A-A0A-1206 (r52:431) and the fetch refuses without
   `--approved A0A-1206` (`Fetch:3`, `Fetch:25`, `Fetch:394-396`). Models may already be on disk
-  (A0a-R:31-45, folder `D:/archeus-worktrees/_scratch/a0a-models`). Check before downloading again. The model download has its own approval, A-A0A-1206b (r52:437); step 4a needs `--approved A0A-1206b`.
+  (A0a-R:31-45, folder `the a0a models scratch folder`). Check before downloading again. The model download has its own approval, A-A0A-1206b (r52:437); step 4a needs `--approved A0A-1206b`.
 
 ### 2.2 Machine state
 
@@ -138,8 +138,8 @@ py -3.10 --version
 
 **Step 2. Create a venv and install the pinned A0a requirements (closed by fyq1056, pin file in the repo).**
 ```
-py -3.10 -m venv D:\archeus-worktrees\_scratch\a0a-venv
-D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install -r D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\requirements-a0a.txt
+py -3.10 -m venv the a0a venv scratch folder
+the a0a venv scratch folder/Scripts/python.exe -m pip install -r tools/v2_research/requirements-a0a.txt
 ```
 - Does: makes a venv outside the repo and installs `tools/v2_research/requirements-a0a.txt` into it: faster-whisper
   1.2.1 (`licence register :46`, `a0a survey :10`), ctranslate2 4.9.2 (`a0a survey :11`, cp310 win_amd64 wheel at
@@ -148,18 +148,18 @@ D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install -r D:\a
   licence checked at the v4.9.1 tag) while the file pins 4.9.2, the one with a confirmed Python 3.10 Windows wheel.
   The install is still the owner's step; no card installs it.
 - Time: low 3 min, likely 8 min, high 30 min (network and wheel size UNKNOWN).
-- Means it worked: `D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -c "import faster_whisper, ctranslate2; print('ok')"`
+- Means it worked: `the a0a venv scratch folder/Scripts/python.exe -c "import faster_whisper, ctranslate2; print('ok')"`
   prints `ok`. This check is not a bench command.
 - Time: low 3 min, likely 8 min, high 30 min (network and wheel size UNKNOWN).
 
 **Step 3. whisper.cpp binary (MISSING in the repo).**
 - Owner action: download `whisper-bin-x64.zip` from the GitHub release b5907 (A0a-S:22), save it as
-  `D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip`, read the SHA-256 that the release page gives for that asset,
+  `the scratch file whisper-cpp-bin.zip`, read the SHA-256 that the release page gives for that asset,
   and check the file before unzipping:
   ```
-  py D:\archeus-worktrees\pv20-fyq1060\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip --sha256 <HEX from the release page>
+  py tools/v2_research/a0a_fetch.py --verify the scratch file whisper-cpp-bin.zip --sha256 <HEX from the release page>
   ```
-  Exit 0 means it matches. Then unzip to `D:\archeus-worktrees\_scratch\whisper-cpp-bin\`. Find the CLI exe (A0a-R:16
+  Exit 0 means it matches. Then unzip to `the whisper cpp bin scratch folder`. Find the CLI exe (A0a-R:16
   names `whisper-cli` or `main`; name UNVERIFIED).
 - Does: puts the binary where the bench can be pointed at it. The bench never searches for it (`Bench:91-92`).
 - Repo status: **MISSING, on purpose** (fyq1060). The repo names the release and the asset (A0a-S:22) but records no
@@ -176,9 +176,9 @@ D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install -r D:\a
 
 **Step 4. Check the model files (fetch tool `--verify`, closed by fyq1056; read only).**
 ```
-py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\whisper-cpp-base\ggml-base.bin
-py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-small-int8\model.bin
-py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-base-int8\model.bin
+py tools/v2_research/a0a_fetch.py --verify the a0a models scratch folder/whisper-cpp-base/ggml-base.bin
+py tools/v2_research/a0a_fetch.py --verify the a0a models scratch folder/faster-whisper-small-int8/model.bin
+py tools/v2_research/a0a_fetch.py --verify the a0a models scratch folder/faster-whisper-base-int8/model.bin
 ```
 - Does: hashes each file and compares it with the expected sha256 in `a0a_clips.json` key `model_sha256`, keyed by
   folder and file name. A mismatch exits 1, names the file and deletes nothing. A file with no expected hash exits 2.
@@ -194,7 +194,7 @@ py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\
 
 **Step 4a. Download the three pinned model folders (closed by fyq1060; needs approval A-A0A-1206b).**
 ```
-py D:\archeus-worktrees\pv20-fyq1060\tools\v2_research\a0a_fetch.py --models D:\archeus-worktrees\_scratch\a0a-models --approved A0A-1206b
+py tools/v2_research/a0a_fetch.py --models the a0a models scratch folder --approved A0A-1206b
 ```
 - Does: downloads the 9 files of the three model folders (`tools/v2_research/a0a_clips.json`, key `models`, 0.78 GB).
   Each URL is built from the repo and the pinned commit hash (never a branch name). Each file goes to `<file>.part` in its
@@ -207,20 +207,20 @@ py D:\archeus-worktrees\pv20-fyq1060\tools\v2_research\a0a_fetch.py --models D:\
 
 **Step 5. Clip set (only if not already on disk).**
 ```
-py D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_fetch.py --dest D:\archeus-worktrees\_scratch\a0a-clips
-py D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_fetch.py --dest D:\archeus-worktrees\_scratch\a0a-clips --approved A0A-1206
+py tools/v2_research/a0a_fetch.py --dest the a0a clips scratch folder
+py tools/v2_research/a0a_fetch.py --dest the a0a clips scratch folder --approved A0A-1206
 ```
 - Does: the first call prints the plan and refuses with exit 2 (`Fetch:394-396`). The second downloads about 1.2 GB,
   writes the archives, extracts clips, writes `a0a_clips.lock.json` (`Fetch:29`, `Fetch:324-325`), the bench
   manifest `a0a_bench_manifest.jsonl` (`Fetch:30`, `Fetch:353`) and `ATTRIBUTION.txt` (`Fetch:352`).
-- Use the repo checkout at b46a1bbd or later. UNKNOWN whether the owner's `D:\Archeus` checkout has these files.
+- Use the repo checkout at b46a1bbd or later. UNKNOWN whether the owner's main checkout has these files.
 - Time: low 5 min, likely 15 min, high 60 min (network UNKNOWN; 1.2 GB).
 - Means it worked: the output prints `bench manifest: ... (23 clips)` (`Fetch:353`) and each lock line has a sha256.
   A0a-R:55 says 23 clip lines already exist, so the owner may skip this step.
 
 **Step 6. Set the working folder to the clip folder (optional since fyq1052).**
 ```
-Set-Location D:\archeus-worktrees\_scratch\a0a-clips
+Set-Location the a0a clips scratch folder
 ```
 - Before fyq1052 the bench passed the manifest's relative `audio` path to the engine unchanged (`Fetch:343` writes it
   relative to `--dest`), so the run only worked from the clip folder. Now the faster-whisper and whisper.cpp adapters
@@ -232,7 +232,7 @@ Set-Location D:\archeus-worktrees\_scratch\a0a-clips
 **Step 7. faster-whisper small, sample first (10 clips).**
 ```
 $env:OMP_NUM_THREADS = "4"
-$p = Start-Process -FilePath "D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe" -ArgumentList 'D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_bench.py','--manifest','a0a_bench_manifest.jsonl','--engine','faster-whisper','--model','D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-small-int8','--threads','4','--limit','10','--out','D:\archeus-worktrees\_scratch\a0a-results\fw-small-sample10.jsonl' -PriorityClass BelowNormal -WindowStyle Hidden -Wait -PassThru
+$p = Start-Process -FilePath "the a0a venv scratch folder/Scripts/python.exe" -ArgumentList 'tools/v2_research/a0a_bench.py','--manifest','a0a_bench_manifest.jsonl','--engine','faster-whisper','--model','the a0a models scratch folder/faster-whisper-small-int8','--threads','4','--limit','10','--out','the a0a results scratch folder/fw-small-sample10.jsonl' -PriorityClass BelowNormal -WindowStyle Hidden -Wait -PassThru
 $p.ExitCode
 ```
 - Flags and where they are in the bench: `--manifest` `Bench:269`, `--engine` `Bench:270`, `--out` `Bench:271`,
@@ -263,12 +263,12 @@ if (-not $p.HasExited) { Stop-Process -Id $p.Id }
 - Means it worked: same as step 7, 23 lines, exit 0.
 
 **Step 9. faster-whisper base int8, sample then all (same as steps 7 and 8).**
-Change `--model` to `D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-base-int8` and the `--out` names to
+Change `--model` to `the a0a models scratch folder/faster-whisper-base-int8` and the `--out` names to
 `fw-base-*.jsonl`. Time: low 5 min, likely 20 min, high 90 min (estimate).
 
 **Step 10. whisper.cpp base, sample then all.**
 ```
-py D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_bench.py --manifest a0a_bench_manifest.jsonl --engine whisper-cpp --model D:\archeus-worktrees\_scratch\a0a-models\whisper-cpp-base\ggml-base.bin --whisper-cpp D:\archeus-worktrees\_scratch\whisper-cpp-bin\<CLI name>.exe --threads 4 --limit 10 --out D:\archeus-worktrees\_scratch\a0a-results\cpp-base-sample10.jsonl
+py tools/v2_research/a0a_bench.py --manifest a0a_bench_manifest.jsonl --engine whisper-cpp --model the a0a models scratch folder/whisper-cpp-base/ggml-base.bin --whisper-cpp the whisper cpp bin scratch folder<CLI name>.exe --threads 4 --limit 10 --out the a0a results scratch folder/cpp-base-sample10.jsonl
 ```
 - Flags: `--whisper-cpp` `Bench:275`, `--model` `Bench:273`. The bench builds the child command with `-m`, `-f`,
   `-t`, `-np`, `-otxt`, `-of` (`Bench:97`) and `-l` for the manifest language (`Bench:100`). The flag names come from
@@ -289,14 +289,14 @@ EL describes the planned measure. Its build is W2 (A1R:74) and is not part of th
 ## 4. What to send back
 
 Send back, from the `--out` folders (absolute paths as in section 3):
-1. `D:\archeus-worktrees\_scratch\a0a-results\fw-small-sample10.jsonl`, `fw-small-all23.jsonl`
-2. `D:\archeus-worktrees\_scratch\a0a-results\fw-base-sample10.jsonl`, `fw-base-all23.jsonl`
-3. `D:\archeus-worktrees\_scratch\a0a-results\cpp-base-sample10.jsonl`, `cpp-base-all23.jsonl`
-4. `D:\archeus-worktrees\_scratch\a0a-clips\a0a_clips.lock.json` (hashes and sizes, no audio)
+1. `the a0a results scratch folder/fw-small-sample10.jsonl`, `fw-small-all23.jsonl`
+2. `the a0a results scratch folder/fw-base-sample10.jsonl`, `fw-base-all23.jsonl`
+3. `the a0a results scratch folder/cpp-base-sample10.jsonl`, `cpp-base-all23.jsonl`
+4. `the a0a clips scratch folder/a0a_clips.lock.json` (hashes and sizes, no audio)
 5. The step 0 output (CPU samples, free RAM, free disk, top processes) and the `$p.ExitCode` values
 6. The `pip` version line from step 2 and the `<exe> -h` output from step 3
 
-Where to put them: UNKNOWN in the repo. Suggest `D:\Archeus\.collab\runs\` with the file names above, so the
+Where to put them: UNKNOWN in the repo. Suggest `.collab/runs/` with the file names above, so the
 results can be filled into A0a-R section 5. Do not send the clips, the archives or the model files.
 
 ---
@@ -308,14 +308,14 @@ Run one at a time in PowerShell. No step changes the repo, so there is no repo c
 
 | What | Created by | Path | Remove (PowerShell) | Ask first |
 |---|---|---|---|---|
-| Python venv with faster-whisper and ctranslate2 | step 2 | `D:\archeus-worktrees\_scratch\a0a-venv` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-venv' -Recurse -Force` | no |
-| whisper.cpp zip | step 3 (owner) | `D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip' -Force` | no |
-| whisper.cpp unzipped folder | step 3 (owner) | `D:\archeus-worktrees\_scratch\whisper-cpp-bin` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\whisper-cpp-bin' -Recurse -Force` | no |
-| Model files, three folders, 9 files | step 4a | `D:\archeus-worktrees\_scratch\a0a-models` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-models' -Recurse -Force` | yes (kept on this PC, r52:437) |
-| Partial model downloads only | step 4a, run that stopped | `*.part` files inside `a0a-models` | `Get-ChildItem -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-models' -Recurse -Filter '*.part' \| Remove-Item -Force` | no |
-| Clip archives, clips, lock file, bench manifest, ATTRIBUTION.txt | step 5 | `D:\archeus-worktrees\_scratch\a0a-clips` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-clips' -Recurse -Force` (about 1.2 GB) | yes |
-| Bench result files | steps 7 to 10 | `D:\archeus-worktrees\_scratch\a0a-results` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-results' -Recurse -Force` | yes, once the report is saved |
-| Result copies sent to the coordination folder (section 4, optional) | owner | only the copied files, e.g. `D:\Archeus\.collab\runs\fw-small-sample10.jsonl` | `Remove-Item -LiteralPath 'D:\Archeus\.collab\runs\fw-small-sample10.jsonl' -Force` (one line per copied file) | only the files you copied |
+| Python venv with faster-whisper and ctranslate2 | step 2 | `the a0a venv scratch folder` | `Remove-Item -LiteralPath 'the a0a venv scratch folder' -Recurse -Force` | no |
+| whisper.cpp zip | step 3 (owner) | `the scratch file whisper-cpp-bin.zip` | `Remove-Item -LiteralPath 'the scratch file whisper-cpp-bin.zip' -Force` | no |
+| whisper.cpp unzipped folder | step 3 (owner) | `the whisper cpp bin scratch folder` | `Remove-Item -LiteralPath 'the whisper cpp bin scratch folder' -Recurse -Force` | no |
+| Model files, three folders, 9 files | step 4a | `the a0a models scratch folder` | `Remove-Item -LiteralPath 'the a0a models scratch folder' -Recurse -Force` | yes (kept on this PC, r52:437) |
+| Partial model downloads only | step 4a, run that stopped | `*.part` files inside `a0a-models` | `Get-ChildItem -LiteralPath 'the a0a models scratch folder' -Recurse -Filter '*.part' \| Remove-Item -Force` | no |
+| Clip archives, clips, lock file, bench manifest, ATTRIBUTION.txt | step 5 | `the a0a clips scratch folder` | `Remove-Item -LiteralPath 'the a0a clips scratch folder' -Recurse -Force` (about 1.2 GB) | yes |
+| Bench result files | steps 7 to 10 | `the a0a results scratch folder` | `Remove-Item -LiteralPath 'the a0a results scratch folder' -Recurse -Force` | yes, once the report is saved |
+| Result copies sent to the coordination folder (section 4, optional) | owner | only the copied files, e.g. `.collab/runs/fw-small-sample10.jsonl` | `Remove-Item -LiteralPath '.collab/runs/fw-small-sample10.jsonl' -Force` (one line per copied file) | only the files you copied |
 | pip download cache | step 2 | `%LOCALAPPDATA%\pip\Cache`, shared with other Python work, outside these folders | not removed here. `py -m pip cache purge` clears all pip cache | yes |
 
 - The steps write only into the folders above and into the bench `--out` files. Nothing writes into the repo: the clip fetch

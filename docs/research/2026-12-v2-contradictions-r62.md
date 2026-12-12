@@ -3,14 +3,14 @@
 Status: research note, docs only. Haiku substitute for the Codex design review (Codex out of quota). No product code,
 no tests run, no network. No existing file edited. Only this file was added.
 
-Base: `85b44075` (worktree `D:/archeus-worktrees/pv20-fyq612`, branch `pv20-fyq612`). Line numbers are for that base.
+Base: `85b44075` (worktree `the card worktree`, branch `pv20-fyq612`). Line numbers are for that base.
 Every quote below was opened on this base. Quotes are exact; `file:line` is given for each side.
 
 ## Scope and method
 
 - Read in full: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (686 lines), `docs/research/2026-12-v2-doc-audit-r61.md`,
   `docs/research/2026-12-v2-doc-audit-r62.md`, `docs/research/2026-12-pv24-pv26-placement-note.md`,
-  `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`, and `D:/Archeus/.collab/runs/owner-digest-r60.md`
+  `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`, and `.collab/runs/owner-digest-r60.md`
   (read, not re-raised).
 - Read in part (targeted line ranges and greps): `docs/architecture/decisions/ADR-0051.md`, `ADR-0052.md`,
   `ADR-0053.md`, `docs/architecture/pv20-execution-isolation-design.md`, `docs/research/2026-12-pv23-state-vocabulary-design-note.md`
@@ -134,7 +134,7 @@ Every quote below was opened on this base. Quotes are exact; `file:line` is give
 
 - ADR-0053, `docs/architecture/decisions/ADR-0053.md:221` and `:232`: "amended by A4 (§7)" and "1. **A4 ... harness identity**".
 - V2 document, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:200`: heading "### V2-A4" followed by "browser capability (production)" (the dash in the heading is replaced here).
-- Owner digest, `D:/Archeus/.collab/runs/owner-digest-r60.md:104` (Q-R60-XR2): "ADR-0053 (lines ~221-222) requires PV-20" for
+- Owner digest, `.collab/runs/owner-digest-r60.md:104` (Q-R60-XR2): "ADR-0053 (lines ~221-222) requires PV-20" for
   the browser boundary. On this base the lines at `ADR-0053.md:221-222` are blocker A4 (harness identity). `grep -i browser`
   on ADR-0053 returns nothing, so the digest's XR-2 premise is not supported by that text.
 - Why it matters: two documents use "A4" for different things; a reader of XR-2 takes the blocker as the browser gate.

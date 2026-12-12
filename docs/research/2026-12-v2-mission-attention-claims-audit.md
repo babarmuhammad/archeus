@@ -1,6 +1,6 @@
 # V2 notes: claim audit of the mission, attention and task-state rules
 
-Card fyq1430, phase A1, kind docs. Checked at `6aa53abd` (worktree `D:/archeus-worktrees/pv20-fyq1430`, branch `pv20-fyq1430`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "cite drift" and not marked.
+Card fyq1430, phase A1, kind docs. Checked at `6aa53abd` (worktree `the card worktree`, branch `pv20-fyq1430`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the verdict column as "cite drift" and not marked.
 
 ## Method
 

@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: worktree `D:/archeus-worktrees/pv20-fyq1426`, branch `pv20-fyq1426`, from `6556d298` (staging head of the origin V2 import). HEAD checked as `6556d298` before editing (not stale).
+Base: worktree `the card worktree`, branch `pv20-fyq1426`, from `6556d298` (staging head of the origin V2 import). HEAD checked as `6556d298` before editing (not stale).
 
 Notes in scope (20): the docs that `git show --stat 6556d298` lists (all under `docs/research/`).
 

@@ -3,8 +3,8 @@
 Status: research note, read-only. It records state and cites sources. It decides nothing, changes no code, runs no tests and makes no date estimate.
 Date of reading: 2026-12-02.
 Plan base: `docs/architecture/ARCHEUS_V1_REARCHITECTURE_PLAN.md` and the design gates, read in this worktree (`v2note-ab`, based on `origin/archeus-v1-rearchitecture` at `95540cda`).
-Code base: `D:/archeus-worktrees/archeus-int35`, branch `pv20-int35`, HEAD `37519a24` (2026-12-02). Read only.
-Records base: `D:/Archeus/.collab/roadmap/`, `D:/Archeus/.collab/ROADMAP.md`, `D:/Archeus/.collab/runs/`. Read only.
+Code base: `the staging worktree`, branch `pv20-int35`, HEAD `37519a24` (2026-12-02). Read only.
+Records base: `.collab/roadmap/`, `.collab/ROADMAP.md`, `.collab/runs/`. Read only.
 No web access was used. No test was run, so no test result is claimed here.
 
 Tags:
@@ -12,15 +12,15 @@ Tags:
 - **INFERRED**: reasoning from pinned facts, not checked on a machine.
 - **UNVERIFIED**: could not be checked (named where it applies).
 
-Path note: the brief named `D:/Archeus/roadmap/`. That folder does not exist. The roadmap is at `D:/Archeus/.collab/roadmap/` and the summary at `D:/Archeus/.collab/ROADMAP.md` [PINNED: directory listing].
+Path note: the brief named `roadmap/`. That folder does not exist. The roadmap is at `.collab/roadmap/` and the summary at `.collab/ROADMAP.md` [PINNED: directory listing].
 
 ---
 
 ## 1. Freshness of the sources
 
-- The phase records under `D:/Archeus/.collab/roadmap/old/phases-2026-11-10/` are a snapshot whose notes are dated up to 9 November 2026 (`v1-P20.json` pctNote) and whose last sub-item entries are dated 23 to 25 October [PINNED: the JSON `note` and `pctNote` fields].
-- `D:/Archeus/.collab/ROADMAP.md` is dated 2026-10-22 ("updated 2026-10-22 02:00") [PINNED: ROADMAP.md line 1].
-- `D:/Archeus/.collab/roadmap/build/overrides.js` has `META_DATE = '2026-12-02'` [PINNED: overrides.js:69], but its phase states are the same October and November notes.
+- The phase records under `.collab/roadmap/old/phases-2026-11-10/` are a snapshot whose notes are dated up to 9 November 2026 (`v1-P20.json` pctNote) and whose last sub-item entries are dated 23 to 25 October [PINNED: the JSON `note` and `pctNote` fields].
+- `.collab/ROADMAP.md` is dated 2026-10-22 ("updated 2026-10-22 02:00") [PINNED: ROADMAP.md line 1].
+- `.collab/roadmap/build/overrides.js` has `META_DATE = '2026-12-02'` [PINNED: overrides.js:69], but its phase states are the same October and November notes.
 - Code at `pv20-int35` is dated 2026-12-02 and is newer than every roadmap note [PINNED: `git log` at int35].
 - So a phase state below can be older than the code. Where the code and a record disagree, both are quoted.
 

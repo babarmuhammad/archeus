@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: `b07c4011` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1322`, branch `pv20-fyq1322`. HEAD checked as `b07c4011` before editing (not stale).
+Base: `b07c4011` (staging head), worktree `the card worktree`, branch `pv20-fyq1322`. HEAD checked as `b07c4011` before editing (not stale).
 
 Notes in scope (10, in `docs/research/`): `2026-12-pv23-state-vocabulary-design-note.md`, `...-adr-draft.md`, `2026-12-pv24-claim-lock-board-design-note.md`, `2026-12-pv24-pv26-placement-note.md`, `2026-12-pv25-reports-as-data-design-note.md`, `2026-12-pv26-evaluator-rubric-design-note.md`, `2026-12-pv27-resource-gate-adr-draft.md`, `2026-12-pv28-mission-cards-design-note.md`, `2026-12-pv28-task-fields-design-note.md`, `2026-12-pv28-code-evidence-addendum.md`. Reference for PV-23 cites: `2026-12-v2-pv23-task-state-vocabulary.md` (fyq1321, not edited).
 

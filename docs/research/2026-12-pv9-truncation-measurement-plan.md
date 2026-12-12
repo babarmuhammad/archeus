@@ -2,7 +2,7 @@
 
 Staging HEAD read: 012efa3fd. Date: 2026-12-12. Status: PLAN (read-only; no code changed, no tests run, no git write, no network, no pytest).
 Row: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:492` (PV-9). Acceptance: "a truncation measurement report per execution: bytes kept and dropped and answer quality, not bytes alone (reel check item 8)".
-Dependents: PV-41 (`docs/research/2026-12-pv41-tool-output-design-note.md`, its TQ-1 waits on these numbers). Owner answers: Q175 (`D:/Archeus/.collab/runs/owner-answers-r60.md:105`): the context-size warning threshold comes from PV-9 measurements (size and answer quality per execution). Q60 (owner questions r55, `:1189`) still owns the thresholds.
+Dependents: PV-41 (`docs/research/2026-12-pv41-tool-output-design-note.md`, its TQ-1 waits on these numbers). Owner answers: Q175 (`.collab/runs/owner-answers-r60.md:105`): the context-size warning threshold comes from PV-9 measurements (size and answer quality per execution). Q60 (owner questions r55, `:1189`) still owns the thresholds.
 
 Earlier note: `docs/research/2026-12-pv9-truncation-sites-note.md` inventories the legacy `claude_sessions/` cut sites (R1-R5, D1-D4, C1-C6, P1-P21, H1-H6, S1-S5). This note covers the V2 path (`archeus/core`, `archeus/harnesses`) that the row's measurement is about. Its cites were not re-verified here.
 

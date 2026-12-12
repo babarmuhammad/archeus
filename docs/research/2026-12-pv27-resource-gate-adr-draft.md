@@ -31,10 +31,10 @@ Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every
 
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013); `archeus/node/local.py:1476` -> line 1508 (`run_check` defined there, moved from line 1476). GONE: `archeus/core/execution/pressure.py:115-120` (`ResourcePolicy` not in the file; no removing commit).
 
-**Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
+**Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `.collab/runs/review-v2-pv27-draft.md`).
 Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 doc rows (2026-12-02). The PROPOSED status above is unchanged by this line.
-**Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `D:\archeus-worktrees\archeus-int36`), read only. All `file:line` refs are in that checkout, read directly.
-**Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`D:\Archeus\.collab\runs\review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`); ADR-0050 sections 5-6.
+**Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `the staging worktree`), read only. All `file:line` refs are in that checkout, read directly.
+**Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`.collab/runs/review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`); ADR-0050 sections 5-6.
 **Number:** ADR-0053 exists, so a new record would be ADR-0054.
 
 ## Context
@@ -150,7 +150,7 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
 
 ## Open design gaps (Codex r65, 2026-12-10)
 
-Source: Codex read-only review `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r65-resource-gate.md`, triaged in `D:\Archeus\.collab\runs\triage-codex-design-v2-r65.md`. Each entry is a proposal for the owner, not a decision. Cites were read on base 08349058 (fyq1339).
+Source: Codex read-only review `.collab/reviews/CODEX-REVIEW-design-v2-r65-resource-gate.md`, triaged in `.collab/runs/triage-codex-design-v2-r65.md`. Each entry is a proposal for the owner, not a decision. Cites were read on base 08349058 (fyq1339).
 
 1. **The 30-minute cap does not reset on unblock.** Decision 5 derives the cap from the trailing run of `resource` rows only, so refusal rows written before an owner unblock still count, and the mission blocks again on the next admission pass. Code: `archeus/core/application/commands.py:526` (`resume` fires the mission trigger and writes no reset; holds).
    PROPOSED: stamp a resource-wait generation on unblock; `resource` rows written before the stamp do not count toward the streak or the 30-minute cap.

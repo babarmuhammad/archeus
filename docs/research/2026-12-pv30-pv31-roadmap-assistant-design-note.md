@@ -6,7 +6,7 @@ Estimate before work (given before reading): low 1.5 h / likely 2.5 h / high 4 h
 
 ## Owner decisions
 
-- Q157 (2026-12-12, `D:/Archeus/.collab/runs/owner-answers-r60.md:87`): the two V2 roadmap cards (MCP tools, assistant explains the roadmap) go to the V2 plan. Q157 does not choose their design.
+- Q157 (2026-12-12, `.collab/runs/owner-answers-r60.md:87`): the two V2 roadmap cards (MCP tools, assistant explains the roadmap) go to the V2 plan. Q157 does not choose their design.
 - No owner answer names PV-30 or PV-31 (grep of owner-answers-r60.md for PV-29, PV-30, PV-31 gives only the PET-7 line at `:90`, which concerns PV-29 and PV-32).
 - PV17R-Q1 to PV17R-Q6 (MCP server, `docs/research/2026-12-v2-owner-decisions-index.md:525-530`) are all OPEN. PV-30 cannot ship before them.
 - The questions in section 6 are parked; the owner is away.

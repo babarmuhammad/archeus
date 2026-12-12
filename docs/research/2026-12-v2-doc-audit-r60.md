@@ -5,9 +5,9 @@ itself (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) was not edited.
 
 ## Scope and method
 
-- Source of the claims: `D:\Archeus\.collab\runs\triage-qwen-r60-a.md`, the rows for T-2382 to
+- Source of the claims: `.collab/runs/triage-qwen-r60-a.md`, the rows for T-2382 to
   T-2385 with verdict CONFIRMED. That is 16 rows: T-2382 (9), T-2383 (1), T-2384 (3), T-2385 (3).
-- Checked against the V2 document at worktree head `9fcd9906` in `D:\archeus-worktrees\archeus-int35`.
+- Checked against the V2 document at worktree head `9fcd9906` in `the staging worktree`.
   The document is byte-identical to the triage head `be780241` (`git diff` empty), so the line
   numbers in the triage still apply.
 - Each row was re-read against the V2 section it names and against the cited code. Code line
