@@ -47,12 +47,7 @@ def _texts(raw):
     return [raw.decode('utf-8-sig')]
 
 
-def _decode(raw):
-    """The best text of a state file (see _texts)."""
-    return _texts(raw)[0]
-
-
-def _parse(raw):
+def parse(raw):
     """The parsed JSON of a state file: the first candidate text that json accepts. When none does,
     the error of the best candidate is raised, so the caller quarantines the file."""
     first_error = None
@@ -76,8 +71,8 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     key = os.path.abspath(path)
     try:
         with open(path, 'r', encoding='latin-1', newline='') as f:
-            raw = f.read().encode('latin-1')   # the exact bytes; _decode picks the encoding
-        data = _parse(raw)
+            raw = f.read().encode('latin-1')   # the exact bytes; parse picks the encoding
+        data = parse(raw)
     except FileNotFoundError:
         unreadable.discard(key)
         _os_error.discard(key)

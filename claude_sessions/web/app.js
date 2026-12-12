@@ -4266,11 +4266,13 @@ async function gcRun(apply){
   const r=await post('/api/disk/gc',{days,apply});
   if(r.busy||r.ok===false){$('#gcOut').textContent=r.error||'cleanup did not run';return;}
   const mb=(r.bytes/1048576).toFixed(1);
-  if(apply){$('#gcOut').textContent=`deleted ${r.files} files (${mb} MB)`;drawPage('client');return;}
-  $('#gcOut').innerHTML=r.files
+  // an account whose reference file cannot be trusted is not swept at all: say so, never "nothing"
+  const sk=(r.accounts||[]).filter(a=>a.skipped).map(a=>`skipped ${esc(a.account)}: ${esc(a.file)} is ${esc(a.skipped)}`).join('<br>');
+  if(apply){$('#gcOut').innerHTML=`deleted ${r.files} files (${mb} MB)`+(sk?'<br>'+sk:'');drawPage('client');return;}
+  $('#gcOut').innerHTML=(sk?sk+'<br>':'')+(r.files
     ?`would delete <b>${r.files}</b> files (${mb} MB), keeping ${r.kept} named or tagged session(s)
        <button class="btn sm danger" onclick="gcApply(${days},${r.files},${hesc(mb)})">Delete them</button>`
-    :'nothing older than that';
+    :'nothing older than that');
 }
 async function gcApply(days,files,mb){
   if(!await confirmBox('Delete '+files+' files?',
