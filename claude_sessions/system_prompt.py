@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import subprocess
@@ -8,15 +9,26 @@ from . import config as _c
 from .textdecode import bomless_utf16, bomless_utf16_readings
 from .ui import text_input, menu, _cls, pause, flash
 
-#: a control character other than tab, CR and LF
-_CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
+_log = logging.getLogger('archeus')
+
+#: a control character other than NUL (tab, CR, LF are not control here): only this makes a UTF-16 reading worth a look
+_OTHER_CONTROL = re.compile(r'[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]')
+#: a reading is refused if it carries C1 controls, no-break space, zero-width or bidi marks
+_UNSAFE_READING = re.compile(
+    r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f ​-‏‪-‮⁠-⁤⁦-⁩﻿]')
 #: a visible ASCII character (space is not one)
 _ASCII_VISIBLE = re.compile(r'[!-~]')
+#: longest prompt file read (bytes); a longer file is cut with a warning
+_PROMPT_MAX = 1024 * 1024
 
 
 def _read_prompt(path):
     with open(path, 'rb') as f:
-        raw = f.read()
+        raw = f.read(_PROMPT_MAX + 1)
+    if len(raw) > _PROMPT_MAX:
+        raw = raw[:_PROMPT_MAX]
+        _log.warning('system prompt %s is larger than %d bytes: only the first %d are used',
+                     path, _PROMPT_MAX, _PROMPT_MAX)
     if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
         return raw.decode('utf-16', errors='ignore').strip()
     try:
@@ -25,13 +37,14 @@ def _read_prompt(path):
         utf8 = None
     # UTF-16 of ASCII text is valid UTF-8 with a NUL in every second byte; a stray NUL is not
     if utf8 is not None and raw.count(b'\x00') * 3 < len(raw):
-        if not _CONTROL.search(utf8):
+        if not _OTHER_CONTROL.search(utf8):
+            # no control character, or only stray NULs in ASCII text: the UTF-8 text is the prompt
             return utf8.strip()
         # BOM-less UTF-16 CJK text reads as UTF-8 with NULs and control characters: prefer a reading
         # with no control character and no visible ASCII (a real CJK prompt has none; a stray NUL in
         # ASCII text leaves letters in the UTF-16 reading, so the UTF-8 text is kept)
         clean = [r for r in bomless_utf16_readings(raw)
-                 if not _CONTROL.search(r[1]) and not _ASCII_VISIBLE.search(r[1])]
+                 if not _UNSAFE_READING.search(r[1]) and not _ASCII_VISIBLE.search(r[1])]
         if clean:
             return max(clean, key=lambda r: r[0])[1].strip()
         return utf8.strip()

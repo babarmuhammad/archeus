@@ -59,7 +59,8 @@ def test_crlf_base_merges_without_stray_carriage_returns(tmp_path):
     assert _text(out) == 'Rule one\nRule two\n\nPOINTER'
 
 
-def test_multi_megabyte_base_is_merged_whole(tmp_path):
+def test_multi_megabyte_base_is_cut_at_the_cap_with_a_warning(tmp_path, caplog):
+    # fyq1588 F9: a base over _PROMPT_MAX is cut (not merged whole) and the cut is logged
     base = tmp_path / 'big.txt'
     lines = [f'rule {i:07d} keep this line\n' for i in range(150_000)]
     base.write_text(''.join(lines), encoding='utf-8')
@@ -67,8 +68,9 @@ def test_multi_megabyte_base_is_merged_whole(tmp_path):
     system_prompt.merged_system_prompt(str(base), 'POINTER', str(out))
     text = _text(out)
     assert text.startswith('rule 0000000 keep this line\n')
-    assert text.endswith('rule 0149999 keep this line\n\nPOINTER')
-    assert text.count('keep this line') == 150_000
+    assert text.endswith('\n\nPOINTER')
+    assert len(text.encode('utf-8')) <= system_prompt._PROMPT_MAX + len('\n\nPOINTER')
+    assert 'larger than' in caplog.text
 
 
 def test_non_utf8_base_bytes_are_dropped_and_do_not_raise(tmp_path):

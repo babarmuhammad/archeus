@@ -2385,6 +2385,11 @@ def api_memory_toggles(q, body):
     # all three values are checked before the first write, so a bad one leaves nothing changed
     # only the rules write uses the folder; the tab sends it with every toggle
     path = _known_project(body['path']) if 'rules' in body and body.get('path') else None
+    # a folder outside the project list is saved for a budget or hook toggle (fyq1527), but the
+    # answer says it was not used, so the tab never shows a silent ok for a folder it ignored
+    note = None
+    if 'rules' not in body and body.get('path') and not known_project_dir(body['path']):
+        note = 'folder is not a known project: only the rules flag uses it, so it was not used here'
     budget = None
     if 'budget' in body:
         try:
@@ -2413,11 +2418,14 @@ def api_memory_toggles(q, body):
     # the saved settings are read back: a flag that did not stick is an error, not ok
     if ('hook' in body and hook_on != body['hook']) or ('rules' in body and rules_on != body['rules']):
         raise BadRequest('settings.json could not be saved')
-    return {'ok': True,
-            'hook_on': hook_on,
-            'rules_on': rules_on,
-            'budget': s.get('memory_budget', 600),
-            'installed': hooks.across_accounts(hooks.memory_hook_installed)}
+    out = {'ok': True,
+           'hook_on': hook_on,
+           'rules_on': rules_on,
+           'budget': s.get('memory_budget', 600),
+           'installed': hooks.across_accounts(hooks.memory_hook_installed)}
+    if note:
+        out['note'] = note
+    return out
 
 
 def api_skills_get(q, body):
