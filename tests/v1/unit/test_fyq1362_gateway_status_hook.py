@@ -30,9 +30,10 @@ def test_a_comment_line_over_the_cap_is_not_a_lost_frame(monkeypatch):
 
 def test_a_data_line_of_exactly_the_cap_is_not_a_lost_frame(monkeypatch):
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
-    line = b'data: ' + b'x' * 58
+    # a parseable frame (fyq1543: an unparseable one is lost whatever its length)
+    line = b'data: {"a":"' + b'x' * 50 + b'"}'
     assert len(line) == 64
-    assert _iter(line + b'\n') == []
+    assert _iter(line + b'\ndata: [DONE]\n') == [{'a': 'x' * 50}]
 
 
 def test_a_data_line_one_byte_over_the_cap_is_a_lost_frame(monkeypatch):
