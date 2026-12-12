@@ -333,3 +333,55 @@ def test_backtick_before_colon_cite_is_reanchored(tmp_path):
                   "- MOVED: `pkg/a.py:2` (`make_thing`): now `pkg/a.py:30` (`def make_thing`).\n")
     assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
     assert "pkg/a.py:30" in rows[0]["detail"]
+
+
+def test_span_key_reads_leading_zeros_as_the_same_line(tmp_path):
+    # Real pattern (F10): a body cite written `pkg/a.py:02` must meet the dated re-anchor `pkg/a.py:2`.
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:02 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/a.py:2` now `pkg/a.py:30`.\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
+
+
+def test_line_with_now_pair_and_was_clause_keeps_both(tmp_path):
+    # Real pattern (F11): one dated line holds a "now" pair and a "(was :N)" clause; the pair must still count.
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n",
+                             "pkg/b.py": "\n" * 8 + "def other_fn():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/a.py:2` now `pkg/a.py:30`; `pkg/b.py:9` (was :5).\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
+
+
+def test_history_git_show_is_bounded_by_a_timeout(tmp_path, monkeypatch):
+    # Real pattern (X1): a hung `git show` must give UNRESOLVED within GIT_TIMEOUT_S, not block the run.
+    root = _repo(tmp_path, {"pkg/a.py": "x = 1\n"})
+    note = tmp_path / "note.md"
+    note.write_text("Was `make_thing()` at abc1234:pkg/a.py:1 before.\n", encoding="utf-8")
+    real_run = subprocess.run
+
+    def hung_git(argv, **kwargs):
+        if "show" not in argv:
+            return real_run(argv, **kwargs)
+        assert kwargs.get("timeout") is not None, "git show must have a timeout"
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.setattr(cite_check.subprocess, "run", hung_git)
+    rows = cite_check.check_notes(root, [note])
+    assert [r["cls"] for r in rows] == ["UNRESOLVED"]
+
+
+def test_sha_pinned_and_sha_less_was_keys_stay_apart(tmp_path):
+    # Owner Q313 (F1/F2, card fyq1578): a sha-pinned and a sha-less re-anchor of the same span keep
+    # different keys, and the later one does not shadow the earlier one. Pin only: no code change.
+    lines = ["Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. MOVED-CONFIRMED: `abc1234:pkg/a.py:30` (was :2).",
+             "Re-anchored 2026-12-09 (fyq1198). MOVED-CONFIRMED: `pkg/a.py:40` (was :2)."]
+    found = cite_check.reanchors(lines, {1, 2})
+    assert set(found) == {"abc1234:pkg/a.py:2", "pkg/a.py:2"}
+    assert found["abc1234:pkg/a.py:2"].group("sha") == "abc1234"
+    assert found["abc1234:pkg/a.py:2"].group("first") == "30"
+    assert found["pkg/a.py:2"].group("sha") is None
+    assert found["pkg/a.py:2"].group("first") == "40"

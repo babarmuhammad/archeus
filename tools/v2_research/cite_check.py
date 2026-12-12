@@ -165,7 +165,7 @@ def dated_lines(lines):
 def span_key(sha, path, first, last):
     # The one key shape for every re-anchor entry and lookup. "<sha>^" keeps its caret: it names the parent
     # commit, other lines than "<sha>" (ADR-0054 cites 2664355c^). A sha-less key never equals a sha-pinned one.
-    span = first + ("-" + last if last else "")
+    span = str(int(first)) + ("-%d" % int(last) if last else "")     # "02" and "2" name the same line
     return "%s%s:%s" % ((sha + ":") if sha else "", path, span)
 
 
@@ -188,11 +188,10 @@ def reanchors(lines, dated):
                 if prior:
                     key = span_key(prior[-1].group("sha"), prior[-1].group("path"), was.group("first"), was.group("last"))
                     found.setdefault(key, prior[-1])
-        else:
-            for old, new in zip(cites, cites[1:]):
-                between = line[old.end():new.start()]
-                if NOW.search(between) and ";" not in between:
-                    found.setdefault(cite_key(old), new)
+        for old, new in zip(cites, cites[1:]):          # a line may hold both a "now" pair and a "was" clause
+            between = line[old.end():new.start()]
+            if NOW.search(between) and ";" not in between:
+                found.setdefault(cite_key(old), new)
     return found
 
 
@@ -206,7 +205,10 @@ def split_lines(data):
 
 
 def history_lines(root, ref):
-    result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True)
+    try:
+        result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, subprocess.SubprocessError):
+        return None         # a hung or failed git show is reported as a cite the commit does not hold
     return split_lines(result.stdout) if result.returncode == 0 else None
 
 
