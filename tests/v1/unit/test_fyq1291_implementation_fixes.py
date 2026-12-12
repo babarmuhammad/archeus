@@ -101,7 +101,9 @@ def test_t3305_iter_sse_reads_with_a_size_limit(monkeypatch):
 
 
 def test_t3305_stream_contract_still_holds():
-    body = io.BytesIO(b'data: {"a":1}\n\n: comment\n\ndata: nonsense\n\n'
+    # fyq1543: an unparseable data frame is a lost frame now, so the contract is pinned
+    # with comments only; the nonsense case is tests/test_gateway.py's raise test
+    body = io.BytesIO(b'data: {"a":1}\n\n: comment\n\n'
                       b'data: {"a":2}\n\ndata: [DONE]\n\ndata: {"a":3}\n\n')
     assert list(gateway.iter_sse(body)) == [{'a': 1}, {'a': 2}]
 
