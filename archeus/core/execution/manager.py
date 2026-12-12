@@ -140,14 +140,17 @@ def pause_over_cap(tx, *, actor, missions, mission_id):
     return {'paused': True, 'reason': why}
 
 
-def _reconciled_tombstone(execution_id):
-    """Whether the `ended` tombstone was written by reconciliation (a process may have run),
-    not by a refused spawn (nothing ran): only the first is charged LOST on a restart."""
+def _ended_provenance(execution_id):
+    """Who wrote the `ended` tombstone: 'refused' (a refused spawn, nothing ran) is the only
+    answer that REFUSEs a restart. 'reconciled' (a process may have run) and 'unknown' (not
+    readable or not an object: a process may have run too, fyq1518) are both charged LOST."""
     try:
         ended = base.read_json(ExecPaths(execution_id).ended)
     except (OSError, ValueError):
-        return False
-    return isinstance(ended, dict) and ended.get('reconciled') is True
+        return 'unknown'
+    if not isinstance(ended, dict):
+        return 'unknown'
+    return 'reconciled' if ended.get('reconciled') is True else 'refused'
 
 
 def _readable_pid(pid):
@@ -1367,7 +1370,7 @@ class ExecutionManager:
         if self._isolated(e, iso):
             return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
         if e.state == 'INTENT':
-            if marker is None or (ended and pid is None and not _reconciled_tombstone(e.id)):
+            if marker is None or (ended and pid is None and _ended_provenance(e.id) == 'refused'):
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
@@ -1573,7 +1576,7 @@ class ExecutionManager:
             # a process, so it is charged LOST as in _reconcile_one (p11 §15.3)
             paths = ExecPaths(e.id)
             if not os.path.exists(paths.spawning) or (
-                    os.path.exists(paths.ended) and not _reconciled_tombstone(e.id)):
+                    os.path.exists(paths.ended) and _ended_provenance(e.id) == 'refused'):
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
