@@ -265,8 +265,10 @@ def test_a_stat_race_skips_the_file_and_the_walk_never_removes_a_directory(
     assert (base / 's2').is_dir()
 
 
-def test_an_unreadable_folder_yields_nothing_and_a_stray_file_is_not_a_project(
+def test_an_unlistable_project_folder_blocks_the_account_and_nothing_is_removed(
         acct, clock, removed, monkeypatch):
+    # fyq1585 F6: the reference pass cannot read D--locked, so the names it may
+    # hold are unknown: the whole account is skipped, not swept without them
     projects = acct / 'projects'
     put(projects / 'stray.jsonl', days=40)
     (projects / 'D--locked').mkdir(parents=True)
@@ -279,5 +281,6 @@ def test_an_unreadable_folder_yields_nothing_and_a_stray_file_is_not_a_project(
         return real_listdir(p)
 
     monkeypatch.setattr(diskgc.os, 'listdir', listdir)
-    diskgc.run(days=30, apply=True, cfgdir=str(acct))
-    assert names(removed) == ['aaaa.jsonl']
+    r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
+    assert names(removed) == []
+    assert r['accounts'][0]['skipped']

@@ -66,6 +66,17 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     dict was expected is as unusable as a truncated one, and is treated the
     same way.
     """
+    return load_checked(path, default, expect=expect, quarantine=quarantine)[0]
+
+
+def load_checked(path, default=None, *, expect=dict, quarantine=True):
+    """As load(), and also whether the read itself can be trusted: (data, trusted).
+
+    trusted is False when this read found the file corrupt, of the wrong type,
+    unreadable, or absent although an earlier read had moved it aside (its
+    contents are then unknown, not empty). The verdict is decided inside this
+    call, so another thread's read cannot change it afterwards.
+    """
     if default is None and expect is not None:
         default = expect()
     key = os.path.abspath(path)
@@ -76,22 +87,22 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     except FileNotFoundError:
         unreadable.discard(key)
         _os_error.discard(key)
-        return _copy(default)
+        return _copy(default), key not in last_corruption
     except OSError:
         unreadable.add(key)
         _os_error.add(key)
         _reason[key] = 'is a directory' if os.path.isdir(path) else 'open error'
-        return _copy(default)
+        return _copy(default), False
     except Exception:
         _corrupt(path, key, quarantine)
-        return _copy(default)
+        return _copy(default), False
     if expect is not None and not isinstance(data, expect):
         _corrupt(path, key, quarantine)
-        return _copy(default)
+        return _copy(default), False
     unreadable.discard(key)
     _os_error.discard(key)
     last_corruption.pop(key, None)
-    return data
+    return data, True
 
 
 def save(path, data):
