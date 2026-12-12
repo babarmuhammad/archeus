@@ -82,22 +82,21 @@ def test_no_nul_byte_returns_empty():
 
 
 def test_nul_in_reading_drops_both():
-    """b'\\x00\\x00' decodes to U+0000 in both endiannesses -> both readings dropped."""
-    # Even length, raw contains NUL byte (passes the guard), but both
-    # decoded texts will include U+0000.
-    raw = b'\x41\x00\x00\x00'
-    # LE: 'A', U+0000 -> dropped.  BE: U+4100, U+0000 -> dropped.
+    """A U+0000 inside the text drops both readings (fyq1542: trailing padding is stripped, interior NULs are not)."""
+    # LE: 'A', U+0000, 'B' -> dropped.  BE: U+4100, U+0000, U+4200 -> dropped.
+    raw = b'\x41\x00\x00\x00\x42\x00'
     readings = bomless_utf16_readings(raw)
     assert readings == []
 
 
 def test_nul_in_one_reading_position():
-    """Inserting b'\\x00\\x00' at the end drops both readings that would otherwise
-    be valid, proving the NUL-in-text filter fires."""
-    # Without the NUL pair: both readings positive.
+    """A NUL pair at the end is padding and is stripped (fyq1542); the same pair inside the text drops both readings."""
     valid = bomless_utf16_readings(BOTH_POSITIVE)
     assert len(valid) == 2
 
-    # With b'\x00\x00' appended: both readings now contain U+0000 -> dropped.
-    with_nul = BOTH_POSITIVE + b'\x00\x00'
+    # Trailing b'\x00\x00' is padding: both readings come back unchanged.
+    assert bomless_utf16_readings(BOTH_POSITIVE + b'\x00\x00') == valid
+
+    # The same pair between the two characters is text: both readings contain U+0000 -> dropped.
+    with_nul = b'\x41\x00\x00\x00\x00\x42'
     assert bomless_utf16_readings(with_nul) == []

@@ -449,11 +449,16 @@ def session_changed_files(jsonl_path):
 
 # ── per-project tags (tags.json: sid -> [tags]) ──────────────
 
+def _read_json_dict(path):
+    """The JSON object in path through the jsonstore parser, so a UTF-8 BOM or UTF-16 file decodes."""
+    with open(path, 'rb') as f:
+        d = _jsonstore.parse(f.read())
+    return d if isinstance(d, dict) else {}
+
+
 def load_tags(proj_folder):
     try:
-        with open(os.path.join(proj_folder, 'tags.json'), encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'tags.json'))
     except Exception:
         return {}
 
@@ -485,9 +490,7 @@ def load_session_agents(proj_folder):
     """session-agents.json: {session_key: [agent refs]}. Key = sid, or
     '__new__'/'__continue__' for those actions."""
     try:
-        with open(os.path.join(proj_folder, 'session-agents.json'), encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'session-agents.json'))
     except Exception:
         return {}
 
@@ -521,10 +524,7 @@ def load_session_providers(proj_folder):
     """session-providers.json: {sid: provider profile id}. '' is a RECORD, not a
     gap — it means "this one was launched on Anthropic direct"."""
     try:
-        with open(os.path.join(proj_folder, 'session-providers.json'),
-                  encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'session-providers.json'))
     except Exception:
         return {}
 

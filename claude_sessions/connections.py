@@ -17,6 +17,7 @@ import html as _htmlmod
 
 from . import cluster_spec as _spec
 from . import config as _c
+from . import jsonstore as _jsonstore
 from . import render
 from . import store as _store
 
@@ -384,8 +385,8 @@ def _load_cache(project_path, proj_folder):
         p = _store.workfile(base, _CACHE_NAME) if base else ''
         if p and os.path.isfile(p):
             try:
-                with open(p, encoding='utf-8') as f:
-                    c = json.load(f)
+                with open(p, 'rb') as f:
+                    c = _jsonstore.parse(f.read())
                 return c if isinstance(c, dict) else None
             except Exception:
                 return None
