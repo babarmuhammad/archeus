@@ -1,4 +1,4 @@
-"""fyq1520: cite_check re-anchor keys. WAS keys carry the sha, and a sha caret is one key with the plain sha."""
+"""fyq1520: cite_check re-anchor keys. WAS keys carry the sha, and a sha caret (the parent commit) stays its own key."""
 import importlib.util
 import pathlib
 import subprocess
@@ -50,8 +50,10 @@ def test_a_sha_less_was_does_not_reanchor_a_sha_pinned_note_cite(tmp_path):
     assert [(r["line"], r["cls"]) for r in rows] == [(1, "MOVED")]
 
 
-def test_a_caret_sha_and_a_plain_sha_are_one_key():
-    # Real pattern (fyq1520, F7): "<sha>^:path:N" and "<sha>:path:N" must share one re-anchor key.
+def test_a_caret_sha_keeps_its_own_key_because_it_names_the_parent_commit():
+    # Qwen T-2738 F7 asked to fold "<sha>^" into "<sha>"; NOT-REAL: "<sha>^" is the parent commit
+    # (git show 2664355c^:path in ADR-0054), so a re-anchor of one must not move the other.
     caret = cite_check.CITE.search("abc1234^:tools/x.py:12")
     plain = cite_check.CITE.search("abc1234:tools/x.py:12")
-    assert cite_check.cite_key(caret) == cite_check.cite_key(plain) == "abc1234:tools/x.py:12"
+    assert cite_check.cite_key(caret) == "abc1234^:tools/x.py:12"
+    assert cite_check.cite_key(plain) == "abc1234:tools/x.py:12"

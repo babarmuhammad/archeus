@@ -162,10 +162,10 @@ def dated_lines(lines):
 
 
 def span_key(sha, path, first, last):
-    # The one key shape for every re-anchor entry and lookup. The "^" is dropped from the sha here only (the key,
-    # not the git read): "<sha>^" and "<sha>" give one key. A sha-less key never equals a sha-pinned one.
+    # The one key shape for every re-anchor entry and lookup. "<sha>^" keeps its caret: it names the parent
+    # commit, other lines than "<sha>" (ADR-0054 cites 2664355c^). A sha-less key never equals a sha-pinned one.
     span = first + ("-" + last if last else "")
-    return "%s%s:%s" % ((sha.rstrip("^") + ":") if sha else "", path, span)
+    return "%s%s:%s" % ((sha + ":") if sha else "", path, span)
 
 
 def cite_key(match):
