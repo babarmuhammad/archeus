@@ -55,6 +55,7 @@ def test_irrelevant_event_drops_its_stale_retry_entry(monkeypatch):
 
 def test_writer_busy_on_a_claim_is_retried_not_quarantined(monkeypatch):
     monkeypatch.setattr(A, 'due', lambda conn, now: [SimpleNamespace(id='a1')])
+    monkeypatch.setattr(A, 'refused_schedules', lambda conn: [])  # fyq1512b: the tick's re-arm read
     writer = _Writer(WriterBusy('full'))
     auto = W.Automations(_db(writer), actor='x')
     for _ in range(W.MAX_ATTEMPTS + 2):

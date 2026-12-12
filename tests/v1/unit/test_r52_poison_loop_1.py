@@ -37,6 +37,7 @@ def _due(ids_):
 
 def _worker(monkeypatch, due, poison, now):
     monkeypatch.setattr(A, 'due', lambda conn, when: _due(due))
+    monkeypatch.setattr(A, 'refused_schedules', lambda conn: [])  # fyq1512b: the tick's re-arm read
     db = _DB(poison)
     return worker.Automations(db, actor=None, clock=lambda: now[0]), db.writer
 
