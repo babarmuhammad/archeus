@@ -58,11 +58,14 @@ _stats.cache_file = os.path.join(_TMP_STATE, 'stats-cache.json')
 
 @pytest.fixture(autouse=True)
 def _restart_handoff_latch_per_test():
-    # the one-hand-off latch is process state: a test that hands off must not refuse the next one
+    # the one-hand-off latch is process state: a test that hands off must not refuse the next one.
+    # _RESTART_PENDING is the 60 s window the same hand-off sets: start_job refuses every job
+    # while it is in the future, so a leaked window fails whatever test runs next (fyq1232 -> gui_parity).
     def _clear():
         gui = sys.modules.get('claude_sessions.gui_api')
         if gui is not None:
             gui._RESTART_HANDED_OFF = False
+            gui._RESTART_PENDING = 0.0
     _clear()
     yield
     _clear()
