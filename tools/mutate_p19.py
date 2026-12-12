@@ -325,7 +325,7 @@ MUTATIONS = [
      ['tests/v1/tui/test_acceptance.py::test_the_autonomy_matrix_lists_every_class_core_judges']),
     # ── B10a: `emergency stop`, `stop <running mission>`, the explanation card ──
     ('P51', '`emergency stop` is read from any words that begin with it', [(GRAM,
-     "        return Control('estop', None, '') if key(p.arg) == 'stop' else None",
+     "        return Control('estop', None, '') if _typed(p.arg) == 'stop' else None",
      "        return Control('estop', None, '')")],
      [CV + 'test_the_grammar_reads_emergency_stop_and_stop_by_the_missions_state']),
     ('P52', '`emergency stop` answers with no card to confirm it', [(CONV,
