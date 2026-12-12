@@ -84,3 +84,11 @@ def test_a_card_without_says_falls_back_to_the_mission_reference():
     line = next(x for x in app._doc.lines if x['acts'] and x['acts'][0]['label'] == 'Pause mission')
     assert line['target'] is not None
 
+
+
+def test_every_key_on_the_screen_is_unique_with_a_stop_card_present():
+    # fyq1548: the stop card used S, the mission screen's own Stop key
+    app = _app('stop')
+    keys = [a['key'] for x in app._doc.lines for a in x['acts']] + [a['key'] for a in
+                                                                    app._doc.acts]
+    assert len(keys) == len(set(keys)), keys
