@@ -623,14 +623,15 @@ def waive_handback(tx, *, actor, execution_id, reason):
     return {'execution_id': e.id, 'report_status': e.report_status}
 
 
-#: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q186)
+#: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q321)
 HANDBACK_LABELS = ('Goal:', 'Decisions taken:', 'Next steps:')
 
 
 def handback_check(text):
     """(report_status, missing labels) of an ok end's hand-back. No text at all is
     `report_missing`; text without every labelled line is `report_invalid`; a complete
-    hand-back is (None, []). Flag only: the accept is never refused on this (Q277, Q186)."""
+    hand-back is (None, []). The mission accept is refused while it stands, until a waiver
+    with a reason is recorded (owner Q321, which overrides Q277's flag-only)."""
     if not (text or '').strip():
         return 'report_missing', list(HANDBACK_LABELS)
     missing = [lab for lab in HANDBACK_LABELS
