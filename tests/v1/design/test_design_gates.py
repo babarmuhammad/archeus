@@ -272,6 +272,22 @@ def test_a_linked_row_divider_starts_at_its_title():
     assert re.search(r'left:\s*calc\(var\(--space-4\) \+ var\(--row-text-inset\)\)', body)
 
 
+def test_a_direct_child_row_divider_starts_at_its_title():
+    """fyq1517b (Q237, follow-up to fyq1517): a row whose state badge is a direct
+    child of the row (no .row-link) draws its divider from the text that follows
+    the badge: the title span, or the bare link where the row has no title. The
+    static inset stays as the fallback for browsers without anchor positioning and the
+    floor for a wrapped title."""
+    css = _css()[STYLES[0]]
+    assert re.search(r'anchor-scope:\s*--row-title', _rule(css, {'.row-item:has(> .state:first-child)'}))
+    assert re.search(r'anchor-name:\s*--row-title', _rule(css, {'.row-item > .state:first-child + .title', '.row-item > .state:first-child + a'}))
+    body = _rule(css, {'.row-item:has(> .state:first-child)::after'})
+    assert re.search(r'left:\s*var\(--row-text-inset\)', body)
+    # max(): a wrapped title's box starts at the row edge, under the badge (measured
+    # 16.25 px -> 0 at 390 px); the clamp keeps the static inset then
+    assert re.search(r'left:\s*max\(var\(--row-text-inset\),\s*anchor\(--row-title left, var\(--row-text-inset\)\)\)', body)
+
+
 def test_a_kept_divider_is_a_low_contrast_mix_of_the_text_colour():
     """Q172 rule 2: a divider that stays is 7 % of the text colour, not a
     surface-coloured line."""

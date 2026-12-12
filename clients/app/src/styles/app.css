@@ -612,9 +612,22 @@ h1:focus {
   border-bottom: 1px solid var(--divider);
 }
 
-/* a row that leads with its state glyph: the divider starts at the text */
+/* a row that leads with its state glyph (no .row-link): the divider starts at the
+   text that follows the badge, the title (or the bare link). The badge has no fixed
+   width, so the text is the anchor; the static inset is the fallback without anchor support. */
+.row-item:has(> .state:first-child) {
+  anchor-scope: --row-title;
+}
+
+.row-item > .state:first-child + .title,
+.row-item > .state:first-child + a {
+  anchor-name: --row-title;
+}
+
 .row-item:has(> .state:first-child)::after {
   left: var(--row-text-inset);
+  /* max(): a wrapped title's box starts at the row edge, under the badge; keep the static inset then */
+  left: max(var(--row-text-inset), anchor(--row-title left, var(--row-text-inset)));
 }
 
 /* a linked row (state badge inside .row-link): the divider starts at the title,
