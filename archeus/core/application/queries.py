@@ -445,10 +445,11 @@ def get_intent(conn, intent_id, *, homes=None):
 
 def question_of(conn, intent_id):
     """The reply that asked the user about an intent (its clarification or
-    challenge card), as a message view."""
+    challenge card), as a message view. A 'question' intent (fyq1572 F10) carries no
+    card and is never waiting for an answer."""
     it = _intent(conn, intent_id)
     reply = reply_to(conn, it['message_id'])
-    if reply is None or it['resolution'] != 'clarification_requested':
+    if reply is None or it['resolution'] != 'clarification_requested' or it['kind'] == 'question':
         raise ValueError('intent %s is not waiting for an answer' % intent_id)
     return reply
 
