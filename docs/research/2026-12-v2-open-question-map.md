@@ -13,7 +13,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 ## Counts
 
 - Question rows in the table: 349 (grouped rows count once; the groups are listed in the table id column).
-- Rows with an owner carrier: 330. Rows with NONE: 19.
+- Rows with an owner carrier: 348. Rows with NONE: 1 (pv45 Q-A4, note only). Changed in v2map14: the 18 other NONE rows now name their carrier or parked Q number, and the PV-27 rows follow the ADR draft numbering (was 330 and 19).
 - Stale-open (note says open, owner answered): 40 rows.
 - Conflicts: 4. Label or numbering clashes: 14. Answers to confirm or to verify in the note: 22.
 - Notes covered: 56.
@@ -63,7 +63,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 XR-9 sec 4 open point | bench install counts as adoption | Q-FYQ749 (note-level) | open |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 PV2R-Q2 link | XR-9 gate for every voice engine | r59 'V2 first ten' item 5 | answered r59 (2026-12-02) (Q142: to confirm) | CONFIRM |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 PV7-Q10 link | telemetry rows for exact browser version | Q-R60-PV7DRAFT | open |  |
-| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 C10 link | A2 acceptance has no telemetry line (owner index C10) | NONE | open | NONE |
+| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 C10 link | A2 acceptance has no telemetry line (owner index C10) | Q291 | open, parked as Q291 |  |
 | docs/research/2026-12-pv14-telemetry-verification-design-note.md | sec 9 Q1-Q7 | launch counts as component; interactive launch; OTLP off; capture tool; gate form; re-verify; report location | r59 'V2 PV-14, PV-16, PV-3, PV-28' | answered in note (2026-12-02) (r59) |  |
 | docs/research/2026-12-pv15-spoken-attention-design-note.md | sec 6 Q1 | where the spoken-Attention opt-in is stored | Q-FYQ701 | open |  |
 | docs/research/2026-12-pv15-spoken-attention-design-note.md | sec 6 Q2 | which text may be spoken (reason, titles) | Q-FYQ701 | open |  |
@@ -117,9 +117,9 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | PV2R-Q3 | Parakeet excluded from shipping until PAR-1 | Q-R60-PV2R; Q-R60-PARAKEET | open |  |
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | PV2R-Q4 | keep raw audio after transcription | r59 'V2 first ten' item 6 | answered in note (2026-12-02); owner: no retention |  |
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | PV2R-Q5 | Silero licence settled before any VAD choice | Q-R60-PV2R; Q-R60-LICREG | open |  |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-1 (Codex gap) | no defined end of capture when client, key or indicator is lost | NONE | open (Codex gap) | NONE |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-2 (Codex gap) | late or truncated transcript lands in next turn | NONE | open (Codex gap) | NONE |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-3 (Codex gap) | false wake accept stores background speech | NONE | open (Codex gap) | NONE |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-1 (Codex gap) | no defined end of capture when client, key or indicator is lost | Q131(a) | open (Codex gap), carried |  |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-2 (Codex gap) | late or truncated transcript lands in next turn | Q131(b) | open (Codex gap), carried |  |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-3 (Codex gap) | false wake accept stores background speech | Q131(c) | open (Codex gap), carried |  |
 | docs/research/2026-12-pv20-probe-p6-plan.md | sec 1 (P6) | does the Claude CLI reach a broker over a pipe (gates ADR 2.7) | r55 'V2 ADR amendment proposals' | open |  |
 | docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q1 | amend ADR-0050 s2 now or only with a detector | Q-R60-PV21R | open (r59 'PV-21 Q1-Q4' numbering not traceable) | CLASH |
 | docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q2 | who records detector candidates and licences | Q-R60-PV21R | open (r59 numbering not traceable) | CLASH |
@@ -187,16 +187,16 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-b | changes_present for human-only code mission | Q233 | open |  |
 | docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-c | PV26-Q3/Q9 conflict (index R63-05) still open | Q234; r59 PV26-Q9 accepted | open; r59 answered Q9 | STALE-OPEN |
 | docs/research/2026-12-pv26-rubric-design-note.md | Q-UQ-d | how a rubric names a command | Q235 | open |  |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q1 | scope: agent starts only or verification too | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q2 | gate point (A start gate) | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q3 | stop reason name | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q4 | user-requested starts not refused | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q5 | thresholds 60% CPU and 4096 MB | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q6 | retry cap (changed) | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q7 | attention and D-11 (changed) | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q8 | platforms | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q9 | backlog placement | NONE (r59 answers use design-note numbering) | open | NONE |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q6 | unreadable signal: fail closed on Windows | Q58 (partial) | open |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q1 | scope: agent starts only or verification too | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q2 | gate point (A start gate) | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q3 | stop reason name | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q4 | user-requested starts not refused | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q5 | thresholds 60% CPU and 4096 MB | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q6 | unreadable signal: fail closed on Windows, fail open elsewhere | r59 line 66 (PV-27 Q1-Q7); rationale wording is Q58 (open) | answered r59 (2026-12-02); Q58 still open on the rationale, decision stands |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q7 | retry cap (changed): 30 s doubling to 5 min, 30 min cap | r59 line 66 (PV-27 Q1-Q7) | answered r59 (2026-12-02) |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q8 | attention and D-11 (changed): move resource-blocked item out of P21 | Q288 | open, parked as Q288 |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q9 | platforms | Q289 | open, parked as Q289 |  |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q10 | backlog placement | Q290 | open, parked as Q290 |  |
 | docs/research/2026-12-pv27-resource-gate-adr-draft.md | Codex r65-1 (gap) | resource-wait generation on unblock | Q126 | open |  |
 | docs/research/2026-12-pv27-resource-gate-adr-draft.md | Codex r65-2 (gap) | verification held state, uncharged | Q126 | open |  |
 | docs/research/2026-12-pv27-resource-gate-adr-draft.md | Codex r65-3 (gap) | one Core gate before both run_commands routes | Q126 | open |  |
@@ -237,8 +237,8 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv28-task-fields-design-note.md | Codex r67-3 (gap) | stale-base refusal stops whole tick | Q128 | open |  |
 | docs/research/2026-12-pv28-task-fields-design-note.md | Codex r67-4 (gap) | rollback by dropping fields breaks plan digest | Q128 | open |  |
 | docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 1 (O4) | stt_model + stt_version as full provenance pair | r55 'V2 PV-3 / XR-7'; r59 O4 (name only) | partly answered r59 (name only) |  |
-| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 2 | downgrade to a build before A1 supported? | NONE | open | NONE |
-| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 3 | old-row value: stored text or read-time default | NONE | open | NONE |
+| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 2 | downgrade to a build before A1 supported? | fyq1009 'Q30' point 3 (owner-questions-r55.md:981, legacy numbering, no Q number) | open |  |
+| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 3 | old-row value: stored text or read-time default | fyq1009 'Q30' point 3 (owner-questions-r55.md:981, legacy numbering, no Q number) | open |  |
 | docs/research/2026-12-pv3-message-modality-design-note.md | O1 | XR-7 timing: nullable field now or with A1 | r55 'V2 PV-3 / XR-7'; r59 'V2 first ten' item 7 | answered r59 (2026-12-02) (option text not visible) | VERIFY-NOTE |
 | docs/research/2026-12-pv3-message-modality-design-note.md | O2 | trust anchor: Core-set Device.input plus separate voice device | r55 'V2 PV-3 / XR-7' | open |  |
 | docs/research/2026-12-pv3-message-modality-design-note.md | O3 | voice mission verbs: none now or card form | r55 'V2 ADR amendment proposals' | open |  |
@@ -246,7 +246,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv3-message-modality-design-note.md | O6 | modality in message.created payload | r55 'V2 PV-3 / XR-7'; r59 (same) | answered r59 (2026-12-02) |  |
 | docs/research/2026-12-pv3-message-modality-design-note.md | O7 | storage in body JSON, no migration | r55 'V2 PV-3 / XR-7'; r59 (same) | answered r59 (2026-12-02) |  |
 | docs/research/2026-12-pv3-message-modality-design-note.md | O8 | modality confirm needs a tap | r55 'V2 PV-3 / XR-7'; r59 'V2 second ten' item 2 | answered r59 (2026-12-02) |  |
-| docs/research/2026-12-pv3-message-modality-design-note.md | Codex r73-1 (gap) | voice refusal trusts a client-declared field | NONE | open (Codex gap) | NONE |
+| docs/research/2026-12-pv3-message-modality-design-note.md | Codex r73-1 (gap) | voice refusal trusts a client-declared field | Q136 | open (Codex gap) |  |
 | docs/research/2026-12-pv30-pv31-roadmap-assistant-design-note.md | WQ-Q1 | when may an MCP surface exist | Q249 | open |  |
 | docs/research/2026-12-pv30-pv31-roadmap-assistant-design-note.md | WQ-Q2 | may an outside MCP client write, or read only | Q250 | open |  |
 | docs/research/2026-12-pv30-pv31-roadmap-assistant-design-note.md | WQ-Q3 | how is an execution bound to its task for writes | Q251 | open |  |
@@ -289,7 +289,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-2,3,4,6,7,9,10,11 | Piper, Kokoro, Italian, cap, redaction, typed replies, SAPI, ADR | r55 'V2 PV-4/PV-11'; r59 'V2 PV-4, PV-12...' | answered r59 (2026-12-02) (several as suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-1 and Q-A2-8 | XR-8 playback stop only; press stops playback | r55 'V2 PV-4/PV-11'; r59 Q-A2-8 | answered r59 (2026-12-02) (partial) |  |
 | docs/research/2026-12-pv4-spoken-output-design-note.md | Q-A2-5 | not found in the r59 extract | r55 'V2 PV-4/PV-11' | open (not found in r59) | VERIFY-NOTE |
-| docs/research/2026-12-pv4-spoken-output-design-note.md | Codex r71-2 (gap) | queued speech can say text no longer true | NONE | open (Codex gap) | NONE |
+| docs/research/2026-12-pv4-spoken-output-design-note.md | Codex r71-2 (gap) | queued speech can say text no longer true | Q134(a) | open (Codex gap) |  |
 | docs/research/2026-12-pv40-eval-set-design-note.md | Q-EQ-a | where the case file lives | Q224 | open |  |
 | docs/research/2026-12-pv40-eval-set-design-note.md | Q-EQ-b | when the live tier runs | Q225 | open |  |
 | docs/research/2026-12-pv40-eval-set-design-note.md | Q-EQ-c | which real failures seed the set | Q226 | open |  |
@@ -306,7 +306,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A1 | where the switch lives | Q188 | answered by owner 2026-12-12 (Q188 one Settings toggle, default off); note still open | STALE-OPEN |
 | docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A2 | model-written answers (status first) | Q189 | answered by owner 2026-12-12 (Q189); note still open | STALE-OPEN |
 | docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A3 | plan summary (untouched) | Q190 | answered by owner 2026-12-12 (Q190); note still open | STALE-OPEN |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A4 | licence wording (paraphrase, credit) | NONE | open | NONE |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A4 | licence wording (paraphrase, credit) | NONE (note only: pv45 note line 12, 'taken as recommended') | open | NONE |
 | docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A5 | Claude Code output style alternative | Q191 | answered by owner 2026-12-12 (Q191 Archeus only); note still open | STALE-OPEN |
 | docs/research/2026-12-pv46-radius-audit.md | options A/B/C | radius rule scope (P1-P5, P7, 2 px floor) | Q192-Q196 | answered by owner 2026-12-12 (Q192-Q196); Q195 (2 px on nested buttons only) is not one of A/B/C (conflict) | STALE-OPEN |
 | docs/research/2026-12-pv47-pv48-design-note.md | sec 4 Q-PV47-a | where intake Q&A lives | Q180 | answered by owner 2026-12-12 (Q180); note sec 4 still open | STALE-OPEN |
@@ -328,7 +328,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv5-tray-hotkey-design-note.md | R65F-02 | does push-to-talk hotkey stop playback | Q-R60-R65 | open |  |
 | docs/research/2026-12-pv5-tray-hotkey-design-note.md | R65F-03 | does a hotkey press during playback open the microphone | Q-R60-R65 | open |  |
 | docs/research/2026-12-pv5-tray-hotkey-design-note.md | R65F-05 | hold only, or held/pressed | Q-R60-R65; r59 Q5 hold | answered r59 (2026-12-02); note still open | STALE-OPEN |
-| docs/research/2026-12-pv5-tray-hotkey-design-note.md | Codex r71-3 (gap) | tray has no Core-lost or restart behaviour | NONE | open (Codex gap) | NONE |
+| docs/research/2026-12-pv5-tray-hotkey-design-note.md | Codex r71-3 (gap) | tray has no Core-lost or restart behaviour | Q134(b) | open (Codex gap) |  |
 | docs/research/2026-12-pv6-desktop-control-adr-draft.md | Q1 | one shared desktop class or one per integration | Q-FYQ748; Q-R60-XR6 (partial) | open |  |
 | docs/research/2026-12-pv6-desktop-control-adr-draft.md | Q2 | add desktop to STEP_UP_CLASSES | Q-FYQ748; Q-R60-XR6 (partial) | open |  |
 | docs/research/2026-12-pv6-desktop-control-adr-draft.md | Q3 | SendInput in V2 at all | Q-FYQ748; Q-R60-XR6 (partial) | open |  |
@@ -376,27 +376,29 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 
 These have no owner carrier. Codex gap rows are design gaps from review audits, not owner questions; they are listed here so the coordinator can decide whether they need parking.
 
-| note file | question id | question | kind |
-|---|---|---|---|
-| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 C10 link | A2 acceptance has no telemetry line (owner index C10) | owner question |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-1 (Codex gap) | no defined end of capture when client, key or indicator is lost | Codex design gap |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-2 (Codex gap) | late or truncated transcript lands in next turn | Codex design gap |
-| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-3 (Codex gap) | false wake accept stores background speech | Codex design gap |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q1 | scope: agent starts only or verification too | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q2 | gate point (A start gate) | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q3 | stop reason name | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q4 | user-requested starts not refused | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q5 | thresholds 60% CPU and 4096 MB | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q6 | retry cap (changed) | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q7 | attention and D-11 (changed) | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q8 | platforms | owner question |
-| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q9 | backlog placement | owner question |
-| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 2 | downgrade to a build before A1 supported? | owner question |
-| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 3 | old-row value: stored text or read-time default | owner question |
-| docs/research/2026-12-pv3-message-modality-design-note.md | Codex r73-1 (gap) | voice refusal trusts a client-declared field | Codex design gap |
-| docs/research/2026-12-pv4-spoken-output-design-note.md | Codex r71-2 (gap) | queued speech can say text no longer true | Codex design gap |
-| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A4 | licence wording (paraphrase, credit) | owner question |
+| note file | question id | question | kind | status |
+|---|---|---|---|---|
+| docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 C10 link | A2 acceptance has no telemetry line (owner index C10) | owner question | parked as Q291 |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-1 (Codex gap) | no defined end of capture when client, key or indicator is lost | Codex design gap | already carried: Q131(a) |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-2 (Codex gap) | late or truncated transcript lands in next turn | Codex design gap | already carried: Q131(b) |
+| docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-3 (Codex gap) | false wake accept stores background speech | Codex design gap | already carried: Q131(c) |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q1 | scope: agent starts only or verification too | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q2 | gate point (A start gate) | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q3 | stop reason name | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q4 | user-requested starts not refused | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q5 | thresholds 60% CPU and 4096 MB | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q7 | retry cap (changed): 30 s doubling to 5 min, 30 min cap | owner question | already carried: r59 line 66 (PV-27 Q1-Q7), no Q number |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q8 | attention and D-11 (changed): move resource-blocked item out of P21 | owner question | parked as Q288 |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q9 | platforms | owner question | parked as Q289 |
+| docs/research/2026-12-pv27-resource-gate-adr-draft.md | open Q10 | backlog placement | owner question | parked as Q290 |
+| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 2 | downgrade to a build before A1 supported? | owner question | already carried: fyq1009 'Q30' point 3 (owner-questions-r55.md:981, legacy numbering, no Q number) |
+| docs/research/2026-12-pv3-message-modality-design-note.md | sec 8 item 3 | old-row value: stored text or read-time default | owner question | already carried: fyq1009 'Q30' point 3 (owner-questions-r55.md:981, legacy numbering, no Q number) |
+| docs/research/2026-12-pv3-message-modality-design-note.md | Codex r73-1 (gap) | voice refusal trusts a client-declared field | Codex design gap | already carried: Q136 |
+| docs/research/2026-12-pv4-spoken-output-design-note.md | Codex r71-2 (gap) | queued speech can say text no longer true | Codex design gap | already carried: Q134(a) |
+| docs/research/2026-12-pv45-owner-summary-style-note.md | Q-A4 | licence wording (paraphrase, credit) | owner question | already carried in the note only (pv45 note line 12, 'Q-A4 taken as recommended'); no Q number, needs an owner date |
 | docs/research/2026-12-pv5-tray-hotkey-design-note.md | Codex r71-3 (gap) | tray has no Core-lost or restart behaviour | Codex design gap |
+
+v2park13 outcome (2026-12-12): 4 drafted and parked as Q288 (PV-27 Q8, attention and D-11), Q289 (Q9, platforms), Q290 (Q10, backlog placement) and Q291 (pv14 sec 6 C10), in `.collab/runs/owner-questions-r55.md` lines 1759-1762. 15 already carried: Q131(a) to (c), Q134(a) and (b), Q136, fyq1009 'Q30' point 3, the r59 line 66 answer for PV-27 Q1-Q7 (no Q number), and the pv45 Q-A4 note-only entry. 0 conflicts. Q274 asks the owner how to park these 19 rows; it can close once the four drafts above are in place.
 
 ## Stale-open (owner answered, note still says open)
 
