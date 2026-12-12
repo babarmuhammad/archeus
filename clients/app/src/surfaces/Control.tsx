@@ -792,8 +792,13 @@ function PairStart() {
   // leaving the Clients page unmounts this form: a code still shown must not stay redeemable
   const shown = useRef(code);
   shown.current = code;
-  useEffect(() => () => {
-    if (shown.current) withdraw(shown.current);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (shown.current) withdraw(shown.current);
+    };
   }, []);
   const hide = () => {
     if (code) withdraw(code);
@@ -815,6 +820,11 @@ function PairStart() {
           scope="admin"
           run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: ['observe', 'control', 'approve'] })}
           onDone={(out) => {
+            // the request outlived the form: nothing shows this code, so withdraw it now
+            if (!mounted.current) {
+              withdraw(out as PairingCode);
+              return;
+            }
             if (code) withdraw(code);
             setCode(out as PairingCode);
           }}
