@@ -14,8 +14,8 @@ Probes for branches the existing gaps6 files do not pin:
              removed once old. The module docstring says a referenced session is
              never touched. Strict xfail: _prune_tree never consults `referenced`.
  4. :70-91   a last-session.json or tags.json that holds a list instead of an
-             object is moved aside by jsonstore and protects nothing, and the
-             sweep still completes.
+             object is kept in place (fyq1528) and its account is skipped:
+             nothing in it is deleted, and the report names the file.
  5. :37-43   a cleanupPeriodDays written as a string number is read as that number.
 
 Seams: `diskgc.time` is a fake clock, `jsonstore._quarantine` is recorded so no
@@ -100,19 +100,20 @@ def test_a_snapshot_of_a_named_session_survives_an_applied_sweep(
     assert snap.exists()
 
 
-@pytest.mark.xfail(strict=True, reason='fyq1479 coordinator deferral: pins the T-2721 F1 defect, a list-form last-session.json is quarantined')
-def test_list_shaped_sidecars_protect_nothing_and_the_sweep_still_completes(
+def test_list_shaped_sidecars_are_kept_in_place_and_skip_the_account(
         acct, clock, quarantined):
+    # a list-form reference file cannot be trusted: nothing is moved aside,
+    # nothing is deleted, and the report names the skipped account
     write_json(acct / 'projects' / 'last-session.json', ['aaaa'])
     proj = acct / 'projects' / 'D--x'
     write_json(proj / 'tags.json', ['bbbb'])
     old = put(proj / 'bbbb.jsonl', days=400)
     other = put(proj / 'cccc.jsonl', days=400)
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
-    assert not old.exists() and not other.exists()
-    assert r['kept'] == 0
-    assert sorted(os.path.basename(p) for p in quarantined) == [
-        'last-session.json', 'tags.json']
+    assert old.exists() and other.exists()
+    assert r['files'] == 0 and r['kept'] == 0
+    assert r['accounts'][0].get('skipped')
+    assert quarantined == []
 
 
 def test_a_string_retention_number_is_read_as_that_number(acct):
