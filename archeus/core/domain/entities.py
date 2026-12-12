@@ -46,7 +46,9 @@ def _instant(text):
 SEED_REVISION = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 #: C0 and C1 controls, DEL, the Unicode line and paragraph separators, bidi overrides and
 #: zero-width characters; the automation matcher scrubs the same set
-CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e'
+# ZWNJ, ZWJ, LRM and RLM (U+200C-200F) stay allowed: emoji sequences and RTL titles carry
+# them (Q300); the matcher scrubs them too, so its set is wider
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u180e\u200b\u2028\u2029\u202a-\u202e'
                      r'\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]+')
 #: the widest integer JSON carries exactly: a mission priority stays inside it
 PRIORITY_LIMIT = 2 ** 53 - 1
