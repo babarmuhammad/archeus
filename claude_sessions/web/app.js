@@ -4997,8 +4997,9 @@ async function pgPlugins(nav){
   const vers=sameAcct(VER_ACCT,acct)?VER:null;
   PLDATA=d;
   const can=d.can||[];
+  // a home that is no listed account is not named after another one (it is the request's target)
   const acctName=(accts.find(a=>sameAcct(a.dir,acct))||{}).name
-                 ||(accts[0]||{}).name||'this account';
+                 ||(acct?'this account':'the active home');
   /* The confirmation that a plugin reached every account. It only ever showed
      whichever account was active, so four of five having nothing at all was
      invisible from the one page that exists to answer this. */
