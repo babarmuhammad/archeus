@@ -425,7 +425,7 @@ MUTATIONS = [
      "live=live.live_work(conn, project, h), armed=True,")],
      [CORE + 'test_health_and_status_both_read_the_e_stop']),
     ('N69', '`pause all` falls through to a mission named "all" (and so to the brain)', [(GRAMMAR,
-     "    if p.verb in ALL_VERBS and key(p.arg) == 'all':",
+     "    if p.verb in ALL_VERBS and _typed(p.arg) == 'all':",
      "    if False:")],
      [CORE + 'test_pause_all_resume_all_and_reprioritise_never_call_the_model',
       CORE + 'test_the_grammar_reads_the_three_verbs']),
