@@ -147,10 +147,14 @@ def _ended_provenance(execution_id):
     """Who wrote the `ended` tombstone: 'refused' is the only answer that REFUSEs a restart, and
     it is a refused spawn only: base._refuse writes exit_code None with an `error`. An exit
     record {exit_code, at} (a process may have run, fyq1575), a reconciled tombstone and
-    'unknown' (not readable or not an object, fyq1518) are all charged LOST."""
+    'unknown' (not readable or not an object, fyq1518) are all charged LOST. An OSError is a
+    transient fault (fyq1583 F4): None, and the caller retries it under the unconfirmed grace
+    (Q310) before it is charged LOST."""
     try:
         ended = base.read_json(ExecPaths(execution_id).ended)
-    except (OSError, ValueError):
+    except OSError:
+        return None
+    except ValueError:
         return 'unknown'
     if not isinstance(ended, dict):
         return 'unknown'
@@ -1439,7 +1443,13 @@ class ExecutionManager:
         if self._isolated(e, iso):
             return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
         if e.state == 'INTENT':
-            if marker is None or (ended and pid is None and _ended_provenance(e.id) == 'refused'):
+            # the ended record is read once here and the value decides (fyq1583 F4)
+            provenance = 'none'
+            if marker is not None and ended and pid is None:
+                provenance = _ended_provenance(e.id)
+                if provenance is None:
+                    return self._unconfirmed(e)
+            if marker is None or provenance == 'refused':
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
@@ -1644,8 +1654,14 @@ class ExecutionManager:
             # a spawning marker without a pid record: a spawn began and may have started
             # a process, so it is charged LOST as in _reconcile_one (p11 §15.3)
             paths = ExecPaths(e.id)
-            if not os.path.exists(paths.spawning) or (
-                    os.path.exists(paths.ended) and _ended_provenance(e.id) == 'refused'):
+            if not os.path.exists(paths.spawning):
+                self._do(X.refuse, execution_id=e.id, reason='no process was started',
+                         stop_reason='disarmed' if disarmed else 'binding')
+                return True
+            provenance = _ended_provenance(e.id) if os.path.exists(paths.ended) else 'none'
+            if provenance is None:      # transient read fault: retried under the grace (fyq1583 F4)
+                return self._unconfirmed(e, iso=iso)
+            if provenance == 'refused':
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
@@ -1719,8 +1735,10 @@ class ExecutionManager:
         `ended` tombstone (reconciled) and the registry's end, so nothing reads
         it as possibly alive again."""
         paths = ExecPaths(e.id)
-        if os.path.exists(paths.spawning) and not os.path.exists(paths.ended):
-            base.mark_ended(paths, None, reconciled=True)
+        if os.path.exists(paths.spawning):
+            if not os.path.exists(paths.ended):
+                base.mark_ended(paths, None, reconciled=True)
+            # written even when an unreadable ended record stands (fyq1583 F2)
             self.node._registry({'op': 'end', 'execution_id': e.id,
                                  'process_seq': e.process_seq, 'ended_at': time.time()})
 
