@@ -146,7 +146,7 @@ vm.runInContext(fs.readFileSync(APP, 'utf8'), ctx);
   for (let i = 0; i < sc.steps.length; i++) {
     sc.i = i;
     vm.runInContext(`PLACCT = ${JSON.stringify(sc.steps[i].acct)}`, ctx);
-    try { await vm.runInContext('pgPlugins({})', ctx); } catch (e) { /* later render calls are stubbed out */ }
+    try { await vm.runInContext('pgPlugins(NAV_ID)', ctx); } catch (e) { /* later render calls are stubbed out */ }
     ver.push(vm.runInContext('JSON.stringify(VER)', ctx));
   }
   process.stdout.write(JSON.stringify({ ver, seen }));

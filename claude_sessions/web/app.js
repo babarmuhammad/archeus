@@ -4987,10 +4987,12 @@ async function pgPlugins(nav){
       ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
     api('/api/versions?'+acq).catch(()=>({}))]);
   // the chip moved on while this answer was in flight: the redraw for the selected account renders
-  if(PLACCT!==acct)return;
+  // and so did the page: the nav token is checked before any shared global is written
+  if(PLACCT!==acct||nav!==NAV_ID)return;
   if(d._failed){shell(nav,pluginsFailed(d));return;}
   const accts=(d.accounts||[]);
-  if(!d.readonly)DEFAULT_HOME=d.active_dir||'';
+  // a read-only CLI has no home of its own to name, so it must not keep the one from another CLI
+  DEFAULT_HOME=d.readonly?'':(d.active_dir||'');
   CASE_INS=!!d.case_insensitive;
   if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
@@ -5236,12 +5238,14 @@ async function drawVersionCards(refresh){
      you have, and "not installed" is the Harnesses page's sentence to say. */
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
-    api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({})),
+    api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({_failed:true})),
     ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
   if(seq===VER_SEQ&&V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
   const shown=sameAcct(VER_ACCT,acct)?VER:null;   // a failed read shows the versions kept, not the failed answer
-  host.innerHTML=selfCard(shown)+verCard(shown)
+  // nothing kept for this home (the Plugins page last read another one): say so, rather than three blank cards
+  const note=(!shown&&V._failed)?'<div class="card"><p style="color:var(--dim);margin:0">could not read the versions just now, and none are kept for this home. Open this page again to retry.</p></div>':'';
+  host.innerHTML=note+selfCard(shown)+verCard(shown)
     +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(shown);
 }
 /* One CLI's version card, the shape `verCard` has for Claude Code, minus
@@ -5268,7 +5272,8 @@ async function verCheck(){
   let V;const acct='',seq=++VER_SEQ;
   try{V=await api(verUrl(acct,true),{noDeadline:true});}
   catch(e){toast((e&&e.message)||'Check failed','err');return;}
-  if(V._failed||!Object.keys(V).length){toast(V.error||'Check failed','err');return;}
+  if(V._failed){toast(V.error||'Check failed','err');return;}
+  if(!Object.keys(V).length){toast('Nothing to report','ok');return;}   // a 200 {} is an answer with no versions, not a failure
   if(seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');

@@ -108,7 +108,7 @@ def test_versions_answer_replaces_the_previous_one_when_it_arrives():
 
 @NEEDS_NODE
 def test_failed_plugins_read_shows_the_read_failed_card():
-    out = _run({'reject': ['/api/plugins'], 'run': 'pgPlugins({})'})
+    out = _run({'reject': ['/api/plugins'], 'run': 'pgPlugins(NAV_ID)'})
     assert out['outcome'] == 'resolved'
     assert len(out['shell']) == 1
     assert 'Could not read it' in out['shell'][0]
