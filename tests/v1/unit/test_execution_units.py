@@ -562,7 +562,7 @@ def test_O7_the_open_window_is_one_cooldown_from_the_latest_counted_failure(plai
 
 def test_O7_a_task_wait_ignores_a_spawn_end_recorded_ahead_of_the_clock(monkeypatch):
     now = X._epoch('2026-10-21T10:00:00Z')
-    monkeypatch.setattr(X.rows, 'where', lambda conn, cls, **eq: [SimpleNamespace(
+    monkeypatch.setattr(X.rows, 'listed', lambda conn, cls, **eq: [SimpleNamespace(
         entity=SimpleNamespace(stop_reason='spawn', started_at=None,
                                ended_at=X._iso(now + 3600)), created_at=X._iso(now))])
     assert X.spawn_wait(None, 't1', now) is None
@@ -2670,7 +2670,7 @@ def test_T106r5_a_task_wait_reads_a_success_by_its_start_as_the_breaker_does(mon
                          ended_at=X._iso(now + 3600))           # decided by its start
     fb = SimpleNamespace(stop_reason='spawn', started_at=None, ended_at=X._iso(now - 5))
     stamp = X._iso(now - 300)
-    monkeypatch.setattr(X.rows, 'where', lambda conn, cls, **eq: [
+    monkeypatch.setattr(X.rows, 'listed', lambda conn, cls, **eq: [
         SimpleNamespace(entity=e, created_at=stamp) for e in (fa, ok, fb)])
     assert X.spawn_wait(None, 't1', now) == X._epoch(X._iso(now - 5)) + X.spawn_wait_s(1)
 

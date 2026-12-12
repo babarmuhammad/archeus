@@ -205,6 +205,11 @@ class Tx:
     def where(self, cls, **eq):
         return rows.where(self.conn, cls, **eq)
 
+    def listed(self, cls, **eq):
+        """`where` for a tick or a wait that must not stop on one unreadable row: it is
+        logged by id and skipped (rows.listed)."""
+        return rows.listed(self.conn, cls, **eq)
+
     def insert(self, entity, *, actor):
         """A new entity row at version 1. `actor` is the causing principal."""
         _principal(actor, 'created_by')

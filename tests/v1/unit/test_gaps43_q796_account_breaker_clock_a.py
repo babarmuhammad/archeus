@@ -40,8 +40,10 @@ class _CountingTx:
 
     def where(self, cls, **eq):
         self.scans.append(cls)
-        if cls is entities.Account:
-            return list(self.accounts)
+        return list(self.accounts)
+
+    def listed(self, cls, **eq):
+        self.scans.append(cls)
         return list(self.executions)
 
 

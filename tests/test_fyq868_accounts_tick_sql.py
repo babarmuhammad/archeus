@@ -30,6 +30,9 @@ class _Tx:
         self.returned += len(got)
         return got
 
+    def listed(self, cls, **eq):
+        return self.where(cls, **eq)
+
 
 def _row(state, ended_at):
     return SimpleNamespace(entity=SimpleNamespace(

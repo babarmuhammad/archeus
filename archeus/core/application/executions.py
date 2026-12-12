@@ -236,8 +236,8 @@ def spawn_wait_s(n):
 def spawn_wait(conn, task_id, now):
     """Until when (epoch) the task waits after its failed starts in a row, or None."""
     # a row decided after now is a backward clock step's, not history yet (as _newest)
-    decided = [_placed(r.entity, r.created_at) for r in rows.where(conn, entities.Execution,
-                                                                  task_id=task_id)]
+    decided = [_placed(r.entity, r.created_at) for r in rows.listed(conn, entities.Execution,
+                                                                   task_id=task_id)]
     xs = [x for x, at in sorted((p for p in decided if p is not None), key=lambda p: p[1])
           if at <= now]
     n = next((i for i, x in enumerate(reversed(xs)) if x.stop_reason != 'spawn'), len(xs))
@@ -1529,7 +1529,7 @@ def accounts_tick(tx, *, actor, now=None):
     breaker (per registered account, resource/auth failures only)."""
     now = time.time() if now is None else now
     moved = []
-    ended = [r.entity for r in tx.where(entities.Execution)
+    ended = [r.entity for r in tx.listed(entities.Execution)
              if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at
              and instants.instant(r.entity.ended_at) is not None]
     for r in tx.where(entities.Account):

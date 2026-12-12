@@ -61,6 +61,9 @@ class Tx:
     def where(self, cls):
         if cls is entities.Account:
             return list(self.accounts)
+        raise AssertionError(cls)
+
+    def listed(self, cls):
         if cls is entities.Execution:
             return list(self.executions)
         raise AssertionError(cls)

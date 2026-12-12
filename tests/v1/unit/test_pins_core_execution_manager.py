@@ -208,6 +208,7 @@ def _rows(monkeypatch, **by_kind):
                                                     if got is not None else [])]
     monkeypatch.setattr(M.rows, 'get', get)
     monkeypatch.setattr(M.rows, 'where', where)
+    monkeypatch.setattr(M.rows, 'listed', where)
 
 
 def _boom(*args, **kw):
