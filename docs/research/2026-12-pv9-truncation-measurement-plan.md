@@ -141,7 +141,7 @@ Low 2 h / likely 3.5 h / high 6 h, for this note (the read and the write). Build
 
 ## KQ-4 findings (2026-12-12)
 
-Read-only: grep and reads at the staging tree of this note (`D:\archeus-worktrees\_scratch\m850`), paths repo-relative. No tests, no database, no Archeus home opened, no git write, no network.
+Read-only: grep and reads at the staging tree of this note, paths repo-relative. No tests, no database, no Archeus home opened, no git write, no network.
 
 Estimate before start: low 1.0 h / likely 2.0 h / high 3.5 h. Active: about 0.8 h.
 
