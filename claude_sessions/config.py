@@ -22,16 +22,30 @@ def _temp_dir(os_name=os.name):
     # POSIX /tmp is shared and the names in it are predictable: a private per-user state folder instead
     if os_name == 'nt':
         return tempfile.gettempdir()
-    d = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(_USERPROFILE, '.local', 'state'), 'archeus')
+    # XDG says a relative XDG_STATE_HOME is invalid; honouring it puts the folder under the cwd
+    base = os.environ.get('XDG_STATE_HOME')
+    if not base or not os.path.isabs(base):
+        base = os.path.join(_USERPROFILE, '.local', 'state')
+    d = os.path.join(base, 'archeus')
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)
-        # a linked state folder points at a folder we did not create: leave its mode alone
-        if not os.path.islink(d) and stat.S_IMODE(os.stat(d).st_mode) & 0o077:
-            os.chmod(d, 0o700)
     except OSError:
         # import must not fail here; the first real write to this folder reports the error
-        pass
+        return d
+    try:
+        if _our_private_dir(base, d) and stat.S_IMODE(os.stat(d).st_mode) & 0o077:
+            os.chmod(d, 0o700)
+    except OSError as e:
+        logging.getLogger('archeus').warning('state folder %s not set to 0700: %s', d, e)
     return d
+
+
+def _our_private_dir(base, d):
+    # chmod only a folder we own, reached without a link from XDG_STATE_HOME down
+    if os.path.islink(base) or os.path.islink(d):
+        return False
+    getuid = getattr(os, 'getuid', None)
+    return getuid is not None and os.stat(d).st_uid == getuid()
 
 
 _TEMP        = _temp_dir()
