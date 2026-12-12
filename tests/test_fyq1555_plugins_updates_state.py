@@ -4,7 +4,7 @@ and the Settings > Updates version cards share one set of globals in claude_sess
 - row 1: a Plugins chip on a non-default home sets VER_ACCT; the Updates read then fails and
   the three version cards go blank with no message.
 - row 2: a Plugins answer that lands after the user navigated away still wrote DEFAULT_HOME,
-  CASE_INS, VER, VER_ACCT and PLDATA. The NAV_ID guard must run before any of those writes.
+  ACTIVE_KEY (was CASE_INS, removed by fyq1564), VER, VER_ACCT and PLDATA. The NAV_ID guard must run before any of those writes.
 - row 6 (pin): an older complete answer must not replace a newer read's versions. The code and
   its comment already agree, so this test pins the rule and needs no code change.
 - row 11: an empty successful versions answer ({}) said 'Check failed'; it must say there is
@@ -136,11 +136,11 @@ def test_a_plugins_answer_after_navigation_writes_none_of_the_shared_globals():
                                    case_insensitive=True))});
         b.ok({{ claude: {{ installed: 'LATE' }} }});
         await p;
-        return {{ defaultHome: DEFAULT_HOME, caseIns: CASE_INS, ver: VER, verAcct: VER_ACCT,
+        return {{ defaultHome: DEFAULT_HOME, activeKey: ACTIVE_KEY, ver: VER, verAcct: VER_ACCT,
                  pldata: PLDATA }};
     """)
     assert got['defaultHome'] == ''
-    assert got['caseIns'] is False
+    assert got['activeKey'] == ''
     assert got['ver'] is None
     assert got['verAcct'] == ''
     assert got['pldata'] is None
