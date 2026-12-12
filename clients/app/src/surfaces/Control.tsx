@@ -787,7 +787,11 @@ function PairStart() {
     return () => clearInterval(t);
   }, [code]);
   const withdraw = (shown: PairingCode) => {
-    void api.pairWithdraw(send(), { code: shown.code }).catch(() => undefined);
+    try {
+      void api.pairWithdraw(send(), { code: shown.code }).catch(() => undefined);
+    } catch {
+      // no session to send with (Q303): the code still expires on its own
+    }
   };
   // leaving the Clients page unmounts this form: a code still shown must not stay redeemable
   const shown = useRef(code);
