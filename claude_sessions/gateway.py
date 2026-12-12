@@ -334,7 +334,7 @@ def iter_sse(fp):
     off and raises, so the relay sends its error event rather than closing a
     partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
-    seen = finished = lost_any = False
+    seen = finished = lost_any = lost_before_finish = False
     while True:
         raw = fp.readline(SSE_MAX_LINE + 1)
         if not raw:
@@ -351,8 +351,12 @@ def iter_sse(fp):
             continue
         payload = line[5:].strip()
         if payload == '[DONE]':
-            if lost_any:
+            # owner Q320 (2026-12-12): a frame dropped after the finish chunk does not fail a
+            # reply already served in full; it is logged. A drop before the finish still raises.
+            if lost_before_finish or (lost_any and not finished):
                 raise ConnectionError('upstream stream lost a frame before [DONE]')
+            if lost_any:
+                _warn_once('lost-after-finish', 'gateway: upstream dropped a frame after the finish chunk; reply kept')
             return
         try:
             v = json.loads(payload)
@@ -364,6 +368,8 @@ def iter_sse(fp):
         # some OpenAI-compatible servers end after the finish_reason chunk without [DONE]
         if isinstance(v, dict) and any(isinstance(c, dict) and c.get('finish_reason')
                                        for c in v.get('choices') or ()):
+            if not finished:
+                lost_before_finish = lost_any
             finished = True
         yield v
     if lost_any:

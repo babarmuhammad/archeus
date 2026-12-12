@@ -26,9 +26,6 @@ def lock_state():
     memory._scan_lock_owner.update(owner)
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: test_gaps15_memory_a.py::test_garbage_lock_removed pins a young '
-                   'unparsable lock as stale; treating it as in progress (T-2688 F5) needs that pin updated. '
-                   'Recommendation: a young unparsable claim is in progress, and the pin uses an old mtime.')
 def test_partial_json_claim_younger_than_window_is_in_progress(tmp_path, lock_state):
     # the no-hardlink fallback writes JSON in chunks; a kill mid-write leaves a non-empty partial file
     p = _lock_file(tmp_path)

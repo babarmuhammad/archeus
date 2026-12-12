@@ -9,15 +9,15 @@ from archeus.core.application import executions as X
 from claude_sessions import events, gateway, jsonstore, memory, quota, ui
 
 
-# ── T-2726 F1: a dropped data frame after the finish chunk is a lost frame at [DONE] too ──
+# ── T-2726 F1 (superseded by owner Q320, 2026-12-12): a dropped data frame after the finish
+# chunk does not fail a [DONE] reply already served in full; the reply ends normally ──
 
-def test_a_lost_frame_after_the_finish_chunk_raises_at_done(monkeypatch):
+def test_a_lost_frame_after_the_finish_chunk_ends_normally_at_done(monkeypatch):
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
     body = (b'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\n'
             b'data: ' + b'x' * 200 + b'\n'
             b'data: [DONE]\n')
-    with pytest.raises(ConnectionError, match='lost a frame'):
-        list(gateway.iter_sse(io.BytesIO(body)))
+    assert len(list(gateway.iter_sse(io.BytesIO(body)))) == 1
 
 
 # ── T-2726 F9: the open-pipe note is not stderr, so a stdout refusal still reaches the latch ──
