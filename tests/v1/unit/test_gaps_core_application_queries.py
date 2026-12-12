@@ -416,7 +416,7 @@ def test_an_unknown_after_cursor_is_not_found_while_an_empty_thread_is_empty(mon
 
 def test_a_question_card_is_only_ever_the_reply_of_an_intent_waiting_for_an_answer(
         monkeypatch):
-    intent = row(INT, message_id=MSG, resolution='clarification_requested')
+    intent = row(INT, message_id=MSG, kind='new_work', resolution='clarification_requested')
     reply = row('msg_reply', conversation_id=CNV, author='archeus', in_reply_to=MSG)
     db = FakeRows(Intent=[intent], Message=[reply]).install(monkeypatch)
     assert queries.question_of(None, INT)['id'] == 'msg_reply'
@@ -432,6 +432,16 @@ def test_a_question_card_is_only_ever_the_reply_of_an_intent_waiting_for_an_answ
     db.tables[entities.Message] = []
     with pytest.raises(ValueError):
         queries.question_of(None, INT)          # no reply yet
+
+
+def test_a_question_kind_intent_is_never_listed_as_waiting_for_an_answer(monkeypatch):
+    """fyq1572 F10: an ambiguity question has no card, so no answer can come back to it;
+    question_of must not report it as waiting, whatever its resolution says."""
+    intent = row(INT, message_id=MSG, kind='question', resolution='clarification_requested')
+    reply = row('msg_reply', conversation_id=CNV, author='archeus', in_reply_to=MSG)
+    FakeRows(Intent=[intent], Message=[reply]).install(monkeypatch)
+    with pytest.raises(ValueError):
+        queries.question_of(None, INT)
 
 
 # ── provider terms: "we were never told" is an answer, not an omission ─────────────

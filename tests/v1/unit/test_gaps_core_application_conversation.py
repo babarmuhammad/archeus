@@ -655,3 +655,16 @@ def test_an_ambiguity_reply_for_sixty_long_titles_fits_the_message_cap(tx):
     assert len(text) <= 10000
     assert text.count('" (') == 10
     assert '... and 50 more' in text
+
+
+# ── 12. fyq1572 F10 (owner Q304): the ambiguity question is a question intent ──
+
+def test_an_ambiguity_question_is_recorded_as_a_question_intent(tx):
+    """conversation.py ambiguous: the reply asks the user with no card, so nothing can
+    answer it. Its intent is kind 'question' (as decline is), not a control verb."""
+    posted = user_turn(tx, text='pause Ship it')
+    ms = [mission(tx, title='Ship it') for _ in range(2)]
+    out = conversations().ambiguous(tx, actor=actor_of(tx), message_id=posted['message_id'],
+                                    mission_ids=[m.id for m in ms])
+    it = tx.get(entities.Intent, out['intent_id']).entity
+    assert (it.kind, it.via, it.resolution) == ('question', 'grammar', 'clarification_requested')

@@ -48,7 +48,7 @@ def test_a_title_pair_that_folds_to_one_key_is_answered_with_both_and_nothing_el
     assert _states(r, a, b) == ['CREATED', 'CREATED']          # no mission changed
     assert len(r.rows(entities.KnowledgeItem)) == memories_before   # no memory saved
     it = r.intent(posted['message_id'])
-    assert (it.kind, it.via, it.resolution) == ('control_verb', 'grammar', 'clarification_requested')
+    assert (it.kind, it.via, it.resolution) == ('question', 'grammar', 'clarification_requested')
     reply = r.reply(posted['message_id'])
     assert reply is not None
     for m in (a, b):

@@ -556,9 +556,13 @@ class Conversations:
     def ambiguous(self, tx, *, actor, message_id, mission_ids):
         """A mission title that two or more live missions fold to (grammar.ambiguous_missions,
         Q202 A): the reply names each one by title and id and asks which. Nothing is
-        changed: no card, no memory, no model call."""
+        changed: no card, no memory, no model call.
+
+        The intent is kind 'question' (fyq1572 F10, owner Q304), the same shape as decline:
+        the reply carries no card, so no answer can be filed against it. Recorded as a
+        control verb it read as waiting for an answer forever (queries.question_of)."""
         msg = _user(tx, message_id)
-        it = _intent(tx, actor, msg, kind='control_verb', via='grammar',
+        it = _intent(tx, actor, msg, kind='question', via='grammar',
                      resolution='clarification_requested', reason='ambiguous mission title')
         # the reply must fit the 10 000-char Message cap (fyq1567 F3): the first 10 titles,
         # each clipped to 200 chars, and a count of the rest; every id is still named
