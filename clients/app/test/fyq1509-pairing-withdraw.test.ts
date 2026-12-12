@@ -15,8 +15,9 @@ test('the generated client has the withdraw call for the route', () => {
 });
 
 test('the shown code is withdrawn when hidden and when a new one replaces it', () => {
-  const sites = pairStart.match(/if \(code\) withdraw\(code\);/g) ?? [];
-  assert.ok(sites.length >= 2, `expected the hide and the replace path, found ${sites.length}`);
+  // replace path; the hide path withdraws `was` and waits for the answer (fyq1571, Q297)
+  assert.match(pairStart, /if \(code\) withdraw\(code\);\s*setCode\(out as PairingCode\);/);
+  assert.match(pairStart, /const hide = \(\) => \{[\s\S]*?withdraw\(was\)/);
 });
 
 test('the withdraw sends the code shown, not the form values', () => {

@@ -9,5 +9,5 @@ const control = readFileSync(new URL('../src/surfaces/Control.tsx', import.meta.
 const pairStart = control.slice(control.indexOf('function PairStart()'), control.indexOf('// ── appearance'));
 
 test('the withdraw call sits inside a try, so a throwing send() cannot escape the cleanup', () => {
-  assert.match(pairStart, /const withdraw = \(shown: PairingCode\) => \{\s*try \{\s*void api\.pairWithdraw\(send\(\), \{ code: shown\.code \}\)\.catch\(\(\) => undefined\);\s*\} catch \{/);
+  assert.match(pairStart, /const withdraw = \(shown: PairingCode\): Promise<boolean> => \{\s*try \{\s*return api\.pairWithdraw\(send\(\), \{ code: shown\.code \}\)\.then\(\(\) => true, \(\) => false\);\s*\} catch \{/);
 });

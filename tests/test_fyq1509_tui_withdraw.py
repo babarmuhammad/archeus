@@ -90,12 +90,23 @@ def test_leaving_the_clients_screen_withdraws_a_shown_code():
     assert 'pairing' not in app.ui
 
 
-def test_a_failed_withdraw_still_hides_the_code_without_an_alarm():
+def test_a_failed_withdraw_on_esc_keeps_the_code_shown_and_says_so():
+    # owner Q297 (b): Esc is the user asking to hide it, so a code that still works stays
+    # on screen with a note; fyq1571 replaces the silent hide pinned here before
+    core = FakeCore(withdraw_error=CoreError(0, 'network', {'why': 'refused'}))
+    app = make_app(core)
+    show_code(app)
+    app.handle(('esc',))
+    assert 'pairing' in app.ui
+    assert withdrawals(core) == [{'code': 'ABCD-1234'}]
+    assert app.status and 'could not withdraw' in app.status[0].lower() and app.status[2]
+
+
+def test_a_failed_withdraw_when_leaving_the_screen_still_hides_it_silently():
     core = FakeCore(withdraw_error=CoreError(0, 'network', {'why': 'refused'}))
     app = make_app(core)
     show_code(app)
     said_before = app.status
-    app.handle(('esc',))
+    app.go({'view': 'now'})
     assert 'pairing' not in app.ui
-    assert withdrawals(core) == [{'code': 'ABCD-1234'}]
     assert app.status == said_before
