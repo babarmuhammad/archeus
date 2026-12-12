@@ -216,9 +216,13 @@ def _load(path, strict=False):
 def current(project_path=None, cfgdir=None):
     """The style in force: project settings shadow user settings."""
     if project_path:
-        v = _load(_settings_path(project_path)).get('outputStyle')
-        if v:
-            return v
+        from . import health
+        sp = _settings_path(project_path)
+        # a link or non-regular file is never followed: the project layer is skipped
+        if not health._refusal(project_path, sp):
+            v = _load(sp).get('outputStyle')
+            if v:
+                return v
     return _load(_settings_path(None, cfgdir)).get('outputStyle') or 'default'
 
 
@@ -234,6 +238,11 @@ def select(name, project_path=None, cfgdir=None):
     if not isinstance(name, str):
         return False, 'output style name must be text'
     path = _settings_path(project_path, cfgdir)
+    if project_path:
+        from . import health
+        why = health._refusal(project_path, path)
+        if why:
+            return False, f'{path} is {why}: not read or written'
     try:
         data = _load(path, strict=True)
     except Exception:

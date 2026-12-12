@@ -82,6 +82,16 @@ def scan_heavy(project_path, max_depth=2):
     return sorted(out.items())
 
 
+def not_written_reason(project_path):
+    """Why merge_deny wrote nothing, for the user: the refusal and the file it names,
+    else the generic fault (not a JSON object with a deny list, or the write failed)."""
+    sp = os.path.join(os.path.abspath(project_path), '.claude', 'settings.json')
+    why = health._refusal(project_path, sp)
+    if why:
+        return f'{sp} is {why}: not read or written'
+    return 'not a plain JSON object with a deny list, or the write failed'
+
+
 @_c.edits_settings
 def merge_deny(project_path, patterns):
     """Merge deny patterns into <project>/.claude/settings.json →
@@ -154,7 +164,7 @@ def deny_rules_screen(project_path, project_name):
         return
     merged = merge_deny(project_path, [p for p, _ in found])
     if merged is None:
-        flash("settings.json not written (not a plain JSON object, or the write failed): left unchanged", ok=False, secs=2.4)
+        flash(f"settings.json not written ({not_written_reason(project_path)}): left unchanged", ok=False, secs=2.4)
         return
     added, existed = merged
     flash(f"Deny rules: {added} added, {existed} already present", ok=True, secs=1.8)
