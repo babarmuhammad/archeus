@@ -65,7 +65,7 @@ Principle: reuse the hook deny path and the event log; do not reuse `Approval` f
 - Write path in `work.py` next to `dispatch_task` (328): `submit_worker_plan` (worker, sets proposed, only while the execution is STARTING or RUNNING), `review_worker_plan` (coordinator principal: approve sets approved; refuse sets refused with a reason). The coordinator check compares the plan's declared paths with `Task.touches` (entities.py:1107-1125, frozen) and its stated goal with the card's objective (PV-44 restatement is a dependency).
 - Scope change: if a declared path is outside `Task.touches`, or the plan changes `acceptance`, `review_worker_plan` writes an intake-kind `mission_question` (kind scope) instead of approving (PV-47 record, reused). The execution stays refused until the owner answers.
 - Gate: in `serve_hook` (executions.py:1296), before the policy judge, a call whose canonical actions include a write class is answered `deny` with reason "worker plan not approved" while `plan_state != 'approved'`. This reuses `_hook_answer` (already used for every decision in that function, executions.py:1307-1330) and the existing deny path (manager.py:965-966, hook.py exit 2). Read-only calls are not blocked, so the worker can read its card and submit the plan.
-- The plan reaches Core through a small command the worker runs, `archeus plan submit` (new CLI verb in `archeus/cli/main.py`, INFERRED to be a Bash call the hook already allows as a non-write class). Alternative: parse the worker's first message; rejected because the harness output is not a contract (manager `_collect`, manager.py:1012, not opened in full).
+- The plan reaches Core through a small command the worker runs, `archeus plan submit` (new CLI verb in `archeus/cli/main.py`, INFERRED to be a Bash call the hook already allows as a non-write class). Alternative: parse the worker's first message; rejected because the harness output is not a contract (manager `_collect`, manager.py:1012, not opened in full). Corrected 2026-12-12 after Codex review design-v2-notes2b #3: the claim that the hook already allows this call is wrong. `archeus` is not in the command allowlist (`archeus/core/execution/command_allowlist.py`, ROWS hold no archeus row), so the call becomes an unclassified exec (`canonical.py:411`), judged as the task's strictest class plus exec (`policy/engine.py:139-145`); it asks or denies. Card PQ-7a adds the allowlisted, token-checked submit.
 
 ### State transitions
 
@@ -90,10 +90,11 @@ Versions are V1.x (both rows). Each card is a thin end-to-end slice and carries 
 | PQ-4 | Coordinator review: approve or refuse a worker plan against its card | V1.x / M | `core/application/work.py`, `core/domain/guards.py` (coordinator actor for worker_plan) | Plan inside `touches` approved; plan outside refused with reason; digest mismatch refused | PQ-3, PV-44 (RS-2 brief line) |
 | PQ-5 | Hook gate: first write denied until plan approved | V1.x / S | `core/application/executions.py` (`serve_hook`), tests for the hook | Hook request Edit before approval answered `deny`; Read allowed; after approval Edit allowed; deny path closes the request (manager.py:965-966) | PQ-4 |
 | PQ-6 | Scope change raises owner question | V1.x / S | `core/application/work.py` (review), `core/application/executions.py` | Plan touching a path outside `Task.touches` produces an open scope question and stays refused; owner answer re-opens review | PQ-1, PQ-4 |
-| PQ-7 | Brief line and `archeus plan submit` verb: worker round trip | V1.x / S | brief template, `archeus/cli/main.py`, `archeus/cli/_api.py` | Built brief tells the worker to submit; whole path: dispatch, submit, approve, edit allowed, verified by one run | PQ-5, PV-44 |
+| PQ-7a | Allowlisted `archeus plan submit` with an execution-authenticated submission: the hook admits exactly that verb with a narrow argv (verb plus one file path inside the workdir, size cap) when the execution's token is valid; any other archeus call stays unclassified and is judged as exec | V1.x / S | archeus/core/execution/command_allowlist.py (new row beside A01-A09), archeus/core/execution/canonical.py (archeus verb class), archeus/core/application/executions.py (`serve_hook`, token path), tests | worker with a valid token runs `archeus plan submit <file>` before any approval: answered allow with no approval card, plan proposed; the same call with no token: not allowed; `archeus plan submit --other`: unclassified, asks (Corrected 2026-12-12, Codex #3) | PQ-3, PQ-5 |
+| PQ-7 | Brief line and `archeus plan submit` verb: worker round trip | V1.x / S | brief template, `archeus/cli/main.py`, `archeus/cli/_api.py` | Built brief tells the worker to submit; whole path: dispatch, submit, approve, edit allowed, verified by one run | PQ-5, PV-44, PQ-7a |
 | PQ-8 | Read-only display of intake Q&A and plan_state | V1.x / S | `archeus/cli/tui/screens.py`, `archeus/cli/tui/app.py`, `archeus/cli/gui.py` | Task row shows plan_state; intake question shown with recommendation (snapshot of the rendered row) | PQ-1, PQ-3 |
 
-Order: PQ-1, PQ-3 (parallel), PQ-2, PQ-4, PQ-5, PQ-6, PQ-7, PQ-8. The V2 conversational UI for Q173 is not a card here.
+Order: PQ-1, PQ-3 (parallel), PQ-2, PQ-4, PQ-5, PQ-6, PQ-7a, PQ-7, PQ-8. The V2 conversational UI for Q173 is not a card here.
 
 ## 4. Owner questions (with recommendations)
 
@@ -116,6 +117,8 @@ Order: PQ-1, PQ-3 (parallel), PQ-2, PQ-4, PQ-5, PQ-6, PQ-7, PQ-8. The V2 convers
 - **Q-PV48-c (how the plan arrives):** a submit verb or parsing the worker's output.
   1. `archeus plan submit` verb (Recommended): explicit contract, allowed by the hook as a non-write call.
   2. Parse the first assistant message: no contract, fragile.
+
+- **Q-PQ7a: how the worker's plan reaches Core (for PQ-7a; Corrected 2026-12-12, Codex #3).** Options: (1) one narrow `archeus plan submit <file>` row in the allowlist, judged with the execution token (Recommended: one row, no shell authority); (2) a dedicated hook action with no shell command (more code: a new request kind in the adapter). Recommendation: (1).
 
 ## 5. Not checked
 
