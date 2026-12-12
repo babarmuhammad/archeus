@@ -161,10 +161,16 @@ def dated_lines(lines):
     return found
 
 
+def span_key(sha, path, first, last):
+    # The one key shape for every re-anchor entry and lookup. "<sha>^" keeps its caret: it names the parent
+    # commit, other lines than "<sha>" (ADR-0054 cites 2664355c^). A sha-less key never equals a sha-pinned one.
+    span = first + ("-" + last if last else "")
+    return "%s%s:%s" % ((sha + ":") if sha else "", path, span)
+
+
 def cite_key(match):
     # Built from the groups, not match.group(0): the backtick of the `path`:N form sits inside group(0).
-    span = match.group("first") + ("-" + match.group("last") if match.group("last") else "")
-    return "%s%s:%s" % ((match.group("sha") + ":") if match.group("sha") else "", match.group("path"), span)
+    return span_key(match.group("sha"), match.group("path"), match.group("first"), match.group("last"))
 
 
 def reanchors(lines, dated):
@@ -179,8 +185,8 @@ def reanchors(lines, dated):
             for was in WAS.finditer(line):
                 prior = [c for c in cites if c.end() <= was.start()]
                 if prior:
-                    span = was.group("first") + ("-" + was.group("last") if was.group("last") else "")
-                    found.setdefault("%s:%s" % (prior[-1].group("path"), span), prior[-1])
+                    key = span_key(prior[-1].group("sha"), prior[-1].group("path"), was.group("first"), was.group("last"))
+                    found.setdefault(key, prior[-1])
         else:
             for old, new in zip(cites, cites[1:]):
                 between = line[old.end():new.start()]
