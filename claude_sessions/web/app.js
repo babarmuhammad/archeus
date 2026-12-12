@@ -4272,11 +4272,12 @@ async function gcRun(apply){
   // an account whose reference file cannot be trusted is not swept at all: say so, never "nothing"
   const sk=(r.accounts||[]).filter(a=>a.skipped).map(a=>`skipped ${esc(a.account)}: ${esc(a.file)} is ${esc(a.skipped)}`).join('<br>');
   // the redraw rebuilds #gcOut empty, so the result is written after it (Codex delta51 #2)
-  if(apply){await drawPage('client');const o=$('#gcOut');if(o)o.innerHTML=`deleted ${r.files} files (${mb} MB)`+(sk?'<br>'+sk:'');return;}
+  if(apply){await drawPage('client');const o=$('#gcOut');if(o)o.innerHTML=`deleted ${esc(r.files)} files (${mb} MB)`+(sk?'<br>'+sk:'');return;}
+  // with skipped accounts "nothing older" would contradict the skipped lines, so it is not shown then
   $('#gcOut').innerHTML=(sk?sk+'<br>':'')+(r.files
     ?`would delete <b>${r.files}</b> files (${mb} MB), keeping ${r.kept} named or tagged session(s)
        <button class="btn sm danger" onclick="gcApply(${days},${r.files},${hesc(mb)})">Delete them</button>`
-    :'nothing older than that');
+    :(sk?'':'nothing older than that'));
 }
 async function gcApply(days,files,mb){
   if(!await confirmBox('Delete '+files+' files?',
