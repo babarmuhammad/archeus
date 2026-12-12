@@ -46,6 +46,9 @@ TYPES = (
      'a process of the execution is about to start (payload: process_seq, workdir, branch)'),
     ('execution.hook', 'execution', 'system', False,
      'a hook request was answered (payload: seq, decision, reason)'),
+    ('execution.handback_incomplete', 'execution', 'system', False,
+     'an ok end\'s hand-back is flagged, never blocked (payload: report_status, missing: the '
+     'labelled fields it lacks)'),
     ('execution.halted', 'execution', 'system', False,
      'the process of an execution waiting for approval exited at its halt'),
     ('execution.adopted', 'execution', 'user', False,

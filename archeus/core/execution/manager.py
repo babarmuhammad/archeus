@@ -422,7 +422,7 @@ class ExecutionManager:
         with self.db.read() as r:
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
-            memory = ''
+            memory, cut = '', {}
             if INJECTION in opt_ins:
                 # the plan's package, recorded when it was proposed: a replan leaves the
                 # mission's own package stale (P20 fyq844)
@@ -431,7 +431,9 @@ class ExecutionManager:
                 pkg = (plan and plan.context_package_id) or m.context_package_id
                 if pkg:
                     memory = assemble.memory_text(r, pkg, resources.homes(
-                        r, self.registry, self.db.writer.live[1]))
+                        r, self.registry, self.db.writer.live[1]), cut=cut)
+        # Q270: what the memory trim kept and dropped, recorded on execution.started
+        context_cut = cut or None
         prompt, continuation = '%s\n\n%s\n' % (m.objective, t.title), 0
         if memory:
             prompt += '\n%s\n' % memory
@@ -529,7 +531,7 @@ class ExecutionManager:
             return True
         self._procs[e.id] = self._fresh(adapter, handle, seq, offset, None)
         self._do(X.record_process, execution_id=e.id, pid=handle.pid,
-                 create_time=handle.create_time, process_seq=seq)
+                 create_time=handle.create_time, process_seq=seq, context_cut=context_cut)
         if self.node.disarmed():            # the e-stop raced the spawn: it loses
             self._do(X.stop, execution_id=e.id, reason='emergency stop during the spawn',
                      stop_reason='disarmed')

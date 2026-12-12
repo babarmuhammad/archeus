@@ -452,9 +452,10 @@ def refuse(tx, *, actor, execution_id, reason, stop_reason, facts=None,
     return out
 
 
-def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
+def record_process(tx, *, actor, execution_id, pid, create_time, process_seq, context_cut=None):
     """The process exists: INTENT -> STARTING (`spawn`), PAUSED -> STARTING
-    (`resume`) or AWAITING_APPROVAL -> STARTING (`resume_approved`)."""
+    (`resume`) or AWAITING_APPROVAL -> STARTING (`resume_approved`). *context_cut* is
+    what the memory trim kept and dropped for this process (Q270), or None."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     if process_seq != e.process_seq:
         raise ValueError('process %d was not prepared for %s' % (process_seq, e.id))
@@ -474,7 +475,7 @@ def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
     ev = _event(tx, 'execution.started', e, actor, {
         'pid': pid, 'create_time': create_time, 'process_seq': process_seq,
         'task_id': e.task_id, 'attempt': e.attempt, 'harness_id': e.harness_id,
-        'account_id': e.account_id, 'model': e.model})
+        'account_id': e.account_id, 'model': e.model, 'context_cut': context_cut})
     return {'execution_id': e.id, 'state': e.state, 'seq': ev.seq}
 
 
@@ -589,6 +590,21 @@ def imports(state, exit_code, killed, halted, output):
             and (state == 'RUNNING' or state == 'STARTING' and output))
 
 
+#: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q186)
+HANDBACK_LABELS = ('Goal:', 'Decisions taken:', 'Next steps:')
+
+
+def handback_check(text):
+    """(report_status, missing labels) of an ok end's hand-back. No text at all is
+    `report_missing`; text without every labelled line is `report_invalid`; a complete
+    hand-back is (None, []). Flag only: the accept is never refused on this (Q277, Q186)."""
+    if not (text or '').strip():
+        return 'report_missing', list(HANDBACK_LABELS)
+    missing = [lab for lab in HANDBACK_LABELS
+               if not re.search(r'^\s*(?:[-*]\s*)?' + re.escape(lab), text, re.M)]
+    return ('report_invalid', missing) if missing else (None, [])
+
+
 def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False, failure=None,
                usage=None, summary='', adapter_state=None, final_offset=None, output=True,
                facts=None, usage_total=False, isolated=False, core_halt=False,
@@ -665,6 +681,8 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                                        'the execution has already ended')
     ok = exit_code == 0 and not killed and not halted
     missing = _missing_import(e, import_revision, no_import) if ok else None
+    # SQQ-2 (Q277): an ok end whose hand-back is incomplete is flagged, never blocked
+    report, lacking = handback_check(summary or e.summary) if ok else (None, [])
     # a resource's failure spends no attempt only where the breaker can see it: a
     # registered account (§12.4); on a harness's own account it is charged, so it
     # cannot retry forever. A halt Core did not ask for (the hook failed closed) is
@@ -677,7 +695,10 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                    charged=missing is not None or not (uncharged or stop),
                    stop_reason=stop or e.stop_reason, ended_at=_now_iso(),
                    hook_token_hash=None, broker_token_hash=None,
-                   import_revision=import_revision, **end))
+                   import_revision=import_revision, report_status=report, **end))
+    if report:
+        _event(tx, 'execution.handback_incomplete', e, actor,
+               {'report_status': report, 'missing': lacking})
     return _ended(tx, actor, e, usage, facts, usage_total, missing)
 
 
