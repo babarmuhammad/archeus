@@ -129,7 +129,7 @@ def test_restore_refuses_nan_inf_and_huge_timestamps_and_writes_nothing(tmp_path
     (proj / 'CLAUDE.md').write_text('live\n', encoding='utf-8')
     assert diffview.record(str(proj), str(folder), 'claude_md', 'v1\n', 'live\n')
     for ts in (float('nan'), float('inf'), 10 ** 400):
-        assert diffview.read_version(str(proj), str(folder), 'claude_md', ts) == ''
+        assert diffview.read_version(str(proj), str(folder), 'claude_md', ts) is None
         assert diffview.restore(str(proj), str(folder), 'claude_md', ts) == (
             False, 'that version is no longer on disk')
     assert (proj / 'CLAUDE.md').read_text(encoding='utf-8') == 'live\n'

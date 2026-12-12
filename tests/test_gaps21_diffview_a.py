@@ -10,7 +10,7 @@ Selected branches (source lines in this worktree):
 6. CJK and ZWJ emoji: stat counts the changed line; record and read_version round-trip.
    The module has no display-width logic, so there is nothing else to probe.
 7. versions 223 and last_change 300 with a non-object index row: must not raise. STRICT XFAIL.
-8. read_version 233-234 with ts 'inf': must return '' like the other bad timestamps. STRICT XFAIL.
+8. read_version 233-234 with ts 'inf': must return None like the other bad timestamps (fyq1559).
 
 Covered elsewhere, not repeated: unified and stat on ordinary text and colorize tags
 (tests/test_diffview.py:13-24), the snapshot round trip (:37), trim and index limits
@@ -83,4 +83,4 @@ def test_a_non_object_index_row_does_not_raise(tmp_path, call):
 
 
 def test_an_infinite_timestamp_reads_as_gone(tmp_path):
-    assert D.read_version(str(tmp_path), '', 'claude_md', 'inf') == ''
+    assert D.read_version(str(tmp_path), '', 'claude_md', 'inf') is None

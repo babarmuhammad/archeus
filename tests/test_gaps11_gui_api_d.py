@@ -4,7 +4,7 @@ Candidate list, refusal first:
  1. 2729-2730  diff with a key outside _HISTORY_KEYS is refused before any read
  2. 2768-2769  restore with an unknown or padded key is refused before any restore
  3. 2770-2773  restore failure reports 'error', never 'message'
- 4. 2734-2738  an unreadable current file is treated as empty, not raised
+ 4. 2734-2738  an unreadable current file is refused with an error, never diffed as empty (fyq1559)
  5. 2742-2743  an unparseable snapshot falls through to the line diff
  6. 2750-2753  graph diff header: '--- now' first, '+++ snapshot' second
  7. 2754-2757  at most 60 names per side; overflow line counts the rest

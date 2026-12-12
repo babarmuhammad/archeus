@@ -326,7 +326,7 @@ def test_versions_lists_recorded_versions_newest_first(snapshots):
 @pytest.mark.parametrize('ts', [float('nan'), float('inf'), '1e999', 'soon', None])
 def test_bad_timestamp_reads_as_empty_and_restore_refuses(snapshots, ts):
     proj, folder = snapshots
-    assert diffview.read_version(proj, folder, 'claude_md', ts) == ''
+    assert diffview.read_version(proj, folder, 'claude_md', ts) is None
     assert diffview.restore(proj, folder, 'claude_md', ts) == (
         False, 'that version is no longer on disk')
 
