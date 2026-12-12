@@ -638,3 +638,20 @@ def test_fyq1096_f1_a_read_command_answers_a_reply_id_the_same_wherever_it_lives
             return 'refused'
 
     assert kind(elsewhere) == kind('message_does_not_exist')
+
+
+# ── 11. fyq1567 F3: the ambiguity reply names a capped number of titles ──
+
+def test_an_ambiguity_reply_for_sixty_long_titles_fits_the_message_cap(tx):
+    """conversation.py ambiguous: 60 live missions folding to one key, 200-char
+    titles. The reply used to list all of them and overflow the 10 000-char Message
+    cap, so the reply transaction rolled back. Now it names 10 and says how many
+    more were left out, and the reply is written."""
+    posted = user_turn(tx, text='pause ' + 'T' * 200)
+    ms = [mission(tx, title='T' * 200) for _ in range(60)]
+    out = conversations().ambiguous(tx, actor=actor_of(tx), message_id=posted['message_id'],
+                                    mission_ids=[m.id for m in ms])
+    text = reply_message(tx, out).text
+    assert len(text) <= 10000
+    assert text.count('" (') == 10
+    assert '... and 50 more' in text

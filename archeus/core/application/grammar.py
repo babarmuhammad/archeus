@@ -52,6 +52,14 @@ _DONT = re.compile(r"(?:don['\u2019]?t|do not)\s+use\s+(.+)$", re.I | re.S)
 _FOR = re.compile(r'^(.*?)\s+for\s+(.+)$', re.I)
 
 
+def _words(norm):
+    """_WORDS over *norm* (whitespace already folded) with format (Cf) characters dropped
+    from the verb word only (fyq1567 F11): `pa<ZWSP>use X` is the pause verb, as titles
+    are Cf-folded. The rest stays as typed, so `all` and `stop` (_typed) stay strict."""
+    verb, sep, rest = norm.partition(' ')
+    return _WORDS.match(''.join(c for c in verb if unicodedata.category(c) != 'Cf') + sep + rest)
+
+
 def key(text):
     # ponytail: Cf (zero-width, soft hyphen, BOM) dropped after casefold and NFC, so a pasted
     # or dictated title matches the plain one (T-2735 f9)
@@ -70,7 +78,7 @@ def parse(text):
     d = _DONT.match(norm)
     if d is not None:
         return Parsed('dont_use', d.group(1).strip().rstrip('.!'))
-    m = _WORDS.match(norm)
+    m = _words(norm)
     if m is None or m.group(1).lower() not in VERBS:
         return None
     verb = VERBS[m.group(1).lower()]
@@ -83,7 +91,7 @@ def parse(text):
 
 def _raw_arg(text):
     """The argument as typed, sentence punctuation and all: a title may end in '!'."""
-    m = _WORDS.match(' '.join((text or '').split()))
+    m = _words(' '.join((text or '').split()))
     return (m.group(2) or '').strip() if m else ''
 
 

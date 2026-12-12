@@ -439,3 +439,17 @@ def test_a_use_in_a_thread_whose_mission_row_is_gone_is_the_brains(db):
     _write(db, account('A'))
     ghost = ids.new_id('mission')
     assert resolve(db, 'use A', mission=ghost) is None
+
+
+# ── fyq1567 F11: format characters are dropped from the verb word only ──
+
+def test_a_format_character_inside_the_verb_word_is_dropped():
+    """grammar.parse: `pa​use X` is the pause verb, as titles are Cf-folded;
+    the same for a Cf after the verb, before the space."""
+    assert grammar.parse('pa​use Phoenix') == grammar.Parsed('pause', 'Phoenix')
+    assert grammar.parse('pause​ Phoenix') == grammar.Parsed('pause', 'Phoenix')
+
+
+def test_the_all_keyword_stays_strict_under_a_format_character(db):
+    """fyq1566 / owner Q305 A: `pause a​ll` is never the bulk `pause all`."""
+    assert resolve(db, 'pause a​ll') is None

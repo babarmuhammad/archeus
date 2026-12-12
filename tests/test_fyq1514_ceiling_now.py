@@ -81,7 +81,8 @@ def test_a_ceiling_hand_off_is_killed_on_the_next_pass_not_after_the_pause_timeo
     m.tick()                                     # pass 2: the hand-off is acted on at once
     assert now[0] == before                      # no time passed: no waiting
     assert m.node.kills == ['ceiling']
-    assert 'ceiling' in M._NOW
+    assert 'ceiling' in M._HANDOFF_NOW          # the hand-off only (fyq1567 F8)
+    assert 'ceiling' not in M._NOW              # a STOPPING ceiling keeps its grace
 
 
 def test_a_limit_hand_off_is_still_killed_at_once(world):
