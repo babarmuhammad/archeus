@@ -620,6 +620,7 @@ def waive_handback(tx, *, actor, execution_id, reason):
     tx.update(entities.Execution, e.id, {'handback_waiver': reason.strip()}, actor=actor)
     _event(tx, 'execution.handback_waived', e, actor,
            {'reason': reason.strip(), 'report_status': e.report_status})
+    return {'execution_id': e.id, 'report_status': e.report_status}
 
 
 #: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q186)
@@ -1774,6 +1775,8 @@ class Executions:
 
     def estop(self, tx, **kw):
         return estop(tx, missions=self.missions, **kw)
+
+    waive_handback = staticmethod(waive_handback)
 
     rearm = staticmethod(rearm)
 

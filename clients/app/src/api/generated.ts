@@ -493,6 +493,12 @@ export interface GraphNode {
   [field: string]: unknown;
 }
 
+export interface HandbackWaived {
+  execution_id: string;
+  report_status: string;
+  [field: string]: unknown;
+}
+
 export interface Handoff {
   from: string | null;
   count: number;
@@ -1787,6 +1793,11 @@ export interface AbandonIntegrationRequest {
   idempotency_key: string;
 }
 
+export interface WaiveExecutionHandbackRequest {
+  reason: string;
+  idempotency_key: string;
+}
+
 export interface CreateAutomationRequest {
   name: string;
   trigger: Record<string, unknown>;
@@ -2075,6 +2086,8 @@ export const api = {
     send<ReviewRecorded>('POST', '/v1/missions/' + seg(id) + '/review', body),
   abandonIntegration: (send: Send, id: string, body: AbandonIntegrationRequest) =>
     send<IntegrationAbandoned>('POST', '/v1/tasks/' + seg(id) + '/integration/abandon', body),
+  waiveExecutionHandback: (send: Send, id: string, body: WaiveExecutionHandbackRequest) =>
+    send<HandbackWaived>('POST', '/v1/executions/' + seg(id) + '/handback/waive', body),
   attentionItems: (send: Send) =>
     send<Attention>('GET', paths.attentionItems()),
   missionTimeline: (send: Send, id: string, query: { before?: number; limit?: number } = {}) =>

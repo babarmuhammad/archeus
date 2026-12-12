@@ -432,6 +432,10 @@ class endpoints:
         return _path('/v1/tasks/{id}/integration/abandon', id_)
 
     @staticmethod
+    def waive_execution_handback(id_):
+        return _path('/v1/executions/{id}/handback/waive', id_)
+
+    @staticmethod
     def attention_items():
         return _path('/v1/attention')
 
