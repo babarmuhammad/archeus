@@ -1351,7 +1351,9 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     if e.state not in ('STARTING', 'RUNNING'):
         return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
     if seq <= e.hook_seq:
-        return _hook_answer(tx, actor, e, None, 'halt', 'request %d was already answered' % seq)
+        # fyq1556: the first answer to this request stands, and its call may be running now
+        return dict(_hook_answer(tx, actor, e, None, 'halt',
+                                 'request %d was already answered' % seq), call_runs=True)
     tok = (request or {}).get('token')
     if not (e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(
             token_hash(tok).encode(), e.hook_token_hash.encode())):

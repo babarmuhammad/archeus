@@ -737,6 +737,8 @@ class ExecutionManager:
             self._collect(e, p, st, budget_left=not p.get('backlog'))
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
+        if e.state != 'RUNNING':
+            p['advanced'] = time.monotonic()   # fyq1556: a wait (approval) is not quiet time
         if e.state == 'RUNNING' and self._idle(e, p):
             e = self._reload(e)                # _control may have moved it in this pass
             if e.state == 'RUNNING' and p.get('unreadable'):
@@ -804,25 +806,27 @@ class ExecutionManager:
 
     def _close_denied(self, p, req):
         """Core denied or halted this request, so its call gets no result line from the agent:
-        the open call it asked for is closed and the idle clock restarts (Q155). When the call's
-        tool line is not read yet, the request is kept and its line is closed when read (F3)."""
+        the open call it asked for stops holding the idle clock (Q155). A denial is not output:
+        it does not restart the clock (fyq1556, row 6). When the call's tool line is not read
+        yet, the request is kept and its line is closed when read (F3)."""
         for call_id, (_, call) in reversed(list(p.get('open_calls', {}).items())):
             if self._named(call_id, call, req) and call_id in p.get('tools_open', ()):
                 self._close_call(p, call_id)
-                p['advanced'] = time.monotonic()
                 return
         # ponytail: a denial whose tool line never comes stays in p['denied'] until the process
         # ends; a match is by id or by (tool, input), so a later line for the same call closes it
+        log.debug('execution: a denial names no open call yet; kept until its tool line is read')
         p.setdefault('denied', []).append(req)
 
     @staticmethod
     def _expire_calls(p, now):
         """Q155: a call with no result for OPEN_CALL_HOLD_S stops holding the idle clock, and the
-        quiet time is counted from the moment it stopped holding it."""
+        quiet time is counted from the moment it stopped holding it (fyq1556: never before the
+        call was seen)."""
         for call_id, (seen, _) in list(p.get('open_calls', {}).items()):
             if now - seen >= OPEN_CALL_HOLD_S:
                 ExecutionManager._close_call(p, call_id)
-                p['advanced'] = max(p.get('advanced', now), seen + OPEN_CALL_HOLD_S)
+                p['advanced'] = max(p.get('advanced', seen), seen + OPEN_CALL_HOLD_S)
 
     def _idle(self, e, p):
         """p11 §15.4: True once the stream has not grown for IDLE_OUTPUT_S with no tool call
@@ -993,7 +997,9 @@ class ExecutionManager:
                 log.warning('hook request %d of %s: %s', seq, e.id, err)
                 out = {'decision': 'halt', 'reason': 'Archeus could not judge the request'}
             self.node.respond(e.id, seq, req, out['decision'], out['reason'])
-            if out['decision'] in ('deny', 'halt') and req is not None:
+            # fyq1556: a repeated judgement of an answered request says the call still runs
+            if out['decision'] in ('deny', 'halt') and req is not None \
+                    and not out.get('call_runs'):
                 self._close_denied(p, req)
         return did
 
