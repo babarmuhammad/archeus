@@ -282,14 +282,15 @@ class ClaudeCodeAdapter:
             return base.ProcStatus('running')
         try:
             ended = base.read_json(os.path.join(handle.exec_dir, 'ended'))
-        except ValueError:                             # corrupt exit record: no readable exit
-            return base.ProcStatus('exited', None)     # (an OSError propagates: retried next pass)
+        except (OSError, ValueError):                  # unreadable exit record (corrupt, or not a
+            return base.ProcStatus('exited', None)     # file): no readable exit; the manager's
+                                                       # grace then charges it LOST (fyq1575)
         if ended is not None and not isinstance(ended, dict):
             return base.ProcStatus('exited', None)
         ended = ended or {}
         code = ended.get('exit_code')
         # a refused start never ran: its stream is not its own; a reconciled tombstone is no exit
-        if code is None and not ended.get('error') and ended.get('reconciled') is not True:
+        if code is None and 'error' not in ended and ended.get('reconciled') is not True:
             res = _scan(handle)[0]
             if res:
                 code = 1 if res.get('is_error') else 0

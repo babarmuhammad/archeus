@@ -94,7 +94,8 @@ def test_intent_with_marker_and_ended_tombstone_is_refused_uncharged(tmp_path, m
     paths = ExecPaths(execution_id)
     _write(paths.spawning, {'execution_id': execution_id, 'attempt': 1, 'process_seq': 1,
                             'at': 0})
-    _write(paths.ended, {'exit_code': None, 'at': 0})
+    # the shape base._refuse writes for a refused spawn (fyq1575: `error` is what makes it one)
+    _write(paths.ended, {'exit_code': None, 'at': 0, 'error': 'the spawn was refused'})
     calls = []
     m = _manager(calls)
 
