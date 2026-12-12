@@ -85,18 +85,24 @@ class Automations:
         is held and retried like an event, then quarantined for this process, and
         the other schedules still fire."""
         # fyq1512b: a refused stamp is never due, so re-arm it first (Q201 option A);
-        # a quarantined schedule is left as it is, and the next pass re-checks the rest
+        # a quarantined schedule is left as it is, and the next pass re-checks the rest.
+        # fyq1576: a re-arm that keeps failing is counted in schedules_held and
+        # quarantined by _claim_failed, the same counter and quarantine as a claim
         with self.db.read() as conn:
             refused = [a.id for a in A.refused_schedules(conn) if a.id not in self.schedule_faults]
         for aid in refused:
+            held = self.schedules_held.get(aid)
+            if held and self.clock() < held[1]:
+                continue
             try:
                 self.db.writer.execute(A.rearm, {'actor': self.actor, 'automation_id': aid})
+                self.schedules_held.pop(aid, None)
             except WriterClosed:
                 raise
             except WriterBusy:
                 continue                    # queue full: retried on the next pass
-            except Exception:
-                log.exception('automation: schedule %s could not be re-armed', aid)
+            except Exception as x:
+                self._claim_failed(aid, x, 're-arm')
         with self.db.read() as conn:
             ids = [a.id for a in A.due(conn, ev.now_iso())]
         fired = False
@@ -114,19 +120,25 @@ class Automations:
             except WriterBusy:
                 continue                    # queue full: retried on the next pass, no attempt charged
             except Exception as x:
-                attempts = (held[0] if held else 0) + 1
-                if MAX_ATTEMPTS <= attempts:
-                    self.schedules_held[aid] = (attempts, float('inf'))
-                    self.schedule_faults[aid] = 'quarantined after %d failures: %s' % (
-                        attempts, _reason(x))
-                    log.exception('automation: schedule %s quarantined after %d attempts',
-                                  aid, attempts)
-                else:
-                    self.schedules_held[aid] = (attempts, self.clock()
-                                                + self.retry_s * 2 ** (attempts - 1))
-                    log.warning('automation: schedule %s failed (attempt %d), held: %s',
-                                aid, attempts, x)
+                self._claim_failed(aid, x, 'claim')
         return fired
+
+    def _claim_failed(self, aid, x, step):
+        """One failed attempt on a schedule (`step`: 're-arm' or 'claim'): held with a
+        doubling wait, and after MAX_ATTEMPTS quarantined for this process with the reason."""
+        held = self.schedules_held.get(aid)
+        attempts = (held[0] if held else 0) + 1
+        if MAX_ATTEMPTS <= attempts:
+            self.schedules_held[aid] = (attempts, float('inf'))
+            self.schedule_faults[aid] = 'quarantined after %d failures: %s' % (
+                attempts, _reason(x))
+            log.exception('automation: schedule %s quarantined after %d %s attempts',
+                          aid, attempts, step)      # called from an except block: keeps the traceback
+        else:
+            self.schedules_held[aid] = (attempts, self.clock()
+                                        + self.retry_s * 2 ** (attempts - 1))
+            log.warning('automation: schedule %s %s failed (attempt %d), held: %s',
+                        aid, step, attempts, x)
 
     def _relevant(self, e):
         if A.settles(e):
