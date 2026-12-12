@@ -5125,7 +5125,10 @@ let VER_SEQ=0,DEFAULT_HOME='',ACTIVE_KEY='',HOMEKEYS=new Map();   // every read 
 /* the server names the active home by its absolute dir (active_dir) and sends one key per home
    (active_key, accounts[].key: normcase(realpath), see gui_api._home_key). Homes are compared by
    that key only; '' is the active home. A dir no listed account names compares as itself. */
-const homeKey=d=>!d||d===DEFAULT_HOME?ACTIVE_KEY:(HOMEKEYS.has(d)?HOMEKEYS.get(d):d);
+/* a home the server sent no key for (harness homes, launch targets): a Windows path folds case and
+   separators as normcase does, a POSIX path compares as written */
+const pathKey=d=>{const s=String(d);return /^[A-Za-z]:|\\/.test(s)?s.replace(/\//g,'\\').replace(/(.)\\+$/,'$1').toLowerCase():s.replace(/(.)\/+$/,'$1')};
+const homeKey=d=>!d||d===DEFAULT_HOME?ACTIVE_KEY:(HOMEKEYS.has(d)?HOMEKEYS.get(d):pathKey(d));
 const sameAcct=(a,b)=>homeKey(a)===homeKey(b);
 /* for a cfgdir that may be blank: blank matches only blank, never the active home */
 const sameHome=(a,b)=>(a||'')&&(b||'')?sameAcct(a,b):(a||'')===(b||'');

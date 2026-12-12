@@ -151,3 +151,17 @@ def test_harness_lookup_does_not_fold_case_of_a_posix_home():
     """)
     assert got['harness'] == 'codex'
     assert got['target'] == 'codex'
+
+
+@NEEDS_NODE
+def test_a_windows_home_off_the_plugins_page_still_folds_case_and_separators():
+    # review of fyq1564: harnessOf, targetOfCfgdir and the hand-off sort see homes the
+    # Plugins page never keyed (HOMEKEYS empty); a Windows path must still fold as before
+    got = _run("""
+        ST = { harnesses: [{ id: 'claude', homes: ['C:\\\\Users\\\\X\\\\.claude'] },
+                           { id: 'codex', homes: ['C:\\\\Users\\\\X\\\\.codex'] }],
+               launch_targets: [{ key: 'codex', cfgdir: 'C:\\\\Users\\\\X\\\\.codex' }] };
+        return { harness: harnessOf('c:/users/x/.codex/').id, target: targetOfCfgdir('c:\\\\users\\\\x\\\\.codex') };
+    """)
+    assert got['harness'] == 'codex'
+    assert got['target'] == 'codex'
