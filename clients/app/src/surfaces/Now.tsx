@@ -216,8 +216,9 @@ export function OfflineNow({ kept }: { kept: Kept[] }) {
                 const title = titleOf(i.ref, i.mission_id);
                 return (
                   <li key={i.kind + i.ref.id} className="row-item" data-ref={i.ref.kind + ':' + i.ref.id}>
-                    <StateBadge machine={own(MACHINE, i.kind) ?? ''} state={i.state} /> {attentionLabel(i)}
+                    <StateBadge machine={own(MACHINE, i.kind) ?? ''} state={i.state} />
                     {title ? <span className="title"> · {title}</span> : null}
+                    {' '}{attentionLabel(i)}
                     {i.reason ? ` · ${i.reason}` : null}
                   </li>
                 );
