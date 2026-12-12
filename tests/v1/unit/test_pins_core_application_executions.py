@@ -100,7 +100,7 @@ def test_spawn_wait_counts_the_trailing_failures_not_the_leading_ones(monkeypatc
     b = SimpleNamespace(stop_reason=None, started_at=iso(10), ended_at=None)
     c = SimpleNamespace(stop_reason='spawn', started_at=None, ended_at=iso(20))
     d = SimpleNamespace(stop_reason='spawn', started_at=None, ended_at=iso(30))
-    monkeypatch.setattr(X.rows, 'where', lambda conn, cls, **eq: [
+    monkeypatch.setattr(X.rows, 'listed', lambda conn, cls, **eq: [
         SimpleNamespace(entity=x, created_at=iso(0)) for x in (a, b, c, d)])
     got = X.spawn_wait(None, 't1', now)
     assert got == X._epoch(iso(30)) + X.spawn_wait_s(2)   # two failures in a row

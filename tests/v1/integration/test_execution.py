@@ -773,8 +773,8 @@ def _tick(x, acc, now, ended):
         ended_at=datetime.fromtimestamp(t, timezone.utc).isoformat())) for s, f, t in ended]
 
     def tick(tx, *, actor):
-        real = tx.where
-        tx.where = lambda cls, **eq: rows if cls is entities.Execution else real(cls, **eq)
+        real = tx.listed
+        tx.listed = lambda cls, **eq: rows if cls is entities.Execution else real(cls, **eq)
         return X.accounts_tick(tx, actor=actor, now=now)
     x.do(tick)
     return x.one(entities.Account, id=acc).health

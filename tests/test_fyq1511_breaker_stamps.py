@@ -112,11 +112,24 @@ def test_the_streak_reads_each_stamp_once(x, monkeypatch):
     assert len(found) == 3 and len(calls) == 3
 
 
-@pytest.mark.xfail(strict=True, reason='fyq1511 row 3 in accounts_tick: tx.where decodes every '
-                   'row and raises; a skip needs a tolerant read in the writer (owner question)')
-def test_accounts_tick_skips_a_row_that_will_not_decode(x, monkeypatch):
-    _tripped(x, monkeypatch)
-    bad = x.all(entities.Execution)[0].id
+def test_accounts_tick_and_spawn_wait_skip_a_row_that_will_not_decode(x, monkeypatch, caplog):
+    _no_popen(monkeypatch)
+    mid = x.ready(task('t1', 'write_repo'))
+    x.drive(mid, lambda: len(x.all(entities.Execution)) == 1)
+    (a,) = x.all(entities.Execution)
+
+    def two_more_failed_starts(tx, actor):
+        # two more failed starts of the same task: a streak of three, all decided
+        for n in (2, 3):
+            b = dataclasses.replace(a, id=ids.new_id('execution'), attempt=n, stop_reason='spawn',
+                                    charged=None, started_at=None, ended_at=a.ended_at)
+            tx.insert(b, actor=actor)
+            tx.append(events.new_event('mission.updated', Ref('mission', a.mission_id), actor,
+                                       payload={}, workspace=ids.GLOBAL_WORKSPACE))
+    x.do(two_more_failed_starts)
+    same = sorted(x.all(entities.Execution), key=lambda r: r.attempt)
+    bad = same[0].id                                 # the oldest row will not decode
+    good = same[1:]
     orig = entities.Execution._check
 
     def check(self):
@@ -124,4 +137,13 @@ def test_accounts_tick_skips_a_row_that_will_not_decode(x, monkeypatch):
             raise ValueError('stored stamp refused')
         orig(self)
     monkeypatch.setattr(entities.Execution, '_check', check)
-    assert x.do(lambda tx, actor: X.accounts_tick(tx, actor=actor, now=time.time())) is not None
+    with caplog.at_level(logging.WARNING, logger='archeus.core'):
+        caplog.clear()                               # the failed starts above log too
+        x.do(lambda tx, actor: X.accounts_tick(tx, actor=actor, now=time.time()))
+        assert caplog.text.count(bad) == 1
+        caplog.clear()
+        with x.db.read() as r:
+            until = X.spawn_wait(r, a.task_id, time.time())
+        assert caplog.text.count(bad) == 1
+    # the two good failed starts still count: a streak of two, not none
+    assert until == X._epoch(good[-1].ended_at) + X.spawn_wait_s(2)
