@@ -127,7 +127,7 @@ Phase P22, kind research, card fyq956. Base 5d2897b4. The fyq949 day table above
 
 ### Basis (measured)
 
-- `D:\Archeus\.collaboadmap	ime-log.jsonl`, 1475 records. Haiku build (104 records): active median 0.15 h, p25 0.05 h, p75 0.70 h, mean rounds 1.46. Haiku fix (628 records): active median 0.50 h, p25 0.30 h, p75 1.20 h. Claude merge (5 records): median 0.10 h; the brief's 0.1 h per card for coordinator review and merge is used.
+- `.collab/roadmap/time-log.jsonl`, 1475 records. Haiku build (104 records): active median 0.15 h, p25 0.05 h, p75 0.70 h, mean rounds 1.46. Haiku fix (628 records): active median 0.50 h, p25 0.30 h, p75 1.20 h. Claude merge (5 records): median 0.10 h; the brief's 0.1 h per card for coordinator review and merge is used.
 - Cards per row: a route, a SPA surface, a CLI verb or a migration counts as one card; one card is one defect or one small feature with a red test.
 - Per card: low = build p25 + merge 0.10 = 0.15 h. Likely = build median + fix median x (mean rounds - 1 = 0.46) + merge 0.10 = 0.48 h. High = build p75 + fix p75 (one fix round) + merge 0.10 = 2.00 h.
 - Time-stats factors (`time-stats.md`: haiku build x0.4, haiku fix x0.6 on likely) are not applied: the medians above are measured active time, not estimates.

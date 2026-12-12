@@ -103,7 +103,7 @@ Sizes of the table rows: S 25, M 20, L 6. The six L rows are pages that need the
 
 ## Estimate for the recommended work
 
-Method: raw size per item (S = 0.5 h, M = 1.5 h, L = 3 h, delete = 0.25 h, new page = its size) summed over every table row whose recommendation is update, rewrite, new page or delete (all 51 table rows), plus the ten new guides. Raw total: 74.75 h. The likely figure is raw x0.6, the haiku docs median in `D:\Archeus\.collab\roadmap\time-stats.md` (102 records; "multiply your likely estimate by x0.6"). Low = 0.5 times likely and high = 2 times likely; this band is a planning choice, not a median from the stats.
+Method: raw size per item (S = 0.5 h, M = 1.5 h, L = 3 h, delete = 0.25 h, new page = its size) summed over every table row whose recommendation is update, rewrite, new page or delete (all 51 table rows), plus the ten new guides. Raw total: 74.75 h. The likely figure is raw x0.6, the haiku docs median in `.collab/roadmap/time-stats.md` (102 records; "multiply your likely estimate by x0.6"). Low = 0.5 times likely and high = 2 times likely; this band is a planning choice, not a median from the stats.
 
 Recommended work: low 22.4 h / likely 44.9 h / high 89.7 h.
 

@@ -62,7 +62,7 @@ Read-only map of which independent security review exists for each V1 surface, a
 
 Raw inputs: six fresh reviews at 1.5 / 3 / 6 h (low / likely / high), five delta reviews at 0.5 / 1 / 2 h, the threat model is not counted. Raw totals: 11.5 / 23 / 46 h. Unchanged by the fyq979 triage, because no fresh review was added or removed.
 
-Calibration uses the review-card median in `D:\Archeus\.collab\roadmap\time-stats.md`: `haiku review`, x0.41 on the likely estimate (55 records; only 42 percent landed in the low..high range, so treat the spread as rough). Calibrated: low 4.7 h, likely 9.4 h, high 18.9 h.
+Calibration uses the review-card median in `.collab/roadmap/time-stats.md`: `haiku review`, x0.41 on the likely estimate (55 records; only 42 percent landed in the low..high range, so treat the spread as rough). Calibrated: low 4.7 h, likely 9.4 h, high 18.9 h.
 
 ## Notes
 
