@@ -144,7 +144,7 @@ Built (`entities.py:1277-1363`; `core/application/resources.py:27-28,69-71,93-12
 | account priority | `ResourcePolicy.priority`, global per account; registration order by default | not per project/mission (only mission `preferred_*`) |
 | harness priority, model preference | mission `preferred_harnesses`; own-call preference; `model_required` for own calls | task/mission model pins are V1.x-O2 |
 | account allow / deny | account `project_allow` / `project_deny`; mission `forbidden_accounts/harnesses` | no project-level *preference* |
-| resource ceilings | `allocation_pct` − `reserve_pct` (− `brain_reserve_pct` for tasks) on the provider's observed window; halt at the next tool boundary on crossing | — |
+| resource ceilings | `allocation_pct` − `reserve_pct` (− `brain_reserve_pct` for tasks) on the provider's observed window; on crossing, the process is killed at once like a limit (manager `_NOW` holds 'ceiling' since fyq1514, owner Q204) | — |
 | usage budgets | `budgets` {`tokens_per_day`, `cost_per_day`, `concurrency`} | **enforced only when the account has no readable usage window** (`router.py:265-276`) — C-35 |
 | remaining-capacity awareness | usage windows with `observed_at`, staleness penalty, projected bump; **unknown is `None`, never 0**; unknown + no budget = fallback-only (`router.py:70-79,267-268`, `usage.py:5-6`) | only Claude Code windows are polled; the SPA prints usage as raw JSON (`Control.tsx:217-296`) |
 | concurrency limits | `budgets.concurrency` | only on the no-window path; no per-harness cap |

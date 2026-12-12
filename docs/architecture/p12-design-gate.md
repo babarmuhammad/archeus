@@ -298,7 +298,7 @@ request id.
    (P11 D21); the user (`POST /v1/executions/{id}/handoff`). Breaker stops stay P11 stops: a
    storm of errors is a failure, not a continuity case.
 2. `RUNNING → HANDING_OFF` and the node's `HANDOFF` flag; the hook halts at the next tool call
-   (as for a pause). A limit is immediate (P11 `_NOW`): the process is killed at once. A
+   (as for a pause). A limit or a ceiling is immediate (P11 `_NOW`, ceiling added by fyq1514): the process is killed at once. A
    hand-off with no tool boundary within `pause_timeout` is killed as well — the checkpoint is
    Core's, so the process has nothing left to contribute.
 3. The process is gone → in **one transaction** (`record_handoff`): the checkpoint (§8), `HANDING_OFF
