@@ -93,3 +93,11 @@ def test_a_halt_whose_stop_failed_is_sent_again_on_the_next_pass(tmp_path, clock
     clock[0] += 1
     m._watch(e, None, False)
     assert tries == ['stream_unreadable', 'stream_unreadable']
+
+
+def test_a_pass_that_only_stops_reports_work_done(tmp_path, clock):
+    # Qwen T-2749 #8: the idle stop is work done, so the loop does not sleep as if idle
+    m, e, _ = _setup(tmp_path)
+    m._watch(e, None, False)
+    clock[0] += M.IDLE_OUTPUT_S + 1
+    assert m._watch(e, None, False)
