@@ -1314,7 +1314,7 @@ PAIR_START = {'type': 'object', 'properties': {
     'name': {'type': 'string', 'nullable': True},
     'host_label': {'type': 'string', 'nullable': True},
     'scopes': {'type': 'array', 'nullable': True,
-               'items': {'type': 'string', 'enum': ['observe', 'control', 'approve', 'admin']}}},
+               'items': {'type': 'string', 'enum': ['observe', 'control', 'approve']}}},
     'required': []}
 PAIR_REDEEM = {'type': 'object', 'properties': {
     'code': {'type': 'string'},

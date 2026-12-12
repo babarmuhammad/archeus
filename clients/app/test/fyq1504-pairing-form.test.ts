@@ -13,7 +13,8 @@ test('the pairing form offers no admin grant checkbox', () => {
   assert.doesNotMatch(pairStart, /Also grant admin/);
 });
 
-test('the pairing request always carries observe, control and approve, never admin', () => {
-  assert.match(pairStart, /scopes: \['observe', 'control', 'approve'\]/);
+// fyq1557: Core grants a paired client its default scopes (auth.PAIR_SCOPES); the form does not restate them
+test('the pairing request leaves the scopes to Core, never admin', () => {
+  assert.match(pairStart, /scopes: null/);
   assert.doesNotMatch(pairStart, /'admin'\]/);
 });
