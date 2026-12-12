@@ -563,8 +563,8 @@ class Conversations:
         named = ['"%s" (%s)' % (lifecycle.load(tx, entities.Mission, i).entity.title, i)
                  for i in mission_ids]
         return _reply(tx, actor, msg, it, 'More than one open mission has that title: %s. Which '
-                      'one do you mean? Reply with its id, for example "cancel %s".'
-                      % ('; '.join(named), mission_ids[0]))
+                      'one do you mean? Reply with its id, for example "%s %s".'
+                      % ('; '.join(named), msg.text.split()[0].lower(), mission_ids[0]))
 
     def apply_intent(self, tx, *, actor, message_id, proposal, called):
         """Apply a validated, resolved reading and end its call, in one

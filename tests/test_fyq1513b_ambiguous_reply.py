@@ -91,3 +91,15 @@ def test_the_ambiguity_helper_is_asked_only_when_resolve_gave_none(make, monkeyp
     r.post(CANCEL)
     assert r.pass_once()['changed'] is True
     assert calls == [CANCEL]                                    # asked once, when resolve gave None
+
+
+def test_the_example_in_the_reply_repeats_the_users_verb_not_cancel(make):
+    # a "pause" must not be answered with an example that would cancel the mission
+    r = make()
+    a = r.mission(title='Ship it')
+    r.mission(title='Ship it' + ZWJ)
+    posted = r.post('pause Ship it')
+    r.pass_once()
+    text = r.reply(posted['message_id']).text
+    assert '"pause %s"' % a.id in text or 'pause mission' in text
+    assert 'cancel' not in text
