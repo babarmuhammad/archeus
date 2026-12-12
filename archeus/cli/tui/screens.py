@@ -414,7 +414,7 @@ def card(app, doc, m, i, c, cid='primary'):
         # one card: Core pauses, then cancels, in the confirming turn (C-33)
         mi = app.read(endpoints.get_mission(id_))['data'] or {}
         live = mi.get('state') in ('EXECUTING', 'PAUSED')
-        acts = [Act('S', 'Stop mission', 'control',
+        acts = [Act('T', 'Stop mission', 'control',   # the mission screen's own Stop is S
                     lambda key, v: app.core.post(
                         endpoints.post_message(cid), {'text': 'stop', 'idempotency_key': key,
                                                       'confirm': {'message_id': m['id']}}),
@@ -1685,18 +1685,18 @@ def session_insp(app, doc, kind, sid, tab):
     _header(app, doc, 'Session', 'session', x['state'], path,
             T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']))
     doc.add('  ' + resources(app, x))
-    import uuid
+    # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
     if x['state'] != 'LOST':
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
-            'request_id': str(uuid.uuid4()), 'deliver_brief': True, 'idempotency_key': k}),
+            'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
             reread=reread, ident='resumes:' + sid)
     if x['state'] == 'OPEN':
         doc.act('C', 'Close', 'control', lambda k, v: app.core.post(endpoints.close_session(sid), {
             'idempotency_key': k}), reread=reread, ident='close:' + sid)
     harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
     doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
-        'request_id': str(uuid.uuid4()), 'harness_id': v['harness'],
+        'request_id': k, 'harness_id': v['harness'],
         'account_id': v.get('account') or None, 'model': v.get('model') or None,
         'reason': v.get('reason') or None, 'idempotency_key': k}),
         fields=[('harness', 'Target harness (required): %s' % (', '.join(harnesses) or '—'),
