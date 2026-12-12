@@ -23,3 +23,13 @@ def test_gc_run_names_a_skipped_account():
     src = APP_JS.read_text(encoding='utf-8')
     body = re.search(r'async function gcRun\(apply\)\{(.*?)\n\}', src, re.S).group(1)
     assert 'a.skipped' in body and 'a.file' in body
+
+
+def test_gc_apply_writes_its_result_after_the_redraw():
+    # Codex delta51 #2: drawPage rebuilds #gcOut empty, so a result written before it vanished
+    src = APP_JS.read_text(encoding='utf-8')
+    body = re.search(r'async function gcRun\(apply\)\{(.*?)\n\}', src, re.S).group(1)
+    branch = body[body.index('if(apply)'):]
+    branch = branch[:branch.index('return;')]
+    assert "await drawPage('client')" in branch
+    assert branch.index("await drawPage('client')") < branch.index('deleted ')
