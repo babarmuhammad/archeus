@@ -258,6 +258,20 @@ def test_a_row_divider_starts_past_the_leading_state_glyph():
     assert re.search(r'left:\s*var\(--row-text-inset\)', _rule(css, {'.row-item:has(> .state:first-child)::after'}))
 
 
+def test_a_linked_row_divider_starts_at_its_title():
+    """fyq1517 (Codex delta47 #2): a row whose state badge sits inside its link
+    (.row-link) draws its divider from the title, past the badge. The badge is
+    glyph plus state word and has no fixed width, so the divider follows the
+    title by anchor positioning; the static inset is the fallback for browsers
+    without anchor positioning."""
+    css = _css()[STYLES[0]]
+    assert re.search(r'anchor-scope:\s*--row-title', _rule(css, {'.row-item:has(> .row-link > .state:first-child)'}))
+    assert re.search(r'anchor-name:\s*--row-title', _rule(css, {'.row-item > .row-link > .state:first-child + .title'}))
+    body = _rule(css, {'.row-item:has(> .row-link > .state:first-child)::after'})
+    assert re.search(r'left:\s*anchor\(--row-title left', body)
+    assert re.search(r'left:\s*calc\(var\(--space-4\) \+ var\(--row-text-inset\)\)', body)
+
+
 def test_a_kept_divider_is_a_low_contrast_mix_of_the_text_colour():
     """Q172 rule 2: a divider that stays is 7 % of the text colour, not a
     surface-coloured line."""
