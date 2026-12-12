@@ -1,6 +1,7 @@
 """fyq1511 (triage T-2735 rows 1 to 5 and 12): the spawn breaker and the start wait
 read a refused stamp (out of window, or not a time) without raising, count the
-failure by its creation stamp (owner Q200, option A) and log one line per row.
+failure (owner Q200, option A; a refused failure is placed at now, fyq1569 Q302 A)
+and log one line per row.
 
 Each test drives a real entry point on a temp database: the spawn-failure path
 through refuse(), the breaker read through resources.breaker, the streak through
@@ -65,7 +66,7 @@ def test_a_refused_spawn_stamp_never_raises_and_still_trips_the_breaker(x, monke
     assert ev['payload']['breaker'] == 'open'
     with x.db.read() as r:
         assert resources.breaker(r, 'fake', time.time())['state'] == 'open'
-    assert 'counted by its creation' in caplog.text
+    assert 'placed at now' in caplog.text          # fyq1569 (Q302 A): a failure is placed at tx.now
     assert all(r.id in caplog.text for r in rows_)
 
 
