@@ -238,3 +238,14 @@ def test_resources_hint_separates_a_recorded_opt_in_from_admission(seams):
     assert 'what an execution loads is decided when it runs' in text
     assert ('An isolated execution never admits an MCP server, and loads an account or plugin '
             'source only once it is materialised, whatever the opt-in says.') in text
+
+
+def test_resources_hint_orders_the_set_with_tail_and_refuses_sources_today(seams):
+    # fyq1537 rows 7-9: "Set with" sits in the first hint; the isolated case names that an
+    # opt-in admits no MCP server and that an account or plugin source is refused today
+    text = ' '.join(e[1] for e in _render(FakeApp({endpoints.list_opt_ins(): {'opt_ins': []}})).log
+                    if e[0] == 'hint')
+    assert text.index('Set with "archeus executions opt-in|opt-out"') < text.index(
+        'An isolated execution never admits an MCP server')
+    assert 'opt-in or not' in text
+    assert 'is refused for it' in text

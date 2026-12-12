@@ -427,17 +427,36 @@ def card(app, doc, m, i, c, cid='primary'):
         return
     if type_ in ('pause', 'resume', 'cancel') and kind == 'mission':
         # Core asks with this card (A-PAUSE-1206); confirming posts the verb in the turn
-        # naming this message, and Core's stale-card check decides
+        # naming this message, and Core's stale-card check decides. The act is offered
+        # only where Core would take it (fyq1537): the mission's state, the card's
+        # based_on, and a card already confirmed in this session is no longer armed.
         label = {'pause': 'Pause mission', 'resume': 'Resume mission',
                  'cancel': 'Cancel mission'}[type_]
-        acts = [Act(type_[0].upper(), label, 'control',
-                    lambda key, v: app.core.post(
-                        endpoints.post_message(cid), {'text': type_, 'idempotency_key': key,
-                                                      'confirm': {'message_id': m['id']}}),
-                    reread=reread + [endpoints.get_mission(id_), endpoints.list_missions()],
-                    ident=ident + ':v')]
-        doc.add('    ' + T(app, '[%s] ' % type_, 'state.attention') + T(app, c.get('says') or ''),
-                acts=acts)
+        key = {'pause': 'V', 'resume': 'Q', 'cancel': 'J'}[type_]   # the mission screen has P R S
+        mi = app.read(endpoints.get_mission(id_))['data'] or {}
+        verbs = {'pause': ('pause',), 'resume': ('resume', 'unblock'), 'cancel': ('cancel',)}
+        if m['id'] in app.ui.get('confirmed_cards', ()):
+            reason = 'Already confirmed.'
+        elif not P.offers('mission', mi.get('state'), *verbs[type_]):
+            reason = 'This mission is %s.' % str(mi.get('state') or 'unknown').lower()
+        elif c.get('based_on') != mi.get('version'):
+            reason = 'This ask is not current.'
+        else:
+            reason = None
+
+        def run(k, v):
+            r = app.core.post(endpoints.post_message(cid), {'text': type_, 'idempotency_key': k,
+                                                            'confirm': {'message_id': m['id']}})
+            app.ui.setdefault('confirmed_cards', []).append(m['id'])
+            return r
+        # cancel is irreversible: it asks first, as its sibling Stop does (owner Q280)
+        acts = [Act(key, label, 'control', run, reread=reread + reread_mission(id_),
+                    confirm=('Cancel the mission now: a cancelled mission does not come back.'
+                             if type_ == 'cancel' else None),
+                    disabled=reason, ident=ident + ':v')]
+        doc.add('    ' + T(app, '[%s] ' % type_, 'state.attention')
+                + T(app, c.get('says') or 'mission %s' % id_),
+                target=None if c.get('says') else open_(kind, id_), acts=acts)
         return
     if type_ == 'change':
         # Core's proposal (P19 B10, ADR-0042 §3): confirming runs the existing
@@ -1022,12 +1041,13 @@ def resources_section(app, doc):
     # P20 D6 (ADR-0049): read-only here; `archeus executions opt-in|opt-out` sets them
     doc.h('What executions may load from their settings sources')
     doc.hint('Every execution excludes its account\'s, project\'s and local settings '
-             '(hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in. '
+             '(hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in '
+             '(an isolated one admits no MCP server, opt-in or not). '
              'An opt-in is a recorded owner decision; what an execution loads is decided '
-             'when it runs.')
+             'when it runs. Set with "archeus executions opt-in|opt-out"; read-only in this view.')
     doc.hint('An isolated execution never admits an MCP server, and loads an account or plugin '
              'source only once it is materialised, whatever the opt-in says. '
-             'Set with "archeus executions opt-in|opt-out"; read-only in this view.')
+             'Until then an account or plugin source is refused for it.')
     ol = doc.load(endpoints.list_opt_ins(), 'the opt-ins')
     if ol is not None:
         if not ol['opt_ins']:
