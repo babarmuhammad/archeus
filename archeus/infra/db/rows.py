@@ -172,15 +172,19 @@ def where(conn, cls, **eq):
     return [decode(cls, r) for r in _select(conn, cls, eq)]
 
 
-def listed(conn, cls, *, after_rowid=None, **eq):
+def listed(conn, cls, *, after_rowid=None, unreadable=None, **eq):
     """`where` for a listing: a row that will not decode is logged by id and skipped.
-    `get` still raises for that row. *after_rowid* reads only the rows past it."""
+    `get` still raises for that row. *after_rowid* reads only the rows past it. A policy
+    read passes a list as *unreadable*: each skipped raw row is appended to it, so the
+    read can hold the subject the row belongs to (fyq1523)."""
     out = []
     for r in _select(conn, cls, eq, after_rowid):
         try:
             out.append(decode(cls, r))
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
             log.warning('skipped an unreadable %s row %s: %s', table(cls), r['id'], err)
+            if unreadable is not None:
+                unreadable.append(r)
     return out
 
 

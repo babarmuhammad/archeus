@@ -205,10 +205,11 @@ class Tx:
     def where(self, cls, **eq):
         return rows.where(self.conn, cls, **eq)
 
-    def listed(self, cls, **eq):
+    def listed(self, cls, *, unreadable=None, **eq):
         """`where` for a tick or a wait that must not stop on one unreadable row: it is
-        logged by id and skipped (rows.listed)."""
-        return rows.listed(self.conn, cls, **eq)
+        logged by id and skipped (rows.listed). *unreadable*, a list, gets the raw row of
+        each skipped one, so the caller can hold the subject it belongs to."""
+        return rows.listed(self.conn, cls, unreadable=unreadable, **eq)
 
     def insert(self, entity, *, actor):
         """A new entity row at version 1. `actor` is the causing principal."""
