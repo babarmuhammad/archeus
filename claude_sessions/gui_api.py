@@ -3103,7 +3103,7 @@ _HISTORY_KEYS = ('claude_md', 'memory_graph', 'system_prompt')
 def _graph_obj(text):
     """A serialised graph read the way the memory store reads it: a BOM or UTF-16 is
     decoded, which plain json.loads rejects."""
-    return json.loads(jsonstore._decode(text.encode('utf-8', 'surrogateescape')))
+    return jsonstore.parse(text.encode('utf-8', 'surrogateescape'))
 
 
 def _graph_shape(text):

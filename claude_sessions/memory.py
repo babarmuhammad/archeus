@@ -153,10 +153,10 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
                 continue
             try:
                 try:
-                    text = jsonstore._decode(old_text.encode('utf-8', 'surrogateescape'))
+                    old = jsonstore.parse(old_text.encode('utf-8', 'surrogateescape'))
                 except UnicodeDecodeError:       # not UTF-8: keep the surrogate text, as before
-                    text = old_text.lstrip('\ufeff')
-                old = json.loads(text).get('entities') or []
+                    old = json.loads(old_text.lstrip('\ufeff'))
+                old = old.get('entities') or []
                 old_keys = {(e.get('repo'), e.get('name')) for e in old}
             except Exception:
                 continue
