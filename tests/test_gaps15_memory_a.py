@@ -127,8 +127,11 @@ def test_aged_holder_reclaimed(tmp_path, monkeypatch):
 
 
 def test_garbage_lock_removed(tmp_path):
+    # owner Q282 (fyq1589): only an unreadable lock past SCAN_LOCK_STALE_SEC is removed
     proj = _proj(tmp_path)
     p = _write_lock(proj, 'not json {')
+    old = time.time() - memory.SCAN_LOCK_STALE_SEC - 60
+    os.utime(p, (old, old))
     assert memory._read_scan_lock(proj) is None
     assert not os.path.exists(p)
 

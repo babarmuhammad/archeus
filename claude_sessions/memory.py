@@ -285,8 +285,8 @@ def _read_scan_lock(project_path):
             data = json.load(f)
     except Exception:
         data = None
-    if data is None and _claim_in_progress(p):
-        return {}                       # another worker's O_EXCL claim, JSON still unwritten
+    if data is None and (_claim_in_progress(p) or _lock_age(p) < SCAN_LOCK_STALE_SEC):
+        return {}                       # another worker's O_EXCL claim, or a young unreadable lock: busy
     stale = True
     if isinstance(data, dict):
         alive = _pid_alive(data.get('pid'))
