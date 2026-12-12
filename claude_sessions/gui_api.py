@@ -2381,7 +2381,8 @@ def api_memory_toggles(q, body):
     from . import hooks, memhub
     enc = body.get('enc', '')
     # all three values are checked before the first write, so a bad one leaves nothing changed
-    path = _known_project(body['path']) if body.get('path') else None
+    # only the rules write uses the folder; the tab sends it with every toggle
+    path = _known_project(body['path']) if 'rules' in body and body.get('path') else None
     budget = None
     if 'budget' in body:
         try:
