@@ -99,7 +99,7 @@ Real-CLI confirmation that a deny reason reaches the model is not in these cards
   1. Deliver at the next tool boundary as a one-time deny reason (Recommended): the run keeps going; the cost is one denied call and no delivery while the agent writes text only.
   2. Show the question in the lane and deliver it at the next run start or resume only: no mid-run effect, no hook risk, no answer before the run ends.
   3. Defer PV-39 to V2 until the Claude CLI has a send channel (adapter.py:269-270 is unimplemented): no risk now, no feature now.
-- Q-B (MR-4, holds SQQ-2): what an execution with an incomplete hand-back becomes.
+- Q-B (MR-4, holds SQQ-2): what an execution with an incomplete hand-back becomes. Decided (owner Q308, 2026-12-12): option 1, `report_invalid`.
   1. Status `report_invalid`, kept with measurements, bounded repair, accept refused until the coordinator waives with a reason (Recommended): matches MR-4's "rejected" (not accepted), mission note line 146, and Q186's "coordinator decides"; no automatic block of the run.
   2. Refuse the hand-back outright and store nothing: simplest reading of "rejected", but loses the measurements MR-4 says must survive a malformed report.
   3. Flag only, as Q186 says, with no accept gate: then MR-4's word "rejected" needs to be edited to "flagged" in the row.
