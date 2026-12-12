@@ -3226,12 +3226,12 @@ def api_deny_scan(q, body):
 
 
 def api_deny_apply(q, body):
-    from .denygen import scan_heavy, merge_deny
+    from .denygen import scan_heavy, merge_deny, not_written_reason
     path = _known_project(body.get('path'))
     pats = [p for p, _ in scan_heavy(path)]
     merged = merge_deny(path, pats)
     if merged is None:
-        return {'ok': False, 'error': 'settings.json not written (not a plain JSON object with a deny list, or the write failed); left unchanged'}
+        return {'ok': False, 'error': f'settings.json not written ({not_written_reason(path)}); left unchanged'}
     added, existed = merged
     return {'ok': True, 'added': added, 'existed': existed}
 

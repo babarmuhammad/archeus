@@ -418,7 +418,8 @@ def restore(project_path, proj_folder, key, ts):
         # other to win the next read
         from .memory import save_memory
         try:
-            data = json.loads(text)
+            # the snapshot is _read_exact text, BOM kept: decode it as the record path does
+            data = jsonstore.parse(text.encode('utf-8', 'surrogateescape'))
         except ValueError:
             return False, 'that snapshot is not valid JSON'
         return (True, 'restored memory graph') if save_memory(
