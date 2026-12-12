@@ -52,9 +52,9 @@ def _aged(path, days):
     return path
 
 
-# ── F1: a reference file quarantined during the sweep protects nothing ──
-# Owner question: tests/test_gaps6_claude_sessions_diskgc_b.py:171 pins the opposite
-# (a corrupt tags.json is treated as empty and the sibling transcript is removed).
+# ── F1: an unreadable reference file is kept in place and its account is skipped ──
+# fyq1528: the sweep no longer moves a reference file aside, so the file stays
+# where it is and its transcripts survive (the account is skipped).
 
 @pytest.mark.parametrize('ref', ['tags.json', 'last-session.json'])
 def test_a_reference_file_quarantined_during_the_sweep_keeps_its_transcripts(
@@ -69,7 +69,7 @@ def test_a_reference_file_quarantined_during_the_sweep_keeps_its_transcripts(
     keep = _aged(acct / 'projects' / 'D--x' / 'aaaa.jsonl', 400)
     diskgc.run(days=30, apply=True, cfgdir=str(acct))
     assert keep.exists()
-    assert not path.exists()
+    assert path.exists()
 
 
 # ── F2: an overflowing port (1e400 parses to inf) is skipped, not raised ──

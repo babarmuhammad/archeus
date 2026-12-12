@@ -66,8 +66,12 @@ def run(days=0, apply=False, cfgdir=None):
     for name, d in accounts:
         limit = days or policy_days(d)
         cutoff = time.time() - limit * 86400
-        referenced = _referenced_sessions(d, apply)
-        if referenced is None:
+        try:
+            referenced = _referenced_sessions(d)
+        except _Unreadable as e:
+            out.append({'account': name, 'dir': d, 'days': limit,
+                        'bytes': 0, 'files': 0, 'kept_referenced': 0,
+                        'stores': [], 'skipped': e.why, 'file': e.path})
             continue
         rows, size, n, k = _sweep(d, cutoff, referenced, apply)
         out.append({'account': name, 'dir': d, 'days': limit,
@@ -81,40 +85,55 @@ def run(days=0, apply=False, cfgdir=None):
             'kept': kept}
 
 
+class _Unreadable(Exception):
+    """A reference file the sweep cannot trust: its account is skipped, not swept."""
+
+    def __init__(self, path, why):
+        super().__init__(path, why)
+        self.path = path
+        self.why = why
+
+
 def _faulted(path):
-    # a quarantine clears the unreadable mark but leaves last_corruption set
-    k = os.path.abspath(path)
-    return k in jsonstore.unreadable or k in jsonstore.last_corruption
+    # the most recent read of this path failed: jsonstore marks it unreadable
+    # when it is kept in place (quarantine=False), and clears the mark on success
+    return os.path.abspath(path) in jsonstore.unreadable
 
 
-def _referenced_sessions(cfgdir, apply):
+def _referenced_sessions(cfgdir):
     """Session ids archeus's own state points at. These are never candidates.
 
     Deliberately generous: a session named, tagged, or listed as recent stays
     regardless of age, because those are the ones the user came back for.
-    Returns None when a reference file could not be read: then nothing is known
-    to be unreferenced, so the account is skipped.
+    The reference files are read with quarantine=False: this pass never moves
+    one aside, because the next pass would find it gone and delete what it
+    protected. Raises _Unreadable when one cannot be trusted, so nothing in
+    that account is known to be unreferenced and the account is skipped.
     """
     ids = set()
     from . import store
     root = store.projects_root(cfgdir)
     lastpath = os.path.join(root, 'last-session.json')
-    last = jsonstore.load(lastpath, default=[], expect=(list, dict), quarantine=apply)
+    last = jsonstore.load(lastpath, default=[], expect=(list, dict), quarantine=False)
     if _faulted(lastpath):
-        return None
+        raise _Unreadable(lastpath, 'unreadable or wrong type')
+    last_ids = set()
     for v in last.values() if isinstance(last, dict) else last:
         sid = v.get('session_id') if isinstance(v, dict) else v
         if isinstance(sid, str) and sid:
-            ids.add(sid)
+            last_ids.add(sid)
+    if last and not last_ids:
+        raise _Unreadable(lastpath, 'no session id in it')
+    ids |= last_ids
     for proj in _subdirs(root):
         for n in _listdir(proj):
             # a .name or a tag entry means the user did something deliberate
             if n.endswith('.name'):
                 ids.add(n[:-len('.name')])
         tagpath = os.path.join(proj, 'tags.json')
-        tags = jsonstore.load(tagpath, expect=dict, quarantine=apply)
+        tags = jsonstore.load(tagpath, expect=dict, quarantine=False)
         if _faulted(tagpath):
-            return None
+            raise _Unreadable(tagpath, 'unreadable or wrong type')
         ids.update(k for k, v in tags.items() if v)
     return ids
 

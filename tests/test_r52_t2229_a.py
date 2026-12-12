@@ -29,7 +29,7 @@ def test_f1_absent_tags_file_does_not_break_the_disk_gc(tmp_path):
     proj = os.path.join(cfg, 'projects', 'p1')
     os.makedirs(proj)
     open(os.path.join(proj, 'abc.name'), 'w').close()
-    got = diskgc._referenced_sessions(cfg, apply=False)
+    got = diskgc._referenced_sessions(cfg)
     assert got is not None and 'abc' in got
 
 
