@@ -66,6 +66,10 @@ PROGRESS_S = 1.0
 #: how long a tool request may wait behind an unread stream backlog before it is answered
 #: anyway (Q140 b, owner 2026-12-11; p11 §19)
 TOOL_HOLD_S = 2.0
+#: how long an unreadable stream must stay unreadable, with no readable pass in between, before a
+#: due request is refused and the execution halted (Q317, owner 2026-12-12: a short scanner or
+#: sharing lock must not kill a live run)
+UNREADABLE_GRACE_S = 10.0
 #: context pressure that hands an execution off (execution-architecture §6), and
 #: what the PreCompact backstop counts as (p12-design-gate §13.1; ADR-0047 §3)
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = P.PRESSURE_HANDOFF, P.PRESSURE_PRECOMPACT
@@ -793,7 +797,10 @@ class ExecutionManager:
         """A tool call is open from its `tool` line. It keeps when it was seen and what it asked
         for: a Core denial names the call by tool and input, not by id."""
         call = _call_key(ev.get('name'), ev.get('input'))
-        for req in p.get('denied', ()):             # F3: answered before this line was read
+        for req in list(p.get('denied', ())):       # F3: answered before this line was read
+            if now - req.get('parked_at', now) >= OPEN_CALL_HOLD_S:
+                p['denied'].remove(req)             # fyq1584 F-C: its line never came; stop matching
+                continue
             if ExecutionManager._named(ev['id'], call, req):
                 p['denied'].remove(req)
                 return
@@ -823,10 +830,11 @@ class ExecutionManager:
             if self._named(call_id, call, req) and call_id in p.get('tools_open', ()):
                 self._close_call(p, call_id)
                 return
-        # ponytail: a denial whose tool line never comes stays in p['denied'] until the process
-        # ends; a match is by id or by (tool, input), so a later line for the same call closes it
+        # a denial whose tool line never comes is dropped after OPEN_CALL_HOLD_S (fyq1584 F-C), so
+        # a later identical call is not swallowed; within that bound a match is by id or by
+        # (tool, input), so a late line for the same call still closes it
         log.debug('execution: a denial names no open call yet; kept until its tool line is read')
-        p.setdefault('denied', []).append(req)
+        p.setdefault('denied', []).append(dict(req, parked_at=time.monotonic()))
 
     @staticmethod
     def _expire_calls(p, now):
@@ -878,7 +886,11 @@ class ExecutionManager:
         except OSError as err:
             # an unreadable stream must not hold up the control and liveness checks (§8.1)
             log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
-            p['unreadable'] = str(err) or 'read error'   # _hooks refuses a due request (F2)
+            # the kind and errno only: an OSError string names the execution's runtime path, and
+            # this text reaches the agent's deny and the halt reason (T-2771 F-E); str(err) is
+            # in the log line above. _hooks refuses a due request after the grace (F2, Q317)
+            p['unreadable'] = type(err).__name__ + (' errno %s' % err.errno
+                                                    if err.errno is not None else '')
             p.setdefault('unreadable_since', time.monotonic())
             return False
         p.pop('unreadable_since', None)
@@ -973,9 +985,7 @@ class ExecutionManager:
             due = {seq: now - t >= TOOL_HOLD_S for seq, t in p['held'].items()}
             if p.get('unreadable'):
                 return self._refuse_unreadable(e, p, pending, due)   # F2
-            # the end's and the restart's rule, not the field alone: a resumed legacy
-            # row keeps None beside the record that makes it isolated (T-036)
-            known = self._isolated(e, self._isolation_record(e.id))
+        known = None                        # read once, on the first request answered this pass
         for seq, req in pending:
             if p.get('backlog') and not due[seq]:
                 continue                    # held: answered on a later pass, after its hold
@@ -983,6 +993,10 @@ class ExecutionManager:
             if req is None:
                 self.node.respond(e.id, seq, None, 'halt', 'the request could not be read')
                 continue
+            if known is None:
+                # the end's and the restart's rule, not the field alone: a resumed legacy
+                # row keeps None beside the record that makes it isolated (T-036)
+                known = self._isolated(e, self._isolation_record(e.id))
             workdir = e.workdir or ExecPaths(e.id).work
             cwd = req.get('cwd')
             git = e.branch and not known
@@ -1017,11 +1031,13 @@ class ExecutionManager:
         """Q265 option 1 (fyq1532): with the stream unreadable no request can be judged. A request
         whose hold is due is refused, and the execution is halted once, fail closed, with the
         reason naming the stream (the idle clock is held while it is unreadable, so nothing else
-        would end it). Before its hold a request waits, as any other does."""
+        would end it). Before its hold a request waits, as any other does. Q317 (fyq1584): the
+        refusal waits for UNREADABLE_GRACE_S of continuous unreadable passes."""
         why = 'the execution stream is unreadable (%s)' % p['unreadable']
         refused = False
+        grace_over = time.monotonic() - p['unreadable_since'] >= UNREADABLE_GRACE_S
         for seq, req in pending:
-            if not due[seq]:
+            if not due[seq] or not grace_over:
                 continue
             self.node.respond(e.id, seq, req, 'deny', 'Archeus refused the request: ' + why)
             if req is not None:

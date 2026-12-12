@@ -47,7 +47,8 @@ def test_a_stream_unreadable_for_the_idle_limit_stops_the_execution(tmp_path, cl
     stops = _stops(m)
     assert len(stops) == 1, 'an unreadable stream with nothing pending was watched forever'
     assert stops[0]['stop_reason'] == 'stream_unreadable'
-    assert 'disk gone' in stops[0]['reason']
+    assert 'OSError' in stops[0]['reason'] and 'disk gone' not in stops[0]['reason'], \
+        'the OSError text reached the stop reason (fyq1584 F-E)'
 
 
 def test_a_readable_pass_starts_the_bound_again(tmp_path, clock):

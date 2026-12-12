@@ -1089,7 +1089,10 @@ one until the client map gets a line for it (open point in the triage).
 `entities.STOP_REASONS` gains `stream_unreadable`. While an execution's stream cannot be read, no
 pending hook request can be judged against what the agent wrote first, and the idle clock is held,
 so nothing else would end the execution. A request whose own hold (`TOOL_HOLD_S`) has passed is
-refused, and the execution is halted once, fail closed, through `executions.stop` with this reason.
+refused once the stream has been unreadable for `UNREADABLE_GRACE_S` (10 s) without a readable pass
+in between (Q317, fyq1584; it was `TOOL_HOLD_S` before), and the execution is halted once, fail
+closed, through `executions.stop` with this reason. The reason and the agent's deny name the error
+kind and errno only, never the path (T-2771 F-E).
 It is charged (not in `executions.UNCHARGED`), like `output_idle`. The hold gate also changed in the
 same card: the held map is rebuilt on every pass (a reused request number starts a new hold), each
 request is due on its own stamp rather than on the oldest, and a request denied before its tool line
