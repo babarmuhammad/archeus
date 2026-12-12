@@ -109,17 +109,20 @@ def _read(path):
 # ── Core's own deny closes the call ─────────────────────────────────────────
 
 def test_a_call_denied_by_core_with_no_result_line_does_not_hold_the_clock(clock):
+    # fyq1556 row 6: the denial stops the hold but is not output, so it does not restart the
+    # clock either: the quiet time runs from the last pass that held the call (t)
     m, e, p = _rig(clock)
     _open(m, e, p, clock, 'Read', _read('a.txt'))
-    m._watch(e, None, False)                        # baseline while the call is open
+    m._watch(e, None, False)                        # baseline while the call is open (t)
+    t_held = clock.t
     clock.t += 5
     _deny(m, e, p, 'Read', _read('a.txt'))          # Core denies it: no tool_result will come
     assert 'tu_1' not in p['tools_open']
     m._watch(e, None, False)                        # baseline after the deny
-    clock.t += IDLE - 1
+    clock.t = t_held + IDLE - 1
     m._watch(e, None, False)
     assert _stops(m) == []
-    clock.t += 1                                    # 20 min of silence since the deny
+    clock.t += 1                                    # 20 min since the call was last held
     m._watch(e, None, False)
     assert [kw['stop_reason'] for kw in _stops(m)] == ['output_idle']
 

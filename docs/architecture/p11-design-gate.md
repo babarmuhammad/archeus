@@ -588,8 +588,13 @@ text names the window. A tool call is open from its `tool` line to the `tool_res
 id; the clock holds meanwhile and restarts at that result. Two rules close a call that would
 otherwise hold the clock forever (owner answer Q155, 2026-12-11, option 3, both): a deny or halt
 that Core itself gives the request closes the open call it names (by the request's `tool_use_id`,
-or by the same tool and input when a request carries none; fyq1500), and an open call stops holding the clock `OPEN_CALL_HOLD_S` (3600 s) after it was
-seen, the quiet time then counting from that moment. A restart rebuilds the open ids from
+or by the same tool and input when a request carries none; fyq1500), except a repeated judgement
+of an answered request, which says the call still runs (fyq1556). A denial is not output: it
+closes the call but does not restart the clock (fyq1556). An open call stops holding the clock
+`OPEN_CALL_HOLD_S` (3600 s) after it was seen, the quiet time then counting from that moment, and
+never from before the call was seen (fyq1556). Time in any state but RUNNING (an approval wait)
+is not quiet time: the clock is set at each such pass, so the first RUNNING pass does not stop
+the execution (fyq1556). A restart rebuilds the open ids from
 the stream before any idle check; a call the replay reopens counts its age from the replay. The first sample only records the baseline, and a read error pauses
 the clock (of the size or of the stream itself, fyq1500): it is not silence. A tool id that is
 not a non-empty string names no call. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
