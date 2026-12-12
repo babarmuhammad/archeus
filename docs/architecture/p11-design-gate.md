@@ -1090,3 +1090,8 @@ same card: the held map is rebuilt on every pass (a reused request number starts
 request is due on its own stamp rather than on the oldest, and a request denied before its tool line
 was read closes that call when the line arrives. The client shows the generic stop-reason label
 until the client map gets a line for it.
+
+Card fyq1536 (Qwen T-2758 F3) bounds the same hold when no request is pending: once the stream has
+been unreadable for `IDLE_OUTPUT_S` without a readable pass in between, the idle check fires and the
+execution is stopped with `stream_unreadable` (not `output_idle`), its reason naming the read error.
+A readable pass starts the bound again.
