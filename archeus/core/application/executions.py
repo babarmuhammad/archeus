@@ -174,7 +174,7 @@ def _placed(x, created_at):
     return dataclasses.replace(x, **{field: created_at}), at.timestamp()
 
 
-def _newest(conn, harness_id, now):
+def _newest(conn, harness_id, now, unreadable=None):
     """The harness's counting executions (a failed start, a start, a trial INTENT)
     decided at or before *now*, newest first by when each was decided (a failed start's
     end, a start, a trial's creation). A row decided
@@ -210,6 +210,8 @@ def _newest(conn, harness_id, now):
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
             log.warning('execution %s will not decode, not counted by the breaker: %s',
                         rec['id'], err)
+            if unreadable is not None:
+                unreadable.append(rec['id'])
             continue
         if x.harness_id != harness_id or not (
                 x.stop_reason == 'spawn' or x.started_at or x.state == 'INTENT'):
@@ -223,8 +225,14 @@ def _newest(conn, harness_id, now):
 
 
 def spawn_breaker(conn, harness_id, now):
-    """The harness's breaker with the latest failure's reason, or None."""
-    fails, trial = spawn_streak(_newest(conn, harness_id, now))
+    """The harness's breaker with the latest failure's reason, or None. Fail closed
+    (fyq1523): a candidate row of this harness that will not decode may be a failed start,
+    so the harness is held open for one wait while such a row is among the newest."""
+    unreadable = []
+    fails, trial = spawn_streak(_newest(conn, harness_id, now, unreadable))
+    if unreadable:
+        return {'state': 'open', 'until': now + SPAWN_WAIT_S,
+                'error': 'execution %s will not decode' % unreadable[0]}
     b = breaker_state([_epoch(x.ended_at) for x in fails], trial, now)
     return b and dict(b, error=max(fails, key=lambda x: _epoch(x.ended_at)).summary)
 
@@ -236,8 +244,12 @@ def spawn_wait_s(n):
 def spawn_wait(conn, task_id, now):
     """Until when (epoch) the task waits after its failed starts in a row, or None."""
     # a row decided after now is a backward clock step's, not history yet (as _newest)
-    decided = [_placed(r.entity, r.created_at) for r in rows.listed(conn, entities.Execution,
-                                                                   task_id=task_id)]
+    unreadable = []
+    decided = [_placed(r.entity, r.created_at)
+               for r in rows.listed(conn, entities.Execution, task_id=task_id,
+                                    unreadable=unreadable)]
+    if unreadable:                  # fail closed (fyq1523): the task waits while the row stays bad
+        return now + SPAWN_WAIT_S
     xs = [x for x, at in sorted((p for p in decided if p is not None), key=lambda p: p[1])
           if at <= now]
     n = next((i for i, x in enumerate(reversed(xs)) if x.stop_reason != 'spawn'), len(xs))
@@ -1524,16 +1536,36 @@ def account_limited(tx, *, actor, account_id, resets_at=None, now=None):
     return {'account_id': a.id, 'limited_until': until}
 
 
+def _held_accounts(unreadable):
+    """The accounts that unreadable execution rows belong to, by the account_id in each
+    row's body (account_id is not a column). None when a body is not JSON: its account is
+    unknown, so every account is held this pass (fyq1523)."""
+    held = set()
+    for rec in unreadable:
+        try:
+            account = json.loads(rec['body']).get('account_id')
+        except (ValueError, TypeError, AttributeError, RecursionError):
+            return None
+        if account:
+            held.add(account)
+    return held
+
+
 def accounts_tick(tx, *, actor, now=None):
     """Time-driven account moves: LIMITED past its reset -> AVAILABLE; the
-    breaker (per registered account, resource/auth failures only)."""
+    breaker (per registered account, resource/auth failures only). An account with an
+    unreadable execution row is not eligible this pass (fyq1523); the rest go on."""
     now = time.time() if now is None else now
     moved = []
-    ended = [r.entity for r in tx.listed(entities.Execution)
+    unreadable = []
+    ended = [r.entity for r in tx.listed(entities.Execution, unreadable=unreadable)
              if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at
              and instants.instant(r.entity.ended_at) is not None]
+    held = _held_accounts(unreadable)
     for r in tx.where(entities.Account):
         a, since = r.entity, _epoch(r.updated_at)
+        if held is None or a.id in held:
+            continue
         if a.health == 'LIMITED' and a.limited_until and limit_passed(a.limited_until, now):
             lifecycle.fire(tx, entities.Account, a.id, 'reset_time_passed', actor=actor,
                            reason='the limit reset at %s' % a.limited_until,

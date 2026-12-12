@@ -63,7 +63,7 @@ class Tx:
             return list(self.accounts)
         raise AssertionError(cls)
 
-    def listed(self, cls):
+    def listed(self, cls, unreadable=None):
         if cls is entities.Execution:
             return list(self.executions)
         raise AssertionError(cls)

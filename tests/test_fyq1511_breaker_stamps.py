@@ -87,7 +87,9 @@ def test_a_refused_start_stamp_still_counts_in_the_start_wait(x, monkeypatch):
         assert X.spawn_wait(r, a.task_id, time.time()) is None
 
 
-def test_an_execution_row_that_will_not_decode_is_skipped_and_logged(x, monkeypatch, caplog):
+def test_an_execution_row_that_will_not_decode_holds_its_harness_and_is_logged(x, monkeypatch, caplog):
+    # fyq1523: fail closed. The row may be one of the three failed starts, so the harness is held
+    # open for the wait (it is not skipped: two counted rows would leave the breaker closed)
     _tripped(x, monkeypatch)
     bad = x.all(entities.Execution)[0].id
     orig = entities.Execution._check
@@ -98,7 +100,9 @@ def test_an_execution_row_that_will_not_decode_is_skipped_and_logged(x, monkeypa
         orig(self)
     monkeypatch.setattr(entities.Execution, '_check', check)
     with caplog.at_level(logging.WARNING, logger='archeus.core'), x.db.read() as r:
-        assert resources.breaker(r, 'fake', time.time()) is None     # two counted, not three
+        held = resources.breaker(r, 'fake', time.time())
+    assert held is not None and held['state'] == 'open'
+    assert bad in held['error']
     assert bad in caplog.text
 
 
@@ -112,7 +116,7 @@ def test_the_streak_reads_each_stamp_once(x, monkeypatch):
     assert len(found) == 3 and len(calls) == 3
 
 
-def test_accounts_tick_and_spawn_wait_skip_a_row_that_will_not_decode(x, monkeypatch, caplog):
+def test_accounts_tick_and_spawn_wait_hold_a_row_that_will_not_decode(x, monkeypatch, caplog):
     _no_popen(monkeypatch)
     mid = x.ready(task('t1', 'write_repo'))
     x.drive(mid, lambda: len(x.all(entities.Execution)) == 1)
@@ -129,7 +133,6 @@ def test_accounts_tick_and_spawn_wait_skip_a_row_that_will_not_decode(x, monkeyp
     x.do(two_more_failed_starts)
     same = sorted(x.all(entities.Execution), key=lambda r: r.attempt)
     bad = same[0].id                                 # the oldest row will not decode
-    good = same[1:]
     orig = entities.Execution._check
 
     def check(self):
@@ -137,13 +140,15 @@ def test_accounts_tick_and_spawn_wait_skip_a_row_that_will_not_decode(x, monkeyp
             raise ValueError('stored stamp refused')
         orig(self)
     monkeypatch.setattr(entities.Execution, '_check', check)
+    now = time.time()
     with caplog.at_level(logging.WARNING, logger='archeus.core'):
         caplog.clear()                               # the failed starts above log too
-        x.do(lambda tx, actor: X.accounts_tick(tx, actor=actor, now=time.time()))
+        x.do(lambda tx, actor: X.accounts_tick(tx, actor=actor, now=now))
         assert caplog.text.count(bad) == 1
         caplog.clear()
         with x.db.read() as r:
-            until = X.spawn_wait(r, a.task_id, time.time())
+            until = X.spawn_wait(r, a.task_id, now)
         assert caplog.text.count(bad) == 1
-    # the two good failed starts still count: a streak of two, not none
-    assert until == X._epoch(good[-1].ended_at) + X.spawn_wait_s(2)
+    # fyq1523, fail closed: the task waits one wait while its row will not decode (not a
+    # streak of the two good starts, which the old skip allowed)
+    assert until == now + X.SPAWN_WAIT_S
