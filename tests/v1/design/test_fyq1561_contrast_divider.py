@@ -30,8 +30,8 @@ def _selectors(selector_list):
 
 
 def test_each_high_contrast_block_strengthens_the_divider():
-    """Q172 rule 2 / tokens.json high_contrast: lines thicken, so --divider (the
-    kept row and timeline separator) takes the strong line colour in both high-contrast
+    """Q172 rule 2 / tokens.json high_contrast: the divider (the kept row and
+    timeline separator) takes the strong line colour in both high-contrast
     selectors. The selectors must be plain html[...] (specificity above :root), not :where()."""
     rules = _rules(_css())
     for block in HIGH_CONTRAST:
@@ -52,6 +52,20 @@ def test_every_selector_in_a_high_contrast_width_list_draws_a_border():
               if any(t in _selectors(s) and re.search(r'(^|[\s;])border(-(top|right|bottom|left))?\s*:|border-style', b)
                      for s, b in rules)}
     assert targets - styled == set(), sorted(targets - styled)
+
+
+def test_row_separators_stay_one_px_under_high_contrast():
+    """Q298 (owner answer A, 2026-12-12): high-contrast row separators change colour
+    only. .rows and .row-item::after keep their 1 px border and take --divider;
+    the controls and cards keep the --hairline width."""
+    rules = _rules(_css())
+    widened = set()
+    for s, b in rules:
+        if 'border-width: var(--hairline' in b:
+            widened |= _selectors(s)
+    assert '.rows' not in widened, sorted(widened)
+    assert '.row-item::after' not in widened, sorted(widened)
+    assert '.btn' in widened and '.card' in widened and 'input' in widened, sorted(widened)
 
 
 def test_divider_falls_back_to_the_line_colour_without_color_mix():

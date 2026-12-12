@@ -1866,8 +1866,7 @@ html[data-motion='reduced'] *::after {
     --divider: var(--line-strong);
   }
 
-  :where(html:not([data-contrast='standard'])) .rows,
-  :where(html:not([data-contrast='standard'])) .row-item::after,
+  /* row separators (.rows, .row-item::after) stay 1 px: colour only (Q298) */
   :where(html:not([data-contrast='standard'])) .att,
   :where(html:not([data-contrast='standard'])) .card,
   :where(html:not([data-contrast='standard'])) .btn,
@@ -1892,8 +1891,6 @@ html[data-contrast='high'] {
   --divider: var(--line-strong);
 }
 
-:where(html[data-contrast='high']) .rows,
-:where(html[data-contrast='high']) .row-item::after,
 :where(html[data-contrast='high']) .att,
 :where(html[data-contrast='high']) .card,
 :where(html[data-contrast='high']) .btn,
