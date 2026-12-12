@@ -318,7 +318,9 @@ def state_payload():
     return {
         'projects': list_projects(),
         'recent': _harnesses.with_home_keys(recent),
-        'accounts': [{'name': n, 'dir': d} for n, d in all_config_dirs()],
+        'accounts': [{'name': r['name'], 'dir': r['cfgdir'], 'key': r['cfgdir_key']}
+                     for r in _harnesses.with_home_keys(
+                         [{'name': n, 'cfgdir': d} for n, d in all_config_dirs()])],
         'active_cfgdir': _c.config_dir,
         'options': {
             # LIVE roster (models.py), floor-backed. The three saved pins ride

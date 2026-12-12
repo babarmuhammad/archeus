@@ -68,3 +68,16 @@ def test_hand_off_sort_keeps_the_plain_own_home_first():
         return { first: asked[0][1][0].options[0][0] };
     """)
     assert got['first'] == '/h/other'
+
+
+@NEEDS_NODE
+def test_an_account_home_from_the_state_compares_by_its_sent_key():
+    # an account dir (ST.accounts) and a session's cfgdir spelled differently: both come from
+    # the server, so both carry the key and they are one home even before Plugins is opened
+    got = _run("""
+        ST = { accounts: [{ name: 'work', dir: 'C:\\\\Users\\\\X\\\\.claude-work', key: 'c:\\\\users\\\\x\\\\.claude-work' }],
+               harnesses: [], launch_targets: [], recent: [] };
+        SESS = [{ cfgdir: 'c:/users/x/.claude-work', cfgdir_key: 'c:\\\\users\\\\x\\\\.claude-work' }];
+        return { same: sameAcct('C:\\\\Users\\\\X\\\\.claude-work', 'c:/users/x/.claude-work') };
+    """)
+    assert got['same'] is True

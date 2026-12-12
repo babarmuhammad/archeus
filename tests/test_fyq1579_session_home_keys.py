@@ -83,3 +83,16 @@ def test_recent_session_rows_carry_their_home_key(tmp_path, monkeypatch):
     rows = payload['recent']
     assert rows and rows[0]['cfgdir'] == cfg
     assert rows[0]['cfgdir_key'] == _h.home_key(cfg, denygen._case_insensitive_fs())
+
+
+def test_account_rows_of_the_state_carry_their_home_key(tmp_path, monkeypatch):
+    # review of fyq1579: with pathKey gone, ST.accounts was the last server list without a
+    # key, so an account home compared as written until the Plugins page had been opened
+    from claude_sessions import gui, sessions
+    monkeypatch.setattr(sessions, 'load_recent_sessions', lambda n: [])
+    monkeypatch.setattr(gui, 'list_projects', lambda: [])
+    home = str(tmp_path / 'Work')
+    monkeypatch.setattr(gui, 'all_config_dirs', lambda: [('work', home)])
+    accts = gui.state_payload()['accounts']
+    assert accts == [{'name': 'work', 'dir': home,
+                      'key': _h.home_key(home, denygen._case_insensitive_fs())}]

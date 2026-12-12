@@ -5134,6 +5134,7 @@ const keyFromState=d=>{
   for(const h of (ST.harnesses||[])){const k=(h.home_keys||{})[d];if(k)return k;}
   for(const t of (ST.launch_targets||[])){if(t.cfgdir===d&&t.cfgdir_key)return t.cfgdir_key;}
   for(const r of [...(SESS||[]),...(ST.recent||[])]){if(r.cfgdir===d&&r.cfgdir_key)return r.cfgdir_key;}
+  for(const a of (ST.accounts||[])){if(a.dir===d&&a.key)return a.key;}
   return '';
 };
 /* a value no list has sent a key for compares as written: the server keys every home it sends */

@@ -200,7 +200,11 @@ def test_state_payload_harness_fields(boot, monkeypatch, tmp_path):
     assert p['providers_disabled'] == ['p9']
     assert isinstance(p['providers_disabled'], list)
     assert p['headless_harness'] == 'claude'
-    assert p['accounts'] == [{'name': 'work', 'dir': os.path.join(str(tmp_path), 'work')}]
+    work = os.path.join(str(tmp_path), 'work')
+    # fyq1579: each account row carries its home key, as every home the server sends
+    from claude_sessions import denygen, harnesses as _hk
+    assert p['accounts'] == [{'name': 'work', 'dir': work,
+                              'key': _hk.home_key(work, denygen._case_insensitive_fs())}]
     assert p['active_cfgdir'] == config.config_dir
 
 
