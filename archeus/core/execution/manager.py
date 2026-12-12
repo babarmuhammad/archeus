@@ -775,26 +775,40 @@ class ExecutionManager:
     def _open_call(p, ev, now):
         """A tool call is open from its `tool` line. It keeps when it was seen and what it asked
         for: a Core denial names the call by tool and input, not by id."""
+        call = _call_key(ev.get('name'), ev.get('input'))
+        for req in p.get('denied', ()):             # F3: answered before this line was read
+            if ExecutionManager._named(ev['id'], call, req):
+                p['denied'].remove(req)
+                return
         p.setdefault('tools_open', set()).add(ev['id'])
-        p.setdefault('open_calls', {})[ev['id']] = (now, _call_key(ev.get('name'), ev.get('input')))
+        p.setdefault('open_calls', {})[ev['id']] = (now, call)
 
     @staticmethod
     def _close_call(p, call_id):
         p.setdefault('tools_open', set()).discard(call_id)
         p.setdefault('open_calls', {}).pop(call_id, None)
 
+    @staticmethod
+    def _named(call_id, call, req):
+        """True when the call is the one the request asked for: the request's tool-use id names it
+        exactly; the (tool, input) match serves a request without one."""
+        exact = _call_id(req.get('tool_use_id'))
+        if exact is not None:
+            return call_id == exact
+        return call == _call_key(req.get('tool'), req.get('input'))
+
     def _close_denied(self, p, req):
         """Core denied or halted this request, so its call gets no result line from the agent:
-        the open call it asked for is closed and the idle clock restarts (Q155). The request's
-        tool-use id names the call exactly; the (tool, input) match serves a request without one."""
-        exact = _call_id(req.get('tool_use_id'))
-        asked = _call_key(req.get('tool'), req.get('input'))
+        the open call it asked for is closed and the idle clock restarts (Q155). When the call's
+        tool line is not read yet, the request is kept and its line is closed when read (F3)."""
         for call_id, (_, call) in reversed(list(p.get('open_calls', {}).items())):
-            named = call_id == exact if exact is not None else call == asked
-            if named and call_id in p.get('tools_open', ()):
+            if self._named(call_id, call, req) and call_id in p.get('tools_open', ()):
                 self._close_call(p, call_id)
                 p['advanced'] = time.monotonic()
                 return
+        # ponytail: a denial whose tool line never comes stays in p['denied'] until the process
+        # ends; a match is by id or by (tool, input), so a later line for the same call closes it
+        p.setdefault('denied', []).append(req)
 
     @staticmethod
     def _expire_calls(p, now):
@@ -843,7 +857,7 @@ class ExecutionManager:
         except OSError as err:
             # an unreadable stream must not hold up the control and liveness checks (§8.1)
             log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
-            p['unreadable'] = True          # _hooks answers nothing from a failed pre-read
+            p['unreadable'] = str(err) or 'read error'   # _hooks refuses a due request (F2)
             return False
         if not snap.events and snap.offset == p['offset']:
             return False
@@ -920,23 +934,28 @@ class ExecutionManager:
     def _hooks(self, e, p, disarmed):
         did = False
         pending = self.node.pending_requests(e.id)
+        # F1 (fyq1532): the hold map is rebuilt on every pass, an empty one too, so a request
+        # that left the mailbox (its number is reused) starts a new hold when it comes back
+        now, held = time.monotonic(), p.get('held', {})
+        p['held'] = {seq: held.get(seq, now) for seq, _ in pending}
         if pending:
             # what the agent wrote before it asked is read before it is answered:
             # a usage report just ahead of a tool call is the pressure that hands
             # the execution off at that very call (p12-design-gate §10.1)
             if not p.get('backlog'):
                 self._tail_budget(e, p)
-            # a request held for TOOL_HOLD_S is answered behind the backlog (Q140 b): the read
-            # stays at one budget per tick, so the answer does not wait for the stream to drain
-            now, held = time.monotonic(), p.get('held', {})
-            p['held'] = {seq: held.get(seq, now) for seq, _ in pending}
-            due = now - min(p['held'].values()) >= TOOL_HOLD_S
-            if p.get('unreadable') or (p.get('backlog') and not due):
-                return False                # answered on a later pass, after a readable and complete pre-read
+            # F4: each request is due on its own hold (Q140 b, TOOL_HOLD_S), not on the oldest
+            # one; a due request is answered behind a backlog, and the read stays at one budget
+            # per tick, so the answer does not wait for the stream to drain
+            due = {seq: now - t >= TOOL_HOLD_S for seq, t in p['held'].items()}
+            if p.get('unreadable'):
+                return self._refuse_unreadable(e, p, pending, due)   # F2
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)
             known = self._isolated(e, self._isolation_record(e.id))
         for seq, req in pending:
+            if p.get('backlog') and not due[seq]:
+                continue                    # held: answered on a later pass, after its hold
             did = True
             if req is None:
                 self.node.respond(e.id, seq, None, 'halt', 'the request could not be read')
@@ -968,6 +987,27 @@ class ExecutionManager:
             if out['decision'] in ('deny', 'halt') and req is not None:
                 self._close_denied(p, req)
         return did
+
+    def _refuse_unreadable(self, e, p, pending, due):
+        """Q265 option 1 (fyq1532): with the stream unreadable no request can be judged. A request
+        whose hold is due is refused, and the execution is halted once, fail closed, with the
+        reason naming the stream (the idle clock is held while it is unreadable, so nothing else
+        would end it). Before its hold a request waits, as any other does."""
+        why = 'the execution stream is unreadable (%s)' % p['unreadable']
+        refused = False
+        for seq, req in pending:
+            if not due[seq]:
+                continue
+            self.node.respond(e.id, seq, req, 'deny', 'Archeus refused the request: ' + why)
+            if req is not None:
+                self._close_denied(p, req)
+            refused = True
+        if refused and not p.get('halted'):
+            p['halted'] = True
+            log.warning('execution %s halted: %s', e.id, why)
+            self._do(X.stop, execution_id=e.id, reason='halted fail-closed: ' + why,
+                     stop_reason='stream_unreadable')
+        return refused
 
     def _control(self, e, m, p, disarmed):
         state = e.state

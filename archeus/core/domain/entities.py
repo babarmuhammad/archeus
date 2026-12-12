@@ -1090,7 +1090,10 @@ STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
                 'policy_missing',
                 # p11 §15.4: a RUNNING execution whose stream stayed silent for IDLE_OUTPUT_S
                 # (charged: it is not in executions.UNCHARGED)
-                'output_idle')
+                'output_idle',
+                # fyq1532 (Q265 option 1): the execution's stream cannot be read, so a request
+                # it holds is refused and the execution halted fail closed (charged, not in UNCHARGED)
+                'stream_unreadable')
 #: How an adapter classifies an end (p11-design-gate §9.1): who owns it.
 FAILURES = ('resource', 'task', 'auth', 'limit')
 # Task.failure_class: guards.NOT_RETRYABLE reads policy, credential and human; the rest are

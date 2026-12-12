@@ -154,7 +154,8 @@ def test_a_non_string_tool_id_does_not_stop_the_replay(clock):
 
 # ── a stream the tail cannot read holds the idle clock ──────────────────────
 
-def test_a_stream_the_tail_cannot_read_holds_the_idle_clock(clock):
+def test_a_stream_the_tail_cannot_read_halts_once_its_request_is_due(clock):
+    # fyq1532 (Q265 option 1): the old pin held the clock forever; a due request now halts the run
     m, e, p = _rig(clock)
     p['adapter'] = _Unreadable()
     m._tail_budget = lambda e, p: ExecutionManager._tail_budget(m, e, p)
@@ -165,4 +166,4 @@ def test_a_stream_the_tail_cannot_read_holds_the_idle_clock(clock):
     for _ in range(5):                              # 1500 s with the reads failing
         clock.t += 300
         m._watch(e, None, False)
-    assert _stops(m) == []
+    assert [kw['stop_reason'] for kw in _stops(m)] == ['stream_unreadable']
