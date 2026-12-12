@@ -59,6 +59,11 @@ def key(text):
     return ' '.join(''.join(c for c in folded if unicodedata.category(c) != 'Cf').split())
 
 
+def _typed(text):
+    # the bulk keywords match only as typed: key() would let `a<ZWSP>ll` act on every mission
+    return ' '.join(text.casefold().split())
+
+
 def parse(text):
     """Parsed(verb, arg) when *text* begins with a control verb, else None."""
     norm = ' '.join((text or '').split())
@@ -183,8 +188,8 @@ def resolve(conn, text, mission=None, harnesses=()):
                        {'resource': r, 'scope': 'mission' if named else 'ambiguous'})
     if p.verb == 'estop':
         # `emergency stop` only asks: the card confirms it (P19 B10, ADR-0042 §1)
-        return Control('estop', None, '') if key(p.arg) == 'stop' else None
-    if p.verb in ALL_VERBS and key(p.arg) == 'all':
+        return Control('estop', None, '') if _typed(p.arg) == 'stop' else None
+    if p.verb in ALL_VERBS and _typed(p.arg) == 'all':
         return Control(ALL_VERBS[p.verb], None, '')
     if p.verb == 'reprioritise':
         got = _PRIORITY.match(p.arg)
