@@ -113,7 +113,7 @@ def mcp_servers(flags):
 def hook(cmd, event):
     """The hook's answer for one tool call: (kind, reason)."""
     call = {'hook_event_name': 'PreToolUse', 'tool_name': event.get('name'),
-            'tool_input': event.get('input'), 'cwd': os.getcwd(),
+            'tool_input': event.get('input'), 'tool_use_id': event.get('id'), 'cwd': os.getcwd(),
             'session_id': os.environ.get('ARCHEUS_EXECUTION_ID')}
     timeout = float(os.environ.get('ARCHEUS_HOOK_TIMEOUT', '120'))   # a bad value halts the fake
     try:
