@@ -58,7 +58,7 @@ def mission_branch(mission_id):
     a task branch is `archeus/<mission-id>.<task-key>` beside it."""
     return 'archeus/%s' % mission_id
 #: stops that do not wait for a boundary
-_NOW = ('estop', 'limit', 'disarmed')
+_NOW = ('estop', 'limit', 'ceiling', 'disarmed')
 PROGRESS_S = 1.0
 #: how long a tool request may wait behind an unread stream backlog before it is answered
 #: anyway (Q140 b, owner 2026-12-11; p11 §19)
