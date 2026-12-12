@@ -8,9 +8,9 @@ F4: a transient OSError reading a refused tombstone made `_ended_provenance` ans
 so the refusal was charged LOST at once. An OSError is now retried under the unconfirmed grace
 (Q310), and a refusal read on a later pass still REFUSEs uncharged.
 
-F5: `adapter.status` skipped the stream scan only for reconciled tombstones, so a
-`{exit_code: null, at}` tombstone (LocalNode.ended) still let a stream result set the exit. Any
-tombstone now answers for the exit, and the stream is not scanned.
+F5 (reverted in review, fyq1583b): a `{exit_code: null, at}` tombstone of a process that may
+have run keeps reading its own stream's result, as test_g24 [no-code] pins; only a refused start
+(`error` key) and a reconciled tombstone skip the scan.
 
 Same rig as tests/test_fyq1455_restart_crash_window.py: a real temp database, no process started.
 """
@@ -70,9 +70,17 @@ def test_a_refusal_whose_ended_read_fails_once_is_still_refused_on_the_next_pass
     assert (e.state, e.charged) == ('ABANDONED', False)
 
 
-def test_a_null_exit_tombstone_is_no_exit_even_with_a_result_in_the_stream(tmp_path):
+def test_a_null_exit_tombstone_reads_the_result_in_its_own_stream(tmp_path):
     base._write_json(str(tmp_path / 'ended'), {'exit_code': None, 'at': 1.0})
     with open(str(tmp_path / 'stream.jsonl'), 'w', encoding='utf-8') as f:
         f.write('{"type": "result", "is_error": false}\n')
     handle = base.ProcessHandle('exe-null-exit', 4242, 7.0, str(tmp_path))
+    assert ClaudeCodeAdapter().status(handle) == base.ProcStatus('exited', 0)
+
+
+def test_a_refused_start_tombstone_does_not_read_the_stream(tmp_path):
+    base._write_json(str(tmp_path / 'ended'), {'exit_code': None, 'error': 'refused'})
+    with open(str(tmp_path / 'stream.jsonl'), 'w', encoding='utf-8') as f:
+        f.write('{"type": "result", "is_error": false}\n')
+    handle = base.ProcessHandle('exe-refused', 4242, 7.0, str(tmp_path))
     assert ClaudeCodeAdapter().status(handle) == base.ProcStatus('exited', None)
