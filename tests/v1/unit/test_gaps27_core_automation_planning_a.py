@@ -84,6 +84,7 @@ def test_a_schedule_pass_with_nothing_due_asks_no_writer_and_fires_nothing(monke
     def unexpected(command, kwargs=None, **kw):
         raise AssertionError('a pass with nothing due must not write')
     monkeypatch.setattr(A, 'due', lambda conn, now: [])
+    monkeypatch.setattr(A, 'refused_schedules', lambda conn: [])  # fyq1512b: the tick's re-arm read
     auto = AW.Automations(FakeDb(unexpected), actor='system')
     assert auto._fire_due() is False
     assert auto.schedules_held == {} and auto.schedule_faults == {}
@@ -178,6 +179,7 @@ def test_a_quarantined_schedule_keeps_no_secret_from_its_fault(monkeypatch):
     auto = AW.Automations(FakeDb(_boom('a claim failed with ' + SECRET)), actor='system',
                           clock=lambda: t[0], retry_s=1.0)
     monkeypatch.setattr(A, 'due', lambda conn, now: [SimpleNamespace(id='s1')])
+    monkeypatch.setattr(A, 'refused_schedules', lambda conn: [])  # fyq1512b: the tick's re-arm read
     for _ in range(AW.MAX_ATTEMPTS):
         auto._fire_due()
         t[0] += 1e6

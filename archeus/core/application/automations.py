@@ -239,6 +239,35 @@ def due(conn, now):
             and at <= now_at]
 
 
+def refused_schedules(conn):
+    """The ENABLED schedule automations whose stored next_run_at is text the domain
+    refuses (fyq1512b). `due` skips them, so the worker re-arms them from here."""
+    out = []
+    for a in enabled(conn):
+        if a.trigger.get('kind') == 'schedule' and a.next_run_at \
+                and instants.instant(a.next_run_at) is None:
+            out.append(a)
+    return out
+
+
+def rearm(tx, *, actor, automation_id):
+    """Re-arm one ENABLED schedule whose stored next_run_at is refused (owner Q201,
+    option A): its next time is one period from now, the rule enabling uses, and
+    `automation.schedule_rearmed` records the old text (capped) and the new time.
+    Anything else (disabled, quarantined elsewhere, a real time) is left alone."""
+    row = rows.get(tx.conn, entities.Automation, automation_id)
+    a = row and row.entity
+    if a is None or a.state != 'ENABLED' or a.trigger.get('kind') != 'schedule' \
+            or not a.next_run_at or instants.instant(a.next_run_at) is not None:
+        return {'changed': False}
+    new_at = _at(_epoch(tx.now) + matcher.every_s(a.trigger))
+    tx.update(entities.Automation, a.id, {'next_run_at': new_at}, bump=False, actor=actor)
+    tx.append(new_event('automation.schedule_rearmed', Ref('automation', a.id), actor,
+                        payload={'old_next_run_at': _echo(a.next_run_at), 'next_run_at': new_at},
+                        workspace=a.workspace_id, project=a.project_id))
+    return {'changed': True}
+
+
 def fire_due(tx, *, actor, automation_id):
     """Claim-and-advance (ADR-0020, state-machines §8) for one schedule, in this
     one transaction: record that its time came due, move `next_run_at` past now

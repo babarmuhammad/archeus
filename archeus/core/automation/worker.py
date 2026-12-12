@@ -84,6 +84,19 @@ class Automations:
         most (WORLD_POLL_S). Each schedule is its own command: a claim that raises
         is held and retried like an event, then quarantined for this process, and
         the other schedules still fire."""
+        # fyq1512b: a refused stamp is never due, so re-arm it first (Q201 option A);
+        # a quarantined schedule is left as it is, and the next pass re-checks the rest
+        with self.db.read() as conn:
+            refused = [a.id for a in A.refused_schedules(conn) if a.id not in self.schedule_faults]
+        for aid in refused:
+            try:
+                self.db.writer.execute(A.rearm, {'actor': self.actor, 'automation_id': aid})
+            except WriterClosed:
+                raise
+            except WriterBusy:
+                continue                    # queue full: retried on the next pass
+            except Exception:
+                log.exception('automation: schedule %s could not be re-armed', aid)
         with self.db.read() as conn:
             ids = [a.id for a in A.due(conn, ev.now_iso())]
         fired = False

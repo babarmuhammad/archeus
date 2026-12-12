@@ -881,6 +881,12 @@ The owner's answer on missed times (2026-10-21): "Once together (Recommended)", 
   wrote a denied or condition_false run every period, and neither reason counts toward the loop
   guard. The API says why in `waiting` ("project gone or archived", "Core disarmed"), null
   otherwise, and a waiting schedule is not in Upcoming.
+- **A refused stored time is re-armed (fyq1512b, owner Q201 option A).** A stored `next_run_at`
+  the domain refuses ("not a time") is never due, so `worker.py` `_fire_due` first re-arms each
+  ENABLED schedule holding one: `automations.rearm` sets `next_run_at` one period from now (the
+  enable rule) and appends `automation.schedule_rearmed` (payload: `old_next_run_at`, capped as
+  `waiting` caps it, and `next_run_at`). Quarantined and disabled schedules are not re-armed. An
+  empty stamp is not re-armed; it keeps its "no next run time" reason.
 - **Faults are per schedule.** The worker (`worker.py` `_fire_due`) runs one command per due
   schedule. A claim that raises is held and retried with backoff like an event, then quarantined
   for this process after `MAX_ATTEMPTS` (a restart retries it). Other schedules still fire. The

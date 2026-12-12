@@ -92,6 +92,9 @@ TYPES = (
     ('automation.schedule_due', 'automation', 'user', False,
      'a schedule trigger came due and its next time moved past now (payload: due_at, every, '
      'next_run_at) — P21 slice H'),
+    ('automation.schedule_rearmed', 'automation', 'user', False,
+     'an enabled schedule whose stored next_run_at was refused was re-armed from now '
+     '(payload: old_next_run_at, capped, next_run_at) — fyq1512b'),
     ('automation_run.created', 'automation_run', 'system', False,
      'an automation claimed an event (payload: automation, event_seq, depth)'),
     ('automation_run.state_changed', 'automation_run', 'user', False,
