@@ -122,7 +122,11 @@ def test_accounts_tick_does_not_move_the_account_of_an_undecodable_row(x, monkey
     health = {a.id: a.health for a in x.all(entities.Account)}
     assert health[ACCOUNT_A] == 'LIMITED'                # held this pass
     assert health[ACCOUNT_B] == 'AVAILABLE'              # the rest of the tick goes on
-    assert len(_warned(caplog, s['bad'].id)) == 1
+    # the skip line of the read, and (fyq1586, Q318) the accounts-held line naming the row
+    assert len(_warned(caplog, s['bad'].id)) == 2
+    held = [r for r in caplog.records if 'accounts held' in r.getMessage()
+            and s['bad'].id in r.getMessage()]
+    assert len(held) == 1
 
 
 @pytest.mark.parametrize('account', [['account_x'], {'a': 1}, 7])
