@@ -478,7 +478,7 @@ def _tags_file_kind(path):
     """True for a JSON object, False for a file that is not one, None when the
     file could not be read at all (locked, no access)."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8-sig') as f:
             return isinstance(json.load(f), dict)
     except OSError:
         return None
@@ -499,7 +499,7 @@ def _load_record(path):
     """The JSON object at path, {} when absent, None when present but unreadable:
     a writer must refuse rather than overwrite what it could not parse."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8-sig') as f:
             d = json.load(f)
     except FileNotFoundError:
         return {}
