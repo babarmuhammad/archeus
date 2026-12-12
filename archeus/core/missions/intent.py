@@ -122,6 +122,9 @@ class Intents:
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity
             control = None if ask else grammar.resolve(conn, msg.text, mission=conv.mission_id,
                                                        harnesses=self.conv.harnesses())
+            # a title two live missions fold to: named back to the user, not the brain's
+            ambiguous = (grammar.ambiguous_missions(conn, msg.text)
+                         if control is None and not ask else [])
         if ask and ask['kind'] == 'meeting':
             return 'dated:%s' % self._do(self.conv.date_meeting, message_id=message_id,
                                          meeting_id=ask['id'])['resolution']
@@ -129,6 +132,9 @@ class Intents:
             return 'grammar:%s' % self._do(self.conv.apply_control, message_id=message_id,
                                            verb=control.verb, target=control.target,
                                            arg=control.arg)['resolution']
+        if ambiguous:
+            return 'ambiguous:%s' % self._do(self.conv.ambiguous, message_id=message_id,
+                                             mission_ids=ambiguous)['resolution']
         return 'brain:%s' % self._brain(msg, ask)
 
     def _brain(self, msg, ask):
