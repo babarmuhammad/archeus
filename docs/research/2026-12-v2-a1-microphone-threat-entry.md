@@ -4,7 +4,7 @@ Re-anchored 2026-12-07 (fyq1128), on base `1fd5e2b5`. Old text kept below. Code 
 - `archeus/api/routes.py:876` (M-row "The message route", post_message): MOVED to `:879`. `:876` is the slash catalogue (`return 200, {'commands': slash.catalogue()}`); `def post_message(req):` is at `:879`. Paste `:879`; the paste note (§3) already corrects this.
 - `archeus/api/auth.py:42` (CSP, §0 precedent of the paste note): OK, `CSP = (...)` at `:42`.
 - `archeus/infra/db/rows.py:105-114` (M8, body of the Message): OK, `encode()` at `:105` writes the non-promoted fields as body JSON.
-- `archeus/api/origin.py` (O2, sidecar channel): CHANGED. `ORIGIN_ENFORCEMENT_ENABLED = False` at `:17`, pinned False by `tests/v1/unit/test_api_origin.py:94`. The origin gate does not enforce for any client on this base, so O2 as written does not hold; open question Q56 in `D:\Archeus\.collab\runs\owner-questions-r55.md`. Do not paste O2 as a settled control.
+- `archeus/api/origin.py` (O2, sidecar channel): CHANGED. `ORIGIN_ENFORCEMENT_ENABLED = False` at `:17`, pinned False by `tests/v1/unit/test_api_origin.py:94`. The origin gate does not enforce for any client on this base, so O2 as written does not hold; open question Q56 in `.collab/runs/owner-questions-r55.md`. Do not paste O2 as a settled control.
 
 Card fyq1024, work item W3 of the A1 readiness note (`docs/research/2026-12-v2-a1-readiness.md:75`, gap E11 at `:33`).
 Base: `5b41530f`. Phase A0, kind docs. No product code, no test, no edit to `docs/architecture/pv20-threat-model.md`,
@@ -20,7 +20,7 @@ Labels used here, in the threat model's own terms:
 - **OPEN**: no answer exists, or the answer leaves the detail to the build.
 - Evidence follows `docs/architecture/pv20-threat-model.md:22-36`. There is no code, so every row reads **native NOT_RUN** (no run against the real device, the real engine or the real boundary) and is unevidenced, never safe.
 
-Sources outside the base: the owner answers are in the coordination folder (`D:\Archeus\.collab\runs\owner-answers-r59.md`, cited here as `r59:N`). That file is not tracked, so a reader of the base cannot open it; the readiness note and both design notes quote the same lines.
+Sources outside the base: the owner answers are in the coordination folder (`.collab/runs/owner-answers-r59.md`, cited here as `r59:N`). That file is not tracked, so a reader of the base cannot open it; the readiness note and both design notes quote the same lines.
 
 ---
 

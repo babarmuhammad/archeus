@@ -7,8 +7,8 @@ load time or peak RAM number exists for any engine or clip set. Each missing num
 
 Sources: harness design `docs/research/2026-12-v2-a0a-harness-design.md`; survey `docs/research/2026-12-v2-a0a-survey.md`;
 clip sources `docs/research/2026-12-v2-a0a-clip-sources.md`. Owner approval for the model download: A-A0A-1206b
-(`D:\Archeus\.collab\runs\owner-answers-r52.md`, line 437). Logs and scratch files are in the card scratch folder
-`C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq900\`.
+(`.collab/runs/owner-answers-r52.md`, line 437). Logs and scratch files are in the card scratch folder
+`the session scratch folder`.
 
 ## 1. Why nothing was measured
 
@@ -32,7 +32,7 @@ Before the stub run (CPU and RAM measured with `Win32_Processor` and `Win32_Oper
 
 ## 3. Model files (downloaded, model files only, no account, kept on this PC)
 
-Folder: `D:/archeus-worktrees/_scratch/a0a-models`. Source: official Hugging Face repos, pinned revisions, User-Agent `archeus-research/0.1`.
+Folder: `the a0a models scratch folder`. Source: official Hugging Face repos, pinned revisions, User-Agent `archeus-research/0.1`.
 
 | Folder | Source repo and revision | File | Bytes | SHA-256 |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ Notes:
 
 ## 4. Clip set
 
-`D:/archeus-worktrees/_scratch/a0a-clips/a0a_bench_manifest.jsonl`: 23 clip lines (librispeech-test-clean-en, fleurs-it-test, demand noise sets). Not run: no engine produced output, so no clip set has a WER, RTF or processing time.
+`the a0a clips scratch folder/a0a_bench_manifest.jsonl`: 23 clip lines (librispeech-test-clean-en, fleurs-it-test, demand noise sets). Not run: no engine produced output, so no clip set has a WER, RTF or processing time.
 
 ## 5. Results table (per engine and clip set)
 

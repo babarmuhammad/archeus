@@ -3,7 +3,7 @@
 Date: 2026-12-07. Card fyq1153, phase A0, kind docs.
 **DESIGN ONLY. NOT RUN.** No probe was run, no Qt or PySide6 imported, no key sent, no hotkey registered, no hook installed,
 no microphone opened, no network. Written from the repository notes only (no web fetch). Running it needs owner approval (question Q68
-in `D:\Archeus\.collab\runs\owner-questions-r55.md`).
+in `.collab/runs/owner-questions-r55.md`).
 
 Inputs: `docs/research/2026-12-v2-a0c-probe-results.md` (Q4, lines 69-91), `docs/research/2026-12-v2-a0c-probe-design.md` (Q4, lines 117-137),
 `docs/research/2026-12-v2-a0c-q4-q5-next-steps.md` (the single measurement, lines 42-80), `docs/research/2026-12-v2-a0c-survey.md` (section 3.5, S13),

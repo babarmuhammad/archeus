@@ -10,7 +10,7 @@ Row PV-36 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:519`, class "convers
 
 ## 1. Owner decisions
 
-None. `grep -n "PV-36"` on `D:/Archeus/.collab/runs/owner-answers-r60.md` and `owner-answers-r59.md` returns nothing. `grep -l "PV-36" docs/research/*.md` returns two files only: `docs/research/2026-12-agent-workflow-videos.md:60` (NT1: "Peer-message rule is PV-36 L519") and `docs/research/2026-12-pv41-tool-output-design-note.md:30` (cited once, no note). `docs/research/2026-12-v1x-card-index.md` does not name PV-36 (grep). No conflict with the card index.
+None. `grep -n "PV-36"` on `.collab/runs/owner-answers-r60.md` and `owner-answers-r59.md` returns nothing. `grep -l "PV-36" docs/research/*.md` returns two files only: `docs/research/2026-12-agent-workflow-videos.md:60` (NT1: "Peer-message rule is PV-36 L519") and `docs/research/2026-12-pv41-tool-output-design-note.md:30` (cited once, no note). `docs/research/2026-12-v1x-card-index.md` does not name PV-36 (grep). No conflict with the card index.
 
 ## 2. What exists today (cites at a055beae4)
 

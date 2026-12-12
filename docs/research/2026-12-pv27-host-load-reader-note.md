@@ -2,7 +2,7 @@
 
 Card fyq1343 (V2 research, Phase A1). Base `be27dd13` (staging head). Read-only research: no source, test or config change, no code run, no network.
 
-Context: `docs/research/2026-12-pv27-resource-gate-adr-draft.md` proposes a start gate in `manager._spawn` that refuses with the numbers when host CPU or free RAM is out of policy. fyq1334 (`D:\Archeus\.collab\runs\triage-fyq1334.md`, row 5) found that no host CPU or RAM load reader exists. `claude_sessions/proc.py:431` reads `/proc/stat` only for process start time (`process_started_at`).
+Context: `docs/research/2026-12-pv27-resource-gate-adr-draft.md` proposes a start gate in `manager._spawn` that refuses with the numbers when host CPU or free RAM is out of policy. fyq1334 (`.collab/runs/triage-fyq1334.md`, row 5) found that no host CPU or RAM load reader exists. `claude_sessions/proc.py:431` reads `/proc/stat` only for process start time (`process_started_at`).
 
 Estimate (written before starting): low 0.5 h / likely 1.0 h / high 2.0 h.
 

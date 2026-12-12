@@ -122,7 +122,7 @@ Summary:
 
 ## Screenshots
 
-Folder (scratch, not committed): `C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq977\shots\`
+Folder (scratch, not committed): `the session scratch folder`
 
 - Full matrix: `<route>-<width>-<scheme>.png`, with `/` replaced by `_`, for example `now-390-light.png` and `replay_m-date-1600-light.png`.
 - Reduced motion: `<route>-320-<scheme>-reduced-t0.png` and `-t1.png`, for example `now-320-light-reduced-t0.png`.

@@ -1,6 +1,6 @@
 # V2 notes: claim audit of the execution manager and output read
 
-Card fyq1429, phase A1, kind docs. Checked at `57b047ab` (worktree `D:/archeus-worktrees/pv20-fyq1429`, branch `pv20-fyq1429`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the Claim column and not marked.
+Card fyq1429, phase A1, kind docs. Checked at `57b047ab` (worktree `the card worktree`, branch `pv20-fyq1429`). Docs only: no product code, no test run, no network. Each STALE marker added in this round is dated 2026-12-11 and sits after the sentence it contradicts. No claim was reworded or deleted. Cite drift (a right behaviour at a wrong line) is recorded in the Claim column and not marked.
 
 ## Method
 

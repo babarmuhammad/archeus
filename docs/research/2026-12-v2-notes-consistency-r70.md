@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no tests, no network, no heav
 
 ## 1. Base and cites checked
 
-Base: `0fc2cfc5` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1149`, branch `pv20-fyq1149`. Base checked as ancestor of HEAD before editing.
+Base: `0fc2cfc5` (staging head), worktree `the card worktree`, branch `pv20-fyq1149`. Base checked as ancestor of HEAD before editing.
 
 Other live cards' changes (`git diff --name-only 0fc2cfc5...HEAD` in their worktrees): fyq1144 changes `claude_sessions/failover.py` and `archeus/core/application/conversation.py`; fyq1150 changes `claude_sessions/gateway.py`; fyq1122, fyq1141, fyq1148 change code files only. No card changed any `docs/` file, so no docs edit was blocked.
 

@@ -5,7 +5,7 @@ Status: design only. Owner answers of 2026-12-02 are marked DECIDED where they a
 Scope: V2-A3a (tray and push-to-talk hotkey, PV-5), V2-A3b (spoken Attention items, PV-15), and what the A0c shell probe (PV-16) must answer for them.
 
 Tags used:
-- **PINNED**: a file and line in the repo, read on 2026-12-02. Line numbers refer to `origin/archeus-v1-rearchitecture` at `be16fcdb`. The local checkout `D:\Archeus` is at `c8d61b02`, which is older, so its line numbers can differ.
+- **PINNED**: a file and line in the repo, read on 2026-12-02. Line numbers refer to `origin/archeus-v1-rearchitecture` at `be16fcdb`. The local checkout `the main checkout` is at `c8d61b02`, which is older, so its line numbers can differ.
 - **INFERRED**: a reading of the pinned facts, or a result of grep that could miss a case.
 - **PROPOSED**: a recommendation or a number this note sets. The owner confirms it (§14).
 

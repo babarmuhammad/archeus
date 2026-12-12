@@ -1,6 +1,6 @@
 # V2 notes: WEAK code cites checked against base 4292ed1f (r73, card fyq1326)
 
-Base: `4292ed1f` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1326`, branch `pv20-fyq1326`. HEAD checked as `4292ed1f` before editing (not stale).
+Base: `4292ed1f` (staging head), worktree `the card worktree`, branch `pv20-fyq1326`. HEAD checked as `4292ed1f` before editing (not stale).
 
 Scope: the five PV-24 and PV-28 notes listed in the card. Only file:line cites into code in the body were checked. Cites that fyq1322 had already fixed (`(was :N` next to them, or an inline `[STALE at b07c4011` mark) were not counted again, except where listed below.
 
@@ -60,7 +60,7 @@ Four of these (task-fields L110 `work.py:169`, L112 `worker.py:242-247`, L112 `v
 
 ## r74 follow-up (fyq1333)
 
-Base: `27f85cbf` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1333`, branch `pv20-fyq1333`. HEAD checked as `27f85cbf` before editing (not stale). Card fyq1333 took the cites fyq1326 left under "Not checked" and the four undecided ones. Edits are line-number and marker edits only; no prose claim was reworded. Re-anchored cites use `(was :N at <base>)`: 5a498a8c for claim-lock, placement, mission-cards and task-fields; d463035b for code-evidence (the bases each note states). Stale marks use `[STALE at 27f85cbf: ...]`.
+Base: `27f85cbf` (staging head), worktree `the card worktree`, branch `pv20-fyq1333`. HEAD checked as `27f85cbf` before editing (not stale). Card fyq1333 took the cites fyq1326 left under "Not checked" and the four undecided ones. Edits are line-number and marker edits only; no prose claim was reworded. Re-anchored cites use `(was :N at <base>)`: 5a498a8c for claim-lock, placement, mission-cards and task-fields; d463035b for code-evidence (the bases each note states). Stale marks use `[STALE at 27f85cbf: ...]`.
 
 Method: each cite was read at 27f85cbf together with the sentence that cites it. A moved line was found by its identifier (grep or the class or def name). Frontend cites (`clients/app/src/...`) were checked the same way. The count is per cite occurrence in the note (a cite that appears in the body and again in a sources list counts twice). The report's count of 25 for mission-cards did not reconcile with the note: the note holds more cites to the same files, so this pass checked all of them, in body lines 27-90 and in the sources list at lines 138-143 (64 occurrences). Section 8 (`Mission.tsx:348`, already stale-marked by fyq1322) and the `(was` cites re-anchored by fyq1322 were not re-counted.
 
@@ -112,7 +112,7 @@ Denials: none. Network: none. Tests: none run.
 
 ## r75 stale rewrites (fyq1334)
 
-Base: `9ca1cd74` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1334`, branch `pv20-fyq1334`. HEAD checked as `9ca1cd74` before editing. The 14 cites marked `[STALE at 27f85cbf]` were each read at 9ca1cd74 together with their sentence. All 14 are REWORD: the design point holds and only the cite and its claim changed. Each marker is replaced by `(reworded at 9ca1cd74, was: ...)`. Markers at other bases (4292ed1f, b07c4011) were not in this card and are unchanged.
+Base: `9ca1cd74` (staging head), worktree `the card worktree`, branch `pv20-fyq1334`. HEAD checked as `9ca1cd74` before editing. The 14 cites marked `[STALE at 27f85cbf]` were each read at 9ca1cd74 together with their sentence. All 14 are REWORD: the design point holds and only the cite and its claim changed. Each marker is replaced by `(reworded at 9ca1cd74, was: ...)`. Markers at other bases (4292ed1f, b07c4011) were not in this card and are unchanged.
 
 Placement:65 (the `proc.py:431` evidence bullet): grep at 9ca1cd74 over `archeus`, `claude_sessions`, `node` and `tools` for loadavg, LoadPercentage, psutil, cpu_percent, virtual_memory, GlobalMemoryStatus, /proc/meminfo, Win32_ and typeperf finds no host CPU or RAM reader. `proc.py:431` reads `/proc/stat` only for boot time in `process_started_at`. The claim was reworded, not marked DESIGN-IMPACT, because the note already lists the reader as a gap (not built); the start-gate design still needs that reader.
 
@@ -142,7 +142,7 @@ Not checked: the claim-lock:58, :130, :161, :162 and mission-cards:128 markers (
 
 ## r76 PV-23, PV-25..27 weak cites (fyq1335)
 
-Base: `fe64de55` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1335`, branch `pv20-fyq1335`. HEAD checked as `fe64de55` before editing (not stale).
+Base: `fe64de55` (staging head), worktree `the card worktree`, branch `pv20-fyq1335`. HEAD checked as `fe64de55` before editing (not stale).
 
 Scope: the six notes in card fyq1335: `2026-12-pv23-state-vocabulary-adr-draft.md`, `2026-12-pv23-state-vocabulary-design-note.md`, `2026-12-v2-pv23-task-state-vocabulary.md`, `2026-12-pv25-reports-as-data-design-note.md`, `2026-12-pv26-evaluator-rubric-design-note.md`, `2026-12-pv27-resource-gate-adr-draft.md`. Only file:line cites into code in the body (after each note's first `##`) were examined. Cites with `(was :N` or `[STALE` next to them were not counted.
 
@@ -187,7 +187,7 @@ Check: 339 + 117 + 11 + 4 = 471.
 
 ## r77 stale rewrites (fyq1337)
 
-Base: `1c57ebfc` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1337`, branch `pv20-fyq1337`. HEAD checked as `1c57ebfc` before editing. `git diff fe64de55 1c57ebfc` is empty for the code files cited here, so the STALE lines still hold at this base.
+Base: `1c57ebfc` (staging head), worktree `the card worktree`, branch `pv20-fyq1337`. HEAD checked as `1c57ebfc` before editing. `git diff fe64de55 1c57ebfc` is empty for the code files cited here, so the STALE lines still hold at this base.
 
 Scope: the 11 `[STALE at fe64de55]` markers in the PV-23 and PV-27 notes, and the three cites fyq1335 could not locate (ADR 90 and design 132 `manager.py:246`, the disarmed row; ADR 139 `manager.py:1244`, the set-at call). Decisions: REWORD (the design point holds, the sentence now says what the code does, marker replaced by "(reworded at 1c57ebfc, was: ...)"); RE-ANCHOR (same element, new line, "(re-anchored at 1c57ebfc, was: ...)"); DESIGN-IMPACT (none).
 
@@ -214,7 +214,7 @@ Not changed, left for the owner or a later card:
 
 ## r78 V2 plan cites (fyq1338)
 
-Base: `a2dd9970` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1338`, branch `pv20-fyq1338`. HEAD checked as `a2dd9970` before editing (not stale).
+Base: `a2dd9970` (staging head), worktree `the card worktree`, branch `pv20-fyq1338`. HEAD checked as `a2dd9970` before editing (not stale).
 
 Scope: the code cites into `archeus/`, `claude_sessions/` and `clients/` with a line number in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`, read at a2dd9970 together with their sentence. Each moved identifier was grepped. Only line numbers and markers were edited.
 
@@ -269,7 +269,7 @@ Denials: none. Network: none. Tests: none run.
 
 ## r80 PV-27 ADR cites (fyq1344)
 
-Base: `1de4cb65` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1344`, branch `pv20-fyq1344`. HEAD checked as `1de4cb65` before editing (not stale).
+Base: `1de4cb65` (staging head), worktree `the card worktree`, branch `pv20-fyq1344`. HEAD checked as `1de4cb65` before editing (not stale).
 
 Scope: the code cites in the body of `docs/research/2026-12-pv27-resource-gate-adr-draft.md` (line 40 to the end: Context, Decision, Alternatives, Consequences, Test names, Open questions, Open design gaps). The dated header records (lines 1-38) were not checked; see Not checked.
 
@@ -309,12 +309,12 @@ None at 1de4cb65.
 ## Not checked
 
 - Dated header records, lines 1-38 (about 40 code cites in the "MOVED", "OK", "REMOVED" and "Citation check" records): these are records of earlier re-anchors, not live cites. Left as written, as in r73. Live-looking claims in them not checked: `commands.py:239` and `executions.py:869` (fail-closed rule, line 22); `resources.py:673` (`route_wait`, line 29); `engine.py:297` (line 29).
-- Doc cites, not code (out of scope for a code cite check): `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531` and `:650`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`; `docs/research/2026-12-pv28-task-fields-design-note.md:60`; `docs/architecture/decisions/ADR-0049.md:122-128`; `docs/research/2026-12-agent-coordination-research.md:61`; `docs/architecture/p13-design-gate.md:174`; `docs/architecture/pv20-execution-isolation-design.md:581`; `owner-questions-r55.md` and the review and triage files under `D:\Archeus\.collab`.
+- Doc cites, not code (out of scope for a code cite check): `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531` and `:650`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`; `docs/research/2026-12-pv28-task-fields-design-note.md:60`; `docs/architecture/decisions/ADR-0049.md:122-128`; `docs/research/2026-12-agent-coordination-research.md:61`; `docs/architecture/p13-design-gate.md:174`; `docs/architecture/pv20-execution-isolation-design.md:581`; `owner-questions-r55.md` and the review and triage files under `.collab`.
 - `archeus/node/isolation.py:2324` is a docstring, not a comment as the ADR (Decision 5 Signals) says. Held on the line; the wording was not changed (owner text).
 
 ## r81 r66 gaps (fyq1345)
 
-Date: 2026-12-10. Base 71f9a62b (staging head). Source: Codex design-v2-r66 (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r66-reports-as-data.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r66.md`.
+Date: 2026-12-10. Base 71f9a62b (staging head). Source: Codex design-v2-r66 (`.collab/reviews/CODEX-REVIEW-design-v2-r66-reports-as-data.md`), triage `.collab/runs/triage-codex-design-v2-r66.md`.
 
 Cites checked at 71f9a62b, all held (no line moved): `verification/worker.py:236-242` (confined route), `:306-309` (confined record), `:540-565` (guarded mission verification), `domain/guards.py:196-207` (`verified`), `application/verification.py:202-203` (criterion index), `verification/reviewer.py:20-25` (schema), `:66-70` (`check`). P13 §8.1 and isolation §3.9 read; both support the r66-1 gap.
 
@@ -327,7 +327,7 @@ Note bases: both notes cite older bases (`cc16ede6`, `982e2bfa`). Their `worker.
 
 ## r83 r67 gaps (fyq1347)
 
-Date: 2026-12-10. Base `5d0bbdc1` (staging head, worktree `pv20-fyq1347`). Source: Codex design-v2-r67 (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r67-claim-board.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r67.md`.
+Date: 2026-12-10. Base `5d0bbdc1` (staging head, worktree `pv20-fyq1347`). Source: Codex design-v2-r67 (`.collab/reviews/CODEX-REVIEW-design-v2-r67-claim-board.md`), triage `.collab/runs/triage-codex-design-v2-r67.md`.
 
 Cites checked at `5d0bbdc1`: `verification/worker.py:235-246` and `:407` (held; the command list is at `:244`, not `:242`), `engine.py:275` and `:319` (held; the return is at `:276`), `application/work.py:336` (held), `planning/validate.py:270` (held), `application/authorization.py:585` (held).
 
@@ -337,7 +337,7 @@ Changed:
 - No other text edited. Both notes stay DRAFT. Nothing here is decided: each gap is a PROPOSED item for the owner.
 ## r82 PV-25 and PV-26 cites (fyq1346)
 
-Base: `397f6b92` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1346`, branch `pv20-fyq1346`. HEAD checked as `397f6b92` before editing (not stale).
+Base: `397f6b92` (staging head), worktree `the card worktree`, branch `pv20-fyq1346`. HEAD checked as `397f6b92` before editing (not stale).
 
 Scope: every code cite in the body of `docs/research/2026-12-pv25-reports-as-data-design-note.md` (base `cc16ede6`) and `docs/research/2026-12-pv26-evaluator-rubric-design-note.md` (base `982e2bfa`), including the cites already re-anchored by fyq1322 and fyq1335, the bare line numbers in the same sentences, and the r66 gap cites written by fyq1345 (`verification/worker.py:236-242`, `:306-309`, `:540-565`, `domain/guards.py:196-207`, `application/verification.py:202-203`, `verification/reviewer.py:20-25`, `:66-70`). Each cite was read at `397f6b92` with its sentence. A moved line was found by its identifier.
 
@@ -383,7 +383,7 @@ Card fyq1348 (base `0161ce69`). Codex r68 rows on the PV-23 state vocabulary, wr
 
 ## r85 r69 gaps and r74 corrections (fyq1357)
 
-Base `a61cc1f9`, worktree `D:/archeus-worktrees/pv20-fyq1357`, branch `pv20-fyq1357`. HEAD checked as `a61cc1f9` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and a dated line was added under the sentence in the note.
+Base `a61cc1f9`, worktree `the card worktree`, branch `pv20-fyq1357`. HEAD checked as `a61cc1f9` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and a dated line was added under the sentence in the note.
 
 - `docs/architecture/decisions/ADR-0050.md:34`: OK. "closes when the act ends".
 - `archeus/core/application/conversation.py:186-195`: OK. Lines 186-187 store the supplied text as a user `Message`; lines 192-195 are the `create == 'mission'` branch.
@@ -397,13 +397,13 @@ Base `a61cc1f9`, worktree `D:/archeus-worktrees/pv20-fyq1357`, branch `pv20-fyq1
 - `archeus/core/execution/manager.py` `boot` (pv24-claim-lock:3 and :7, cited as `:1036`): CORRECTION. `def boot` is at line 1067.
 - `archeus/core/verification/worker.py:208-209` (pv28-task-fields:42): CORRECTION. Lines 208-209 are the mission-branch selection. The merge-base call is at `:210-211`. `_workspace_of` starts at `:194`.
 - `archeus/core/verification/worker.py:210-211` (pv28-task-fields:109): OK.
-- `D:\Archeus\.collab\runs\owner-questions-r55.md` Q131 (line 1472): OK. Q131 exists and asks for the three proposals.
+- `.collab/runs/owner-questions-r55.md` Q131 (line 1472): OK. Q131 exists and asks for the three proposals.
 
 Denials: none.
 
 ## r86 r70 gaps (fyq1359)
 
-Base `b5a893a3`, worktree `D:/archeus-worktrees/pv20-fyq1359`, branch `pv20-fyq1359`. HEAD checked as `b5a893a3` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and the new text uses the corrected line.
+Base `b5a893a3`, worktree `the card worktree`, branch `pv20-fyq1359`. HEAD checked as `b5a893a3` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and the new text uses the corrected line.
 
 - `tools/v2_research/a0a_bench.py:35-38`: OK. :35 comment on `--no-network`, :36 `OFFLINE_ENV`, :37 `NET_LIMIT` (subprocess not covered), :38 `NATIVE_LIMIT`.
 - `tools/v2_research/a0a_bench.py:630-669`: OK as a range. Sub-cites: :630-633 limit and `OPTS.update`, :634-635 plain path (returns `_run` with no env set), :637-656 guarded path, :660-669 `_run` (returns after the clip loop).
@@ -415,13 +415,13 @@ Base `b5a893a3`, worktree `D:/archeus-worktrees/pv20-fyq1359`, branch `pv20-fyq1
 - `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md:405`: OK. "if the log is off or unreadable, L4 is not measured and L5 is the only proof for the child." Tag r70-2 added.
 - `docs/research/2026-12-pv14-telemetry-off-verification-design-note.md:201`: OK. Step 3 "Idle: 10 minutes". Section 4.4 starts at :193; step 4 "Stop" (wait 30 s) is at :202. Tag r70-1 added.
 - `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:418`: OK. XR-9 heading "telemetry off and verified".
-- `D:\Archeus\.collab\runs\owner-questions-r55.md` Q133 (line 1484): OK. Q133 exists with the three proposals (a), (b), (c).
+- `.collab/runs/owner-questions-r55.md` Q133 (line 1484): OK. Q133 exists with the three proposals (a), (b), (c).
 
 Denials: none.
 
 ## r87 r71 gaps (fyq1361)
 
-Base `6262eb1b` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1361`, branch `pv20-fyq1361`. HEAD checked as `6262eb1b` before editing (not stale).
+Base `6262eb1b` (staging head), worktree `the card worktree`, branch `pv20-fyq1361`. HEAD checked as `6262eb1b` before editing (not stale).
 
 Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block). CORRECTION = the cite was wrong and the new text uses the corrected line.
 
@@ -441,7 +441,7 @@ Denials: none.
 
 ## r88 PV-9 truncation inventory (fyq1364)
 
-Base `2eba6fbf` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1364`, branch `pv20-fyq1364`. HEAD checked as `2eba6fbf` before editing (not stale). Edited: the PV-9 note (dated lines, re-anchors, the new H5 row, the PROPOSED line) and this section only. Every row of the PV-9 note was opened at base. Verdicts: OK = the cite holds; RE-ANCHORED (old -> new); STALE; CORRECTED (a dated line was added in the PV-9 note). Old numbers are the ones the note gives.
+Base `2eba6fbf` (staging head), worktree `the card worktree`, branch `pv20-fyq1364`. HEAD checked as `2eba6fbf` before editing (not stale). Edited: the PV-9 note (dated lines, re-anchors, the new H5 row, the PROPOSED line) and this section only. Every row of the PV-9 note was opened at base. Verdicts: OK = the cite holds; RE-ANCHORED (old -> new); STALE; CORRECTED (a dated line was added in the PV-9 note). Old numbers are the ones the note gives.
 
 Rows (PV-9 note section 2; 45 kept sites, the same count as owner question Q60):
 - R1 `recall.py:309` -> :314 (budget test, `continue` at :318); `:331` -> :336; `:368` -> :374; `:553` OK; `:547` -> :544 (`retrieve` signature); `gui_api.py:2384` -> :2396 (clamp); `memory.py:2089` -> :2119 (`ask_memory`, 1800); `main.py:45` OK; `main.py:46` OK; `recall_hook.py:64-69` -> :65 (retrieve) and :80 (additionalContext).
@@ -510,7 +510,7 @@ Denials: none. Network: none. Tests: none run.
 
 ## r89 r73 gaps (fyq1367)
 
-Base `d372e080` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1367`, branch `pv20-fyq1367`. HEAD checked as `d372e080` before editing (not stale). Edited: the PV-3 note (a new "Open design gaps (Codex r73)" section and one pointer at :104), the chat-confirm voice note (one pointer at :48), the PV-6 ADR draft (one dated correction line under :91), the owner decisions index (section 2.48 and the Status line), the owner paste pack (entry 10, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
+Base `d372e080` (staging head), worktree `the card worktree`, branch `pv20-fyq1367`. HEAD checked as `d372e080` before editing (not stale). Edited: the PV-3 note (a new "Open design gaps (Codex r73)" section and one pointer at :104), the chat-confirm voice note (one pointer at :48), the PV-6 ADR draft (one dated correction line under :91), the owner decisions index (section 2.48 and the Status line), the owner paste pack (entry 10, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
 
 Rows:
 - PV-3 note `:102` (item 5, voice refusal reads body `modality`) OK.
@@ -532,7 +532,7 @@ Denials: none.
 
 ## r90 r75 gaps (fyq1371)
 
-Base `130971f9` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1371`, branch `pv20-fyq1371`. HEAD checked as `130971f9` before editing (not stale). Edited: the A1 endpoint latency design (one dated "Open design gaps (Codex r75)" section at the end, and one pointer at :123), the A0b harness design (one pointer at :39), the owner decisions index (section 2.49), the owner paste pack (entry 11, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
+Base `130971f9` (staging head), worktree `the card worktree`, branch `pv20-fyq1371`. HEAD checked as `130971f9` before editing (not stale). Edited: the A1 endpoint latency design (one dated "Open design gaps (Codex r75)" section at the end, and one pointer at :123), the A0b harness design (one pointer at :39), the owner decisions index (section 2.49), the owner paste pack (entry 11, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
 
 Rows (the Codex r75 review's cites, as the new section 2.49 and the A1 note use them):
 - `tools/v2_research/a0a_bench.py:275` `_window_stream`: OK (def at :275; docstring "Design 3.3 leaves the method open" at :279). Its callers `faster_whisper_stream` (:297) and `whisper_cpp_stream` (:305): OK.
@@ -549,7 +549,7 @@ Denials: none.
 
 ## r91 r76 hand-off (fyq1381)
 
-Base `a8268018` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1381`, branch `pv20-fyq1381`. HEAD checked as `a8268018` before editing (not stale). Edited: the PV-9 note (`docs/research/2026-12-pv9-truncation-sites-note.md`: row H6 after H5; two dated lines after the H5 paragraph; one dated PROPOSED paragraph after the 2026-12-10 measurement proposal) and this section. Nothing in `docs/architecture/` was touched. Verdicts: OK = the cite holds at base; CORRECTED = wording or cite fixed in the note named; NOT WRITTEN = the Codex row is NOT-REAL in the triage, so it was not written.
+Base `a8268018` (staging head), worktree `the card worktree`, branch `pv20-fyq1381`. HEAD checked as `a8268018` before editing (not stale). Edited: the PV-9 note (`docs/research/2026-12-pv9-truncation-sites-note.md`: row H6 after H5; two dated lines after the H5 paragraph; one dated PROPOSED paragraph after the 2026-12-10 measurement proposal) and this section. Nothing in `docs/architecture/` was touched. Verdicts: OK = the cite holds at base; CORRECTED = wording or cite fixed in the note named; NOT WRITTEN = the Codex row is NOT-REAL in the triage, so it was not written.
 
 Rows (Codex r76 hand-off review, Phase A1):
 - `claude_sessions/context_inject.py:194-197` (r76-1, input held whole before the cut): OK. `msgs = list(msgs)` at :194, redacted `bodies` at :195, `pieces` at :196-197. Dated line added in PV-9 after the H5 paragraph (`:108`-area, r76-1 line).
@@ -644,7 +644,7 @@ r79-1 and r79-2 are design gaps, not runtime checks: no test run, no behaviour p
 
 ## r95 r77 corrections (fyq1406)
 
-Base `fcaca772`, worktree `D:/archeus-worktrees/pv20-fyq1406`. Cites opened at the base for r77 items 1 to 6 (section 4 of `2026-12-v2-notes-consistency-r77.md`). Verdict per cite: OK, or the correction.
+Base `fcaca772`, worktree `the card worktree`. Cites opened at the base for r77 items 1 to 6 (section 4 of `2026-12-v2-notes-consistency-r77.md`). Verdict per cite: OK, or the correction.
 
 - `owner-decisions-index:153` `archeus/api/auth.py:38` (`PAIR_SCOPES`): OK as the span; the voice-device claim is the correction (no voice concept in `auth.py` or `routes.py`).
 - `owner-decisions-index:153` `archeus/api/routes.py:278`: OK as a location, inside the `pair_start` docstring (def `:275`). Correction: refusal of `admin` and acceptance of `approve` are at `routes.py:281` (default scopes) and `:288-289`.

@@ -2,7 +2,7 @@
 
 Status: research note, docs only. No product code, no tests, no network, no heavy run. The architecture document (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) and the ADRs were read and not edited. Nothing here authorises a V2 production phase or a push. Owner items are marked OWNER.
 
-Base: branch `pv20-int36` at `a5854dfa` (the card base). Worktree `D:/archeus-worktrees/pv20-fyq760` on branch `pv20-fyq760`, HEAD equal to `a5854dfa` at start (not stale). The two notes were first written on other bases (PV-14 on `2df78c0d`, PV-17 on `602c8d81`). Every cite below was re-read on `a5854dfa`.
+Base: branch `pv20-int36` at `a5854dfa` (the card base). Worktree `the card worktree` on branch `pv20-fyq760`, HEAD equal to `a5854dfa` at start (not stale). The two notes were first written on other bases (PV-14 on `2df78c0d`, PV-17 on `602c8d81`). Every cite below was re-read on `a5854dfa`.
 
 Abbreviations: `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `pv14:n` = `docs/research/2026-12-pv14-telemetry-off-verification-design-note.md`. `pv17:n` = `docs/research/2026-12-pv17-mcp-server-tool-design-note.md`. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md`. `XR9:n` = `docs/research/2026-12-xr9-telemetry-gate-design-note.md`. `REG:n` = `docs/research/2026-12-v2-licence-register.md`. `ADR-0054:n` = `docs/architecture/decisions/ADR-0054.md` line n (the ADR-0054 bullets quote ADR-0053 line numbers; those are not cited here). Line numbers in `pv14:` and `pv17:` are the ones after this round's edits.
 
@@ -99,6 +99,6 @@ Index entries added: 13 (PV14R-Q1 to Q7, PV17R-Q1 to Q6). Entries changed: none.
 - `pv14:` section 3 switches (faster-whisper, CTranslate2, sherpa-onnx, webrtcvad, Qt, Chromium, Windows speech) remain UNVERIFIED, as the note says. No vendor source was read.
 - `pv17:` runtime claims (self-approval path, `resources.accounts()` home paths, `execution_stream` redaction in `archeus/core/execution/output.py`) remain UNVERIFIED, as the note says. Not run; only read.
 - The ADR-0037:62 cite was checked for the words "telemetry off and verified"; the `browser` boundary wording above line 62 was not re-read.
-- No tool call was denied. No push, no stash, no process killed. No edit to `D:\Archeus` or `archeus-int36`. No edit to the architecture document, any ADR, the licence register, the XR-9 note or the r67 report.
+- No tool call was denied. No push, no stash, no process killed. No edit to `the main checkout` or `archeus-int36`. No edit to the architecture document, any ADR, the licence register, the XR-9 note or the r67 report.
 - No heavy process was started. No capture was run.
 Status after card fyq884: 1 fixed, 20 stale, 3 owner (see triage-fyq884.md)

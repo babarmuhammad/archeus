@@ -8,7 +8,7 @@ Two columns, two commits, both read-only:
 
 - **cb36290f** = this worktree (`push-v2doc-w`, branch `v2note-w`, based on `origin/archeus-v1-rearchitecture`).
   It lacks `archeus/node/broker.py`, `broker_listener.py` and `mxc.py`.
-- **int35** = `D:/archeus-worktrees/archeus-int35`, branch `pv20-int35`, head `8498994c`. This is the
+- **int35** = `the staging worktree`, branch `pv20-int35`, head `8498994c`. This is the
   integration code the V2 documents sit on. It has the broker and MXC files.
 
 Section 13 says its cites were checked at `7ce296cd`. Neither column is that commit, so cite drift

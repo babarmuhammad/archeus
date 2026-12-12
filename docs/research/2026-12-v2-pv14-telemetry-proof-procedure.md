@@ -15,9 +15,9 @@ Silero VAD, webrtcvad, TTS, wake word and the Qt shell are PV-14 classes B to F 
 
 Source: `tools/v2_research/a0a_bench.py` (`--no-network`, class `NoNetworkGuard` at :41-75, `OFFLINE_ENV` at :36),
 tests in `tests/v2_research/test_a0a_netguard.py` (9 tests, fake adapters only; triage in
-`D:\Archeus\.collab\runs\triage-fyq1092.md`).
+`.collab/runs/triage-fyq1092.md`).
   > Correction 2026-12-07 (fyq1100): the file now has 20 collected tests (9 original, 11 added by fyq1097: one per hook
-  > parametrised over 10 hooks, plus restore-after-exception). Triage: `D:\Archeus\.collab\runs\triage-fyq1097.md`.
+  > parametrised over 10 hooks, plus restore-after-exception). Triage: `.collab/runs/triage-fyq1097.md`.
 
 What it does:
 - Sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` before any engine import (`a0a_bench.py:36`, `:591`).
@@ -203,7 +203,7 @@ The record is dated and tracked. Raw captures and anything with machine identifi
 
 ## 5. Which of Q1 to Q7 each step answers, and what is still open
 
-Matched by content, not by number (the r59 mapping draft `D:\Archeus\.collab\runs\pv14-r59-mapping-draft.md` says the r59
+Matched by content, not by number (the r59 mapping draft `.collab/runs/pv14-r59-mapping-draft.md` says the r59
 numbers do not match the note numbers; this section uses the note's questions at `pv14 note:248-276`).
 
 | Q (PV-14 note 6) | Steps that answer it or depend on it | Status after this procedure |
@@ -504,7 +504,7 @@ Not done: no install, no engine run, no HF access, Rust crates other than hf-xet
 
 ## Open design gaps (Codex r70, 2026-12-10)
 
-Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r70-telemetry.md` (VERDICT: CHANGES, three rows) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r70.md` (r70-1 and r70-2 REAL; r70-3 PARTIAL, so the triage wording is used, not Codex's). Cite check at base `b5a893a3` (card fyq1359): `tools/v2_research/a0a_bench.py:35-38` and `:630-669`, this note `:141`, `:376`, `:378-379`, `:405`, the verification design note `:201` and the layer file `:418` held. Codex's ranges `a0a_bench.py:660-673`, `:634-638` and `:643-647` are corrected to `:660-669`, `:634-635` and `:642-646` (see the r86 section of `docs/research/2026-12-v2-notes-weak-cites-r73.md`). Each entry is a proposal for the owner (owner question Q133 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). Nothing here is decided, and no step, pass rule or command in this procedure is changed. The verification design note carries the pointer tag r70-1 at `:201`.
+Source: `.collab/reviews/CODEX-REVIEW-design-v2-r70-telemetry.md` (VERDICT: CHANGES, three rows) and `.collab/runs/triage-codex-design-v2-r70.md` (r70-1 and r70-2 REAL; r70-3 PARTIAL, so the triage wording is used, not Codex's). Cite check at base `b5a893a3` (card fyq1359): `tools/v2_research/a0a_bench.py:35-38` and `:630-669`, this note `:141`, `:376`, `:378-379`, `:405`, the verification design note `:201` and the layer file `:418` held. Codex's ranges `a0a_bench.py:660-673`, `:634-638` and `:643-647` are corrected to `:660-669`, `:634-635` and `:642-646` (see the r86 section of `docs/research/2026-12-v2-notes-weak-cites-r73.md`). Each entry is a proposal for the owner (owner question Q133 in `.collab/runs/owner-questions-r55.md`). Nothing here is decided, and no step, pass rule or command in this procedure is changed. The verification design note carries the pointer tag r70-1 at `:201`.
 
 1. **r70-1. The 10 minute idle watches no engine (HIGH; this note `:378-379`, `tools/v2_research/a0a_bench.py:660-669`).** Step 8 idles for 10 minutes after the bench command has exited. `_run` returns once the clips are written, so the engine is already gone when the idle starts. The verification design note section 4.4 (`:201`, `:202`) asks for a 10 minute idle with the component open and nothing sent, then a stop with a 30 s wait. Delayed idle telemetry is not checked.
    PROPOSED: a bench option that keeps the engine loaded for a timed idle after the clips, then unloads it and waits 30 s; capture spans the whole run.

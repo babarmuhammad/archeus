@@ -175,7 +175,7 @@ head cuts (a text change, not a measurement).
 ## 4. What this note does not decide
 
 - The thresholds above are PROPOSED. The owner ratifies them (owner question Q60 in
-  `D:\Archeus\.collab\runs\owner-questions-r55.md`).
+  `.collab/runs/owner-questions-r55.md`).
 - No summary feature is designed here. XR-5 stays OPEN (`ARCHEUS_V2_ASSISTANT_LAYER.md:378-381`).
 - Corrected 2026-12-10 (fyq1364): XR-5 is at `ARCHEUS_V2_ASSISTANT_LAYER.md:385-388`; `:378-381` is the A1 microphone text (the correction at the top of this note says so; the cite above is kept as written).
 - The owner decisions index (`docs/research/2026-12-v2-owner-decisions-index.md`) has no PV-9

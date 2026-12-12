@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: `ddf39f54` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1389`, branch `pv20-fyq1389`. HEAD checked as `ddf39f54` before editing (not stale).
+Base: `ddf39f54` (staging head), worktree `the card worktree`, branch `pv20-fyq1389`. HEAD checked as `ddf39f54` before editing (not stale).
 
 Notes in scope (13): every `docs/research/*.md` touched by `git log --name-only d92dc98e..ddf39f54 -- docs/research docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` that is a V2 note. The range touched 13 files in total, all 13 are V2 notes. The scope rule is `2026-12-pv*` (the PV-series V2 notes) plus `2026-12-v2-*`, the same rule as r75. The brief's "pv2x" wording would drop `pv3`, `pv6` and `pv9`, which carry PV-3, PV-6 and PV-9 cites that the brief names (fyq1381), so they are in. `ARCHEUS_V2_ASSISTANT_LAYER.md` is not in the range.
 

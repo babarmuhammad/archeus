@@ -4,7 +4,7 @@ Date: 2026-12-12. Card rs-pet. Research only: no code, no edits, nothing posted.
 Estimate set after orientation, before the web pass: low 0.75 h, likely 1.5 h, high 3 h.
 Tags: PINNED = read in a file or fetched page at the commit named; INFERRED = my reading;
 SEARCH = seen only in a search result summary, page not fetched.
-Local base: worktree `D:/archeus-worktrees/_scratch/m850` (its line numbers). The tray notes cite other commits; those cites are marked STALE where the notes say so.
+Local base: worktree `the scratch worktree` (its line numbers). The tray notes cite other commits; those cites are marked STALE where the notes say so.
 
 
 ## Owner decisions (2026-12-12, in session)

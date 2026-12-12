@@ -16,7 +16,7 @@ Date 2026-12-06. Scope: diagnose the fyq830 hang (first `NonRealTimeVAD.run()` n
 | `onnxruntime-web` | 1.31.1 | e46787f9b590f87c... | fyq830 lock | checked by fyq830 |
 | `onnxruntime-web` | 1.22.0 | 51dffe101a3a9a1b... | fetched this card (`q2_fetch.py <dir> 1.22.0`) | sha512 matched registry dist.integrity; lock entry added |
 
-The vad-web bundle comments name ONNX Runtime Web 1.22.0; step 2 tested that version. Downloads are in `D:\archeus-worktrees\_scratch\a0c-vad\` (lock.json there). Nothing is committed from it.
+The vad-web bundle comments name ONNX Runtime Web 1.22.0; step 2 tested that version. Downloads are in `the a0c vad scratch folder` (lock.json there). Nothing is committed from it.
 
 ## Diagnosis runs (60 s hard limit each, `Q2_HARD_MS=60000`)
 

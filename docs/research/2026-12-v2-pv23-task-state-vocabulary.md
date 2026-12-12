@@ -2,7 +2,7 @@
 
 Card fyq1321. Phase A1 (V2 research). Kind: research and design only. No code, no test runs, no network, no V2 production work is authorised by this note.
 
-Checkout for every file:line below: worktree `D:\archeus-worktrees\pv20-fyq1321` at base `b6022071` (checked at start: `git rev-parse --short HEAD` printed `b6022071`). Every path is relative to that worktree root. Not `D:\Archeus`.
+Checkout for every file:line below: worktree `the card worktree` at base `b6022071` (checked at start: `git rev-parse --short HEAD` printed `b6022071`). Every path is relative to that worktree root. Not `the main checkout`.
 
 Scope: the states Archeus uses for Mission, Task and Execution (the three entities the PV-23 row names), plus Approval, Verification and Plan where the input-required rule reads them. Session, Idea, Automation and the rest are outside PV-23.
 
@@ -197,10 +197,10 @@ Denials: none. No tool call was denied.
 
 ## Open design gaps (Codex r68, 2026-12-10)
 
-Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r68-state-vocab.md` (VERDICT: CHANGES, three rows) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r68.md` (all three rows confirmed). Cite check at base `0161ce69` (card fyq1348): every cite named in the three rows held; no correction needed. Each entry below is a proposal for the owner. Nothing here is decided, and no state, edge, display rule or open question is changed. The design note carries "(see Open design gaps r68-N)" tags after the sentences these gaps contradict.
+Source: `.collab/reviews/CODEX-REVIEW-design-v2-r68-state-vocab.md` (VERDICT: CHANGES, three rows) and `.collab/runs/triage-codex-design-v2-r68.md` (all three rows confirmed). Cite check at base `0161ce69` (card fyq1348): every cite named in the three rows held; no correction needed. Each entry below is a proposal for the owner. Nothing here is decided, and no state, edge, display rule or open question is changed. The design note carries "(see Open design gaps r68-N)" tags after the sentences these gaps contradict.
 
 1. **r68-1. Mission FAILED is not terminal in Core (P1; sections 3 and 10, `:59`, `:180`).** Section 3 and the PV23-NEW-2 recommendation in section 10 allow an A2A terminal failure for Mission FAILED with no replan. Core still lets FAILED move on: FAILED to REPLANNING (`archeus/core/domain/states.py:103`) and FAILED to CANCELLED (`:115`). A failure published on FAILED can later be reopened by a replan.
-   PROPOSED: publish no terminal A2A failure from Mission FAILED unless a separately authorised Core finalisation semantics exists. Owner to change the parked Q123 recommendation (PV23-NEW-2, `D:\Archeus\.collab\runs\owner-questions-r55.md:1443`) to COMPLETED or CANCELLED only, and remove the FAILED condition from section 10. Not applied here.
+   PROPOSED: publish no terminal A2A failure from Mission FAILED unless a separately authorised Core finalisation semantics exists. Owner to change the parked Q123 recommendation (PV23-NEW-2, `.collab/runs/owner-questions-r55.md:1443`) to COMPLETED or CANCELLED only, and remove the FAILED condition from section 10. Not applied here.
 
 2. **r68-2. PLANNING and REPLANNING show as working while a planner question waits (P1; section 3, `:50` and `:60`).** Section 3 maps both states to working unconditionally. A planner clarification or denial holds the mission in its state with `planning_blocked` set and no state change (`archeus/core/application/planning.py:100-110`; `_block` at `:53-57` writes only the field). `docs/architecture/state-machines.md:226-230` says these states wait in place, and the attention read lists the question (`archeus/core/application/attention.py:84-90`). An adapter that follows the table reports working while the user must answer.
    PROPOSED: an open mission-linked question (the attention item carrying the mission id, from `planning_blocked`) maps to input-required and takes precedence over working for PLANNING and REPLANNING. Codex also asks for the same precedence in design-note section 2a and in the mapping tests.

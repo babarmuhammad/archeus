@@ -2,7 +2,7 @@
 
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below. The two GONE cites of this note were already re-anchored by the fyq1128 paragraph below; re-checked on this base:
 - `archeus/node/staging.py:314` (GONE row, note line 12): MOVED, no shift. The cited line is `return mxc_pins.artifact(name, **wanted)` in `_committed`. The GONE flag came from the identifier `scrub_text`, which is not the cited text. Claim holds for the MXC pins, which ADR-0054 replaces.
-- `archeus/core/application/authorization.py:116` (GONE row, note line 42): CHANGED in use, as the fyq1128 paragraph says. Line 116 is the docstring of `policy_version` (`:115`), a SHA-256 policy-version stamp; nothing is pinned or refused on mismatch. This undermines the M11 precedent (the M11 row says "precedent only"): M11 has no code precedent. Owner question Q72 in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+- `archeus/core/application/authorization.py:116` (GONE row, note line 42): CHANGED in use, as the fyq1128 paragraph says. Line 116 is the docstring of `policy_version` (`:115`), a SHA-256 policy-version stamp; nothing is pinned or refused on mismatch. This undermines the M11 precedent (the M11 row says "precedent only"): M11 has no code precedent. Owner question Q72 in `.collab/runs/owner-questions-r55.md`.
 
 Re-anchored 2026-12-07 (fyq1128), on base `1fd5e2b5`. Old text kept below. Every code citation in this note was opened on that base:
 - `archeus/node/staging.py:314` (launcher pins, M11 precedent): OK, same line. Line 314 is `return mxc_pins.artifact(name, **wanted)` in `_committed`. The fyq1126 reading was wrong: this line is cited for the launcher pins, not for `scrub_text`; the `scrub_text` span before it belongs to the `intent.py:167` cite. The pins are the MXC SDK and agent-binary pins (`mxc_sdk_pins` `:319`, `agent_pins` `:324`), not a pin of an STT model file. ADR-0054 (DECIDED 2026-12-06) replaces MXC, so this precedent goes when that lands.
@@ -12,7 +12,7 @@ Re-anchored 2026-12-07 (fyq1128), on base `1fd5e2b5`. Old text kept below. Every
 - `archeus/infra/db/rows.py:105-114`: OK. `encode()` at `:105` writes the fields that are not promoted to columns as the body JSON.
 - `archeus/api/auth.py:42`: OK. `CSP = (...)` at `:42`.
 - `archeus/api/routes.py:879` `def post_message(req):`, `:887` `if b.get('confirm') is not None:`, `:899` `if 'approve' not in req.principal['scopes']:`: OK. `:876` `return 200, {'commands': slash.catalogue()}` is the slash catalogue, as §3 says.
-- `archeus/api/origin.py` (O2): CHANGED. `ORIGIN_ENFORCEMENT_ENABLED = False` at `origin.py:17`, switched off by commit `7f09487a` ("PV20-10: origin gate at the HTTP boundary, switch off") and pinned False by `tests/v1/unit/test_api_origin.py:94`. No client is held by the gate today, so O2's "through the origin gate like the other clients" is not a live control. Open question Q56 in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+- `archeus/api/origin.py` (O2): CHANGED. `ORIGIN_ENFORCEMENT_ENABLED = False` at `origin.py:17`, switched off by commit `7f09487a` ("PV20-10: origin gate at the HTTP boundary, switch off") and pinned False by `tests/v1/unit/test_api_origin.py:94`. No client is held by the gate today, so O2's "through the origin gate like the other clients" is not a live control. Open question Q56 in `.collab/runs/owner-questions-r55.md`.
 
 Citation check 2026-12-07 (fyq1126): GONE: `archeus/node/staging.py:314` (`scrub_text` not in the file; no removing commit); `archeus/core/application/authorization.py:116` (`artifact` not in the file; no removing commit).
 
@@ -22,10 +22,10 @@ Card fyq1090, phase A0, kind docs. Base `7fe5287c`. Merges the fyq1024 entry (`d
 
 - **Where:** paste below ADR-0051 §3 item 3, after the last bullet at `docs/architecture/decisions/ADR-0051.md:65`. Keep the bullet at `:61` as the pointer. ADR-0051 has no table: the entry uses the column headings of the threat model's Boundary tables (`docs/architecture/pv20-threat-model.md:78`).
 - **CONFLICT B (placement).** fyq1024 §1 proposes a new Boundary 9 in the threat model, after `docs/architecture/pv20-threat-model.md:123-128`, with the `:234` bullet pointing to it. fyq1072 N4 says paste into ADR-0051. This file follows the brief and N4. Owner picks one; the other becomes a pointer. See section 3.
-- **When:** the owner pastes after answering Q46 (`D:\Archeus\.collab\runs\owner-questions-r55.md`, Q46) per owner point id (O1 to O9, N1 to N4). Until then the entry is a draft.
+- **When:** the owner pastes after answering Q46 (`.collab/runs/owner-questions-r55.md`, Q46) per owner point id (O1 to O9, N1 to N4). Until then the entry is a draft.
 - **Labels.** PLANNED: a decision sets the control and nothing is built. Qualifier "(decided)" = owner answer or accepted ADR sentence; "(DRAFT note)" = PV-2 or PV-3 design note, not accepted (readiness E18, E19). fyq1024's DECIDED and PROPOSED map to PLANNED here, as fyq1072 does. BUILT: **zero controls built**. CSP (`archeus/api/auth.py:42`), `redact` and `scrub_text` (`archeus/core/brain/intent.py:167`) and launcher pins (`archeus/node/staging.py:314`) are precedent only. MISSING: no control and no decision fixes it. Every row: native evidence NOT_RUN.
 - **Readiness E20** (`docs/research/2026-12-v2-a1-readiness.md:104`) marks push-to-talk activation MET. That is a decision label, not a build; it does not turn any PLANNED here into BUILT.
-- `r59:N` = `D:\Archeus\.collab\runs\owner-answers-r59.md` line N. Untracked, so a reader of the base cannot open it; the PV-2 and PV-3 notes and the readiness note quote the same lines.
+- `r59:N` = `.collab/runs/owner-answers-r59.md` line N. Untracked, so a reader of the base cannot open it; the PV-2 and PV-3 notes and the readiness note quote the same lines.
 
 ---
 

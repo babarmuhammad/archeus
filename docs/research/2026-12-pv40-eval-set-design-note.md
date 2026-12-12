@@ -8,7 +8,7 @@ Estimate before work (given before reading): low 1.5 h / likely 2.5 h / high 4 h
 
 ## Owner decisions
 
-None recorded for PV-40. `grep -n "PV-40" D:/Archeus/.collab/runs/owner-answers-r60.md` returns nothing. `owner-questions-r55.md` has no eval question. The only related owner word is the row itself (scan item 10, "Why: Anthropic evals"). The questions in section 6 are therefore open.
+None recorded for PV-40. `grep -n "PV-40" .collab/runs/owner-answers-r60.md` returns nothing. `owner-questions-r55.md` has no eval question. The only related owner word is the row itself (scan item 10, "Why: Anthropic evals"). The questions in section 6 are therefore open.
 
 ## 0. Restated goal (own words)
 

@@ -4,7 +4,7 @@ Status: research note, docs only. No product code, no test changed, no test run,
 
 ## 1. Base and scope
 
-Base: `edfc3c2d` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1356`, branch `pv20-fyq1356`. HEAD checked as `edfc3c2d` before editing (not stale).
+Base: `edfc3c2d` (staging head), worktree `the card worktree`, branch `pv20-fyq1356`. HEAD checked as `edfc3c2d` before editing (not stale).
 
 Notes in scope (15): every `docs/research/*.md` and `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` touched by `git log --name-only 0161ce69~20..edfc3c2d` that is a V2 note (`2026-12-pv2*`, `2026-12-v2-*`, `ARCHEUS_V2_ASSISTANT_LAYER.md`):
 

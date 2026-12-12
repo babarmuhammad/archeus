@@ -2,13 +2,13 @@
 
 **Status:** RULES ONLY. No probe has run under these rules. Nothing here is a result.
 **Card:** fyq787 (phase P20, kind docs).
-**Owner answer:** A-ADR54-1206 (main checkout `D:\Archeus\.collab\runs\owner-answers-r52.md:424`, section "Owner answers 2026-12-06 18:00"). Text: "ADR-0054 native probes N-a..N-e run in one supervised session, one run per probe, with pass and fail rules committed to the repo before any run; nothing admitted to production dispatch."
+**Owner answer:** A-ADR54-1206 (main checkout `.collab/runs/owner-answers-r52.md:424`, section "Owner answers 2026-12-06 18:00"). Text: "ADR-0054 native probes N-a..N-e run in one supervised session, one run per probe, with pass and fail rules committed to the repo before any run; nothing admitted to production dispatch."
 **Commit rule:** every run record must cite the commit hash of this file. A run made under a later edit of these rules is not valid under them.
 **Revision 2026-12-07:** section 6 now follows A-Q1-1206 (relay inside the container); section 8.1 now runs N-d0 first per A-ND0-1206; section 4.1 lists four open points (OPEN, not decided). No verdict rule changed.
 
 > **Revision 2026-12-07 (fyq992, Codex design review adr54-1).** Changed: the N-a PASS rule (section 3), now PASS only on curl exit 7, and the N-d zero-TCP rule (section 6), now continuous connect-attempt observation with a control, not socket-table snapshots. The old text is kept and marked superseded. Section 6 waits for owner questions Q1 and Q2 (`.collab/runs/owner-questions-r55.md`, heading fyq992). The code verdict of N-a (`tools/pv20_appc/na_probe.py`, `verdict()`) still uses the old rule; the difference is a strict xfail in `tests/v1/unit/test_na_probe.py` until the owner confirms the new rule. Any run made before this revision is not valid under it.
 
-**Citation key.** `path:line` is a line the author read in this worktree (`ac2aa89f`). Files marked *(main checkout)* are under `D:\Archeus` and were read there, not in this worktree. UNVERIFIED means a claim the author did not check.
+**Citation key.** `path:line` is a line the author read in this worktree (`ac2aa89f`). Files marked *(main checkout)* are under `the main checkout` and were read there, not in this worktree. UNVERIFIED means a claim the author did not check.
 
 **Sources.**
 - ADR-0054: `docs/architecture/decisions/ADR-0054.md`.
@@ -70,7 +70,7 @@
 
 ## 2. Common preconditions (all five probes)
 
-1. **Owner word.** A-ADR54-1206 is the owner's authorisation for this session. A-ACE-1206 (`D:\Archeus\.collab\runs\owner-answers-r52.md:436`, main checkout) covers the two items it did not name, and reads: "A-ACE-1206: A-ADR54-1206 covers ACE writes on objects the probe creates in its own temp root (removed in cleanup) for N-b and N-e, and the PID-reuse check of N-c from Core's held handle plus creation time, with no attempt to force a reuse." So ACE writes are limited to probe-created objects in the probe temp root (N-b, N-e), and the N-c PID-reuse check is the held-handle plus creation-time check only. A forced PID reuse is NOT AUTHORISED.
+1. **Owner word.** A-ADR54-1206 is the owner's authorisation for this session. A-ACE-1206 (`.collab/runs/owner-answers-r52.md:436`, main checkout) covers the two items it did not name, and reads: "A-ACE-1206: A-ADR54-1206 covers ACE writes on objects the probe creates in its own temp root (removed in cleanup) for N-b and N-e, and the PID-reuse check of N-c from Core's held handle plus creation time, with no attempt to force a reuse." So ACE writes are limited to probe-created objects in the probe temp root (N-b, N-e), and the N-c PID-reuse check is the held-handle plus creation-time check only. A forced PID reuse is NOT AUTHORISED.
 2. **Load check first.** Before each run, record:
    - CPU load (`Win32_Processor` LoadPercentage). Stop if above about 60 %.
    - Free RAM (`Win32_OperatingSystem`). Stop if under about 4 GB.
@@ -129,7 +129,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 2. Create one kill-on-close Job, unnamed, and assign the child to it. Start the child suspended, assign, then resume (ADR-0054 `:45`, which restates ADR-0053's launch-contract principle).
 3. Host side: one TCP listener on `127.0.0.1` on an ephemeral port, owned by the probe. Count accepted connections and the peer PID where the OS gives it.
 4. Host side: one closed port, found by binding and closing a socket.
-5. Launch `C:\Windows\System32\curl.exe` in the container with `-m 5 --noproxy *` against the listener, then against the closed port. Stdio from probe-owned handles. No helper program: curl.exe is a System32 binary and its exit code is the result, as `tools/pv20_appc/na_probe.py` does (`--curl`), so section 2.1 does not apply to N-a.
+5. Launch `the Windows system folder/curl.exe` in the container with `-m 5 --noproxy *` against the listener, then against the closed port. Stdio from probe-owned handles. No helper program: curl.exe is a System32 binary and its exit code is the result, as `tools/pv20_appc/na_probe.py` does (`--curl`), so section 2.1 does not apply to N-a.
 6. While the child is alive, read the token and record `is_appcontainer` and the AppContainer SID.
 7. Control: from the host, connect to the listener and read `HTTP/1.0 200`.
 8. Cleanup and snapshot (section 2 item 6).

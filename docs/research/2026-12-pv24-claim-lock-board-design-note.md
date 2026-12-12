@@ -246,7 +246,7 @@ No network access was used. No test was run.
 
 ## Open design gaps (Codex r67, 2026-12-10)
 
-Proposals for the owner, not decided. Source: Codex design-v2-r67 review (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r67-claim-board.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r67.md`. Cites checked at base `5d0bbdc1`.
+Proposals for the owner, not decided. Source: Codex design-v2-r67 review (`.collab/reviews/CODEX-REVIEW-design-v2-r67-claim-board.md`), triage `.collab/runs/triage-codex-design-v2-r67.md`. Cites checked at base `5d0bbdc1`.
 
 1. **Gap r67-2 (P1): a claimed READY task has no dispatch ownership check.** Section 3b keeps a claimed task READY and specifies claim acquisition only. `Engine._execute` admits and starts any READY task (`archeus/core/engine.py:275-276`). `Work.dispatch_task` (`archeus/core/application/work.py:336`, the Task load; checks at `:338-349`) checks mission state, plan version and policy, and no claim holder. Under trigger B, a human claim held during a live lease can be overtaken by an ordinary engine dispatch, which starts a competing Execution.
    Corrected 2026-12-10 (r74): `Engine._execute` loops over the tasks and starts the first READY task that `_admit` accepts, then returns: one start per tick (`archeus/core/engine.py:274-276`, `for t in tasks` at 274, `return self._start` at 276).
@@ -254,7 +254,7 @@ Proposals for the owner, not decided. Source: Codex design-v2-r67 review (`D:\Ar
 
 ## Open design gaps (Codex r79, 2026-12-11)
 
-Proposals for the owner, not decided. Source: Codex design-v2-r79 review (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r79-pv24.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r79.md`. Owner question Q141 in `D:\Archeus\.collab\runs\owner-questions-r55.md`. Cites opened at base `fcb02050`.
+Proposals for the owner, not decided. Source: Codex design-v2-r79 review (`.collab/reviews/CODEX-REVIEW-design-v2-r79-pv24.md`), triage `.collab/runs/triage-codex-design-v2-r79.md`. Owner question Q141 in `.collab/runs/owner-questions-r55.md`. Cites opened at base `fcb02050`.
 
 1. **Gap r79-1 (P1): dispatch ignores a live claim, and a late request has no generation fence.** Section 3b keeps a claimed READY task READY. `Engine._execute` starts the first READY task that `_admit` accepts (`archeus/core/engine.py:275-276`). Section 2c describes `_admit` as the path-conflict check only, with no holder check. [STALE at 6aa53abd, 2026-12-11 (fyq1430): `_admit` (`archeus/core/engine.py:293-314`) is more than the path-conflict check: it returns False when the node is disarmed (`:297-298`), a spawn or route wait is open (`:301-302`) or the mission is at `MISSION_PARALLEL` (`:305-306`); the path-conflict check is `:309-314`.] `Work.dispatch_task` (`archeus/core/application/work.py:336`, the Task load) checks mission state, plan version and authorisation (`work.py:338-349`), and no claim holder. Under trigger B the engine can therefore start a task that client A holds under a live lease. After the lease expires and client B acquires the claim, a delayed request from A carries no generation number that could refuse it. The r67 ownership check (gap r67-2, above) covers the dispatch check but not this late-request case.
    PROPOSED (Q141 (a), recommendation (1)): dispatch skips a task with a live claim held by someone else, and every claim carries a generation number checked on each later claim action, so a late request from an expired holder is refused. No new task state.

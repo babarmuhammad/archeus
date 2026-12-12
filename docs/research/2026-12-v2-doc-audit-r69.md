@@ -16,7 +16,7 @@ Scope: every `docs/research` file and `docs/architecture/ARCHEUS_V2_ASSISTANT_LA
 `tools/v2_research/a0a_bench.py` (read only). The other changed docs are UNVERIFIED in this pass (see the last rows).
 
 Verdict key: OK, WRONG (fixed in place where marked FIXED), WRONG (owner question, not changed), UNVERIFIED.
-Source paths: owner answers `D:\Archeus\.collab\runs\owner-answers-r52.md`; raw logs in the fyq900 and fyq853
+Source paths: owner answers `.collab/runs/owner-answers-r52.md`; raw logs in the fyq900 and fyq853
 scratch folders of the session.
 
 ## Findings
@@ -27,10 +27,10 @@ scratch folders of the session.
 | 2 | `2026-12-v2-a0a-results.md:15` | faster-whisper "adapter is also a stub", `faster_whisper()` raises NotImplementedError | Current `a0a_bench.py:28-37` (aba5301f, fyq909) is real and raises only when the package or `--model` folder is missing. The stub log text (`fw_stub_2clips.jsonl` error field) is from the pre-fyq909 adapter | WRONG (stale), FIXED | Reason now says the stub run was on the pre-fyq909 adapter and states the current behaviour |
 | 3 | `2026-12-v2-a0a-results.md:16` | whisper.cpp `whisper_cpp()` "is also a stub" | `a0a_bench.py:86-94`: real, needs `--whisper-cpp` binary and `--model`, no PATH search | WRONG, FIXED | Now: needs explicit binary and model, else NotImplementedError |
 | 4 | `2026-12-v2-a0a-results.md:17` | sherpa-onnx adapter is a stub | `a0a_bench.py:117-118` raises NotImplementedError | OK | none |
-| 5 | `2026-12-v2-a0a-results.md:37-45` | Byte counts and SHA-256 of 7 model files | Recomputed with sha256sum on `D:/archeus-worktrees/_scratch/a0a-models`: all 7 rows match (sizes and hashes) | OK | none |
+| 5 | `2026-12-v2-a0a-results.md:37-45` | Byte counts and SHA-256 of 7 model files | Recomputed with sha256sum on `the a0a models scratch folder`: all 7 rows match (sizes and hashes) | OK | none |
 | 6 | `2026-12-v2-a0a-results.md:37-45` | Pinned revisions 536b0662, ebe41f70, 5359861c | `api_*.json` in fyq900 scratch: same SHAs | OK | none |
 | 7 | `2026-12-v2-a0a-results.md:23-24` | CPU median 44 %, free RAM 7.41 GB; earlier median 31 % | Median of 2,28,44,46,53 = 44 and of 19,24,31,37,48 = 31 (arithmetic). RAM figure not re-read | OK (median); RAM UNVERIFIED | none |
-| 8 | `2026-12-v2-a0a-results.md:46-51` | 23 clip lines in manifest | `D:/archeus-worktrees/_scratch/a0a-clips/a0a_bench_manifest.jsonl` has 23 lines | OK | none |
+| 8 | `2026-12-v2-a0a-results.md:46-51` | 23 clip lines in manifest | `the a0a clips scratch folder/a0a_bench_manifest.jsonl` has 23 lines | OK | none |
 | 9 | `2026-12-v2-a0a-results.md:52-53` | 2-clip stub run exit code 1 | Log has no exit code. Only the jsonl error lines are checked | UNVERIFIED | none |
 | 10 | `tools/v2_research/a0a_clips.json` | Clip set status "10 LibriSpeech, 10 FLEURS, 3 DEMAND" | File has 7 entries, not 23. Not reconciled with the manifest in this pass | UNVERIFIED | Owner or A0a card to say whether the 7 entries are groups |
 | 11 | `2026-12-v2-a0a-results.md` verdict "NO ENGINE MEASURED" vs `2026-12-v2-owner-decisions-index.md` and `ARCHEUS_V2_ASSISTANT_LAYER.md:134,152` ("A0a reported" as a prerequisite) | A0a is a prerequisite for A1 and XR-4 | The A0a report has no measurement, so the prerequisite is met only on paper | Owner question (see Q2 below) | Owner decides |
@@ -70,7 +70,7 @@ scratch folders of the session.
 
 Not changed: the Q5 recommendation text in the index QF row ("Keep them.") and in `2026-12-v2-a0c-q4-q5-next-steps.md:117`. Both are superseded and moved to owner questions below, because the next step (shell path, 3 s gate) is the owner's.
 
-## Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq917 (V2 audit r69)")
+## Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq917 (V2 audit r69)")
 
 - Q1. The 3 s warm limit (A0C-QF). Recommendation: keep 3 s as the gate, and accept spawn-to-load-finished only if you say so. Otherwise approve one supervised window run of about 1 minute (same class as A-A0C-1206b Q4) to measure first paint.
 - Q2. "A0a reported" as a prerequisite (`ARCHEUS_V2_ASSISTANT_LAYER.md:134, 152`). The A0a report measured nothing. Recommendation: do not count it as reported. Approve installing `faster-whisper` (with ctranslate2) and one whisper.cpp binary, scratch only, so the A0a bench can run; A-A0A-1206b covers the model files only.
@@ -89,7 +89,7 @@ Not changed: the Q5 recommendation text in the index QF row ("Keep them.") and i
 
 ## Part 2 (fyq923)
 
-Base for this part: staging `66ea9590` (worktree `pv20-fyq923`). Scope: the ~50 UNVERIFIED documents of part 1, taken in order of risk: owner-decision index rows first, then design notes that cite code, then the rest. Checks: every owner answer id against `D:\Archeus\.collab\runs\owner-answers-r52.md` and `owner-answers-r59.md`; every `file:line` cite against the file at this base; a mechanical pass over all changed docs in `docs/research` and `docs/architecture` (every cite that resolves to a repo file is range-checked, every run-file cite is printed with its line text); contradictions with `ARCHEUS_V2_ASSISTANT_LAYER.md`. Numbers were not re-derived in this part (part 1 did the model and clip hashes).
+Base for this part: staging `66ea9590` (worktree `pv20-fyq923`). Scope: the ~50 UNVERIFIED documents of part 1, taken in order of risk: owner-decision index rows first, then design notes that cite code, then the rest. Checks: every owner answer id against `.collab/runs/owner-answers-r52.md` and `owner-answers-r59.md`; every `file:line` cite against the file at this base; a mechanical pass over all changed docs in `docs/research` and `docs/architecture` (every cite that resolves to a repo file is range-checked, every run-file cite is printed with its line text); contradictions with `ARCHEUS_V2_ASSISTANT_LAYER.md`. Numbers were not re-derived in this part (part 1 did the model and clip hashes).
 
 | # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
 |---|---|---|---|---|---|
@@ -113,7 +113,7 @@ Base for this part: staging `66ea9590` (worktree `pv20-fyq923`). Scope: the ~50 
 | 53 | `2026-12-adr0054-native-probe-rules.md:5, 483` | A-ADR54-1206 at owner-answers line 424 | Line 424 is A-ADR54-1206; the text quoted matches | OK | none |
 | 54 | `2026-12-adr0054-native-probe-rules.md:54, 302` | owner ruling "no loopback exemption" at owner-answers line 413 | Line 413 matches | OK | none |
 | 55 | `2026-12-adr0054-native-probe-rules.md:457` | `owner-questions-r55.md:144` (WSL2 vs AppContainer question) | Line 144 holds that question text | OK | none |
-| 56 | `2026-12-adr0054-native-probe-rules.md:14, 43, 62, 79, 119, 216, 457` | `.collab/BOARD.md:836, 842, 905` | Lines 836 and 842 are T-064 entries (`D:\Archeus\.collab\BOARD.md`); the claims that cite them were not compared. Line 905 not read | UNVERIFIED | next pass |
+| 56 | `2026-12-adr0054-native-probe-rules.md:14, 43, 62, 79, 119, 216, 457` | `.collab/BOARD.md:836, 842, 905` | Lines 836 and 842 are T-064 entries (`.collab/BOARD.md`); the claims that cite them were not compared. Line 905 not read | UNVERIFIED | next pass |
 | 57 | `2026-12-adr0054-native-probe-rules.md:468` | `ADR-0054-build-plan.md:14` | File not in the repo (not resolved) | UNVERIFIED | next pass |
 | 58 | `ADR-0054.md:93` and `pv20-execution-isolation-design.md:116` | A-Q1-1206 at owner-answers line 435 | Line 435 is A-Q1-1206 (relay in the AppContainer) | OK | none |
 | 59 | `2026-12-v2-chat-confirm-voice-note.md:28, 64` | A-T151-Q1 at owner-answers line 425 | Line 425 holds A-T151-Q1 (G3 narrowing) | OK | none |
@@ -131,7 +131,7 @@ Base for this part: staging `66ea9590` (worktree `pv20-fyq923`). Scope: the ~50 
 
 Not changed (WRONG, needs a decision or the old revision): the index rows S14, S15, C6, C7 and `pv24:157` (row 43 and 44).
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq923 (V2 audit r69 part 2)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq923 (V2 audit r69 part 2)")
 
 - Q1. Silence clips of `a0a_clips.json` (2 clips, not in the 23-line manifest). Recommendation: keep silence out of the bench and say so in the a0a results.
 - Q2. A0C-QB version pin (1.22.0 from the probe design; PASS on 1.22.0). Recommendation: pin 1.22.0 for the Q2 record; re-run on 1.31.1 only if you want the latest proven.
@@ -157,7 +157,7 @@ Base: staging `ffc67173` (worktree `pv20-fyq929`). Scope: the ADR drafts first (
 | 70 | `2026-12-pv7-browser-capability-adr-draft.md:2, 14` | `CAPABILITIES` at `entities.py:1007` | Same as row 64 | WRONG, FIXED | `entities.py:1007` to `entities.py:1013` (2 occurrences) |
 | 71 | `2026-12-pv7-browser-capability-adr-draft.md:14-24` | `rules.py:25, 37-39, 234-235`; `adapter.py:113-117, 193-196`; `canonical.py:413-420, 922`; `broker.py:69, 214-215`; `mxc.py:168`; `origin.py:17`; `server.py:511-514`; `broker_bridge.py:45`; `ADR-0049.md:163-166`; `ADR-0042.md:47-48` | Ranges resolve. Read at claim: `broker_bridge.py:45` NEVER tuple, `broker.py:69` dispatch flag, `origin.py:17` enforcement flag, `canonical.py:922` url pick. Others not read in this part | OK (checked 6); the rest UNVERIFIED (range only) | none |
 | 72 | `2026-12-pv23-state-vocabulary-adr-draft.md` (about 150 cites) | code, test and doc cites | Mechanical pass only: every cite resolves and is in range; cites into `entities.py`, `states.py`, `executions.py`, `manager.py`, `attention.py` and `authorization.py` are not compared with the claims. Two bare cites are unresolved in the checker (`engine.py`) | UNVERIFIED (claims) | next pass |
-| 73 | `2026-12-pv27-resource-gate-adr-draft.md` | cites into `work.py`, `engine.py`, `manager.py`, `executions.py`, `hook.py`, `local.py` | Mechanical pass: all resolve and are in range. `review-v2-pv23-28.md:27` is a run file in `D:\Archeus\.collab\runs\` (exists; line not read) | UNVERIFIED (claims) | next pass |
+| 73 | `2026-12-pv27-resource-gate-adr-draft.md` | cites into `work.py`, `engine.py`, `manager.py`, `executions.py`, `hook.py`, `local.py` | Mechanical pass: all resolve and are in range. `review-v2-pv23-28.md:27` is a run file in `.collab/runs/` (exists; line not read) | UNVERIFIED (claims) | next pass |
 | 74 | `2026-12-v2-owner-decisions-index.md:165, 166, 543, 544` (rows S14, S15, C6, C7) | `ARCHEUS_V2_ASSISTANT_LAYER.md:764`, `:765`, `:764`, `:766` | Lines not at this base (686 lines). At commit `77c84b83` lines 764-766 hold the Task base, claim and verify rows (`git show 77c84b83:...`). Cites rewritten with "at 77c84b83" | WRONG (stale), FIXED | Before `:764` (and `:765`, `:766`). After `:764` at 77c84b83 (and the same for `:765` and `:766`). Row text kept |
 | 75 | `2026-12-v2-owner-decisions-index.md:167` (row S16) | `ARCHEUS_V2_ASSISTANT_LAYER.md:766` | Same stale cite; not in the brief's list | WRONG (stale), owner question | Q3 (fyq929). Not changed |
 | 76 | `2026-12-pv24-claim-lock-board-design-note.md:157` | index rows S14, S15 at `:153-154`; V2 `:764`, `:765` | Index rows are at 165-166 at this base (153-154 are other rows). The V2 cites lack the commit | WRONG, FIXED | `index.md:153-154` to `:165-166`; `:764` and `:765` now "at 77c84b83" |
@@ -173,7 +173,7 @@ Base: staging `ffc67173` (worktree `pv20-fyq929`). Scope: the ADR drafts first (
 7. Same row C7 (line 544): `:766` to `:766` at 77c84b83 (row 74).
 8. `2026-12-pv24-claim-lock-board-design-note.md` line 157: index rows `:153-154` to `:165-166`; V2 `:764`, `:765` now "at 77c84b83" (row 76).
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq929 (V2 audit r69 part 3)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq929 (V2 audit r69 part 3)")
 
 - Q1. PV-6 desktop-control direction: option 2 (narrow allow-listed integrations, ASK, step-up, read-only first) as the direction; no build before the PV20-ID ruling, ADR-0037 and ADR-0054 open points 1, 2, 6.
 - Q2. F-51 meaning (desktop integrations versus plaintext token files) in the research file.
@@ -225,7 +225,7 @@ Base finding (applies to every row below): the two ADR drafts state their own ch
 
 Not changed: the stale base cites (rows 78, 79, 83, 87, 90). Re-basing is an owner choice (owner question Q1 under "fyq938"), not a plain error.
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq938 (V2 audit r69 part 4)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq938 (V2 audit r69 part 4)")
 
 - Q1. Re-base the pv23 and pv27 ADR drafts (and the index rows that cite them) to `46590891`. Recommendation: yes, in one mechanical pass after the current V2 batch merges, and rewrite each draft's "checkout read" line to name the new base. Without it, a reader at this base gets off-by-6 to off-by-9 cites.
 
@@ -239,7 +239,7 @@ UNVERIFIED after part 4: the owner-digest :104 claim (row 95, wrong target), BOA
 
 - Worktree `pv20-fyq938` at `46590891`. File claims: `git status` and `git diff --name-only 46590891...HEAD` of pv20-fyq930 to 937: no card touches the pv23 draft, the pv27 draft, or the index. The only overlap is pv20-fyq930 on `2026-12-adr0054-native-probe-rules.md`, which this card did not edit.
 - Load gate: CPU samples 18, 23, 29, 23, 7 (median 23 %), free RAM 6.22 GB.
-- `py D:/Archeus/.collab/testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider`: 77 passed in 3.32 s.
+- `py .collab/testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider`: 77 passed in 3.32 s.
 
 ### Not done
 
@@ -293,7 +293,7 @@ Checker note: cites must be numbered with `split('\n')`, not `splitlines()`: `ar
 5. `2026-12-pv25-reports-as-data-design-note.md` line 41 (row 105): `node/local.py:1417-1427` to `node/local.py:1393-1404`.
 6. `2026-12-pv25-reports-as-data-design-note.md` line 111 (row 106): `node/local.py:1417` to `node/local.py:1394`; `evidence.py:197` to `evidence.py:191`.
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq943 (V2 audit r69 part 5)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq943 (V2 audit r69 part 5)")
 
 - Q1. Index rows S14 and S15 (`pv24-claim-lock-board-design-note.md:157`). The rows are at 165-166 at head and at 153-154 at the note's declared base `a4475671`. Recommendation: keep 165-166 and write "at head 0b00ec30" in the pv24 line, because the index has no declared base.
 - Q2. Bare-basename cites: 133 of 1125 in the changed docs name two or more files (`worker.py` names six). Recommendation: rewrite them to repo-relative paths in one dedicated pass, not with a bulk regex now.
@@ -309,7 +309,7 @@ UNVERIFIED after part 5: the claim text of pv1, pv4, pv13 (both), pv16, pv18, pv
 
 - Worktree `pv20-fyq943` at `0b00ec30`. Scratch scripts (`cites.py`, `cites2.py`, `mm2.py`) in the fyq943 scratch folder.
 - Load gate: CPU samples 42, 27, 36, 23, 28 (median 28 %), free RAM 6.04 GB.
-- `py D:/Archeus/.collab/testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider`: 77 passed in 3.35 s (log in the fyq943 scratch folder).
+- `py .collab/testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider`: 77 passed in 3.35 s (log in the fyq943 scratch folder).
 
 ### Not done
 
@@ -392,7 +392,7 @@ Base for this part: staging `1c37917e` (worktree `pv20-fyq952`). Scope: the clai
 
 (Limit was 12 items; 7 used.)
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq952 (V2 audit r69 part 6)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq952 (V2 audit r69 part 6)")
 
 - Q1. PV-11 prerequisite (V2:490, "Interrupting a streamed text reply"). V2 names XR-8 only; the PV-4 note treats PV-11 as behind PV-4. Recommendation: keep V2:490 as XR-8 only, and keep PV-4 as a cross-reference (the fix in rows 130 and 131).
 - Q2. P20 gate. V2:56-57 says P20 does not start until P19.5 is explicitly finished; the r64 audit and the PV-19 note use "P20 scheduled". Recommendation: the owner states whether P19.5 is finished, so the PV-19 status can be written from that fact (row 157).
@@ -466,7 +466,7 @@ Method: the state edge table (`archeus/core/domain/states.py`) was parsed by scr
 
 Not changed: the Part 7 rows 202, 208, 212, 220 (UNVERIFIED), and row 201 (Decision label).
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq959 (V2 audit r69 part 7)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq959 (V2 audit r69 part 7)")
 
 - Q1. The seam audit (`ea7ea5b6`) marks the loopback-listener recommendation of `7ede114c` withdrawn (line 105), in line with the 2026-12-02 ruling and ADR-0054. Recommendation: keep it withdrawn; the amendment proposal now says so (row 216).
 - Q2. PV-28 mission cards: challenge, clarification, approval, estop, stop, route_explanation and change cards render inline actions, not links (`Now.tsx:456-482`). Recommendation: keep them inline on the mission card and show the live-object link beside them, so every card has one way to its object.
@@ -489,7 +489,7 @@ UNVERIFIED after part 7: pv23 sections 5, 8, 9, 10 (design, not code); pv28 miss
 
 ## Part 8 (fyq964)
 
-Base for this part: staging `f7f109f3` (worktree `pv20-fyq964`). Each document that declares a base is checked at that base with `git show <base>:<file>` or `git grep <pattern> <base> -- <path>`; a document with no declared base is checked at `f7f109f3`. Doc-to-doc cites are checked against the cited file at the citing note's base. Owner-answer ids: `owner-answers-r52.md:413` (outside the repo, read at `D:\Archeus\.collab\runs`). Cite-checker run: `C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq964\cites.py <doc> <base> <max>`.
+Base for this part: staging `f7f109f3` (worktree `pv20-fyq964`). Each document that declares a base is checked at that base with `git show <base>:<file>` or `git grep <pattern> <base> -- <path>`; a document with no declared base is checked at `f7f109f3`. Doc-to-doc cites are checked against the cited file at the citing note's base. Owner-answer ids: `owner-answers-r52.md:413` (outside the repo, read at `.collab/runs`). Cite-checker run: `the session scratch folder <doc> <base> <max>`.
 
 ### Step 1: leftovers from part 7
 
@@ -540,7 +540,7 @@ Mentions of each file name in this audit before part 8 (`grep -c`): 0 for pv14, 
 | same, :35 | CSP `script-src 'self'`, no `'wasm-unsafe-eval'` (`auth.py:41-42`) | `archeus/api/auth.py:41-42` at `f2c0ab08`; `git grep -c wasm-unsafe-eval f2c0ab08 -- archeus` = 0 | OK | none |
 | `2026-12-pv20-probe-p6-plan.md:11` (base `99ff336b`) | harness builds `ANTHROPIC_BASE_URL` and a broker token (`harnesses/base.py:127-142`) | `base.py:128` `class BrokerLaunch`, `:138-139` token check, `:142` `ANTHROPIC_BASE_URL` | OK | none |
 | same, :11 | named pipe between bridge and broker (`broker.py:4-6`) | `broker.py:4-6` docstring at `99ff336b` | OK | none |
-| same, :11 | owner ruling quote at `owner-answers-r52.md:413` | `D:\Archeus\.collab\runs\owner-answers-r52.md:413` matches the quote (outside the repo) | OK | none |
+| same, :11 | owner ruling quote at `owner-answers-r52.md:413` | `.collab/runs/owner-answers-r52.md:413` matches the quote (outside the repo) | OK | none |
 | same, :17 | `NativeTransport` refuses `create` and `launch_bridge` with the quoted messages; `cancel` no-op (`broker.py:292-300`) | `broker.py:296-306` at `99ff336b` | OK | none |
 | same, :18 | MXC loopback on `127.0.0.1` (`broker_listener.py:33`; `broker.py:17-20`) | read at `99ff336b` | OK | none |
 | same, :19 | `check_destination` at `broker.py:214-220` | read at `99ff336b` | OK | none |
@@ -585,7 +585,7 @@ Observations outside this card's scope (not edited): `2026-12-v2-seam-audit.md:5
 5. Same note, :254: `owner-decisions-index.md:312` to `:308` (PV7-Q10).
 6. Same note, :255: `owner-decisions-index.md:500` to `:473` (C10).
 
-### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq964 (V2 audit r69 part 8)")
+### Owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq964 (V2 audit r69 part 8)")
 
 Q1. ADR-0053 amendment proposal :60 states "no native AppContainer code at all". That is true at its declared base `c4a51aee`. At `f7f109f3` there are `win32_appcontainer.py`, `appcontainer_launch.py` and `appcontainer_spec.py`, with fake-backed tests; native run is still off. Recommendation: add a dated "state at HEAD" line under section 2 and keep the base-dated sentence as it is.
 
@@ -606,7 +606,7 @@ Still open: pv2, pv5, pv8, pv13-confinement, pv14 (licence and survey rows at :1
 
 ## Part 9 (fyq967)
 
-Base for this part: staging `9fe88d33` (worktree `pv20-fyq967`). A note that declares a base is checked at that base (`git show <base>:<file>`, `git grep <pattern> <base> -- <path>`): pv2 `f2c0ab08`, pv5 `f16e48fd`, pv8 `39e9139b`, pv13 confinement `bf266bb8`, pv14 `2df78c0d`, pv15 `dd306a96`, pv17 `a5854dfa` (the base its header names for the r68 re-read), pv20 probe `99ff336b`, pv24-26 placement `50425073`, ADR-0053 amendment `c4a51aee`. A note with no declared base, and the outside cites, are checked at `9fe88d33` and at the base of the note that cites them. Owner answers: `D:\Archeus\.collab\runs\owner-answers-r52.md` line 413 and `owner-answers-r59.md` (read in full for the items the open notes depend on).
+Base for this part: staging `9fe88d33` (worktree `pv20-fyq967`). A note that declares a base is checked at that base (`git show <base>:<file>`, `git grep <pattern> <base> -- <path>`): pv2 `f2c0ab08`, pv5 `f16e48fd`, pv8 `39e9139b`, pv13 confinement `bf266bb8`, pv14 `2df78c0d`, pv15 `dd306a96`, pv17 `a5854dfa` (the base its header names for the r68 re-read), pv20 probe `99ff336b`, pv24-26 placement `50425073`, ADR-0053 amendment `c4a51aee`. A note with no declared base, and the outside cites, are checked at `9fe88d33` and at the base of the note that cites them. Owner answers: `.collab/runs/owner-answers-r52.md` line 413 and `owner-answers-r59.md` (read in full for the items the open notes depend on).
 
 ### Outside cites (brief item)
 
@@ -842,7 +842,7 @@ Compared: phase, prerequisite and status of `ARCHEUS_V2_ASSISTANT_LAYER.md:494-5
 
 Not edited (found, left): pv15 F16 "V2:112" (same error as pv5; one more docs edit, left to the pv15 owner); `docs/architecture/pv20-threat-model.md:45`; the seam audit `:50` at the two older bases; the placement note's Option 2 as a live recommendation (owner question Q1).
 
-### Step 3: owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq967 (V2 audit r69 part 9)")
+### Step 3: owner questions (appended to `.collab/runs/owner-questions-r55.md` under "fyq967 (V2 audit r69 part 9)")
 
 - Q1. Placement note Option 2 (move PV-24 to PV-26 to the coordinator backlog) is superseded by the 2026-12-02 answers (PV-25 rows added to layer doc §13; PV-26 and PV-27 accepted). Recommendation: record the answers as the decision and keep PV-24 to PV-27 in the V2 document; the placement note then needs a status line only.
 - Q2. XR-4 and raw audio: r59 says "XR-4 placement A, no raw-audio retention" and "Q-A1-14 no VAD in A1", but `index:37` (V2-XR4) still says "Leave open" and the PV-2 note says PV2R-Q1 and Q4 are open. Recommendation: record XR-4 = option A and no raw-audio retention in the index row and the PV-2 note.
