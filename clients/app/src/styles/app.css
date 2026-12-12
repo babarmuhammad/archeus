@@ -617,6 +617,22 @@ h1:focus {
   left: var(--row-text-inset);
 }
 
+/* a linked row (state badge inside .row-link): the divider starts at the title,
+   past the badge. The badge (glyph plus state word) has no fixed width, so the
+   title is the anchor; the static inset is the fallback without anchor support. */
+.row-item:has(> .row-link > .state:first-child) {
+  anchor-scope: --row-title;
+}
+
+.row-item > .row-link > .state:first-child + .title {
+  anchor-name: --row-title;
+}
+
+.row-item:has(> .row-link > .state:first-child)::after {
+  left: calc(var(--space-4) + var(--row-text-inset));
+  left: anchor(--row-title left, calc(var(--space-4) + var(--row-text-inset)));
+}
+
 .row-link {
   display: flex;
   align-items: baseline;
