@@ -185,17 +185,21 @@ def test_usage_rollup_reads_boolean_dates_as_no_date(tmp_path):
     assert got['agents'][0]['last_used'] == ''
 
 
-def test_client_json_reads_a_utf8_bom_file(tmp_path):
-    (tmp_path / '.claude.json').write_bytes(b'\xef\xbb\xbf{"projects": {}}')
+@pytest.mark.parametrize('raw', [
+    b'\xef\xbb\xbf{"projects": {}}',
+    '{"projects": {}}'.encode('utf-16'),
+], ids=['utf8-bom', 'utf16'])
+def test_client_json_reads_a_bom_file(tmp_path, raw):
+    # jsonstore reads UTF-16 since fyq1481 (a PowerShell-written file is UTF-16 LE with a BOM)
+    (tmp_path / '.claude.json').write_bytes(raw)
     assert CS.client_json(str(tmp_path)) == {'projects': {}}
 
 
 @pytest.mark.parametrize('raw', [
     b'{"projects": {"x": ',
     b'[1, 2]',
-    '{"projects": {}}'.encode('utf-16'),
     b'\xff\xfe\x00',
-], ids=['truncated', 'list', 'utf16', 'undecodable'])
+], ids=['truncated', 'list', 'undecodable'])
 def test_client_json_returns_empty_and_leaves_the_users_file_alone(tmp_path, raw):
     p = tmp_path / '.claude.json'
     p.write_bytes(raw)
