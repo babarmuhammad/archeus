@@ -50,8 +50,8 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 2 | admin step / loopback exemption | r55 'V2 / PV-13' item 2 | answered in note (2026-12-02) (owner ruling) |  |
 | docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 3 | broker transport (named pipe) | r55 'V2 / PV-13' item 3 | answered in note (2026-12-02) (owner ruling) |  |
 | docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 4 | is MXC a real option (Q-MXC-1) | Q-MXC-1 | open |  |
-| docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 5 | accept Claude Code built-in file tools outside sandbox | r55 'V2 / PV-13' item 4; r59 'V2 PV-4, PV-12, PV-13, PV-25' | answered r59 (2026-12-02) as suggestion, not explicit | CONFIRM |
-| docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 6 | PV-20 target edition: Home only? | r55 'V2 / PV-13' item 5; r59 'V2 first ten'/second ten (ADR 2.7 Q6) | answered r59 (2026-12-02) as suggestion (Home only) | CONFIRM |
+| docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 5 | accept Claude Code built-in file tools outside sandbox | r55 'V2 / PV-13' item 4; r59 'V2 PV-4, PV-12, PV-13, PV-25' | ANSWERED (owner Q295, 2026-12-12); r59 (2026-12-02) as suggestion | CONFIRM |
+| docs/research/2026-12-pv13-windows-sandbox-study.md | sec 6 item 6 | PV-20 target edition: Home only? | r55 'V2 / PV-13' item 5; r59 'V2 first ten'/second ten (ADR 2.7 Q6) | ANSWERED (owner Q295, 2026-12-12): Home only | CONFIRM |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q1 | elevated capture required for a pass | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q2 | any non-loopback DNS counts | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
 | docs/research/2026-12-pv14-telemetry-off-verification-design-note.md | sec 6 Q3 | Windows online speech on for TTS | Q-FYQ749 | open (r59 does not answer; see Q26 addendum) |  |
@@ -81,7 +81,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv16-desktop-shell-probe-note.md | PV16R-Q4 | scratch CSP change for Q2 | Q-R60-PV16R | open |  |
 | docs/research/2026-12-pv16-desktop-shell-probe-note.md | PV16R-Q5 | does the A0c survey count as dated report | Q-R60-PV16R | open |  |
 | docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q1 | read only in first slice | Q-FYQ757; Q249 (partial) | open |  |
-| docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q2 | grant kind and scopes; expiry (note: under 180 days; Q-FYQ757: 30 days) | Q-FYQ757 | open | CONFLICT |
+| docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q2 | grant kind and scopes; expiry (note: under 180 days; Q-FYQ757: 30 days) | Q-FYQ757 | ANSWERED (owner Q295, 2026-12-12) | CONFLICT |
 | docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q3 | self-approval guard in decide | Q-FYQ757 | open |  |
 | docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q4 | step-up never satisfied by MCP | Q-FYQ757 | open |  |
 | docs/research/2026-12-pv17-mcp-server-tool-design-note.md | sec 7 PV17-Q5 | origin enforcement before any MCP server | Q-FYQ757 | open |  |
@@ -104,13 +104,13 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-4 | minimal indicator window in A1 | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-5 | latency/accuracy thresholds (from A0a) | r55 'V2 PV-2'; r59 (stays open) | open |  |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-6 | idle thresholds and keep-warm (from A0a) | r55 'V2 PV-2'; r59 (stays open) | open |  |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-7 | local owner action on the machine | r59 'V2 second ten' item 3 | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-8 | OS-protected store for the sidecar token | r59 'V2 second ten' item 4 | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-9 | sidecar own Python environment | r59 'V2 cheap voice' | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-7 | local owner action on the machine | r59 'V2 second ten' item 3 | ANSWERED (owner Q295, 2026-12-12); r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-8 | OS-protected store for the sidecar token | r59 'V2 second ten' item 4 | ANSWERED (owner Q295, 2026-12-12); r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-9 | sidecar own Python environment | r59 'V2 cheap voice' | ANSWERED (owner Q295, 2026-12-12); r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-10 | transcript retention as typed text | r59 'V2 cheap voice' | answered r59 (2026-12-02); doc fixed (v2docfix17) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-11 | sidecar log content | r59 'V2 cheap voice' | answered r59 (2026-12-02); doc fixed (v2docfix17) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-12 | Italian required | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
-| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-13 | Windows built-in STT as baseline | r59 'V2 cheap voice' | answered r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
+| docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-13 | Windows built-in STT as baseline | r59 'V2 cheap voice' | ANSWERED (owner Q295, 2026-12-12); r59 (2026-12-02) (suggestion) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-design-note.md | Q-A1-14 | no VAD in A1 | r59 'V2 cheap voice' | answered r59 (2026-12-02) | VERIFY-NOTE |
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | PV2R-Q1 | option A (sidecar capture and STT) as working option | r59 'V2 first ten' item 6 (XR-4 placement A) | answered r59; note sec 10 does not list it as open |  |
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | PV2R-Q2 | XR-9 uniform gate for every voice engine | r59 'V2 first ten' item 5 | answered r59 (2026-12-02) (Q142: to confirm) | CONFIRM |
@@ -121,10 +121,10 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-2 (Codex gap) | late or truncated transcript lands in next turn | Q131(b) | open (Codex gap), carried |  |
 | docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md | r69-3 (Codex gap) | false wake accept stores background speech | Q131(c) | open (Codex gap), carried |  |
 | docs/research/2026-12-pv20-probe-p6-plan.md | sec 1 (P6) | does the Claude CLI reach a broker over a pipe (gates ADR 2.7) | r55 'V2 ADR amendment proposals' | open |  |
-| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q1 | amend ADR-0050 s2 now or only with a detector | Q-R60-PV21R | open (r59 'PV-21 Q1-Q4' numbering not traceable) | CLASH |
-| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q2 | who records detector candidates and licences | Q-R60-PV21R | open (r59 numbering not traceable) | CLASH |
+| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q1 | amend ADR-0050 s2 now or only with a detector | Q-R60-PV21R | ANSWERED (owner Q295, 2026-12-12) | CLASH |
+| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q2 | who records detector candidates and licences | Q-R60-PV21R | ANSWERED (owner Q295, 2026-12-12) | CLASH |
 | docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q3 | meaning of licence-clean for a detector | Q-R60-PV21R; r59 'PV-21 Q5 stays open' | open |  |
-| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q4 | rolling buffer location and lifetime | Q-R60-PV21R | open (r59 numbering not traceable) | CLASH |
+| docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q4 | rolling buffer location and lifetime | Q-R60-PV21R | ANSWERED (owner Q295, 2026-12-12) | CLASH |
 | docs/research/2026-12-pv21-wake-word-design-note.md | PV21R-Q5 | on-device, weights bundled, no run-time download | Q-R60-PV21R | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | open Q1 | display/API only or stored state | Q-R60-PV23DRAFT | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | open Q2 | AUTH_REQUIRED in task vocabulary | Q-R60-PV23DRAFT | open |  |
@@ -212,8 +212,8 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q1 | plan tab view or new chat card type | Q-FYQ742 | open |  |
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q2 | name: mission card or task card | Q-FYQ742 | open |  |
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q3 | which fields show now | Q-FYQ742 | open |  |
-| docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q4 | read only or editable on card | Q-FYQ742; r59 'Q4 always STALE' (r55 numbering) | open (label clash) | CLASH |
-| docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q5 | which plan the card shows | Q-FYQ742; r59 'Q5 acceptance checks only' (r55 numbering) | open (label clash) | CLASH |
+| docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q4 | read only or editable on card | Q-FYQ742; r59 'Q4 always STALE' (r55 numbering) | ANSWERED (owner Q295, 2026-12-12) | CLASH |
+| docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q5 | which plan the card shows | Q-FYQ742; r59 'Q5 acceptance checks only' (r55 numbering) | ANSWERED (owner Q295, 2026-12-12) | CLASH |
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q6 | raw or display state on card (waits PV-23) | Q-FYQ742 | open |  |
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q7 | where the card appears | Q-FYQ742 | open |  |
 | docs/research/2026-12-pv28-mission-cards-design-note.md | sec 4 Q8 | stale-base line on the card now | Q-FYQ742 | open |  |
@@ -226,10 +226,10 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q1 | who writes base_revision | r55 'V2 / PV-28' item (label clash) | open |  |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q2 | keep verify_commands as a pin | r59 parked (sugg) | open |  |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q3 | commands outside inspection in V1.x: refuse | r59 parked (sugg) | open |  |
-| docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q4 | which review_gate values in V1.x | r55 'V2 / PV-28' item 6 (label clash with r59 Q4) | open (label clash) | CLASH |
+| docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q4 | which review_gate values in V1.x | r55 'V2 / PV-28' item 6 (label clash with r59 Q4) | ANSWERED (owner Q295, 2026-12-12) | CLASH |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q5 | stale spawn refusal with existing binding reason | open | open |  |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q6 | rollout rule (tolerant reader first) | open | open |  |
-| docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q7 | client card view as a separate V2 card | r55 'V2 / PV-28' item 7 (label clash) | open (label clash) | CLASH |
+| docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q7 | client card view as a separate V2 card | r55 'V2 / PV-28' item 7 (label clash) | ANSWERED (owner Q295, 2026-12-12) | CLASH |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q8 | PV-23 before PV-28 field work | r59 parked (sugg) | open |  |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q9 | seed check at first spawn | r55 'V2 / PV-28' item 9 (label clash) | open (label clash) | CLASH |
 | docs/research/2026-12-pv28-task-fields-design-note.md | sec 9 Q10 | ancestor base fails verification? | Q-FYQ693 | open |  |
