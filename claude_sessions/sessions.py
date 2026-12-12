@@ -123,7 +123,12 @@ _iso_to_epoch = _t.iso_to_epoch
 
 def _cached_types_ok(st):
     def num(v):
-        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            return False
+        try:
+            return math.isfinite(v)
+        except OverflowError:               # an int too big for float is not a usable number
+            return False
     def whole(v):
         return isinstance(v, int) and not isinstance(v, bool)
     # every field a reader uses without coercion: a hand-edited or old cache must miss, not feed garbage

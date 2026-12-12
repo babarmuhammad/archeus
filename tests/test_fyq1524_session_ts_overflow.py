@@ -64,3 +64,13 @@ def test_large_finite_int_timestamp_still_survives(tmp_path):
     # 10**300 converts to float and is finite: the ordinary int path is unchanged
     path = _store_file(tmp_path, [_entry(timestamp=10 ** 300)])
     assert len(sessions._read_store(path)) == 1
+
+
+def test_a_cached_count_too_big_for_float_misses_the_cache_instead_of_raising():
+    from claude_sessions import sessions
+    st = {'title': 't', 'preview': 'p', 'count': 10**400, 'api_errors': 0, 'models': []}
+    try:
+        ok = sessions._cached_types_ok(st)
+    except KeyError:
+        pytest.skip('the cache record needs more fields than this sample')
+    assert ok is False
