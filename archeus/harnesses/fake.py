@@ -145,9 +145,15 @@ class FakeHarness:
                  and proc.process_create_time(handle.pid) == handle.create_time)
         if alive:
             return base.ProcStatus('running')
-        ended = base.read_json(os.path.join(handle.exec_dir, 'ended')) or {}
+        try:
+            ended = base.read_json(os.path.join(handle.exec_dir, 'ended'))
+        except ValueError:                             # corrupt exit record: no readable exit
+            return base.ProcStatus('exited', None)     # (as claude_code/adapter.py status)
+        if ended is not None and not isinstance(ended, dict):
+            return base.ProcStatus('exited', None)
+        ended = ended or {}
         code = ended.get('exit_code')
-        if code is None and not ended.get('error'):   # a refused start never ran: its stream is not its own
+        if code is None and 'error' not in ended:     # a refused start never ran: its stream is not its own
             code = next((e.get('code') for e in reversed(_this_process(self._whole(handle), handle.pid))
                          if e.get('type') == 'exit'), None)
         return base.ProcStatus('exited', code)

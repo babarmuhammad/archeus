@@ -153,16 +153,22 @@ def _decided(x, created_at):
     return x.started_at or created_at
 
 
-def _placed(x, created_at):
-    """(x, epoch): *x* placed in the streak by its `_decided` stamp. A stamp that
-    `instants.instant` cannot read (out of window, not a time) is replaced in the
-    returned row by the creation stamp, so the failure still counts (owner Q200,
-    option A), and one warning names the row. None when no stamp reads: the row is
-    logged and not counted. The replaced row reads back through `_epoch` everywhere."""
+def _placed(x, created_at, now):
+    """(x, epoch): *x* placed in the streak by its `_decided` stamp. A failed start whose
+    stamp `instants.instant` cannot read (out of window, not a time) is placed at *now*,
+    the transaction's time, so it counts as just failed and does not fall out of the
+    window by its creation (owner Q302, option A); the row reads back at *now* through
+    `_epoch`. Any other row (a start, a trial INTENT) with an unreadable stamp is placed
+    by its creation stamp (owner Q200, option A). One warning names the row either way.
+    None when no stamp reads: the row is logged and not counted."""
     stamp = _decided(x, created_at)
     at = instants.instant(stamp)
     if at is not None:
         return x, at.timestamp()
+    if x.stop_reason == 'spawn':
+        log.warning('execution %s: stamp %r is not a time, placed at now %s',
+                    x.id, stamp, _iso(now))
+        return dataclasses.replace(x, ended_at=_iso(now)), now
     at = instants.instant(created_at)
     if at is None:
         log.warning('execution %s: no readable time (%r, created %r), not counted',
@@ -170,8 +176,7 @@ def _placed(x, created_at):
         return None
     log.warning('execution %s: stamp %r is not a time, counted by its creation %r',
                 x.id, stamp, created_at)
-    field = 'ended_at' if x.stop_reason == 'spawn' else 'started_at'
-    return dataclasses.replace(x, **{field: created_at}), at.timestamp()
+    return dataclasses.replace(x, started_at=created_at), at.timestamp()
 
 
 def _newest(conn, harness_id, now, unreadable=None):
@@ -216,7 +221,7 @@ def _newest(conn, harness_id, now, unreadable=None):
         if x.harness_id != harness_id or not (
                 x.stop_reason == 'spawn' or x.started_at or x.state == 'INTENT'):
             continue
-        placed = _placed(x, rec['created_at'])
+        placed = _placed(x, rec['created_at'], now)
         if placed is not None and placed[1] <= now:
             found.append((placed[1], placed[0]))
     found.sort(key=lambda p: p[0], reverse=True)          # stable: rowid order breaks ties
@@ -245,7 +250,7 @@ def spawn_wait(conn, task_id, now):
     """Until when (epoch) the task waits after its failed starts in a row, or None."""
     # a row decided after now is a backward clock step's, not history yet (as _newest)
     unreadable = []
-    decided = [_placed(r.entity, r.created_at)
+    decided = [_placed(r.entity, r.created_at, now)
                for r in rows.listed(conn, entities.Execution, task_id=task_id,
                                     unreadable=unreadable)]
     if unreadable:                  # fail closed (fyq1523): the task waits while the row stays bad
@@ -265,10 +270,11 @@ def _spawn_failed(tx, actor, e, reason):
     # the failure's own stamp, not tx.now: refuse stamps whole seconds inside the
     # command, so a second boundary between the two would drop this very failure.
     # A stamp the clock wrote out of window cannot be read: the clock now bounds the
-    # streak instead, and the failure is placed by its creation (_placed)
+    # streak instead (tx.now, not the wall clock), and the failure is placed at tx.now (_placed)
     own = instants.instant(e.ended_at)
-    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id,
-                                    own.timestamp() if own is not None else time.time()))
+    if own is None:
+        own = instants.instant(tx.now)
+    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id, own.timestamp()))
     times = [_epoch(x.ended_at) for x in fails]
     if _tripped(times) and not _tripped([t for x, t in zip(fails, times) if x.id != e.id]):
         tx.append(new_event('harness.state_changed', Ref('harness', e.harness_id), actor,

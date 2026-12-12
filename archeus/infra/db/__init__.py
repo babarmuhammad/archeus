@@ -10,11 +10,14 @@ Nothing here runs at import: a database exists once `Database.open()` is called.
 """
 
 import contextlib
+import logging
 import os
 import queue
 
 from . import backup, connection, migrate
 from .writer import Writer
+
+log = logging.getLogger('archeus.infra.db')
 
 
 class Database:
@@ -52,7 +55,10 @@ class Database:
                                 before=lambda have, to: backup.before_migration(
                                     conn, backups, have, to))
             except BaseException:
-                conn.close()
+                try:
+                    conn.close()
+                except Exception as err:          # the migration error stays the one raised
+                    log.warning('close after a failed migration: %s', type(err).__name__)
                 raise
             return conn
         return cls(path, Writer(open_write_conn), cache)
@@ -86,8 +92,8 @@ class Database:
                 # a close() error here must not replace a body exception
                 try:
                     conn.close()
-                except Exception:
-                    pass
+                except Exception as err:
+                    log.warning('closing a read connection failed: %s', type(err).__name__)
             else:
                 self._idle.put(conn)
 

@@ -262,8 +262,11 @@ def latest_usage(conn, account_id):
         best, rank = None, None
         for rec in conn.execute('SELECT * FROM usage_snapshots WHERE account_id = ? '
                                 'AND window = ? ORDER BY rowid', (account_id, w)):
+            body = _row_body(rec, 'usage_snapshots')
+            if body is None:
+                continue
             try:
-                at = _epoch(json.loads(rec['body']).get('observed_at'))
+                at = _epoch(body.get('observed_at'))
             except ValueError:                              # skipped, as observe skips a bad feed value
                 continue
             if at > cap:                                    # a future-dated row would pin "newest"
@@ -342,6 +345,20 @@ def own_call_live(row, now):
     return bound is None or now - _epoch(row.created_at) <= bound
 
 
+def _row_body(rec, table):
+    """A row's JSON body as a dict, or None (logged) when the column is not a JSON
+    object: that row is skipped and the reader answers for the others (fyq1568;
+    the fail-closed read of attention._body)."""
+    try:
+        body = json.loads(rec['body'])
+    except (ValueError, TypeError, RecursionError):
+        body = None
+    if isinstance(body, dict):
+        return body
+    log.warning('%s: a row with an unreadable body is skipped', table)
+    return None
+
+
 def own_calls(conn, now):
     """The own calls (`archeus_call` decisions) of the last day, oldest first:
     the one scan behind `live_work` and `live_counts` (orchestration G6). The
@@ -350,7 +367,8 @@ def own_calls(conn, now):
     # kind or account column when the decision history makes that scan matter
     for rec in conn.execute("SELECT * FROM route_decisions WHERE created_at >= ? "
                             "ORDER BY rowid", (_iso(now - 86400),)):
-        if (json.loads(rec['body']).get('subject') or {}).get('kind') == 'archeus_call':
+        body = _row_body(rec, 'route_decisions')
+        if body is not None and (body.get('subject') or {}).get('kind') == 'archeus_call':
             yield rows.decode(entities.RouteDecision, rec)
 
 
@@ -368,7 +386,10 @@ def live_counts(conn, today, now, account_id=None):
         return out.setdefault(a, {'running': 0, 'lapsed': False})
     for rec in conn.execute('SELECT body FROM executions WHERE state IN (%s)'
                             % ','.join('?' * len(_LIVE_EXEC)), _LIVE_EXEC):
-        a = json.loads(rec['body']).get('account_id')
+        body = _row_body(rec, 'executions')
+        if body is None:
+            continue
+        a = body.get('account_id')
         if account_id is None or a == account_id:
             mine(a)['running'] += 1
     for r in own_calls(conn, now):
