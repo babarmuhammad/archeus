@@ -714,6 +714,7 @@ class ExecutionManager:
             p['pressure'] = max(p['pressure'] or 0.0, PRESSURE_PRECOMPACT)
             self._maybe_handoff(e, p)
         did |= self._hooks(e, p, disarmed)
+        self._halt(e, p)                       # a halt whose stop failed is sent again
         did |= self._control(e, m, p, disarmed)
         st = adapter.status(handle)
         if st.state != 'running':
@@ -739,12 +740,9 @@ class ExecutionManager:
         if e.state == 'RUNNING' and self._idle(e, p):
             e = self._reload(e)                # _control may have moved it in this pass
             if e.state == 'RUNNING' and p.get('unreadable'):
-                if p.get('halted'):            # _refuse_unreadable halted it already
-                    return did
-                p['halted'] = True
-                self._do(X.stop, execution_id=e.id, stop_reason='stream_unreadable',
-                         reason='the execution stream has been unreadable for %d s (%s)'
-                         % (IDLE_OUTPUT_S, p['unreadable']))
+                p.setdefault('halt_why', 'the execution stream has been unreadable for %d s (%s)'
+                             % (IDLE_OUTPUT_S, p['unreadable']))
+                self._halt(e, p)
             elif e.state == 'RUNNING':
                 self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
                          stop_reason='output_idle')
@@ -1013,12 +1011,20 @@ class ExecutionManager:
             if req is not None:
                 self._close_denied(p, req)
             refused = True
-        if refused and not p.get('halted'):
-            p['halted'] = True
-            log.warning('execution %s halted: %s', e.id, why)
-            self._do(X.stop, execution_id=e.id, reason='halted fail-closed: ' + why,
-                     stop_reason='stream_unreadable')
+        if refused:
+            p.setdefault('halt_why', 'halted fail-closed: ' + why)
+            self._halt(e, p)
         return refused
+
+    def _halt(self, e, p):
+        """Stop the execution as stream_unreadable once. The intent (p['halt_why']) is kept
+        before the stop is sent and the latch set only after it, so a stop that fails is sent
+        again on the next pass (Codex delta51 #1)."""
+        if p.get('halted') or not p.get('halt_why'):
+            return
+        log.warning('execution %s halted: %s', e.id, p['halt_why'])
+        self._do(X.stop, execution_id=e.id, reason=p['halt_why'], stop_reason='stream_unreadable')
+        p['halted'] = True
 
     def _control(self, e, m, p, disarmed):
         state = e.state

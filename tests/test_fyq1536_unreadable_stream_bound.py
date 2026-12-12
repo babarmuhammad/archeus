@@ -68,3 +68,28 @@ def test_the_bound_stops_once_over_many_passes(tmp_path, clock):
         m._watch(e, None, False)
         clock[0] += M.IDLE_OUTPUT_S
     assert [kw['stop_reason'] for kw in _stops(m)] == ['stream_unreadable']
+
+
+def test_a_halt_whose_stop_failed_is_sent_again_on_the_next_pass(tmp_path, clock):
+    # Codex delta51 #1: the latch was set before the stop, so a failed stop was never retried
+    m, e, _ = _setup(tmp_path)
+    tries = []
+
+    def do(command, **kw):
+        if command is M.X.stop:
+            tries.append(kw['stop_reason'])
+            if len(tries) == 1:
+                raise RuntimeError('writer busy')
+        return {}
+    m._do = do
+    m._watch(e, None, False)
+    clock[0] += M.IDLE_OUTPUT_S + 1
+    try:
+        m._watch(e, None, False)
+    except RuntimeError:
+        pass
+    clock[0] += 1
+    m._watch(e, None, False)
+    clock[0] += 1
+    m._watch(e, None, False)
+    assert tries == ['stream_unreadable', 'stream_unreadable']
