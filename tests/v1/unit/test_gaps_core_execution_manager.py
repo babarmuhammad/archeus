@@ -28,8 +28,8 @@ from archeus.infra.db import Database, rows
 from v1.unit.test_execution_units import _spawn_rig, _steps
 
 #: the stop reasons that do not wait for a boundary; the manager keeps its own
-#: copy (manager.py:54) of four names the domain owns (entities.STOP_REASONS,
-#: entities.py:870), and this file is what pins the copies to the same set
+#: copy (manager._NOW) of four names the domain owns (entities.STOP_REASONS),
+#: and this file is what pins the copies to the same set
 _NOW = ('estop', 'limit', 'ceiling', 'disarmed')
 
 
