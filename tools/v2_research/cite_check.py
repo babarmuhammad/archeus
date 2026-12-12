@@ -40,6 +40,7 @@ CLASSES = ("OK", "REANCHORED", "MOVED", "GONE", "WEAK", "UNRESOLVED")
 WAS = re.compile(r"\bwas :(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 NOW = re.compile(r"\bnow\b")
 GIT_TIMEOUT_S = 30
+MAX_TARGET_BYTES = 4 * 1024 * 1024
 
 
 def identifier(quote):
@@ -265,6 +266,9 @@ def target_lines(root, match, cache):
     key = str(target.resolve())
     if key not in cache:
         try:
+            if target.stat().st_size > MAX_TARGET_BYTES:
+                # Measured before the read: an oversized file is neither decoded nor cached.
+                return None, via, "target file is over the %d byte limit" % MAX_TARGET_BYTES
             cache[key] = split_lines(target.read_bytes())
         except OSError:
             return None, via, "file unreadable"

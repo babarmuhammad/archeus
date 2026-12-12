@@ -23,13 +23,13 @@ def _stream(tmp_path, *events):
 def test_a_restarted_core_does_not_read_an_earlier_process_exit_as_the_later_ones(tmp_path):
     """T-650#F4: process 1 exited 0, process 2 was killed and left no tombstone."""
     from archeus.harnesses.fake import FakeHarness
-    handle = _stream(tmp_path, {'type': 'started'}, {'type': 'exit', 'code': 0},
-                     {'type': 'started'})
+    handle = _stream(tmp_path, {'type': 'started', 'pid': 2 ** 22 - 1}, {'type': 'exit', 'code': 0},
+                     {'type': 'started', 'pid': 2 ** 22 - 1})
     assert FakeHarness().status(handle).exit_code is None
 
 
 def test_a_scripted_halt_without_a_step_leaves_no_adapter_state(tmp_path):
     """T-650#F3: halt['at'] raised KeyError out of collect_result."""
     from archeus.harnesses.fake import FakeHarness
-    handle = _stream(tmp_path, {'type': 'started'}, {'type': 'halted'})
+    handle = _stream(tmp_path, {'type': 'started', 'pid': 2 ** 22 - 1}, {'type': 'halted'})
     assert FakeHarness().collect_result(handle).adapter_state is None

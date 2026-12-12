@@ -13,7 +13,7 @@ def _small(i):
 
 def _big_stream(exec_dir, tail):
     lines = ''.join(_small(i) for i in range(1 << 20 >> 7))
-    (exec_dir / 'stream.jsonl').write_text('{"type":"started"}\n' + lines + tail, encoding='utf-8')
+    (exec_dir / 'stream.jsonl').write_text('{"type":"started","pid":0}\n' + lines + tail, encoding='utf-8')
     assert (exec_dir / 'stream.jsonl').stat().st_size > base.READ_BUDGET * 2
 
 

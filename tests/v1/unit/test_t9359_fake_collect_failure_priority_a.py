@@ -24,7 +24,7 @@ def _handle(tmp_path, *events, exit_code=1):
     (tmp_path / 'stream.jsonl').write_text(
         ''.join(json.dumps(e) + '\n' for e in (({'type': 'started', 'pid': 1234},) + events)))
     (tmp_path / 'ended').write_text(json.dumps({'exit_code': exit_code}))
-    return SimpleNamespace(execution_id='e1', pid=0, create_time=None, exec_dir=str(tmp_path))
+    return SimpleNamespace(execution_id='e1', pid=1234, create_time=None, exec_dir=str(tmp_path))
 
 
 def test_a_limit_owns_the_end_even_when_a_later_error_says_otherwise(tmp_path):
