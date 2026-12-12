@@ -61,7 +61,9 @@ def test_core_text_through_the_styler_is_cleaned_and_our_own_is_not():
 
 def test_a_hostile_mission_title_and_objective_reach_no_frame_whole(core):
     bad = ''.join(PAYLOADS.values())
-    mid = mission(core, 'Title ‮evil‬⁦x⁩', objective='Objective ' + bad)
+    # a bidi title is refused by Core now (fyq1539, tests/test_fyq1539_entity_text_guards.py);
+    # the objective, a multi-line field, still carries every payload to the screens
+    mid = mission(core, 'Title evil x', objective='Objective ' + bad)
     settled(core, mid, 'COMPLETED')
     app = app_on(core, style=Style(True, 'dark', False))
     for route in ({'view': 'now'}, {'view': 'work'},
