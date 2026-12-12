@@ -1533,7 +1533,8 @@ def test_the_stop_kills_what_the_restart_found_alive(monkeypatch):
     assert _names(m) == ['collect_gone'], 'dead work is collected, not adopted'
 
 
-def test_an_intent_that_started_no_process_and_one_begun_but_unconfirmed_end_differently():
+def test_an_intent_that_started_no_process_and_one_begun_but_unconfirmed_end_differently(
+        monkeypatch):
     # manager.py:969-976 (`if marker is None or (ended and pid is None)`, then
     # `if pid is None`): no marker is a refusal charged to the binding (the stop's,
     # when the stop is why), a marker with no confirmation is a LOST, tombstoned.
@@ -1544,6 +1545,8 @@ def test_an_intent_that_started_no_process_and_one_begun_but_unconfirmed_end_dif
     assert _kw(m, 'refuse')[0]['stop_reason'] == 'binding'
     m = _mgr(alive=False)
     m.node.answers['files'] = ({'process_seq': 1}, None, True)
+    # fyq1518: a refusal needs a readable refused tombstone; this fake node has none on disk
+    monkeypatch.setattr(M, '_ended_provenance', lambda execution_id: 'refused')
     assert m._reconcile_one(_e(state='INTENT'), True) is True
     assert _kw(m, 'refuse')[0]['stop_reason'] == 'disarmed'
     m = _mgr(alive=False)
