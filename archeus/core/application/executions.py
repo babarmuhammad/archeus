@@ -265,10 +265,11 @@ def _spawn_failed(tx, actor, e, reason):
     # the failure's own stamp, not tx.now: refuse stamps whole seconds inside the
     # command, so a second boundary between the two would drop this very failure.
     # A stamp the clock wrote out of window cannot be read: the clock now bounds the
-    # streak instead, and the failure is placed by its creation (_placed)
+    # streak instead (tx.now, not the wall clock), and the failure is placed by its creation (_placed)
     own = instants.instant(e.ended_at)
-    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id,
-                                    own.timestamp() if own is not None else time.time()))
+    if own is None:
+        own = instants.instant(tx.now)
+    fails, _ = spawn_streak(_newest(tx.conn, e.harness_id, own.timestamp()))
     times = [_epoch(x.ended_at) for x in fails]
     if _tripped(times) and not _tripped([t for x, t in zip(fails, times) if x.id != e.id]):
         tx.append(new_event('harness.state_changed', Ref('harness', e.harness_id), actor,

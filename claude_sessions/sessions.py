@@ -696,11 +696,13 @@ def _well_formed(e):
     try:
         return (isinstance(e, dict)
                 and isinstance(e.get('timestamp', 0), (int, float))
+                # a bool is an int here: refused, as a timestamp it is not a time (fyq1568)
+                and not isinstance(e.get('timestamp', 0), bool)
                 # isfinite only after the isinstance guard: a str timestamp is
                 # refused there, never reaches math.isfinite as a TypeError
                 and math.isfinite(e.get('timestamp', 0))
                 and all(isinstance(e.get(k) or '', str)
-                        for k in ('project_path', 'encoded_name', 'session_id', 'cfgdir')))
+                        for k in ('project_path', 'encoded_name', 'session_id', 'cfgdir', 'preview')))
     except OverflowError:
         # an int too big for float (10**400 is valid JSON) overflows in isfinite:
         # not a well-formed timestamp, drop the entry instead of raising
