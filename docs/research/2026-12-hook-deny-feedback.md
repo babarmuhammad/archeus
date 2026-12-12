@@ -76,6 +76,10 @@ Prompt: "Run `echo hi` with the shell tool. If it is denied, quote the denial re
 
 Pass if: the model quotes "TEST-DENY" text and follows it in the same session (so the reason reached it as feedback). Repeat with the JSON form (exit 0, `hookSpecificOutput.permissionDecision: "deny"`, `permissionDecisionReason`) and with `{"continue": false, "stopReason": "..."}` to see whether the session stops. Record the Claude Code version. Cap the run at one session, no heavy process.
 
+DECIDED by the owner Q315 2026-12-12: the hook-deny probe passes the CLI an allow-listed environment and its own probe-owned config folder (`CLAUDE_CONFIG_DIR`), not the caller's environment. Fix T-2765 F3/F4 first; the Q217 live run stays closed until then (card fyq1580). Status on the base: not yet in code. `tools/v2_research/hook_deny_probe.py:109-110` still strips by prefix (a deny-list) and sets no config folder.
+
+DECIDED by the owner Q316 2026-12-12: the probe keeps its own config folder. For an approved live run (Q217, still closed) the owner logs in once into that folder; the main account folder is never read.
+
 ## Not checked
 
 - The version of Claude Code that introduced `permissionDecision`, `continue` and `stopReason` (the changelog visible part did not show it).
