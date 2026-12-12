@@ -102,7 +102,7 @@ Each has options and a recommendation first.
 - The `docs/research/2026-12-pv30-pv31-roadmap-assistant-design-note.md` and `docs/research/2026-12-pv41-tool-output-design-note.md` mentions of PV-32 were read as grep lines only (PV-41 note says PV-32 is "a Mission Pet companion window ... research"; no conflict found).
 - The V1.x card index (`docs/research/2026-12-v1x-card-index.md`) was grepped for PV-32, DQ and PV-29: no PV-32 hit and no DQ card id. No DQ card in `docs/` at HEAD. No conflict.
 - Windows focus behaviour of `WA_ShowWithoutActivating`, layered-window capture exclusion and per-monitor DPI with PyQt6: not checked (research note section 9).
-- Accounts route cite (`routes.py:593` / `:1318` (STALE 2026-12-12: :1318 is now the meeting-import route; the accounts routes are at routes.py:602-618)) not re-checked.
+- Accounts route cite re-checked at HEAD 2026-12-12 (old `routes.py:593` / `:1318` no longer valid): `:1318` is now the meeting-import route (`routes.py:1317`); accounts handlers are `list_accounts` at `routes.py:602`, `register_account` at `:607`, `set_account_state` at `:618`, route table `:1329-1332`.
 - The `mission_title` key line (about `live.py:84`) is read from the dict in one sed range; line number approximate.
 
 TIME-RECORD: phase=A1 card=pv32-note worker=haiku kind=research est=1/2/3.5 active=0.7 outcome=done
