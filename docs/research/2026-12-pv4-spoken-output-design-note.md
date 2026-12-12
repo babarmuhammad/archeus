@@ -13,6 +13,7 @@ Why PV-4: of the parked V2 phases with no design note, PV-4 has the most direct 
 
 In scope (what PV-4 is, V2:483 and V2:155-175):
 - client-side TTS of messages, cards and Attention text that Core already returned (Attention text: open question R65F-01, section 7);
+  DECIDED by the owner Q299 2026-12-12: speech output (TTS) runs in a shell-fed sidecar (option 1, the r55 recommendation), so the client-side placement above no longer holds. V2 layer text at V2:161-166 still says client-side and needs its own edit.
 - sentence-boundary chunking of the text before synthesis;
 - half-duplex first: the microphone is muted while speaking, if A1 is present;
 - the A2 acceptance measures: time to first audio, interruption latency, CPU while speaking,

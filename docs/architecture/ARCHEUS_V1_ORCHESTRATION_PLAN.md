@@ -647,7 +647,7 @@ exist.
 | D-8 | "Material substitution" = different provider, different location, or lower tier than the original selection → `ask` | **yes** |
 | D-9 | Evaluation evidence is shown separately and never counts toward the workspace `n ≥ 5` floor | **yes** |
 | D-10 | Changing a consumed architecture only through a replan + plan approval (vs. the implementer amending with declared deviations accepted in review) | **replan + approval** |
-| D-11 | Attention items for LIMITED/DEGRADED/OPEN accounts and resource-blocked missions, in P21 | **yes** |
+| D-11 | Attention items for LIMITED/DEGRADED/OPEN accounts; resource-blocked missions move out of P21 to the PV-27 ADR work (DECIDED by the owner Q288 2026-12-12) | **yes** |
 | D-12 | Carried, unchanged: ADR-0021 provider terms (OPEN, the user's answer per harness); C-15 research-record correction (outstanding); C-20 (P22); the "DECIDED (direction set by…)" wording on ADR-0031…0035 | leave as they are unless the user says otherwise |
 
 ### D7. Implementation order once approved (item 36)

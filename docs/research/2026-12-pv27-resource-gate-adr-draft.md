@@ -144,9 +144,9 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
 5. **Thresholds and sampling.** Recommendation: 60 % CPU and 4096 MB free RAM as revision 1; CPU from the last sample pair, not one instant. Owner to confirm the numbers.
 6. **Unreadable signal.** Recommendation: fail closed on Windows (the reader is known to work, so a failure is a fault to surface); fail open elsewhere, recorded as "unmeasured" and shown in Attention. Failing closed everywhere would stall all work on macOS, and the guards' fail-closed rule (`pressure.py:115`) was written for progress, not sensors.
 7. **Retry cap (changed).** Recommendation: wait 30 s doubling to 5 min, derived from refusal rows; cap of 30 min from the streak's first refusal, checked by admission on every pass, then the mission goes BLOCKED. Owner to confirm the 30 min.
-8. **Attention and D-11 (changed).** This moves D-11's resource-blocked item out of P21 (`ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`). Recommendation: yes, done with this ADR's work. Owner decides, since it reorders P21.
-9. **Platforms.** Recommendation: Windows and Linux in V1.x; macOS reports "unmeasured" until someone needs it.
-10. **Backlog placement.** Recommendation: the product gate stays in V2 (PV-27); the coordinator's builder gate moves to the coordinator backlog, as review Q2 asks.
+8. **Attention and D-11 (changed).** This moves D-11's resource-blocked item out of P21 (`ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`). Recommendation: yes, done with this ADR's work. Owner decides, since it reorders P21. DECIDED by the owner Q288 2026-12-12: yes, moved out of P21 with this ADR's work.
+9. **Platforms.** Recommendation: Windows and Linux in V1.x; macOS reports "unmeasured" until someone needs it. DECIDED by the owner Q289 2026-12-12: Windows and Linux in V1.x; macOS reports "unmeasured".
+10. **Backlog placement.** Recommendation: the product gate stays in V2 (PV-27); the coordinator's builder gate moves to the coordinator backlog, as review Q2 asks. DECIDED by the owner Q290 2026-12-12: the product gate stays in V2 (PV-27); the builder gate moves to the coordinator backlog.
 
 ## Open design gaps (Codex r65, 2026-12-10)
 
