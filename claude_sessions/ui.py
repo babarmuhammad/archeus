@@ -243,6 +243,8 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
         errdr.join(timeout=5)     # the kill closes this pipe too; its reader must not outlive the call
     # read after the joins: the readers append only at EOF, so a hung run's output arrives here
     errs_at_exit, chunks_at_exit = list(errs), list(chunks)
+    if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
+        errs_at_exit.append(_OPEN_PIPE)
     flush_input()
     if proc.returncode:
         _note_failure(args, env, proc.returncode, errs_at_exit, chunks_at_exit)
