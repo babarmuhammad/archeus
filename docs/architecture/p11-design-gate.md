@@ -1078,3 +1078,15 @@ that could not be made and an establishment failure found at a restart). `spawn`
 the task spends an attempt, unlike a user stop, which is uncharged. It ends ENDED_KILLED through the
 user-stop path (STOPPING, then `process_gone`). Its stop-reason label in the client is the generic
 one until the client map gets a line for it (open point in the triage).
+
+### Addendum 2026-12-12 (card fyq1532, Q265 option 1 parked): `stream_unreadable`
+
+`entities.STOP_REASONS` gains `stream_unreadable`. While an execution's stream cannot be read, no
+pending hook request can be judged against what the agent wrote first, and the idle clock is held,
+so nothing else would end the execution. A request whose own hold (`TOOL_HOLD_S`) has passed is
+refused, and the execution is halted once, fail closed, through `executions.stop` with this reason.
+It is charged (not in `executions.UNCHARGED`), like `output_idle`. The hold gate also changed in the
+same card: the held map is rebuilt on every pass (a reused request number starts a new hold), each
+request is due on its own stamp rather than on the oldest, and a request denied before its tool line
+was read closes that call when the line arrives. The client shows the generic stop-reason label
+until the client map gets a line for it.
