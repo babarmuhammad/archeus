@@ -256,18 +256,24 @@ def react(tx, *, actor, seq):
 def due(conn, now):
     """The ENABLED schedule automations whose time has come (P21 D9)."""
     now_at = instants.instant(now)
-    return [a for a in enabled(conn) if a.trigger.get('kind') == 'schedule'
+    return [a for a in enabled(conn) if _is_schedule(a)
             and a.next_run_at and (at := instants.instant(a.next_run_at)) is not None
             and at <= now_at]
 
 
+def _is_schedule(a):
+    return isinstance(a.trigger, dict) and a.trigger.get('kind') == 'schedule'
+
+
 def refused_schedules(conn):
-    """The ENABLED schedule automations whose stored next_run_at is text the domain
-    refuses (fyq1512b). `due` skips them, so the worker re-arms them from here."""
+    """The ENABLED automations the worker must re-arm (fyq1512b, fyq1576): a schedule
+    whose stored next_run_at is text the domain refuses (`due` skips it), and an
+    automation whose trigger is not stored at all (null), so `rearm` refuses it and
+    the worker counts it like a failed claim."""
     out = []
     for a in enabled(conn):
-        if a.trigger.get('kind') == 'schedule' and a.next_run_at \
-                and instants.instant(a.next_run_at) is None:
+        if not isinstance(a.trigger, dict) or (_is_schedule(a) and a.next_run_at
+                                               and instants.instant(a.next_run_at) is None):
             out.append(a)
     return out
 
@@ -276,13 +282,23 @@ def rearm(tx, *, actor, automation_id):
     """Re-arm one ENABLED schedule whose stored next_run_at is refused (owner Q201,
     option A): its next time is one period from now, the rule enabling uses, and
     `automation.schedule_rearmed` records the old text (capped) and the new time.
-    Anything else (disabled, quarantined elsewhere, a real time) is left alone."""
+    Anything else (disabled, quarantined elsewhere, a real time) is left alone.
+    fyq1576: a schedule whose `every` is missing, malformed or outside the bounds, or a
+    null trigger, raises before any write; the worker counts it and quarantines it."""
     row = rows.get(tx.conn, entities.Automation, automation_id)
     a = row and row.entity
-    if a is None or a.state != 'ENABLED' or a.trigger.get('kind') != 'schedule' \
-            or not a.next_run_at or instants.instant(a.next_run_at) is not None:
+    if a is None or a.state != 'ENABLED':
         return {'changed': False}
-    new_at = _at(_epoch(tx.now) + matcher.every_s(a.trigger))
+    if not isinstance(a.trigger, dict):
+        raise ValueError('its trigger is not stored (null)')
+    if not _is_schedule(a) or not a.next_run_at or instants.instant(a.next_run_at) is not None:
+        return {'changed': False}
+    period = matcher.valid_every_s(a.trigger)
+    if period is None:
+        raise ValueError('every %s is not a period of %d s to %d s'
+                         % (_echo(a.trigger.get('every')), matcher.MIN_EVERY_S,
+                            matcher.MAX_EVERY_S))
+    new_at = _at(_epoch(tx.now) + period)
     tx.update(entities.Automation, a.id, {'next_run_at': new_at}, bump=False, actor=actor)
     tx.append(new_event('automation.schedule_rearmed', Ref('automation', a.id), actor,
                         payload={'old_next_run_at': _echo(a.next_run_at), 'next_run_at': new_at},

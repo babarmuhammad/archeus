@@ -115,6 +115,16 @@ def every_s(trigger):
     return int(n) * _UNIT_S[unit or 'm']
 
 
+def valid_every_s(trigger):
+    """A stored schedule trigger's period in seconds, or None when `every` is missing,
+    malformed or outside MIN_EVERY_S..MAX_EVERY_S (fyq1576: the re-arm checks it first)."""
+    every = trigger.get('every') if isinstance(trigger, dict) else None
+    if not (isinstance(every, str) and _EVERY.fullmatch(every)):
+        return None
+    s = every_s({'every': every})
+    return s if MIN_EVERY_S <= s <= MAX_EVERY_S else None
+
+
 def next_due(due, every, now):
     """The first time on *due*'s grid of *every* seconds after *now* (epoch
     seconds). Claim-and-advance moves past every time a stopped Core missed, so
