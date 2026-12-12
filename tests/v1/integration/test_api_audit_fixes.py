@@ -36,8 +36,9 @@ def _key():
 
 def test_f2_a_device_cannot_pair_a_client_with_scopes_it_lacks(tc):
     _device, token = _launch_device(tc, ['observe', 'admin'])
+    # no 'admin' here: the PAIR_START schema refuses it with 400 before the scope check (fyq1557)
     r = tc.http('POST', '/v1/devices/pair/start', token=token,
-                body={'scopes': ['observe', 'control', 'approve', 'admin']})
+                body={'scopes': ['observe', 'control', 'approve']})
     assert (r.status, r.json()['error']) == (403, 'scope_required')
     assert r.json()['detail'] == {'scope': 'control'}
     ok = tc.http('POST', '/v1/devices/pair/start', token=token, body={'scopes': ['observe', 'admin']})

@@ -108,7 +108,8 @@ def test_two_live_titles_that_fold_to_one_key_are_reported_and_stay_the_brains(d
     (the brain's, unchanged). `ambiguous_missions` names both missions, so the
     caller can tell the user which two titles collide. Red before the fix:
     the helper does not exist."""
-    a, b = mission('Ship It'), mission('ship' + ZWSP + ' it')
+    # a soft hyphen, not ZWSP: Core refuses ZWSP in a title since fyq1539
+    a, b = mission('Ship It'), mission('ship' + SOFT_HYPHEN + ' it')
     _write(db, a, b)
     assert resolve(db, 'pause Ship It') is None
     assert sorted(ambiguous(db, 'pause Ship It')) == sorted([a.id, b.id])

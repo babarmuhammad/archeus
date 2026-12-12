@@ -24,9 +24,14 @@ def test_repository_path_with_a_bidi_override_is_refused():
                             project_id=ids.new_id('project'), path='/srv/a‮b', path_key='/srv/ab')
 
 
-def test_matcher_keeps_the_same_control_character_set_as_entities():
-    # matcher stays import-pure (test_automation_units B1), so the set is copied, not imported
-    assert matcher._CONTROL.pattern == entities.CONTROL.pattern
+def test_matcher_scrubs_every_character_entities_refuse():
+    # matcher stays import-pure (test_automation_units B1), so the set is copied, not
+    # imported; since Q300 it is wider (it also scrubs U+200C-200F)
+    for cp in range(0x110000):
+        if 0xd800 <= cp <= 0xdfff:
+            continue
+        if entities.CONTROL.search(chr(cp)):
+            assert matcher._CONTROL.search(chr(cp)), hex(cp)
 
 
 def test_project_root_path_with_a_line_break_is_refused():
