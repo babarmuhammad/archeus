@@ -548,15 +548,17 @@ def test_a_bare_verb_in_a_mission_s_own_thread_is_about_that_mission(make):
 
 
 def test_an_object_that_resolves_to_two_missions_is_obeyed_as_neither(make):
-    # grammar's `_one`: two live missions of one title name none of them, so the turn
-    # is the brain's. Return the first match and "cancel Twin" cancels one of twins.
+    # grammar's `_one`: two live missions of one title name none of them, so neither is
+    # obeyed, and the turn is not the brain's either (fyq1513b): the reply names both and asks.
+    # Return the first match and "cancel Twin" cancels one of twins.
     r = make()
     a, b = r.mission(title='Twin'), r.mission(title='twin')
-    r.calls.left = [reading(ASKED)]
-    r.post('cancel Twin')
+    posted = r.post('cancel Twin')
     assert r.pass_once()['changed'] is True
-    assert len(r.calls.specs) == 1
+    assert r.calls.specs == []
     assert [r.one(entities.Mission, x.id).state for x in (a, b)] == ['CREATED', 'CREATED']
+    assert r.intent(posted['message_id']).resolution == 'clarification_requested'
+    assert all(x.id in r.reply(posted['message_id']).text for x in (a, b))
 
 
 def test_what_the_execution_port_names_the_grammar_names_without_a_model(make):

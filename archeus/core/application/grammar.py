@@ -15,7 +15,9 @@ EXECUTING mission is `stop_running`, one card that pauses then cancels it
 (case and spacing aside) of one open mission / one project. Anything that does
 not match whole, or whose reference does not resolve to exactly one object, is
 not a control verb, and goes to the brain — so a sentence that happens to
-begin with "stop" is read, not obeyed.
+begin with "stop" is read, not obeyed. A title that two live missions fold to
+is not obeyed either; `ambiguous_missions` names them and the conversation
+replies with both (fyq1513b).
 
 `parse` is pure. `resolve` reads one snapshot and writes nothing.
 """

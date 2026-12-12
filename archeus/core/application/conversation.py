@@ -553,6 +553,19 @@ class Conversations:
                       'rephrase it, or use a control verb (pause, resume, status, why, '
                       'remember).' % why.get(state, '%s (%s)' % (state, detail)))
 
+    def ambiguous(self, tx, *, actor, message_id, mission_ids):
+        """A mission title that two or more live missions fold to (grammar.ambiguous_missions,
+        Q202 A): the reply names each one by title and id and asks which. Nothing is
+        changed: no card, no memory, no model call."""
+        msg = _user(tx, message_id)
+        it = _intent(tx, actor, msg, kind='control_verb', via='grammar',
+                     resolution='clarification_requested', reason='ambiguous mission title')
+        named = ['"%s" (%s)' % (lifecycle.load(tx, entities.Mission, i).entity.title, i)
+                 for i in mission_ids]
+        return _reply(tx, actor, msg, it, 'More than one open mission has that title: %s. Which '
+                      'one do you mean? Reply with its id, for example "cancel %s".'
+                      % ('; '.join(named), mission_ids[0]))
+
     def apply_intent(self, tx, *, actor, message_id, proposal, called):
         """Apply a validated, resolved reading and end its call, in one
         transaction: either all of it — intent, reply, and whatever the intent
