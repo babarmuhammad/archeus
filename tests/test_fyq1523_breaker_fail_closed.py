@@ -123,3 +123,11 @@ def test_accounts_tick_does_not_move_the_account_of_an_undecodable_row(x, monkey
     assert health[ACCOUNT_A] == 'LIMITED'                # held this pass
     assert health[ACCOUNT_B] == 'AVAILABLE'              # the rest of the tick goes on
     assert len(_warned(caplog, s['bad'].id)) == 1
+
+
+@pytest.mark.parametrize('account', [['account_x'], {'a': 1}, 7])
+def test_an_unreadable_row_with_a_malformed_account_id_holds_every_account(account):
+    # fyq1534 (Codex delta50): a non-string account_id raised TypeError in held.add and
+    # stopped accounts_tick for every account; its account is unknown, so all are held
+    import json
+    assert X._held_accounts([{'body': json.dumps({'account_id': account})}]) is None

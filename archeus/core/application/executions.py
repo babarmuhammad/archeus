@@ -1546,6 +1546,8 @@ def _held_accounts(unreadable):
             account = json.loads(rec['body']).get('account_id')
         except (ValueError, TypeError, AttributeError, RecursionError):
             return None
+        if not isinstance(account, (str, type(None))):
+            return None                 # a malformed account_id names no account: hold them all
         if account:
             held.add(account)
     return held
