@@ -161,7 +161,8 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   key or button interruption do not depend on A1. Voice output speaks text Core already
   returned, so it can serve typed conversations too.
 - **Architecture boundary:**
-  - client-side TTS of messages, cards and Attention text;
+  - TTS runs in a shell-fed sidecar, not in the client (DECIDED by the owner Q299 2026-12-12, the r55 option 1):
+    the sidecar speaks text Core already returned (messages, cards and Attention text);
   - sentence-boundary chunking;
   - half-duplex first (the microphone muted while speaking, if A1 is present);
   - interruption stops playback client-locally (ADR-0050 §4). Whether it also cancels the own

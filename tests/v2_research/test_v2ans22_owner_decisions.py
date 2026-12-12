@@ -18,6 +18,7 @@ CASES = [
     ("research/2026-12-pv24-pv26-placement-note.md", "DECIDED by the owner Q290 2026-12-12"),
     ("research/2026-12-pv45-owner-summary-style-note.md", "Answered by the owner 2026-12-12 (Q293)"),
     ("research/2026-12-pv4-spoken-output-design-note.md", "DECIDED by the owner Q299 2026-12-12"),
+    ("architecture/ARCHEUS_V2_ASSISTANT_LAYER.md", "TTS runs in a shell-fed sidecar, not in the client (DECIDED by the owner Q299 2026-12-12"),
 ]
 
 
