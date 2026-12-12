@@ -365,16 +365,27 @@ def _as_ts(ts):
         return None
 
 
-def read_version(project_path, proj_folder, key, ts):
-    """The stored text of one version; None if gone or unreadable, '' for a bad timestamp."""
+def _version_file(project_path, proj_folder, key, ts):
+    """Path of the stored file for one version, or None if the timestamp is bad or the version is gone."""
     t = _as_ts(ts)
     if t is None:
-        return ''
+        return None
     for d in _candidate_dirs(project_path, proj_folder):
         for vts, p in _version_files(d, key):
             if vts == t:
-                return _read_exact(p)
+                return p
     return None
+
+
+def version_exists(project_path, proj_folder, key, ts):
+    """True if a stored file exists for this version, even when it cannot be read."""
+    return _version_file(project_path, proj_folder, key, ts) is not None
+
+
+def read_version(project_path, proj_folder, key, ts):
+    """The stored text of one version; None if the timestamp is bad, the version is gone, or it is unreadable."""
+    p = _version_file(project_path, proj_folder, key, ts)
+    return None if p is None else _read_exact(p)
 
 
 def target_path(project_path, proj_folder, key):

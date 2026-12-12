@@ -17,8 +17,10 @@ Two ideas make this thin:
 """
 
 import json
+import logging
 import math
 import os
+import stat
 import subprocess
 import sys
 import threading
@@ -3095,6 +3097,8 @@ def api_ctxaudit_prune(q, body):
     return {'ok': True, 'job': start_job('Pruning CLAUDE.md', _prune)}
 
 
+_log = logging.getLogger('archeus')
+
 #: what the History panel offers to roll back. Keys must exist in
 #: diffview.target_path or a restore would have nowhere to write.
 _HISTORY_KEYS = ('claude_md', 'memory_graph', 'system_prompt')
@@ -3114,8 +3118,31 @@ def _graph_shape(text):
         return {'entities': sum(1 for e in ents if e.get('type') != 'lesson'),
                 'lessons': sum(1 for e in ents if e.get('type') == 'lesson'),
                 'relations': len(g.get('relations') or [])}
-    except Exception:
+    except Exception as e:
+        # the History row shows no shape; log why, so a corrupt graph is not silently blank
+        _log.warning('memory graph unreadable, no shape shown: %s', e)
         return None
+
+
+def _live_text(p):
+    """The live file as text for the History diff: '' if there is no file, None if it cannot
+    be read safely (dangling link, unreadable parent, or not a regular file such as a FIFO,
+    which would block the open)."""
+    if not p:
+        return ''
+    try:
+        os.lstat(p)
+    except FileNotFoundError:
+        return ''
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.stat(p).st_mode):
+            return None
+    except OSError:
+        return None
+    from . import diffview
+    return diffview._read_exact(p)
 
 
 def api_history(q, body):
@@ -3144,7 +3171,10 @@ def api_history(q, body):
         if k == 'memory_graph':
             p = diffview.target_path(path, folder, k)
             if p and os.path.isfile(p):
-                cur = _graph_shape(open(p, encoding='utf-8', errors='ignore').read())
+                try:
+                    cur = _graph_shape(open(p, encoding='utf-8', errors='ignore').read())
+                except OSError:                 # the file went away or became unreadable between the two calls
+                    cur = None
         keys.append({'key': k, 'title': diffview.TITLES.get(k, k),
                      'now': cur, 'versions': out})
     return {'keys': keys}
@@ -3159,13 +3189,14 @@ def api_history_diff(q, body):
         raise BadRequest('unknown history key')
     old = diffview.read_version(path, folder, key, q['ts'])
     p = diffview.target_path(path, folder, key)
-    cur = ''
-    if p and os.path.exists(p):
-        cur = diffview._read_exact(p)            # the reader read_version uses: both sides compare equal
+    cur = _live_text(p)
     if old is None or cur is None:
         # an unreadable side is not an empty file: diffing it as '' shows every line deleted or added
-        msg = ('the saved version cannot be read' if old is None
-               else 'the file on disk cannot be read')
+        if old is None and not diffview.version_exists(path, folder, key, q['ts']):
+            msg = 'no such version'
+        else:
+            msg = ('the saved version cannot be read' if old is None
+                   else 'the file on disk cannot be read')
         return {'title': diffview.TITLES.get(key, key), 'error': msg, 'diff': [f'@@ {msg} @@']}
     if key == 'memory_graph':
         # a line diff of two serialised graphs is thousands of lines of JSON

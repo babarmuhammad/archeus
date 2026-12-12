@@ -201,11 +201,11 @@ def test_confirm_one_column_wide_does_not_raise(fake_ui, monkeypatch):
 
 
 def test_read_version_rejects_non_numeric_timestamps(tmp_path):
-    """diffview.py:246-249: None, text and NaN are not versions; they read as ''."""
+    """diffview.py:246-249: None, text and NaN are not versions; they read as None."""
     root = str(tmp_path)
     D.record(root, '', 'claude_md', 'a\n', 'b\n')
     for bad in (None, 'abc', 'nan', ''):
-        assert D.read_version(root, '', 'claude_md', bad) == ''
+        assert D.read_version(root, '', 'claude_md', bad) is None
 
 
 def test_last_change_returns_the_newest_row_for_the_key(tmp_path, ticking_clock):
