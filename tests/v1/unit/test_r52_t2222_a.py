@@ -184,7 +184,10 @@ class _CountingTx:
         return list(self.accounts)
 
     def listed(self, cls, **eq):
+        # fyq1582: accounts_tick reads Accounts through listed (tolerant), as it reads Executions
         self.scans.append(cls)
+        if cls is entities.Account:
+            return list(self.accounts)
         return list(self.executions)
 
 

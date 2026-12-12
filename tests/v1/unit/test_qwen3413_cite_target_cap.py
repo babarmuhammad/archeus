@@ -38,13 +38,14 @@ def _match(rel, first=12):
 
 def _spy(monkeypatch):
     reads = []
-    real = pathlib.Path.read_bytes
+    real = pathlib.Path.open
 
-    def recording(self):
+    # fyq1582: the target is read through a bounded open (MAX+1 bytes), not read_bytes
+    def recording(self, *a, **k):
         reads.append(str(self))
-        return real(self)
+        return real(self, *a, **k)
 
-    monkeypatch.setattr(pathlib.Path, "read_bytes", recording)
+    monkeypatch.setattr(pathlib.Path, "open", recording)
     return reads
 
 

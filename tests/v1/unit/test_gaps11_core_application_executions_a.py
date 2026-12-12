@@ -64,6 +64,9 @@ class Tx:
         raise AssertionError(cls)
 
     def listed(self, cls, unreadable=None):
+        # fyq1582: accounts_tick reads Accounts through listed (tolerant), as it reads Executions
+        if cls is entities.Account:
+            return list(self.accounts)
         if cls is entities.Execution:
             return list(self.executions)
         raise AssertionError(cls)

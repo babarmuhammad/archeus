@@ -115,13 +115,13 @@ def _note(tmp_path, text):
 
 def test_unreadable_cited_file_is_unresolved_and_the_run_goes_on(tmp_path, monkeypatch):
     root = _repo(tmp_path, {"pkg/bad.py": "def make_thing():\n    pass\n", "pkg/ok.py": "def other_thing():\n    pass\n"})
-    original = pathlib.Path.read_bytes
+    original = pathlib.Path.open
 
-    def flaky(self):
+    def flaky(self, *a, **k):      # fyq1582: the target is read through open (bounded), not read_bytes
         if self.name == "bad.py":
             raise PermissionError("locked")
-        return original(self)
-    monkeypatch.setattr(pathlib.Path, "read_bytes", flaky)
+        return original(self, *a, **k)
+    monkeypatch.setattr(pathlib.Path, "open", flaky)
     note = _note(tmp_path, "The helper `make_thing()` at pkg/bad.py:1 builds it.\n"
                            "The helper `other_thing()` at pkg/ok.py:1 builds it.\n")
     rows = cite_check.check_notes(root, [note])
@@ -132,12 +132,12 @@ def test_unreadable_cited_file_is_unresolved_and_the_run_goes_on(tmp_path, monke
 def test_same_file_cited_two_ways_is_read_once(tmp_path, monkeypatch):
     root = _repo(tmp_path, {"pkg/a.py": "def make_thing():\n    pass\n"})
     reads = []
-    original = pathlib.Path.read_bytes
+    original = pathlib.Path.open
 
-    def counting(self):
+    def counting(self, *a, **k):   # fyq1582: the target is read through open (bounded), not read_bytes
         reads.append(self.name)
-        return original(self)
-    monkeypatch.setattr(pathlib.Path, "read_bytes", counting)
+        return original(self, *a, **k)
+    monkeypatch.setattr(pathlib.Path, "open", counting)
     note = _note(tmp_path, "The helper `make_thing()` at pkg/a.py:1 builds it.\n"
                            "The helper `make_thing()` at pkg/../pkg/a.py:1 builds it.\n")
     rows = cite_check.check_notes(root, [note])

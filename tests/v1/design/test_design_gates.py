@@ -276,8 +276,9 @@ def test_a_linked_row_divider_starts_at_its_title():
     assert re.search(r'anchor-scope:\s*--row-title', _rule(css, {'.row-item:has(> .row-link > .state:first-child)'}))
     assert re.search(r'anchor-name:\s*--row-title', _rule(css, {'.row-item > .row-link > .state:first-child + .title'}))
     body = _rule(css, {'.row-item:has(> .row-link > .state:first-child)::after'})
-    assert re.search(r'left:\s*anchor\(--row-title left', body)
     assert re.search(r'left:\s*calc\(var\(--space-4\) \+ var\(--row-text-inset\)\)', body)
+    # fyq1582: max() as for the unlinked row, so a wrapped title's box keeps the static inset
+    assert re.search(r'left:\s*max\(calc\(var\(--space-4\) \+ var\(--row-text-inset\)\),\s*anchor\(--row-title left', body)
 
 
 def test_a_direct_child_row_divider_starts_at_its_title():

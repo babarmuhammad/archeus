@@ -1601,8 +1601,15 @@ def accounts_tick(tx, *, actor, now=None):
                     'newest %d executions): %s; accounts %s', NEWEST_ROWS,
                     ', '.join(rec['id'] for rec in unreadable),
                     'all' if held is None else ', '.join(sorted(held)) or 'none')
-    for r in tx.where(entities.Account):
-        a, since = r.entity, _epoch(r.updated_at)
+    # fyq1582: a listing skips an Account row that will not decode (logged by id), and a
+    # stamp that is not a time skips only its own account; the rest of the tick goes on
+    for r in tx.listed(entities.Account):
+        a = r.entity
+        try:
+            since = _epoch(r.updated_at)
+        except ValueError as err:
+            log.warning('skipped account %s this pass: %s', a.id, err)
+            continue
         if held is None or a.id in held:
             continue
         if a.health == 'LIMITED' and a.limited_until and limit_passed(a.limited_until, now):
