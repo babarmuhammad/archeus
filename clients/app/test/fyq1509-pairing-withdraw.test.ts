@@ -24,6 +24,14 @@ test('the withdraw sends the code shown, not the form values', () => {
 });
 
 test('a code still shown is withdrawn when the form unmounts (Codex delta47 #1)', () => {
-  assert.match(pairStart, /useEffect\(\(\) => \(\) => \{\s*if \(shown\.current\) withdraw\(shown\.current\);\s*\}, \[\]\)/);
+  assert.match(pairStart, /return \(\) => \{\s*mounted\.current = false;\s*if \(shown\.current\) withdraw\(shown\.current\);\s*\};\s*\}, \[\]\);/);
   assert.match(pairStart, /shown\.current = code;/);
+});
+
+// fyq1525 (Codex delta48b #2): the request can resolve after the form unmounted. The code it
+// returns is then never shown, so it must be withdrawn at once, not left redeemable.
+test('a code that arrives after unmount is withdrawn, not shown (Codex delta48b #2)', () => {
+  assert.match(pairStart, /const mounted = useRef\(false\);/);
+  assert.match(pairStart, /useEffect\(\(\) => \{\s*mounted\.current = true;\s*return \(\) => \{\s*mounted\.current = false;/);
+  assert.match(pairStart, /onDone=\{\(out\) => \{\s*(?:\/\/[^\r\n]*\s*)?if \(!mounted\.current\) \{\s*withdraw\(out as PairingCode\);\s*return;\s*\}/);
 });
