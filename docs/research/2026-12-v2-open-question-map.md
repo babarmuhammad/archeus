@@ -143,7 +143,7 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | PV23-N5 | key display on end state before stop reason | Q-R60-PV23DRAFT | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-adr-draft.md | PV23-N6 | ADR number assignment | Q-R60-PV23DRAFT | open |  |
 | docs/research/2026-12-pv23-state-vocabulary-design-note.md | sec 10 items 1-10 | same ten questions as the ADR draft | Q-R60-PV23DRAFT | open |  |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q1 | persist a claim record in Core for V2 | Q-R60-PV24NOTE; Q141 (claim fields on Task, 2026-12-11) | open (Q141 contradicts the recommendation); doc fixed (v2docfix17) | CONFLICT |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q1 | persist a claim record in Core for V2 | Q-R60-PV24NOTE; Q141 (claim fields on Task, 2026-12-11) | answered (Q141, accepted by Q152, 2026-12-11; the build is V2-only, lease details open); doc fixed (v2docfix17) | ANSWERED |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q2 | FAILED dependency: skip dependents or leave PENDING | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q3 | claim Attention items | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q4 | lease length and heartbeat | Q-R60-PV24NOTE | open |  |
@@ -153,9 +153,9 @@ Date: 2026-12-12. Staging worktree read: `docs/research/` (notes `2026-12-pv*-*.
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q8 | FAILED task with non-retryable class leaves mission EXECUTING | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | sec 6 PV24-Q9 | V2 external lane in scope | Q-R60-PV24NOTE | open |  |
 | docs/research/2026-12-pv24-claim-lock-board-design-note.md | PV24-N1..N3 | V2 row ADR-first; claim wording; create-exclusive file locks | Q-R60-PV24NOTE | open |  |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r67-2 (gap) | claimed READY task has no dispatch ownership check | Q128; Q152 (2026-12-11: claim consumed into execution) | answered by owner 2026-12-11 (Q152); note gap section still open | STALE-OPEN |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-1 (gap) | dispatch ignores live claim; no generation fence | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); note gap section still open | STALE-OPEN |
-| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-2 (gap) | no claim disposition when holder execution is LOST | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); note gap section still open | STALE-OPEN |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r67-2 (gap) | claimed READY task has no dispatch ownership check | Q128; Q152 (2026-12-11: claim consumed into execution) | answered by owner 2026-12-11 (Q152); copied into the note (v2stale13) | ANSWERED |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-1 (gap) | dispatch ignores live claim; no generation fence | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); copied into the note (v2stale13) | ANSWERED |
+| docs/research/2026-12-pv24-claim-lock-board-design-note.md | Codex r79-2 (gap) | no claim disposition when holder execution is LOST | Q141 (2026-12-11) | answered by owner 2026-12-11 (Q141); copied into the note (v2stale13) | ANSWERED |
 | docs/research/2026-12-pv24-pv26-placement-note.md | placement decision (Option 2) | where PV-24/25/26 coordinator checks sit | Q-R60-PV24NOTE (PV24-Q7) | open |  |
 | docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q1 | claim check in Core at verification time | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted | STALE-OPEN |
 | docs/research/2026-12-pv25-reports-as-data-design-note.md | sec 6 PV25-Q2 | mismatch fails the verification | Q-R60-PV25NOTE; r59 'V2 PV-4, PV-12, PV-13, PV-25' (all accepted) | answered r59 (2026-12-02); note still says not accepted | STALE-OPEN |

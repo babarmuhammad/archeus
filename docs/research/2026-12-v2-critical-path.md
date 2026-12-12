@@ -19,8 +19,9 @@ processes of the desktop shell probe [PV-16 §4]. "Step n" is a numbered step in
 
 The graph reaches **tray attention (V2-A3a, tray only)** first. Voice capture (V2-A1) needs more
 owner decisions, more V2 build and two research reports that have not been run. Both slices wait
-for the same V1 gate, **P26**, so the tray does not save calendar time on the V1 side. It saves
-owner decisions and V2 build.
+for the same V1 gate, **P26**; the tray no longer does: the owner allowed it before P26 (Q-P26,
+2026-12-02, owner-answers r59 line 43), so it saves V1 calendar time as well as owner decisions
+and V2 build.
 
 The chain in one line:
 steps 3 to 11 (P20, P21, P22, P23, P24, P25, P25.5, P26, the V1 gate) run in sequence; steps 12 to
