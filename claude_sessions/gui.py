@@ -146,13 +146,16 @@ def _harness_payload():
     out = []
     for hid in harnesses.ids():
         d = harnesses.descriptor(hid)
+        homes = [home for h, home in harnesses._homes() if h == hid]
         out.append({
             'id': hid,
             'label': d['label'],
             'available': bool(harnesses.exe(hid)),
             # can it run archeus's own headless calls (memory, lessons, gen)
             'headless': hid == harnesses.DEFAULT or bool(d.get('headless_argv')),
-            'homes': [home for h, home in harnesses._homes() if h == hid],
+            'homes': homes,
+            # the key the page compares each home by (harnesses.home_key), one per home
+            'home_keys': {home: harnesses.home_key(home) for home in homes},
             'caps': {k: list(harnesses.cap(hid, k)) for k in harnesses.CAPS},
         })
     return out

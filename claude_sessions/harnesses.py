@@ -602,8 +602,22 @@ def instances():
     return out
 
 
+def home_key(d, fold=None):
+    """The one key the page compares a home by: normcase(realpath), folded to lower case only
+    where the filesystem folds case (Windows and macOS). Every home the server sends carries it
+    (account homes, harness homes, launch targets), so spellings of one dir agree on the page.
+
+    `fold` is passed by callers that already decided it; None asks the filesystem rule.
+    """
+    if fold is None:
+        from . import denygen
+        fold = denygen._case_insensitive_fs()
+    k = os.path.normcase(os.path.realpath(d))
+    return k.lower() if fold else k
+
+
 def launch_targets():
-    """[{key, kind, label, hid, cfgdir, provider, caps}] — everything a new
+    """[{key, kind, label, hid, cfgdir, cfgdir_key, provider, caps}] — everything a new
     session can start ON, in the order the picker shows them.
 
     ONE list for two axes that are genuinely different questions, which is why
@@ -621,6 +635,7 @@ def launch_targets():
     settings = _c.load_settings()
     off = disabled()
     off_p = set(_name_list(settings.get('providers_disabled')))
+    fold = None
     rows = []
     for hid in ids():
         if hid in off or (hid != DEFAULT and not exe(hid)):
@@ -629,8 +644,13 @@ def launch_targets():
         # it back into a harness, so a non-Claude row names its home here.
         # Claude Code's stays EMPTY on purpose: that is the row whose account
         # chips pick the home, and pinning one would override the choice.
+        cfgdir = '' if hid == DEFAULT else home_dir(hid)
+        if cfgdir and fold is None:
+            from . import denygen
+            fold = denygen._case_insensitive_fs()
         rows.append({'key': hid, 'kind': 'harness', 'label': descriptor(hid)['label'],
-                     'hid': hid, 'cfgdir': '' if hid == DEFAULT else home_dir(hid),
+                     'hid': hid, 'cfgdir': cfgdir,
+                     'cfgdir_key': home_key(cfgdir, fold) if cfgdir else '',
                      'provider': '',
                      'caps': {k: list(cap(hid, k)) for k in CAPS}})
     for prof in (settings.get('providers') or []):
@@ -643,7 +663,7 @@ def launch_targets():
         # same binary — so it inherits that harness's capabilities wholesale.
         rows.append({'key': 'provider:' + pid, 'kind': 'provider',
                      'label': prof.get('name') or '(unnamed)',
-                     'hid': DEFAULT, 'cfgdir': '', 'provider': pid,
+                     'hid': DEFAULT, 'cfgdir': '', 'cfgdir_key': '', 'provider': pid,
                      'caps': {k: list(cap(DEFAULT, k)) for k in CAPS}})
     return rows
 
