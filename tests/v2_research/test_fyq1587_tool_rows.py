@@ -48,3 +48,10 @@ def test_fyq1587_f_i_fetch_refuses_overlong_version_before_network(monkeypatch, 
     monkeypatch.setattr(fetch, "get", no_network)
     with pytest.raises(SystemExit, match="too long"):
         fetch.fetch_pkg(VAD, "1.0.0-" + "a" * 300, str(tmp_path), {})
+
+
+# fyq1587 Q319: two finished paints under the limit beside an errored run stay INCONCLUSIVE (too few paints).
+def test_fyq1587_q319_two_paints_under_limit_with_errored_run_is_inconclusive():
+    judge = importlib.import_module("q5_measure").judge
+    runs = [{"first_paint_s": 1.0}, {"first_paint_s": 1.5}, {"error": 1}]
+    assert judge(100.0, runs)[1].startswith("INCONCLUSIVE")
