@@ -560,15 +560,21 @@ class Conversations:
         msg = _user(tx, message_id)
         it = _intent(tx, actor, msg, kind='control_verb', via='grammar',
                      resolution='clarification_requested', reason='ambiguous mission title')
-        named = ['"%s" (%s)' % (lifecycle.load(tx, entities.Mission, i).entity.title, i)
-                 for i in mission_ids]
+        # the reply must fit the 10 000-char Message cap (fyq1567 F3): the first 10 titles,
+        # each clipped to 200 chars, and a count of the rest; every id is still named
+        named = []
+        for i in mission_ids[:10]:
+            title = lifecycle.load(tx, entities.Mission, i).entity.title
+            named.append('"%s" (%s)' % (title if len(title) <= 200 else title[:197] + '...', i))
+        more = len(mission_ids) - len(named)
+        listed = '; '.join(named) + ('; ... and %d more' % more if more > 0 else '')
         verb = msg.text.split()[0].lower()
         # only a bare mission verb makes a whole command from verb + id; "reprioritise" and
         # "use" need more words, so their example would mislead
         example = (' for example "%s %s"' % (verb, mission_ids[0])
                    if verb in ('pause', 'resume', 'cancel', 'stop', 'start') else '')
         return _reply(tx, actor, msg, it, 'More than one open mission has that title: %s. Which '
-                      'one do you mean? Reply with its id%s.' % ('; '.join(named), example))
+                      'one do you mean? Reply with its id%s.' % (listed, example))
 
     def apply_intent(self, tx, *, actor, message_id, proposal, called):
         """Apply a validated, resolved reading and end its call, in one

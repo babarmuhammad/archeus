@@ -27,10 +27,11 @@ from archeus.harnesses import base
 from archeus.infra.db import Database, rows
 from v1.unit.test_execution_units import _spawn_rig, _steps
 
-#: the stop reasons that do not wait for a boundary; the manager keeps its own
-#: copy (manager._NOW) of four names the domain owns (entities.STOP_REASONS),
-#: and this file is what pins the copies to the same set
-_NOW = ('estop', 'limit', 'ceiling', 'disarmed')
+#: the stop reasons that do not wait for the stop grace; the manager keeps its own
+#: copy (manager._NOW) of three names the domain owns (entities.STOP_REASONS),
+#: and this file is what pins the copies to the same set. `ceiling` is only on the
+#: hand-off path (manager._HANDOFF_NOW, fyq1567 F8)
+_NOW = ('estop', 'limit', 'disarmed')
 
 
 # ── the fakes ────────────────────────────────────────────────────────────────
@@ -378,6 +379,21 @@ def test_the_emergency_stop_stops_a_live_process_and_kills_it_at_once():
         rig.db.close()
 
 
+def test_a_ceiling_hand_off_is_killed_at_once_without_the_stop_grace():
+    """fyq1567 F8 guard: the `ceiling` no-grace rule stays on the hand-off path
+    (manager._HANDOFF_NOW, commit f3efaf348); only the STOPPING branch loses it."""
+    rig = _seed('HANDING_OFF', stop_reason='ceiling', process_seq=1)
+    try:
+        m, node = rig.manager, rig.manager.node
+        adapter = Adapter()
+        p = _proc(m, adapter, handle='h', seq=1)
+        e, mission = _live(rig)
+        assert m._control(e, mission, p, False) is True
+        assert node.kills == [(adapter, 'h')]
+    finally:
+        rig.db.close()
+
+
 @pytest.mark.parametrize('disarmed,killed', [(True, True), (False, False)])
 def test_a_stop_that_is_already_under_way_is_never_fired_again(disarmed, killed):
     """manager.py:634-641 — the guard that keeps a second `stop` off a STOPPING
@@ -430,7 +446,7 @@ def test_a_mission_that_ended_stops_the_process_and_a_paused_one_halts_it_at_a_b
 @pytest.mark.parametrize('stop_reason,waited,killed', [
     ('user', 0.0, False), ('user', 9.0, False), ('cancel', 9.0, False),
     ('user', 10.0, True), ('estop', 0.0, True), ('limit', 0.0, True),
-    ('ceiling', 0.0, True), ('disarmed', 0.0, True),
+    ('ceiling', 0.0, False), ('ceiling', 10.0, True), ('disarmed', 0.0, True),
 ])
 def test_the_stop_grace_holds_and_the_reasons_that_do_not_wait_kill(
         stop_reason, waited, killed):

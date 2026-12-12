@@ -57,8 +57,11 @@ def mission_branch(mission_id):
     """The mission branch a task's verified result is merged into (P13 §12.1);
     a task branch is `archeus/<mission-id>.<task-key>` beside it."""
     return 'archeus/%s' % mission_id
-#: stops that do not wait for a boundary
-_NOW = ('estop', 'limit', 'ceiling', 'disarmed')
+#: stops that do not wait for the stop grace (a STOPPING execution is killed at once)
+_NOW = ('estop', 'limit', 'disarmed')
+#: the hand-off also ends at once on a ceiling (commit f3efaf348); a STOPPING ceiling keeps
+#: its grace (fyq1567 F8)
+_HANDOFF_NOW = _NOW + ('ceiling',)
 PROGRESS_S = 1.0
 #: how long a tool request may wait behind an unread stream backlog before it is answered
 #: anyway (Q140 b, owner 2026-12-11; p11 §19)
@@ -1059,7 +1062,7 @@ class ExecutionManager:
         if state == 'HANDING_OFF':
             # the checkpoint is Core's: a hand-off that meets no tool boundary,
             # or one for an account change, needs nothing more from the process
-            if e.stop_reason in _NOW or waited >= self.pause_timeout:
+            if e.stop_reason in _HANDOFF_NOW or waited >= self.pause_timeout:
                 self.node.kill(p['adapter'], p['handle'], reason=e.stop_reason or 'handoff')
             return True
         if state == 'PAUSING' and waited >= self.pause_timeout:
