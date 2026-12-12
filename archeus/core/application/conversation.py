@@ -569,10 +569,18 @@ class Conversations:
         more = len(mission_ids) - len(named)
         listed = '; '.join(named) + ('; ... and %d more' % more if more > 0 else '')
         verb = msg.text.split()[0].lower()
-        # only a bare mission verb makes a whole command from verb + id; "reprioritise" and
-        # "use" need more words, so their example would mislead
-        example = (' for example "%s %s"' % (verb, mission_ids[0])
-                   if verb in ('pause', 'resume', 'cancel', 'stop', 'start') else '')
+        # a bare mission verb makes a whole command from verb + id; "reprioritise" and "use"
+        # take the user's own priority or resource (fyq1577, owner Q312); a value over 200
+        # chars is left out, so the reply stays under the Message cap
+        typed = (grammar.typed_priority(msg.text) if verb in ('reprioritise', 'reprioritize')
+                 else grammar.typed_resource(msg.text) if verb == 'use' else None)
+        example = ''
+        if verb in ('pause', 'resume', 'cancel', 'stop', 'start'):
+            example = ' for example "%s %s"' % (verb, mission_ids[0])
+        elif typed and len(typed) <= 200 and verb.startswith('reprioriti'):
+            example = ' for example "%s %s to %s"' % (verb, mission_ids[0], typed)
+        elif typed and len(typed) <= 200:
+            example = ' for example "use %s for %s"' % (typed, mission_ids[0])
         return _reply(tx, actor, msg, it, 'More than one open mission has that title: %s. Which '
                       'one do you mean? Reply with its id%s.' % (listed, example))
 

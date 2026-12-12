@@ -125,6 +125,22 @@ def _titles(text, p):
     return []
 
 
+def typed_priority(text):
+    """The priority number as the user typed it in `reprioritise <mission> [to] <n>`, or None
+    (fyq1577: the ambiguity reply's example uses it)."""
+    p = parse(text)
+    got = _PRIORITY.match(p.arg) if p is not None and p.verb == 'reprioritise' else None
+    return got.group(2) if got else None
+
+
+def typed_resource(text):
+    """The resource as the user typed it in `use <resource> for <mission>`, or None
+    (fyq1577: the ambiguity reply's example uses it). `don't use` is not `use`: None."""
+    p = parse(text)
+    got = _FOR.match(p.arg) if p is not None and p.verb == 'use' else None
+    return got.group(1) if got else None
+
+
 def ambiguous_missions(conn, text):
     """The ids of the live missions a mission verb's title names when two or more
     fold to one key (T-2735 f10, owner Q202 A; fyq1513c: also `reprioritise` and
