@@ -336,8 +336,9 @@ def pair_redeem(req):
 
 def pair_withdraw(req):
     """Local admin only, as pair_start: a shown code leaves Core when its device hides
-    it. Another device's, an unknown or an expired code answers false and stays live.
-    It is not a failed redemption, so the breaker does not move."""
+    it. Another device's, an unknown or an expired code answers false: another device's
+    stays live, an expired one is already gone (PairingCodes.withdraw sweeps first). It is
+    not a failed redemption, so the breaker does not move."""
     _loopback(req)
     return 200, {'withdrawn': req.api.pairing.withdraw(req.body['code'],
                                                        req.principal['device_id'])}
