@@ -97,8 +97,8 @@ MUTATIONS = [
      [I + '::test_V12_a_runner_that_cannot_run_is_an_error_retried_once_then_yours']),
     # ── review (§14) ──
     ('Z11', 'a REJECTED review completes the mission', [(VER,
-     "    if verdict == 'accept':\n        out = missions.accept(",
-     "    if verdict in ('accept', 'reject'):\n        out = missions.accept("), (GRD,
+     "    if verdict == 'accept':\n        # Q321",
+     "    if verdict in ('accept', 'reject'):\n        # Q321"), (GRD,
      "    if f.review == 'ACCEPTED':",
      "    if f.review in ('ACCEPTED', 'REJECTED'):")],
      [I + '::test_a_rejecting_review_does_not_complete_the_mission']),

@@ -103,6 +103,7 @@ Real-CLI confirmation that a deny reason reaches the model is not in these cards
   1. Status `report_invalid`, kept with measurements, bounded repair, accept refused until the coordinator waives with a reason (Recommended): matches MR-4's "rejected" (not accepted), mission note line 146, and Q186's "coordinator decides"; no automatic block of the run.
   2. Refuse the hand-back outright and store nothing: simplest reading of "rejected", but loses the measurements MR-4 says must survive a malformed report.
   3. Flag only, as Q186 says, with no accept gate: then MR-4's word "rejected" needs to be edited to "flagged" in the row.
+  Built (fyq1606, 2026-12-14): an accept refused only by an open hand-back is held, not rolled back. The Review row and the paid call's end stay; the mission stays REVIEWING with no second review call; the verification worker makes the accept once the waiver is recorded. The answer of `record_review` lists the held executions under `held`.
 - Q-C (the 2000-character cap, holds SQQ-1): where the labelled fields are read.
   1. Parse the shared parser on the full result text before the cut; the stored summary stays 2000 (Recommended): no new size limit, no prompt rule needed.
   2. Raise the stored summary cap to 16000 for every run: simpler, but more text kept on every end.
