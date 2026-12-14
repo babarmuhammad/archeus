@@ -151,7 +151,7 @@ def test_an_ampersand_and_a_bare_percent_in_the_path_round_trip(acct, monkeypatc
     _repoint(monkeypatch, root, exe)
     script = os.path.join(str(root), 'claude_sessions', 'recall_hook.py')
     assert hooks.install_memory_hook(cfgdir=acct) is True
-    assert _cmds(acct, 'UserPromptSubmit') == [f'"{exe}" "{script}"']
+    assert _cmds(acct, 'UserPromptSubmit') == [f'"{exe}" "{script}" || exit 0']
     assert hooks.memory_hook_installed(cfgdir=acct) is True
     assert hooks.uninstall_memory_hook(cfgdir=acct) is True
     assert hooks.memory_hook_installed(cfgdir=acct) is False

@@ -200,6 +200,7 @@ _DEFAULT_SETTINGS = {
                                # the binary archeus itself runs.
     'providers_disabled': [],  # provider profile ids hidden from the launch tabs
     'perm_default_migrated': False,  # one-time '' -> 'auto' flip, see migrate_settings
+    'hooks_reinstall_noticed': False,  # one-time 'reinstall hooks' notice, see hooks.reinstall_notice_due
     'brand_migrated': False,   # one-time move off the previous name, see migrate.py
     'brand_sweep': False,      # one-time rewrite of what that MOVE could not reach:
                                # the sentinels inside a CLAUDE.md and the OS

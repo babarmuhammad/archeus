@@ -355,7 +355,7 @@ def test_the_repair_takes_only_what_hooks_calls_a_former_install(tmp_path, monke
         assert migrate._repoint(theirs, pkg) == theirs
         assert not hooks._is_ours({'command': theirs}, 'recall_hook.py')
     ours = '"python" "%s"' % (tmp_path / 'gone' / 'claude_sessions' / 'recall_hook.py')
-    assert migrate._repoint(ours, pkg) == hooks._memory_hook_command()
+    assert migrate._repoint(ours, pkg, hook=True) == hooks._memory_hook_command()
     assert hooks._is_ours({'command': ours}, 'recall_hook.py')
 
 
