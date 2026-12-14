@@ -11,14 +11,14 @@ from .test_acceptance import _StubApp
 MID = 'msn_1'
 
 
-def _app(verb, capability, state='PLANNING'):
+def _app(verb, capability, state='PLANNING', held_from=None):
     card = {'type': verb, 'ref': {'kind': 'mission', 'id': MID}, 'based_on': 2,
             'says': '%s? Confirm.' % verb.title()}
     msgs = {'messages': [{'id': 'msg_4', 'author': 'archeus', 'text': 'Confirm it on the card.',
                           'created_at': '2026-10-03T12:00:04Z', 'links': [], 'cards': [card]}]}
     app = _StubApp({
         endpoints.get_mission(MID): {'id': MID, 'title': 'Ship', 'state': state,
-                                     'objective': 'o', 'version': 2},
+                                     'held_from': held_from, 'objective': 'o', 'version': 2},
         endpoints.get_mission_plan(MID): {'versions': [], 'plan': {'tasks': []}},
         endpoints.list_messages(MID): msgs,
         endpoints.attention_items(): {'items': [], 'count': 0}, endpoints.digest(): {'groups': []},
@@ -73,5 +73,6 @@ def test_a_cancel_card_on_a_client_without_a_pin_is_disabled():
 @pytest.mark.parametrize('verb', ['pause', 'resume'])
 def test_a_pause_or_resume_card_asks_for_no_pin_on_a_pin_client(verb):
     state = 'EXECUTING' if verb == 'pause' else 'PAUSED'
-    act = _act(_app(verb, 'pin', state=state), '%s mission' % verb.title())
+    held = 'EXECUTING' if state == 'PAUSED' else None
+    act = _act(_app(verb, 'pin', state=state, held_from=held), '%s mission' % verb.title())
     assert act['fields'] == [] and act['disabled'] is None

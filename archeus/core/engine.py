@@ -75,7 +75,8 @@ SKELETON_PLAN = {
                           'check': 'automatic'}],
 }
 #: What the fake agent does for a task no scenario is scripted for.
-DEFAULT_SCENARIO = [{'emit': {'type': 'result', 'summary': 'done'}}]
+DEFAULT_SCENARIO = [{'emit': {'type': 'result',
+                              'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]
 
 _ENDED = states.terminal('execution')
 

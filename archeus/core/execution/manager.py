@@ -1854,4 +1854,5 @@ def _inside(path, root):
 
 
 #: what the fake agent does for a task no scenario is scripted for
-_DEFAULT = [{'emit': {'type': 'result', 'summary': 'done'}}]
+_DEFAULT = [{'emit': {'type': 'result',
+                      'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]
