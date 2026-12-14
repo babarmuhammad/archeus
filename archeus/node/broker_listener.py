@@ -173,7 +173,8 @@ class _Listener:
             broker.serve(_Gate(rfile, lambda: self._still(ctx, evidence)), conn.sendall,
                          principal, self, abort=lambda: _reset(conn))
             served = True
-        except Exception:
+        except Exception as err:
+            wire.log_failure(err, 'broker connection failed; refused')
             self._refused('error')
         finally:
             if ctx is not None:     # also when attest timed out: its late answer must find no entry

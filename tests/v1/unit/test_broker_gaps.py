@@ -167,6 +167,7 @@ def _read_to_eof(c, reset_ends_it=False):
 
 def test_send_upstream_builds_exactly_the_checked_connection_and_reads_no_proxy(monkeypatch):
     made = []
+    resp = type('Resp', (), {})()
 
     class Conn:
         def __init__(self, *a, **kw):
@@ -176,7 +177,7 @@ def test_send_upstream_builds_exactly_the_checked_connection_and_reads_no_proxy(
             made.append(('request', method, path, body, tuple(sorted(headers.items()))))
 
         def getresponse(self):
-            return 'RESP'
+            return resp
 
     class Pinned(Conn):
         def __init__(self, host, addr, port, timeout):
@@ -189,8 +190,9 @@ def test_send_upstream_builds_exactly_the_checked_connection_and_reads_no_proxy(
                'all_proxy'):
         monkeypatch.setenv(var, 'http://127.0.0.1:9/')
 
-    assert B.send_upstream(B.Upstream('https://api.example.com/v2/'), ['93.184.216.34'],
-                           'POST', '/v1/messages?beta=true', {'a': 'b'}, b'{}', 5) == 'RESP'
+    out = B.send_upstream(B.Upstream('https://api.example.com/v2/'), ['93.184.216.34'],
+                          'POST', '/v1/messages?beta=true', {'a': 'b'}, b'{}', 5)
+    assert out is resp and isinstance(out.conn, Conn)   # the connection travels with its response
     # the TLS connection is built for the name but aimed at the already-checked address
     assert made[0] == ('pinned', 'api.example.com', '93.184.216.34', 443, 5)
     assert made[1] == ('request', 'POST', '/v2/v1/messages?beta=true', b'{}', (('a', 'b'),))

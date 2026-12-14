@@ -9,11 +9,13 @@ Stdlib only, and nothing that loads an account: this module runs under the execu
 isolated identity.
 """
 
+import logging
 import re
 import socket
 import socketserver
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field, replace
 
 MAX_HEADERS = 64
@@ -200,6 +202,14 @@ def local_reply(status, reason):
             % (status, reason)).encode('ascii')
 
 
+def log_failure(err, what):
+    """Server-side record of an exception answered as a local 500 or a refusal: its type
+    and where it was raised, never its text, which can carry the upstream key."""
+    where = ' <- '.join('%s:%d %s' % (f.filename, f.lineno, f.name)
+                        for f in traceback.extract_tb(err.__traceback__))
+    logging.getLogger(__name__).error('%s: %s at %s', what, type(err).__name__, where)
+
+
 def _send(sock, data):
     try:
         sock.sendall(data)
@@ -294,7 +304,8 @@ class Bridge:
     def serve(self, sock):
         try:
             self._serve(sock)
-        except Exception:
+        except Exception as err:
+            log_failure(err, 'bridge request failed; answered 500')
             _send(sock, local_reply(500, 'Internal Error'))
         finally:
             try:

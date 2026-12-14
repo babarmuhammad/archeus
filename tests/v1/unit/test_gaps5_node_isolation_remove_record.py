@@ -302,6 +302,7 @@ def test_a_stale_conflict_propagates_out_of_the_unowned_pass_before_its_result(t
 
     def honest(execution_id, gen):
         seen.append((execution_id, gen))
+        return True
 
     seen.clear()
     monkeypatch.setattr(a, '_remove_record', honest)
@@ -323,7 +324,7 @@ def test_a_removal_for_a_record_that_was_never_there_touches_no_lock_at_all(tmp_
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.lock', 'w', encoding='utf-8') as f:
         f.write('someone else holds this')
-    assert a._remove_record(eid, 0) is None
+    assert a._remove_record(eid, 0) is True
     assert seams.locks.acquired == []                  # not one lock attempt
     assert seams.locks.released == []
     assert seams.remove.removed == []                  # not one unlink
@@ -345,7 +346,7 @@ def test_an_equal_generation_removal_deletes_only_the_record_while_holding_the_l
     _save_pending(a, other_eid)                        # an unrelated record as witness
     caller = a.record(eid)                             # the gen this decision comes from
     seams.locks.reset()
-    assert a._remove_record(eid, caller.gen) is None
+    assert a._remove_record(eid, caller.gen) is True
     assert seams.remove.removed == [isolation_state(eid), isolation_state(eid) + '.lock']
     assert seams.remove.held_at_remove == [True, False]   # record under the lock, lock file after release
     assert not os.path.lexists(isolation_state(eid))
@@ -407,7 +408,7 @@ def test_a_record_that_goes_missing_after_lexists_returns_without_a_remove_or_an
             os.remove(path)                            # a competing cleaner wins the race
 
     seams.locks.on_lock = vanish
-    assert a._remove_record(eid, 1) is None            # returned quietly: no raise
+    assert a._remove_record(eid, 1) is True            # returned quietly: no raise
     assert seams.remove.removed == []                  # the removal never called remove
     assert len(seams.locks.acquired) == 1
     assert len(seams.locks.released) == 1              # the lock was released anyway

@@ -1238,9 +1238,12 @@ class Isolation:
         if outcome != 'torn_down':
             return outcome
         rec.state, rec.reason = 'torn_down', reason
-        rec.sid = ''
+        # the SID stays on the saved record until the record is gone: after a failed removal the
+        # next pass sees a SID, runs the removal again, and does not stop at the sidless 'none'
         self._save(rec)
-        self._remove_record(rec.execution_id, rec.gen)
+        if not self._remove_record(rec.execution_id, rec.gen):
+            return 'record_kept'
+        rec.sid = ''
         return 'torn_down'
 
     def _remove_profile(self, rec, wait):
@@ -1314,8 +1317,7 @@ class Isolation:
         that cannot be read, it is kept as evidence with the SID its name derives,
         failed as `provenance_unknown`, and every later pass leaves it as it is."""
         if self._presence(rec.execution_id) == 'absent':
-            self._remove_record(rec.execution_id, rec.gen)
-            return 'torn_down'
+            return 'torn_down' if self._remove_record(rec.execution_id, rec.gen) else 'record_kept'
         if rec.state != 'failed' or rec.reason != 'provenance_unknown':
             rec.state, rec.reason = 'failed', 'provenance_unknown'
             rec.sid = rec.sid or _derive(self.boundary, rec.execution_id) or ''
@@ -1329,21 +1331,26 @@ class Isolation:
         write (ownership included) is evidence the stale decision must not erase."""
         path = isolation_state(execution_id)
         if not os.path.lexists(path):
-            return
+            return True
         with _record_lock(path):
             stored = _stored_record(path, execution_id, self.boundary)
             if not stored:
-                return
+                return True
             if stored.get('gen') != gen:
                 raise RecordChanged('the isolation record of %s changed' % execution_id)
+            removed = True
             try:
                 os.remove(path)
             except OSError:
-                pass
+                logging.getLogger(__name__).warning(
+                    'isolation record of %s not removed; the next pass retries', execution_id,
+                    exc_info=True)
+                removed = False
         try:
             os.remove(path + '.lock')      # after the lock is released: Windows holds it open
         except OSError:
             pass
+        return removed
 
     def _release_best_effort(self, rec):
         """An establishment failure must not leave the identity standing: its profile
