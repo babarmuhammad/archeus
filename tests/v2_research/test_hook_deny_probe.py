@@ -258,6 +258,16 @@ def test_run_form_unknown_when_the_hook_marker_is_missing(tmp_path, monkeypatch)
     assert result["stderr_tail"] == "hook crashed: boom"
 
 
+def test_run_form_ignores_a_marker_left_by_an_earlier_run(tmp_path, monkeypatch):
+    # Codex delta54 P2: a --root reused after a run kept hook.fired, so a session whose hook never ran
+    # was classified NO_DENIAL instead of UNKNOWN
+    plan = probe.prepare(tmp_path)["exit2"]
+    (tmp_path / "exit2" / probe.FIRED).write_text("fired", encoding="utf-8")
+    _fake_session(monkeypatch, "\n".join(_lines(_tool_use(), _result())), fire=False)
+    result = probe.run_form(plan, tmp_path, "exit2", "C:/fake/claude.cmd")
+    assert result["verdict"] == "UNKNOWN"
+
+
 def test_child_env_is_an_allow_list(tmp_path, monkeypatch):
     # Real pattern (F8): only the names the CLI needs go through; the probe's own CLAUDE_CONFIG_DIR is set.
     monkeypatch.setenv("PROBE_SECRET_TOKEN", "x")

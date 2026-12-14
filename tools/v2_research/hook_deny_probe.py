@@ -170,6 +170,7 @@ def run_form(plan, root, form, exe):
     """One claude session for one form. No retry: a denied call is recorded and the run goes on."""
     folder = pathlib.Path(root) / form
     raw = folder / "stream.jsonl"
+    (folder / FIRED).unlink(missing_ok=True)
     timed_out, returncode = False, None
     proc = subprocess.Popen([exe] + plan["argv"][1:], cwd=plan["cwd"], env=probe_env(plan["config_dir"]),
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
