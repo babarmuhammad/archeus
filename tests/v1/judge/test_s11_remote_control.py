@@ -9,7 +9,7 @@ from .support import wait_state
 
 def test_a_paired_phone_can_pause_and_resume_a_mission(client, rig):
     phone = rig.device('phone', scopes=('observe', 'control', 'approve'))
-    rig.script_harness('t1', [{'sleep': 5}])
+    rig.script_harness('t1', [{'sleep': 5}, {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Remote', objective='Long enough to pause')
     wait_state(client, m['id'], 'EXECUTING')
     phone.pause(m['id'])

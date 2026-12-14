@@ -43,7 +43,7 @@ def _git(path, *args):
 
 def test_V02_V15_a_right_change_is_verified_merged_and_reviewed(client, rig):
     repo = rig.fixture_repo('verify-python')
-    m = _mission(client, rig, repo, [_write(FIX), {'emit': {'type': 'result', 'summary': 'done'}}])
+    m = _mission(client, rig, repo, [_write(FIX), {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     done = wait_state(client, m['id'], 'COMPLETED', timeout=120)
     (v,) = _task_verifications(client, m['id'])
     assert v['state'] == 'PASSED' and v['verifier'] == 'code'
@@ -73,7 +73,7 @@ def test_V02_V15_a_right_change_is_verified_merged_and_reviewed(client, rig):
 def test_V01_V14_exit_0_with_a_wrong_change_is_a_verification_failure(client, rig):
     repo = rig.fixture_repo('verify-python')
     m = _mission(client, rig, repo, [_write(WRONG),
-                                     {'emit': {'type': 'result', 'summary': 'done, fixed'}}])
+                                     {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     wait_for(lambda: 'REPLANNING' in mission_states(client, m['id']), timeout=120)
     vs = _task_verifications(client, m['id'])
     assert vs and all(v['state'] == 'FAILED' for v in vs)
@@ -91,7 +91,7 @@ def test_V11_passing_tests_and_no_change_is_contradictory_and_fails(client, rig)
     repo = rig.fixture_repo('verify-python')
     repo.commit('already fixed', {'calc.py': FIX})
     rig.assessed(repo)
-    m = _mission(client, rig, repo, [{'emit': {'type': 'result', 'summary': 'all done'}}])
+    m = _mission(client, rig, repo, [{'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     wait_for(lambda: [v for v in _task_verifications(client, m['id'])
                       if v['state'] in ('PASSED', 'FAILED')])
     v = _task_verifications(client, m['id'])[0]
@@ -103,7 +103,7 @@ def test_V11_passing_tests_and_no_change_is_contradictory_and_fails(client, rig)
 def test_V03_nothing_to_run_waits_for_your_acceptance(client, rig):
     repo = rig.fixture_repo('verify-notests')
     m = _mission(client, rig, repo, [_write('notes, revised\n', 'notes.txt'),
-                                     {'emit': {'type': 'result', 'summary': 'done'}}],
+                                     {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}],
                  objective='Revise the notes')
     wait_state(client, m['id'], 'BLOCKED', timeout=120)
     (v,) = _task_verifications(client, m['id'])
@@ -134,7 +134,7 @@ def test_V05_a_failing_criterion_among_passing_ones_replans(client, rig):
     m = client.create_mission(title='Fix add', objective='Make add add', project_id=repo.project_id,
                               success_criteria=[{'text': 'tests pass', 'check': 'automatic'},
                                                 {'text': 'you like it', 'check': 'human'}])
-    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary': 'done'}}])
+    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     wait_state(client, m['id'], 'BLOCKED', timeout=120)       # the human criterion is open
 
     def decided():                  # the battery may still run while you are asked

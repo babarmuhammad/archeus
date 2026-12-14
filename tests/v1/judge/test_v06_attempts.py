@@ -13,7 +13,7 @@ def test_V06_attempt_one_fails_attempt_two_is_verified_on_its_own_revision(clien
     repo = rig.fixture_repo('verify-python')
     rig.script_harness('t1', [
         dict(_write(WRONG), attempt=1), {'exit': 1, 'attempt': 1},
-        dict(_write(FIX), attempt=2), {'emit': {'type': 'result', 'summary': 'done'}}])
+        dict(_write(FIX), attempt=2), {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Fix add', objective='Make add add',
                               project_id=repo.project_id)
     wait_state(client, m['id'], 'COMPLETED', timeout=120)

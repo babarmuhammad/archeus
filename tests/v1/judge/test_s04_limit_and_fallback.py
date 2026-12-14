@@ -42,7 +42,8 @@ def test_crossing_the_ceiling_mid_run_halts_at_the_boundary_and_hands_off(client
     # the refusal happens on A only: the continuation on B does not repeat it
     # (`fresh_only`, p12-design-gate D18, §31)
     rig.script_harness('t1', [{'emit': {'type': 'error', 'error': 'rate_limit'}, 'fresh_only': True},
-                              {'exit': 1, 'fresh_only': True}])
+                              {'exit': 1, 'fresh_only': True},
+                              {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Cross', objective='Two tasks')
     wait_state(client, m['id'], 'COMPLETED', timeout=120)
     accounts = [e['payload']['account_id'] for e in events_of(client, 'execution.started')]
