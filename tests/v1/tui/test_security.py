@@ -64,7 +64,9 @@ def test_a_hostile_mission_title_and_objective_reach_no_frame_whole(core):
     # a bidi title is refused by Core now (fyq1539, tests/test_fyq1539_entity_text_guards.py);
     # the objective, a multi-line field, still carries every payload to the screens
     mid = mission(core, 'Title evil x', objective='Objective ' + bad)
-    settled(core, mid, 'COMPLETED')
+    # fyq1594 (Q321): the fake run's hand-back is incomplete, so the accept waits for a waiver;
+    # the frames are checked in REVIEWING, where the same mission text is rendered
+    settled(core, mid, 'REVIEWING')
     app = app_on(core, style=Style(True, 'dark', False))
     for route in ({'view': 'now'}, {'view': 'work'},
                   {'view': 'object', 'kind': 'mission', 'id': mid, 'tab': 'outcome'},
