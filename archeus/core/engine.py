@@ -347,8 +347,8 @@ class Engine:
         with self.db.read() as r:
             plan = active_plan(r, m.id)
             done = rows.where(r, entities.Review, plan_id=plan.entity.id)
-        if any(x.entity.state == 'REJECTED' for x in done):
-            return None             # a human decides (accept or request changes)
+        if any(x.entity.state in ('REJECTED', 'ACCEPTED') for x in done):
+            return None             # a human decides; an ACCEPTED review waits for its hand-back waiver (fyq1617)
         rv = self.reviewer.review(m)
         self._do(self.work.record_review, mission_id=m.id, verdict=rv.verdict,
                  reviewer=rv.reviewer, independent=rv.independent)

@@ -769,10 +769,11 @@ class ExecutionManager:
                 p.setdefault('halt_why', 'the execution stream has been unreadable for %d s (%s)'
                              % (IDLE_OUTPUT_S, p['unreadable']))
                 self._halt(e, p)
+                did = True
             elif e.state == 'RUNNING':
                 self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
                          stop_reason='output_idle')
-            did = True                         # a stop is work done this pass (Qwen T-2749 #8)
+                did = True                     # a stop is work done this pass (Qwen T-2749 #8)
         return did
 
     @staticmethod

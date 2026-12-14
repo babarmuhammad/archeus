@@ -75,8 +75,8 @@ MUTATIONS = [
      [I + '::test_E10_a_pid_now_held_by_another_process_is_never_killed']),
     # ── the hook's guards (§10) ──
     ('X08', 'the hook token not checked', [(EX,
-     "    if not (e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(",
-     "    if False and not (e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(")],
+     "    if not authentic:",
+     "    if False and not authentic:")],
      [I + '::test_E44_a_request_with_another_executions_token_is_refused']),
     ('X09', 'the hook sequence not checked', [(EX,
      "    if seq <= e.hook_seq:",
