@@ -20,7 +20,7 @@ In scope (what PV-4 is, V2:483 and V2:155-175):
   and "an interruption never changes mission state unless XR-8 says so".
 
 Out of scope (owned by other rows):
-- the spoken "stop" grammar and barge-in with the microphone open (needs A1, PV-2);
+- the spoken "stop" grammar and barge-in: dropped, interruption is key or button only (owner OPEN-PV4-BARGEIN, 2026-12-02, r59);
 - what an interruption cancels in Core (XR-8, its own design note);
 - the TTS engine choice (PV-18 survey, A0b);
 - spoken Attention items as a separate client surface (PV-15);
@@ -33,7 +33,7 @@ Out of scope (owned by other rows):
 | F1 | PV-4 is "Spoken output, sentence chunking, half-duplex first", phase V2-A2, depends on PV-18, XR-8, XR-9, status parked | V2:483 |
 | F2 | PV-15 (spoken Attention items) is parked behind PV-4; PV-11 (interrupting a streamed reply) depends on XR-8 and cross-refs PV-4 | V2:490, V2:494 |
 | F3 | V2-A2 prerequisite: "A0b reported" | V2:158 |
-| F4 | Spoken output needs no A1; only spoken barge-in does. Voice output speaks text Core already returned, so it can serve typed conversations too | V2:158-160 |
+| F4 | Spoken output needs no A1, and neither does interruption (key or button only; spoken barge-in is dropped, r59). Voice output speaks text Core already returned, so it can serve typed conversations too | V2:158-160 |
 | F5 | A2 boundary: client-side TTS, sentence-boundary chunking, half-duplex (mic muted while speaking, if A1 present), playback stop client-local | V2:161-166 |
 | F6 | A2 security boundary: nothing spoken that the screen would not show | V2:168 |
 | F7 | A2 acceptance: time to first audio, interruption latency, CPU while speaking, no mission-state change unless XR-8 says so | V2:169-174 |
@@ -54,7 +54,7 @@ Out of scope (owned by other rows):
 A0b survey (PV-18) ── engine shortlist, LIC-G1, LIC-G4 ──┐
 XR-8 (a or b) ─────────────────────────────────────────┼─► PV-4 ─► V2-A2 acceptance ─► PV-11, PV-15
 XR-9 (telemetry off, verified) ────────────────────────┘
-A1 (PV-2) ── only for half-duplex mic mute and spoken barge-in ──► PV-4 (optional part)
+A1 (PV-2) ── only for the half-duplex mic mute ──► PV-4 (optional part)
 ```
 
 PV-4 can start its design work now, but no engine is chosen until A0b's shortlist clears its

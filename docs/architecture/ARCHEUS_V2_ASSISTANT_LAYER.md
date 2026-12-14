@@ -157,9 +157,11 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 - **Backlog:** PV-4, PV-11.
 - **Decisions:** XR-8 (interruption scope), the A0b engine choice, XR-9.
 - **Prerequisites:** A0b reported.
-- **What A1 is needed for:** only for a *spoken* barge-in ("stop" said aloud). Spoken output and
+- **What A1 is needed for:** nothing. Interruption is by key or button only; a spoken "stop" during
+  playback is dropped (DECIDED by the owner OPEN-PV4-BARGEIN, 2026-12-02, r59). Spoken output and
   key or button interruption do not depend on A1. Voice output speaks text Core already
-  returned, so it can serve typed conversations too.
+  returned, so it can serve typed conversations too. A1 only adds the half-duplex mute of the
+  microphone while speaking.
 - **Architecture boundary:**
   - TTS runs in a shell-fed sidecar, not in the client (DECIDED by the owner Q299 2026-12-12, the r55 option 1):
     the sidecar speaks text Core already returned (messages, cards and Attention text);
@@ -175,8 +177,9 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - an interruption never changes mission state unless XR-8 says so, and then only through a
     recorded command.
   - telemetry off and verified (DECIDED by the owner Q291 2026-12-12): the A2 engine runs with telemetry off, verified by the XR-9 gate (`docs/research/2026-12-pv14-telemetry-off-verification-design-note.md`, section 6); XR-9 stays a blocker.
-- **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop". Interruption latency is
-  wall time from the cancel or barge-in event to the last audible sample of playback, from a playback probe in the
+- **Evidence:** measurements against A0b's baseline; a test that a spoken "stop" during playback writes no
+  message and changes no mission row. Interruption latency is
+  wall time from the key or button event to the last audible sample of playback, from a playback probe in the
   A2 build. A0b cannot supply it: its adapter contract has no cancel operation (A0b design §4). A2 is not ready
   until that probe report exists; the cancel shape is open (`runs\owner-questions-r55.md`, fyq991-Q2).
 
@@ -667,7 +670,7 @@ STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
   XR-11 ✔ ADR-0050 governs everything below
   speech track:
     XR-4 ○ + XR-7 ○ + XR-9 ○ + A0a (+ A0c if XR-4 = B) ─► PV-2, PV-3 ─► V2-A1 ─► [A1 gate = §2 V2-A1 acceptance] ─► evidence
-    XR-8 ○ + XR-9 ○ + A0b ─► PV-4, PV-11 ─► V2-A2 (spoken barge-in also needs A1)
+    XR-8 ○ + XR-9 ○ + A0b ─► PV-4, PV-11 ─► V2-A2
     A0c ─► PV-5 ─► V2-A3a (hotkey also needs A1) ;  A2 ─► PV-15 ─► V2-A3b
     after A1: PV-21 wake word ─► needs an ADR-0050 §2 amendment
   capability track:
@@ -692,7 +695,7 @@ Added 2026-12-11 (fyq1449) per owner answer r59:66: the PV-25, PV-26 and PV-27 e
 | 7 | PV-13 scope | **resolved.** XR-13 decided (ADR-0051); PV-13 is the study, feeding PV-20 |
 | 8 | Duplicate decision/backlog tables | **consistent.** The research report's §20–§21 point here. Plan §31.5 is a summary that defers to §2 here |
 | 9 | XR terminology and scope | **consistent.** XR-9 and XR-10 carry scope notes; XR-14 is new and named for what it asks |
-| 10 *(new)* | V2-A2 depended on A1 as a whole | **corrected.** Only a spoken barge-in needs A1 |
+| 10 *(new)* | V2-A2 depended on A1 as a whole | **corrected.** A2 needs no A1: barge-in is key or button only (OPEN-PV4-BARGEIN) |
 | 11 *(new)* | execution-architecture §2 specifies tool allowlists that P11 §18 and `adapter.py` never built | **recorded as XR-14**, not fixed. ADR-0051 §2 states the gap |
 | 12 *(new)* | ADR-0007's "sandbox flags" vs ADR-0051 | **consistent.** Both refer to harness-provided sandboxes, and ADR-0051 forbids describing V1 as OS-sandboxed |
 | 13 *(new)* | ADR-0042 note and conversational-orchestration notes called ADR-0050 PROPOSED | **updated** to DECIDED in this pass |

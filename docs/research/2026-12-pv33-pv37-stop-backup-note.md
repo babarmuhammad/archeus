@@ -82,7 +82,7 @@ Constant and value: one new constant in manager.py next to `PAUSE_TIMEOUT_S`. No
 - Quota or limit (quota.is_limit_error, quota.py `:541`) stays `failure='limit'`. A 429 is a limit, never an outage. Existing path.
 - Harness outage: a new failure class `harness` (add to `FAILURES`, entities.py `:1095`). Set when the adapter cannot spawn (binary missing, spawn refused, SpawnFailed at base.py `:306`) or when the stream ends with a service-side error marker (overloaded, 5xx, unavailable). Marker list is a constant in the adapter, same style as `_LIMIT_MARKERS`.
 - Task failure: today's `task` and `resource` (adapter.py `:44`) unchanged.
-- Trigger: a `harness` failure that trips the spawn breaker (executions.py `:112`, 3 in 600 s) or a second harness failure in a row. A single blip does not move work.
+- Trigger: a `harness` failure that trips the spawn breaker (executions.py `:112`, 3 in 600 s), and nothing else (owner Q209, 2026-12-12: option A). A single blip, or a second failure in a row, does not move work. The breaker counts spawn failures only (`_spawn_failed`, executions.py `:262-274`), so a service-side error seen in the stream needs its own counting path before it can trip the breaker: open item, not decided.
 
 What moves: a continuation INTENT on the backup harness from the recorded checkpoint (`record_handoff`, executions.py `:895`, `handoff_from` set, the checkpoint rendering in the prompt, base.py protocol comment). Never the same process: the dead harness's process is already gone (kill path, local.py `:916`). The old execution ends `ENDED_HANDOFF` uncharged, as a pressure hand-off does. Add `'harness'` to `HANDOFF_CAUSES` (executions.py `:842`) and `STOP_REASONS` (entities.py `:1077`).
 
