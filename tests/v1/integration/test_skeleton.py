@@ -157,7 +157,7 @@ def test_a_mission_travels_the_whole_slice_to_completed(core, archeus_home):
     assert task.state == 'SUCCEEDED'
     assert (exe.state, exe.attempt, exe.harness_id, exe.exit_reason, exe.exit_code) == (
         'ENDED_OK', 1, 'fake', 'ok', 0)
-    assert exe.pid and exe.create_time is not None and exe.summary == 'done'
+    assert exe.pid and exe.create_time is not None and exe.summary == 'Goal: done\nDecisions taken: none\nNext steps: none'
     verifications = core.all(entities.Verification, plan_id=plan.id)
     assert [(v.subject.kind, v.criterion, v.state) for v in verifications] == [
         ('task', None, 'PASSED'), ('mission', 0, 'PASSED')]
@@ -800,7 +800,8 @@ from v1.integration.test_skeleton import Core
 from archeus.core.domain import entities
 
 mode = sys.argv[1]
-core = Core(scenarios={'work': [{'emit': {'type': 'working'}}, {'sleep': 3}]})
+core = Core(scenarios={'work': [{'emit': {'type': 'working'}}, {'sleep': 3},
+                                {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]})
 mid = core.mission()
 core.until(mid, lambda m: m.state == 'EXECUTING')
 core.until(mid, lambda m: [t for t in core.all(entities.Task) if t.state == 'READY'])
