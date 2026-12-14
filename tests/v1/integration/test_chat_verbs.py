@@ -105,7 +105,7 @@ def test_emergency_stop_asks_and_its_card_is_the_strips_command(core):
     assert r.status == 200 and _armed(core) is False
 
 
-def test_stop_on_a_running_mission_asks_then_pauses_and_cancels_it_in_one_turn(core):
+def test_stop_on_a_running_mission_asks_then_pauses_it_and_keeps_the_work_in_one_turn(core):
     mid = _executing(core, 'Stop me')
     reply = _say(core, 'stop Stop me')
     assert [(c['type'], c['ref']) for c in reply['cards']] == [
@@ -115,15 +115,16 @@ def test_stop_on_a_running_mission_asks_then_pauses_and_cancels_it_in_one_turn(c
     key = _key()
     r = _confirm(core, reply['id'], key=key)
     assert r.status == 200, r.body
-    assert _state(core, mid) == 'CANCELLED'
+    assert _state(core, mid) == 'PAUSED'           # FYQ1605: a stop pauses, the work is kept
     events = core.http('GET', '/v1/missions/%s/timeline' % mid).json()
     moves = {(e['payload'].get('from'), e['payload'].get('to')) for e in events['events']
              if e['type'] == 'mission.state_changed'}
-    assert {('EXECUTING', 'PAUSED'), ('PAUSED', 'CANCELLED')} <= moves
+    assert ('EXECUTING', 'PAUSED') in moves
+    assert ('PAUSED', 'CANCELLED') not in moves
     assert _confirm(core, reply['id'], key=key).json() == r.json()        # a replay
     before = len(_messages(core))
     again = _confirm(core, reply['id'])
-    assert again.status == 422, again.body       # cancelled: nothing more to stop
+    assert again.status == 400 and b'changed since this card' in again.body, again.body
     assert len(_messages(core)) == before          # and the refused turn wrote nothing
 
 

@@ -377,8 +377,8 @@ class Conversations:
         elif verb == 'stop_running':
             row = lifecycle.load(tx, entities.Mission, target['id'])
             m = row.entity
-            text = ('Stopping "%s" pauses it, then cancels it; a cancelled mission does not '
-                    'come back. Confirm it on the card.' % m.title)
+            text = ('Stopping "%s" pauses it; the work is kept and it can be resumed. '
+                    'Confirm it on the card.' % m.title)
             cards.append(_card('stop', 'mission', m.id, based_on=row.version))
         elif verb in ('pause_all', 'resume_all'):
             text, resolution, moved = self._all_verb(tx, actor, verb, msg)
@@ -455,21 +455,22 @@ class Conversations:
                      target_refs=({'kind': 'mission', 'id': mid},), reason=p.verb)
         m = mrow.entity
         why = '%s: confirmed in message %s' % (p.verb, msg.id)
-        if p.verb in ('pause', 'resume'):
-            getattr(self.missions, p.verb)(tx, actor=actor, mission_id=mid, reason=why)
+        if p.verb in ('pause', 'resume', 'stop'):
+            # a stop only pauses (Q332): the work is kept, and dropping it is the cancel card;
+            # a stop on a mission that cannot pause is refused by pause, like a pause card
+            getattr(self.missions, 'pause' if p.verb == 'stop' else p.verb)(
+                tx, actor=actor, mission_id=mid, reason=why)
             now = lifecycle.load(tx, entities.Mission, mid).entity.state
         else:
             # a refused transition propagates on purpose: the route answers 422 and the
-            # rollback keeps the turn unwritten (test_chat_verbs pins it); a decline here would
-            # also leave a mission paused when the cancel after the pause is refused
-            if p.verb == 'stop' and m.state == 'EXECUTING':
-                self.missions.pause(tx, actor=actor, mission_id=mid, reason=why)
+            # rollback keeps the turn unwritten (test_chat_verbs pins it)
             self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)
             now = 'CANCELLED'
         it = _set(tx, actor, it, resolution='mission_updated')
         said = {'stop': 'Stopped', 'cancel': 'Cancelled', 'pause': 'Paused',
                 'resume': 'Resumed'}[p.verb]
-        r = _reply(tx, actor, msg, it, '%s "%s": %s -> %s.' % (said, m.title, m.state, now),
+        kept = ' The work is kept; say resume to go on.' if p.verb == 'stop' else ''
+        r = _reply(tx, actor, msg, it, '%s "%s": %s -> %s.%s' % (said, m.title, m.state, now, kept),
                    cards=[_card('mission', 'mission', mid)],
                    links=[{'ref': {'kind': 'mission', 'id': mid}}])
         return dict(r, message_id=msg.id, conversation_id=posted['conversation_id'])

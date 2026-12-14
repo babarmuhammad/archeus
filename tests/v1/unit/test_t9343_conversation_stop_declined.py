@@ -22,6 +22,7 @@ from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.db import Database, rows
+from archeus.infra.db.writer import InvalidTransition
 
 ACTOR = Ref('user_device', ids.new_id('principal'))
 TITLE = 'Ship the report'
@@ -137,28 +138,24 @@ def test_a_refused_stop_does_not_move_the_mission_or_write_a_control_event(db):
 
 # ── probes 4-5: the paths that work today keep working (GREEN today, pins) ───
 
-def test_a_stop_card_on_an_executing_mission_still_pauses_then_cancels(db):
-    """T-3258 probe 4, the anti-over-correction probe: the EXECUTING happy
-    path stays end to end — pause, then cancel, one turn, `mission_updated`."""
+def test_a_stop_card_on_an_executing_mission_pauses_it_and_keeps_the_work(db):
+    """FYQ1605 (Q332), replaces T-3258 probe 4: a confirmed stop on an EXECUTING
+    mission pauses it, one turn, `mission_updated`, and never cancels it."""
     mid, cid, card_id = _stop_card_rig(db, 'EXECUTING')
     out = _confirm(db, cid, card_id)
     assert out['resolution'] == 'mission_updated'
-    assert _row(db, entities.Mission, mid).entity.state == 'CANCELLED'
+    assert _row(db, entities.Mission, mid).entity.state == 'PAUSED'
     text = _row(db, entities.Message, out['reply_id']).entity.text
-    assert text == 'Stopped "%s": EXECUTING -> CANCELLED.' % TITLE
+    assert text.startswith('Stopped "%s": EXECUTING -> PAUSED.' % TITLE), text
+    assert 'The work is kept' in text
 
 
-def test_a_stop_card_on_a_paused_mission_still_cancels_without_pausing(db):
-    """T-3258 probe 5: the cancel-only path from PAUSED still lands CANCELLED
-    and never asks for pause — exactly one `mission.state_changed` event for
-    the mission (a pause would be a second one, and from PAUSED an illegal
-    one), with the confirm's reason on the stored transition."""
+def test_a_stop_card_on_a_paused_mission_is_refused_and_never_cancels_it(db):
+    """FYQ1605 ruling (5), replaces T-3258 probe 5: a stop confirmation on a
+    mission that cannot pause is refused like a pause, and cancels nothing."""
     mid, cid, card_id = _stop_card_rig(db, 'PAUSED')
-    out = _confirm(db, cid, card_id)
-    assert out['resolution'] == 'mission_updated'
-    assert _row(db, entities.Mission, mid).entity.state == 'CANCELLED'
-    assert _event_count(db, mid, 'mission.state_changed') == 1   # the cancel alone
-    with db.read() as c:
-        ev = c.execute("SELECT payload FROM events WHERE subject_id = ? AND type = "
-                       "'mission.state_changed'", (mid,)).fetchone()
-    assert 'stop: confirmed in message' in (ev[0] or '')
+    before = _event_count(db, mid)
+    with pytest.raises(InvalidTransition):
+        _confirm(db, cid, card_id)
+    assert _row(db, entities.Mission, mid).entity.state == 'PAUSED'
+    assert _event_count(db, mid) == before
