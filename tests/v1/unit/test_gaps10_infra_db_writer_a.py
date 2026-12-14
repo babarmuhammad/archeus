@@ -47,6 +47,7 @@ class Thing:
     code: str = ''
     locked: str = ''
     _WRITE_CAP = ()
+    _ONE_LINE = ()
 
     @classmethod
     def refuse_wrong_types(cls, values):
