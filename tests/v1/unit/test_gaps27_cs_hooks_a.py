@@ -203,7 +203,7 @@ def test_a_spaced_unicode_path_and_interpreter_round_trip(acct, monkeypatch, tmp
     script = os.path.join(str(root), 'claude_sessions', 'recall_hook.py')
     assert hooks.install_memory_hook(cfgdir=acct) is True
     cmd = _json(acct)['hooks']['UserPromptSubmit'][0]['hooks'][0]['command']
-    assert cmd == f'"{exe}" "{script}"'
+    assert cmd == f'"{exe}" "{script}" || exit 0'
     assert hooks.memory_hook_installed(cfgdir=acct) is True
     assert hooks.uninstall_memory_hook(cfgdir=acct) is True
     assert hooks.memory_hook_installed(cfgdir=acct) is False

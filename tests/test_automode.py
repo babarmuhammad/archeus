@@ -169,5 +169,5 @@ def test_the_installed_hook_passes_the_flag():
     tpl = hooks.TEMPLATES['log-permission-denials']
     cmd = tpl['entry']['hooks'][0]['command']
     assert tpl['event'] == 'PermissionDenied'
-    assert cmd.endswith(' --denied'), cmd
+    assert cmd.endswith(' --denied || exit 0'), cmd
     assert 'logbash_hook.py' in cmd

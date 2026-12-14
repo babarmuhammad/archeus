@@ -109,7 +109,7 @@ def test_a_failed_settings_save_is_reported_as_a_failure(tmp_path, monkeypatch,
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
     monkeypatch.setattr(_c, 'write_json_atomic', _locked)
     moved, failed = migrate.repair_commands([cfg])
-    fixed = '"%s" "%s"' % (sys.executable, os.path.join(pkg, 'recall_hook.py'))
+    fixed = '"%s" "%s" || exit 0' % (sys.executable, os.path.join(pkg, 'recall_hook.py'))
     assert failed == [(cfg, 'locked')], \
         'an unsaved repair was reported as no failure — the done flag becomes writable'
     assert moved == [(cfg, 'hook -> ' + fixed)], moved
@@ -414,8 +414,8 @@ def test_malformed_hook_entries_are_skipped_not_fatal(tmp_path, monkeypatch, pkg
                         lambda ev, was, new: rekeys.append((ev, was, new)))
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
     moved, failed = migrate.repair_commands([cfg])
-    fixed = '"%s" "%s" --denied' % (sys.executable, os.path.join(pkg,
-                                                                  'recall_hook.py'))
+    fixed = '"%s" "%s" --denied || exit 0' % (sys.executable, os.path.join(pkg,
+                                                                              'recall_hook.py'))
     assert failed == [], failed
     assert moved == [(cfg, 'hook -> ' + fixed)], moved
     out = json.loads(_read(path))

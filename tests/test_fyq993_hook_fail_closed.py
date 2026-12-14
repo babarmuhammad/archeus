@@ -73,15 +73,7 @@ def test_every_guard_command_ends_with_exit_2():
     assert _guard_cmd().endswith(' || exit 2')
 
 
-OWNER_S1 = pytest.mark.xfail(
-    strict=True,
-    reason='OWNER: S1 non-gate hooks exit 2 when their script is gone; fixing it adds "|| exit 0" '
-           'to every hook command, which breaks the exact-command pins in '
-           'test_gaps27_cs_hooks_a/b. Recommendation: accept the suffix and update those pins.')
-
-
 @needs_sh
-@OWNER_S1
 @pytest.mark.parametrize('name', sorted({n for n, _ in _template_hook_commands()}))
 def test_non_gate_template_does_not_block_when_script_is_gone(name, tmp_path):
     cmds = [c for n, c in _template_hook_commands() if n == name and 'guard_hook.py' not in c]
@@ -96,7 +88,6 @@ def test_non_gate_template_does_not_block_when_script_is_gone(name, tmp_path):
 
 
 @needs_sh
-@OWNER_S1
 @pytest.mark.parametrize('builder', [hooks._memory_hook_command, hooks._worklog_hook_command,
                                      hooks._limit_hook_command])
 def test_builder_commands_do_not_block_when_script_is_gone(builder, tmp_path):
@@ -117,7 +108,7 @@ def test_status_hook_does_not_block_when_script_is_gone(tmp_path):
 def test_denied_template_keeps_its_argument_before_any_suffix():
     denied = next(h['command'] for t in hooks.TEMPLATES.values() for h in t['entry']['hooks']
                   if 'logbash_hook.py' in h.get('command', '') and '--denied' in h['command'])
-    assert denied.endswith('logbash_hook.py" --denied')
+    assert denied.endswith('logbash_hook.py" --denied || exit 0')
 
 
 def test_foreign_statusline_with_our_tail_is_refused_and_kept(tmp_path):

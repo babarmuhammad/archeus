@@ -169,7 +169,7 @@ def _migrate_project(base, moved, failed):
 _PY_ARG = re.compile(r'"([^"]+\.py)"|(\S+\.py)')
 
 
-def _repoint(cmd, pkg_dir):
+def _repoint(cmd, pkg_dir, hook=False):
     """Re-point a command at THIS installation, or return it unchanged.
 
     Hooks and the statusline record an absolute path to a script inside the
@@ -208,7 +208,12 @@ def _repoint(cmd, pkg_dir):
     # a template appended (`--denied`) survive.
     import sys
     tail = hooks._PYEXE.sub('', out.strip())
-    return f'"{sys.executable}" {tail}' if tail != out.strip() else out
+    if tail == out.strip():
+        return out
+    fixed = f'"{sys.executable}" {tail}'
+    if hook and 'guard_hook.py' not in fixed and not fixed.endswith(hooks._OPEN_TAIL):
+        fixed += hooks._OPEN_TAIL         # a repaired non-gate hook gets the current fail-open suffix
+    return fixed
 
 
 @_c.edits_settings
@@ -267,7 +272,7 @@ def repair_commands(cfgdirs=None, moved=None, failed=None):
                 for h in (entry.get('hooks') or []):
                     if not isinstance(h, dict):
                         continue
-                    fixed = _repoint(str(h.get('command', '')), pkg_dir)
+                    fixed = _repoint(str(h.get('command', '')), pkg_dir, hook=True)
                     if fixed != h.get('command'):
                         h['command'] = fixed
                         changed = True

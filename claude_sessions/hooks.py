@@ -108,12 +108,16 @@ EVENT_WHEN = {
 }
 
 
-def _py_hook(script, args='', fail=None):
+_OPEN_TAIL = ' || exit 0'
+
+
+def _py_hook(script, args='', fail=0):
     """Absolute `"<python>" "<claude_sessions/script>" <args>` — runs regardless of
     the hook shell (bash/cmd/pwsh) and doesn't depend on $-expansion. `fail` adds
     `|| exit <fail>` for a missing interpreter or script (shell 127, python 2):
-    2 for a guard, so the gate fails closed; 0 for the status hook, which must
-    never block the prompt or the stop."""
+    2 for a guard, so the gate fails closed; 0 (the default) for every other hook,
+    which must never block the prompt, the stop or a tool. PowerShell cannot parse
+    `||`, so no command built here may run under PowerShell."""
     import sys
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), script)
     tail = f' {args}' if args else ''
@@ -128,10 +132,10 @@ def _beep(times):
     if os.name == 'nt':
         one = '[console]::beep(%d,%d)' % (800 if times == 1 else 1000,
                                           200 if times == 1 else 150)
-        return 'powershell -c "%s"' % ';'.join([one] * times)
+        return 'powershell -c "%s"%s' % (';'.join([one] * times), _OPEN_TAIL)
     if sys.platform == 'darwin':
-        return ';'.join(['osascript -e "beep"'] * times)
-    return "printf '%s'" % (r'\a' * times)
+        return ';'.join(['osascript -e "beep"'] * times) + _OPEN_TAIL
+    return "printf '%s'" % (r'\a' * times) + _OPEN_TAIL
 
 
 def _guard(field, pattern, msg):
@@ -284,7 +288,7 @@ TEMPLATES = {
     'session-start-git-status': {
         'cat': 'Audit & notifications',
         'event': 'SessionStart',
-        'entry': {'hooks': [{'type': 'command', 'command': 'git status -sb'}]},
+        'entry': {'hooks': [{'type': 'command', 'command': 'git status -sb || exit 0'}]},
         'desc': 'Inject git branch + status at session start',
     },
     'minimal-code': {
@@ -359,7 +363,7 @@ TEMPLATES = {
         'cat': 'Lifecycle',
         'event': 'SubagentStop',
         'entry': {'hooks': [{'type': 'command',
-                             'command': 'echo "subagent finished"'}]},
+                             'command': 'echo "subagent finished" || exit 0'}]},
         'desc': 'Print a line when a subagent finishes (swap the command for your notifier)',
     },
     'learn-on-session-end': {
@@ -1024,6 +1028,9 @@ def _pick_targets(prompt):
 
 def hooks_menu(scope=None, cfgdir=None):
     """List configured hooks; insert templates; toggle/remove."""
+    if reinstall_notice_due(cfgdir):
+        flash("Old hook commands found: Remove broken/legacy hooks, then re-add them "
+              "from Add from template", ok=False, secs=6)
     while True:
         s = _load(cfgdir)
         hooks = _obj(s, 'hooks')
@@ -1115,10 +1122,27 @@ def _add_template(cfgdir=None):
           else f"{pick} was already installed", ok=bool(done), secs=1.6)
 
 
+_SCRIPT_FLAGS = re.compile(r'"[^"]+" "([^"]+)"(?: --[\w-]+)*')
+
+
+def _is_stale(cmd):
+    """A non-gate hook archeus wrote before the `|| exit 0` suffix: a script hook
+    (its flags, such as --denied, may follow) or a beep, without the tail. Such a
+    hook exits 2 when its script is gone."""
+    c = str(cmd or '').strip()
+    if c.endswith(_OPEN_TAIL):
+        return False
+    m = _SCRIPT_FLAGS.fullmatch(c)
+    if m:
+        name = os.path.basename(m.group(1))
+        return name != 'guard_hook.py' and os.path.isfile(os.path.join(_PKG, name))
+    return c in {_beep(n)[:-len(_OPEN_TAIL)] for n in (1, 2)}
+
+
 def _is_broken(cmd):
     """A hook command that errors under a bash hook shell: the old PowerShell
-    $-parsing blocks, or an unguarded formatter that fails when the tool is
-    absent."""
+    $-parsing blocks, an unguarded formatter that fails when the tool is absent,
+    or a non-gate hook written before the fail-open suffix."""
     c = str(cmd or '')
     if 'ConvertFrom-Json' in c:                      # legacy powershell block/log
         return True
@@ -1126,7 +1150,7 @@ def _is_broken(cmd):
     stripped = c.strip()
     if any(stripped.startswith(b) for b in bins) and 'command -v' not in c:
         return True                                  # unguarded formatter
-    return False
+    return _is_stale(c)
 
 
 def _archeus_wrote(h):
@@ -1149,6 +1173,8 @@ def _written_commands():
                 out.add(c.split(' && ', 1)[1][:-len(' || true')])
             if c.endswith(' || exit 2'):            # guards written before the fail-closed suffix
                 out.add(c[:-len(' || exit 2')])
+            if c.endswith(_OPEN_TAIL):              # non-gate hooks written before the fail-open suffix
+                out.add(c[:-len(_OPEN_TAIL)])
     return out
 
 
@@ -1193,6 +1219,31 @@ def _purge_legacy(cfgdir=None):
         return
     flash(f"Removed {removed} broken hook(s) — re-add from templates" if _save(s, cfgdir)
           else "Write failed", ok=bool(removed), secs=2)
+
+
+def _every_command(cfgdir=None):
+    s = _load(cfgdir)
+    for key in HOOK_STATE_KEYS:
+        for entries in _obj(s, key).values():
+            for e in entries if isinstance(entries, list) else []:
+                hs = e.get('hooks') if isinstance(e, dict) else None
+                for h in hs if isinstance(hs, list) else []:
+                    if isinstance(h, dict):
+                        yield h.get('command')
+
+
+def reinstall_notice_due(cfgdir=None):
+    """True once per install: the first time this account's hooks hold a non-gate
+    command from before the fail-open suffix. The flag lives in archeus.json, so a
+    later open of the manager says nothing."""
+    s = _c.load_settings()
+    if s.get('hooks_reinstall_noticed'):
+        return False
+    if not any(_is_stale(c) for c in _every_command(cfgdir)):
+        return False
+    s['hooks_reinstall_noticed'] = True
+    _c.save_settings(s)
+    return True
 
 
 def _ai_hook(cfgdir=None):
