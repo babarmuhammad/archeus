@@ -387,7 +387,8 @@ def test_a_superseded_approval_is_not_reported_as_approved(rig):
 def test_confirm_stop_needs_the_word_and_an_archeus_stop_card(rig):
     mid = _mission(rig, 'Stop me')
     conv_id = _post(rig, 'hello')['conversation_id']
-    card = [{'type': 'stop', 'ref': {'kind': 'mission', 'id': mid}}]
+    version = rig.read(lambda c: rows.get(c, entities.Mission, mid)).version
+    card = [{'type': 'stop', 'ref': {'kind': 'mission', 'id': mid}, 'based_on': version}]
     carded = _archeus_msg(rig, conv_id, cards=card)
     forged = _archeus_msg(rig, conv_id, cards=card, author='user')
     plain = _archeus_msg(rig, conv_id)

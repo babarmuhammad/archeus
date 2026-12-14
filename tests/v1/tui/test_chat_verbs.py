@@ -18,7 +18,7 @@ def _app(mission_state='EXECUTING', armed=True):
          'links': []},
         {'id': 'msg_2', 'author': 'archeus', 'text': 'Confirm it on the card.',
          'created_at': '2026-10-03T12:00:01Z',
-         'cards': [{'type': 'stop', 'ref': {'kind': 'mission', 'id': MID}}],
+         'cards': [{'type': 'stop', 'ref': {'kind': 'mission', 'id': MID}, 'based_on': 2}],
          'links': [{'ref': {'kind': 'mission', 'id': MID}}]},
         {'id': 'msg_3', 'author': 'archeus', 'text': 'Chosen: account A.',
          'created_at': '2026-10-03T12:00:02Z',

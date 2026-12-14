@@ -60,13 +60,15 @@ def _stop_card_rig(db, state):
     (the shape a `stop_running` reply leaves). -> (mission_id, conversation_id,
     card message id)."""
     mid = _mission_in(db, state=state)
+    version = _row(db, entities.Mission, mid).version
     posted = db.writer.execute(
         lambda tx, **_: post_message(tx, actor=ACTOR, text='stop it?'), {})
     card = entities.Message(id=ids.new_id('message'),
                             conversation_id=posted['conversation_id'], author='archeus',
                             text='Stopping "%s" pauses it, then cancels it. Confirm it '
                                  'on the card.' % TITLE,
-                            cards=[{'type': 'stop', 'ref': {'kind': 'mission', 'id': mid}}])
+                            cards=[{'type': 'stop', 'ref': {'kind': 'mission', 'id': mid},
+                                    'based_on': version}])
 
     def run(tx, **_):
         tx.insert(card, actor=ACTOR)

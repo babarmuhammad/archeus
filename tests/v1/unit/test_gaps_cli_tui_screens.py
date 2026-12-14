@@ -276,9 +276,9 @@ def test_stop_card_is_disabled_for_a_mission_not_live(state, want):
     # screens.py:353 (live = state in EXECUTING/PAUSED) and 359-360: a settled
     # mission's stop says why in Core's own state word.
     app, core = make_app({endpoints.get_mission('m1'): {'id': 'm1', 'state': state,
-                                                        'title': 'Old run'}})
+                                                        'title': 'Old run', 'version': 2}})
     doc = render(app, SC.card, {'id': 'msg1'}, 0,
-                 {'ref': {'kind': 'mission', 'id': 'm1'}, 'type': 'stop'})
+                 {'ref': {'kind': 'mission', 'id': 'm1'}, 'type': 'stop', 'based_on': 2})
     assert len(all_acts(doc)) == 1 and all_acts(doc)[0]['disabled'] == want
     assert 'Stop "Old run"' in said(doc)
 
@@ -286,9 +286,10 @@ def test_stop_card_is_disabled_for_a_mission_not_live(state, want):
 def test_stop_card_of_a_mission_with_no_state_says_unknown():
     # screens.py:359-360: str(mi.get('state') or 'unknown').lower() — a row
     # missing its state is settled for this purpose, never offered as live.
-    app, core = make_app({endpoints.get_mission('m1'): {'id': 'm1', 'title': 'Odd'}})
+    app, core = make_app({endpoints.get_mission('m1'): {'id': 'm1', 'title': 'Odd',
+                                                        'version': 2}})
     doc = render(app, SC.card, {'id': 'msg1'}, 0,
-                 {'ref': {'kind': 'mission', 'id': 'm1'}, 'type': 'stop'})
+                 {'ref': {'kind': 'mission', 'id': 'm1'}, 'type': 'stop', 'based_on': 2})
     assert all_acts(doc)[0]['disabled'] == 'This mission is unknown.'
 
 
