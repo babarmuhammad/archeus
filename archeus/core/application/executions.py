@@ -1434,15 +1434,17 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     if destructive is not None:                          # judged alongside, never instead of, canonical's
         actions = [destructive] + list(actions)
     first = actions[0] if actions else None
+    tok = (request or {}).get('token')
+    authentic = bool(e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(
+        token_hash(tok).encode(), e.hook_token_hash.encode()))
+    if seq <= e.hook_seq:
+        # fyq1556: the first answer to this request stands, and its call may be running now; fyq1617
+        # (T-2779 F1, F2): that is said in any state, and only to the holder of the token
+        return dict(_hook_answer(tx, actor, e, None, 'halt',
+                                 'request %d was already answered' % seq), call_runs=authentic)
     if e.state not in ('STARTING', 'RUNNING'):
         return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
-    if seq <= e.hook_seq:
-        # fyq1556: the first answer to this request stands, and its call may be running now
-        return dict(_hook_answer(tx, actor, e, None, 'halt',
-                                 'request %d was already answered' % seq), call_runs=True)
-    tok = (request or {}).get('token')
-    if not (e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(
-            token_hash(tok).encode(), e.hook_token_hash.encode())):
+    if not authentic:
         return _hook_answer(tx, actor, e, None, 'halt', 'the request is not this execution\'s')
     act = _current(first)
     if disarmed:

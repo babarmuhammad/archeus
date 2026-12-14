@@ -42,7 +42,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from ..planning import planner, validate
 from . import authorization, lifecycle, resources
-from .commands import active_plan, record_context_package
+from .commands import active_plan, open_handbacks, record_context_package
 from .verification import settle_task, verified_execution
 
 #: the task fields a plan spec may carry (its dispatch contract, P8 §7.1)
@@ -480,10 +480,16 @@ class Work:
         self._fire(tx, entities.Review, r.id, _REVIEW[verdict], actor,
                    'reviewer %s: %s' % (reviewer, verdict), {'verdict': verdict})
         reason = 'review %s: %s' % (r.id, verdict)
-        out = None
+        out, held = None, []
         if verdict == 'accept':
-            out = self.missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
+            # fyq1617 (as verification.record_review, Q321): the accept guard refuses while a
+            # hand-back is open, and that refusal would roll the review back; the review stands
+            # and the verification worker's `_accept_due` makes the accept after the waiver
+            held = [{'execution_id': x, 'report_status': s}
+                    for x, s in open_handbacks(tx.conn, r.plan_id)]
+            if not held:
+                out = self.missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
         elif verdict == 'changes_requested':
             out = self.missions.request_changes(tx, actor=actor, mission_id=mission_id,
                                                 reason=reason)
-        return {'review_id': r.id, 'verdict': verdict, 'mission': out}
+        return {'review_id': r.id, 'verdict': verdict, 'mission': out, 'held': held}
