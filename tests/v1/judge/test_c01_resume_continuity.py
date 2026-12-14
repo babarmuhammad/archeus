@@ -34,7 +34,7 @@ def test_C1_resume_after_an_interruption_reconstructs_the_mission_now(client, ri
 
 def test_C2_an_execution_that_moved_while_away_is_shown_as_it_is(client, rig, tmp_path):
     rig.script_harness('t1', [{'emit': {'type': 'working'}}, {'sleep': 0.5},
-                              {'emit': {'type': 'result', 'summary': 'done'}}])
+                              {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Away', objective='One task')
     s = _session(client, rig, tmp_path, mission_id=m['id'])
     wait_for(lambda: events_of(client, 'execution.started'))

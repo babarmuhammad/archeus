@@ -33,7 +33,8 @@ def _two_handoffs(client, rig):
     # pressure is `fresh_only`, or each continuation would report it again
     pressure = [{'emit': {'type': 'usage', 'usage': {'input_tokens': 190000}},
                  'fresh_only': True},
-                {'emit': {'type': 'tool', 'name': 'Read', 'input': {'file_path': 'a'}}}]
+                {'emit': {'type': 'tool', 'name': 'Read', 'input': {'file_path': 'a'}}},
+                {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]
     rig.script_harness('t3', pressure)
     rig.script_harness('t6', pressure)
     m = client.create_mission(title='Long', objective='Eight small tasks')
@@ -46,7 +47,8 @@ def test_a_handoff_never_moves_the_mission_out_of_executing(client, rig):
     rig.script_harness('t3', [{'emit': {'type': 'usage', 'usage': {'input_tokens': 190000}},
                                'fresh_only': True},
                               {'emit': {'type': 'tool', 'name': 'Read',
-                                        'input': {'file_path': 'a'}}}])
+                                        'input': {'file_path': 'a'}}},
+                              {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Long', objective='Hand off once')
     wait_state(client, m['id'], 'COMPLETED', timeout=180)
     seen = mission_states(client, m['id'])

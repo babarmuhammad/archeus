@@ -594,10 +594,12 @@ class InProcessClient:
                             brain_reserve_pct: Optional[int] = None,
                             fallback: Optional[str] = None,
                             expected_version: Optional[int] = None) -> dict:
-        return self._run(resources.set_resource_policy, {
-            'account_id': account_id, 'priority': priority, 'allocation_pct': allocation_pct,
-            'reserve_pct': reserve_pct, 'brain_reserve_pct': brain_reserve_pct,
-            'fallback': fallback, 'expected_version': expected_version})
+        body = {k: v for k, v in (('priority', priority), ('allocation_pct', allocation_pct),
+                                  ('reserve_pct', reserve_pct),
+                                  ('brain_reserve_pct', brain_reserve_pct),
+                                  ('fallback', fallback),
+                                  ('expected_version', expected_version)) if v is not None}
+        return self._run(resources.set_resource_policy, dict(body, account_id=account_id))
 
     def set_opt_in(self, owner_id: str, kind: str, name: str, opted_in: bool) -> dict:
         return self._run(optins.set_opt_in, {'owner_id': owner_id, 'kind': kind,

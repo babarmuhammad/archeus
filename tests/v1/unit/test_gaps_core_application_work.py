@@ -153,7 +153,8 @@ class Rig:
                 create_time=1.0)
         self.do(self.work.record_exit, execution_id=out['execution_id'],
                 exit_reason='ok' if ok else 'error',
-                exit_code=(0 if ok else 1) if exit_code is None else exit_code)
+                exit_code=(0 if ok else 1) if exit_code is None else exit_code,
+                summary='Goal: done\nDecisions taken: none\nNext steps: none')
         return out
 
     def replanning(self, mid, key='t1'):

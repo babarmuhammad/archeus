@@ -102,7 +102,8 @@ def test_a_tool_the_task_does_not_hold_never_runs_and_never_reaches_the_hook(cli
         {'emit': {'type': 'tool', 'name': 'mcp__gh__create_issue', 'input': {}}},
         {'emit': {'type': 'tool', 'name': 'Skill', 'input': {'skill': 'any'}}},
         {'emit': {'type': 'tool', 'name': 'Write',
-                  'input': {'file_path': 'notes.txt', 'content': 'x'}}}])
+                  'input': {'file_path': 'notes.txt', 'content': 'x'}}},
+        {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     m = client.create_mission(title='Removal', objective='Write one note')
     wait_for(lambda: client.get_mission(m['id'])['state'] == 'COMPLETED')
     hooks = [ev['payload']['decision'] for ev in events_of(client, 'execution.hook')]
