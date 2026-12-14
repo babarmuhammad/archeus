@@ -270,20 +270,24 @@ def persisted_facts(tx, row):
         for t in (r.entity for r in tx.where(entities.Task, plan_id=plan.entity.id)))
     band = plan.entity.estimated_cost
     reviews = tx.where(entities.Review, plan_id=plan.entity.id)
-    # Q321: an ended execution of the plan's tasks whose hand-back is incomplete, unwaived
-    open_handbacks = tuple(
-        (x.entity.id, x.entity.report_status)
-        for t in (r.entity for r in tx.where(entities.Task, plan_id=plan.entity.id))
-        for x in tx.where(entities.Execution, task_id=t.id)
-        if x.entity.report_status is not None and x.entity.handback_waiver is None)
     return guards.MissionFacts(
         plan_version=plan.entity.plan_version, tasks=tasks, criteria=criteria,
         explicit_plan_approval=authorization.asks_before_start(tx.conn, m),
         review=reviews[-1].entity.state if reviews else None,
-        handback_open=open_handbacks,
+        handback_open=open_handbacks(tx.conn, plan.entity.id),
         cost_within_ceiling=None if band is None else (
             entities.COST_BANDS.index(band)
             <= entities.COST_BANDS.index(auto_approve_ceiling(m))))
+
+
+def open_handbacks(conn, plan_id):
+    """Q321: (execution id, report_status) of the plan's ended executions whose hand-back is
+    incomplete and unwaived. The accept guard refuses while there are any."""
+    return tuple(
+        (x.id, x.report_status)
+        for t in rows.where(conn, entities.Task, plan_id=plan_id)
+        for x in (r.entity for r in rows.where(conn, entities.Execution, task_id=t.entity.id))
+        if x.report_status is not None and x.handback_waiver is None)
 
 
 #: `advance`: the exits each decision point tries, in this order; the first

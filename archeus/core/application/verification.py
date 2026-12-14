@@ -25,7 +25,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from ..redact import redact
 from . import lifecycle
-from .commands import active_plan
+from .commands import active_plan, open_handbacks
 from .executions import charged_failure
 
 #: the verifier implementation a row names (p13-design-gate §8.2)
@@ -604,10 +604,16 @@ def record_review(tx, *, actor, missions, mission_id, verdict, reviewer, indepen
     _fire(tx, entities.Review, r.id, _REVIEW[verdict], actor,
           'reviewer %s: %s' % (r.reviewer, verdict), fields={'verdict': verdict})
     reason = 'review %s: %s' % (r.id, verdict)
-    out = None
+    out, held = None, []
     if verdict == 'accept':
-        out = missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
+        # Q321: the accept guard refuses while a hand-back is open. That refusal would roll the
+        # review and the call's end back too, so the review stands and the accept waits for
+        # the waiver; the verification worker's next pass makes it (worker `_accept_due`).
+        held = [{'execution_id': x, 'report_status': s}
+                for x, s in open_handbacks(tx.conn, r.plan_id)]
+        if not held:
+            out = missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
     elif verdict == 'changes_requested':
         out = missions.request_changes(tx, actor=actor, mission_id=mission_id, reason=reason)
     return {'review_id': r.id, 'verdict': verdict, 'independent': r.independent,
-            'mission': out}
+            'mission': out, 'held': held}

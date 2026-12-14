@@ -30,7 +30,7 @@ from ...node.local import LocalNode, PathTooLong
 from ...node.pv20_switches import checked
 from ..application import calls as C
 from ..application import errors, lifecycle, optins, resources, verification as V
-from ..application.commands import active_plan
+from ..application.commands import active_plan, open_handbacks
 from ..domain import entities
 from ..domain.values import Ref
 from ..engine import SETTLED
@@ -138,6 +138,8 @@ class VerifyWorker:
             if m.state == 'REVIEWING' and self.calls is not None and self._review_due(conn, m,
                                                                                     plan):
                 due.append(('review', m.id))
+            if m.state == 'REVIEWING' and _accept_due(conn, plan):
+                due.append(('accept', m.id))
         return due
 
     def _task_due(self, conn, m, t, vs):
@@ -188,6 +190,9 @@ class VerifyWorker:
                   and r.created_at >= plan.created_at
                   and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok']
         return len(failed) < V.REVIEW_CALL_ATTEMPTS
+
+    def _accept(self, mission_id):
+        return self._do(_accept_waived, missions=self.missions, mission_id=mission_id)
 
     # ── verifying a task (§8, §12.2, §13) ──
 
@@ -633,6 +638,19 @@ class VerifyWorker:
                      (res['harness_id'], res['account'], res['model']), executed),
                  reviewer_resource=res, found=found, generation=generation)
         return True
+
+
+def _accept_due(conn, plan):
+    """Q321: the plan's latest review accepts and no hand-back is open: the accept a held
+    review left out is due (the waiver was recorded)."""
+    reviews = _rows(conn, entities.Review, plan_id=plan.entity.id)
+    return (bool(reviews) and reviews[-1].state == 'ACCEPTED'
+            and not open_handbacks(conn, plan.entity.id))
+
+
+def _accept_waived(tx, *, actor, missions, mission_id):
+    missions.accept(tx, actor=actor, mission_id=mission_id, reason='accepted after the waiver')
+    return True
 
 
 def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary, independent,

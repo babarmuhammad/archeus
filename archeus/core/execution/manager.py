@@ -49,6 +49,12 @@ log = logging.getLogger('archeus.execution')
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
     __file__)))), 'harnesses', 'hook.py')
 _ENDED = states.terminal('execution')
+#: the hand-back a worker's final message carries (Q321): built from the labels `handback_check`
+#: reads, so the prompt and the check cannot drift apart
+HANDBACK_CONTRACT = ('Finish with a hand-back. Your final message must contain each of these '
+                     'labelled lines, at the start of a line: %s. Goal: what the task was. '
+                     'Decisions taken: what you chose and why. Next steps: what remains, or none.'
+                     % ', '.join(X.HANDBACK_LABELS))
 #: the address the broker grant of an isolated start is reached at (broker_listener)
 _LOOPBACK_ADDRESS = re.compile(r'http://127\.0\.0\.1:([1-9][0-9]{0,4})')
 
@@ -437,6 +443,7 @@ class ExecutionManager:
         prompt, continuation = '%s\n\n%s\n' % (m.objective, t.title), 0
         if memory:
             prompt += '\n%s\n' % memory
+        prompt += '\n%s\n' % HANDBACK_CONTRACT
         if e.handoff_from is not None:
             # a continuation (p12-design-gate §10.1): the checkpoint of the
             # execution it continues is the variable suffix of its prompt
