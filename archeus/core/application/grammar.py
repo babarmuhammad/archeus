@@ -10,9 +10,10 @@ under `standard` for a mission not made from a chat or an idea; under `careful`,
 `emergency stop` (P19 B10), which only asks: its card confirms it, and
 `use` / `don't use <account|harness> [for <mission>]` (P19 B10, a directive for
 that mission or the thread's: ADR-0042 §3 decides what it does). `stop` on an
-EXECUTING mission is `stop_running`, one card that pauses then cancels it
-(C-33). A reference is an id, or the exact title
-(case and spacing aside) of one open mission / one project. Anything that does
+EXECUTING mission is `stop_running`, one card that only pauses it (C-33, owner
+Q332). A reference is an id, or the exact title (case, spacing and format
+characters aside) of one open mission / one project; the bulk word `all` is
+matched as typed, format characters and all. Anything that does
 not match whole, or whose reference does not resolve to exactly one object, is
 not a control verb, and goes to the brain — so a sentence that happens to
 begin with "stop" is read, not obeyed. A title that two live missions fold to
@@ -68,7 +69,8 @@ def key(text):
 
 
 def _typed(text):
-    # the bulk keywords match only as typed: key() would let `a<ZWSP>ll` act on every mission
+    # the bulk keyword `all` matches only as typed (casefold and whitespace, no Cf dropping):
+    # key() would let `a<ZWSP>ll` act on every mission
     return ' '.join(text.casefold().split())
 
 
@@ -211,10 +213,12 @@ def resolve(conn, text, mission=None, harnesses=()):
         return Control(p.verb, {'kind': 'mission', 'id': m.id},
                        {'resource': r, 'scope': 'mission' if named else 'ambiguous'})
     if p.verb == 'estop':
-        # `emergency stop` only asks: the card confirms it (P19 B10, ADR-0042 §1)
-        return Control('estop', None, '') if _typed(p.arg) == 'stop' else None
-    if p.verb in ALL_VERBS and _typed(p.arg) == 'all':
-        return Control(ALL_VERBS[p.verb], None, '')
+        # `emergency stop` only asks: the card confirms it (P19 B10, ADR-0042 §1); a format
+        # character inside `stop` is tolerated (fyq1611 F2), unlike the bulk word below
+        return Control('estop', None, '') if key(p.arg) == 'stop' else None
+    if p.verb in ALL_VERBS and key(p.arg) == 'all':
+        # a near miss (`al<ZWSP>l`) is the brain's, never a mission titled `all` (fyq1611 F3)
+        return Control(ALL_VERBS[p.verb], None, '') if _typed(p.arg) == 'all' else None
     if p.verb == 'reprioritise':
         got = _PRIORITY.match(p.arg)
         m = _mission(conn, got.group(1) if got else p.arg) if p.arg else None
@@ -230,8 +234,8 @@ def resolve(conn, text, mission=None, harnesses=()):
             return None
         verb = p.verb
         if verb == 'stop':
-            # a running mission has no cancel edge: one card pauses, then cancels
-            # it (C-33); any other mission is cancelled as before
+            # a running mission has no cancel edge: one card that only pauses it
+            # (C-33, Q332); any other mission is cancelled as before
             verb = 'stop_running' if m.state == 'EXECUTING' else 'cancel'
         return Control(verb, {'kind': 'mission', 'id': m.id}, p.arg)
     if p.verb == 'status':

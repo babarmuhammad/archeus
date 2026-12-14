@@ -12,6 +12,7 @@ stub port without touching a caller.
 
 import hashlib
 import hmac
+import logging
 import secrets
 from dataclasses import replace
 
@@ -20,8 +21,10 @@ from ..context import assemble as context
 from ..domain import entities, guards, ids, states
 from ..domain.events import new_event
 from ..domain.values import Ref
-from . import authorization, lifecycle
+from . import authorization, grammar, lifecycle
 from .public import public_context
+
+log = logging.getLogger('archeus.core')
 
 
 def register_principal(tx, *, kind, scopes=()):
@@ -87,6 +90,12 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
                          project_id=project_id, title=title, objective=objective,
                          success_criteria=tuple(dict(c) for c in success_criteria),
                          max_replans=max_replans, origin=origin, origin_ref=origin_ref)
+    twins = [r.entity.id for r in tx.where(entities.Mission)
+             if r.entity.state not in states.terminal('mission')
+             and grammar.key(r.entity.title) == grammar.key(title)]
+    for other in twins:       # fyq1611 F7: the chat grammar cannot tell these apart; not refused
+        log.warning('mission %s title %r folds to the same key as live mission %s',
+                    m.id, title, other)
     row = tx.insert(m, actor=actor)
     e = tx.append(new_event('mission.created', Ref('mission', m.id), actor,
                             payload={'title': title}, workspace=workspace_id,

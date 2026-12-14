@@ -160,8 +160,9 @@ def test_a_finished_mission_is_not_a_reference_by_title_but_stays_one_by_id(db):
 
 
 def test_only_the_exact_words_emergency_stop_ask_for_the_estop(db):
-    """grammar.py:130-132 — `return Control('estop', None, '') if key(p.arg)
-    == 'stop' else None`. Inverted or loosened, `emergency halt` (or any
+    """grammar.py:218 — `return Control('estop', None, '') if key(p.arg)
+    == 'stop' else None` (key() also tolerates format characters in `stop`, fyq1611).
+    Inverted or loosened, `emergency halt` (or any
     sentence beginning `emergency ...`) would put the e-stop CARD in front of
     the user — and that card, once confirmed, pauses everything (P19 B10)."""
     assert resolve(db, 'emergency stop') == grammar.Control('estop', None, '')
@@ -174,8 +175,9 @@ def test_only_the_exact_words_emergency_stop_ask_for_the_estop(db):
 
 
 def test_pause_all_wins_over_a_mission_titled_all_but_that_mission_keeps_its_id(db):
-    """grammar.py:133-134 — `if p.verb in ALL_VERBS and key(p.arg) == 'all':
-    return Control(ALL_VERBS[...], None, '')` runs BEFORE the mission lookup.
+    """grammar.py:219-221 — `if p.verb in ALL_VERBS and key(p.arg) == 'all':
+    return Control(ALL_VERBS[...], None, '') if _typed(p.arg) == 'all' else None`
+    runs BEFORE the mission lookup (the bulk word is matched as typed, fyq1611 F3).
     Move it below the mission branch (or drop it) and `pause all` with a
     mission titled `all` becomes a single pause instead of the pause-everything
     card (P19.5); the comment also promises the title stays reachable by id."""
