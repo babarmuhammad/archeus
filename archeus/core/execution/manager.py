@@ -727,7 +727,8 @@ class ExecutionManager:
             p['pressure'] = max(p['pressure'] or 0.0, PRESSURE_PRECOMPACT)
             self._maybe_handoff(e, p)
         did |= self._hooks(e, p, disarmed)
-        self._halt(e, p)                       # a halt whose stop failed is sent again
+        if self._halt(e, p):
+            e = self._reload(e)                # the halt may have moved the row this pass
         did |= self._control(e, m, p, disarmed)
         st = adapter.status(handle)
         if st.state != 'running':
@@ -848,14 +849,22 @@ class ExecutionManager:
 
     def _idle(self, e, p):
         """p11 §15.4: True once the stream has not grown for IDLE_OUTPUT_S with no tool call
-        open. The clock holds while a tool call is open (Q155: for at most OPEN_CALL_HOLD_S),
-        while a restart's replay runs and while the stream cannot be read: a read error is not
-        silence."""
+        open. An open tool call holds the clock for at most OPEN_CALL_HOLD_S (Q155), and a
+        restart's replay holds it while it runs. An unreadable stream (or size) is not silence:
+        it stops the clock only after IDLE_OUTPUT_S of unreadable passes, so the open-call hold
+        bounds it, and the replay hold does not, since a replay of an unreadable stream never
+        ends (fyq1536)."""
         now = time.monotonic()
         self._expire_calls(p, now)
-        if p.get('unreadable') and now - p['unreadable_since'] >= IDLE_OUTPUT_S:
-            return True                        # the hold is bounded too (fyq1536)
-        if p.get('tools_open') or not p.get('tools_ready') or p.get('unreadable'):
+        if p.get('tools_open'):
+            p['advanced'] = now
+            return False
+        if p.get('unreadable'):
+            if now - p['unreadable_since'] >= IDLE_OUTPUT_S:
+                return True
+            p['advanced'] = now
+            return False
+        if not p.get('tools_ready'):
             p['advanced'] = now
             return False
         try:
@@ -863,7 +872,9 @@ class ExecutionManager:
         except OSError as err:
             log.warning('execution %s: stream size unreadable this pass: %s', e.id, err)
             p['advanced'] = now
-            return False
+            since = p.setdefault('size_unreadable_since', now)
+            return now - since >= IDLE_OUTPUT_S
+        p.pop('size_unreadable_since', None)
         if p.get('size') is None:
             p['size'] = size                   # the first sample is the baseline, no comparison
             return False
@@ -1049,14 +1060,20 @@ class ExecutionManager:
         return refused
 
     def _halt(self, e, p):
-        """Stop the execution as stream_unreadable once. The intent (p['halt_why']) is kept
-        before the stop is sent and the latch set only after it, so a stop that fails is sent
-        again on the next pass (Codex delta51 #1)."""
+        """Stop the execution as stream_unreadable once, and report whether a stop was sent. A
+        write that raises is not latched, so it is sent again on the next pass (Codex delta51
+        #1). A refusal (the row already left RUNNING, e.g. a user stop) is latched: there is
+        nothing left to halt, and the caller reads the row again before _control."""
         if p.get('halted') or not p.get('halt_why'):
-            return
+            return False
         log.warning('execution %s halted: %s', e.id, p['halt_why'])
-        self._do(X.stop, execution_id=e.id, reason=p['halt_why'], stop_reason='stream_unreadable')
+        try:
+            self._do(X.stop, execution_id=e.id, reason=p['halt_why'],
+                     stop_reason='stream_unreadable')
+        except lifecycle.IllegalTrigger:
+            log.info('execution %s: already leaving RUNNING, the halt is not sent again', e.id)
         p['halted'] = True
+        return True
 
     def _control(self, e, m, p, disarmed):
         state = e.state
@@ -1455,16 +1472,17 @@ class ExecutionManager:
         if iso is not None and iso.state == 'invalid' and handle is None:
             # an untrusted record with no process to watch is unreadable: the Q91 limit applies
             return self._unconfirmed(e, iso=iso)
-        self._unconfirmed_since.pop(e.id, None)
         if self._isolated(e, iso):
             return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
+        # the ended record is read once here and the value decides (fyq1583 F4); an unreadable one
+        # keeps the unconfirmed clock running, so it reaches LOST (Q310)
+        provenance = 'none'
+        if e.state == 'INTENT' and marker is not None and ended and pid is None:
+            provenance = _ended_provenance(e.id)
+            if provenance is None:
+                return self._unconfirmed(e)
+        self._unconfirmed_since.pop(e.id, None)
         if e.state == 'INTENT':
-            # the ended record is read once here and the value decides (fyq1583 F4)
-            provenance = 'none'
-            if marker is not None and ended and pid is None:
-                provenance = _ended_provenance(e.id)
-                if provenance is None:
-                    return self._unconfirmed(e)
             if marker is None or provenance == 'refused':
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
@@ -1634,7 +1652,13 @@ class ExecutionManager:
         when the record is gone and the row's decision alone says isolated (T-037): the
         same outcomes, and no record is synthesized for it."""
         self._procs.pop(e.id, None)
-        self._unconfirmed_since.pop(e.id, None)
+        provenance = 'none'
+        if e.state == 'INTENT' and handle is None and os.path.exists(ExecPaths(e.id).spawning):
+            # the ended record is read once, here; an unreadable one keeps the unconfirmed clock
+            # running so it reaches LOST (Q310, fyq1583 F4)
+            provenance = _ended_provenance(e.id) if os.path.exists(ExecPaths(e.id).ended) else 'none'
+        if provenance is not None:
+            self._unconfirmed_since.pop(e.id, None)
         if handle is not None and self.node.alive(handle):
             # R6-A: a live isolated process after a Core restart is a contradiction —
             # its sole Job holder died, so kill-on-close should have ended it. It is
@@ -1674,7 +1698,6 @@ class ExecutionManager:
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
-            provenance = _ended_provenance(e.id) if os.path.exists(paths.ended) else 'none'
             if provenance is None:      # transient read fault: retried under the grace (fyq1583 F4)
                 return self._unconfirmed(e, iso=iso)
             if provenance == 'refused':
