@@ -4995,9 +4995,10 @@ async function pgPlugins(nav){
   if(PLACCT!==acct||nav!==NAV_ID)return;
   if(d._failed){shell(nav,pluginsFailed(d));return;}
   const accts=(d.accounts||[]);
-  // a read-only CLI has no home of its own to name, so it must not keep the one from another CLI
-  DEFAULT_HOME=d.readonly?'':(d.active_dir||'');
-  ACTIVE_KEY=d.readonly?'':(d.active_key||'');
+  // a read-only CLI has no home of its own to name, so it must not keep the one from another CLI;
+  // a writable non-Claude one sends no active_dir and must not blank the Claude default either
+  if(d.readonly){DEFAULT_HOME='';ACTIVE_KEY='';}
+  else if('active_dir' in d){DEFAULT_HOME=d.active_dir||'';ACTIVE_KEY=d.active_key||'';}
   HOMEKEYS=new Map((d.accounts||[]).filter(a=>a.key).map(a=>[a.dir,a.key]));
   if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct||DEFAULT_HOME;}
   else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
@@ -5199,7 +5200,8 @@ function selfUpdate(restart){
    The retired-pin warnings are the only per-model notice there is. A newly
    released model needs no announcement: it is simply in the picker. */
 function modelCard(V){
-  const m=(V||{}).models||{};
+  if(!V||!Object.keys(V).length)return '';
+  const m=V.models||{};
   const notes=(m.notices||[]);
   const age=m.age||0;
   const when=!m.live?'':(age<90?'just now':age<5400?`${Math.round(age/60)}m ago`
@@ -5263,12 +5265,12 @@ async function drawVersionCards(refresh){
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
     api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({_failed:true})),
-    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
+    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({_failed:true})))]);
   if(seq===VER_SEQ&&V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
   const shown=sameAcct(VER_ACCT,acct)?VER:null;   // a failed read shows the versions kept, not the failed answer
   // nothing kept for this home (the Plugins page last read another one): say so, rather than three blank cards
-  const note=(!shown&&V._failed)?'<div class="card"><p style="color:var(--dim);margin:0">could not read the versions just now, and none are kept for this home. Open this page again to retry.</p></div>':'';
+  const note=(!shown&&(V._failed||!Object.keys(V).length))?'<div class="card"><p style="color:var(--dim);margin:0">could not read the versions just now, and none are kept for this home. Open this page again to retry.</p></div>':'';
   host.innerHTML=note+selfCard(shown)+verCard(shown)
     +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(shown);
 }
@@ -5279,8 +5281,10 @@ async function drawVersionCards(refresh){
    what is installed, and whether something newer exists. */
 function harnessVerCard(h,d){
   const upd=d.latest&&d.latest!==d.version;
+  const tag=d._failed?'<span class="tag warn">could not check</span>'
+    :upd?'<span class="tag warn">update</span>':'<span class="tag ok">current</span>';
   return `<div class="card"><h3>${esc(h.label)}
-    ${upd?'<span class="tag warn">update</span>':'<span class="tag ok">current</span>'}
+    ${tag}
     <span class="sp"></span>
     ${upd?`<button class="btn sm" onclick="harnessUpdate(${hesc(h.id)})"
       >${ic('refresh')} Update</button>`:''}</h3>
@@ -5297,7 +5301,7 @@ async function verCheck(){
   try{V=await api(verUrl(acct,true),{noDeadline:true});}
   catch(e){toast((e&&e.message)||'Check failed','err');return;}
   if(V._failed){toast(V.error||'Check failed','err');return;}
-  if(!Object.keys(V).length){toast('Nothing to report','ok');return;}   // a 200 {} is an answer with no versions, not a failure
+  if(!Object.keys(V).length){toast('Check failed: the versions answer was empty','err');return;}   // a 200 {} is a broken route, not a result
   if(seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');

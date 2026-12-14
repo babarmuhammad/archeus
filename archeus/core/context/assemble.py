@@ -84,6 +84,12 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             excluded.append({'ref': ref, 'level': level, 'freshness': 'superseded',
                              'reason': 'superseded by %s' % by if by else 'superseded'})
             continue
+        if k.state == 'CONFIRMED' and k.valid_until is not None and not _readable(k.valid_until):
+            log.warning('knowledge item %s: valid_until %r cannot be read; kept out of the context',
+                        k.id, k.valid_until)
+            excluded.append({'ref': ref, 'level': level, 'freshness': 'current',
+                             'reason': 'valid_until unreadable'})
+            continue
         if k.state == 'CONFIRMED' and _elapsed(k.valid_until, as_of_at):
             excluded.append({'ref': ref, 'level': level, 'freshness': 'current',
                              'reason': 'expired (its validity ended at %s)' % k.valid_until})
@@ -115,6 +121,14 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
         out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id, r.created_at,
                          text, authority, reason, stale=bool(moved), state=k.state,
                          constraint=k.constraint, created_at=r.created_at))
+
+
+def _readable(stamp):
+    try:
+        _when(stamp)
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 def _elapsed(valid_until, as_of_at):

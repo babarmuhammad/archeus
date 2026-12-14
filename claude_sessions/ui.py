@@ -246,7 +246,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
         errs_at_exit.append(_OPEN_PIPE)
     flush_input()
-    if proc.returncode:
+    if proc.returncode or _OPEN_PIPE in errs_at_exit:
         _note_failure(args, env, proc.returncode, errs_at_exit, chunks_at_exit)
         return None, False
     if hung:
