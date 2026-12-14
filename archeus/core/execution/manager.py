@@ -728,9 +728,10 @@ class ExecutionManager:
             p['context'] = P.signalled(p['context'], p['offset'])
             p['pressure'] = max(p['pressure'] or 0.0, PRESSURE_PRECOMPACT)
             self._maybe_handoff(e, p)
+        halted = p.get('halted')
         did |= self._hooks(e, p, disarmed)
-        if self._halt(e, p):
-            e = self._reload(e)                # the halt may have moved the row this pass
+        if self._halt(e, p) or p.get('halted') != halted:
+            e = self._reload(e)                # a halt sent this pass (hooks or here) moved the row
         did |= self._control(e, m, p, disarmed)
         st = adapter.status(handle)
         if st.state != 'running':
