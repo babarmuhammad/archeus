@@ -411,7 +411,7 @@ def card(app, doc, m, i, c, cid='primary'):
             're-arm it.' if armed else 'The emergency stop is engaged.'), acts=acts)
         return
     if type_ == 'stop' and kind == 'mission':
-        # one card: Core pauses, then cancels, in the confirming turn (C-33)
+        # one card: Core pauses the mission in the confirming turn; the work is kept (Q332)
         mi = app.read(endpoints.get_mission(id_))['data'] or {}
         live = mi.get('state') in ('EXECUTING', 'PAUSED')
         if not live:
@@ -427,7 +427,7 @@ def card(app, doc, m, i, c, cid='primary'):
                     reread=reread + [endpoints.get_mission(id_), endpoints.list_missions()],
                     disabled=reason, ident=ident + ':s')]
         doc.add('    ' + T(app, '[stop] ', 'state.attention') + T(
-            app, 'Stop "%s": it is paused, then cancelled.' % (mi.get('title') or id_)),
+            app, 'Stop "%s": it is paused, the work is kept.' % (mi.get('title') or id_)),
             acts=acts)
         return
     if type_ in ('pause', 'resume', 'cancel') and kind == 'mission':

@@ -65,6 +65,7 @@ PORTS = 'archeus/core/ports.py'
 SC_ = 'tests/v1/integration/test_start_confirmation.py::'
 CV = 'tests/v1/integration/test_chat_verbs.py::'
 TUI_CV = 'tests/v1/tui/test_chat_verbs.py::'
+F1605 = 'tests/v1/unit/test_fyq1605_stop_pauses.py::'
 DIR = 'tests/v1/integration/test_directives.py::'
 ROUTER = 'archeus/core/routing/router.py'
 RES = 'archeus/core/application/resources.py'
@@ -334,11 +335,13 @@ MUTATIONS = [
     ('P53', '`stop` on a running mission is a plain cancel', [(GRAM,
      "            verb = 'stop_running' if m.state == 'EXECUTING' else 'cancel'",
      "            verb = 'cancel'")],
-     [CV + 'test_stop_on_a_running_mission_asks_then_pauses_and_cancels_it_in_one_turn']),
-    ('P54', 'the confirmed stop does not pause first', [(CONV,
-     "            if p.verb == 'stop' and m.state == 'EXECUTING':\n                self.missions.pause(",
-     "            if False:\n                self.missions.pause(")],
-     [CV + 'test_stop_on_a_running_mission_asks_then_pauses_and_cancels_it_in_one_turn']),
+     [CV + 'test_stop_on_a_running_mission_asks_then_pauses_it_and_keeps_the_work_in_one_turn']),
+    ('P54', 'the confirmed stop also cancels after it pauses', [(CONV,
+     "            now = lifecycle.load(tx, entities.Mission, mid).entity.state\n        else:",
+     "            self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)\n"
+     "            now = lifecycle.load(tx, entities.Mission, mid).entity.state\n        else:")],
+     [CV + 'test_stop_on_a_running_mission_asks_then_pauses_it_and_keeps_the_work_in_one_turn',
+      F1605 + 'test_a_confirmed_stop_on_an_executing_mission_pauses_it_and_keeps_the_work']),
     ('P55', 'a confirmation may name any message', [(CONV,
      "        if row is None or row.entity.author != 'archeus' or not carried:",
      "        if row is None:")],

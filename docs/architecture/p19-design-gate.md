@@ -396,8 +396,8 @@ Alternative: motion stays in About.
 preference fields with `message_id`/`intent_id` recorded; widening and standing → a PROPOSED
 change card confirmed from a user device (`admin` for standing); unresolved names → clarification.
 `why` emits the `route_explanation` card equal to the RouteDecision record (G5). **X6:
-`emergency stop` (confirmation card) and `stop <running mission>` (one card doing pause then
-cancel, C-33) land here too**, since ADR-0042 §1 lists them, K15 names P19 and nothing else owns
+`emergency stop` (confirmation card) and `stop <running mission>` (one card that pauses,
+C-33; Q332 dropped the cancel) land here too**, since ADR-0042 §1 lists them, K15 names P19 and nothing else owns
 them. Alternative: leave those two unowned and record it.
 **Test.** G3 (orchestration), G4, G5, G14 as written; G2's conversational half for e-stop.
 
@@ -683,11 +683,12 @@ conversation only, and B10 in two commits (5a, then 5b).
     disarmed.
 31. **`stop <running mission>` is one confirmation card** (C-33). `stop` on an EXECUTING mission
     (named, or bare in its thread) answers with a `stop` card and stops nothing; `stop` on any
-    other mission cancels it as before, and `cancel` is unchanged. Confirming the card posts a
+    other mission asks with a `cancel` card as before, and `cancel` is unchanged. Confirming the card posts a
     turn that says `stop` and carries `confirm: {message_id}`, the message holding the card. Core
     reads the mission from that card, never from the words, and in the turn's transaction
-    pauses it if it is EXECUTING and then cancels it: two existing edges, no new one. A mission
-    that can no longer be cancelled is `422 invalid_transition` and the turn is rolled back. A
+    pauses it (Q332, fyq1605: a stop only pauses, the work is kept; dropping the work is the
+    `cancel` card with the PIN). A mission that cannot pause is `422 invalid_transition` and the
+    turn is rolled back. A
     confirmation naming a message without a `stop` card, or not saying `stop`, is `400` and
     writes nothing.
 32. **One new optional field on the message post** (deviation from §7, which lists only

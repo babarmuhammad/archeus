@@ -24,7 +24,7 @@ from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.db import Database, rows
-from archeus.infra.db.writer import NotFound
+from archeus.infra.db.writer import InvalidTransition, NotFound
 
 WS = ids.GLOBAL_WORKSPACE
 MS = commands.Missions(policy=ports.AllowAllPolicy())
@@ -406,11 +406,10 @@ def test_confirm_stop_needs_the_word_and_an_archeus_stop_card(rig):
             confirm('stop', wrong)                              # cancels nothing
     assert rig.all(entities.Mission, id=mid)[0].state == 'CREATED'
     assert rig.texts('cancel') == []
-    out = confirm('stop', carded)
-    assert out['resolution'] == 'mission_updated'
-    assert rig.all(entities.Mission, id=mid)[0].state == 'CANCELLED'
-    assert rig.reply(out).text == 'Stopped "Stop me": CREATED -> CANCELLED.'
-    assert [c['type'] for c in rig.reply(out).cards] == ['mission']
+    with pytest.raises(InvalidTransition):                      # FYQ1605: a stop only pauses,
+        confirm('stop', carded)                                 # and CREATED cannot pause
+    assert rig.all(entities.Mission, id=mid)[0].state == 'CREATED'
+    assert rig.texts('cancel') == []
 
 
 # --- what a reading may do: challenges, continuations, feedback, boundaries ---

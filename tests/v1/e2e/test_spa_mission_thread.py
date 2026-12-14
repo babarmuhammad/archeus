@@ -127,7 +127,7 @@ def test_an_approval_card_in_the_thread_decides_it_as_attention_does(browser, de
 
 def test_the_stop_and_emergency_stop_cards_confirm_what_the_words_only_asked(browser, slow):  # noqa: F811
     """P19 B10 (C-33, G2): `stop` on a running mission answers with a card whose
-    Stop mission sends the confirming turn, and Core pauses then cancels it;
+    Stop mission sends the confirming turn, and Core pauses it (work kept);
     `emergency stop` answers with a card whose button is the strip's command."""
     from archeus.node.local import LocalNode
     check = Checks()
@@ -143,7 +143,7 @@ def test_the_stop_and_emergency_stop_cards_confirm_what_the_words_only_asked(bro
         check(slow.http('GET', '/v1/missions/' + mid).json()['state'] == 'EXECUTING',
               'nothing stopped before the confirmation')
         card.get_by_role('button', name='Stop mission').click()
-        _settled(slow, mid, 'CANCELLED')
+        _settled(slow, mid, 'PAUSED')
         msgs = slow.http('GET', '/v1/conversations/%s/messages' % mid).json()['messages']
         check(len([m for m in msgs if m['author'] == 'user' and m['text'] == 'stop']) == 2,
               'the confirmation is a turn in the thread')

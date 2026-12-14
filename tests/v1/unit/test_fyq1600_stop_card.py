@@ -103,12 +103,12 @@ def test_a_stop_card_confirmed_after_the_mission_changed_is_refused_and_writes_n
     assert after.entity.state == 'PAUSED'
 
 
-def test_a_fresh_stop_card_still_pauses_then_cancels_the_executing_mission(db):
+def test_a_fresh_stop_card_pauses_the_executing_mission_and_keeps_its_work(db):
     mid = _mission(db, 'EXECUTING')
     _, reply = _stop_running(db, mid)
     out = _confirm(db, reply)
     assert out['resolution'] == 'mission_updated'
-    assert _row(db, mid).entity.state == 'CANCELLED'
+    assert _row(db, mid).entity.state == 'PAUSED'
 
 
 def _stop_card_app():

@@ -578,7 +578,7 @@ def test_a_decision_by_message_with_other_words_writes_nothing(tx):
 
 # ── 13. confirming a stop card: only that card, only stop, and it pauses then cancels ──
 
-def test_confirm_stop_pauses_an_executing_mission_then_cancels_it(tx):
+def test_confirm_stop_pauses_an_executing_mission_and_keeps_the_work(tx):
     convs = conversations()
     m = mission(tx, state='EXECUTING')
     posted = user_turn(tx, text='hello')
@@ -589,10 +589,11 @@ def test_confirm_stop_pauses_an_executing_mission_then_cancels_it(tx):
                                    conversation_id=posted['conversation_id'],
                                    message_id=card_msg.id)
     verbs = [(c[0], c[1]) for c in convs.missions.calls]
-    assert verbs == [('pause', m.id), ('cancel', m.id)]           # in that order, both asked
+    assert verbs == [('pause', m.id)]                             # FYQ1605: a stop never cancels
     assert all('stop: confirmed in message' in c[2] for c in convs.missions.calls)
     assert out['resolution'] == 'mission_updated'
-    assert 'EXECUTING -> CANCELLED' in reply_message(tx, out).text
+    text = reply_message(tx, out).text
+    assert text.startswith('Stopped "Ship it":') and 'The work is kept' in text
 
 
 @pytest.mark.parametrize('bad', [

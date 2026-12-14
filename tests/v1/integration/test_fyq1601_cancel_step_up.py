@@ -161,4 +161,9 @@ def test_stop_pause_and_resume_confirmations_need_no_pin(core):
     assert [c['type'] for c in reply['cards']] == ['stop'], reply
     r = _confirm(core, token, reply['id'], 'stop')
     assert r.status == 200, r.body
-    assert _mission(core, mid)['state'] == 'CANCELLED'
+    assert _mission(core, mid)['state'] == 'PAUSED'   # FYQ1605 (Q332): a stop keeps the work
+    reply = _say(core, 'resume Run me')
+    assert [c['type'] for c in reply['cards']] == ['resume'], reply
+    r = _confirm(core, token, reply['id'], 'resume')
+    assert r.status == 200, r.body
+    _wait(lambda: _mission(core, mid)['state'] == 'EXECUTING', 'resumed after the stop')
