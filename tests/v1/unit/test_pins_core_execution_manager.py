@@ -1290,7 +1290,7 @@ def test_the_process_is_recorded_with_the_generation_and_token_it_was_started_wi
     prepared = _kw(m, 'prepare_process')[0]
     recorded = _kw(m, 'record_process')[0]
     assert prepared['workdir'] == spec.workdir == '/work'
-    assert set(recorded) == {'execution_id', 'pid', 'create_time', 'process_seq'}
+    assert set(recorded) == {'execution_id', 'pid', 'create_time', 'process_seq', 'context_cut'}
     assert spec.process_seq == prepared['process_seq'] == recorded['process_seq'] == 3
     assert spec.prompt.startswith('the aim\n\nT\n'), 'what the child is told'
     assert X.token_hash(spec.env['ARCHEUS_HOOK_TOKEN']) == prepared['token_digest']

@@ -89,7 +89,8 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'req.api.decisions.decide', 'req.api.decisions.review',
                        'req.api.executions.estop',
                        'req.api.executions.rearm', 'req.api.executions.stop_execution',
-                       'req.api.executions.stop_mission', 'req.api.missions.pause',
+                       'req.api.executions.stop_mission', 'req.api.executions.waive_handback',
+                       'req.api.missions.pause',
                        'req.api.missions.pause_all', 'req.api.missions.reprioritise',
                        'req.api.missions.resume', 'req.api.missions.resume_all',
                        'req.api.work.edit_plan', 'resources.register_account', 'resources.set_account_enabled',
@@ -310,6 +311,11 @@ T150 = {
 P28 = {
     ('GET', '/v1/chat/commands', 'observe', None),
 }
+#: fyq1594 (owner Q321): the coordinator's waiver of an incomplete hand-back, `approve`
+#: because the accept it unlocks is `approve`
+FYQ1594 = {
+    ('POST', '/v1/executions/{id}/handback/waive', 'approve', 'required'),
+}
 #: P21 slice F (p21-design-gate D7): the command bar's search, a read under the
 #: same `observe` as the three lists it cuts; slice C (D3, D14): a mission's trace,
 #: a read like its timeline; slice D Health (D2, D12): metrics_daily's rows,
@@ -331,7 +337,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | T150 | P28)
+              | P18 | P195 | P20 | P21 | T150 | P28 | FYQ1594)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node
@@ -363,7 +369,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     assert {r.path for r in routes.ROUTES if 'execution' in r.path or 'stop' in r.path
             or 'rearm' in r.path} == {p for _m, p, _s, _i in P11} | {
         '/v1/executions/{id}/checkpoints', '/v1/executions/{id}/handoff',
-        '/v1/executions/{id}/stream'}
+        '/v1/executions/{id}/stream', '/v1/executions/{id}/handback/waive'}
     # P10: every resource change is admin; reading them is observe
     assert {r.scope for r in routes.ROUTES if ('account' in r.path or 'resource' in r.path)
             and r.method == 'POST'} == {'admin'}
@@ -380,7 +386,7 @@ def test_every_scope_is_a_coarse_credential_scope_and_approve_is_only_deciding()
     # plan edit is a decision on the plan awaiting approval (p19-design-gate B4)
     assert [r.path for r in routes.ROUTES if r.scope == 'approve'] == [
         '/v1/plans/{id}/edit', '/v1/approvals/{id}/decide', '/v1/verifications/{id}/decide',
-        '/v1/missions/{id}/review']
+        '/v1/missions/{id}/review', '/v1/executions/{id}/handback/waive']
     assert auth.LAUNCH_SCOPES == ('observe',)
     public = {r.path for r in routes.ROUTES if r.scope is None}
     assert public == {'/', '/assets/*', '/sw.js', '/manifest.webmanifest',
