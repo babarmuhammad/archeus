@@ -414,13 +414,18 @@ def card(app, doc, m, i, c, cid='primary'):
         # one card: Core pauses, then cancels, in the confirming turn (C-33)
         mi = app.read(endpoints.get_mission(id_))['data'] or {}
         live = mi.get('state') in ('EXECUTING', 'PAUSED')
+        if not live:
+            reason = 'This mission is %s.' % str(mi.get('state') or 'unknown').lower()
+        elif c.get('based_on') != mi.get('version'):
+            reason = 'This ask is not current.'
+        else:
+            reason = None
         acts = [Act('T', 'Stop mission', 'control',   # the mission screen's own Stop is S
                     lambda key, v: app.core.post(
                         endpoints.post_message(cid), {'text': 'stop', 'idempotency_key': key,
                                                       'confirm': {'message_id': m['id']}}),
                     reread=reread + [endpoints.get_mission(id_), endpoints.list_missions()],
-                    disabled=None if live else 'This mission is %s.' % str(
-                        mi.get('state') or 'unknown').lower(), ident=ident + ':s')]
+                    disabled=reason, ident=ident + ':s')]
         doc.add('    ' + T(app, '[stop] ', 'state.attention') + T(
             app, 'Stop "%s": it is paused, then cancelled.' % (mi.get('title') or id_)),
             acts=acts)
@@ -439,6 +444,9 @@ def card(app, doc, m, i, c, cid='primary'):
             reason = 'Already confirmed.'
         elif not P.offers('mission', mi.get('state'), *verbs[type_]):
             reason = 'This mission is %s.' % str(mi.get('state') or 'unknown').lower()
+        elif type_ == 'resume' and mi.get('state') in ('PAUSED', 'BLOCKED') \
+                and mi.get('held_from') is None:
+            reason = 'This mission has no record of where it was held from.'
         elif c.get('based_on') != mi.get('version'):
             reason = 'This ask is not current.'
         else:

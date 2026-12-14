@@ -375,10 +375,11 @@ class Conversations:
                     'the card.')
             cards.append(_card('estop', 'workspace', ids.GLOBAL_WORKSPACE))
         elif verb == 'stop_running':
-            m = lifecycle.load(tx, entities.Mission, target['id']).entity
+            row = lifecycle.load(tx, entities.Mission, target['id'])
+            m = row.entity
             text = ('Stopping "%s" pauses it, then cancels it; a cancelled mission does not '
                     'come back. Confirm it on the card.' % m.title)
-            cards.append(_card('stop', 'mission', m.id))
+            cards.append(_card('stop', 'mission', m.id, based_on=row.version))
         elif verb in ('pause_all', 'resume_all'):
             text, resolution, moved = self._all_verb(tx, actor, verb, msg)
             for mid in moved:
@@ -429,7 +430,7 @@ class Conversations:
         A-PAUSE-1206): the turn, its reading and the action in one transaction, by the
         poster's principal. Each card confirms by its own word. The mission is the card's,
         never the words'; a mission that can no longer take the action writes nothing,
-        and a cancel, pause or resume card whose mission moved since is refused."""
+        and a cancel, pause, resume or stop card whose mission moved since is refused."""
         from .grammar import parse
         p = parse(text)
         if p is None or p.verb not in ('stop', 'cancel', 'pause', 'resume'):
@@ -446,7 +447,7 @@ class Conversations:
                              % (carried[0]['type'], carried[0]['type']))
         mid = cards[0]['ref']['id']
         mrow = lifecycle.load(tx, entities.Mission, mid)
-        if p.verb != 'stop' and cards[0].get('based_on') != mrow.version:
+        if cards[0].get('based_on') != mrow.version:
             raise ValueError('mission %s changed since this card; ask again' % mid)
         posted = post_message(tx, actor=actor, text=text, conversation_id=conversation_id)
         msg = tx.get(entities.Message, posted['message_id']).entity

@@ -583,7 +583,8 @@ def test_confirm_stop_pauses_an_executing_mission_then_cancels_it(tx):
     m = mission(tx, state='EXECUTING')
     posted = user_turn(tx, text='hello')
     card_msg = msg_in(tx, posted['conversation_id'], author='archeus', text='stop it?',
-                      cards=[{'type': 'stop', 'ref': {'kind': 'mission', 'id': m.id}}])
+                      cards=[{'type': 'stop', 'ref': {'kind': 'mission', 'id': m.id},
+                              'based_on': tx.get(entities.Mission, m.id).version}])
     out = convs.confirm_by_message(tx, actor=actor_of(tx), text='stop it',
                                    conversation_id=posted['conversation_id'],
                                    message_id=card_msg.id)
@@ -602,7 +603,8 @@ def test_confirm_stop_refuses_anything_but_an_archeus_stop_card(tx, bad):
     convs = conversations()
     m = mission(tx, state='EXECUTING')
     posted = user_turn(tx)
-    cards = [{'type': 'stop', 'ref': {'kind': 'mission', 'id': m.id}}] if bad == 'stop it' \
+    cards = [{'type': 'stop', 'ref': {'kind': 'mission', 'id': m.id},
+              'based_on': tx.get(entities.Mission, m.id).version}] if bad == 'stop it' \
         else [{'type': 'mission', 'ref': {'kind': 'mission', 'id': m.id}}]
     card_msg = msg_in(tx, posted['conversation_id'], author='user' if bad == 'stop it'
                       else 'archeus', text='confirm?', cards=cards)
