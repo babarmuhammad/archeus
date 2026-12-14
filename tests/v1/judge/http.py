@@ -60,7 +60,7 @@ def _issue_principal(tx, *, kind, token_hash):
     lifecycle.fire(tx, entities.Device, d.id, 'code_redeemed', actor=actor,
                    reason='the judge issued a %s credential' % kind)
     tx.insert_token(token_hash=token_hash, kind='device', principal_id=p.id,
-                    scopes=p.scopes, actor=actor)
+                    scopes=p.scopes, actor=actor, device_id=d.id)
     return {'principal_id': p.id}
 
 

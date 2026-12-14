@@ -173,7 +173,7 @@ def register_device(tx, *, actor, name, platform, token_hash, scopes, expires_at
     row, e = lifecycle.fire(tx, entities.Device, d.id, 'code_redeemed', actor=actor,
                             reason='a %s device was issued its token' % platform)
     tx.insert_token(token_hash=token_hash, kind='device', principal_id=p.id, scopes=p.scopes,
-                    actor=actor, expires_at=expires_at)
+                    actor=actor, expires_at=expires_at, device_id=d.id)
     return {'device_id': d.id, 'principal_id': p.id, 'state': row.entity.state,
             'version': row.version, 'seq': e.seq}
 

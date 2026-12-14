@@ -260,7 +260,7 @@ def test_credential_answers_a_revoked_token_with_its_revocation_for_the_caller_t
     revoked = '2026-02-01T00:00:00.000Z'
     conn = Tokens({'token_hash': SHA, 'principal_id': PRN, 'kind': 'device',
                    'scopes': '["observe","write"]', 'expires_at': '2099-01-01T00:00:00.000Z',
-                   'revoked_at': revoked, 'created_at': AT})
+                   'revoked_at': revoked, 'created_at': AT, 'device_id': DVC})
     FakeRows(Device=[row(DVC, principal_id=PRN, state='ACTIVE', origin='paired')]
              ).install(monkeypatch)
     got = queries.credential(conn, SHA)

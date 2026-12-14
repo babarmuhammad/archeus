@@ -183,7 +183,7 @@ def test_insert_token_writes_only_the_given_hash_with_scopes_as_a_json_list(acto
                     scopes=('read', 'write'), actor=actor)
     sql, params = conn.log[-1]
     assert sql.startswith('INSERT INTO tokens')
-    assert params == ('h' * 64, 'device', 'p1', '["read", "write"]', tx.now, actor.id, None)
+    assert params == ('h' * 64, 'device', 'p1', '["read", "write"]', tx.now, actor.id, None, None)
     assert 'token' not in inspect.signature(writer.Tx.insert_token).parameters
 
 

@@ -181,7 +181,7 @@ def credential(db, secret, kind='user_device'):
         lifecycle.fire(tx, entities.Device, d.id, 'code_redeemed', actor=actor,
                        reason='gaps3 handed out a credential')
         tx.insert_token(token_hash=auth.token_hash(token), kind='device', principal_id=pid,
-                        scopes=list(PRINCIPAL_SCOPES[kind]), actor=actor)
+                        scopes=list(PRINCIPAL_SCOPES[kind]), actor=actor, device_id=d.id)
     db.writer.execute(run, {})
     return (token, pid)
 

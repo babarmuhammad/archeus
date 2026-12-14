@@ -660,9 +660,10 @@ MUTATIONS = [
      "    body = {'headless': headless, 'idempotency_key': secrets.token_hex(16)}")],
      [SEC + 'test_the_cli_draws_only_idempotency_keys_and_request_ids']),
     ('Q119', 'a credential row can be inserted with its plaintext token', [(WRT,
-     "    def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None):",
      "    def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None,"
-     " token=None):")],
+     "\n                     device_id=None):",
+     "    def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None,"
+     "\n                     device_id=None, token=None):")],
      [SEC + 'test_device_and_hook_credentials_are_stored_as_hashes_only']),
     # the kill has no enforcement branch, and the e-stop reaches it twice (the
     # command's stop and the manager's disarmed check): this mutant takes the

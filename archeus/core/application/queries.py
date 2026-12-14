@@ -164,18 +164,21 @@ def system_principal(conn):
 def credential(conn, token_hash):
     """The device a token hash belongs to: `{principal_id, device_id, scopes,
     expires_at, revoked_at, device_state, device_origin, device_paired}`, or None. Judging
-    it (revoked, expired, inactive) is the caller's."""
+    it (revoked, expired, inactive) is the caller's. The device is the one the token was
+    issued for (`tokens.device_id`); a NULL link (a legacy token of a principal with several
+    devices) reads as no device."""
     from .authorization import is_paired
     t = conn.execute("SELECT * FROM tokens WHERE token_hash = ? AND kind = 'device'",
                      (token_hash,)).fetchone()
     if t is None:
         return None
-    dev = rows.where(conn, entities.Device, principal_id=t['principal_id'])
+    dev = rows.get(conn, entities.Device, t['device_id']) if t['device_id'] else None
+    d = dev.entity if dev else None
     return {'token_hash': t['token_hash'], 'principal_id': t['principal_id'],
-            'device_id': dev[0].entity.id if dev else None,
-            'device_state': dev[0].entity.state if dev else None,
-            'device_origin': dev[0].entity.origin if dev else None,
-            'device_paired': is_paired(dev[0].entity) if dev else None,
+            'device_id': d.id if d else None,
+            'device_state': d.state if d else None,
+            'device_origin': d.origin if d else None,
+            'device_paired': is_paired(d) if d else None,
             'scopes': tuple(json.loads(t['scopes'])), 'expires_at': t['expires_at'],
             'revoked_at': t['revoked_at']}
 

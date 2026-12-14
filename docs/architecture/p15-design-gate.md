@@ -76,7 +76,7 @@ user-agent.
 | **Principal** | the acting identity a credential authenticates as, and the `actor` of every event it causes. Kinds: `user_device`, `brain`, `execution`, `automation`, `node`, `system` | `principals` | `prn_…` |
 | **Client** | one credentialed installation of a client program: the CLI/TUI's local token, one browser profile's SPA (launch code), one paired PWA/browser. Exactly one `user_device` principal per client | `devices` (entity `Device`, see D1) | `dvc_…` |
 | **Device** (hardware) | the physical machine or phone a client runs on | **not an entity** (D2). A client carries the user's `host_label` and the client-declared `platform` — display and grouping only, never trusted | — |
-| **Credential** | a bearer token for one principal; only its sha256 is stored | `tokens` | `dev_…` prefix (token prefixes never reuse id prefixes) |
+| **Credential** | a bearer token for one principal; only its sha256 is stored; a device token names the one device it was issued for (`tokens.device_id`, migration 0020) | `tokens` | `dev_…` prefix (token prefixes never reuse id prefixes) |
 | **Connection** | one live event-stream registration of one client. Ephemeral: it dies with its socket or with Core | Core memory; durable trace in `device.stream_opened` / `device.stream_closed` events | `connection_id` (ULID, in the event payload) |
 | **Session** | a P12 working session with a harness (a Claude Code conversation, a Codex run) | `sessions` (P12) | `ses_…` |
 | **Mission / Task / Execution** | P7 / P8 / P11 work units | their tables | `msn_` / `tsk_` / `exe_` |
