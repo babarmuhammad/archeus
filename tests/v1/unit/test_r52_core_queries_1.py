@@ -19,7 +19,7 @@ from archeus.infra.eventlog import outbox
 TOKENS = """CREATE TABLE tokens (
     token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL, principal_id TEXT NOT NULL,
     scopes TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
-    expires_at TEXT, revoked_at TEXT)"""
+    expires_at TEXT, revoked_at TEXT, device_id TEXT)"""
 
 
 @pytest.fixture
@@ -32,8 +32,8 @@ def conn():
 
 
 def _token(c, h, scopes, created, revoked=None, principal='prn_1', expires=None):
-    c.execute('INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-              (h, 'device', principal, scopes, created, 'prn_0', expires, revoked))
+    c.execute('INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              (h, 'device', principal, scopes, created, 'prn_0', expires, revoked, None))
 
 
 def _device(principal='prn_1', device='dvc_1'):

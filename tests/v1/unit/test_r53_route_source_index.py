@@ -46,8 +46,8 @@ def test_migration_19_backfills_source_and_a_rerun_changes_nothing(tmp_path):
     _insert_v18(conn, 'rd_bare', json.dumps({'explanation': 'no source key'}))
     _insert_v18(conn, 'rd_corrupt', '{not json')
 
-    assert migrate.migrate(conn) == 19
-    assert migrate.version(conn) == 19 == migrate.migrations()[-1][0]
+    assert migrate.migrate(conn) == 20
+    assert migrate.version(conn) == 20 == migrate.migrations()[-1][0]
     got = {r[0]: (r[1], r[2]) for r in conn.execute(
         'SELECT id, source_kind, source_id FROM route_decisions')}
     assert got == {'rd_task': ('task', 'task_1'), 'rd_mission': ('mission', 'm_9'),
@@ -57,7 +57,7 @@ def test_migration_19_backfills_source_and_a_rerun_changes_nothing(tmp_path):
     assert 'route_decisions_by_source' in indexes
 
     conn.execute("UPDATE route_decisions SET source_kind = 'kept' WHERE id = 'rd_task'")
-    assert migrate.migrate(conn) == 19
+    assert migrate.migrate(conn) == 20
     assert conn.execute("SELECT source_kind FROM route_decisions WHERE id = 'rd_task'"
                         ).fetchone()[0] == 'kept'
 

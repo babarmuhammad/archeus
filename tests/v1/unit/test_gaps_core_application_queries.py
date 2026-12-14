@@ -131,9 +131,11 @@ class Tokens:
 
 
 def device_token(hash, principal, *, created_at='2026-01-01', scopes='["observe"]',
-                 expires_at='2027-01-01T00:00:00.000Z', kind='device', revoked_at=None):
+                 expires_at='2027-01-01T00:00:00.000Z', kind='device', revoked_at=None,
+                 device_id=None):
     return {'token_hash': hash, 'principal_id': principal, 'kind': kind, 'scopes': scopes,
-            'expires_at': expires_at, 'revoked_at': revoked_at, 'created_at': created_at}
+            'expires_at': expires_at, 'revoked_at': revoked_at, 'created_at': created_at,
+            'device_id': device_id}
 
 
 # ── query parameters: an unknown filter value is refused, never read as "no rows" ──
@@ -267,7 +269,7 @@ def test_a_check_command_comes_back_with_its_home_path_and_secrets_masked(homes,
 # ── credentials and devices: nothing is invented, nothing secret is shown ──────────
 
 def test_a_device_credential_never_reads_a_user_token_or_invents_a_device(monkeypatch):
-    conn = Tokens(device_token(SHA_A, PRN, scopes='["observe","write"]'),
+    conn = Tokens(device_token(SHA_A, PRN, scopes='["observe","write"]', device_id=DVC_A),
                   device_token(SHA_B, PRN, kind='user', created_at='2026-01-02'))
     db = FakeRows(Device=[row(DVC_A, principal_id=PRN, state='ACTIVE', origin='paired')])
     db.install(monkeypatch)

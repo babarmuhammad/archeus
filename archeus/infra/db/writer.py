@@ -177,15 +177,18 @@ class Tx:
         Entity state goes through insert()/transition(), never through here."""
         return self.conn.execute(sql, params)
 
-    def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None):
+    def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None,
+                     device_id=None):
         """A credential row (api-and-realtime §5.3). Only the token's sha256
-        ever reaches the database; the token itself is never an argument here."""
+        ever reaches the database; the token itself is never an argument here.
+        `device_id` is the device a device token was issued for (0020); None for
+        node and execution tokens."""
         _principal(actor, 'created_by')
         self.conn.execute(
             'INSERT INTO tokens (token_hash, kind, principal_id, scopes, created_at, '
-            'created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            'created_by, expires_at, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             (token_hash, kind, principal_id, json.dumps(list(scopes)), self.now, actor.id,
-             expires_at))
+             expires_at, device_id))
         self.mutated = True
 
     def revoke_tokens(self, principal_id):

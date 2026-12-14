@@ -147,7 +147,7 @@ hardware. Physical devices are not entities (Archeus cannot verify one); a clien
 user's `host_label` and the `platform` it declared, for display only. P15 added `origin` (`local`
 for the local token and launch codes, `paired` for a pairing redemption — the only one of these
 fields a security decision reads), `client_type` (`cli`, `spa`) and `pin_hash` (the step-up PIN's
-pbkdf2 record, never serialized). Scopes and expiry live on the principal and its `tokens` row;
+pbkdf2 record, never serialized). Scopes and expiry live on the principal and its `tokens` row; a device token's `tokens.device_id` names the one device it was issued for (a NULL link, a legacy token of a principal with several devices, reads as no device and is refused);
 `last_seen_at` is presence, held in Core memory, not stored; `push` is not built (ntfy deferred).
 
 ---
