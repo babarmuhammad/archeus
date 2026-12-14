@@ -267,7 +267,8 @@ def test_i06b_a_blocked_replan_waits_in_place_and_never_takes_a_new_blocked_edge
     assert [p.plan_version for p in r.plans(mid)] == [1]
     assert 'BLOCKED' not in [e['payload']['to'] for e in r.events('mission.state_changed')]
     # the user's answer changes the mission: the round it starts records v2
-    r.scenarios['t1'] = [{'emit': {'type': 'result', 'summary': 'done'}}]
+    r.scenarios['t1'] = [{'emit': {'type': 'result',
+                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]
     r.sys(_add_requirement, mission_id=mid, text='keep the old flag too')
     r.settle()
     assert [p.plan_version for p in r.plans(mid)] == [1, 2]
