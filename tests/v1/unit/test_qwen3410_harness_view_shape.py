@@ -119,7 +119,7 @@ def test_a_well_shaped_capability_object_is_still_shaped_exactly_as_before():
         'models': [{'id': 'm1', 'tier': None, 'context_window': None},
                    {'id': 'm2', 'tier': 'high', 'context_window': 200000,
                     'efforts': ['low', 'high']}],
-        'exempt': True}
+        'exempt': True, 'unprobed': False}
 
 
 def test_a_malformed_shape_is_logged_once_by_harness_id_and_exception_type(caplog):

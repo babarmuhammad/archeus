@@ -856,6 +856,7 @@ interface Harness {
   models: Record<string, unknown>[];
   execution: boolean;
   calls: boolean;
+  unprobed?: boolean;
   breaker?: HarnessBreaker | null;
   [field: string]: unknown;
 }

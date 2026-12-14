@@ -206,11 +206,14 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
     any other measure is refused, so it is never evaluated against a number
     nobody reports (ADR-0041 §3, ADR-0048 D-25.3)."""
     _user(actor, 'changes a resource policy')
-    lifecycle.load(tx, entities.Account, account_id)
-    (row,) = tx.where(entities.ResourcePolicy, account_id=account_id)
-    got = {k: v for k, v in fields.items() if k in POLICY_FIELDS and v is not None}
     if set(fields) - set(POLICY_FIELDS):
         raise ValueError('a resource policy has only %s' % (POLICY_FIELDS,))
+    nulls = sorted(k for k, v in fields.items() if v is None)
+    if nulls:
+        raise ValueError('a resource policy value cannot be null: %s' % ', '.join(nulls))
+    lifecycle.load(tx, entities.Account, account_id)
+    (row,) = tx.where(entities.ResourcePolicy, account_id=account_id)
+    got = dict(fields)
     if not isinstance(got.get('budgets', {}), dict):
         raise ValueError('budgets maps each measure to a limit, not a list')
     for k in sorted(got.get('budgets') or {}):
@@ -491,9 +494,10 @@ def _models(caps):
 def harness_view(adapter, exempt):
     try:
         info = adapter.discover()
+        unprobed = False
     except Exception as ex:
         log.warning('harness %s: discover failed, unprobed: %s', adapter.id, type(ex).__name__)
-        info = None
+        info, unprobed = None, True
     # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it).
     # Every capability field starts at "declares nothing", and only the guard below
     # fills it in, so whichever way the capability answer fails this row still reads
@@ -501,7 +505,7 @@ def harness_view(adapter, exempt):
     view = {'id': adapter.id, 'installed': bool(info and info.installed),
             'installed_version': info.version if info else None,
             'capabilities': [], 'enforcement': None, 'structured_output': None,
-            'efforts': [], 'models': [], 'exempt': bool(exempt)}
+            'efforts': [], 'models': [], 'exempt': bool(exempt), 'unprobed': unprobed}
     if info is not None and info.installed:
         try:
             # the shaping sits INSIDE the guard: a probe that raises and a probe
