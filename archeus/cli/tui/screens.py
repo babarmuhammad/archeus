@@ -444,16 +444,27 @@ def card(app, doc, m, i, c, cid='primary'):
         else:
             reason = None
 
+        # a cancel confirmation needs the step-up PIN from a paired client (fyq1601, Q139)
+        sync = app.read(endpoints.sync())['data'] or {}
+        capability = ((sync.get('client') or {}).get('capabilities') or {}).get('step_up')
+        cancel = type_ == 'cancel'
+        needs_pin = cancel and capability == 'pin'
+        pin = [('step_up', 'This client’s PIN (step-up)', True)] if needs_pin else []
+        cannot = ('This client has no PIN: it cannot satisfy a step-up.'
+                  if cancel and capability not in ('local', 'pin') else None)
+
         def run(k, v):
-            r = app.core.post(endpoints.post_message(cid), {'text': type_, 'idempotency_key': k,
-                                                            'confirm': {'message_id': m['id']}})
+            body = {'text': type_, 'idempotency_key': k, 'confirm': {'message_id': m['id']}}
+            if v.get('step_up'):
+                body['step_up'] = v['step_up']
+            r = app.core.post(endpoints.post_message(cid), body)
             app.ui.setdefault('confirmed_cards', []).append(m['id'])
             return r
         # cancel is irreversible: it asks first, as its sibling Stop does (owner Q280)
         acts = [Act(key, label, 'control', run, reread=reread + reread_mission(id_),
                     confirm=('Cancel the mission now: a cancelled mission does not come back.'
-                             if type_ == 'cancel' else None),
-                    disabled=reason, ident=ident + ':v')]
+                             if cancel else None),
+                    disabled=reason or cannot, fields=pin, ident=ident + ':v')]
         doc.add('    ' + T(app, '[%s] ' % type_, 'state.attention')
                 + T(app, c.get('says') or 'mission %s' % id_),
                 target=None if c.get('says') else open_(kind, id_), acts=acts)
