@@ -1174,7 +1174,8 @@ POST_MESSAGE = {'type': 'object', 'properties': {
         'approval_id': ID, 'action_hash': {'type': 'string'},
         'expected_version': {'type': 'integer', 'nullable': True}},
         'required': ['approval_id', 'action_hash']},
-    # P19 B10: the `stop` card the user confirms (C-33): pause, then cancel
+    # P19 B10: the `stop`, `pause`, `resume` or `cancel` card the user confirms (C-33): stop
+    # pauses then cancels; a `cancel` confirmation also needs `step_up` (fyq1601, Q139)
     'confirm': {'type': 'object', 'nullable': True, 'properties': {
         'message_id': ID}, 'required': ['message_id']},
     'step_up': {'type': 'string', 'nullable': True},

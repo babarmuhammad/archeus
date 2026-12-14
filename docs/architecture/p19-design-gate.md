@@ -692,7 +692,9 @@ conversation only, and B10 in two commits (5a, then 5b).
     writes nothing.
 32. **One new optional field on the message post** (deviation from §7, which lists only
     `decision` for the message post): `confirm: {message_id}`. A body carrying both `decision`
-    and `confirm` is refused. Scope: the route's `control`.
+    and `confirm` is refused. Scope: the route's `control`. Amended 2026-12-14 (fyq1601, owner
+    Q139, ADR-0042 §6): a `cancel` card's confirmation also needs `step_up` from a paired
+    client, with the lockout of an approval; `stop`, `pause` and `resume` need `control` alone.
 33. **Two card types** (`estop`, `stop`), added to `CARD_TYPES`. The `estop` card's ref is the
     global workspace, as the `status` card's is.
 34. **`why` attaches a `route_explanation` card** whose ref is the RouteDecision, and the
