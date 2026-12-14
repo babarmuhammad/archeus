@@ -166,17 +166,16 @@ def test_an_older_complete_answer_does_not_replace_a_newer_read():
 
 
 @NEEDS_NODE
-def test_an_empty_successful_versions_check_says_there_is_nothing_to_report():
-    # row 11: a 200 {} is not a failure. The toast must not say 'Check failed'.
+def test_an_empty_successful_versions_check_is_a_failure_with_a_message():
+    # owner answer Q325 (fyq1615) replaces row 11: a 200 {} is a broken route, shown as a failure.
     got = _run("""
         const seen = []; toast = (m, k) => seen.push([m, k]);
         const p = verCheck(); const f = await take('/api/versions');
         f.ok({}); await p;
         return { seen };
     """)
-    msgs = [m for m, _k in got['seen']]
-    assert 'Check failed' not in msgs
-    assert any('nothing to report' in m.lower() for m in msgs)
+    assert got['seen'] and got['seen'][0][1] == 'err'
+    assert 'nothing to report' not in got['seen'][0][0].lower()
 
 
 @NEEDS_NODE
