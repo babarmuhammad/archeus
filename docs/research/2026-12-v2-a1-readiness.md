@@ -199,7 +199,7 @@ Correction 2026-12-07 (fyq1087): the block above omits the owner questions added
 
 ```
     XR-4 ✔ + XR-7 ✔ + XR-9 ✔ (decision) + PV-14 proof per component ○ + A0a report with PV-1 acceptance ○ + A0c only if XR-4 = B ─► PV-2, PV-3 ─► V2-A1 ─► [A1 gate = §2 V2-A1 acceptance] ─► evidence
-    XR-8 ✔ + XR-9 ✔ + A0b ○ ─► PV-4, PV-11 ─► V2-A2 (spoken barge-in also needs A1)
+    XR-8 ✔ + XR-9 ✔ + A0b ○ ─► PV-4, PV-11 ─► V2-A2
 ```
 
 ### 4c. Section 12 rows in the old table that are replaced in 4a

@@ -60,7 +60,7 @@ XR-8 (interrupt scope, OPEN) ─────────────────
 XR-9 (telemetry off and verified) ─────────────┘        ▲
 Attention read model (/v1/attention, exists) ───────────┤
 O-J presence concept (opt-in, proactive only from Attention) ─┘
-A1 (PV-2): NOT needed for spoken output; only for spoken barge-in (PV-4 optional part)
+A1 (PV-2): NOT needed for spoken output; spoken barge-in is dropped (key or button only, r59)
 ```
 
 PV-15 can be designed now, but nothing ships until PV-4 does. The Attention read model and its
