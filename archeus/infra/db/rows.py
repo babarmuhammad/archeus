@@ -156,6 +156,9 @@ def _select(conn, cls, eq, after_rowid=None):
     unknown = set(eq) - set(columns(conn, name))
     if unknown:
         raise LookupError('%s has no column %s' % (name, sorted(unknown)))
+    if any(v is None for v in eq.values()):
+        raise ValueError('%s: a None value matches no row (= NULL is never true); '
+                         'pass a concrete value' % name)
     clauses = ['%s = ?' % c for c in eq]
     params = tuple(eq.values())
     if after_rowid is not None:

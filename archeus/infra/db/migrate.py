@@ -100,8 +100,8 @@ def migrate(conn, *, directory=None, before=None):
         before(have, latest)
     for target, name, sql in pending:
         stmts = statements(sql)
-        conn.execute('BEGIN IMMEDIATE')
         try:
+            conn.execute('BEGIN IMMEDIATE')
             if version(conn) >= target:         # another process got here first
                 conn.execute('ROLLBACK')
                 continue
