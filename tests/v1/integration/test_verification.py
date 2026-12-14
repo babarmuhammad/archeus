@@ -126,7 +126,7 @@ def test_V04_a_mission_branch_moved_after_its_criteria_were_verified_is_verified
         core, monkeypatch):
     rig = Rig(core)
     repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     wt = paths.mission_worktree_path(repo.project_id, mid)
     real, moved = evidence.run_commands, []
 
@@ -160,7 +160,7 @@ def test_V04_a_mission_branch_moved_after_its_criteria_were_verified_is_verified
 def test_V07_a_second_verdict_for_the_same_verification_is_refused(core):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'COMPLETED')
     (v,) = _vs(core, mid, 'task')
     with pytest.raises(V.Refused):
@@ -181,7 +181,7 @@ def test_V07_a_second_verdict_for_the_same_verification_is_refused(core):
 def test_V08_a_verification_running_when_core_died_is_re_observed(core, archeus_home):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid) == 'VERIFYING' and not _vs(core, mid))
     t = _task(core, mid)
     with core._core().read() as conn:
@@ -211,7 +211,7 @@ def test_V08_a_verification_running_when_core_died_is_re_observed(core, archeus_
 def test_V09_forged_evidence_is_refused(core):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid) == 'VERIFYING' and not _vs(core, mid))
     t = _task(core, mid)
     with core._core().read() as conn:
@@ -235,11 +235,11 @@ def test_V09_forged_evidence_is_refused(core):
 def test_V10_evidence_of_another_task_or_execution_is_refused(core):
     rig = Rig(core)
     _r1, m1 = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                'summary': 'done'}}])
+                                                                'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, m1) == 'COMPLETED')
     other = _vs(core, m1, 'task')[0]['execution_id']
     _r2, m2 = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                'summary': 'done'}}])
+                                                                'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, m2) == 'VERIFYING' and not _vs(core, m2))
     t2 = _task(core, m2)
     with pytest.raises(V.Refused, match='not the one whose end'):
@@ -254,7 +254,7 @@ def test_V10_evidence_of_another_task_or_execution_is_refused(core):
 def test_V13_a_superseded_plan_cannot_be_verified_or_counted(core):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(WRONG), {'emit': {'type': 'result',
-                                                                     'summary': 'done'}}])
+                                                                     'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: (c := core.get_mission(mid))['plan_version'] == 2)
     with core._core().read() as conn:
         plans = sorted((r.entity for r in rows.where(conn, entities.Plan, mission_id=mid)),
@@ -292,7 +292,7 @@ class _Tx:
 def test_V12_a_runner_that_cannot_run_is_an_error_retried_once_then_yours(core, monkeypatch):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     monkeypatch.setattr(evidence, 'argv_of', lambda cmd, workspace=None: ['archeus-no-such-runner-xyz'])
     pump(core, lambda: _state(core, mid) == 'BLOCKED')
     (v,) = _vs(core, mid, 'task')
@@ -315,7 +315,7 @@ def test_V12_a_runner_that_cannot_run_is_an_error_retried_once_then_yours(core, 
 def test_a_conflicting_merge_blocks_the_mission_and_can_be_abandoned(core):
     rig = Rig(core)
     repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid) in ('VERIFYING', 'SUCCEEDED'))
     # the mission branch gains a conflicting change before the task's result lands
     subprocess.run(['git', 'branch', 'archeus/%s' % mid, 'HEAD'], cwd=repo.path, check=True)
@@ -348,7 +348,7 @@ def test_only_the_verified_revision_is_merged(core):
     cannot be merged (D10)."""
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid, 'integration_state') == 'PENDING')
     t = _task(core, mid)
     from archeus.core.application.lifecycle import GuardFailed
@@ -362,7 +362,7 @@ def test_a_worktree_task_result_is_committed_before_it_is_verified(core):
     the verified revision is a commit holding it."""
     rig = Rig(core)
     repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'COMPLETED')
     (v,) = _vs(core, mid, 'task')
     msg = subprocess.run(['git', 'log', '-1', '--format=%an|%s', v['revision']], cwd=repo.path,
@@ -382,7 +382,7 @@ def test_a_commit_on_the_task_branch_after_verification_is_not_merged(core):
     the mission is not done with its tasks until the result is merged (D11)."""
     rig = Rig(core)
     repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid, 'integration_state') == 'PENDING')
     assert not any(p() for p in _parts(core)[-1:])      # the engine: nothing to do yet
     assert _state(core, mid) == 'EXECUTING'             # verified, not merged: not done
@@ -406,7 +406,7 @@ def test_a_commit_on_the_task_branch_after_verification_is_not_merged(core):
 def test_a_rejecting_review_does_not_complete_the_mission(core):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'REVIEWING')
     out = core.review(mid, 'reject', note='not like this')
     assert out['verdict'] == 'reject' and out['mission'] is None
@@ -419,7 +419,7 @@ def test_a_rejecting_review_does_not_complete_the_mission(core):
 def test_a_verification_whose_plan_is_superseded_while_it_runs_cannot_be_recorded(core):
     rig = Rig(core)
     _repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                   'summary': 'done'}}])
+                                                                   'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _t(core, mid) == 'VERIFYING' and not _vs(core, mid))
     t = _task(core, mid)
     with core._core().read() as conn:
@@ -453,7 +453,7 @@ def test_a_branch_left_by_a_failed_worktree_add_does_not_stop_the_task(core):
     attempt used to fail on the branch itself, uncharged, forever."""
     rig = Rig(core)
     repo, mid = _mission(core, rig, steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     _git(repo.path, 'branch', 'archeus/%s.t1' % mid)       # what the failed add left
     pump(core, lambda: _state(core, mid) == 'COMPLETED')
     t = _task(core, mid)
@@ -626,7 +626,7 @@ def _another_execution(c, t, **kw):
 def _verifying(c):
     """A mission whose one task waits for its verification, nothing recorded yet."""
     repo, mid = _mission(c, Rig(c), steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                  'summary': 'done'}}])
+                                                                  'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(c, lambda: _t(c, mid) == 'VERIFYING' and not _vs(c, mid))
     t = _task(c, mid)
     with c._core().read() as conn:
@@ -679,7 +679,7 @@ def test_A6_the_guard_reads_every_prepared_execution_of_the_mission_and_never_cl
 
 def test_A6_an_execution_of_a_superseded_plan_still_guards_its_mission(core):
     _repo, mid = _mission(core, Rig(core), steps=[_write(WRONG), {'emit': {'type': 'result',
-                                                                           'summary': 'done'}}])
+                                                                           'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: core.get_mission(mid)['plan_version'] == 2)
     with core._core().read() as conn:
         first = min((r.entity for r in rows.where(conn, entities.Plan, mission_id=mid)),
@@ -748,7 +748,7 @@ def test_A6_an_unknown_execution_keeps_its_git_and_loses_its_commands(core, monk
 
 def test_A6_an_ordinary_review_still_reads_the_mission_diff(core, monkeypatch):
     _repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                         'summary': 'done'}}])
+                                                                         'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'REVIEWING')
     node = _node(core, monkeypatch, allow=_GIT + ('git_numstat',))
     seen = []
@@ -1005,7 +1005,7 @@ def test_A6_a_later_isolated_end_withdraws_an_accepted_revision(core, monkeypatc
 
 def test_A6_a_guarded_criterion_in_error_is_superseded_by_a_fresh_row_for_you(core, monkeypatch):
     repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                        'summary': 'done'}}])
+                                                                        'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'VERIFYING')
     m = _get(core, entities.Mission, mid)
     wt = paths.mission_worktree_path(repo.project_id, mid)
@@ -1039,7 +1039,7 @@ def test_A6_a_guarded_criterion_in_error_is_superseded_by_a_fresh_row_for_you(co
 def test_A6_a_guarded_mission_with_nothing_integrated_never_falls_back_to_your_root(
         core, monkeypatch):
     _repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                         'summary': 'done'}}])
+                                                                         'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'VERIFYING')
     with core._core().read() as conn:
         e = V.verified_execution(conn, _task(core, mid))
@@ -1059,7 +1059,7 @@ def test_A6_a_guarded_mission_with_nothing_integrated_never_falls_back_to_your_r
 def test_A6_an_isolated_execution_without_a_project_never_reaches_git_or_a_command(
         core, monkeypatch):
     rig = Rig(core)
-    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary': 'done'}}])
+    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     mid = core.create_mission(title='Fix add', objective='Make add add')['id']
     pump(core, lambda: _t(core, mid) == 'VERIFYING' and not _vs(core, mid))
     with core._core().read() as conn:
@@ -1303,7 +1303,7 @@ def test_worktrees_of_the_earlier_layout_are_used_where_they_are(core, before):
     mission branch too; it verifies, merges through whichever `_mission` exists
     and reads that worktree's head when it verifies the mission."""
     repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {
-        'type': 'result', 'summary': 'done'}}])
+        'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     home = os.environ['ARCHEUS_HOME']
     old = {k: os.path.join(home, 'worktrees', repo.project_id, mid, k) for k in ('t1', '_mission')}
     new = {k: os.path.join(home, 'worktrees', mid[len('msn_'):], k) for k in old}
@@ -1334,7 +1334,7 @@ def test_one_mission_verifies_and_merges_task_worktrees_of_both_layouts(core):
     task, the earlier-layout one included, is visible in `_mission`."""
     rig = Rig(core)
     repo = rig.fixture_repo('verify-python')
-    done = {'emit': {'type': 'result', 'summary': 'done'}}
+    done = {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}
     for k in ('t1', 't2', 't3'):
         rig.script_harness(k, [_write(FIX), _write(k + '\n', k + '.txt'), done])
     mid = core.create_mission(title='Steps', objective='Hand off once',
@@ -1389,7 +1389,7 @@ def test_A6_4_only_the_code_verifier_runs_confined(core, monkeypatch, toolchain,
 def test_a_mission_worktree_that_cannot_be_read_does_not_erase_the_recorded_head(
         core, monkeypatch):
     _repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {'type': 'result',
-                                                                         'summary': 'done'}}])
+                                                                         'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'VERIFYING')
     head = _get(core, entities.Mission, mid).integration_head
     assert head
