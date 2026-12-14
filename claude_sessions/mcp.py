@@ -339,7 +339,7 @@ def mask_detail(text):
     for line in lines:
         lead = _LEAD.match(line).end()
         # the printed line drops the hidden characters, in the indent and inside the label too
-        pad, body = _INVISIBLE.sub('', line[:lead]), _INVISIBLE.sub('', line[lead:])
+        pad, body, raw = _INVISIBLE.sub('', line[:lead]), _INVISIBLE.sub('', line[lead:]), line[lead:]
         line = pad + body
         depth = len(pad)
         hidden = _break_label(body) if _BREAK.search(body) else None
@@ -350,7 +350,7 @@ def mask_detail(text):
         elif hidden:   # `Scope: x<U+2028>Environment: K=v` arms the block; the line is masked whole
             sep, block = hidden, depth
             out.append(pad + '[redacted]')
-        elif sep and (_BREAK.search(body) or not (_is_field_label(body) and depth == block)):
+        elif sep and (_BREAK.search(body) or not (_is_field_label(raw) and depth == block)):
             # a shallower line inside a value (a multi-line PEM, say), or a same-depth line
             # that is not a field label, is still the value; a line with a break is not split
             # here, so it is masked whole. A shallower label is one too: only the block's own

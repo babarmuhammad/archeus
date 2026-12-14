@@ -22,10 +22,11 @@ def _temp_dir(os_name=os.name):
     # POSIX /tmp is shared and the names in it are predictable: a private per-user state folder instead
     if os_name == 'nt':
         return tempfile.gettempdir()
-    # XDG says a relative XDG_STATE_HOME is invalid; honouring it puts the folder under the cwd
+    # XDG says a relative XDG_STATE_HOME is invalid, and a relative home puts the folder under the cwd
+    home = _USERPROFILE if os.path.isabs(_USERPROFILE) else os.path.abspath(os.path.expanduser('~'))
     base = os.environ.get('XDG_STATE_HOME')
     if not base or not os.path.isabs(base):
-        base = os.path.join(_USERPROFILE, '.local', 'state')
+        base = os.path.join(home, '.local', 'state')
     d = os.path.join(base, 'archeus')
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)

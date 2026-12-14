@@ -3132,25 +3132,45 @@ def _graph_shape(text):
         return None
 
 
+_LIVE_MAX_BYTES = 16 * 1024 * 1024
+
+
 def _live_text(p):
     """The live file as text for the History diff: '' if there is no file, None if it cannot
-    be read safely (dangling link, unreadable parent, or not a regular file such as a FIFO,
-    which would block the open)."""
+    be read safely: a link, a file over _LIVE_MAX_BYTES, or anything not regular (a FIFO would
+    block the open). The regular-file and size checks run on the descriptor that is read."""
     if not p:
         return ''
     try:
-        os.lstat(p)
+        if stat.S_ISLNK(os.lstat(p).st_mode):
+            return None
     except FileNotFoundError:
         return ''
     except OSError:
         return None
     try:
-        if not stat.S_ISREG(os.stat(p).st_mode):
-            return None
+        st = os.stat(p)
     except OSError:
         return None
-    from . import diffview
-    return diffview._read_exact(p)
+    if not stat.S_ISREG(st.st_mode) or st.st_size > _LIVE_MAX_BYTES:
+        return None
+    try:
+        f = open(p, 'rb', opener=_open_no_follow)
+    except OSError:
+        return None
+    with f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > _LIVE_MAX_BYTES:
+            return None
+        data = f.read(_LIVE_MAX_BYTES + 1)
+    if len(data) > _LIVE_MAX_BYTES:
+        return None
+    return data.decode('utf-8', errors='surrogateescape')
+
+
+def _open_no_follow(path, flags):
+    return os.open(path, flags | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+                   | getattr(os, 'O_BINARY', 0))
 
 
 def api_history(q, body):
@@ -3177,12 +3197,8 @@ def api_history(q, body):
             out.append(row)
         cur = None
         if k == 'memory_graph':
-            p = diffview.target_path(path, folder, k)
-            if p and os.path.isfile(p):
-                try:
-                    cur = _graph_shape(open(p, encoding='utf-8', errors='ignore').read())
-                except OSError:                 # the file went away or became unreadable between the two calls
-                    cur = None
+            txt = _live_text(diffview.target_path(path, folder, k))
+            cur = _graph_shape(txt) if txt else None
         keys.append({'key': k, 'title': diffview.TITLES.get(k, k),
                      'now': cur, 'versions': out})
     return {'keys': keys}
@@ -3268,9 +3284,11 @@ def api_deny_apply(q, body):
     from .denygen import scan_heavy, merge_deny, not_written_reason
     path = _known_project(body.get('path'))
     pats = [p for p, _ in scan_heavy(path)]
-    merged = merge_deny(path, pats)
+    with _c.SETTINGS_EDIT:
+        merged = merge_deny(path, pats)
+        why = None if merged is not None else not_written_reason(path)
     if merged is None:
-        return {'ok': False, 'error': f'settings.json not written ({not_written_reason(path)}); left unchanged'}
+        return {'ok': False, 'error': f'Not written, left unchanged: {why}'}
     added, existed = merged
     return {'ok': True, 'added': added, 'existed': existed}
 

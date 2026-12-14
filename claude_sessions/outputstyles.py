@@ -15,6 +15,7 @@ hand in a JSON file is exactly the friction this tool exists to remove.
 
 import os
 import re
+import stat
 
 from . import config as _c
 from .store import _DEVICE_NAMES
@@ -197,11 +198,22 @@ def _settings_path(project_path=None, cfgdir=None):
     return os.path.join(cfgdir or _c.config_dir, 'settings.json')
 
 
+def _read_settings(path):
+    """The settings text, read through one descriptor: a link is refused, and so is a file that
+    is not regular or larger than health.MAX_SETTINGS_BYTES, both checked on that descriptor."""
+    from . import health
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0)
+    with os.fdopen(os.open(path, flags), 'rb') as fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > health.MAX_SETTINGS_BYTES:
+            raise ValueError(f'{path} is not a regular file of at most {health.MAX_SETTINGS_BYTES} bytes')
+        return fh.read().decode('utf-8-sig')
+
+
 def _load(path, strict=False):
     import json
     try:
-        with open(path, encoding='utf-8-sig') as fh:
-            data = json.load(fh)
+        data = json.loads(_read_settings(path))
         if not isinstance(data, dict):
             raise ValueError(f'{path} is not a JSON object')
         return data
@@ -216,14 +228,18 @@ def _load(path, strict=False):
 def current(project_path=None, cfgdir=None):
     """The style in force: project settings shadow user settings."""
     if project_path:
-        from . import health
-        sp = _settings_path(project_path)
-        # a link or non-regular file is never followed: the project layer is skipped
-        if not health._refusal(project_path, sp):
-            v = _load(sp).get('outputStyle')
-            if v:
-                return v
+        v = _project_settings(project_path).get('outputStyle')
+        if v:
+            return v
     return _load(_settings_path(None, cfgdir)).get('outputStyle') or 'default'
+
+
+def _project_settings(project_path):
+    """The project layer; {} when health refuses it (a link, outside the project, not regular,
+    oversize), so current, active_scope and the picker never follow what select would refuse."""
+    from . import health
+    sp = _settings_path(project_path)
+    return {} if health._refusal(project_path, sp) else _load(sp)
 
 
 @_c.edits_settings
@@ -313,7 +329,7 @@ def active_scope(project_path=None, cfgdir=None):
     The precedence (a project settings.json shadows the account one) is the
     thing the picker could not express: two files can both name a style and
     only one of them is in force."""
-    if project_path and _load(_settings_path(project_path)).get('outputStyle'):
+    if project_path and _project_settings(project_path).get('outputStyle'):
         return 'project'
     if _load(_settings_path(None, cfgdir)).get('outputStyle'):
         return 'user'

@@ -25,7 +25,9 @@ def _deleted(res):
 def test_unreadable_live_file_is_not_diffed_as_empty(proj, monkeypatch):
     (proj / 'CLAUDE.md').write_text('line one\nline two\n', encoding='utf-8')
     monkeypatch.setattr(diffview, 'read_version', lambda *a: 'line one\nline two\n')
-    monkeypatch.setattr(diffview, '_read_exact', lambda p: None)
+    def denied(*a, **kw):
+        raise PermissionError('denied')
+    monkeypatch.setattr(gui_api.os, 'open', denied)
     res = _diff('claude_md')
     assert res.get('error')
     assert not _deleted(res)
