@@ -83,4 +83,5 @@ def test_inside_follows_a_symlink_out_of_the_root(tmp_path):
 
 
 def test_the_default_fake_script_is_one_result():
-    assert M._DEFAULT == [{'emit': {'type': 'result', 'summary': 'done'}}]
+    assert M._DEFAULT == [{'emit': {'type': 'result',
+                                    'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]

@@ -216,7 +216,7 @@ def test_T06_the_output_tail_is_cores_redacted_text_with_every_control_sequence_
     tc = TempCore(archeus_home, ports=runtime.Ports(
         brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), executors=[FakeHarness()],
         scenarios={'work': [{'emit': {'type': 'text', 'text': bad}},
-                            {'emit': {'type': 'result', 'summary': 'done'}}]})).start()
+                            {'emit': {'type': 'result', 'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}]})).start()
     try:
         mid = mission(tc, 'Say something')
         settled(tc, mid, 'COMPLETED')
