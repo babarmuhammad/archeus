@@ -206,11 +206,14 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
     any other measure is refused, so it is never evaluated against a number
     nobody reports (ADR-0041 §3, ADR-0048 D-25.3)."""
     _user(actor, 'changes a resource policy')
-    lifecycle.load(tx, entities.Account, account_id)
-    (row,) = tx.where(entities.ResourcePolicy, account_id=account_id)
-    got = {k: v for k, v in fields.items() if k in POLICY_FIELDS and v is not None}
     if set(fields) - set(POLICY_FIELDS):
         raise ValueError('a resource policy has only %s' % (POLICY_FIELDS,))
+    nulls = sorted(k for k, v in fields.items() if v is None)
+    if nulls:
+        raise ValueError('a resource policy value cannot be null: %s' % ', '.join(nulls))
+    lifecycle.load(tx, entities.Account, account_id)
+    (row,) = tx.where(entities.ResourcePolicy, account_id=account_id)
+    got = dict(fields)
     if not isinstance(got.get('budgets', {}), dict):
         raise ValueError('budgets maps each measure to a limit, not a list')
     for k in sorted(got.get('budgets') or {}):
@@ -373,14 +376,19 @@ def own_calls(conn, now):
 
 
 _NO_WORK = {'running': 0, 'lapsed': False}
+#: the key of the live executions whose body cannot be read, so whose account is unknown
+_UNREADABLE = object()
 
 
 def live_counts(conn, today, now, account_id=None):
     """Per account (only *account_id*, when given): `running`, the live
     executions and own calls in flight, and `lapsed`, an own call of *today*
     that ended with no outcome (it may have run and will never write its row).
+    A live execution with an unreadable body is counted under `_UNREADABLE`: it
+    still holds a slot for admission, on every account (ADR-0048 §3).
     Two scans for every account together, not two per account."""
     out = {}
+    unreadable = 0
 
     def mine(a):
         return out.setdefault(a, {'running': 0, 'lapsed': False})
@@ -388,6 +396,7 @@ def live_counts(conn, today, now, account_id=None):
                             % ','.join('?' * len(_LIVE_EXEC)), _LIVE_EXEC):
         body = _row_body(rec, 'executions')
         if body is None:
+            unreadable += 1
             continue
         a = body.get('account_id')
         if account_id is None or a == account_id:
@@ -401,6 +410,8 @@ def live_counts(conn, today, now, account_id=None):
         elif rd.outcome is None and rd.result in ('selected', 'fallback') \
                 and r.created_at >= today:
             mine(rd.account_id)['lapsed'] = True
+    if unreadable:
+        out[_UNREADABLE] = {'running': unreadable, 'lapsed': False}
     return out
 
 
@@ -415,8 +426,9 @@ def ledger_totals(conn, account_id, today, now=None, counts=None):
     is the account's live work: live executions and own calls in flight.
     *counts* is `live_counts` for every account, when the caller has it."""
     now = time.time() if now is None else now
-    live = (live_counts(conn, today, now, account_id) if counts is None
-            else counts).get(account_id, _NO_WORK)
+    counts = live_counts(conn, today, now, account_id) if counts is None else counts
+    live = counts.get(account_id, _NO_WORK)
+    running = live['running'] + counts.get(_UNREADABLE, _NO_WORK)['running']
     tokens = cost = 0
     complete = {'tokens': True, 'cost': True}
     sql = ('SELECT * FROM %s WHERE account_id = ? AND created_at >= ? ORDER BY rowid'
@@ -432,7 +444,7 @@ def ledger_totals(conn, account_id, today, now=None, counts=None):
         complete['cost'] &= whole and e.cost_usd is not None
     if live['lapsed']:
         complete = {'tokens': False, 'cost': False}
-    return {'tokens_today': tokens, 'cost_today': round(cost, 6), 'running': live['running'],
+    return {'tokens_today': tokens, 'cost_today': round(cost, 6), 'running': running,
             'complete': complete}
 
 
@@ -482,8 +494,10 @@ def _models(caps):
 def harness_view(adapter, exempt):
     try:
         info = adapter.discover()
-    except Exception:
-        info = None
+        unprobed = False
+    except Exception as ex:
+        log.warning('harness %s: discover failed, unprobed: %s', adapter.id, type(ex).__name__)
+        info, unprobed = None, True
     # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it).
     # Every capability field starts at "declares nothing", and only the guard below
     # fills it in, so whichever way the capability answer fails this row still reads
@@ -491,7 +505,7 @@ def harness_view(adapter, exempt):
     view = {'id': adapter.id, 'installed': bool(info and info.installed),
             'installed_version': info.version if info else None,
             'capabilities': [], 'enforcement': None, 'structured_output': None,
-            'efforts': [], 'models': [], 'exempt': bool(exempt)}
+            'efforts': [], 'models': [], 'exempt': bool(exempt), 'unprobed': unprobed}
     if info is not None and info.installed:
         try:
             # the shaping sits INSIDE the guard: a probe that raises and a probe
@@ -971,14 +985,16 @@ class Resources:
         """{'ok', 'detail'} from the first adapter of *harness_id* that can
         authenticate, or None: nothing can tell, so the account stays UNVERIFIED."""
         from ...harnesses import base
+        failed = None
         for a in self._adapters(harness_id):
             if callable(getattr(a, 'authenticate', None)):
                 try:
                     st = a.authenticate(base.AccountRef(harness_id, home_ref))
-                except Exception as e:          # an adapter bug is a failed probe
-                    return {'ok': False, 'detail': '%s: %s' % (type(e).__name__, e)}
+                except Exception as e:          # an adapter bug: ask the next adapter
+                    failed = {'ok': False, 'detail': '%s: %s' % (type(e).__name__, e)}
+                    continue
                 return {'ok': bool(st.ok), 'detail': st.detail or ''}
-        return None
+        return failed
 
     def usage_measures(self, harness_id, home_ref=None):
         """What the first adapter of *harness_id* declares it reports for that

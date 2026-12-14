@@ -415,13 +415,13 @@ def test_g13_where_pairs_one_placeholder_with_each_value_and_reads_oldest_first(
                                   state='CREATED', body='{"title": "M", "objective": "o"}'),
                              dict(META_ROW, id=OTHER_B, workspace_id='ws_global',
                                   state='CREATED', body='{"title": "M", "objective": "o"}')])
-    got = rows.where(conn, entities.Mission, state='CREATED', project_id=None)
+    got = rows.where(conn, entities.Mission, state='CREATED', project_id='p1')
     sql, params = conn.selects()[-1]
     assert sql == ('SELECT * FROM missions WHERE state = ? AND project_id = ?'
                    ' ORDER BY rowid')
     where = sql.split(' WHERE ')[1].split(' ORDER BY')[0]
     assert list(zip([c.split(' = ')[0] for c in where.split(' AND ')], params)) == \
-        [('state', 'CREATED'), ('project_id', None)]
+        [('state', 'CREATED'), ('project_id', 'p1')]
     assert sql.endswith(' ORDER BY rowid')
     assert [r.entity.id for r in got] == [OTHER_A, OTHER_B]     # what the DB returned, in order
 

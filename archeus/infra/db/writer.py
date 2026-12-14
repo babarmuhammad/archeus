@@ -455,6 +455,9 @@ class Writer:
         try:
             self._q.put(_STOP, timeout=timeout)
         except queue.Full:
+            # the worker is still draining a full queue; with _closed set it exits once
+            # the queue is empty, so wait for that instead of returning with a write in flight
+            self._thread.join(timeout)
             return
         self._thread.join(max(0, deadline - time.monotonic()))
 

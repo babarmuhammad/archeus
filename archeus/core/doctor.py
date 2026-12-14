@@ -6,6 +6,7 @@ a doctor is wanted, so it opens the database itself, read-only at the file.
 """
 
 import datetime as dt
+import json
 import os
 import sqlite3
 
@@ -16,6 +17,7 @@ from .execution import manager
 
 #: exit codes, one bit per kind of finding (P21 D8)
 DOCTOR_DB, DOCTOR_SCHEMA, DOCTOR_LAG, DOCTOR_STUCK, DOCTOR_HOOK = 1, 2, 4, 8, 16
+DOCTOR_UNREADABLE = 32          # a RUNNING execution whose body cannot be read (fyq1599, Q328)
 LAG_WARN = 1000                 # events a consumer may trail by before it is a finding
 STUCK_S = 6 * 3600              # an unfinished execution untouched this long is stuck
 
@@ -77,6 +79,19 @@ def doctor(now=None):
             except sqlite3.OperationalError as e:
                 finding(DOCTOR_SCHEMA if 'no such' in str(e) else DOCTOR_DB,
                         'executions not checked: %s' % redact.redact(str(e)))
+            try:
+                for xid, raw in conn.execute(
+                        "SELECT id, body FROM executions WHERE state = 'RUNNING'"):
+                    try:
+                        body = json.loads(raw)
+                    except (ValueError, TypeError, RecursionError):
+                        body = None
+                    if not isinstance(body, dict):
+                        finding(DOCTOR_UNREADABLE, 'execution %s RUNNING: body unreadable, '
+                                'it still holds its concurrency slot' % xid)
+            except sqlite3.OperationalError as e:
+                finding(DOCTOR_SCHEMA if 'no such' in str(e) else DOCTOR_DB,
+                        'running executions not checked: %s' % redact.redact(str(e)))
         # a malformed or torn file, or one the connection cannot open: the case doctor is for
         except (sqlite3.DatabaseError, OSError, ValueError) as e:
             finding(DOCTOR_DB, 'database %s cannot be read: %s' % (path, redact.redact(str(e))))

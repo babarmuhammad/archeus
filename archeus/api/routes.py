@@ -634,7 +634,7 @@ def set_resource_policy(req):
     with req.api.db.read() as conn:
         a = queries.get_account(conn, req.params['id'])
     return 200, req.run(resources.set_resource_policy, dict(
-        {k: b.get(k) for k in resources.POLICY_FIELDS},
+        {k: b[k] for k in resources.POLICY_FIELDS if k in b},
         account_id=req.params['id'], expected_version=b.get('expected_version'),
         usage_measures=req.api.resources.usage_measures(a['harness_id'], a['home_ref'])))
 

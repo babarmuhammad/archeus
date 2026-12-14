@@ -732,6 +732,7 @@ TYPES = {
         'structured_output': {'type': 'string', 'nullable': True},
         'models': {'type': 'array', 'items': {'type': 'object'}},
         'execution': {'type': 'boolean'}, 'calls': {'type': 'boolean'},
+        'unprobed': {'type': 'boolean'},
         'breaker': {'ref': 'HarnessBreaker', 'nullable': True}},
         'required': ['id', 'installed', 'capabilities', 'models', 'execution', 'calls']},
     # O7's start breaker (T-106): open (not routed to until `until`) or half-open

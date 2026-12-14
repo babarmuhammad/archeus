@@ -338,10 +338,8 @@ def test_a_resource_policy_carries_the_clients_version_and_only_the_measures_tha
     assert res.usage_calls == [('fake', 'invented-home')], 'measures came from the body'
     assert req.runs.last.fn is routes.resources.set_resource_policy
     assert req.runs.last.keyed is True
-    assert req.runs.last.kwargs == {'priority': 3, 'allocation_pct': None, 'reserve_pct': None,
-                                    'brain_reserve_pct': None, 'fallback': None,
-                                    'budgets': {'cost': 5}, 'project_allow': None,
-                                    'project_deny': None, 'consumption': 'explicit_only',
+    assert req.runs.last.kwargs == {'priority': 3, 'budgets': {'cost': 5},
+                                    'consumption': 'explicit_only',
                                     'account_id': 'acc_1', 'expected_version': 7,
                                     'usage_measures': ('tokens',)}
     assert req.api.db.reads == 1                  # the account row, read once

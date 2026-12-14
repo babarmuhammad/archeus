@@ -38,7 +38,8 @@ def test_fyq1568_row1_live_counts_skips_an_unreadable_execution_body(monkeypatch
     monkeypatch.setattr(resources, 'own_calls', lambda conn, now: [])
     conn = _Rows([{'body': '[]'}, {'body': '{"account_id": "a1"}'}])
     out = resources.live_counts(conn, 1893456000, 1893456000)
-    assert out == {'a1': {'running': 1, 'lapsed': False}}
+    assert out == {'a1': {'running': 1, 'lapsed': False},
+                   resources._UNREADABLE: {'running': 1, 'lapsed': False}}
 
 
 def test_fyq1568_row1_latest_usage_skips_an_unreadable_snapshot(monkeypatch):
