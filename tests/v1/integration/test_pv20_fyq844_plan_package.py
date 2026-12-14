@@ -32,9 +32,9 @@ def test_an_execution_injects_its_plans_package_not_the_missions(x, monkeypatch)
     seen = []
     real = assemble.memory_text
 
-    def spy(conn, package_id, homes):
+    def spy(conn, package_id, homes, cut=None):
         seen.append(package_id)
-        return real(conn, package_id, homes)
+        return real(conn, package_id, homes, cut=cut)
 
     monkeypatch.setattr(assemble, 'memory_text', spy)
     run_one(x, mid)

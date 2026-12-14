@@ -46,8 +46,18 @@ TYPES = (
      'a process of the execution is about to start (payload: process_seq, workdir, branch)'),
     ('execution.hook', 'execution', 'system', False,
      'a hook request was answered (payload: seq, decision, reason)'),
+    ('execution.handback_incomplete', 'execution', 'system', False,
+     'an ok end\'s hand-back is flagged, never blocked (payload: report_status, missing: the '
+     'labelled fields it lacks)'),
+    ('execution.peer_text_dropped', 'execution', 'system', False,
+     'held owner text was dropped at the hold limit, the oldest first (payload: limit, dropped)'),
+    ('execution.handback_waived', 'execution', 'user', False,
+     'the coordinator waived an incomplete hand-back, with a reason (payload: reason, report_status)'),
     ('execution.halted', 'execution', 'system', False,
      'the process of an execution waiting for approval exited at its halt'),
+    ('execution.peer_text_refused', 'execution', 'system', False,
+     'run text over the Core text cap was refused at the end record, not stored (payload: '
+     'length, cap)'),
     ('execution.adopted', 'execution', 'user', False,
      'a restarted Core took over a live process (payload: pid, process_seq, offset)'),
     ('session.created', 'session', 'user', False,

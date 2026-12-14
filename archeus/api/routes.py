@@ -1212,6 +1212,12 @@ def review_mission(req):
         'requirements_missing': b.get('requirements_missing') or []})
 
 
+def waive_execution_handback(req):
+    """fyq1594 (Q321): the waiver an incomplete hand-back needs before its mission's accept."""
+    return 200, req.run(req.api.executions.waive_handback,
+                        {'execution_id': req.params['id'], 'reason': req.body['reason']})
+
+
 def abandon_integration(req):
     return 200, req.run(verification.abandon_integration, {
         'task_id': req.params['id'], 'reason': (req.body or {}).get('reason') or ''})
@@ -1412,6 +1418,9 @@ ROUTES = (
           schemas.USER_REVIEW, 'ReviewRecorded'),
     Route('POST', '/v1/tasks/{id}/integration/abandon', abandon_integration, 'control',
           'required', schemas.ABANDON_INTEGRATION, 'IntegrationAbandoned'),
+    # fyq1594 (Q321): waives an incomplete hand-back; approve, as the review that accepts
+    Route('POST', '/v1/executions/{id}/handback/waive', waive_execution_handback, 'approve',
+          'required', schemas.HANDBACK_WAIVER, 'HandbackWaived'),
     # P14: automations (p14-design-gate §17) — no route appends an event, runs one
     # now, or approves anything: an automation only asks for missions
     # P16 (p16-design-gate D3, D5): what waits on the user, and a mission's own events
@@ -1456,7 +1465,7 @@ _NAMED = {
         'POST /v1/sessions/{id}/close',
         'POST /v1/plans/{id}/edit', 'POST /v1/approvals/{id}/decide',
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
-        'POST /v1/tasks/{id}/integration/abandon',
+        'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',
         'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
         'POST /v1/policies/profile',
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',

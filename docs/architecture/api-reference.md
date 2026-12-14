@@ -122,6 +122,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/missions/{id}/reviews` | observe | — | — | — | `ReviewList` |
 | POST | `/v1/missions/{id}/review` | approve | required | — | `ReviewMissionRequest` | `ReviewRecorded` |
 | POST | `/v1/tasks/{id}/integration/abandon` | control | required | — | `AbandonIntegrationRequest` | `IntegrationAbandoned` |
+| POST | `/v1/executions/{id}/handback/waive` | approve | required | — | `WaiveExecutionHandbackRequest` | `HandbackWaived` |
 | GET | `/v1/attention` | observe | — | — | — | `Attention` |
 | GET | `/v1/missions/{id}/timeline` | observe | — | `before`, `limit` | — | `Timeline` |
 | GET | `/v1/missions/{id}/trace` | observe | — | — | — | `Trace` |
@@ -830,6 +831,16 @@ interface GraphNode {
   id: string;
   label: string;
   parent?: Subject | null;
+  [field: string]: unknown;
+}
+```
+
+### `HandbackWaived`
+
+```ts
+interface HandbackWaived {
+  execution_id: string;
+  report_status: string;
   [field: string]: unknown;
 }
 ```
@@ -2748,6 +2759,15 @@ interface ReviewMissionRequest {
 ```ts
 interface AbandonIntegrationRequest {
   reason?: string | null;
+  idempotency_key: string;
+}
+```
+
+### `WaiveExecutionHandbackRequest`
+
+```ts
+interface WaiveExecutionHandbackRequest {
+  reason: string;
   idempotency_key: string;
 }
 ```

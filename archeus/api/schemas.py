@@ -965,6 +965,9 @@ TYPES = {
         'review_id': {'type': 'string'}, 'verdict': {'type': 'string'},
         'independent': {'type': 'boolean'}},
         'required': ['review_id', 'verdict', 'independent']},
+    'HandbackWaived': {'type': 'object', 'open': True, 'properties': {
+        'execution_id': {'type': 'string'}, 'report_status': {'type': 'string'}},
+        'required': ['execution_id', 'report_status']},
     'IntegrationAbandoned': {'type': 'object', 'properties': {
         'task_id': {'type': 'string'}, 'integration_state': {'type': 'string'}},
         'required': ['task_id', 'integration_state']},
@@ -1257,6 +1260,11 @@ ABANDON_INTEGRATION = {'type': 'object', 'properties': {
     'reason': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
     'idempotency_key': KEY},
     'required': ['idempotency_key']}
+#: fyq1594 (Q321 waiver): a coordinator's waiver of an incomplete hand-back, with its reason
+HANDBACK_WAIVER = {'type': 'object', 'properties': {
+    'reason': {'type': 'string', 'minLength': 1, 'maxLength': TEXT_MAX},
+    'idempotency_key': KEY},
+    'required': ['reason', 'idempotency_key']}
 REGISTER_ACCOUNT = {'type': 'object', 'properties': {
     'harness_id': ID, 'label': {'type': 'string', 'maxLength': TITLE_MAX},
     'auth_kind': {'type': 'string', 'enum': list(entities.AUTH_KINDS)},

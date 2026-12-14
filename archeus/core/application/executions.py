@@ -37,7 +37,7 @@ from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
 from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
-from . import authorization, lifecycle
+from . import authorization, lifecycle, peer_hold
 from .commands import active_plan
 from .public import system_value
 from .queries import _homes
@@ -62,6 +62,10 @@ SPAWN_WAIT_S, SPAWN_WAIT_MAX_S = 15, 300
 #: how an end is reported, by the state it is observed in (§8.1)
 _EXIT = {'ok': 'exited_success', 'error': 'exited_error'}
 _USAGE_KEYS = ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'cost_usd')
+#: fyq1592 (Q245, Q248): run text over this cap is refused at the end record; the cap is the
+#: Core text cap itself, not a copy. SUMMARY_SHOWN is the display cut, kept for the summary field.
+PEER_TEXT_CAP = entities.Message._MAX_LEN['text']
+SUMMARY_SHOWN = 2000
 EVENT_LINES, EVENT_BYTES, LINE_CAP = 20, 2048, 200
 
 
@@ -452,9 +456,10 @@ def refuse(tx, *, actor, execution_id, reason, stop_reason, facts=None,
     return out
 
 
-def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
+def record_process(tx, *, actor, execution_id, pid, create_time, process_seq, context_cut=None):
     """The process exists: INTENT -> STARTING (`spawn`), PAUSED -> STARTING
-    (`resume`) or AWAITING_APPROVAL -> STARTING (`resume_approved`)."""
+    (`resume`) or AWAITING_APPROVAL -> STARTING (`resume_approved`). *context_cut* is
+    what the memory trim kept and dropped for this process (Q270), or None."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     if process_seq != e.process_seq:
         raise ValueError('process %d was not prepared for %s' % (process_seq, e.id))
@@ -474,7 +479,7 @@ def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
     ev = _event(tx, 'execution.started', e, actor, {
         'pid': pid, 'create_time': create_time, 'process_seq': process_seq,
         'task_id': e.task_id, 'attempt': e.attempt, 'harness_id': e.harness_id,
-        'account_id': e.account_id, 'model': e.model})
+        'account_id': e.account_id, 'model': e.model, 'context_cut': context_cut})
     return {'execution_id': e.id, 'state': e.state, 'seq': ev.seq}
 
 
@@ -589,6 +594,51 @@ def imports(state, exit_code, killed, halted, output):
             and (state == 'RUNNING' or state == 'STARTING' and output))
 
 
+def hold_text(tx, *, actor, execution_id, text, now=None):
+    """Hold owner text for a running execution (fyq1592 Q246, NQ-4). False when refused; when
+    the hold was full, the oldest text is dropped and execution.peer_text_dropped is written."""
+    dropped = peer_hold.hold(execution_id, text, now)
+    if dropped is None:
+        return False
+    if dropped:
+        e = lifecycle.load(tx, entities.Execution, execution_id).entity
+        for _ in range(dropped):
+            _event(tx, 'execution.peer_text_dropped', e, actor,
+                   {'limit': peer_hold.HOLD_MAX, 'dropped': 1})
+    return True
+
+
+def waive_handback(tx, *, actor, execution_id, reason):
+    """The coordinator's waiver of an incomplete hand-back (Q321, MR-4): the accept of the
+    mission is allowed past it. A waiver needs a reason, which is recorded on the execution
+    and as an event."""
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError('a hand-back waiver needs a reason')
+    e = lifecycle.load(tx, entities.Execution, execution_id).entity
+    if e.report_status is None:
+        raise ValueError('execution %s has no incomplete hand-back to waive' % e.id)
+    tx.update(entities.Execution, e.id, {'handback_waiver': reason.strip()}, actor=actor)
+    _event(tx, 'execution.handback_waived', e, actor,
+           {'reason': reason.strip(), 'report_status': e.report_status})
+    return {'execution_id': e.id, 'report_status': e.report_status}
+
+
+#: the labelled fields a hand-back must carry (SQQ-2, pv39 note; owner Q277, Q321)
+HANDBACK_LABELS = ('Goal:', 'Decisions taken:', 'Next steps:')
+
+
+def handback_check(text):
+    """(report_status, missing labels) of an ok end's hand-back. No text at all is
+    `report_missing`; text without every labelled line is `report_invalid`; a complete
+    hand-back is (None, []). The mission accept is refused while it stands, until a waiver
+    with a reason is recorded (owner Q321, which overrides Q277's flag-only)."""
+    if not (text or '').strip():
+        return 'report_missing', list(HANDBACK_LABELS)
+    missing = [lab for lab in HANDBACK_LABELS
+               if not re.search(r'^\s*(?:[-*]\s*)?' + re.escape(lab), text, re.M)]
+    return ('report_invalid', missing) if missing else (None, [])
+
+
 def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False, failure=None,
                usage=None, summary='', adapter_state=None, final_offset=None, output=True,
                facts=None, usage_total=False, isolated=False, core_halt=False,
@@ -607,6 +657,12 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     transaction (K3, T-051 §5); without one the end stands and the task takes the
     charged failure of class `import` (§7, owner A), *no_import* saying why."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
+    if len(summary or '') > PEER_TEXT_CAP and e.state in ('RUNNING', 'PAUSING', 'HANDING_OFF'):
+        # fyq1592 (Q245, NQ-2): over-cap run text is refused, never stored. The run keeps its
+        # real end state; the text is dropped, so its hand-back is missing (report_missing).
+        _event(tx, 'execution.peer_text_refused', e, actor,
+               {'length': len(summary), 'cap': PEER_TEXT_CAP})
+        summary = ''
     _import_once(e, import_revision)
     clean = exit_code == 0 and not killed
     if import_revision is not None or no_import is not None:
@@ -629,7 +685,7 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     if final_offset is not None and final_offset > e.stream_offset:
         tx.update(entities.Execution, e.id, {'stream_offset': final_offset}, actor=actor)
     fields = {'adapter_state': dict(adapter_state) if adapter_state else e.adapter_state,
-              'failure': failure, 'summary': summary or e.summary}
+              'failure': failure, 'summary': (summary or e.summary)[:SUMMARY_SHOWN]}
     end = {'end_state_digest': (facts or {}).get('end_state')}
     got = _usage(usage)
     reported = {'usage': got} if got else {}
@@ -665,6 +721,9 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                                        'the execution has already ended')
     ok = exit_code == 0 and not killed and not halted
     missing = _missing_import(e, import_revision, no_import) if ok else None
+    # SQQ-2 (Q277): an ok end whose hand-back is incomplete is flagged, never blocked
+    # Q322: the check reads the full text record_end received, before the display cut
+    report, lacking = handback_check(summary) if ok else (None, [])
     # a resource's failure spends no attempt only where the breaker can see it: a
     # registered account (§12.4); on a harness's own account it is charged, so it
     # cannot retry forever. A halt Core did not ask for (the hook failed closed) is
@@ -677,7 +736,10 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                    charged=missing is not None or not (uncharged or stop),
                    stop_reason=stop or e.stop_reason, ended_at=_now_iso(),
                    hook_token_hash=None, broker_token_hash=None,
-                   import_revision=import_revision, **end))
+                   import_revision=import_revision, report_status=report, **end))
+    if report:
+        _event(tx, 'execution.handback_incomplete', e, actor,
+               {'report_status': report, 'missing': lacking})
     return _ended(tx, actor, e, usage, facts, usage_total, missing)
 
 
@@ -1396,6 +1458,13 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
                             % e.workdir, act)
     if not branch_ok:
         return _hook_answer(tx, actor, e, seq, 'halt', 'HEAD is not branch %s' % e.branch, act)
+    held = peer_hold.take(e.id)
+    if held is not None:
+        # fyq1592 (Q246): owner text held for this boundary: the call is denied, the text
+        # delivered once (a second request gets none), and the worker retries the call if needed
+        return _hook_answer(tx, actor, e, seq, 'deny', 'the owner sent a message while you '
+                            'worked: %s (this call was not run; retry it if still needed)' % held,
+                            act)
     worst, reasons, asked = 'allow', [], None
     approved = bool(actions)
     denier = asker = None          # the action that decided the answer; the chip names it
@@ -1707,6 +1776,8 @@ class Executions:
 
     def estop(self, tx, **kw):
         return estop(tx, missions=self.missions, **kw)
+
+    waive_handback = staticmethod(waive_handback)
 
     rearm = staticmethod(rearm)
 

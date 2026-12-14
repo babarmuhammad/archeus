@@ -82,6 +82,9 @@ class MissionFacts:
     plan_approval: str = None
     denial: str = None
     evaluated: tuple = ()
+    # Q321 (MR-4): (execution id, report_status) of each incomplete hand-back of the plan's
+    # tasks that has no coordinator waiver; the accept refuses while any is open
+    handback_open: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -254,6 +257,10 @@ def redispatch(mission, f):
 
 
 def accepted(mission, f):
+    if f.review == 'ACCEPTED' and f.handback_open:
+        return _r('accepted', False, 'incomplete hand-back without a waiver: %s; the coordinator '
+                  'waives each with a reason first (Q321)'
+                  % ', '.join('%s (%s)' % (ex, why) for ex, why in f.handback_open))
     if f.review == 'ACCEPTED':
         return _r('accepted', True, 'the latest review of the plan in force accepts it')
     return _r('accepted', False, 'no accepting review of the plan in force'
