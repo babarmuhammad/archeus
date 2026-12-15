@@ -96,7 +96,7 @@ def main():
         return 0
     cwd = data.get('cwd') or os.getcwd()
     ti = data.get('tool_input') or {}
-    if not isinstance(ti, dict) or not isinstance(cwd, str):
+    if not isinstance(ti, dict) or not isinstance(cwd, str) or not os.path.isdir(cwd):
         return 0
     # Edit/Write use `file_path`; NotebookEdit uses `notebook_path`
     path = next((p for p in (ti.get('file_path'), ti.get('notebook_path'))

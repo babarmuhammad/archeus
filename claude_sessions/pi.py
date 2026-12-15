@@ -288,32 +288,31 @@ def launch_argv(exe, choice, opts, cwd):
     recent. `cwd` is not a flag here — pi has no `-C`, it works in the process's
     working directory, which is what `_direct_launch` already sets.
     """
+    from .launch import _value
     args = [exe]
     if choice == 'continue':
         args += ['-c']
     elif choice.startswith('resume:'):
-        args += ['--session', choice[7:]]
+        args += ['--session', _value('session', choice[7:])]
     elif choice.startswith('resume-named::'):
-        args += ['--session', choice[14:].split('::', 1)[0]]
+        args += ['--session', _value('session', choice[14:].split('::', 1)[0])]
     elif choice.startswith('fork:'):
-        args += ['--fork', choice[5:]]
+        args += ['--fork', _value('session', choice[5:])]
     if opts.get('model'):
-        if not isinstance(opts['model'], str):
-            raise RuntimeError('model %r is not a plain string; session not started' % (opts['model'],))
-        args += ['--model', opts['model']]
+        args += ['--model', _value('model', opts['model'])]
     # pi's own scale, not Claude Code's token budget: `--thinking` takes a
     # LEVEL (off/minimal/low/medium/high/xhigh/max) where `MAX_THINKING_TOKENS`
     # takes a number. `effort` is the field that already means a level.
     if opts.get('effort') in THINKING:
         args += ['--thinking', opts['effort']]
     if choice == 'new' and opts.get('name'):
-        args += ['-n', opts['name']]
+        args += ['-n', _value('name', opts['name'])]
     # the per-project system prompt, which archeus resolves above the harness
     # dispatch. pi APPENDS rather than replacing — `--append-system-prompt` —
     # which is the honest mapping: Claude Code's `--system-prompt-file` swaps
     # the whole prompt out, and pi has no equivalent of that.
     if opts.get('system_prompt_file'):
-        args += ['--append-system-prompt', opts['system_prompt_file']]
+        args += ['--append-system-prompt', _value('system prompt file', opts['system_prompt_file'])]
     if opts.get('prompt'):
         args += ['--', str(opts['prompt'])]
     return args

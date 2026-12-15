@@ -53,6 +53,7 @@ from . import config as _c
 from . import jsonstore
 from . import plugins
 from . import proc
+from . import render
 
 #: `update_plugin` and `update_marketplaces` are NOT here: they are plugin
 #: mutations and live in `plugins.py` beside the other four, behind the one CLI
@@ -527,7 +528,7 @@ def update_notice():
                     else 'downloaded — Updates ▸ Update archeus to install at quit')
         else:
             tail = 'Updates ▸ Update archeus'
-        notice = (f"  {_c.C_WARN}archeus {latest} available{_c.C_RESET}  "
+        notice = (f"  {_c.C_WARN}archeus {render.clean(latest)} available{_c.C_RESET}  "
                   f"{_c.C_DIM}(you have {cur} — {tail}){_c.C_RESET}")
     return '  '.join(x for x in (failed, notice) if x)
 

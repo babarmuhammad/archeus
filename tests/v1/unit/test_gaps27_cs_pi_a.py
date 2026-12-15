@@ -390,25 +390,20 @@ def test_a_device_name_as_header_id_is_listed_and_found_as_plain_text(pihome):
 
 # ── option-shaped ids and values reaching argv ───────────────────────────────
 
-@pytest.mark.parametrize('choice, opts, flag, value', [
-    ('resume:--help', {}, '--session', '--help'),
-    ('resume:-c', {}, '--session', '-c'),
-    ('resume-named::-z::name', {}, '--session', '-z'),
-    ('fork:--no-session', {}, '--fork', '--no-session'),
-    ('new', {'model': '--no-session'}, '--model', '--no-session'),
-    ('new', {'name': '-x'}, '-n', '-x'),
-    ('new', {'system_prompt_file': '--help'}, '--append-system-prompt', '--help'),
+@pytest.mark.parametrize('choice, opts', [
+    ('resume:--help', {}),
+    ('resume:-c', {}),
+    ('resume-named::-z::name', {}),
+    ('fork:--no-session', {}),
+    ('new', {'model': '--no-session'}),
+    ('new', {'name': '-x'}),
+    ('new', {'system_prompt_file': '--help'}),
 ])
-def test_an_option_shaped_value_stays_the_argument_of_its_own_flag(pihome, choice, opts, flag, value):
-    """pi.py:280-303 (launch_argv). Each value is emitted as the token after
-    its flag, once, and never as a separate option. pi.py:284, 286, 288, 290,
-    297 and 303 are the pairs. Whether pi's own parser reads a leading dash
-    as a value is not verified here; this pins only that archeus emits the
-    pair.
-    """
-    argv = pi.launch_argv(pihome.exe, choice, opts, pihome.home)
-    assert argv[argv.index(flag) + 1] == value
-    assert argv.count(value) == 1
+def test_a_dash_leading_session_model_name_or_prompt_file_is_refused_before_argv(pihome, choice, opts):
+    """pi.py launch_argv. A value that starts with '-' would be read as an
+    option by pi, so it is refused the way launch._value refuses it."""
+    with pytest.raises(RuntimeError):
+        pi.launch_argv(pihome.exe, choice, opts, pihome.home)
 
 
 @pytest.mark.parametrize('effort, kept', [
