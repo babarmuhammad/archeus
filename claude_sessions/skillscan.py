@@ -574,6 +574,9 @@ def scan_bundle(root, plan):
     for src, _dest, _kind in plan:
         full = os.path.join(root, src)
         if not os.path.isfile(full):
+            if os.path.lexists(full):      # a directory, dangling link or FIFO the install would copy
+                findings.append(('med', src, 'not a regular file',
+                                 'is not a regular file, so it was not inspected', 1, ''))
             continue
         n_files += 1
         if not _contained(full, root):

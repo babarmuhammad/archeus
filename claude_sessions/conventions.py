@@ -83,6 +83,8 @@ def _iter_project_graphs():
             work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''
             live = _parse_graph(work) if work and os.path.exists(work) else None
             if live is None:        # no working copy, or one that does not parse: the mirror
+                if work and os.path.exists(work):
+                    ppath = ''      # a write must not replace the unparseable working copy
                 live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))
             d = live if live and live.get('entities') else None
             if d and enc not in seen:

@@ -250,8 +250,10 @@ def _clean_profile(body, prev=None):
         # would strand the session already talking to it
         port=int(prev.get('port') or 0),
     )
-    for k in _PROFILE_SECRETS:
-        prof[k] = str(body.get(k) or '').strip() or prev.get(k, '')
+    # a stored key goes with the URL it was saved for: on a new URL it is cleared, never sent
+    for k, url in (('api_key', 'base_url'), ('gateway_target_api_key', 'gateway_target_base_url')):
+        same_url = prof[url] == prev.get(url, '')
+        prof[k] = str(body.get(k) or '').strip() or (prev.get(k, '') if same_url else '')
     return prof
 
 
