@@ -43,11 +43,13 @@ def _authenticate(world, monkeypatch):
     class Tokens:
         def execute(self, sql, params=()):
             row = {'token_hash': auth.token_hash(TOKEN), 'principal_id': 'prn_u',
+                   'device_id': world.device.id,
                    'scopes': '["approve","control"]', 'expires_at': auth.iso_in(3600),
                    'revoked_at': world.token_revoked_at}
             return SimpleNamespace(fetchone=lambda: row)
 
     monkeypatch.setattr(rows, 'where', lambda conn, cls, **kw: [SimpleNamespace(entity=world.device)])
+    monkeypatch.setattr(rows, 'get', lambda conn, cls, entity_id: SimpleNamespace(entity=world.device))
 
     @contextmanager
     def read():

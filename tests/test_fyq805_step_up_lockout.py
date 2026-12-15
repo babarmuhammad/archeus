@@ -25,7 +25,7 @@ DVC = ids.new_id('device')
 
 class _Tokens:
     def execute(self, sql, params=()):
-        row = {'token_hash': auth.token_hash(TOKEN), 'principal_id': PRN,
+        row = {'token_hash': auth.token_hash(TOKEN), 'principal_id': PRN, 'device_id': DVC,
                'scopes': '["approve","control"]', 'expires_at': None, 'revoked_at': None}
         return SimpleNamespace(fetchone=lambda: row)
 
@@ -33,6 +33,7 @@ class _Tokens:
 def _principal(monkeypatch, origin, platform):
     device = SimpleNamespace(id=DVC, state='ACTIVE', origin=origin, platform=platform)
     monkeypatch.setattr(rows, 'where', lambda conn, cls, **kw: [SimpleNamespace(entity=device)])
+    monkeypatch.setattr(rows, 'get', lambda conn, cls, entity_id: SimpleNamespace(entity=device))
 
     @contextmanager
     def read():
