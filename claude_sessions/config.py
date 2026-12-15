@@ -985,6 +985,27 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
         log.warning('exclude_from_git: could not ignore %s in %s: %s', rel_paths, project_path, e)
 
 
+def git_tracks(project_path, rel):
+    """True when git already tracks `rel` (relative to `project_path`)."""
+    r = _proc.run(['git', '-C', project_path, 'ls-files', '--error-unmatch', '--', rel], timeout=10)
+    return r is not None and r.returncode == 0
+
+
+def exclude_created(project_path, path, existed):
+    """Git-ignore `path`, a file archeus has just created in the project, through
+    exclude_from_git. Nothing when the file existed before (the user's), when git
+    already tracks it, or when it lies outside the project."""
+    if existed:
+        return
+    try:
+        rel = os.path.relpath(path, project_path).replace('\\', '/')
+    except ValueError:
+        return
+    if rel.split('/')[0] == '..' or git_tracks(project_path, rel):
+        return
+    exclude_from_git(project_path, [rel])
+
+
 # ponytail: one lock for every path; a per-path lock if replaces ever queue
 _REPLACE_LOCK = threading.Lock()
 _WRITE_SEQ = itertools.count(1)

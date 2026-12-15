@@ -842,14 +842,17 @@ def write_claude_md(md_path, existing, final, project_path, proj_folder, reason)
     from . import diffview
     if markers_malformed(final):
         return False
+    bak = md_path + '.bak'
     with _path_lock(md_path):
         # `final` was built from `existing`; if another writer changed the file since
         # it was read, refuse rather than overwrite that writer's block
         if _read_text(md_path) != existing:
             return False
-        if not (_cfg.write_atomic(md_path + '.bak', existing)
+        bak_existed = os.path.lexists(bak)
+        if not (_cfg.write_atomic(bak, existing)
                 and _cfg.write_atomic(md_path, final)):
             return False
+    _cfg.exclude_created(project_path, bak, bak_existed)
     try:
         diffview.record(project_path, proj_folder, 'claude_md', existing, final)
     except Exception:
@@ -1585,6 +1588,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         print("\n  Refused: a stray archeus marker in CLAUDE.md, untouched.")
         time.sleep(2)
         return
+    bak_existed = os.path.lexists(md_path + '.bak')
     if existing_for_sessions and not _c.write_atomic(md_path + '.bak', existing_for_sessions):
         print("\n  Backup error: CLAUDE.md untouched.")
         time.sleep(2)
@@ -1593,6 +1597,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         print("\n  Write error: CLAUDE.md untouched.")
         time.sleep(2)
         return
+    if existing_for_sessions:
+        _c.exclude_created(project_path, md_path + '.bak', bak_existed)
     if not existed:
         _c.exclude_from_git(project_path, ['CLAUDE.md'])
     print(f"  Done — CLAUDE.md {'updated' if is_update else 'written'}.")

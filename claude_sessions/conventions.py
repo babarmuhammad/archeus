@@ -219,6 +219,8 @@ def approve_convention_status(text, cfgdir=None):
         s['conventions_approved'] = cur
         if not save_settings(s):
             return False, False
+    if not load_settings().get('conventions_to_global', True):
+        return True, True       # the setting is off: nothing to write, by design
     return True, bool(sync_to_global(cfgdir))
 
 

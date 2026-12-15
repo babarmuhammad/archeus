@@ -90,8 +90,9 @@ def _ours(path):
     return meta.get(_KEY) == _mark(os.path.basename(path))
 
 
-def write_agent(path, meta, body):
-    """Write an agent .md with frontmatter. Returns True on success."""
+def write_agent(path, meta, body, project_path=None):
+    """Write an agent .md with frontmatter. Returns True on success. A new file in
+    `project_path` (project scope) is git-ignored."""
     meta = {**meta, _KEY: _mark(os.path.basename(path))}
     order = ['name', 'description', 'tools', 'model']
     keys = order + [k for k in meta if k not in order
@@ -100,10 +101,14 @@ def write_agent(path, meta, body):
                    for k in keys if meta.get(k))
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
+        existed = os.path.lexists(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        return _c.write_atomic(path, out)
+        ok = _c.write_atomic(path, out)
     except Exception:
         return False
+    if ok and project_path:
+        _c.exclude_created(project_path, path, existed)
+    return ok
 
 
 def list_agents(scope_dir):
@@ -334,9 +339,12 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
             text = f'---\ncategory: {cat}\n---\n\n{md}'
     text = _stamp(text, os.path.basename(path))
     try:
+        existed = os.path.lexists(path)
         os.makedirs(d, exist_ok=True)
         if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
             raise OSError('write failed')
+        if scope == 'project':
+            _c.exclude_created(project_path, path, existed)
         return {'ok': True, 'path': path, 'name': name, 'error': '',
                 'warnings': warnings}
     except Exception as e:
@@ -939,6 +947,7 @@ def write_agent_index(project_path):
         except OSError:
             pass
         return 0
+    existed = os.path.lexists(path)
     if not _c.write_atomic(path, json.dumps({'agents': rows}, indent=1)):
         # the old index names agents that may be gone: no index beats a stale one
         try:
@@ -946,6 +955,7 @@ def write_agent_index(project_path):
         except OSError:
             pass
         return 0
+    _c.exclude_created(project_path, path, existed)
     return len(rows)
 
 
