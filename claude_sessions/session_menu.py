@@ -175,6 +175,8 @@ def _delete_session(folder, sid):
     # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
     # survival must not be reported as a successful delete
     transcript = store.transcript_path(folder, sid)
+    if not transcript:
+        errors.append(f"{sid}: no transcript found for it here, nothing to remove")
     removed = []
     fps = [os.path.join(folder, f"{sid}.name")]
     if _same_file(os.path.dirname(transcript), folder):
@@ -665,7 +667,8 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                             flash("Delete failed: " + "; ".join(errors)[:120], ok=False, secs=2)
                         else:
                             flash("Session deleted")
-                        if not os.path.exists(store.transcript_path(sess_live_dir, cur_sid)):
+                        transcript = store.transcript_path(sess_live_dir, cur_sid)
+                        if transcript and not os.path.exists(transcript):
                             sessions = [s for s in sessions if s != cur_row]
                             names.pop((sess_live_dir, cur_sid), None)
                 # rows shrank by one selectable; loop top also re-clamps

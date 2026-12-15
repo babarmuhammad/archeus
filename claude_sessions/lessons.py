@@ -19,6 +19,7 @@ from archeus.core.redact import redact
 from . import memory
 from . import config as _c
 from . import store
+from .conventions import _confidence
 
 TAIL_MSGS = 30
 TAIL_CHARS = 30000
@@ -307,7 +308,7 @@ def review_screen(project_path, proj_folder, project_name):
     while True:
         mem = memory.load_memory(project_path, proj_folder)
         lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
-        lessons.sort(key=lambda e: (e.get('status') != 'pending', -e.get('confidence', 0)))
+        lessons.sort(key=lambda e: (e.get('status') != 'pending', -_confidence(e)))
         frame = [render.header('ARCHEUS', project_name, 'LESSONS'), '']
         if not lessons:
             frame += [f"  {C_DIM}No lessons yet. They appear after sessions are scanned",
@@ -318,7 +319,7 @@ def review_screen(project_path, proj_folder, project_name):
             col = C_WARN if e.get('status') == 'pending' else C_OK
             cur = '▸' if i == sel else ' '
             frame.append(f"  {cur} {col}{mark:<9}{C_RESET} {render.clean(e.get('name', ''))}"
-                         f"  {C_DIM}({e.get('kind', '')}, conf {e.get('confidence', 0):.1f}){C_RESET}")
+                         f"  {C_DIM}({e.get('kind', '')}, conf {_confidence(e):.1f}){C_RESET}")
             if i == sel:
                 frame.append(f"      {C_DIM}{render.clean(e.get('summary', ''))}{C_RESET}")
         frame += ['', render.hline(), '', render.hint_keys(

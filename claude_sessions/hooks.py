@@ -1412,7 +1412,7 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         entry['matcher'] = matcher.strip()
     want = _cmd_keys(entry)
     targets = [(None, cfgdir)] if cfgdir else account_dirs()
-    wrote = malformed = False
+    wrote = malformed = failed = False
     for _n, d in targets:
         s = _load(d)
         if not _holds(s, event, *HOOK_STATE_KEYS):
@@ -1424,10 +1424,15 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
                for e in (_obj(s, k).get(event) or [])):
             continue
         s.setdefault('hooks', {}).setdefault(event, []).append(dict(entry))
-        wrote = _save(s, d) or wrote
+        if _save(s, d):
+            wrote = True
+        else:
+            failed = True
     if not wrote:
         if any(_unreadable(d) for _n, d in targets):
             return False, 'settings.json could not be read; nothing was written'
+        if failed:
+            return False, 'settings.json could not be written; nothing was written'
         if malformed:
             return False, 'settings.json has a %s block that is not a list; nothing was written' % event
         return False, 'that hook is already installed'
