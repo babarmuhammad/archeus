@@ -774,7 +774,11 @@ def _sync_locked(project_path, refs, routed):
 
     def _record(names):
         if names:
-            return _c.write_json_atomic(manifest_path, names, indent=None)
+            existed = os.path.lexists(manifest_path)
+            if not _c.write_json_atomic(manifest_path, names, indent=None):
+                return False
+            _c.exclude_created(project_path, manifest_path, existed)
+            return True
         if os.path.isfile(manifest_path):
             os.remove(manifest_path)
         return True
@@ -840,6 +844,7 @@ def _sync_locked(project_path, refs, routed):
             elif not _c.write_atomic(dest_path, content, errors='surrogateescape'):
                 # a managed file is replaced whole, so a write that fails keeps the old file
                 continue
+            _c.exclude_created(project_path, dest_path, not new)
             written.append(fn)
         except FileExistsError:
             collided.add(fn)

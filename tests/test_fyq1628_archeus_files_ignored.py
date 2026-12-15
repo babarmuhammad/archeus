@@ -146,3 +146,17 @@ def test_approve_with_global_sync_off_reports_synced(monkeypatch):
     monkeypatch.setattr('claude_sessions.config.save_settings', lambda s: True)
     monkeypatch.setattr(conventions, 'sync_to_global', lambda cfgdir=None: False)
     assert conventions.approve_convention_status('always pin the lockfile') == (True, True)
+
+
+def test_agents_synced_into_a_project_and_their_manifest_are_ignored(repo, monkeypatch,
+                                                                     tmp_path):
+    # Q340 on the sync path: sync_project_agents copies library agents into .claude/agents/
+    # and writes the ownership manifest there; both are files archeus created, so both are
+    # ignored like the agents written by write_agent.
+    src = tmp_path / 'lib' / 'rev.md'
+    src.parent.mkdir()
+    src.write_text(AGENT, encoding='utf-8')
+    monkeypatch.setattr(agents, 'find_library_agent', lambda ref: str(src))
+    assert agents.sync_project_agents(str(repo), ['rev'], routed=False) == 1
+    assert _ignored(repo, '.claude/agents/rev.md')
+    assert _ignored(repo, '.claude/agents/' + agents._MANIFEST)

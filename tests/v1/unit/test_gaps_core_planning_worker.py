@@ -814,3 +814,32 @@ def test_the_planning_worker_sweeps_nothing_and_reports_its_pass(rig):
     drained(rig)
     assert rig.worker.pass_once() == {'changed': False}         # the cursor stayed
     assert rig.mission().state == 'APPROVAL_REQUIRED'           # the plan gate decided
+
+
+def test_a_held_policy_event_does_not_replan_siblings_already_answered(rig, monkeypatch):
+    """worker.py _retry_gated(kind='policy'): a policy denial records no Plan row, so a
+    mission that was already answered (denied again) for an event is planned AGAIN when
+    a sibling raises and the event is held. Each (mission, event) outcome is recorded
+    and skipped on the replay; a paid planning call is never repeated for it."""
+    block = {'kind': 'policy', 'policy_decision_id': new_id('policy_decision'),
+             'round_seq': 1}
+    first = rig.mid
+    second = new_id('mission')
+    rig.mission_row(state='PLANNING', planning_blocked=block)
+    rig.mission_row(state='PLANNING', planning_blocked=block, mid=second)
+    calls = []
+
+    def fake_plan(mission_id, round_seq, why):
+        calls.append(mission_id)
+        if mission_id == second and calls.count(second) == 1:
+            raise ValueError('rig: sibling broke')
+        return 'denied: %s' % mission_id
+    monkeypatch.setattr(rig.worker, 'plan', fake_plan)
+    seq = rig.fire('policy_rule.created', Ref('policy_rule', new_id('policy_rule')),
+                   payload={'before': None})
+    rig.worker.pass_once()
+    assert rig.effect(seq) is None                          # held: second failed once
+    rig.worker.pass_once()
+    assert calls.count(first) == 1                          # not planned again on replay
+    assert calls.count(second) == 2
+    assert rig.effect(seq) is not None

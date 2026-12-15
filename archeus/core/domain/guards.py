@@ -135,10 +135,11 @@ def _stale(name, f):
 
 
 def undeclared_tasks(f):
-    """Keys of the plan's tasks that declare no action class: they have no policy row,
-    so the policy cannot judge them and a person decides (Q341, fail closed)."""
+    """Keys of the plan's tasks that declare no action class, or have no policy row for
+    what they declare: a person decides them (Q341, fail closed). The policy rows alone
+    are not enough: a capability such as `web` writes a row without any declared class."""
     covered = {k for k, _c, _d in f.policy}
-    return [t.key for t in f.tasks if t.key not in covered]
+    return [t.key for t in f.tasks if not t.action_classes or t.key not in covered]
 
 
 def plan_auto_approved(mission, f):
