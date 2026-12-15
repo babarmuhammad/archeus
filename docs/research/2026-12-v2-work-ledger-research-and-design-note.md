@@ -316,6 +316,18 @@ A rough size: W-1 to W-4 are each one thin slice (the size of a PV-28 or MR-7 ca
 6. Harness variety. Mitigation: hand-back-only floor; MR-12 conformance suite.
 7. Overlap with the in-flight hand-back gate work (fyq1594 and fyq1606): the six verbs reuse its hand-back record; no second format.
 
+## 9b. Corrections from the Codex design review (2026-12-15, answer in .collab/reviews/CODEX-REVIEW-ledger.md)
+
+Verdict CHANGES, five findings. The coordinator checked each against the code and documents; the sections above are not rewritten, these corrections override them.
+
+1. **Transport from an isolated execution (P1, CONFIRMED).** ADR-0054 forbids an execution from reaching any local TCP port Archeus opens, and `api/origin.py` accepts only user-origin evidence on that route. The HTTP-plus-shim path in section 6.2 therefore works for people, the coordinator and user-opened sessions, not for an isolated dispatched execution. For a dispatched execution the six verbs go through the approved relay (the pipe path the hook and broker use), into the same validated Core commands. W-2 and W-3 must name that relay; the HTTP shim stays for authorised external clients. Owner answer W-Q4 stands for those clients.
+2. **Claim settlement at execution end (P1, CONFIRMED).** Owner answer Q152 (fyq1477): a claim is consumed into the execution it starts and settled at every end, success included; a dispatch that ends blocked or waiting for approval releases it in the same transaction. Section 6.10 ("claim expires by lease") is wrong for Core-spawned executions: the lease sweep is only the backstop for a holder that is not an execution. W-6 acceptance cases: end settles the claim atomically; a blocked or approval-waiting dispatch releases it; a retry is not held by a dead holder.
+3. **Pre-claim identity (P2, INFERRED).** An execution token exists only after dispatch (`work.py` dispatch, then credential injection in `manager.py`), so a pull worker has nothing to claim with. W-6 must define a bounded pre-claim worker identity (claim authority for READY tasks of one project only) and mint the task and execution capability atomically at admission. Open design point, not decided.
+4. **Blocker and question semantics (P2, INFERRED, partly checked).** The task and execution machines have no state that means "running, waiting for an answer"; the mission machine has EXECUTING to BLOCKED. `work.py` releases BLOCKED tasks while the mission executes. W-3 must define a durable need and its resolution, and a guarded resume, and must separate a question that leaves the execution running (a note plus an Attention item) from a blocker (an edge). Until defined, W-3 ships `ask` as a note plus Attention item only.
+5. **Proposal acceptance path (P2, CONFIRMED).** `work.edit_plan` requires approve authority and a mission in APPROVAL_REQUIRED with a PROPOSED plan. A proposal found while a mission is EXECUTING has no path. W-5 must define the authorised transition into revision and approval, what happens to live executions and claims, and how completed work is kept in the replacement plan (the replan machinery of PV-24 and PV-28 is the starting point). W-Q3 (agents propose, a person or coordinator accepts) stands.
+
+Effect on the slices: W-2 (brief) and W-3 (notes) are unaffected in value but W-3 narrows to progress, findings and `ask`; W-5 and W-6 need their design settled first (items 2, 3, 5) before they are scheduled.
+
 ## 10. Not checked
 
 - Web sources were read as search excerpts (not whole pages) on 2026-12-14; Beads' current storage model, MCP's exact task fields, OTel attribute lists, Azure WorkItemSnapshot and Jira workflow conditions were not read from the primary pages. Confirm before an ADR cites them.
