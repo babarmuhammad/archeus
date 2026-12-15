@@ -251,6 +251,8 @@ def test_a_run_is_headless_with_the_permission_mode_it_was_given(monkeypatch, tm
     seen = {}
 
     def fake(argv, **kw):
+        if argv[:1] == ["git"]:     # claude_md excludes a file it created from git: not the call under test
+            return _Ok()
         seen['argv'] = argv
         seen['kw'] = kw
         return _Ok('{"result":"nothing to do","total_cost_usd":0.02,'
