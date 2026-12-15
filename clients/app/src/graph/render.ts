@@ -594,7 +594,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, s: Scene, stats: DrawStats) {
     const cluster = lookOf(n.kind, n.endpoint, n.type).shape === 'cluster';
     if (s.degraded) {
       if (main(k)) wanted.add(k); // frames run slow: the foci's labels only
-    } else if (cluster) wanted.add(k);
+    } else if (cluster && stats.lod === 'full') wanted.add(k);
     else if (s.cam.k >= LABEL_ZOOM) {
       if (main(k)) wanted.add(k);
       else if (stats.lod === 'full' && (k === s.hover || !s.context || s.context.has(k))) wanted.add(k);

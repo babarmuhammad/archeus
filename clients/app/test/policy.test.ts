@@ -8,7 +8,8 @@ const ok: PolicyDraft = { priority: '1', allocation_pct: '80', reserve_pct: '10'
 
 test('a sound draft has no problem', () => {
   assert.equal(policyProblem(ok), null);
-  assert.equal(policyProblem({ ...ok, priority: '-3' }), null);
+  assert.equal(policyProblem({ ...ok, priority: '-3' }), 'The priority is a whole number of 1 or more.');
+  assert.equal(policyProblem({ ...ok, priority: '0' }), 'The priority is a whole number of 1 or more.');
 });
 
 test('each problem is said in words before anything is sent', () => {

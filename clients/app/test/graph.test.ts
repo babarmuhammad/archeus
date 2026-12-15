@@ -575,7 +575,7 @@ test('labels: the query focus and the selection always, a hovered node up to 250
   const drawnLabels = fills(ops);
   const names = [a, b].map((x) => many.model.byKey.get(x)!.label);
   for (const nm of names) assert.ok(drawnLabels.includes(nm), nm);
-  assert.deepEqual(drawnLabels.filter((t) => !names.includes(t) && t !== 'p'), [], 'labels beyond the focus and the selection'); // 'p' is the project cluster
+  assert.deepEqual(drawnLabels.filter((t) => !names.includes(t)), [], 'labels beyond the focus and the selection, cluster labels included (T-9538 F2)');
 });
 
 test('path tracing says "none" for two loaded ends with no loaded path, "found" otherwise (N5: M55)', () => {

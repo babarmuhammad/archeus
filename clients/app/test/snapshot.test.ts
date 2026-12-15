@@ -13,7 +13,7 @@ test('the missions kept are the ones that have not ended: working, or waiting on
   const m = (id: string, state: string) => ({ id, state, title: id }) as unknown as Mission;
   const all = [m('a', 'EXECUTING'), m('b', 'COMPLETED'), m('c', 'APPROVED'), m('d', 'CANCELLED'), m('e', 'APPROVAL_REQUIRED'), m('f', 'FAILED'), m('g', 'PAUSED'), m('h', 'BLOCKED')];
   const kept = keptData(paths.listMissions(), { missions: all });
-  assert.deepEqual((kept as { missions: Mission[] }).missions.map((x) => x.id), ['a', 'c', 'e', 'g', 'h']);
+  assert.deepEqual((kept as { missions: Mission[] }).missions.map((x) => x.id), ['a', 'c', 'e', 'f', 'g', 'h']);
   const status = { live: [] };
   assert.equal(keptData(paths.status(), status), status);
 });
