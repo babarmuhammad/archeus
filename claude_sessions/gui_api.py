@@ -2146,8 +2146,10 @@ def api_agent_create(q, body):
     name = body.get('name')
     if not isinstance(name, str) or not name.strip():
         raise BadRequest('name must be a non-empty string')
+    project = None
     if body.get('scope') == 'project':
-        d = project_agents_dir(_known_project(body.get('path')))
+        project = _known_project(body.get('path'))
+        d = project_agents_dir(project)
     else:
         d = user_agents_dir()
     os.makedirs(d, exist_ok=True)
@@ -2161,7 +2163,7 @@ def api_agent_create(q, body):
                          **({'tools': body['tools']} if body.get('tools') else {}),
                          **({'model': body['model']} if body.get('model') else {}),
                          **({'category': cat} if cat else {})},
-                     body.get('body', ''))
+                     body.get('body', ''), project_path=project)
     return {'ok': ok, 'file': p if ok else ''}
 
 
