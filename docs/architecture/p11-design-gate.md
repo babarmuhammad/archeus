@@ -313,6 +313,8 @@ The hook, in order: (1) the global `STOP` sentinel → **halt**; (2) this execut
 response up to `HOOK_WAIT` (60 s, polling); no response → **deny and halt** (fail closed, D13).
 Decisions are `allow`, `deny` (with the reason, the agent may adapt) and `halt` (the agent stops).
 
+*Owner decision Q345, 2026-12-15:* for a non-isolated execution the hook gate is advisory convenience, not a security boundary. That process runs as the same Windows user as Core and can write its own answer folder, so it can answer its own hook. Isolation (PV-20, [ADR-0053](decisions/ADR-0053.md) and [ADR-0054](decisions/ADR-0054.md)) is the boundary: under it the process runs as another identity and cannot write Core's answer folder.
+
 ### 10.3 Identity and authorisation
 
 - Every process gets `ARCHEUS_EXECUTION_ID`, `ARCHEUS_HOME` and `ARCHEUS_HOOK_TOKEN` (`hook_` +

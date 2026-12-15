@@ -160,10 +160,11 @@ def test_a_delete_with_no_transcript_path_reports_an_error(tmp_path, monkeypatch
     assert errors
 
 
-# ── pin, T-9560 F1 (OWNER, not changed): the hook accepts an answer written under the
-# execution's own exec dir when it echoes the request nonce and digest ──
+# ── pin, T-9560 F1 (OWNER Q345, 2026-12-15: advisory, isolation is the boundary): for a
+# non-isolated execution the hook accepts an answer the execution itself wrote into its exec dir
+# when it echoes the request nonce and digest ──
 
-def test_pin_the_hook_accepts_an_answer_the_execution_can_write(tmp_path):
+def test_pin_a_non_isolated_execution_can_answer_its_own_hook_gate(tmp_path):
     from archeus.harnesses import hook
     home = str(tmp_path / 'home')
     eid = 'exe_' + '0' * 26
