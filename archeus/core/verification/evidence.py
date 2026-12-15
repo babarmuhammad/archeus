@@ -339,11 +339,12 @@ def weakening(diff):
 
 def weakening_check(node, root, base, revision):
     """The advisory `git` check of what the change did to the tests, or None when
-    it did nothing to them. Always `pass`: it informs the review and the trace and
-    never decides the verdict. Reads Git facts only."""
+    it did nothing to them. `pass` with its findings, or `skip` when git cannot read
+    the diff (a skip is not a pass). It informs the review and the trace and never
+    decides the verdict. Reads Git facts only."""
     diff = node.git_diff(root, base, revision, _DIFF_BYTES)
     if diff is None:
-        return {'name': WEAKENING, 'kind': 'git', 'result': 'pass',
+        return {'name': WEAKENING, 'kind': 'git', 'result': 'skip',
                 'detail': 'git could not read the diff of %s..%s' % (base[:12], revision[:12])}
     cut = getattr(diff, 'cut', False)
     raw = diff.encode('utf-8')

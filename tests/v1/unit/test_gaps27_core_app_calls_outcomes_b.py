@@ -20,6 +20,7 @@ Real-database tests use the db fixture; the graph test uses fake rows (monkeypat
 rows.get) and needs no database.
 """
 
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -212,3 +213,48 @@ def test_source_bytes_sums_the_latest_completed_inspection_of_every_repository(m
     assert outcomes.graph_size(None) == [
         {'project_id': 'p', 'items': 1, 'graph_bytes': 4, 'source_bytes': 100,
          'ratio': 0.04}]
+
+
+def _stop_sentinel_file():
+    from archeus.infra.paths import stop_sentinel
+    os.makedirs(os.path.dirname(stop_sentinel()), exist_ok=True)
+    return stop_sentinel()
+
+
+def test_an_emergency_stop_raised_during_the_first_attempt_stops_the_retry(db):
+    """fyq1620: the stop check ran once before the attempt loop, so a retry after an
+    invalid answer spawned again while the e-stop was on (calls.py attempt loop)."""
+    system, user = _actors(db)
+    _permit(db, user, 'pi')
+
+    class StopOnFirst(Scripted):
+        def call(self, spec):
+            if not self.sent:
+                open(_stop_sentinel_file(), 'w').close()
+            return super().call(spec)
+
+    scripted = StopOnFirst('pi', [_no_json({'tokens_in': 20, 'tokens_out': 10})])
+    try:
+        got = _ask(_own(db, system, [scripted]))
+    finally:
+        if os.path.exists(_stop_sentinel_file()):
+            os.remove(_stop_sentinel_file())
+    assert len(scripted.sent) == 1
+    assert (got.state, got.attempts) == ('unavailable', 1)
+    (rd,) = _decisions(db)
+    assert rd.outcome['state'] == 'unavailable' and rd.outcome['reason'] == 'emergency stop'
+    assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]
+
+
+def test_provider_terms_revoked_during_the_first_attempt_stop_the_retry(db, monkeypatch):
+    """fyq1620: the provider-terms gate is read before each spawn, not only before the first."""
+    system, user = _actors(db)
+    _permit(db, user, 'pi')
+    monkeypatch.setattr(OC, 'is_fake_caller', lambda adapter: False)
+    terms = iter(['permitted', 'revoked'])
+    monkeypatch.setattr(OC, '_terms_state', lambda terms_, harness: next(terms))
+    scripted = Scripted('pi', [_no_json({'tokens_in': 20, 'tokens_out': 10})])
+    got = _ask(_own(db, system, [scripted]))
+    assert len(scripted.sent) == 1
+    assert (got.state, got.attempts) == ('gated', 1)
+    assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]

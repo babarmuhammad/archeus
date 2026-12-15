@@ -83,3 +83,12 @@ def test_start_simulation_uses_judge_start(monkeypatch):
                      action={'class': 'mission.start', 'target': 'mission:' + m.id})
     assert calls == [(m.id, 'now', [])]
     assert got['decision'] == 'ASK' and got['simulated'] and got['mission_id'] == m.id
+
+
+def test_pin_a_plan_task_with_no_action_class_is_auto_approved_when_cost_allows():
+    # fyq1620 OWNER pin (guards.plan_auto_approved): with no declared class the policy list is
+    # empty, so only the cost ceiling decides. Current behaviour pinned; owner decides.
+    m = mission()
+    f = guards.MissionFacts(plan_version=1, tasks=(guards.TaskFact('t1', 'code_change', 'PENDING'),),
+                            policy=(), cost_within_ceiling=True, explicit_plan_approval=False)
+    assert guards.plan_auto_approved(m, f).passed

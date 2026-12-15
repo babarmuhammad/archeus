@@ -227,3 +227,9 @@ def test_keys_that_redact_to_one_name_stay_distinct_fields():
     assert sorted(map(json.dumps, out.values())) == sorted(['{"first": 1}', '{"second": 2}', '3', '5', '[4]'])
     assert out['plain'] == [4] and 'Aa1' not in json.dumps(out) and 'Bb2' not in json.dumps(out)
     assert sorted(redact_json({a: 'x', b: 'y'}).values()) == ['x', 'y']
+
+
+def test_a_secret_held_in_a_list_under_a_secret_key_is_redacted():
+    # fyq1620: list items took no key, so the pair rule never saw the secret name
+    assert redact_json({'api_secret': ['ZQ7-made-up-secret-91']}) == {'api_secret': ['[redacted]']}
+    assert redact_json({'tokens': [{'v': 'ZQ7-made-up-secret-91'}]}) == {'tokens': [{'v': 'ZQ7-made-up-secret-91'}]}
