@@ -285,8 +285,14 @@ def send_upstream(up, addrs, method, path, headers, body, timeout):
     else:
         conn = _Pinned(u.hostname, addrs[0], u.port or 443, timeout)
     base = u.path.rstrip('/')
-    conn.request(method, base + path, body=body, headers=headers)
-    return conn.getresponse()
+    try:
+        conn.request(method, base + path, body=body, headers=headers)
+        resp = conn.getresponse()
+    except BaseException:
+        conn.close()
+        raise
+    resp.conn = conn                # _forward closes the connection with the response
+    return resp
 
 
 class NativeTransport:
@@ -581,7 +587,8 @@ class Broker:
             row['status'], row['bytes_out'] = cut.status, cut.sent
             if abort is not None:
                 abort()
-        except Exception:
+        except Exception as err:
+            wire.log_failure(err, 'broker request failed; answered 500')
             row['status'] = 500
             if not written:         # once a response is open, an error ends it, never starts another
                 _reply(write, 500, 'Internal Error')
@@ -626,6 +633,15 @@ class Broker:
             # never retried: the request may already have reached the provider
             write(wire.local_reply(502, 'Bad Gateway'))
             return 502, 0
+        try:
+            return self._relay(resp, b, d, key, write, t0)
+        finally:
+            # send_upstream attaches its connection; closing it closes the response too
+            conn = getattr(resp, 'conn', None)
+            if conn is not None:
+                conn.close()
+
+    def _relay(self, resp, b, d, key, write, t0):
         if 300 <= resp.status < 400:
             write(wire.local_reply(502, 'Bad Gateway'))   # a redirect is never followed
             return 502, 0

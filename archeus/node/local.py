@@ -182,6 +182,7 @@ _MXC_TIER = 'base-container'
 #: launches that have passed their resource record and not ended: two of them on one
 #: ledger never share an execution id or a process. Weak, so a launch nobody ends
 #: cannot hold a process hostage
+_REGISTRY_LOCK = threading.Lock()   # the registry append and the boot compaction rewrite one file
 _MXC_LIVE = weakref.WeakSet()
 _MXC_LIVE_LOCK = threading.Lock()
 #: execution ids being started right now, per ledger: the journal check and the intent
@@ -973,7 +974,7 @@ class LocalNode:
         path = processes_registry()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         text = json.dumps(line, sort_keys=True) + '\n'
-        with open(path, 'a+b') as f:
+        with _REGISTRY_LOCK, open(path, 'a+b') as f:    # held against compact_registry's rewrite
             f.seek(0, os.SEEK_END)
             if f.tell():
                 f.seek(-1, os.SEEK_END)
@@ -1030,9 +1031,10 @@ class LocalNode:
 
     def compact_registry(self):
         """Keep only processes with no end line (boot, §15.2)."""
-        text = ''.join(json.dumps(x, sort_keys=True) + '\n' for x in self.unended())
-        os.makedirs(run_dir(), exist_ok=True)
-        config.write_atomic(processes_registry(), text)
+        with _REGISTRY_LOCK:
+            text = ''.join(json.dumps(x, sort_keys=True) + '\n' for x in self.unended())
+            os.makedirs(run_dir(), exist_ok=True)
+            config.write_atomic(processes_registry(), text)
 
     # ── control flags and the e-stop sentinel (§10.2, §13) ──
 
@@ -2116,6 +2118,7 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                     pins += ['-c', name.strip() + '=']
                 r = run(argv + pins + list(args), root, max_bytes)
         except Exception:
+            logging.getLogger(__name__).exception('git call in a project failed; answered None')
             return None
     r.stdout, r.stderr = (b.decode('utf-8', 'replace') for b in (r.stdout, r.stderr))
     return r
