@@ -249,9 +249,16 @@ def _untested_items(project_path, cap=3):
 
 # ── AI work scan (a button, never a render) ──────────────────
 
+def _scan_record(mem):
+    """The graph's work_scan record, or an empty one: the graph is JSON another
+    build wrote, and a malformed value means no scan, never a dead brief."""
+    rec = (mem or {}).get(SCAN_KEY)
+    return rec if isinstance(rec, dict) else {}
+
+
 def stored_scan(mem):
     """The findings of the last scan, minus the ones you dismissed."""
-    rec = (mem or {}).get(SCAN_KEY) or {}
+    rec = _scan_record(mem)
     gone = set(rec.get('dismissed') or [])
     return [i for i in (rec.get('items') or [])
             if isinstance(i, dict) and i.get('text') and i['text'] not in gone]
@@ -260,7 +267,7 @@ def stored_scan(mem):
 def scan_age(mem):
     """ISO timestamp of the last scan, or '' — so the UI can say how old this
     advice is instead of presenting it as current."""
-    return ((mem or {}).get(SCAN_KEY) or {}).get('at', '')
+    return _scan_record(mem).get('at', '')
 
 
 def scan_prompt(project_path, mem):
@@ -322,7 +329,7 @@ def save_scan(project_path, proj_folder, items):
     """Persist a scan's findings, keeping any dismissals already made."""
     from datetime import datetime, timezone
     mem = memory.load_memory(project_path, proj_folder)
-    prev = mem.get(SCAN_KEY) or {}
+    prev = _scan_record(mem)
     mem[SCAN_KEY] = {
         'at': datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         'items': items,
@@ -338,7 +345,7 @@ def save_scan(project_path, proj_folder, items):
 
 def dismiss_scan_item(project_path, proj_folder, text):
     mem = memory.load_memory(project_path, proj_folder)
-    rec = mem.get(SCAN_KEY) or {'items': [], 'dismissed': []}
+    rec = _scan_record(mem)
     d = list(rec.get('dismissed') or [])
     if text not in d:
         d.append(text)
