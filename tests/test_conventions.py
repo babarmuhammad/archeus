@@ -52,6 +52,7 @@ def test_sync_writes_global_block(monkeypatch, tmp_path):
     for a, f in ((a1, f1), (a2, f2)):
         m = memory._empty(); m['entities'] = [_pref(c)]
         memory.save_memory(a, f, m)
+    assert conventions.approve_convention(c)
     assert conventions.sync_to_global()
     from claude_sessions.config import global_claude_md
     text = open(global_claude_md, encoding='utf-8').read()

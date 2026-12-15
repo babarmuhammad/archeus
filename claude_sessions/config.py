@@ -226,6 +226,7 @@ _DEFAULT_SETTINGS = {
     'memory_auto_refresh': 'open',  # 'off' | 'open' (auto-refresh on project open) | 'hub'
     'memory_lessons_autoapprove': 0,  # lessons with confidence >= this auto-approve (0 = off; preferences never)
     'conventions_to_global': True,  # promote cross-project conventions to ~/.claude/CLAUDE.md
+    'conventions_approved': [],     # promoted lesson texts the owner approved for that file (conventions.approve_convention)
     'plan_model': 'claude-opus-5',     # Plan→Execute: model that writes the plan
     'plan_timeout_sec': 900,           # cap on one headless plan-generation call
     'exec_model': 'claude-sonnet-5',   # Plan→Execute: model that executes it
@@ -456,6 +457,7 @@ INTERNAL_SETTINGS = frozenset({
     'memory_budget',                 # owned by /api/memory/toggles
     'skills_migrated',               # a migration marker, not a preference
     'lessons_autoapprove_migrated',  # the same
+    'conventions_approved',          # written only by conventions.approve_convention, never a settings POST
     'brand_migrated', 'brand_sweep', 'migrated_from', 'migrated_at',  # the same
 })
 

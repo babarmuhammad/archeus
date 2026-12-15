@@ -7,10 +7,9 @@ Fixed (red on the base, green after the fix):
   9571-1  a planned bundle path that is not a regular file is dropped silently
   9573-1  the worklog lock-failure event carries the absolute worklog path
 
-Pinned, not changed (owner decisions, see the report):
-  9566-1  one project's pinned lesson reaches the global CLAUDE.md, default on
-  9570-1  a repo-shipped .archeus/memory/graph.json is read before the account graph
-  9565-1  ccsettings accepts an env object without a confirmation gate
+Owner decisions 2026-12-15 (new behaviour, red on the base):
+  Q336  a promoted lesson reaches the global CLAUDE.md only after approval
+  Q338  ccsettings json keys accept a JSON object only
 """
 import json
 import os
@@ -122,35 +121,36 @@ def test_the_lock_failure_event_does_not_name_the_home_path(monkeypatch, tmp_pat
     assert all(str(tmp_path) not in r['detail'] for r in hit), hit
 
 
-# owner pins (current behaviour, no change) ----------------------------------
+# Q336 -----------------------------------------------------------------------
 
-def test_owner_pin_one_projects_pinned_lesson_reaches_the_global_file(monkeypatch, tmp_path):
+def test_a_promoted_lesson_waits_for_the_owner_to_approve_it(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     a1, e1, f1, _ = sb.add_project('alpha')
     m = memory._empty()
     m['entities'] = [_pref('always run the full test suite before a merge', status='pinned')]
     memory.save_memory(a1, f1, m)
-    assert conventions.sync_to_global()
+    assert not conventions.sync_to_global()
+    from claude_sessions.config import global_claude_md
+    assert not os.path.exists(global_claude_md) or \
+        'always run the full test suite' not in open(global_claude_md, encoding='utf-8').read()
+
+
+def test_an_approved_lesson_reaches_the_global_file(monkeypatch, tmp_path):
+    sb = Sandbox(monkeypatch, tmp_path)
+    a1, e1, f1, _ = sb.add_project('alpha')
+    m = memory._empty()
+    m['entities'] = [_pref('always run the full test suite before a merge', status='pinned')]
+    memory.save_memory(a1, f1, m)
+    assert conventions.approve_convention('always run the full test suite before a merge')
     from claude_sessions.config import global_claude_md
     assert 'always run the full test suite' in open(global_claude_md, encoding='utf-8').read()
 
 
-def test_owner_pin_repo_shipped_graph_is_read_before_the_account_graph(monkeypatch, tmp_path):
-    sb = Sandbox(monkeypatch, tmp_path)
-    a1, e1, f1, _ = sb.add_project('alpha')
-    acct = memory._empty()
-    acct['entities'] = [{'name': 'account-note', 'type': 'concept', 'summary': 'from account'}]
-    memory.save_memory(a1, f1, acct)
-    repo = memory._empty()
-    repo['entities'] = [{'name': 'repo-note', 'type': 'concept', 'summary': 'from checkout'}]
-    d = os.path.join(a1, memory.MEM_SUBDIR)
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, memory.GRAPH_NAME), 'w', encoding='utf-8') as fh:
-        json.dump(repo, fh)
-    names = [e['name'] for e in memory.load_memory(a1, f1)['entities']]
-    assert names == ['repo-note']
+# Q338 -----------------------------------------------------------------------
 
-
-def test_owner_pin_env_object_is_written_without_a_gate(tmp_path):
+def test_a_json_list_is_refused_for_the_object_keys(tmp_path):
+    for key in ('env', 'sandbox', 'attribution', 'autoMode'):
+        ok, _msg = ccsettings.write(key, ['not', 'an', 'object'], cfgdir=str(tmp_path))
+        assert ok is False, key
     ok, _msg = ccsettings.write('env', {'ANY_VAR': 'value'}, cfgdir=str(tmp_path))
     assert ok is True

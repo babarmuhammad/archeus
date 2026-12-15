@@ -60,7 +60,7 @@ def test_json_setting_refuses_text_that_does_not_parse(acct, monkeypatch, text):
 def test_json_setting_refuses_a_scalar_that_parses(acct, monkeypatch, text):
     saves = _no_save(monkeypatch)
     ok, msg = ccsettings.write('env', text, str(acct))
-    assert (ok, msg) == (False, 'expected a JSON object or array')
+    assert (ok, msg) == (False, 'expected a JSON object')
     assert saves == []
 
 

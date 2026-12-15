@@ -23,7 +23,7 @@ from . import hooks
 
 __all__ = ['SCHEMA', 'read', 'write', 'read_all']
 
-#: (kind, choices, help, group). kind: bool | str | int | enum | list | json
+#: (kind, choices, help, group). kind: bool | str | int | enum | list | json (a JSON object only)
 #:
 #: Only keys archeus can validate are here. A key it does not know is still
 #: preserved — nothing outside this table is ever touched.
@@ -288,13 +288,13 @@ def _coerce(kind, choices, value):
     if kind == 'json':
         import json
         parsed = value
-        if not isinstance(value, (dict, list)):
+        if not isinstance(value, dict):
             try:
                 parsed = json.loads(value)
             except Exception as e:
                 return False, 'not valid JSON: %s' % e
-        if not isinstance(parsed, (dict, list)):
-            return False, 'expected a JSON object or array'
+        if not isinstance(parsed, dict):
+            return False, 'expected a JSON object'
         try:
             json.dumps(parsed, allow_nan=False)
         except ValueError:

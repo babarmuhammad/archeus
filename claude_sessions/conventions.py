@@ -181,16 +181,40 @@ def _candidates():
     return out
 
 
-def collect_conventions():
-    """The rules that qualify for the global CLAUDE.md.
+def _approved_texts():
+    return {t for t in _c.load_settings().get('conventions_approved') or [] if isinstance(t, str)}
 
-    Returns [{'text','score','projects','pinned'}] — objects, not tuples: the
+
+def collect_conventions():
+    """The rules that qualify for the global CLAUDE.md. Each carries `approved`:
+    only approved ones are written there.
+
+    Returns [{'text','score','projects','pinned','approved'}] — objects, not tuples: the
     old (summary, score) pair JSON-serialized as an array and the GUI rendered
     it through JSON.stringify, so the one time this feature produced output it
     displayed as `["...",30]`."""
-    return [{'text': r['text'], 'score': r['score'],
-             'projects': r['projects'], 'pinned': r['pinned']}
+    approved = _approved_texts()
+    return [{'text': r['text'], 'score': r['score'], 'projects': r['projects'],
+             'pinned': r['pinned'], 'approved': r['text'] in approved}
             for r in _candidates() if r['promoted']][:MAX_CONVENTIONS]
+
+
+def approve_convention(text, cfgdir=None):
+    """The owner's approval of one promoted lesson: only approved lessons are
+    written to the global CLAUDE.md. Matched by exact text, then the file is synced."""
+    if not (text or '').strip():
+        return False
+    from .config import SETTINGS_EDIT, load_settings, save_settings
+    with SETTINGS_EDIT:
+        s = load_settings()
+        cur = [t for t in s.get('conventions_approved') or [] if isinstance(t, str)]
+        if text not in cur:
+            cur.append(text)
+        s['conventions_approved'] = cur
+        if not save_settings(s):
+            return False
+    sync_to_global(cfgdir)
+    return True
 
 
 def near_misses(limit=8):
@@ -236,7 +260,7 @@ def pin_convention(text):
 
 
 def build_block():
-    convs = collect_conventions()
+    convs = [c for c in collect_conventions() if c['approved']]
     if not convs:
         return ''
     lines = ["## Conventions (archeus — learned across your projects)"]
