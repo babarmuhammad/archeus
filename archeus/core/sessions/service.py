@@ -225,6 +225,7 @@ class SessionService:
             _proc, err = self.node.open_terminal(got.argv, cwd=s.cwd, env=got.env,
                                                  title='Archeus session %s' % s.id)
         except Exception as e:                  # a launch is reported, never raised past here
+            log.exception('session %s: launch failed', s.id)
             got, err = None, '%s: %s' % (type(e).__name__, e)
         settled = self._do(S.launched, self.system, session_id=s.id, launch_seq=s.launch_seq,
                            provider_session_ref=got.ref if got else None, error=err or None)

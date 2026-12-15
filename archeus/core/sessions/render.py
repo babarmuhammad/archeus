@@ -29,6 +29,13 @@ def _cap(text, cap, keep='head'):
     return text[:cap] + note if keep == 'head' else note + text[-cap:]
 
 
+def _capped(body, tail, cap):
+    """The body capped to leave room, then the tail whole: the cap keeps the head, so a
+    footer joined before it is the part that got cut."""
+    tail_text = '\n'.join(tail)
+    return _cap('\n'.join(body), max(0, cap - len(tail_text) - 1)) + '\n' + tail_text
+
+
 def _line(s):
     return ' '.join(str(s).split())
 
@@ -62,7 +69,7 @@ def checkpoint(cp, homes=None):
             'open problems', '', '---',
             'Derived by Archeus at event %d from the execution\'s records, never from a '
             'transcript.' % cp.as_of_seq]
-    return _cap('\n'.join(out), CHECKPOINT_CAP)
+    return _capped(out[:-2], out[-2:], CHECKPOINT_CAP)
 
 
 def _mission(m):
@@ -115,8 +122,7 @@ def brief(b):
     out += ['', '## Open problems', ''] + _problems(b['open_problems'])
     if b['missing']:
         out += ['', '## Missing', ''] + _lines(b['missing'])
-    out += [''] + _footer(b['context'], b['as_of_seq'])
-    return _cap('\n'.join(out), ARTIFACT_CAP)
+    return _capped(out, [''] + _footer(b['context'], b['as_of_seq']), ARTIFACT_CAP)
 
 
 def handoff(source, state, turns):
@@ -133,8 +139,7 @@ def handoff(source, state, turns):
         out += ['', '## Open problems', ''] + _problems(state['open_problems'])
         if state['missing']:
             out += ['', '## Missing', ''] + _lines(state['missing'])
-        out += [''] + _footer(state['context'], state['as_of_seq'])
-        return _cap('\n'.join(out), ARTIFACT_CAP)
+        return _capped(out, [''] + _footer(state['context'], state['as_of_seq']), ARTIFACT_CAP)
     body = ['## The conversation so far (text turns only, the last %d)' % TURNS, '']
     for role, text in turns[-TURNS:]:
         body += ['### %s' % ('User' if role == 'user' else 'Assistant'), '', text.strip(), '']
