@@ -233,7 +233,7 @@ def test_cut_diff_keeps_weakening_already_seen_and_discards_partial_line(monkeyp
 
 def test_a_diff_git_cannot_read_is_noted_and_never_an_error():
     c = evidence.weakening_check(_Node(None), 'root', BASE, REV)
-    assert c['result'] == 'pass' and 'could not read the diff' in c['detail']
+    assert c['result'] == 'skip' and 'could not read the diff' in c['detail']
 
 
 def test_the_advisory_check_never_changes_a_verdict():

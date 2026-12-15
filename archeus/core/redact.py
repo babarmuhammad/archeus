@@ -501,7 +501,7 @@ def scrub_json(obj, state=None, max_depth=None):
         elif isinstance(v, _CONTAINERS):
             items = list(v)
             dst[k] = seen[id(v)] = new = [None] * len(items)
-            todo.extend((items[i], new, i, None, depth + 1) for i in reversed(range(len(items))))
+            todo.extend((items[i], new, i, key, depth + 1) for i in reversed(range(len(items))))
         else:
             dst[k] = v
     for new, slots, keys in dicts:

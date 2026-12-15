@@ -275,3 +275,30 @@ def test_status_knowledge_pass_reason_is_projected_with_the_read_homes(db, tmp_p
     from archeus.api import routes
     served = routes.status(_req(db, caller))[1]['projects'][0]['knowledge_pass']
     assert served['reason'] == 'could not read its home'
+
+
+def test_execution_reads_project_the_read_homes_of_summary_workdir_and_adapter_state(db, tmp_path):
+    """fyq1620: view and of_task returned the harness's summary, workdir and adapter_state raw;
+    the stored row stays raw, the reads project it (T-144)."""
+    from archeus.core.application import executions
+    from archeus.core.domain.events import new_event
+    from archeus.core.domain.values import Ref
+    r, live, ex = _cut_world(db, tmp_path)
+    fields = {'summary': 'ran in ' + live, 'workdir': live + '/wt', 'adapter_state': {'cwd': live}}
+
+    def seed(tx, *, actor):
+        tx.update(entities.Execution, ex.id, fields, actor=actor)
+        tx.append(new_event('execution.state_changed', Ref('execution', ex.id), actor, payload={
+            'from': 'STARTING', 'to': 'RUNNING', 'reason': 'ok'}))
+    r.do(seed)
+    homes = _live_homes(db, live)
+    with db.read() as conn:
+        raw = executions.view(conn, ex.id)
+        shown = executions.view(conn, ex.id, homes=homes)
+    assert live in raw['summary'] and live in raw['workdir'], 'the control: no homes'
+    for body in (shown,):
+        assert live not in json.dumps(body['summary'] + body['workdir'] + json.dumps(body['adapter_state']))
+        assert body['summary'] == 'ran in its home'
+    with db.read() as conn:
+        listed = executions.of_task(conn, ex.task_id, homes=homes)[0]
+    assert live not in json.dumps(listed['summary'] + listed['workdir'] + json.dumps(listed['adapter_state']))

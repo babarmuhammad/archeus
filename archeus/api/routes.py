@@ -764,7 +764,8 @@ def manifest(req):
 
 def list_task_executions(req):
     with req.api.db.read() as conn:
-        return 200, {'executions': executions.of_task(conn, req.params['id'])}
+        return 200, {'executions': executions.of_task(
+            conn, req.params['id'], homes=_read_homes(req, conn))}
 
 
 def stop_execution(req):

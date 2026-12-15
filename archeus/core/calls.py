@@ -74,6 +74,18 @@ class OwnCalls:
         self._do(C.end_call, route_decision_id=rd_id, outcome=dict(detail, state=state),
                  usage=usage, spawned=spawned)
 
+    def _refusal(self, adapter):
+        """(state, reason) when *adapter* must not spawn now, else None. Read immediately
+        before every spawn, a retry included: the e-stop disarms (P11 §13), provider terms gate."""
+        if sentinel_present(stop_sentinel()):
+            return 'unavailable', 'emergency stop'
+        if not is_fake_caller(adapter):
+            with self.db.read() as conn:
+                now = _terms_state(C.terms(conn), adapter.id)
+            if now != 'permitted':
+                return 'gated', 'provider terms %s' % now
+        return None
+
     def run(self, *, purpose, source, workspace_id, project_id, prompt, schema, check,
             workdir, context_package_id=None, forbidden=None, no_tools=False):
         """Route and make one call. `check(parsed)` is the caller's own
@@ -113,15 +125,10 @@ class OwnCalls:
             self._end(rd, state, reason=why)
             return Called(rd, state, None, None, why, 0, None)
         adapter = next(a for a in self.callers if a.id == d['harness_id'])
-        if sentinel_present(stop_sentinel()):           # disarmed (P11 §13): nothing runs
-            self._end(rd, 'unavailable', reason='emergency stop')
-            return Called(rd, 'unavailable', None, None, 'emergency stop', 0, None)
-        if not is_fake_caller(adapter):
-            with self.db.read() as conn:                # immediately before the spawn
-                now = _terms_state(C.terms(conn), adapter.id)
-            if now != 'permitted':
-                self._end(rd, 'gated', reason='provider terms %s' % now)
-                return Called(rd, 'gated', None, None, 'provider terms %s' % now, 0, None)
+        refused = self._refusal(adapter)
+        if refused is not None:
+            self._end(rd, refused[0], reason=refused[1])
+            return Called(rd, refused[0], None, None, refused[1], 0, None)
         acct = next(a for a in snap['accounts'] if a['harness'] == d['harness_id']
                     and (a['id'] or a['ref']) == (d['account_id'] or d['account_ref']))
         model = d['model']
@@ -139,6 +146,12 @@ class OwnCalls:
                              limits={'timeout_s': self.timeout_s}, no_tools=no_tools)
         usage, problems = {}, []
         for attempt in range(1, ATTEMPTS + 1):
+            refused = self._refusal(adapter) if attempt > 1 else None
+            if refused is not None:
+                self._end(rd, refused[0], usage=usage, reason=refused[1], attempts=attempt - 1,
+                          account_ref=account.account_id)
+                return Called(rd, refused[0], None, usage, refused[1], attempt - 1,
+                              account.account_id)
             try:
                 res = adapter.call(spec)
             except (WriterClosed, IsolationClosed):     # Core is stopping: not a failed call

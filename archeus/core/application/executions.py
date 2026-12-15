@@ -1801,6 +1801,7 @@ def view(conn, execution_id, homes=None):
     out['why'] = explain(conn, row.entity, homes)
     out['inventory'] = inventory(row.entity.inventory_sha256)
     out['artifacts'] = artifacts_of(conn, row.entity)
+    _project_harness_text(conn, out, homes)
     return out
 
 
@@ -1873,7 +1874,7 @@ def checkpoints(conn, execution_id, homes=None):
             for r in got]
 
 
-def of_task(conn, task_id):
+def of_task(conn, task_id, homes=None):
     from .queries import view as v
     if rows.get(conn, entities.Task, task_id) is None:
         raise lifecycle.NotFound(task_id)
@@ -1884,6 +1885,16 @@ def of_task(conn, task_id):
         d.pop('hook_token_hash', None)
         d.pop('broker_token_hash', None)
         d['context'] = pressure.view(r.entity)
+        _project_harness_text(conn, d, homes)
         out.append(d)
     return out
 
+
+def _project_harness_text(conn, d, homes):
+    """The harness's own words of an execution (summary, workdir, adapter_state) with the
+    read homes scrubbed: the row stays raw, the read projects it (T-144)."""
+    fields = [k for k in ('summary', 'workdir', 'adapter_state') if d.get(k)]
+    if fields:
+        h = _homes(conn, homes)
+        for k in fields:
+            d[k] = system_value(d[k], h)
