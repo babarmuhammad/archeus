@@ -1264,7 +1264,7 @@ ABANDON_INTEGRATION = {'type': 'object', 'properties': {
     'required': ['idempotency_key']}
 #: fyq1594 (Q321 waiver): a coordinator's waiver of an incomplete hand-back, with its reason
 HANDBACK_WAIVER = {'type': 'object', 'properties': {
-    'reason': {'type': 'string', 'minLength': 1, 'maxLength': TEXT_MAX},
+    'reason': {'type': 'string', 'maxLength': TEXT_MAX},
     'idempotency_key': KEY},
     'required': ['reason', 'idempotency_key']}
 REGISTER_ACCOUNT = {'type': 'object', 'properties': {
