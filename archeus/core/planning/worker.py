@@ -66,6 +66,7 @@ class Planner:
         self.on_wake = None
         self.stopping = lambda: False
         self.failures = {}
+        self.done = {}              # (mission, seq) -> outcome, for a held event's replay
 
     def _do(self, command, **kw):
         return self.db.writer.execute(command, dict(kw, actor=self.actor))
@@ -132,8 +133,12 @@ class Planner:
         why = 'the provider terms were answered' if kind == 'call' else 'the policy changed'
         out, held = [], False
         for mid in waiting:
+            if (mid, seq) in self.done:
+                out.append(self.done[(mid, seq)])   # answered on an earlier pass of this event
+                continue
             try:
-                out.append(self.plan(mid, seq, why))
+                self.done[(mid, seq)] = self.plan(mid, seq, why)
+                out.append(self.done[(mid, seq)])
             except Exception as x:      # this mission's failure, not the pass's
                 log.exception('planning for mission %s failed', mid)
                 fault = redact('%s: %s' % (type(x).__name__, x))
@@ -148,6 +153,8 @@ class Planner:
                 out.append('failed: %s' % fault)
         if held:
             raise consumers.Hold                # the event comes round again, as in _handle
+        for mid in waiting:
+            self.done.pop((mid, seq), None)
         return out
 
     def plan(self, mission_id, round_seq, why):

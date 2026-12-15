@@ -201,9 +201,9 @@ MUTATIONS = [
      "                           )\n            self._run_confined(")], [CALLERS]),
     ('PK10', 'the worker retries without the bundle', [(WORKER,
      "self._do(V.retry, verification_id=v.id, **self._switch)['state'] != 'RUNNING':\n"
-     "            return True\n        if v.subject.kind == 'task':",
+     "            return True\n        try:\n            if v.subject.kind == 'task':",
      "self._do(V.retry, verification_id=v.id)['state'] != 'RUNNING':\n"
-     "            return True\n        if v.subject.kind == 'task':")], [CALLERS]),
+     "            return True\n        try:\n            if v.subject.kind == 'task':")], [CALLERS]),
     ('PK11', 'native admission reads the global flag', [(MXC,
      "        if not (self.switches.native_run if self.switches is not None else NATIVE_RUN_ENABLED):",
      "        if not NATIVE_RUN_ENABLED:")], [NATIVE_LAUNCH]),

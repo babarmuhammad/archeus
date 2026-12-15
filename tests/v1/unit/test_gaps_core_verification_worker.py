@@ -1001,3 +1001,46 @@ def test_a_confined_verdict_refused_for_its_evidence_settles_the_row_as_an_error
     v = r.one()
     assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
     assert 'verdict not recorded' in v.checks[-1]['detail']
+
+
+def test_a_task_retry_whose_git_read_keeps_failing_settles_the_row_not_running(rig):
+    # worker.py:_retry: V.retry commits RUNNING before the rerun, and the rerun's OSError was
+    # not caught, so a read that keeps failing stranded the row RUNNING (the planner skips
+    # RUNNING rows, so nothing retries it). The rerun must settle the row as an error too
+    reads = []
+
+    def git_head(ws, *a, **k):
+        reads.append(ws)
+        if len(reads) > 1:
+            raise OSError('git read failed')
+        return REV
+    r = rig(workdir='ws', node=_Node(git_head=git_head, branch_exists=_script(False),
+                                     run_check=_script(_result())))
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    v = r.one()
+    assert v.state == 'ERROR'
+    assert r.worker._retry(v.id) is True
+    v = r.verification(v.id)
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'git read failed' in v.checks[-1]['detail']
+
+
+def test_a_mission_retry_whose_git_read_keeps_failing_settles_the_row_not_running(rig):
+    # worker.py:_retry, mission branch: the same as the task rerun above
+    reads = []
+
+    def git_head(ws, *a, **k):
+        reads.append(ws)
+        if len(reads) > 1:
+            raise OSError('git read failed')
+        return REV
+    r = rig(mission_state='VERIFYING', base=BASE, head=REV, task_state='SUCCEEDED',
+            success=(AUTO,), node=_Node(git_head=git_head, git_dirty=_script(False),
+                                        run_check=_script(_result())))
+    assert r.worker._verify_mission(r.mid) is True
+    vid = r.rows('mission')[-1].id
+    assert r.verification(vid).state == 'ERROR'
+    assert r.worker._retry(vid) is True
+    v = r.verification(vid)
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'git read failed' in v.checks[-1]['detail']

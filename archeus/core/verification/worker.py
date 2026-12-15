@@ -432,33 +432,36 @@ class VerifyWorker:
             return self._retry_confined(v)
         if self._do(V.retry, verification_id=v.id, **self._switch)['state'] != 'RUNNING':
             return True
-        if v.subject.kind == 'task':
-            with self.db.read() as conn:
-                t = rows.get(conn, entities.Task, v.subject.id).entity
-                m = rows.get(conn, entities.Mission, t.mission_id).entity
-                root = evidence.project_root(conn, m.project_id)
-                tests, builds = evidence.commands(conn, m.project_id, root)
-            cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
-            self._run_and_record(v.id, m, t, root, v.workspace, v.revision, v.base_revision,
-                                 cmds, v.verifier_version)
-        else:
-            with self.db.read() as conn:
-                m = rows.get(conn, entities.Mission, v.subject.id).entity
-                root = evidence.project_root(conn, m.project_id)
-                tests, builds = evidence.commands(conn, m.project_id, root)
-            cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
-            integrated = m.integration_base is not None
-            before = self._tree_check(v.workspace, 'workspace_before') if integrated else None
-            checks = evidence.run_commands(self.node, v.workspace, cmds, verification_id=v.id,
-                                           timeout_s=self.timeout_s,
-                                           verifier_version=v.verifier_version)
-            checks = self._with_base(v.id, m, v.plan_id, root, v.base_revision, cmds, checks,
-                                     v.verifier_version)
-            after = self._tree_check(v.workspace, 'workspace_after') if integrated else None
-            checks += [c for c in (before, after) if c]
-            head = self.node.git_head(v.workspace) if integrated else None
-            self._do(V.record, missions=self.missions, verification_id=v.id, checks=checks,
-                     head=head)
+        try:
+            if v.subject.kind == 'task':
+                with self.db.read() as conn:
+                    t = rows.get(conn, entities.Task, v.subject.id).entity
+                    m = rows.get(conn, entities.Mission, t.mission_id).entity
+                    root = evidence.project_root(conn, m.project_id)
+                    tests, builds = evidence.commands(conn, m.project_id, root)
+                cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
+                self._run_and_record(v.id, m, t, root, v.workspace, v.revision, v.base_revision,
+                                     cmds, v.verifier_version)
+            else:
+                with self.db.read() as conn:
+                    m = rows.get(conn, entities.Mission, v.subject.id).entity
+                    root = evidence.project_root(conn, m.project_id)
+                    tests, builds = evidence.commands(conn, m.project_id, root)
+                cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
+                integrated = m.integration_base is not None
+                before = self._tree_check(v.workspace, 'workspace_before') if integrated else None
+                checks = evidence.run_commands(self.node, v.workspace, cmds, verification_id=v.id,
+                                               timeout_s=self.timeout_s,
+                                               verifier_version=v.verifier_version)
+                checks = self._with_base(v.id, m, v.plan_id, root, v.base_revision, cmds, checks,
+                                         v.verifier_version)
+                after = self._tree_check(v.workspace, 'workspace_after') if integrated else None
+                checks += [c for c in (before, after) if c]
+                head = self.node.git_head(v.workspace) if integrated else None
+                self._do(V.record, missions=self.missions, verification_id=v.id, checks=checks,
+                         head=head)
+        except OSError as err:
+            self._settle_error(v.id, err)
         return True
 
     def _retry_confined(self, v):

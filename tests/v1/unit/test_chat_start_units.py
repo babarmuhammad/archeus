@@ -29,7 +29,7 @@ def test_chat_start_scope_and_profile(monkeypatch, origin, profile, user_profile
 
 def test_chat_plan_requires_consent_even_when_policy_and_cost_allow():
     m = mission()
-    f = guards.MissionFacts(plan_version=1, tasks=(guards.TaskFact('t1', 'code_change', 'PENDING'),),
+    f = guards.MissionFacts(plan_version=1, tasks=(guards.TaskFact('t1', 'code_change', 'PENDING', ('read',)),),
                            policy=(('t1', 'read', 'ALLOW'),), cost_within_ceiling=True,
                            explicit_plan_approval=True)
     assert not guards.plan_auto_approved(m, f).passed
@@ -97,3 +97,15 @@ def test_plan_task_with_no_action_class_is_not_auto_approved_even_when_cost_allo
                      policy=(('t1', 'read', 'ALLOW'),))
     assert not guards.plan_auto_approved(m, partly).passed
     assert guards.plan_needs_approval(m, partly).passed
+
+
+def test_plan_task_implied_capability_row_does_not_make_undeclared_task_auto_approve():
+    # Q341 (fail closed) on the implied path: `web` from capabilities_required writes a policy
+    # row for the task, but the task declares no action class. The guard must read the
+    # declared classes, not the policy rows, or the task auto-approves.
+    m = mission()
+    f = guards.MissionFacts(plan_version=1, tasks=(guards.TaskFact('t1', 'code_change', 'PENDING'),),
+                            policy=(('t1', 'web', 'ALLOW'),), cost_within_ceiling=True,
+                            explicit_plan_approval=False)
+    got = guards.plan_auto_approved(m, f)
+    assert not got.passed and 'declares no action class' in got.reason
