@@ -355,6 +355,7 @@ TYPES = {
         'mission_id': {'type': 'string'},
         'records': {'type': 'array', 'items': {'ref': 'ReplayRecord'}},
         'starting_state': {'ref': 'ReplayBinding'},
+        'current_state': {'ref': 'ReplayBinding'},
         'tasks': {'type': 'array', 'items': {'ref': 'ReplayTask'}},
         'executions': {'type': 'array', 'items': {'ref': 'ReplayExecution'}},
         'policy_decisions': {'type': 'array', 'items': {'ref': 'ReplayPolicyDecision'}},
@@ -366,8 +367,8 @@ TYPES = {
             'answer': {'type': 'string', 'enum': ['UNKNOWN']}, 'reason': {'type': 'string'}},
             'required': ['answer', 'reason']},
         'history': {'ref': 'ReplayHistory'}},
-        'required': ['mission_id', 'records', 'starting_state', 'tasks', 'executions',
-                     'policy_decisions', 'approvals', 'checkpoints', 'artifacts',
+        'required': ['mission_id', 'records', 'starting_state', 'current_state', 'tasks',
+                     'executions', 'policy_decisions', 'approvals', 'checkpoints', 'artifacts',
                      'verifications', 'external_effects', 'history']},
     'ExecutionOutput': {'type': 'object', 'properties': {
         'execution_id': {'type': 'string'}, 'offset': {'type': 'integer'},

@@ -190,7 +190,8 @@ def replay(conn, mission_id, *, homes=None):
     retained = conn.execute('SELECT MIN(at) FROM events').fetchone()[0]
     result = {
         'mission_id': mission_id, 'records': records,
-        'starting_state': _binding('Mission.integration_head', mission.entity.integration_head),
+        'starting_state': _binding('Mission.integration_base', mission.entity.integration_base),
+        'current_state': _binding('Mission.integration_head', mission.entity.integration_head),
         'tasks': [{'id': t.id, 'scope': {k: getattr(t, k) for k in
                    ('objective', 'expected_output', 'boundaries', 'acceptance')}} for t in tasks.values()],
         'executions': [{'id': e.id, 'task_id': e.task_id, 'exit_reason': e.exit_reason,
