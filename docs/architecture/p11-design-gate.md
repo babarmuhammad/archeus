@@ -216,6 +216,7 @@ halted and stopped.
 | `INTENT → LOST: spawn_unconfirmed` | reconciliation | marker without `pid.json` | same |
 | `STARTING → RUNNING: first_output` | manager | the stream has a first event | same |
 | `STARTING → LOST: start_timeout` | manager | no output for `start_timeout` (60 s) and the process is gone | same |
+| `STARTING → STOPPING: output_idle` | manager | no output for `start_timeout` (60 s) and the process is alive (Q355) | state_changed |
 | `RUNNING → AWAITING_APPROVAL: hook_asked` | manager serving a hook request | P9 answered ASK and no approval covers it | `approval.requested` (P9) |
 | `AWAITING_APPROVAL → STARTING: resume_approved` | manager | the action approval is APPROVED, resume checks (§14) pass | `execution.started` |
 | `AWAITING_APPROVAL → ENDED_REJECTED: rejected` | manager | the action approval is REJECTED or EXPIRED | `execution.ended` |
@@ -599,8 +600,9 @@ is not quiet time: the clock is set at each such pass, so the first RUNNING pass
 the execution (fyq1556). A restart rebuilds the open ids from
 the stream before any idle check; a call the replay reopens counts its age from the replay. The first sample only records the baseline, and a read error pauses
 the clock (of the size or of the stream itself, fyq1500): it is not silence. A tool id that is
-not a non-empty string names no call. Only RUNNING is idled: STARTING keeps `start_timeout`, and PAUSING,
-STOPPING and HANDING_OFF keep their own clocks. Design text: `docs/research/2026-12-q143-output-idle-timeout-proposal.md`.
+not a non-empty string names no call. STARTING is idled on `start_timeout` (60 s; Q355, T-3472): a live process that has written nothing
+for that long is stopped (`output_idle`), while a gone process still ends LOST. RUNNING is idled on
+IDLE_OUTPUT_S; PAUSING, STOPPING and HANDING_OFF keep their own clocks. Design text: `docs/research/2026-12-q143-output-idle-timeout-proposal.md`.
 
 A process whose identity cannot be confirmed either way (an unreadable record) is not ended at once: it stays watched and is retried each pass, and after `UNCONFIRMED_LOST_S` (600 s, `manager.py`) it is ended LOST (Q91); a process confirmed alive by identity never starts that clock (Q122). Owner answer Q148, 2026-12-11: keep 600 s; `lost_after` (90 s) is the separate window for a process that is gone with nothing collectable.
 

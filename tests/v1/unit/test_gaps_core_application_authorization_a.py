@@ -298,8 +298,8 @@ def test_the_same_task_asked_twice_finds_the_same_approval_row():
 def test_only_a_live_unexpired_approval_is_usable(case):
     """authorization.py:237-241 (`live_approval`: `if r.entity.state in LIVE`, a
     PENDING or SUPERSEDED row is not the live one) and 499-506 (`_usable`: the
-    state must be APPROVED, and `a.kind == 'action' and a.expires_at <= now`
-    refuses an expired single-use one). Inverted, a dead approval (PENDING,
+    state must be APPROVED, and `a.kind == 'action' and (a.expires_at is None or
+    a.expires_at <= now)` refuses an expired or deadline-less single-use one, Q354). Inverted, a dead approval (PENDING,
     SUPERSEDED, or an action approval past its TTL) would cover a dispatch; a
     task-lifetime approval is NOT bound by expires_at (§8.4)."""
     spec = {'pending': dict(state='PENDING'),
