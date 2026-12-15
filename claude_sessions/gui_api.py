@@ -1139,7 +1139,7 @@ PARAM_CHECKS = {
 
 #: wire names that only ever hold a string. A number or a list here reaches
 #: os.path, a str method or a set lookup and came back as a 500, not a 400.
-STR_PARAMS = ('path', 'name', 'kind', 'perm', 'text', 'body', 'description',
+STR_PARAMS = ('path', 'name', 'new', 'kind', 'perm', 'text', 'body', 'description',
               'prompt', 'category')
 
 

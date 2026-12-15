@@ -273,7 +273,9 @@ def _add_account(s, hid=None):
     name = text_input("Login name (e.g. work, personal):")
     if not name:
         return
-    if claude and name == 'default':
+    taken = ([a.get('name') for a in _roster(s)] + ['default']
+             if claude else [n for n, _dd in harnesses.homes(hid)])
+    if name in taken:
         flash(f"Name '{name}' already in use", ok=False, secs=1.8)
         return
     stem = '.claude' if claude else '.' + hid

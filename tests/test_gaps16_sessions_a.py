@@ -50,10 +50,14 @@ def env(monkeypatch, tmp_path):
         d.mkdir()
     last = tmp_path / 'last-session.json'
 
-    def session_file(cfgdir, enc, sid):
-        return os.path.join(str(cfgdir), 'sessions', enc + '-' + sid + '.jsonl')
+    def project_folder(cfgdir, enc):
+        return os.path.join(str(cfgdir), 'projects', enc)
 
-    monkeypatch.setattr(store, 'session_file', session_file)
+    def transcript_path(folder, sid):
+        return os.path.join(folder, sid + '.jsonl')
+
+    monkeypatch.setattr(store, 'project_folder', project_folder)
+    monkeypatch.setattr(store, 'transcript_path', transcript_path)
     monkeypatch.setattr(s, 'config_dir', str(active))
     monkeypatch.setattr(s, 'last_session_file', str(last))
     monkeypatch.setattr(config, 'all_config_dirs',
@@ -82,7 +86,7 @@ def write(path, obj):
 
 
 def touch(env, e):
-    p = store.session_file(e['cfgdir'], e['encoded_name'], e['session_id'])
+    p = store.transcript_path(store.project_folder(e['cfgdir'], e['encoded_name']), e['session_id'])
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'w', encoding='utf-8').close()
 

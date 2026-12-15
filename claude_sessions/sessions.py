@@ -134,7 +134,7 @@ def _cached_types_ok(st):
     # every field a reader uses without coercion: a hand-edited or old cache must miss, not feed garbage
     return (isinstance(st['title'], str) and isinstance(st['preview'], str)
             and num(st['count']) and whole(st['api_errors'])
-            and isinstance(st['models'], list)
+            and isinstance(st['models'], list) and all(isinstance(m, str) for m in st['models'])
             and all(v is None or num(v) for v in (st['first_ts'], st['last_ts'])))
 
 
@@ -747,10 +747,10 @@ def load_recent_sessions(n=5):
         if not os.path.exists(p):
             continue
         try:
-            transcript = _store.session_file(cfgdir, enc, sid)
+            transcript = _store.transcript_path(_store.project_folder(cfgdir, enc), sid)
         except ValueError:
             continue
-        if not os.path.exists(transcript):
+        if not transcript or not os.path.exists(transcript):
             continue
         seen.add(sid)
         entry = dict(entry, cfgdir=cfgdir)

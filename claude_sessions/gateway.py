@@ -187,6 +187,8 @@ def to_openai_request(body):
         out['messages'].append({'role': 'system', 'content': sys_text})
 
     for msg in body.get('messages') or []:
+        if not isinstance(msg, dict):
+            raise ValueError('a message is not an object')
         role = msg.get('role') or 'user'
         content = msg.get('content')
         if isinstance(content, str):
@@ -194,6 +196,8 @@ def to_openai_request(body):
             continue
         text_parts, tool_calls, tool_results = [], [], []
         for blk in content or []:
+            if not isinstance(blk, dict):
+                raise ValueError('a content block is not an object')
             t = blk.get('type')
             if t == 'text':
                 text_parts.append(blk.get('text') or '')
@@ -588,6 +592,11 @@ class _Handler(BaseHTTPRequestHandler):
         if not path.endswith('/v1/messages'):
             return _proxy.write_json(self, 404, {'type': 'error', 'error': {
                 'type': 'not_found_error', 'message': 'unsupported path %s' % path}})
+        try:
+            to_openai_request(body)     # a malformed payload is the client's 400, not an upstream 502
+        except (AttributeError, TypeError, ValueError) as e:
+            return _proxy.write_json(self, 400, {'type': 'error', 'error': {
+                'type': 'invalid_request_error', 'message': 'malformed messages: %s' % e}})
 
         prof = self._profile()
         why = target_error((prof or {}).get('gateway_target_base_url'))

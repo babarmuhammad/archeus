@@ -83,6 +83,7 @@ def defaults_json(cfgdir=None):
     return _run('defaults', cfgdir)
 
 
+@_c.edits_settings
 def reset(cfgdir=None):
     """Remove the `autoMode` section from this account's settings.json, via the
     CLI's own subcommand so its notion of "reset" stays authoritative. Rules
