@@ -328,6 +328,139 @@ Verdict CHANGES, five findings. The coordinator checked each against the code an
 
 Effect on the slices: W-2 (brief) and W-3 (notes) are unaffected in value but W-3 narrows to progress, findings and `ask`; W-5 and W-6 need their design settled first (items 2, 3, 5) before they are scheduled.
 
+## 9c. Open design points from the Codex review: proposals (2026-12-15, not decided)
+
+Scope: the three open points of section 9b (items 3, 4 and 5), each turned into options with a recommendation. Nothing here is decided, and no V2 production phase starts. The owner decides the items in the table at the end (W-Q9 to W-Q14). Code anchors were read at commit 5c7aa5962; line numbers may move. "PINNED" means read in the code or a document; "INFERRED" means a reading that no test has run.
+
+Two anchors in the review differ from the tree and are corrected here: the mission edge EXECUTING to BLOCKED is at `archeus/core/domain/states.py:94` (the review says :132), and the non-user origin refusal is in `authorize_transport`, `archeus/api/origin.py:225-235`.
+
+### 9c.1 Pre-claim identity and atomic admission (9b item 3)
+
+**Problem.** A pull worker takes READY work. Today the only path to an execution is dispatch, and the execution token comes after dispatch. So a worker that has not been dispatched has nothing to claim with, and a claim has to create the execution it is for.
+
+**PINNED, code:**
+
+- `new_execution` (`archeus/core/application/work.py:79-108`) creates the Execution in INTENT, with `plan_id` and `plan_digest`. It is called only from `dispatch_task` (`work.py:328-381`, the return at `:381`), after the mission is EXECUTING, the plan is in force and the policy and router have judged the task.
+- The hook token is minted by the manager after INTENT: `archeus/core/execution/manager.py:407` (`token = 'hook_' + ...`), injected into the process environment at `:448` (`ARCHEUS_HOOK_TOKEN`), and its digest stored by `X.prepare_process` at `:479` (`hook_token_hash`, written at `executions.py:376`).
+- The hook is checked by digest comparison: `archeus/core/application/executions.py:1444-1446` (`token_hash` at `:72`).
+- The broker grant is issued in the manager (`manager.py:540-578`). An address that is not a loopback port is refused at `:570-575` with the note "a pipe name, until a CLI can reach one". So the named-pipe path for execution-side callers is not built.
+- The hook reaches Core through a file mailbox under the execution's home directory (`archeus/harnesses/hook.py:114` `_mailbox`, `:219-236` `run`, reading `ARCHEUS_HOOK_TOKEN` at `:221`). This is the one execution-to-Core channel that exists today that works without TCP.
+- `Task` has no claim field. `Task` is at `archeus/core/domain/entities.py:1131`, `_FROZEN` at `:1141-1144`. A search of the tree for `claimed_by`, `lease_until` and `fence` finds nothing outside the notes.
+- Owner decisions: Q141 put claim fields on Task, each with a generation number (`.collab/runs/owner-questions-r55.md:1522`). Q276 records that Q141 wins (`owner-questions-r55.md:1745`, answered 2026-12-12). The brief pointed to `owner-answers-r60.md` for Q276; that file does not contain Q276, it holds Q152. Q152 (`owner-answers-r60.md:75`): a claim is consumed into the execution it starts and settled at every end; a dispatch that ends blocked or waiting for approval releases it in the same transaction.
+- Precedent for a fenced claim in the writer: `claim_launch` at `archeus/core/application/sessions.py:222-234` (a compare on `launch_seq`; the first request wins, the rest get `won: False`).
+- ADR-0054 `docs/architecture/decisions/ADR-0054.md:31` (section 3, broker transport): the execution reaches Core through a named pipe, with no TCP listener and no loopback exemption.
+- Origin: `authorize_transport` (`archeus/api/origin.py:225-235`) accepts only user-origin evidence, so an execution cannot use the HTTP route (already in 9b item 1).
+
+**INFERRED:**
+
+- A claim cannot be a bare row update. It must create the execution and the token digest in the same transaction, or a claimed task can exist with no way for its holder to prove it. This is an inference from the order above (INTENT is created before the token; the token digest is written at prepare time).
+- A pulled task run by a process Core does not spawn has no manager watch. The manager's LOST rules (`executions.py:813`, `to_lost` map) assume a Core-spawned process with a pid and create time. An external execution would need liveness from the two signals of 6.3 (observed and reported), which do not exist for it yet.
+
+**Options:**
+
+| Option | What it is | Pro | Con |
+|---|---|---|---|
+| A-1 (Recommended) | The pre-claim identity is the existing `Session` row (`entities.py:1341`), which already has an identity, is never blocked (Q159) and can be linked to a mission. A project grant on the session lets it claim READY tasks of that project. The claim is one writer command: check READY, check the grant, set `claimed_by`, `lease_until`, `fence` (incremented), create the INTENT execution through `new_execution`, write the hook and broker digests in the same transaction, and return the token once. | No new identity kind; the token exists from admission; the fence follows `claim_launch`. | Needs a new execution kind with no manager spawn (an external execution), and its liveness rule. |
+| A-2 | A long-lived, project-scoped worker token whose only verb is `claim`. | Simple for an external agent with no session. | A bearer token that can claim work; needs revocation, rate limits and its own scope test. More surface than A-1. |
+| A-3 | No external pull. Pull is Core-side only: the engine picks READY tasks for an enabled harness and the claim records the engine as holder. | Smallest; no new identity; no external execution. | Does not give what W-Q2 approved (pull per project for agents). Only a partial answer. |
+
+**Failure modes:**
+
+- Two claims race for one task: the writer serialises them; the second gets "already claimed" (as 6.10).
+- Token given out but process never starts: the INTENT rules already have `spawn_unconfirmed` to LOST (`states.py:164`); the lease must end an INTENT claim through the same rule.
+- Stolen session token: bounded by the project grant and the policy and route checks, which still apply to the claimed execution. A claim is not an approval.
+- A stale holder writes after its lease: the fence on every later claim action refuses it (Q141 gap r79-2 in the PV-24 note, `docs/research/2026-12-pv24-claim-lock-board-design-note.md:259-265`).
+
+**Smallest test (W-6):** a claim by a session with a project grant creates exactly one INTENT execution and writes its hook digest in the same transaction; a second claim of the same task is refused and the fence is unchanged; a claim with no grant writes nothing.
+
+### 9c.2 Blocker and question semantics (9b item 4)
+
+**Problem.** A running agent says it is stuck or asks something. The machines have no state for "running, waiting for an answer", and the one blocked state the mission has is cleared by the next engine step.
+
+**PINNED, code:**
+
+- Mission: EXECUTING to BLOCKED on `block` (`archeus/core/domain/states.py:94`); BLOCKED to RESUMED on `unblock` (`:98`); RESUMED to EXECUTING on `redispatch` (`:100`), guarded by `guards.redispatch` (`archeus/core/domain/guards.py:251-256`, which passes only when `held_from` is in `PLAN_IN_FORCE`, `guards.py:26`).
+- Task: RUNNING has edges to PAUSED, VERIFYING, READY and FAILED only (`states.py:142-146`). There is no RUNNING to BLOCKED edge. BLOCKED is reached from ROUTING (`:138`) and AWAITING_APPROVAL (`:141`); BLOCKED to READY on `unblock` (`:150`).
+- Execution: no input-required state. RUNNING to AWAITING_APPROVAL on `hook_asked` (`states.py:167`) is an action approval for one tool call; `approval_answered` (`archeus/core/application/executions.py:1075-1090`) ends it ENDED_REJECTED on a rejection, and the manager resumes it on approval.
+- `ready_tasks` (`archeus/core/application/work.py:310-326`) fires `unblock` on every BLOCKED task of the plan in force, on every call, and runs only while the mission is EXECUTING (`work.py:313`). It is called once per engine step (`archeus/core/engine.py:272`). So a task BLOCKED while its mission is EXECUTING is released at the next step.
+- A route that needs approval at dispatch blocks the mission, not the task: the `ask` branch of `dispatch_task` fires `missions._fire(... 'block' ...)` with "waiting for your approval" (`work.py`, inside `dispatch_task`, 328-381).
+- `_respond` (`executions.py:829-850`): ENDED_OK goes to verifying; ENDED_REJECTED fails the task; an uncharged end (`charged` False) retries.
+- Attention is a read over rows (`archeus/core/application/attention.py:1-12`), with kinds listed at `:19` (approval, verification, mission, knowledge, drift, automation, account). No "question" kind exists.
+- Conversation has a "question" intent kind (`archeus/core/application/conversation.py:548`, `:563`). That is the user's question to Archeus, not an agent's.
+
+**INFERRED:** a need recorded as a task BLOCKED while the mission runs would be released by the next `ready_tasks`, so as coded the need is never durable. This matches the Codex finding. Whether any code path puts a task into BLOCKED while its mission is EXECUTING was not found by search (the only task-level BLOCKED producers found are ROUTING and AWAITING_APPROVAL, and both fire with the mission blocked).
+
+**Proposed split.** A question does not change any state. A blocker is a durable row with an edge.
+
+- **Question:** a `WorkNote` of kind `question` and an Attention item of a new kind `question` (a read over the note, `attention.py:19`). Execution and task stay RUNNING. The answer reaches the agent only through its next brief or a later dispatch, because no harness the project runs reads an answer mid-process (INFERRED from the harness list; not checked for each harness).
+- **Blocker:** a `Need` row (kind, `task_id`, `execution_id`, state OPEN or RESOLVED, `resolved_by`, resolution text). Opening a need ends the execution with a new uncharged stop reason, releases the claim in the same transaction (Q152), moves the task RUNNING to BLOCKED on a new edge, and moves the mission EXECUTING to BLOCKED on the existing `block` edge. Resume is guarded: `unblock` for the task and the mission passes only when no need of the mission is OPEN; `ready_tasks` skips a task with an OPEN need.
+
+**Options:**
+
+| Option | What it is | Pro | Con |
+|---|---|---|---|
+| B-1 (Recommended) | Question as note and Attention item (no edge). Blocker as Need row, ends the execution, new task edge RUNNING to BLOCKED, guarded resume. | Each meaning has its own record; no process held idle; reuses the uncharged-end path (`_respond` at `executions.py:843-846`). | Two new things (Need row, task edge); answers reach the agent only on its next run. |
+| B-2 | Blocker keeps the process alive in a new execution state AWAITING_INPUT, a mirror of AWAITING_APPROVAL. | The agent keeps its context and answer arrives without a restart. | An idle live process per blocker; the manager, LOST rules and stop paths all need the new state; more edges than B-1. |
+| B-3 | Reuse AWAITING_APPROVAL for blockers, with a kind `answer`. | No new execution state. | An approval expiry or rejection would then end the execution: the approval clock decides a question it should not decide (`approval_answered`, `executions.py:1075-1090`). Rejected. |
+
+**Failure modes:**
+
+- A blocker that re-opens on every run with no charge: bound the uncharged retries by the count of Need rows per task (value is an owner choice, see W-Q11 note).
+- Resume with the need still OPEN: refused by the guard; must be tested, because the unconditional `unblock` at `work.py:322-326` is the current behaviour.
+- Mission cancelled with an OPEN need: `BLOCKED` to CANCELLED exists (`states.py` mission table); the need closes as cancelled.
+- A question nobody answers: the Attention item stays; no timeout is proposed.
+- A need on a task of a superseded plan (after a replan): closed by the replan (see 9c.3).
+
+**Smallest test:** W-3 pins the question path: a question adds a note and an Attention item and leaves the execution and the task RUNNING. The blocker path (Need row, edge, guarded resume) is W-3 only after W-Q11 is answered; until then W-3 ships the question path alone, as 9b item 4 says. The guarded resume test: `unblock` of a mission with an OPEN need is refused and the task stays BLOCKED.
+
+### 9c.3 Proposal acceptance during EXECUTING (9b item 5)
+
+**Problem.** A proposal (W-Q3: agents propose, a coordinator or a person accepts through a plan edit) can be found while a mission is EXECUTING with live executions. There is no path from there to a revised plan.
+
+**PINNED, code:**
+
+- `edit_plan` (`archeus/core/application/work.py:241`) requires the mission in APPROVAL_REQUIRED (`:257`) and the plan PROPOSED and in force (`:258`). It then calls `request_changes` (APPROVAL_REQUIRED to PLANNING) and proposes the next version.
+- Mission edges into REPLANNING from a running mission: EXECUTING to REPLANNING only on `task_failed_retryable` (`states.py:97`), guarded by a FAILED task with attempts used up and a class not in `NOT_RETRYABLE` (`guards.py:23`, `:231-238`). VERIFYING to REPLANNING on `verification_failed` (`states.py:107`); REVIEWING to REPLANNING on `changes_requested` (`:110`); FAILED to REPLANNING on `replan` (`:102`). No edge carries an accepted proposal.
+- Pause does not reach replanning. EXECUTING to PAUSED (`states.py:95`), then RESUMED, then EXECUTING by `redispatch` (`guards.py:251-256`). The `redispatch_before_plan` edge (`states.py:101`) is taken only when `held_from` is not EXECUTING or VERIFYING.
+- Replan budget: `propose_plan` judges it first from REPLANNING (`work.py:136-163`, `:161-163`); the guard is `guards.replan_budget_exhausted` (`guards.py:223-228`); `max_replans` defaults to 2 (`archeus/core/application/commands.py:79`).
+- Keys: `edit_plan` re-keys tasks t1 to tN per version (`work.py:282`). `ready_tasks` reads only the tasks of the plan in force (`work.py:310-316`). A SUCCEEDED task of the old plan is therefore invisible to the new plan, and would run again.
+- A superseded plan's task cannot be dispatched (`dispatch_task`, "the task belongs to a superseded plan", `work.py:336-339`). Its live execution still ends through `_respond`, which acts only while the task is RUNNING (`executions.py:834`).
+- Stop: `stop` (`executions.py:867-880`) takes a stop reason from `entities.STOP_REASONS`; a blocking reason is refused there. Stopping an ended execution is an invalid transition, so a stop may arrive after the end.
+- Claims: a superseded plan's claim has no rule yet (9b item 2 covers ends; this covers replan).
+
+**INFERRED:** the only way a running mission gets a revised plan today is failure, verification or review. An accepted proposal has no edge, so the honest answer for W-5 is a new edge, plus rules for live work.
+
+**Options:**
+
+| Option | What it is | Pro | Con |
+|---|---|---|---|
+| C-1 (Recommended) | A new guarded mission edge EXECUTING to REPLANNING on `proposal_accepted` (the guard: the proposal is ACCEPTED by a principal with approve authority). In one transaction: stop each live execution of the mission with a new uncharged stop reason `replan`; release its claim (Q152); carry each SUCCEEDED task into the new plan with a `carried_from` link, and make `ready_tasks` count a carried SUCCEEDED task as done; then `propose_plan` from REPLANNING, and the normal plan gate (`plan_needs_approval`) and `edit_plan` or `approve` follow as today. Old RUNNING tasks of the superseded plan go to a terminal state. | Keeps completed work; uses the existing replan and approval path; one edge. | Needs the carry link, the new stop reason and the superseded-task rule; all three are new code. |
+| C-2 | Hold the proposal in PROPOSED with an Attention item until the mission reaches a safe point (VERIFYING, PAUSED or BLOCKED), then accept. | Less live-work handling at accept time. | Still needs a PAUSED to REPLANNING edge, which does not exist; a mission that never reaches a safe point holds the proposal forever. |
+| C-3 | Cancel the mission and create a new one with the revised plan. | No new edge. | Loses mission history and the links of completed work; a new mission id. Only for an emergency. |
+
+**Failure modes:**
+
+- Stop races the execution's own end: the end wins, the stop is an invalid transition and must be treated as done, not as a failure.
+- A hand-back that arrives after the replan: `_respond` changes nothing unless the task is RUNNING (`executions.py:834`), so a superseded RUNNING task must be closed in the replan transaction, or it stays RUNNING forever.
+- Carry of a task whose output changed: the carried SUCCEEDED task keeps its verification; a task whose objective changed in the new plan must not carry (compare the frozen contract, `Task._FROZEN` at `entities.py:1141`).
+- Replan budget spent by a proposal: see W-Q14.
+
+**Smallest test (W-5):** a proposal accepted while EXECUTING stops the live execution with stop reason `replan`, the task of the superseded plan is not RUNNING afterwards, and the new plan's `ready_tasks` does not re-run a carried SUCCEEDED task. A proposal alone, not accepted, leaves the mission and the plan unchanged (the 9b rule). W-5 depends on W-6 for the claim release.
+
+### 9c.4 Owner questions (only the owner can decide)
+
+| Id | Question | Options (recommended first) | Blocks |
+|---|---|---|---|
+| W-Q9 | Which identity may pull READY work from outside Core's spawn? | A-1 a project-granted Session (Recommended) / A-2 a claim-only worker token / A-3 Core-side pull only | W-6 |
+| W-Q10 | May a pulled task run as a process Core does not spawn (an external execution with a Core-issued token)? | Yes, with a liveness rule from the two signals (Recommended, needed for W-Q2 pull) / no, Core always spawns; pull is Core-side only / no pull at all | W-6 |
+| W-Q11 | Is a question a note with an Attention item (no state), and does a blocker end the execution? | Question as note and Attention; blocker ends the execution with a Need row (Recommended) / blocker keeps the process alive in an AWAITING_INPUT state / no blocker kind | W-3 (blocker part), W-6 |
+| W-Q12 | Who resolves a Need and so releases a blocked task? | A person with approve authority (Recommended) / the coordinator role / any device with control scope | W-3 blocker part |
+| W-Q13 | When a proposal is accepted during EXECUTING, what happens to live work? | Stop live executions with an uncharged reason and carry completed work (Recommended) / hold acceptance until a safe point / cancel and restart the mission | W-5 |
+| W-Q14 | Does an accepted proposal count against `max_replans`? | Yes, it is a replan (Recommended: the budget stays honest) / no, a separate budget of proposals / no budget | W-5 |
+
+W-3 can ship the question path (9c.2) without waiting for W-Q11; only the blocker path waits.
+
+
 ## 10. Not checked
 
 - Web sources were read as search excerpts (not whole pages) on 2026-12-14; Beads' current storage model, MCP's exact task fields, OTel attribute lists, Azure WorkItemSnapshot and Jira workflow conditions were not read from the primary pages. Confirm before an ADR cites them.
