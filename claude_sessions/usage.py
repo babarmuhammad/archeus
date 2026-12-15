@@ -432,8 +432,8 @@ def _account_grid(accts):
         w = _extract_windows(adata)
         if not w:
             if status and status != 'ok':
-                notes.append(f"  {_c.C_DIM}{email or name}: "
-                             f"{_c.C_WARN}{STATUS_TEXT.get(status, status)}{_c.C_RESET}")
+                notes.append(f"  {_c.C_DIM}{render.clean(email or name)}: "
+                             f"{_c.C_WARN}{render.clean(STATUS_TEXT.get(status, status))}{_c.C_RESET}")
             continue
         d = {}
         for lbl, pct, reset in w:
@@ -441,7 +441,7 @@ def _account_grid(accts):
             if lbl not in seen_cols:
                 seen_cols.add(lbl)
                 cols.append(lbl)
-        rows.append((email or name or '?', d))
+        rows.append((render.clean(email or name or '?'), d))
     if not rows:
         return '\n'.join(notes)
     cols = [c for c in cols if any(r[1].get(c, (0,))[0] for r in rows)]

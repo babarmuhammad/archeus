@@ -112,6 +112,7 @@ def test_memdirty_keeps_a_vertical_tab_or_line_separator_inside_one_entry(tmp_pa
     log = tmp_path / 'dirty.log'
     monkeypatch.setattr(memory, 'dirty_log_path', lambda cwd: str(log))
     cwd = str(tmp_path / 'proj')
+    os.makedirs(cwd)
     for name in ('a' + '\x0b' + 'b.py', 'c' + ' ' + 'd.py'):
         _utf8(monkeypatch, _json({'hook_event_name': 'PostToolUse', 'cwd': cwd,
                                   'tool_input': {'file_path': name}}))
