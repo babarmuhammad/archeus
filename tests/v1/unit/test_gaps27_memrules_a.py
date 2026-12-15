@@ -121,7 +121,7 @@ def test_hostile_repo_and_module_names_stay_inside_the_rules_folder(tmp_path):
     assert len(names) == 1
     assert not any(sep in names[0] for sep in ('/', '\\', os.sep))
     assert os.listdir(tmp_path) == ['.claude']
-    assert os.listdir(_rules(tmp_path)) == names
+    assert sorted(n for n in os.listdir(_rules(tmp_path)) if n != '.gitignore') == names
 
 
 def test_rule_filename_drops_separators_and_blank_parts_become_root():

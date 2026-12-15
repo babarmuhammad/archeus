@@ -42,7 +42,7 @@ def test_units_differing_only_in_separators_do_not_share_a_file(tmp_path, rules_
     written = memrules.sync_rules(str(tmp_path), None, mem)
     rules_dir = os.path.join(str(tmp_path), '.claude', 'rules')
     assert len(set(written)) == 2
-    assert sorted(os.listdir(rules_dir)) == sorted(written)
+    assert sorted(n for n in os.listdir(rules_dir) if n != '.gitignore') == sorted(written)
     bodies = {nm: open(os.path.join(rules_dir, nm), encoding='utf-8').read() for nm in written}
     assert any('# proj/x/y' in b for b in bodies.values())
     assert any('# proj/x_y' in b for b in bodies.values())

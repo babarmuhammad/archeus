@@ -170,6 +170,7 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     this function."""
     md_path = os.path.join(project_path, filename)
     with _path_lock(md_path):
+        existed = os.path.exists(md_path)
         old = _read_text(md_path)
         if old is None:
             return False, '', ''   # its text is unknown: not ours to replace
@@ -195,6 +196,8 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
         # holdout, and it is the writer for all three machine-maintained blocks.
         if not _c.write_atomic(md_path, new):
             return False, old, old
+        if not existed:
+            _c.exclude_from_git(project_path, [filename])
     return True, old, new
 
 
@@ -1157,6 +1160,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     """Use Claude CLI (-p) to deeply analyze project and generate comprehensive CLAUDE.md."""
     md_path = os.path.join(project_path, 'CLAUDE.md')
     name = os.path.basename(project_path) or project_path
+    existed = os.path.exists(md_path)
 
     # Read existing CLAUDE.md.
     # Update mode = any existing content (not just files with AI marker).
@@ -1589,6 +1593,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         print("\n  Write error: CLAUDE.md untouched.")
         time.sleep(2)
         return
+    if not existed:
+        _c.exclude_from_git(project_path, ['CLAUDE.md'])
     print(f"  Done — CLAUDE.md {'updated' if is_update else 'written'}.")
     time.sleep(1)
 
@@ -1609,6 +1615,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
 def scaffold_claude_md(project_path, proj_folder=None):
     md_path = os.path.join(project_path, 'CLAUDE.md')
     name = os.path.basename(project_path) or project_path
+    existed = os.path.exists(md_path)
 
     existing = ''
     if os.path.exists(md_path):
@@ -1645,6 +1652,8 @@ def scaffold_claude_md(project_path, proj_folder=None):
         lambda now: replace_machine_blocks(now, new_autogen, new_sessions) if now else final)
     if written is None:
         return False
+    if not existed:
+        _c.exclude_from_git(project_path, ['CLAUDE.md'])
     try:
         from . import workspace
         workspace.update_manifest(project_path, proj_folder, 'scaffold')
