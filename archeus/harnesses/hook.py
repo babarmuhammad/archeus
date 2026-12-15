@@ -115,7 +115,7 @@ def _mailbox(box):
     # os.makedirs looks at the parent before it accepts an existing leaf, and an
     # execution may be refused its directory's metadata while its mailbox is open
     if not os.path.isdir(box):
-        os.makedirs(box, exist_ok=True)
+        os.makedirs(box, exist_ok=True, mode=0o700)
 
 
 def _write_json(box, name, obj):
@@ -201,7 +201,10 @@ def _reserve(box, body):
             continue                    # a concurrent hook took it: try the next
         part = os.path.join(box, '%d.req.part' % seq)
         try:
-            with open(part, 'w', encoding='utf-8') as f:
+            # the body carries the hook token and the tool's input: the part is
+            # private before a byte lands in it, whatever the process umask is
+            fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
                 json.dump(dict(body, seq=seq), f)
                 f.flush()
                 os.fsync(f.fileno())

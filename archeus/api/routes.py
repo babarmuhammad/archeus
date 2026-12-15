@@ -248,6 +248,7 @@ def launch_redeem(req):
             'name': (req.body.get('name') or '').strip() or 'browser (%s)' % req.body['platform'],
             'platform': req.body['platform'],
             'token_hash': auth.token_hash(token), 'scopes': list(minter[2]),
+            'expires_at': auth.iso_in(auth.PAIRED_TOKEN_DAYS * 86400),
             'supersede': minter[3], 'minted_by_device': minter[1]}, actor_id=minter[0], keyed=False)
     except errors.NotFound:
         raise Refused(401, 'invalid_launch_code') from None
