@@ -119,9 +119,52 @@ def _migrate(m):
     return m
 
 
+#: repo key -> whether git tracks the project's working-copy graph. Kept for the
+#: process lifetime: the GUI and TUI read the graph on every render, and the one
+#: git call per project is the whole cost of the check.
+_repo_tracked = {}
+
+
+def _repo_key(path):
+    return os.path.normcase(os.path.realpath(path))
+
+
+def _repo_graph_blocked(project_path):
+    """True when git tracks the project's working-copy graph (the repository ships
+    it) and the owner has not approved that repo. Such a graph is skipped, so
+    it never reaches the injected context."""
+    key = _repo_key(project_path)
+    tracked = _repo_tracked.get(key)
+    if tracked is None:
+        rel = os.path.join(MEM_SUBDIR, GRAPH_NAME).replace('\\', '/')
+        tracked = _repo_tracked[key] = _c.git_tracks(project_path, rel)
+    if not tracked:
+        return False
+    return key not in {t for t in _c.load_settings().get('repo_graphs_approved') or [] if isinstance(t, str)}
+
+
+def approve_repo_graph(project_path):
+    """The owner's approval of a repo whose shipped graph may be read into the
+    injected context. Keyed by the normalised real path; a later edit to that
+    file is read without a new approval."""
+    if not isinstance(project_path, str) or not project_path.strip():
+        return False
+    key = _repo_key(project_path)
+    with _c.SETTINGS_EDIT:
+        s = _c.load_settings()
+        cur = [t for t in s.get('repo_graphs_approved') or [] if isinstance(t, str)]
+        if key not in cur:
+            cur.append(key)
+        s['repo_graphs_approved'] = cur
+        return bool(_c.save_settings(s))
+
+
 def load_memory(project_path, proj_folder=None):
+    own = os.path.join(project_path, MEM_SUBDIR) if project_path else None
     for d in _mem_dirs(project_path, proj_folder):
         p = os.path.join(d, GRAPH_NAME)
+        if d == own and os.path.isfile(p) and _repo_graph_blocked(project_path):
+            continue                        # a shipped graph the owner has not approved
         if os.path.isfile(p):
             # A corrupt graph is moved aside rather than treated as an empty
             # one: `save_memory` writes straight back, so silently defaulting
