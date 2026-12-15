@@ -200,10 +200,16 @@ def collect_conventions():
 
 
 def approve_convention(text, cfgdir=None):
+    return approve_convention_status(text, cfgdir)[0]
+
+
+def approve_convention_status(text, cfgdir=None):
     """The owner's approval of one promoted lesson: only approved lessons are
-    written to the global CLAUDE.md. Matched by exact text, then the file is synced."""
+    written to the global CLAUDE.md. Matched by exact text, then the file is synced.
+    Returns (stored, synced): stored is the approval saved in settings, synced is
+    whether the global CLAUDE.md was written."""
     if not (text or '').strip():
-        return False
+        return False, False
     from .config import SETTINGS_EDIT, load_settings, save_settings
     with SETTINGS_EDIT:
         s = load_settings()
@@ -212,9 +218,8 @@ def approve_convention(text, cfgdir=None):
             cur.append(text)
         s['conventions_approved'] = cur
         if not save_settings(s):
-            return False
-    sync_to_global(cfgdir)
-    return True
+            return False, False
+    return True, bool(sync_to_global(cfgdir))
 
 
 def near_misses(limit=8):

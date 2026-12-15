@@ -4598,6 +4598,7 @@ async function convPin(text){
 }
 async function convApprove(text){
   const r=await post('/api/conventions/approve',{text});
+  if(r.ok&&!r.synced){toast('Approved, but the global CLAUDE.md was not written. Press Approve again to retry.','err');return;}
   toast(r.ok?'Approved — written to the global CLAUDE.md':'Not approved',r.ok?'ok':'err');
   drawConv();
 }

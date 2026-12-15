@@ -929,11 +929,26 @@ def seed_dir_ignore(d, patterns):
         return False
 
 
-def exclude_from_git(project_path, rel_paths):
+def _gi_escape(s):
+    """Literal text for a gitignore line: escape the glob characters, and a trailing
+    space (gitignore drops unescaped trailing spaces). The line starts with '/', so a
+    leading '#' or '!' cannot change its meaning."""
+    n = len(s) - len(s.rstrip(' '))
+    return re.sub(r'([\\\[\]*?])', r'\\\1', s[:len(s) - n]) + '\\ ' * n
+
+
+def _is_link(p):
+    return os.path.islink(p) or (hasattr(os.path, 'isjunction') and os.path.isjunction(p))
+
+
+def exclude_from_git(project_path, rel_paths, wild_name=False):
     """Add an anchored line per path in `rel_paths` (relative to `project_path`) to the
     repository's info/exclude, so files archeus created stay untracked without touching
     the user's tracked .gitignore. Only inside a git work tree. Whole-line idempotent.
-    Never raises: a failure is logged and the write that caused it has already happened."""
+    Paths are literal, except the file name when `wild_name` is set: the caller's glob.
+    Refuses, with a warning, when info/exclude or its folder is a link, or resolves
+    outside the git directory. Never raises: a failure is logged and the write
+    that caused it has already happened."""
     try:
         def git(*args):
             r = _proc.run(['git', '-C', project_path, *args], timeout=10)
@@ -943,7 +958,19 @@ def exclude_from_git(project_path, rel_paths):
             return
         prefix = git('rev-parse', '--show-prefix')[1]
         excl = os.path.join(project_path, git('rev-parse', '--git-path', 'info/exclude')[1])
-        want = ['/' + prefix + p.replace('\\', '/') for p in rel_paths]
+        common = os.path.realpath(os.path.join(project_path, git('rev-parse', '--git-common-dir')[1]))
+        if _is_link(excl) or _is_link(os.path.dirname(excl)) \
+                or not os.path.realpath(excl).startswith(common + os.sep):
+            log.warning('exclude_from_git: info/exclude of %s is a link or outside the git directory; not written', project_path)
+            return
+
+        def anchored(p):
+            p = p.replace('\\', '/')
+            if not wild_name:
+                return '/' + _gi_escape(prefix + p)
+            head, _, name = p.rpartition('/')
+            return '/' + _gi_escape(prefix + head) + ('/' if head else '') + name
+        want = [anchored(p) for p in rel_paths]
         text = ''
         if os.path.exists(excl):
             with open(excl, encoding='utf-8', errors='replace') as f:

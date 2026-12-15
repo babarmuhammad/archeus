@@ -149,3 +149,16 @@ def test_lessons_under_a_second_account_are_collected(monkeypatch, tmp_path):
                         lambda: [('default', conventions._c.config_dir),
                                  ('alt', alt)])
     assert any('ripgrep' in r['text'] for r in conventions.collect_conventions())
+
+
+def test_approve_reports_a_failed_global_sync(monkeypatch, tmp_path):
+    monkeypatch.setattr('claude_sessions.config.load_settings', lambda: {})
+    monkeypatch.setattr('claude_sessions.config.save_settings', lambda s: True)
+    monkeypatch.setattr(conventions, 'sync_to_global', lambda cfgdir=None: False)
+    assert conventions.approve_convention_status('always pin the lockfile') == (True, False)
+
+
+def test_approve_route_passes_the_sync_outcome(monkeypatch):
+    from claude_sessions import gui_api
+    monkeypatch.setattr(conventions, 'approve_convention_status', lambda t, d=None: (True, False))
+    assert gui_api.api_conventions_approve({}, {'text': 'x'}) == {'ok': True, 'synced': False}
