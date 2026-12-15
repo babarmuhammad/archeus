@@ -92,5 +92,6 @@ def test_one_missions_failed_round_does_not_starve_the_others_waiting_on_the_sam
     p.plan = plan
     event = SimpleNamespace(type='provider_terms.decided', seq=7,
                             subject=SimpleNamespace(id=None), payload=None)
-    p._handle(event)
-    assert planned == ['m1', 'm2']
+    with pytest.raises(W.consumers.Hold):              # m1 is held, the event comes round
+        p._handle(event)
+    assert planned == ['m1', 'm2']                      # and m2 still planned this pass

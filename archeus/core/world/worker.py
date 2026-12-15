@@ -31,6 +31,7 @@ log = logging.getLogger('archeus.core')
 
 BACKOFF_S = 60.0
 BACKOFF_MAX_S = 3600.0
+UNCOUNTED_PAUSE_S = 10.0     # one poll interval (runtime WORLD_POLL_S), owner Q161
 RETAIN_EVERY_S = 86400.0
 
 
@@ -58,11 +59,11 @@ class World:
         f = failed.entity
         if f.attempts >= world.MAX_ATTEMPTS:
             return False
-        if (f.failure or '').split(':', 1)[0] in world.UNCOUNTED:
-            return True
         at = _epoch(f.failed_at)
         if at is None:
             return True
+        if (f.failure or '').split(':', 1)[0] in world.UNCOUNTED:
+            return self.clock() >= at + UNCOUNTED_PAUSE_S
         return self.clock() >= at + backoff(f.attempts)
 
     def _heads(self):
@@ -207,7 +208,13 @@ class World:
     def _assess(self, repo, inspection=None, payload=None):
         iid = inspection if isinstance(inspection, str) else inspection.entity.id
         if payload is None:
-            payload = json.loads(artifacts.get(inspection.entity.payload_sha256))
+            try:
+                payload = json.loads(artifacts.get(inspection.entity.payload_sha256))
+            except (OSError, ValueError) as e:
+                # an unreadable or corrupt payload is no assessment this pass: the
+                # repository keeps its state, and the pass goes on to the others
+                log.warning('payload of %s unreadable, not assessed: %s', repo.path, e)
+                return
         with self.db.read() as conn:
             cs = world.constraints(conn, repo.project_id)
         findings = drift.evaluate(payload, cs)

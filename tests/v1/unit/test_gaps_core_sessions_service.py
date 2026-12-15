@@ -278,6 +278,18 @@ def test_a_harness_that_is_not_installed_refuses_before_anything_is_written(rig)
         assert rig.fa.asked == [] and rig.fb.asked == []      # not even asked of the world
 
 
+def test_an_adapter_whose_discovery_raises_is_refused_not_a_crash(rig):
+    # service.py:82-90 (adapter()): discover() is the harness's own code. A raise there
+    # used to escape as an internal error; it is a refusal of this harness, logged
+    # with its cause, and nothing is written
+    def broken():
+        raise RuntimeError('probe broke')
+    rig.fa.discover = broken
+    with pytest.raises(SV.Refused, match='fake_a is not installed'):
+        rig.service.register(USER, harness_id='fake_a', cwd=rig.cwd, project_id=rig.project.id)
+    assert rig.writes.calls == []
+
+
 def test_a_harness_that_does_not_declare_resume_cannot_be_resumed(rig):
     """service.py:85-87 — `missing = [c for c in need if c not in caps.capabilities]`:
     a resume of an adapter missing the `resume` capability is refused by name,

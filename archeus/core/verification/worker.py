@@ -258,9 +258,19 @@ class VerifyWorker:
                        verifier=_CODE, execution_id=e.id, revision=revision,
                        base_revision=base, workspace=ws, provenance=prov,
                        criteria=[dict(c, result='unknown') for c in auto])
-        self._run_and_record(out['verification_id'], m, t, root, ws, revision, base, cmds,
-                             out['verifier_version'])
+        try:
+            self._run_and_record(out['verification_id'], m, t, root, ws, revision, base, cmds,
+                                 out['verifier_version'])
+        except OSError as err:
+            self._settle_error(out['verification_id'], err)
         return True
+
+    def _settle_error(self, vid, err):
+        """A row started and then cut short by an OSError settles as an error, so it is
+        retried rather than left RUNNING for good (the planner counts RUNNING as covered)."""
+        log.warning('verification: %s could not run: %s', vid, err)
+        self._do(V.record, missions=self.missions, verification_id=vid,
+                 checks=[{'name': 'run', 'kind': 'git', 'result': 'error', 'detail': str(err)}])
 
     def _unreadable(self, t, e, err):
         log.warning('verification: task %s workspace could not be read: %s', t.id, err)
@@ -313,8 +323,17 @@ class VerifyWorker:
                 self._do(V.record, missions=self.missions, verification_id=vid,
                          checks=[evidence.check_of(cmd[0], cmd[1], argv, result)])
             except V.Refused as err:
-                # nothing awaits this attempt any more: its principal may go
-                log.info('verification: confined %s not recorded: %s', vid, err)
+                # the verdict is not kept: an error settles the row, so it is retried
+                # rather than left RUNNING; a row no longer RUNNING refuses this too
+                log.warning('verification: confined %s not recorded: %s', vid, err)
+                try:
+                    self._do(V.record, missions=self.missions, verification_id=vid,
+                             checks=[{'name': evidence.check_name(cmd[0], cmd[1]),
+                                      'kind': 'command', 'result': 'error',
+                                      'detail': 'verdict not recorded: %s' % err}])
+                except V.Refused as again:
+                    # nothing awaits this attempt any more: its principal may go
+                    log.info('verification: confined %s settled elsewhere: %s', vid, again)
         with self.db.read() as conn:     # K1: no store call may name a recorded workdir
             # workdir is a body field, not a column, and json_extract is banned (SQLite
             # floor): the LIKE decodes only the rows that hold a non-null workdir
@@ -429,15 +448,14 @@ class VerifyWorker:
                 tests, builds = evidence.commands(conn, m.project_id, root)
             cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
             integrated = m.integration_base is not None
-            before = self._tree_check(v.workspace) if integrated else None
+            before = self._tree_check(v.workspace, 'workspace_before') if integrated else None
             checks = evidence.run_commands(self.node, v.workspace, cmds, verification_id=v.id,
                                            timeout_s=self.timeout_s,
                                            verifier_version=v.verifier_version)
             checks = self._with_base(v.id, m, v.plan_id, root, v.base_revision, cmds, checks,
                                      v.verifier_version)
-            after = self._tree_check(v.workspace) if integrated else None
-            if before or after:
-                checks.append(before or after)
+            after = self._tree_check(v.workspace, 'workspace_after') if integrated else None
+            checks += [c for c in (before, after) if c]
             head = self.node.git_head(v.workspace) if integrated else None
             self._do(V.record, missions=self.missions, verification_id=v.id, checks=checks,
                      head=head)
@@ -514,13 +532,13 @@ class VerifyWorker:
 
     # ── verifying a mission's criteria (§11, §13) ──
 
-    def _tree_check(self, ws):
+    def _tree_check(self, ws, name='workspace'):
         """An integrated mission's workspace must hold no tracked change around its
         commands, and git must say so: the same rule the task path applies (§8.3)."""
         dirty = self.node.git_dirty(ws, tracked_only=True)
         if not dirty and dirty is not None:
             return None
-        return {'name': 'workspace', 'kind': 'git', 'result': 'error',
+        return {'name': name, 'kind': 'git', 'result': 'error',
                 'detail': ('tracked changes in the workspace' if dirty
                            else 'git status refused or unavailable for the workspace')}
 
@@ -569,23 +587,27 @@ class VerifyWorker:
                                 base_revision=m.integration_base, workspace=ws,
                                 criteria=crit) for i, crit in auto]
             integrated = m.integration_base is not None
-            before = self._tree_check(ws) if integrated else None
-            checks = evidence.run_commands(self.node, ws, cmds,
-                                           verification_id=started[0]['verification_id'],
-                                           timeout_s=self.timeout_s,
-                                           verifier_version=started[0]['verifier_version'])
-            checks = self._with_base(started[0]['verification_id'], m, plan.entity.id, root,
-                                     m.integration_base, cmds, checks,
-                                     started[0]['verifier_version'])
-            after = self._tree_check(ws) if integrated else None
-            if before or after:
-                checks.append(before or after)
-            started = [out['verification_id'] for out in started]
-            # the branch may have moved while the commands ran: the last record notes it
-            head = self.node.git_head(ws) if integrated else None
-            for n, vid in enumerate(started, 1):
+            vids = [out['verification_id'] for out in started]
+            try:
+                before = self._tree_check(ws, 'workspace_before') if integrated else None
+                checks = evidence.run_commands(self.node, ws, cmds,
+                                               verification_id=vids[0],
+                                               timeout_s=self.timeout_s,
+                                               verifier_version=started[0]['verifier_version'])
+                checks = self._with_base(vids[0], m, plan.entity.id, root,
+                                         m.integration_base, cmds, checks,
+                                         started[0]['verifier_version'])
+                after = self._tree_check(ws, 'workspace_after') if integrated else None
+                checks += [c for c in (before, after) if c]
+                # the branch may have moved while the commands ran: the last record notes it
+                head = self.node.git_head(ws) if integrated else None
+            except OSError as err:
+                for vid in vids:
+                    self._settle_error(vid, err)
+                return bool(auto or human)
+            for n, vid in enumerate(vids, 1):
                 self._do(V.record, missions=self.missions, verification_id=vid, checks=checks,
-                         head=head if n == len(started) else None)
+                         head=head if n == len(vids) else None)
         return bool(auto or human)
 
     # ── review (§14) ──

@@ -179,9 +179,15 @@ def test_an_exhausted_failure_is_never_due_even_long_ago():
     assert _due(_failed(app_world.MAX_ATTEMPTS,(NOW - timedelta(days=400)).isoformat())) is False
 
 
-def test_an_uncounted_failure_is_due_at_once_whatever_its_stamp():
-    future = (NOW + timedelta(hours=1)).isoformat()
-    assert _due(_failed(1, future, failure='revision_moved_during')) is True
+def test_an_uncounted_failure_waits_one_poll_interval_then_is_due():
+    # worker.py:UNCOUNTED_PAUSE_S (owner Q161, answer: pacing only, stays uncounted):
+    # a walk that keeps losing the race to HEAD is paced, not re-walked at once
+    assert _due(_failed(1, (NOW + timedelta(hours=1)).isoformat(),
+                        failure='revision_moved_during')) is False
+    assert _due(_failed(1, (NOW - timedelta(seconds=5)).isoformat(),
+                        failure='revision_moved_during')) is False
+    assert _due(_failed(1, (NOW - timedelta(seconds=11)).isoformat(),
+                        failure='revision_moved_during')) is True
 
 
 def test_a_z_suffixed_stamp_and_an_offset_stamp_are_the_same_instant():
