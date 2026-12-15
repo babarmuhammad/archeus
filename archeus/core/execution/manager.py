@@ -772,17 +772,18 @@ class ExecutionManager:
                 self._collect(e, p, st, budget_left=False)
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
-        if e.state != 'RUNNING':
+        if e.state not in ('RUNNING', 'STARTING'):
             p['advanced'] = time.monotonic()   # fyq1556: a wait (approval) is not quiet time
-        if e.state == 'RUNNING' and self._idle(e, p):
+        window = self.start_timeout if e.state == 'STARTING' else IDLE_OUTPUT_S  # Q355
+        if e.state in ('STARTING', 'RUNNING') and self._idle(e, p, window):
             e = self._reload(e)                # _control may have moved it in this pass
-            if e.state == 'RUNNING' and p.get('unreadable'):
+            if e.state in ('STARTING', 'RUNNING') and p.get('unreadable'):
                 p.setdefault('halt_why', 'the execution stream has been unreadable for %d s (%s)'
                              % (IDLE_OUTPUT_S, p['unreadable']))
                 self._halt(e, p)
                 did = True
-            elif e.state == 'RUNNING':
-                self._do(X.stop, execution_id=e.id, reason='no output for %d s' % IDLE_OUTPUT_S,
+            elif e.state in ('STARTING', 'RUNNING'):
+                self._do(X.stop, execution_id=e.id, reason='no output for %d s' % int(window),
                          stop_reason='output_idle')
                 did = True                     # a stop is work done this pass (Qwen T-2749 #8)
         return did
@@ -869,9 +870,10 @@ class ExecutionManager:
                 ExecutionManager._close_call(p, call_id)
                 p['advanced'] = max(p.get('advanced', seen), seen + OPEN_CALL_HOLD_S)
 
-    def _idle(self, e, p):
-        """p11 §15.4: True once the stream has not grown for IDLE_OUTPUT_S with no tool call
-        open. An open tool call holds the clock for at most OPEN_CALL_HOLD_S (Q155), and a
+    def _idle(self, e, p, window=IDLE_OUTPUT_S):
+        """p11 §15.4: True once the stream has not grown for `window` (IDLE_OUTPUT_S, or
+        start_timeout for a STARTING execution) with no tool call open. An open tool call
+        holds the clock for at most OPEN_CALL_HOLD_S (Q155), and a
         restart's replay holds it while it runs. An unreadable stream (or size) is not silence:
         it stops the clock only after IDLE_OUTPUT_S of unreadable passes, so the open-call hold
         bounds it, and the replay hold does not, since a replay of an unreadable stream never
@@ -902,7 +904,7 @@ class ExecutionManager:
             return False
         if size > p['size']:
             p['size'], p['advanced'] = size, now
-        return now - p.get('advanced', now) >= IDLE_OUTPUT_S
+        return now - p.get('advanced', now) >= window
 
     def _tail_budget(self, e, p):
         # one budgeted read; p11 §19 caps a tick at 256 KiB, so after a full batch the tick reads

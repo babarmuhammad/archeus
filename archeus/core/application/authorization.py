@@ -534,8 +534,8 @@ def _usable(conn, h, now, policy_version, step_up):
     if got is None or got.entity.state != 'APPROVED':
         return None
     a = got.entity
-    if a.kind == 'action' and a.expires_at <= now:
-        return None
+    if a.kind == 'action' and (a.expires_at is None or a.expires_at <= now):
+        return None                        # Q354: no deadline is never usable (fail closed)
     return None if _stale(a, policy_version, step_up) else a
 
 
@@ -689,7 +689,7 @@ def ineligible(conn, a, *, now, approve=True):
     refusing (reject, request_changes) needs the waiting check alone (§29.3).
     Read-only: the approval views compute it too."""
     from .commands import active_plan
-    if approve and a.expires_at <= now:
+    if approve and (a.expires_at is None or a.expires_at <= now):
         return 'expired', 'expired at %s' % a.expires_at
     got = rows.get(conn, entities.Mission, a.mission_id)
     if got is None:
@@ -1048,7 +1048,7 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
         d = record(tx, decision='ASK', outcome='ask', items=[item], reason=item['reason'], **kw)
         live = live_approval(tx.conn, h)
         if live is not None and live.entity.state == 'APPROVED' and (
-                live.entity.expires_at <= tx.now):
+                live.entity.expires_at is None or live.entity.expires_at <= tx.now):
             lifecycle.fire(tx, entities.Approval, live.entity.id, 'ttl_elapsed', actor=actor,
                            reason='expired at %s' % live.entity.expires_at)
         a, _new = request(tx, actor=actor, kind='action', mission=mission, plan=plan,
