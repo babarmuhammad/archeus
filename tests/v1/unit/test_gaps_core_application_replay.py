@@ -471,9 +471,11 @@ def test_a_mission_alone_replays_honestly(db):
     user, system, k = _world(db, exec_state='ENDED_OK')
     result = _read(db, k['mission'])
     assert result['mission_id'] == k['mission']
-    assert result['starting_state'] == {'source': 'Mission.integration_head',
+    assert result['starting_state'] == {'source': 'Mission.integration_base',
                                         'revision': None, 'answer': 'UNKNOWN',
                                         'reason': 'starting_state_not_recorded'}
+    assert result['current_state']['source'] == 'Mission.integration_head'
+    assert result['current_state']['answer'] == 'UNKNOWN'
     assert [(r['machine'], r['answer']) for r in result['records']] == [
         ('mission', 'MAY-HAVE-TAKEN-EFFECT'), ('plan', 'AUTHORIZED'),
         ('task', 'INTENDED'), ('execution', 'RECORDED')]

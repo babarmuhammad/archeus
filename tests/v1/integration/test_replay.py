@@ -124,9 +124,11 @@ def test_scope_authority_and_existing_start_bindings(db, actor):
     _tx(db, lambda tx: tx.insert(entities.PolicyDecision(id=pd, mission_id=mid,
         stage='plan', decision='ALLOW', outcome='auto_approved', reason='policy'), actor=actor))
     _tx(db, lambda tx: tx.update(entities.Mission, mid,
-        {'integration_head': 'c' * 40}, actor=actor))
+        {'integration_base': 'b' * 40, 'integration_head': 'c' * 40}, actor=actor))
     result = _read(db, mid)
-    assert result['starting_state'] == {'source': 'Mission.integration_head',
+    assert result['starting_state'] == {'source': 'Mission.integration_base',
+        'revision': 'b' * 40, 'answer': 'RECORDED', 'reason': 'existing_commit_binding'}
+    assert result['current_state'] == {'source': 'Mission.integration_head',
         'revision': 'c' * 40, 'answer': 'RECORDED', 'reason': 'existing_commit_binding'}
     starts = {e['id']: e['starting_state'] for e in result['executions']}
     assert starts[seeded]['revision'] == 'a' * 40 and starts[seeded]['source'] == 'Execution.seed_revision'

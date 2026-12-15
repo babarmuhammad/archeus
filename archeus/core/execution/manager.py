@@ -758,7 +758,18 @@ class ExecutionManager:
                 self._do(X.lost, execution_id=e.id,
                          reason='the process is gone and left no readable exit')
                 return True
-            self._collect(e, p, st, budget_left=not p.get('backlog'))
+            try:
+                self._collect(e, p, st, budget_left=not p.get('backlog'))
+            except OSError as err:
+                # fyq1633: the exit is observed but its stream is not readable. Retried under the
+                # lost_after clock; past it the observed exit ends the execution without output
+                since = p.setdefault('unread_since', time.monotonic())
+                if time.monotonic() - since < self.lost_after:
+                    log.warning('execution %s: exit output unreadable this pass: %s', e.id, err)
+                    return True
+                p['no_output'] = True
+                p.pop('backlog', None)         # nothing more can be read from this stream
+                self._collect(e, p, st, budget_left=False)
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
         if e.state != 'RUNNING':
@@ -1140,7 +1151,15 @@ class ExecutionManager:
             self._tail_budget(e, p)
             while p['backlog']:             # collected after a restart: no next tick reads it
                 self._tail_budget(e, p)
-        result = adapter.collect_result(handle)
+        if p.get('no_output'):
+            # fyq1633: the observed exit stands; its output and usage were never readable
+            result = base.ExecutionResult(
+                exit_reason='killed' if e.state == 'STOPPING' else (
+                    'ok' if st.exit_code == 0 else 'error'),
+                exit_code=st.exit_code,
+                transcript_path=os.path.join(handle.exec_dir, 'stream.jsonl'))
+        else:
+            result = adapter.collect_result(handle)
         cancelled = getattr(self.node, 'cancelled', lambda handle, seq: False)(handle, p['seq'])
         self.node.ended(handle, st.exit_code, p['seq'])
         if e.state not in _ENDED:

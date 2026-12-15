@@ -1557,6 +1557,7 @@ interface Replay {
   mission_id: string;
   records: ReplayRecord[];
   starting_state: ReplayBinding;
+  current_state: ReplayBinding;
   tasks: ReplayTask[];
   executions: ReplayExecution[];
   policy_decisions: ReplayPolicyDecision[];
