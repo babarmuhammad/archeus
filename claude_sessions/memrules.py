@@ -187,6 +187,9 @@ def sync_rules(project_path, proj_folder, mem):
     failed = False
     try:
         os.makedirs(rules_dir, exist_ok=True)
+        if any(len(named) >= 2 for named in by_unit.values()) \
+                and not _c.seed_dir_ignore(rules_dir, [RULE_PREFIX + '*']):
+            _c.exclude_from_git(project_path, ['.claude/rules/%s*.md' % RULE_PREFIX])
         keep = set()
         taken = set()
         cap = _stem_cap(rules_dir)

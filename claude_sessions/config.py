@@ -869,37 +869,93 @@ def _ensure_dir(d):
             return
         work = parent
     ign = os.path.join(work, '.gitignore')
+    if _create_new(ign, _MARKER):
+        return
+    # a dangling link is not a file: replace the link itself (os.replace never writes
+    # through it), so the marker still lands and nothing is written to its target
+    if os.path.islink(ign) and not os.path.exists(ign):
+        _prune_stale_temps(ign)
+        # exclusive, unique temp: a planted link or hard link at a fixed name is never written through
+        tmp = '%s.%d.%d.%s.tmp' % (ign, os.getpid(), threading.get_ident(), secrets.token_hex(4))
+        created = False
+        try:
+            with open(tmp, 'x', encoding='utf-8') as f:
+                created = True
+                f.write(_MARKER)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, ign)
+        except OSError:
+            if created:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+
+def _create_new(path, text):
+    """Write `text` to `path` only if nothing is there. 'x' is exclusive: an existing
+    file, directory or link (even a dangling one) is left alone, never written through.
+    ASCII: these files land in other people's repositories. True when written."""
     try:
-        # 'x' is exclusive: an existing file, directory or link (even a dangling one) is
-        # left alone, never written through. ASCII: this file lands in other people's repositories
-        with open(ign, 'x', encoding='utf-8') as f:
-            f.write(_MARKER)
+        with open(path, 'x', encoding='utf-8') as f:
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())    # a crash must not leave an empty marker that is never rewritten
+        return True
     except OSError:
-        # a dangling link is not a file: replace the link itself (os.replace never writes
-        # through it), so the marker still lands and nothing is written to its target
-        if os.path.islink(ign) and not os.path.exists(ign):
-            _prune_stale_temps(ign)
-            # exclusive, unique temp: a planted link or hard link at a fixed name is never written through
-            tmp = '%s.%d.%d.%s.tmp' % (ign, os.getpid(), threading.get_ident(), secrets.token_hex(4))
-            created = False
-            try:
-                with open(tmp, 'x', encoding='utf-8') as f:
-                    created = True
-                    f.write(_MARKER)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(tmp, ign)
-            except OSError:
-                if created:
-                    try:
-                        os.unlink(tmp)
-                    except OSError:
-                        pass
+        return False
 
 
 _MARKER = '# archeus keeps machine-local state here. Never commit it.\n*\n'
+
+
+def seed_dir_ignore(d, patterns):
+    """Ignore, through `d/.gitignore`, the files archeus writes into `d` next to the
+    user's own (a `.claude/rules` folder, say). The file lists only `patterns` and
+    itself. True when that `.gitignore` is archeus's (made now, or already holding
+    exactly this text). False when the user has their own, or it is a link: then the
+    caller falls back to exclude_from_git and leaves the user's file alone."""
+    ign = os.path.join(d, '.gitignore')
+    text = ''.join(p + '\n' for p in [*patterns, '.gitignore'])
+    if _create_new(ign, text):
+        return True
+    if os.path.islink(ign):
+        return False
+    try:
+        with open(ign, encoding='utf-8') as f:
+            return f.read() == text
+    except OSError:
+        return False
+
+
+def exclude_from_git(project_path, rel_paths):
+    """Add an anchored line per path in `rel_paths` (relative to `project_path`) to the
+    repository's info/exclude, so files archeus created stay untracked without touching
+    the user's tracked .gitignore. Only inside a git work tree. Whole-line idempotent.
+    Never raises: a failure is logged and the write that caused it has already happened."""
+    try:
+        def git(*args):
+            r = _proc.run(['git', '-C', project_path, *args], timeout=10)
+            return (1, '') if r is None else (r.returncode, r.stdout.strip())
+        rc, inside = git('rev-parse', '--is-inside-work-tree')
+        if rc or inside != 'true':
+            return
+        prefix = git('rev-parse', '--show-prefix')[1]
+        excl = os.path.join(project_path, git('rev-parse', '--git-path', 'info/exclude')[1])
+        want = ['/' + prefix + p.replace('\\', '/') for p in rel_paths]
+        text = ''
+        if os.path.exists(excl):
+            with open(excl, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+        add = [w for w in want if w not in text.splitlines()]
+        if not add:
+            return
+        os.makedirs(os.path.dirname(excl), exist_ok=True)
+        with open(excl, 'a', encoding='utf-8') as f:
+            f.write(('' if not text or text.endswith('\n') else '\n') + ''.join(w + '\n' for w in add))
+    except Exception as e:
+        log.warning('exclude_from_git: could not ignore %s in %s: %s', rel_paths, project_path, e)
 
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue
