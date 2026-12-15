@@ -655,15 +655,15 @@ function ChatEstop() {
   );
 }
 
-/** `stop` on a running mission (P19 B10, C-33): one card that, confirmed,
- * pauses then cancels it; Core does both in the confirming turn. */
+/** `stop` on a running mission (P19 B10, C-33; Q332): one card that, confirmed,
+ * pauses it; Core does it in the confirming turn, and the work is kept. */
 function ChatStop({ id, conversation, message }: { id: string; conversation: string; message: string }) {
   const m = useRead<{ state: string; title: string }>(paths.getMission(id));
   const open = m.data && (m.data.state === 'EXECUTING' || m.data.state === 'PAUSED');
   return (
     <article className="card" aria-label="stop mission" data-ref={`mission:${id}`}>
       <p>
-        Stop {m.data ? `“${m.data.title}”` : 'this mission'}: it is paused, then cancelled. A cancelled mission does not come back.
+        Stop {m.data ? `“${m.data.title}”` : 'this mission'}: it is paused and its work is kept. Saying resume continues it.
       </p>
       {m.data && !open ? (
         <p className="hint">
@@ -681,12 +681,23 @@ function ChatStop({ id, conversation, message }: { id: string; conversation: str
 /** A `cancel`, `pause` or `resume` ask (T-151 G6, A-PAUSE-1206): Core said what it would do and changed nothing.
  * Its own word confirms it, through the same chat confirm the `stop` card uses. */
 function ChatAsk({ type, id, conversation, message, says }: { type: 'cancel' | 'pause' | 'resume'; id: string; conversation: string; message: string; says: string }) {
+  const [pin, setPin] = useState('');
+  const capability = useRead<Sync>(paths.sync()).data?.client.capabilities.step_up;
+  // a paired PIN client cancels with its PIN (fyq1601, Q139); a local client needs none
+  const needsPin = type === 'cancel' && capability === 'pin';
+  const cancelClosed = type === 'cancel' ? stepUpBlocked(capability, pin) : null;
   return (
     <article className="card" aria-label={`${type} mission`} data-ref={`mission:${id}`}>
       <p>{says}</p>
       <div className="row">
+        {needsPin ? (
+          <label className="pin">
+            This client’s PIN (cancelling from a paired client needs it)
+            <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
+          </label>
+        ) : null}
         {type === 'cancel'
-          ? <ActionButton label="Cancel mission" scope="control" kind="danger" run={(key) => api.postMessage(send(), conversation, { text: 'cancel', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
+          ? <ActionButton label="Cancel mission" scope="control" kind="danger" disabled={cancelClosed} sig={needsPin ? pin : undefined} run={(key) => api.postMessage(send(), conversation, { text: 'cancel', confirm: { message_id: message }, step_up: needsPin ? pin : undefined, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
           : type === 'pause'
             ? <ActionButton label="Pause mission" scope="control" kind="secondary" run={(key) => api.postMessage(send(), conversation, { text: 'pause', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
             : <ActionButton label="Resume mission" scope="control" kind="secondary" run={(key) => api.postMessage(send(), conversation, { text: 'resume', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />}
