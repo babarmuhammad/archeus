@@ -57,7 +57,7 @@ def test_r52_fyq172_mission_command_that_dirties_the_tree_is_no_pass(rig):
     assert r.worker.pass_once() == {'changed': True, 'did': 'verify_mission'}
     (v,) = r.rows('mission')
     assert v.state == 'ERROR', 'a tracked change after the command is no pass: %r' % v.state
-    assert [c['name'] for c in v.checks if c['result'] == 'error'] == ['workspace']
+    assert [c['name'] for c in v.checks if c['result'] == 'error'] == ['workspace_after']
     assert {'tracked_only': True} in state['asked']
 
 
@@ -72,4 +72,4 @@ def test_r52_fyq172_mission_retry_that_dirties_the_tree_is_no_pass(rig):
     assert r.worker.pass_once() == {'changed': True, 'did': 'verify_mission'}
     v = r.verification(vid)
     assert v.state == 'ERROR', 'the retry of a dirtied tree is no pass: %r' % v.state
-    assert [c['name'] for c in v.checks if c['result'] == 'error'] == ['workspace']
+    assert [c['name'] for c in v.checks if c['result'] == 'error'] == ['workspace_after']
