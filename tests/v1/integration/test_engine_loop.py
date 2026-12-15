@@ -150,7 +150,8 @@ def _an_end_being_recorded_is_not_idle(archeus_home, monkeypatch, *, restart):
     reached, release = _held_collect(monkeypatch)
     tc = TempCore(archeus_home, idle_s=0.05, ports=runtime.Ports(
         brain=P.FixedPlanBrain(engine.SKELETON_PLAN),
-        scenarios={'work': [{'sleep': 2}]})).start()
+        scenarios={'work': [{'sleep': 2}, {'emit': {'type': 'result', 'summary': (
+            'Goal: the work\nDecisions taken: none\nNext steps: none')}}]})).start()
     try:
         mid = _mission(tc)
         _wait(lambda: [e for e in tc.client().events(0) if e['type'] == 'execution.started'],
