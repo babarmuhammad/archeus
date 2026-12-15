@@ -14,6 +14,7 @@ export const BUDGETS = [
 export function policyProblem(d: PolicyDraft): string | null {
   const whole = (v: string) => /^\d+$/.test(v.trim());
   if (!/^-?\d+$/.test(d.priority.trim())) return 'The priority is a whole number.';
+  if (Number(d.priority) < 1) return 'The priority is a whole number of 1 or more.'; // Core refuses below 1 (entities.py _MIN1)
   for (const k of ['allocation_pct', 'reserve_pct', 'brain_reserve_pct'] as const) if (!whole(d[k])) return 'A share is a whole number from 0 to 100.';
   if (Number(d.allocation_pct) > 100) return 'The allocation ceiling is at most 100%.';
   if (Number(d.reserve_pct) + Number(d.brain_reserve_pct) > Number(d.allocation_pct)) return 'The two reserves together cannot exceed the allocation ceiling.';

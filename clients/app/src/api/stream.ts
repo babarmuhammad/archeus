@@ -39,7 +39,7 @@ function parse(block: string): Frame | null {
   const f: Frame = { event: 'message' };
   let seen = false;
   let comment = false;
-  let bad = false;
+  const data: string[] = [];
   for (const line of block.split('\n')) {
     if (!line) continue;
     if (line.startsWith(':')) {
@@ -54,15 +54,15 @@ function parse(block: string): Frame | null {
       if (/^\d{1,18}$/.test(v)) f.id = v;
     }
     else if (k === 'event') f.event = v;
-    else if (k === 'data') {
-      try {
-        f.data = JSON.parse(v);
-      } catch {
-        bad = true;
-      }
+    else if (k === 'data') data.push(v); // SSE: the data lines of one event are joined with newlines
+  }
+  if (data.length) {
+    try {
+      f.data = JSON.parse(data.join('\n'));
+    } catch {
+      return { event: DROPPED, id: f.id };
     }
   }
-  if (bad) return { event: DROPPED, id: f.id };
   return seen ? f : comment ? { event: HEARTBEAT } : null;
 }
 

@@ -23,15 +23,17 @@ export interface Kept {
 export const mayKeep = (c: Pick<Client, 'origin' | 'scopes'>) => !(c.origin === 'paired' && c.scopes.every((s) => s === 'observe'));
 
 /** The mission states that have ended: nothing about them is Now's. */
-export const ENDED: readonly string[] = ['COMPLETED', 'CANCELLED', 'FAILED'];
+export const ENDED: readonly string[] = ['COMPLETED', 'CANCELLED']; // a FAILED mission can still be replanned or cancelled
 
 /** What is kept of a read: the missions that have not ended — the ones Now
  * shows working, and the ones that wait on you (an approval, a pause, a block),
- * whose titles name what Needs you and the digest point at (R13-02). */
+ * whose titles name what Needs you and the digest point at (R13-02). A read
+ * without a missions list is not kept (undefined), so the last good one stays. */
 export const keptData = (path: string, data: unknown): unknown => {
   if (path !== paths.listMissions()) return data;
   const missions = (data as Partial<MissionList> | null)?.missions;
-  return { missions: Array.isArray(missions) ? missions.filter((m) => !ENDED.includes(m.state)) : [] };
+  if (!Array.isArray(missions)) return undefined;
+  return { missions: missions.filter((m) => !ENDED.includes(m.state)) };
 };
 
 /** When the oldest kept read was taken: what the whole snapshot is "as of". */
@@ -64,7 +66,9 @@ function db<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T
 
 export function keep(path: string, data: unknown, seq: number | undefined): Promise<void> | undefined {
   if (!NOW_READS.includes(path)) return;
-  const k: Kept = { origin: location.origin, path, data: keptData(path, data), seq: seq ?? null, at: new Date().toISOString() };
+  const kept = keptData(path, data);
+  if (kept === undefined) return;
+  const k: Kept = { origin: location.origin, path, data: kept, seq: seq ?? null, at: new Date().toISOString() };
   return db('readwrite', (s) => s.put(k, `${k.origin} ${path}`)).then(() => undefined, () => undefined);
 }
 

@@ -53,8 +53,8 @@ test('a stale check with a non-string subject id names no read path', () => {
 });
 
 // ── T-9025 F2: a 200 body without missions must not throw in the effect ──
-test('keptData gives no missions for a missions body without the list', () => {
-  assert.deepEqual(keptData(paths.listMissions(), {}), { missions: [] });
+test('keptData keeps nothing for a missions body without the list, so the last good snapshot stays (T-9501 F6)', () => {
+  assert.equal(keptData(paths.listMissions(), {}), undefined);
 });
 
 test('keptData keeps the missions that have not ended', () => {
