@@ -175,6 +175,8 @@ def candidates(conn, e):
     for a in enabled(conn):
         if e.seq <= a.armed_seq:
             continue
+        if not isinstance(a.trigger, dict) or a.trigger.get('type') != e.type:
+            continue
         trigger = _armed_trigger(a.id, a.trigger)
         if trigger is None:
             continue
@@ -597,11 +599,18 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
         raise ValueError('days is 1..180')
     a = get_automation(conn, automation_id, runs=0)
     if a['trigger'].get('kind') == 'schedule':
+        period = matcher.valid_every_s(a['trigger'])
+        if period is None:
+            return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': [],
+                    'scheduled': 0, 'refused': 'every is not a period of %d s to %d s'
+                    % (matcher.MIN_EVERY_S, matcher.MAX_EVERY_S)}
         return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': [],
-                'scheduled': days * 86400 // matcher.every_s(a['trigger'])}
-    trigger = _armed_trigger(automation_id, a['trigger'])
-    if trigger is None:
-        return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': []}
+                'scheduled': days * 86400 // period}
+    try:
+        trigger = matcher.validate_trigger(a['trigger'], ev.REGISTRY)
+    except matcher.Invalid as exc:
+        return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': [],
+                'refused': str(exc)}
     get = _lazy(conn, homes)
     since = _ago(now, days * 86400)
     hits, examined = [], 0

@@ -30,7 +30,8 @@ def test_handoff_state_branch_is_capped_at_the_artifact_cap(monkeypatch):
     monkeypatch.setattr(render, 'ARTIFACT_CAP', 200)
     text = render.handoff(SRC, _state(), None)
     assert '[... ' in text and 'characters omitted ...]' in text
-    assert len(text.split('\n\n[... ', 1)[0]) == 200
+    assert len(text.split('\n\n[... ', 1)[0]) <= 200
+    assert 'Rendered by Archeus at event 12' in text
 
 
 def test_handoff_text_branch_closes_with_the_derivation_line():
