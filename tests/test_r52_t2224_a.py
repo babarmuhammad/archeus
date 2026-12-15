@@ -63,7 +63,7 @@ def test_ai_context_session_prompts_are_redacted(tmp_path, monkeypatch):
 def test_conventions_block_is_redacted(monkeypatch):
     tok = _token()
     monkeypatch.setattr(conventions, 'collect_conventions',
-                        lambda: [{'text': f'always pass the key {tok} to the deploy script'}])
+                        lambda: [{'text': f'always pass the key {tok} to the deploy script', 'approved': True}])
     block = conventions.build_block()
     assert 'always pass the key' in block
     assert tok not in block

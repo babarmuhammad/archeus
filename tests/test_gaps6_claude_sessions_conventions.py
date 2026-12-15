@@ -176,7 +176,7 @@ def test_max_tokens_exact_bound_accepted_next_item_excluded(monkeypatch):
     first = '- ' + 'x' * (first_len - 2)
     assert len(HEADER + '\n' + first) == conventions.MAX_TOKENS
     monkeypatch.setattr(conventions, 'collect_conventions',
-                        lambda: [{'text': first[2:]}, {'text': 'y'}])
+                        lambda: [{'text': first[2:], 'approved': True}, {'text': 'y', 'approved': True}])
     assert conventions.build_block() == HEADER + '\n' + first
 
 

@@ -4577,7 +4577,8 @@ async function drawConv(){
   const promoted=rows.length
     ?`<div class="clog">${rows.map(r=>`<div>${esc(r.text||'')}
         <span class="tag">${r.projects} project${r.projects===1?'':'s'}</span>
-        ${r.pinned?'<span class="tag">pinned</span>':''}</div>`).join('')}</div>`
+        ${r.pinned?'<span class="tag">pinned</span>':''}
+        ${r.approved?'<span class="tag">approved</span>':`<button class="btn sm" onclick="convApprove(${hesc(r.text)})">Approve</button>`}</div>`).join('')}</div>`
     :'<div class="empty">Nothing qualifies yet — but these are close:</div>';
   /* The old empty state was a dead end: it stated a fact and offered no way to
      change it, so the card stayed empty forever. A near-miss with its own Pin
@@ -4593,6 +4594,11 @@ async function drawConv(){
 async function convPin(text){
   const r=await post('/api/conventions/pin',{text});
   toast(r.ok?`Pinned in ${r.pinned} place(s) — now promotable`:'Nothing matched',r.ok?'ok':'err');
+  drawConv();
+}
+async function convApprove(text){
+  const r=await post('/api/conventions/approve',{text});
+  toast(r.ok?'Approved — written to the global CLAUDE.md':'Not approved',r.ok?'ok':'err');
   drawConv();
 }
 function gmdAcct(dir){GMDACCT=dir;drawPage('globalmd');}

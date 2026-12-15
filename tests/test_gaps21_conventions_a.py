@@ -85,7 +85,7 @@ def test_sync_over_a_blank_global_file_writes_the_block_without_a_leading_gap(
     cfg = tmp_path / 'cfg'
     cfg.mkdir()
     (cfg / 'CLAUDE.md').write_text('  \n\n', encoding='utf-8')
-    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_to_global': True})
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_to_global': True, 'conventions_approved': [RULE]})
     _graphs(monkeypatch, [('p1', [_lesson(RULE)]), ('p2', [_lesson(RULE)])])
     assert conventions.sync_to_global(str(cfg)) is True
     text = (cfg / 'CLAUDE.md').read_text(encoding='utf-8')
@@ -97,6 +97,6 @@ def test_sync_over_a_blank_global_file_writes_the_block_without_a_leading_gap(
 def test_a_first_rule_over_the_budget_does_not_leave_an_empty_heading(monkeypatch):
     long_rule = 'word ' * 300
     monkeypatch.setattr(conventions, 'collect_conventions', lambda: [
-        {'text': long_rule, 'score': 1, 'projects': 2, 'pinned': False}])
+        {'text': long_rule, 'score': 1, 'projects': 2, 'pinned': False, 'approved': True}])
     body = conventions.build_block()
     assert body == '' or len(body.splitlines()) > 1

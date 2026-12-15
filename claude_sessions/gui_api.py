@@ -2287,6 +2287,12 @@ def api_conventions_sync(q, body):
     return {'ok': bool(ok)}
 
 
+def api_conventions_approve(q, body):
+    from . import conventions
+    ok = conventions.approve_convention((body or {}).get('text', ''), (body or {}).get('cfgdir'))
+    return {'ok': bool(ok)}
+
+
 # ── Claude Code's own client state ───────────────────────────
 
 def api_client_usage(q, body):
@@ -5456,6 +5462,7 @@ POST_ROUTES = {
     '/api/health/allowlist': api_health_allowlist,
     '/api/conventions/sync': api_conventions_sync,
     '/api/conventions/pin': api_conventions_pin,
+    '/api/conventions/approve': api_conventions_approve,
     '/api/brief/dismiss': api_brief_dismiss,
     '/api/cc-settings': api_cc_settings_set,
     '/api/automode': api_automode_set,

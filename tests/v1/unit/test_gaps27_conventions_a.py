@@ -218,9 +218,9 @@ def test_build_block_stops_at_the_first_rule_over_budget(monkeypatch):
     """conventions.py:212-213: the loop `break`s at the first overflow, so a short
     rule ranked after a long one is dropped too. It does not skip ahead."""
     monkeypatch.setattr(conventions, 'collect_conventions', lambda: [
-        {'text': 'short rule'},
-        {'text': 'word ' * 300},
-        {'text': 'tiny one'},
+        {'text': 'short rule', 'approved': True},
+        {'text': 'word ' * 300, 'approved': True},
+        {'text': 'tiny one', 'approved': True},
     ])
     body = conventions.build_block()
     assert 'short rule' in body
@@ -233,6 +233,7 @@ def test_multi_line_summary_breaks_the_bullet_block(monkeypatch):
     therefore puts a raw line into the CLAUDE.md block, here a markdown heading.
     Every line under the heading should be a bullet."""
     text = 'keep the changelog short\n## Injected heading'
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_approved': [text]})
     _graphs(monkeypatch, [('p1', [_lesson(text)]), ('p2', [_lesson(text)])])
     lines = conventions.build_block().splitlines()[1:]
     assert lines and all(line.startswith('- ') for line in lines)
@@ -259,7 +260,7 @@ def test_sync_is_idempotent(tmp_path, monkeypatch):
     and leaves the bytes alone."""
     cfg = tmp_path / 'cfg'
     cfg.mkdir()
-    monkeypatch.setattr(config, 'load_settings', lambda: {})
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_approved': [RULE]})
     _graphs(monkeypatch, [('p1', [_lesson(RULE)]), ('p2', [_lesson(RULE)])])
     assert conventions.sync_to_global(str(cfg)) is True
     first = (cfg / 'CLAUDE.md').read_bytes()
@@ -274,7 +275,7 @@ def test_sync_appends_below_a_bom_without_losing_it(tmp_path, monkeypatch):
     cfg = tmp_path / 'cfg'
     cfg.mkdir()
     (cfg / 'CLAUDE.md').write_bytes(b'\xef\xbb\xbfintro line\n')
-    monkeypatch.setattr(config, 'load_settings', lambda: {})
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_approved': [RULE]})
     _graphs(monkeypatch, [('p1', [_lesson(RULE)]), ('p2', [_lesson(RULE)])])
     assert conventions.sync_to_global(str(cfg)) is True
     raw = (cfg / 'CLAUDE.md').read_bytes()
@@ -291,7 +292,7 @@ def test_stripping_a_block_keeps_the_prose_above_it(tmp_path, monkeypatch):
     marker_end = config._CONV_END
     content = ('keep me\r\n' + marker_start + '\nold body\n' + marker_end + '\r\n')
     (cfg / 'CLAUDE.md').write_bytes(content.encode('utf-8'))
-    monkeypatch.setattr(config, 'load_settings', lambda: {})
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_approved': [RULE]})
     _graphs(monkeypatch, [])
     assert conventions.sync_to_global(str(cfg)) is True
     raw = (cfg / 'CLAUDE.md').read_bytes()
