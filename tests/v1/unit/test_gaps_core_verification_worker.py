@@ -827,6 +827,22 @@ def test_a_mission_branch_that_moved_on_disk_is_noted_and_nothing_is_verified(ri
     assert r.rows('mission') == [] and r.node.calls == ['git_head']
 
 
+def test_a_mission_workspace_dirty_before_and_after_the_checks_names_both(rig):
+    # worker.py:434-435 and 576-577 (§8.3): a tracked change in the integrated
+    # workspace before the commands is an error check, and one after them is another.
+    # `before or after` kept only the first, so a tree dirtied while the checks ran
+    # went unseen on a row that was already dirty before they started
+    r = rig(mission_state='VERIFYING', base=BASE, head=REV, task_state='SUCCEEDED',
+            success=(AUTO,),
+            node=_Node(git_head=_script(REV), git_dirty=_script(True),
+                       run_check=_script(_result())))
+    assert r.worker._verify_mission(r.mid) is True
+    v = r.rows('mission')[-1]
+    assert [c['name'] for c in v.checks][-2:] == ['workspace_before', 'workspace_after']
+    assert all(c['result'] == 'error' for c in v.checks[-2:])
+    assert v.state == 'ERROR'
+
+
 def test_only_the_last_record_of_a_mission_criterion_carries_the_head(rig):
     # worker.py:459-463 (§11): the head read after the commands ran goes to the
     # LAST record of the pass only — given to every one, it would move the branch
@@ -927,3 +943,61 @@ def test_a_merge_that_reports_merged_with_no_head_is_not_a_change_so_the_loop_wa
         assert r.worker.pass_once() == {'changed': False}
     assert r.task().integration_state == 'MERGING'
     assert r.node.calls.count('git_merge') == 3
+
+
+def test_a_task_whose_git_read_fails_mid_run_settles_its_row_as_an_error(rig):
+    # worker.py:103-107 and 260-262 (§8): an OSError raised after a row was started
+    # used to be logged and dropped, so the row stayed RUNNING, the planner counted it
+    # as covered, and nothing ever retried it. The row settles as an error instead, so
+    # it can be retried like any other error row
+    reads = []
+
+    def git_head(ws, *a, **k):
+        reads.append(ws)
+        if len(reads) > 1:
+            raise OSError('git read failed')
+        return REV
+    r = rig(workdir='ws', node=_Node(git_head=git_head, branch_exists=_script(False),
+                                     run_check=_script(_result())))
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    v = r.one()
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'git read failed' in v.checks[-1]['detail']
+
+
+def test_a_mission_whose_git_read_fails_mid_run_settles_its_rows_as_errors(rig):
+    # worker.py:103-107 and 576-580 (§8, §11): the same as for a task: a mission
+    # criterion started and then cut short by an OSError stays RUNNING for good
+    reads = []
+
+    def git_head(ws, *a, **k):
+        reads.append(ws)
+        if len(reads) > 1:
+            raise OSError('git read failed')
+        return REV
+    r = rig(mission_state='VERIFYING', base=BASE, head=REV, task_state='SUCCEEDED',
+            success=(AUTO,), node=_Node(git_head=git_head, git_dirty=_script(False),
+                                        run_check=_script(_result())))
+    assert r.worker._verify_mission(r.mid) is True
+    v = r.rows('mission')[-1]
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'git read failed' in v.checks[-1]['detail']
+
+
+def test_a_confined_verdict_refused_for_its_evidence_settles_the_row_as_an_error(
+        rig, monkeypatch, stage):
+    # worker.py:310-315 (§8.3): a verdict whose stored output the store does not hold
+    # is refused by V.record. Logged at info and dropped, that left the row RUNNING
+    # with nothing awaiting it, so the planner counted it as covered for good. The
+    # refusal now settles the row as an error, so it can be retried
+    from archeus.core.verification import evidence
+    monkeypatch.setattr(V, 'CONFINED_VERIFICATION_ENABLED', True)
+    monkeypatch.setattr(evidence.store, 'put', lambda data: 'f' * 64)
+    fake = _Confined({'exit_code': 0, 'output': b'ok'})
+    r = rig(isolated=True, process_seq=1, imported=IMP, tests=(stage[1] + ' --check',),
+            node=_Node(run_confined_check=fake))
+    r.worker.toolchain = lambda: [stage[0]]
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    v = r.one()
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'verdict not recorded' in v.checks[-1]['detail']

@@ -669,6 +669,26 @@ def test_a_gated_round_replans_only_when_the_terms_come_back(rig):
     assert len(rig.calls.seen) == 1
 
 
+def test_a_gated_round_that_raises_holds_its_event_then_is_recorded_as_failed(rig, monkeypatch):
+    """worker.py _retry_gated(): a per-mission failure on a terms answer is held per
+    (mission, seq) for MAX_ATTEMPTS tries, as _handle holds a failed round, and the
+    result says `failed:`. It used to be noted at once and the event moved on, so the
+    round never came round again and the answer was recorded as no failure at all."""
+    mid = rig.mission_row(state='PLANNING')
+    rig.set_block({'kind': 'call', 'outcome': 'gated', 'round_seq': 1})
+    seq = rig.fire('provider_terms.decided', Ref('provider_terms', 'harness-fake'),
+                   payload={'harness_id': 'fake', 'headless': True})
+
+    def boom(mission_id, round_seq, why):
+        raise ValueError('rig: gated round broke')
+    monkeypatch.setattr(rig.worker, 'plan', boom)
+    for _ in range(WORKER_MODULE.MAX_ATTEMPTS - 1):
+        rig.worker.pass_once()
+        assert rig.effect(seq) is None                    # held: not recorded yet
+    rig.worker.pass_once()
+    assert rig.effect(seq) == 'failed: ValueError: rig: gated round broke'
+
+
 def test_a_policy_blocked_round_replans_only_when_the_policy_moves(rig):
     """worker.py _handle()/_retry_gated(kind='policy'): a rule change replans
     the missions a policy DENIAL blocked — and a terms answer must not touch

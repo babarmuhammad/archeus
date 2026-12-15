@@ -137,7 +137,11 @@ def test_a_generic_failure_in_a_gated_retry_leaves_its_mission_a_failed_note(mon
     def boom(*a):
         raise RuntimeError('boom')
     monkeypatch.setattr(p, 'plan', boom)
-    assert p._retry_gated(9) == []
+    for _ in range(PW.MAX_ATTEMPTS - 1):                # held, as a failed round is
+        with pytest.raises(PW.consumers.Hold):
+            p._retry_gated(9)
+    assert noted == []
+    assert p._retry_gated(9) == ['failed: RuntimeError: boom']
     assert [(m, s) for m, s, _ in noted] == [('mis_y', 9)]
     assert noted[0][2] == 'RuntimeError: boom'
 

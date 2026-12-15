@@ -76,11 +76,19 @@ class SessionService:
             a = rows.get(r, entities.Account, account_id)
         return a.entity.home_ref if a else None
 
+    def _installed(self, a):
+        try:
+            return a.discover().installed
+        except Exception:
+            # the harness's own probe broke: that is a refusal of it, with the cause logged
+            log.exception('discovery of harness %s failed', a.id)
+            return False
+
     def adapter(self, harness_id, need=('interactive',), account_id=None, home=None):
         """(adapter, models, efforts): the models are the ones THIS account can
         run (C-22) — its home's, never another account's."""
         a = self.adapters.get(harness_id)
-        if a is None or not a.discover().installed:
+        if a is None or not self._installed(a):
             raise Refused('%s is not installed' % harness_id)
         home = home or self._home(account_id)
         from ...harnesses.base import AccountRef

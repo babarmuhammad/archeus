@@ -130,13 +130,24 @@ class Planner:
                        if r.entity.state in PLANNING_STATES
                        and (r.entity.planning_blocked or {}).get('kind') == kind]
         why = 'the provider terms were answered' if kind == 'call' else 'the policy changed'
-        out = []
+        out, held = [], False
         for mid in waiting:
             try:
                 out.append(self.plan(mid, seq, why))
             except Exception as x:      # this mission's failure, not the pass's
                 log.exception('planning for mission %s failed', mid)
-                self._note_failed(mid, seq, redact('%s: %s' % (type(x).__name__, x)))
+                fault = redact('%s: %s' % (type(x).__name__, x))
+                key = (mid, seq)
+                tries = self.failures.get(key, 0) + 1
+                if tries < MAX_ATTEMPTS:
+                    self.failures[key] = tries
+                    held = True                 # the other missions still plan this pass
+                    continue
+                self.failures.pop(key, None)
+                self._note_failed(mid, seq, fault)
+                out.append('failed: %s' % fault)
+        if held:
+            raise consumers.Hold                # the event comes round again, as in _handle
         return out
 
     def plan(self, mission_id, round_seq, why):

@@ -31,7 +31,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.world import inspection
 from archeus.core.world import digest as world_digest
 from archeus.core.world import status as world_status
-from archeus.core.world.worker import World, backoff
+from archeus.core.world.worker import UNCOUNTED_PAUSE_S, World, backoff
 from archeus.infra.artifacts import store as artifacts
 from archeus.infra.db import Database, rows
 from claude_sessions import repos
@@ -264,11 +264,11 @@ def test_a_repository_that_vanishes_during_the_walk_completes_nothing(rig):
         [('unreadable', r.id, 'repository_missing')]
 
 
-def test_a_moved_head_during_the_walk_is_retried_at_once(rig):
-    # worker.py:147-150 with 56-57: a HEAD that moves mid-walk is a failure that
-    # says nothing about the repository (UNCOUNTED), so the retry is due now —
-    # here with the worker's clock standing *behind* the failure's own stamp,
-    # which is exactly when the plain backoff gate at :58 would wrongly refuse
+def test_a_moved_head_during_the_walk_is_walked_again_at_the_new_head(rig):
+    # worker.py:147-150: a HEAD that moves mid-walk is a failure that says nothing
+    # about the repository (UNCOUNTED, paced by UNCOUNTED_PAUSE_S, never counted);
+    # the new head has no tries yet, so it is due at once even with the clock behind
+    # the failure's own stamp
     r = rig.register('mover')
     rig.worker.stopping = _Stop([False, False])             # asked on every item
     moved = []
@@ -288,12 +288,12 @@ def test_a_moved_head_during_the_walk_is_retried_at_once(rig):
     assert rig.repo(r.id).last_revision == SHA_B and rig.worker.stopping.calls == [False, False]
 
 
-def test_the_boot_sweep_frees_a_crashed_row_and_it_is_due_at_once(rig):
+def test_the_boot_sweep_frees_a_crashed_row_and_it_is_due_one_poll_interval_later(rig):
     # worker.py:112-113 with 52-58: an inspection RUNNING now was running under
     # a Core that died; the boot sweep fails it as `core_restarted` (UNCOUNTED:
     # the crash is no fault of the repository), the earlier counted attempt keeps
-    # its attempts count, and the retry is due immediately — even with the
-    # worker's clock standing behind the sweep's own failed_at
+    # its attempts count, and the retry is paced one poll interval (owner Q161)
+    # from the sweep's own failed_at, not due while the clock stands behind it
     r = rig.register('crashed')
     rig.walk.boom(r.path, RuntimeError('first failure'))
     rig.worker.pass_once()
@@ -310,6 +310,8 @@ def test_the_boot_sweep_frees_a_crashed_row_and_it_is_due_at_once(rig):
     assert rig.worker.sweep() == [running.id]
     (failed,) = rig.inspections(r.id)
     assert (failed.state, failed.failure, failed.attempts) == ('FAILED', 'core_restarted', 1)
+    assert rig.pending() == 0 and woke == []
+    rig.worker.clock.skipped = UNCOUNTED_PAUSE_S
     assert rig.pending() == 1 and woke == [1]
     rig.walk.calm(r.path)                                   # the extractor is fine again
     assert rig.worker.pass_once() == {'changed': True, 'done': 1}
@@ -367,14 +369,15 @@ def test_a_corrupt_previous_payload_completes_nothing(rig, caplog):
     assert rig.repo(r.id).architecture_state == 'CONSISTENT'
 
 
-def test_an_unverifiable_payload_is_never_assessed(rig):
-    # worker.py:164-167 (the `artifacts.get` at :167): a constraint declared
+def test_an_unverifiable_payload_is_never_assessed(rig, caplog):
+    # worker.py:207-215 (the `artifacts.get` in `_assess`): a constraint declared
     # after an inspection re-evaluates the stored payload — read back through
     # the store's digest check. Hostile bytes at that address must not become
-    # findings: the pass raises, the repository keeps saying STALE with no
-    # findings of a set it never really saw, the drift list stays empty and the
-    # digest reports no drift found; restore the blob and the same work lands,
-    # violated, in status and in the digest
+    # findings, and must not stop the pass either: the pass logs the blob as
+    # unverifiable and goes on, the repository keeps saying STALE with no findings
+    # of a set it never really saw, the drift list stays empty and the digest
+    # reports no drift found; restore the blob and the same work lands, violated,
+    # in status and in the digest
     r = rig.register('poison')
     rig.worker.pass_once()
     (first,) = rig.inspections(r.id)
@@ -382,9 +385,9 @@ def test_an_unverifiable_payload_is_never_assessed(rig):
             kind='module_exists', spec={'path': 'app/ghost.py'})
     assert rig.plan()[0][0] == 'assess'
     original = rig.corrupt(first.payload_sha256)
-    with pytest.raises(ValueError) as e:
-        rig.worker.pass_once()
-    assert 'corrupt' in str(e.value)
+    with caplog.at_level('WARNING'):
+        assert rig.worker.pass_once() == {'changed': True, 'done': 1}
+    assert 'corrupt' in caplog.text
     repo = rig.repo(r.id)
     assert (repo.architecture_state, repo.findings) == ('STALE', ())
     assert rig.status()['drift'] == []
