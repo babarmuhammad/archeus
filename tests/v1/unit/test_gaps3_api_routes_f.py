@@ -243,7 +243,7 @@ def test_an_observe_row_never_reaches_a_writer_and_a_writing_row_is_a_command_ro
     # the analysis is not vacuous: the commands really are found, and the whole
     # privileged set agrees with it but the six rows named above, which are
     # alive through an Api collaborator and must still reach one
-    assert len(writing) == 46
+    assert len(writing) == 47
     assert routes.PRIVILEGED - writing == set(COLLABORATOR_ROWS)
     assert writing - routes.PRIVILEGED == {('POST', '/v1/digest/ack')}   # the monotone ack
     for key, verbs in COLLABORATOR_ROWS.items():
