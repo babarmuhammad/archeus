@@ -145,6 +145,7 @@ a handler sees them; a missing or malformed one is a 400.
 | `/api/loops/stop` | `api_loop_stop` | — |
 | `/api/mcp/add` | `api_mcp_add` | Mirrors mcp._mcp_add_with_extras: -e env vars for stdio, -H headers for |
 | `/api/mcp/remove` | `api_mcp_remove` | — |
+| `/api/memory/approve_repo` | `api_memory_approve_repo` | — |
 | `/api/memory/auto` | `api_memory_auto_set` | Toggle a project's auto-memory opt-in (and optionally the interval). |
 | `/api/memory/autoscan` | `api_memory_autoscan` | Called each time a project is opened. Kick off an in-process memory |
 | `/api/memory/toggles` | `api_memory_toggles` | The two memory flags the GUI could only print, plus the recall budget. |

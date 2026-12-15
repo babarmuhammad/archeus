@@ -2295,6 +2295,11 @@ def api_conventions_approve(q, body):
     return {'ok': bool(stored), 'synced': bool(synced)}
 
 
+def api_memory_approve_repo(q, body):
+    from . import memory
+    return {'ok': memory.approve_repo_graph((body or {}).get('path', ''))}
+
+
 # ── Claude Code's own client state ───────────────────────────
 
 def api_client_usage(q, body):
@@ -5465,6 +5470,7 @@ POST_ROUTES = {
     '/api/conventions/sync': api_conventions_sync,
     '/api/conventions/pin': api_conventions_pin,
     '/api/conventions/approve': api_conventions_approve,
+    '/api/memory/approve_repo': api_memory_approve_repo,  # no SPA control yet: OWNER follow-up (fyq1631 Q337)
     '/api/brief/dismiss': api_brief_dismiss,
     '/api/cc-settings': api_cc_settings_set,
     '/api/automode': api_automode_set,
