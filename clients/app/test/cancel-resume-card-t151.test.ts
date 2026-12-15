@@ -15,6 +15,6 @@ test('cancel and resume cards route to ChatAsk, and the stop card still routes t
 
 test('each button posts its own literal word with the card message as the confirmation', () => {
   for (const [label, word] of [['Cancel mission', 'cancel'], ['Pause mission', 'pause'], ['Resume mission', 'resume']]) {
-    assert.match(chatAsk, new RegExp(`label="${label}"[^\n]*api\\.postMessage\\(send\\(\\), conversation, \\{ text: '${word}', confirm: \\{ message_id: message \\}, idempotency_key: key \\}\\)`));
+    assert.match(chatAsk, new RegExp(`label="${label}"[^\n]*api\\.postMessage\\(send\\(\\), conversation, \\{ text: '${word}', confirm: \\{ message_id: message \\}, (?:step_up: [^}]*, )?idempotency_key: key \\}\\)`));
   }
 });
