@@ -2289,8 +2289,8 @@ def api_conventions_sync(q, body):
 
 def api_conventions_approve(q, body):
     from . import conventions
-    ok = conventions.approve_convention((body or {}).get('text', ''), (body or {}).get('cfgdir'))
-    return {'ok': bool(ok)}
+    stored, synced = conventions.approve_convention_status((body or {}).get('text', ''), (body or {}).get('cfgdir'))
+    return {'ok': bool(stored), 'synced': bool(synced)}
 
 
 # ── Claude Code's own client state ───────────────────────────

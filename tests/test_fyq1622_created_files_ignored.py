@@ -6,6 +6,7 @@ gets an anchored line in the repository's info/exclude. A file that existed
 before archeus touched it is never ignored.
 """
 import os
+import shutil
 import subprocess
 import sys
 
@@ -151,3 +152,48 @@ def test_sync_rules_with_user_gitignore_falls_back_to_exclude(repo, rules_settin
     assert '/.claude/rules/archeus-mem-*.md' in _exclude(repo)
     for name in written:
         assert _ignored(repo, '.claude/rules/' + name)
+
+
+def test_exclude_refuses_a_linked_exclude_file(repo, tmp_path, monkeypatch):
+    target = tmp_path / 'elsewhere.txt'
+    target.write_text('keep\n', encoding='utf-8')
+    excl = repo / '.git' / 'info' / 'exclude'
+    excl.parent.mkdir(parents=True, exist_ok=True)
+    excl.write_text('', encoding='utf-8')
+    real_islink = os.path.islink
+    monkeypatch.setattr(os.path, 'islink', lambda p: os.path.normcase(os.path.abspath(p)) == os.path.normcase(str(excl)) or real_islink(p))
+    c.exclude_from_git(str(repo), ['CLAUDE.md'])
+    assert excl.read_text(encoding='utf-8') == ''
+    assert target.read_text(encoding='utf-8') == 'keep\n'
+
+
+def test_exclude_refuses_a_linked_info_folder(repo, tmp_path):
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    info = repo / '.git' / 'info'
+    if info.exists():
+        shutil.rmtree(info)
+    r = subprocess.run(['cmd', '/c', 'mklink', '/J', str(info), str(outside)], capture_output=True)
+    if r.returncode:
+        pytest.skip('directory junctions unavailable')
+    c.exclude_from_git(str(repo), ['CLAUDE.md'])
+    assert not (outside / 'exclude').exists()
+
+
+def test_exclude_escapes_gitignore_metacharacters_in_the_folder(repo):
+    sub = repo / '[client]'
+    sub.mkdir()
+    (sub / 'CLAUDE.md').write_text('x', encoding='utf-8')
+    c.exclude_from_git(str(sub), ['CLAUDE.md'])
+    assert _ignored(repo, '[client]/CLAUDE.md')
+    assert not _ignored(repo, 'clientX/CLAUDE.md')
+
+
+def test_exclude_keeps_the_caller_glob_in_the_file_name(repo):
+    rules = repo / '.claude' / 'rules'
+    rules.mkdir(parents=True)
+    (rules / 'archeus-mem-a.md').write_text('x', encoding='utf-8')
+    (rules / 'mine.md').write_text('y', encoding='utf-8')
+    c.exclude_from_git(str(repo), ['.claude/rules/archeus-mem-*.md'], wild_name=True)
+    assert _ignored(repo, '.claude/rules/archeus-mem-a.md')
+    assert not _ignored(repo, '.claude/rules/mine.md')
