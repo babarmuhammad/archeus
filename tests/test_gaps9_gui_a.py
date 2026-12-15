@@ -90,7 +90,8 @@ def test_gateway_kind_is_empty_or_openai():
 
 
 def test_a_blank_secret_keeps_prev_and_a_given_one_replaces():
-    prev = {'id': 'p1', 'port': 7, 'api_key': 'SYNTH-OLD', 'gateway_target_api_key': 'SYNTH-GW'}
+    prev = {'id': 'p1', 'port': 7, 'base_url': 'http://h:1', 'api_key': 'SYNTH-OLD',
+            'gateway_target_api_key': 'SYNTH-GW'}
     kept = gui._clean_profile(_body(id='p1', api_key='   ', gateway_target_api_key=None), prev)
     assert kept['api_key'] == 'SYNTH-OLD' and kept['gateway_target_api_key'] == 'SYNTH-GW'
     new = gui._clean_profile(_body(id='p1', api_key=' SYNTH-NEW '), prev)

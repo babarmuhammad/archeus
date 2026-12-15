@@ -119,6 +119,8 @@ _MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read onl
 
 
 def _parse(path):
+    if os.path.islink(path):    # a repo can ship a link to any file; it is never read, listed or rewritten
+        return None
     try:
         with open(path, encoding='utf-8-sig') as fh:
             text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
@@ -187,7 +189,7 @@ def _find(name, project_path=None, cfgdir=None):
     for _scope, d in reversed(_dirs(project_path, cfgdir)):
         for fn in (f'{slug}.md', f'{slug.lower()}.md'):
             p = os.path.join(d, fn)
-            if os.path.isfile(p):
+            if os.path.isfile(p) and not os.path.islink(p):
                 return p
     return None
 

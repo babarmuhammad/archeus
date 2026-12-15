@@ -231,6 +231,8 @@ MUTATIONS = [
     ('F29', 'the encoded mirror graph read before the working graph (conventions._iter_project_graphs)', [(CONVENTIONS,
      "            live = _parse_graph(work) if work and os.path.exists(work) else None\n"
      "            if live is None:        # no working copy, or one that does not parse: the mirror\n"
+     "                if work and os.path.exists(work):\n"
+     "                    ppath = ''      # a write must not replace the unparseable working copy\n"
      "                live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))\n"
      "            d = live if live and live.get('entities') else None",
      "            live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))\n"
