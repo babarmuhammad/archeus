@@ -723,9 +723,10 @@ def test_ready_tasks_reads_only_the_plan_in_force(core):
     v1's SUCCEEDED `a` must not satisfy v2's `b`: only v2's `a` becomes READY."""
     core.brain = ports.FixedPlanBrain({
         'summary': 'two steps',
-        'tasks': [{'key': 'a', 'title': 'A', 'kind': 'code_change', 'acceptance': ACCEPT},
+        'tasks': [{'key': 'a', 'title': 'A', 'kind': 'code_change', 'acceptance': ACCEPT,
+                   'action_classes': ['write_repo']},
                   {'key': 'b', 'title': 'B', 'kind': 'code_change', 'depends_on': ['a'],
-                   'acceptance': ACCEPT}]})
+                   'acceptance': ACCEPT, 'action_classes': ['write_repo']}]})
     core.engine = core.build_engine()
     mid = core.mission()
     core.verifier.failing.add(mid)

@@ -40,9 +40,9 @@ PROPOSED plan version (P8)                          the P3 plan gate, same trans
   -> items: every (task, action class) of the version, canonicalised (§3.3)
   -> PolicyEngine.evaluate(item, ctx)   pure: rules GLOBAL..TASK, locks, strictest, boundary (§4-§6)
   -> ONE writer transaction:
-       all ALLOW / ALLOW_WITHIN_BOUNDARY, cost under ceiling
+       all ALLOW / ALLOW_WITHIN_BOUNDARY, every task declares a class (Q341), cost under ceiling
            -> PolicyDecision(stage plan)  + plan PROPOSED -> APPROVED  + mission plan_auto_approved
-       something to ask (ASK, or cost band)
+       something to ask (ASK, a task with no declared class (Q341), or cost band)
            -> PolicyDecision(stage plan)  + Approval(plan, PENDING)   + mission plan_needs_approval
        any DENY
            -> nothing written by propose_plan (P3.5); the responding command records
@@ -409,8 +409,8 @@ never CONSUMED: it is a standing authorisation of an immutable version, not a on
 ### 8.2 When approval is required [spec + new]
 
 - **Plan gate:** exactly when `plan_needs_approval` passes (state-machines §2, unchanged): an item
-  is ASK, or the cost band is not known to be under the ceiling. The cost reason is presented as
-  such. [spec]
+  is ASK, a task declares no action class (Q341, fail closed: no policy row can judge it), or the cost
+  band is not known to be under the ceiling. The cost reason is presented as such. [spec]
 - **Dispatch:** an item is ASK and neither the plan approval nor a task approval covers it
   (§12.2), or the version has no authorisation at all (a plan the P1 stub approved; §21). [new]
 - **Action:** the action stage returns ASK and no action approval covers it (P11). [spec]

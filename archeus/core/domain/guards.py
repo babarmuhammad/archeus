@@ -134,6 +134,13 @@ def _stale(name, f):
               % f.plan_version)
 
 
+def undeclared_tasks(f):
+    """Keys of the plan's tasks that declare no action class: they have no policy row,
+    so the policy cannot judge them and a person decides (Q341, fail closed)."""
+    covered = {k for k, _c, _d in f.policy}
+    return [t.key for t in f.tasks if t.key not in covered]
+
+
 def plan_auto_approved(mission, f):
     if f.plan_version is None or not f.tasks:
         return _r('plan_auto_approved', False, 'no active plan with tasks')
@@ -145,6 +152,9 @@ def plan_auto_approved(mission, f):
     if asked:
         k, c, d = asked[0]
         return _r('plan_auto_approved', False, 'policy says %s for %s on task %s' % (d, c, k))
+    if undeclared_tasks(f):
+        return _r('plan_auto_approved', False,
+                  'task %s declares no action class' % undeclared_tasks(f)[0])
     if f.cost_within_ceiling is not True:
         return _r('plan_auto_approved', False,
                   'the estimated cost band is not under the auto-approve ceiling'
@@ -171,6 +181,9 @@ def plan_needs_approval(mission, f):
     if asked:
         k, c, d = asked[0]
         return _r('plan_needs_approval', True, 'policy says %s for %s on task %s' % (d, c, k))
+    if undeclared_tasks(f):
+        return _r('plan_needs_approval', True,
+                  'task %s declares no action class' % undeclared_tasks(f)[0])
     if f.cost_within_ceiling is not True:
         return _r('plan_needs_approval', True,
                   'the estimated cost band is not under the auto-approve ceiling'

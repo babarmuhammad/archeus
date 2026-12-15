@@ -444,6 +444,7 @@ def record_plan_decision(tx, *, actor, mission, trigger, facts):
             'within': facts.cost_within_ceiling}
     auto = trigger == 'plan_auto_approved'
     why = ([i['reason'] for i in items if i['decision'] == 'ASK'] or
+           ['task %s declares no action class' % k for k in guards.undeclared_tasks(facts)] or
            (['the chat mission needs its plan approved'] if facts.explicit_plan_approval else
             ['the cost band %s is not under the auto-approve ceiling %s'
              % (plan.estimated_cost, ceiling)]))
