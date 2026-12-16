@@ -950,21 +950,22 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
     Paths are literal, except the file name when `wild_name` is set: the caller's glob.
     Refuses, with a warning, when info/exclude or its folder is a link, or resolves
     outside the git directory. Never raises: a failure is logged and the write
-    that caused it has already happened."""
+    that caused it has already happened. True when it appended at least one line,
+    so the caller can tell the user that the repository's exclude file changed."""
     try:
         def git(*args):
             r = _proc.run(['git', '-C', project_path, *args], timeout=10)
             return (1, '') if r is None else (r.returncode, r.stdout.strip())
         rc, inside = git('rev-parse', '--is-inside-work-tree')
         if rc or inside != 'true':
-            return
+            return False
         prefix = git('rev-parse', '--show-prefix')[1]
         excl = os.path.join(project_path, git('rev-parse', '--git-path', 'info/exclude')[1])
         common = os.path.realpath(os.path.join(project_path, git('rev-parse', '--git-common-dir')[1]))
         if _is_link(excl) or _is_link(os.path.dirname(excl)) \
                 or not os.path.realpath(excl).startswith(common + os.sep):
             log.warning('exclude_from_git: info/exclude of %s is a link or outside the git directory; not written', project_path)
-            return
+            return False
 
         def anchored(p):
             p = p.replace('\\', '/')
@@ -979,12 +980,14 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
                 text = f.read()
         add = [w for w in want if w not in text.splitlines()]
         if not add:
-            return
+            return False
         os.makedirs(os.path.dirname(excl), exist_ok=True)
         with open(excl, 'a', encoding='utf-8') as f:
             f.write(('' if not text or text.endswith('\n') else '\n') + ''.join(w + '\n' for w in add))
+        return True
     except Exception as e:
         log.warning('exclude_from_git: could not ignore %s in %s: %s', rel_paths, project_path, e)
+        return False
 
 
 def git_tracks(project_path, rel, unknown=False):
