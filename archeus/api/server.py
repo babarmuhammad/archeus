@@ -42,7 +42,7 @@ from urllib.parse import parse_qs, urlsplit
 from ..core.application import errors, queries
 from ..core.domain.values import Ref
 from ..core.homes import scrub_shape
-from ..core.redact import redact
+from ..core.redact import redact_json
 from ..infra.eventlog import outbox
 from . import auth, origin, routes, sse
 from .routes import Refused
@@ -137,15 +137,12 @@ class Static:
 
 def translate(e):
     """(status, code, detail, headers) for any exception a request can raise.
-    The `why` text is free text an application may build from a caller's value
-    (a `%r` of a key or a path), and a NotFound's `id` is the caller's own path
-    segment: both are redacted here, the one place they leave."""
+    Every string of the body is free text an application may build from a caller's
+    value (a `%r` of a key or a path, a task label inside a guard reason), so secrets
+    are redacted from the whole body first, then home paths are scrubbed: the one place
+    they leave."""
     status, code, detail, headers = _translate(e)
-    if isinstance(detail, dict):
-        scrubbed = {k: redact(v) for k, v in detail.items()
-                    if k in ('why', 'id') and isinstance(v, str)}
-        detail = _home_leaves(dict(detail, **scrubbed))
-    return status, code, detail, headers
+    return status, code, _home_leaves(redact_json(detail)), headers
 
 
 #: most characters of one string an error answer carries: room for every message Core

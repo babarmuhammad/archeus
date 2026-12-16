@@ -1113,7 +1113,7 @@ def _work_tree_escapes(args, ctx):
             value = val if eq else (args[i + 1] if i + 1 < len(args) else '')
             if _tree_not_inside(value, workdir):
                 return True
-            i += 2
+            i += 1 if eq else 2
         elif a in _GIT_VALUE:
             i += 2
         elif name in _GIT_VALUE or name == '--exec-path' or a in _GIT_FLAG:

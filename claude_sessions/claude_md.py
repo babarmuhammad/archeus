@@ -168,6 +168,9 @@ def _sidecar_baks(project_path):
             baks = json.load(f).get('baks', [])
     except (OSError, ValueError, AttributeError):
         return []
+    if not isinstance(baks, list):
+        _c.log.warning('%s: "baks" is not a list, ignored', os.path.join(project_path, BAK_SIDECAR))
+        return []
     return [b for b in baks if isinstance(b, str)]
 
 
