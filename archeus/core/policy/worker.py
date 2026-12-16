@@ -23,7 +23,7 @@ class Expiry:
     def _due(self, conn):
         now = self.clock()
         return [r for r in authorization._expirable(conn)
-                if r.entity.expires_at is not None and r.entity.expires_at <= now and (
+                if (r.entity.expires_at is None or r.entity.expires_at <= now) and (
                     r.entity.state == 'PENDING'
                     or (r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]
 

@@ -77,6 +77,14 @@ def _iso(dt):
     return dt.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
+#: sorts before every stored expiry: an approval with no expiry is due now (Q363)
+_NO_DEADLINE = '0001-01-01T00:00:00.000Z'
+
+
+def _lapsed(expires_at):
+    return 'no expiry recorded' if expires_at is None else 'expired at %s' % expires_at
+
+
 def _parse(ts):
     at = instant(ts)
     if at is None:
@@ -339,7 +347,7 @@ def _presented_start(conn, mission, items, why):
         'reusable': 'single-use'}
 
 
-def _presented(tx, kind, mission, plan, task, items, why, step_up):
+def _presented(tx, kind, mission, plan, task, items, why, step_up, undeclared=()):
     """What the user is asked (§8.6): built from rows, model text labelled."""
     if kind == 'start':
         return _presented_start(tx.conn, mission, items, why)
@@ -348,7 +356,10 @@ def _presented(tx, kind, mission, plan, task, items, why, step_up):
         'what': [{'task': i['task'], 'title': titles.get(i['task']), 'class': i['class'],
                   'target': i['action']['target'], 'paths': i['action'].get('paths'),
                   'implied_by': i.get('implied_by'), 'decision': i['decision'],
-                  'why': i['reason']} for i in items],
+                  'why': i['reason']} for i in items] +
+                [{'task': k, 'title': titles.get(k), 'class': None, 'target': None,
+                  'paths': None, 'implied_by': None, 'decision': 'ASK',
+                  'why': 'declares no action class'} for k in undeclared],
         'why': why,
         'against': {'mission': {'id': mission.id, 'title': mission.title,
                                 'objective': mission.objective},
@@ -391,7 +402,7 @@ def live_or_supersede(tx, actor, h, policy_version, step_up):
 
 
 def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, task=None,
-            execution_id=None, approval_id=None):
+            execution_id=None, approval_id=None, undeclared=()):
     """The live approval of identity *h*, or a new PENDING one (§19: the
     same thing asked twice finds the same row). The action hash covers neither
     step-up nor the policy version (D7), so a live row asked under an older policy
@@ -409,7 +420,7 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
         plan_id=plan and plan.id, plan_version=plan and plan.plan_version,
         plan_digest=plan and plan.digest,
         task_id=None if task is None else task.id, execution_id=execution_id,
-        presented=dict(_presented(tx, kind, mission, plan, task, items, why, step_up),
+        presented=dict(_presented(tx, kind, mission, plan, task, items, why, step_up, undeclared),
                        unclassified=bool(ctx.get('unclassified'))),
         items=tuple({'task': i['task'], 'action': i['action']} for i in items),
         expires_at=_plus(tx.now, TTL[kind]), policy_decision_id=decision_id,
@@ -443,13 +454,15 @@ def record_plan_decision(tx, *, actor, mission, trigger, facts):
     cost = {'band': plan.estimated_cost, 'ceiling': ceiling,
             'within': facts.cost_within_ceiling}
     auto = trigger == 'plan_auto_approved'
-    why = ([i['reason'] for i in items if i['decision'] == 'ASK'] or
-           ['task %s declares no action class' % k for k in guards.undeclared_tasks(facts)] or
+    undeclared = guards.undeclared_tasks(facts)
+    why = ([i['reason'] for i in items if i['decision'] == 'ASK'] +
+           ['task %s declares no action class' % k for k in undeclared] or
            (['the chat mission needs its plan approved'] if facts.explicit_plan_approval else
             ['the cost band %s is not under the auto-approve ceiling %s'
              % (plan.estimated_cost, ceiling)]))
+    decision = max(_overall(items), 'ASK' if undeclared else 'ALLOW', key=R.STRICTNESS.__getitem__)
     d = record(tx, actor=actor, stage='plan', mission=mission, plan=plan,
-               decision=_overall(items), outcome='auto_approved' if auto else 'needs_approval',
+               decision=decision, outcome='auto_approved' if auto else 'needs_approval',
                items=items, h=h, ctx=ctx, cost=cost,
                reason=('plan v%d is within policy' % plan.plan_version) if auto else
                '; '.join(why))
@@ -459,8 +472,7 @@ def record_plan_decision(tx, *, actor, mission, trigger, facts):
                        % (plan.plan_version, d.id))
         return {'decision_id': d.id, 'approval_id': None}
     a, _new = request(tx, actor=actor, kind='plan', mission=mission, plan=plan, items=items,
-                      h=h, decision_id=d.id, ctx=ctx,
-                      why=why)
+                      h=h, decision_id=d.id, ctx=ctx, why=why, undeclared=undeclared)
     return {'decision_id': d.id, 'approval_id': a.id}
 
 
@@ -690,7 +702,7 @@ def ineligible(conn, a, *, now, approve=True):
     Read-only: the approval views compute it too."""
     from .commands import active_plan
     if approve and (a.expires_at is None or a.expires_at <= now):
-        return 'expired', 'expired at %s' % a.expires_at
+        return 'expired', _lapsed(a.expires_at)
     got = rows.get(conn, entities.Mission, a.mission_id)
     if got is None:
         return 'not_awaiting', 'mission %s is missing' % a.mission_id
@@ -990,18 +1002,18 @@ def expire_due(tx, *, actor):
     done = []
     for r in _expirable(tx.conn):
         a = r.entity
-        if a.expires_at is not None and a.expires_at <= tx.now and (
+        if (a.expires_at is None or a.expires_at <= tx.now) and (
                 a.state == 'PENDING' or (a.state == 'APPROVED' and a.kind == 'action')):
             lifecycle.fire(tx, entities.Approval, a.id, 'ttl_elapsed', actor=actor,
-                           reason='expired at %s' % a.expires_at)
+                           reason=_lapsed(a.expires_at))
             done.append(a.id)
     return {'expired': done}
 
 
 def next_expiry(conn):
-    due = [r.entity.expires_at for r in _expirable(conn)
-           if r.entity.expires_at is not None and (r.entity.state == 'PENDING' or (
-               r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]
+    due = [r.entity.expires_at or _NO_DEADLINE for r in _expirable(conn)
+           if r.entity.state == 'PENDING' or (
+               r.entity.state == 'APPROVED' and r.entity.kind == 'action')]
     return min(due, default=None)
 
 
@@ -1050,7 +1062,7 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
         if live is not None and live.entity.state == 'APPROVED' and (
                 live.entity.expires_at is None or live.entity.expires_at <= tx.now):
             lifecycle.fire(tx, entities.Approval, live.entity.id, 'ttl_elapsed', actor=actor,
-                           reason='expired at %s' % live.entity.expires_at)
+                           reason=_lapsed(live.entity.expires_at))
         a, _new = request(tx, actor=actor, kind='action', mission=mission, plan=plan,
                           task=task, execution_id=execution_id, items=[item], h=h,
                           decision_id=d.id, why=[item['reason']], ctx=ctx)

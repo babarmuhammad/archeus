@@ -123,6 +123,11 @@ MUTATIONS = [
      "    if approve and (a.expires_at is None or a.expires_at <= now):\n        return 'expired'",
      "    if False:\n        return 'expired'",
      [I + '::test_I_A11_an_expired_approval_covers_nothing_and_is_swept']),
+    # T-2808 #4: the None leg alone; only a NULL-expiry decision test can tell it from M14
+    ('M14b', 'a NULL expiry accepted by the approve gate', AUTH,
+     "    if approve and (a.expires_at is None or a.expires_at <= now):\n        return 'expired'",
+     "    if approve and (a.expires_at is not None and a.expires_at <= now):\n        return 'expired'",
+     ['tests/v1/unit/test_propsd591_authorization_null_expiry.py::test_deciding_an_approval_with_no_expiry_is_refused_as_expired']),
     # a task approval is found by its task's own hash AND covers only its own
     # items, so no single edit lets another task through (I-D2 proves the
     # behaviour); this mutant removes the task from the identity itself

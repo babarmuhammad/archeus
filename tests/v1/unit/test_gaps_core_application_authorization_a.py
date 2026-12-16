@@ -453,6 +453,30 @@ def test_a_plan_decision_with_no_matching_plan_records_nothing():
         db.close()
 
 
+def test_a_plan_whose_only_problem_is_an_undeclared_task_is_recorded_as_ask():
+    """T-2802 F3 / Q364: no item is judged for a task that declares no action class, so
+    `_overall` of the empty items was ALLOW and the decision went to the system feed while
+    the approval asked the user. It is ASK, visible to the user, and the card names the task."""
+    db, r = _rig()
+    try:
+        mid = r.mission()
+        r.propose(mid, task_spec('t1', 'deploy'))
+        facts = SimpleNamespace(plan_version=1, evaluated=(), policy=(),
+                                tasks=(SimpleNamespace(key='t1', action_classes=()),),
+                                cost_within_ceiling=True, explicit_plan_approval=False)
+        out = r.db.writer.execute(_plan_decision_cmd, {
+            'actor': r.system, 'mid': mid, 'trigger': 'plan_needs_approval', 'facts': facts})
+        d = r.all(entities.PolicyDecision, mission_id=mid)[-1]
+        assert d.decision == 'ASK'
+        assert d.reason == 'task t1 declares no action class'
+        assert _visibility(db, 'policy_decision.created', d.id) == ['user']
+        assert r.pending(mid).presented['why'] == ['task t1 declares no action class']
+        assert [(w['task'], w['decision']) for w in r.pending(mid).presented['what']] == [('t1', 'ASK')]
+        assert out['approval_id'] is not None
+    finally:
+        db.close()
+
+
 # ── the recorded decision: dedup, visibility, the true e-stop ─────────────────
 
 def _record_cmd(tx, *, actor, mid):

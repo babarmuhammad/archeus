@@ -2,7 +2,7 @@
 
 - The worker's due scan reads only the rows expiry can touch: an undecodable
   APPROVED plan approval must not stop a due PENDING one from expiring.
-- expire_due and next_expiry skip an approval with no expiry, as the worker does.
+- expire_due and next_expiry treat an approval with no expiry as already due (Q363).
 - OWNER pin: an undecodable PENDING row that is due still blocks the scan.
 """
 
@@ -89,26 +89,29 @@ def test_an_undecodable_approved_plan_row_does_not_block_a_due_expiry(_isolated_
         db.close()
 
 
-def test_expire_due_skips_an_approval_with_no_expiry(monkeypatch):
-    stamped = SimpleNamespace(id='ap_stamped', kind='action', state='PENDING',
-                              expires_at=NOW - timedelta(hours=1))
-    none = SimpleNamespace(id='ap_none', kind='action', state='PENDING', expires_at=None)
+def test_expire_due_ends_an_approval_with_no_expiry_as_already_due(monkeypatch):
+    """Q363: a NULL expiry is no deadline the clock has not reached, so the sweep ends it
+    EXPIRED, the way the readers (ineligible, _usable) already refuse it."""
+    late, none = '2026-12-06T11:00:00.000Z', None
+    stamped = SimpleNamespace(id='ap_stamped', kind='action', state='PENDING', expires_at=late)
+    nothing = SimpleNamespace(id='ap_none', kind='action', state='PENDING', expires_at=none)
     fired = []
     monkeypatch.setattr(authorization, '_expirable',
-                        lambda conn: [SimpleNamespace(entity=none), SimpleNamespace(entity=stamped)])
+                        lambda conn: [SimpleNamespace(entity=nothing), SimpleNamespace(entity=stamped)])
     monkeypatch.setattr(authorization.lifecycle, 'fire',
-                        lambda tx, cls, id_, trigger, **kw: fired.append(id_))
-    assert authorization.expire_due(SimpleNamespace(conn=None, now=NOW), actor=None) == \
-        {'expired': ['ap_stamped']}
-    assert fired == ['ap_stamped']
+                        lambda tx, cls, id_, trigger, **kw: fired.append((id_, kw['reason'])))
+    assert authorization.expire_due(SimpleNamespace(conn=None, now='2026-12-06T12:00:00.000Z'),
+                                    actor=None) == {'expired': ['ap_none', 'ap_stamped']}
+    assert fired == [('ap_none', 'no expiry recorded'),
+                     ('ap_stamped', 'expired at 2026-12-06T11:00:00.000Z')]
 
 
-def test_next_expiry_ignores_an_approval_with_no_expiry(monkeypatch):
-    stamp = NOW + timedelta(hours=2)
+def test_next_expiry_treats_an_approval_with_no_expiry_as_due_now(monkeypatch):
+    stamp = '2026-12-06T14:00:00.000Z'
     monkeypatch.setattr(authorization, '_expirable', lambda conn: [
         SimpleNamespace(entity=SimpleNamespace(state='PENDING', kind='action', expires_at=None)),
         SimpleNamespace(entity=SimpleNamespace(state='PENDING', kind='action', expires_at=stamp))])
-    assert authorization.next_expiry(None) == stamp
+    assert authorization.next_expiry(None) < stamp
 
 
 @pytest.mark.xfail(strict=True, reason='OWNER: an undecodable PENDING approval that is due blocks '

@@ -480,7 +480,8 @@ stateDiagram-v2
   same transaction, a task approval resumes its mission. `plan_replaced` is fired in the
   transaction that supersedes the version; `ttl_elapsed` by the `archeus-policy` sweep (and
   judged at every decision and use); `action_executed` on the first covered use of an action
-  approval. An APPROVED plan or task approval never expires and is never CONSUMED. A cancelled
+  approval. An APPROVED plan or task approval never expires and is never CONSUMED. An approval with
+  no expiry is due at once: the sweep ends it EXPIRED, as the approve gate refuses it (Q363). A cancelled
   mission's pending approvals are rejected by the system.
 - Deciding commands are idempotent by `idempotency_key`: a repeated approve returns the existing
   decision.
