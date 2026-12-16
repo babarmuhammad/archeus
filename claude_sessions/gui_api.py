@@ -2302,7 +2302,8 @@ def api_conventions_approve(q, body):
 
 def api_memory_approve_repo(q, body):
     from . import memory
-    return {'ok': memory.approve_repo_graph((body or {}).get('path', ''))}
+    raw = (body or {}).get('path')
+    return {'ok': memory.approve_repo_graph(_known_repo(raw if isinstance(raw, str) else ''))}
 
 
 # ── Claude Code's own client state ───────────────────────────

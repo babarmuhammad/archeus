@@ -943,18 +943,25 @@ def _is_link(p):
     return os.path.islink(p) or (hasattr(os.path, 'isjunction') and os.path.isjunction(p))
 
 
+def _git_argv(project_path, *args):
+    # the project's own config may name an fsmonitor or hooks program: switched off, as in proc.git
+    return ['git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=' + os.devnull,
+            '--no-optional-locks', '--literal-pathspecs', '-C', project_path, *args]
+
+
 def exclude_from_git(project_path, rel_paths, wild_name=False):
     """Add an anchored line per path in `rel_paths` (relative to `project_path`) to the
     repository's info/exclude, so files archeus created stay untracked without touching
     the user's tracked .gitignore. Only inside a git work tree. Whole-line idempotent.
     Paths are literal, except the file name when `wild_name` is set: the caller's glob.
+    Empty entries are skipped; a path with a line break is refused, with a warning.
     Refuses, with a warning, when info/exclude or its folder is a link, or resolves
     outside the git directory. Never raises: a failure is logged and the write
     that caused it has already happened. True when it appended at least one line,
     so the caller can tell the user that the repository's exclude file changed."""
     try:
         def git(*args):
-            r = _proc.run(['git', '-C', project_path, *args], timeout=10)
+            r = _proc.run(_git_argv(project_path, *args), timeout=10)
             return (1, '') if r is None else (r.returncode, r.stdout.strip())
         rc, inside = git('rev-parse', '--is-inside-work-tree')
         if rc or inside != 'true':
@@ -968,12 +975,14 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
             return False
 
         def anchored(p):
+            if '\n' in p or '\r' in p:
+                raise ValueError('a line break cannot be written in an exclude file')
             p = p.replace('\\', '/')
             if not wild_name:
                 return '/' + _gi_escape(prefix + p)
             head, _, name = p.rpartition('/')
             return '/' + _gi_escape(prefix + head) + ('/' if head else '') + name
-        want = [anchored(p) for p in rel_paths]
+        want = [anchored(p) for p in rel_paths if p]
         text = ''
         if os.path.exists(excl):
             with open(excl, encoding='utf-8', errors='replace') as f:
@@ -994,7 +1003,7 @@ def git_tracks(project_path, rel, unknown=False):
     """True when git already tracks `rel` (relative to `project_path`). `unknown` is
     returned when git could not answer (missing, timed out, or a failure other than
     "not tracked")."""
-    r = _proc.run(['git', '-C', project_path, 'ls-files', '--error-unmatch', '--', rel], timeout=10,
+    r = _proc.run(_git_argv(project_path, 'ls-files', '--error-unmatch', '--', rel), timeout=10,
                   env=dict(os.environ, LC_ALL='C'))
     if r is None:
         return unknown
@@ -1007,19 +1016,34 @@ def git_tracks(project_path, rel, unknown=False):
     return unknown
 
 
-def exclude_created(project_path, path, existed):
-    """Git-ignore `path`, a file archeus has just created in the project, through
-    exclude_from_git. Nothing when the file existed before (the user's), when git
-    already tracks it, or when it lies outside the project."""
-    if existed:
-        return
+def _created_rel(project_path, path):
+    """`path` relative to `project_path` when archeus may git-ignore it: a file inside
+    the project that git does not track, or that git cannot say about. '' otherwise."""
     try:
         rel = os.path.relpath(path, project_path).replace('\\', '/')
     except ValueError:
+        return ''
+    if rel in ('', '.') or rel.split('/')[0] == '..' or os.path.isdir(path):
+        return ''
+    return '' if git_tracks(project_path, rel, unknown=True) else rel
+
+
+def exclude_created(project_path, path, existed):
+    """Git-ignore `path`, a file archeus has just created in the project, through
+    exclude_from_git. Nothing when the file existed before (the user's), when git
+    already tracks it, when git cannot say, or when it lies outside the project."""
+    if existed:
         return
-    if rel.split('/')[0] == '..' or git_tracks(project_path, rel):
-        return
-    exclude_from_git(project_path, [rel])
+    rel = _created_rel(project_path, path)
+    if rel:
+        exclude_from_git(project_path, [rel])
+
+
+def exclude_created_many(project_path, paths):
+    """exclude_created for files that were all just created: one exclude_from_git call."""
+    rels = [r for r in (_created_rel(project_path, p) for p in paths) if r]
+    if rels:
+        exclude_from_git(project_path, rels)
 
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue

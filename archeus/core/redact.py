@@ -494,9 +494,11 @@ def scrub_json(obj, state=None, max_depth=None):
             dst[k] = seen[id(v)] = new = {}
             slots = [[None, None] for _ in v]
             dicts.append((new, slots, list(v)))
+            # everything under a secret name is secret: its strings take that name, as a list's do
+            inner = key if isinstance(key, str) and SECRET.search(key + ': x') else None
             entries = []
-            for slot, (key, x) in zip(slots, v.items()):
-                entries += [(key, slot, 0, _KEY, depth + 1), (x, slot, 1, key, depth + 1)]
+            for slot, (name, x) in zip(slots, v.items()):
+                entries += [(name, slot, 0, _KEY, depth + 1), (x, slot, 1, inner or name, depth + 1)]
             todo.extend(reversed(entries))
         elif isinstance(v, _CONTAINERS):
             items = list(v)
