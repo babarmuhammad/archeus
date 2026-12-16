@@ -648,9 +648,22 @@ stateDiagram-v2
     DRIFTED --> CONSISTENT: architecture_updated
     DRIFTED --> CONSISTENT: drift_accepted_as_change
     DRIFTED --> DRIFTED: drift_rejected_mission_created
+    UNKNOWN --> UNREADABLE: unreadable_payload
+    CONSISTENT --> UNREADABLE: unreadable_payload
+    DRIFTED --> UNREADABLE: unreadable_payload
+    STALE --> UNREADABLE: unreadable_payload
+    UNREADABLE --> CONSISTENT: first_inspection
+    UNREADABLE --> DRIFTED: first_inspection_drift
 ```
 
-The second machine is `Repository.architecture_state`. `revision_moved`: HEAD SHA differs from
+The second machine is `Repository.architecture_state`. `unreadable_payload` (fyq1648, owner Q368):
+an assessment of a COMPLETED inspection found its stored payload unreadable. Each such failure
+counts on the repository (`unreadable_inspection_id`, `unreadable_attempts`, and one
+`repository.unreadable` event each). At `MAX_ATTEMPTS` (3) of the same inspection the repository
+goes UNREADABLE and the worker's plan skips it until HEAD moves to a revision that is inspected
+afresh; that assessment then leaves UNREADABLE by `first_inspection` or `first_inspection_drift`.
+
+The other triggers: `revision_moved`: HEAD SHA differs from
 the last inspection's `revision` (checked cheaply from `.git/HEAD`, as `statusline` already
 does). `constraints_changed`: a constraint was declared for the repository's project, so the
 current assessment was made against a different set. `reinspected_drift`: the new inspection's

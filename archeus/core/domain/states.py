@@ -320,6 +320,14 @@ _EDGES = {
         ('DRIFTED', 'CONSISTENT', 'architecture_updated'),
         ('DRIFTED', 'CONSISTENT', 'drift_accepted_as_change'),
         ('DRIFTED', 'DRIFTED', 'drift_rejected_mission_created'),
+        # Q368 (fyq1648): the payload stayed unreadable for MAX_ATTEMPTS assessments of one
+        # inspection; left only when a new inspection (a new HEAD) is assessed
+        ('UNKNOWN', 'UNREADABLE', 'unreadable_payload'),
+        ('STALE', 'UNREADABLE', 'unreadable_payload'),
+        ('CONSISTENT', 'UNREADABLE', 'unreadable_payload'),
+        ('DRIFTED', 'UNREADABLE', 'unreadable_payload'),
+        ('UNREADABLE', 'CONSISTENT', 'first_inspection'),
+        ('UNREADABLE', 'DRIFTED', 'first_inspection_drift'),
     ),
     'knowledge_item': (
         (_S, 'CANDIDATE', None),

@@ -69,7 +69,8 @@
       "UNAUTHENTICATED": "needs_you", "DISABLED": "inactive"
     },
     "architecture": {
-      "UNKNOWN": "neutral", "CONSISTENT": "done", "STALE": "neutral", "DRIFTED": "needs_you"
+      "UNKNOWN": "neutral", "CONSISTENT": "done", "STALE": "neutral", "DRIFTED": "needs_you",
+      "UNREADABLE": "blocked"
     },
     "repository_inspection": {
       "SCHEDULED": "neutral", "RUNNING": "active", "COMPLETED": "done", "FAILED": "failed"

@@ -146,7 +146,8 @@ def test_the_guard_column_is_exactly_the_guard_table_and_nothing_else():
     assert all(g in (None, trig) for _m, _f, _to, trig, g in states.TABLE)
     assert all((g is None) == ((m, trig) not in GUARDED)
                for m, _f, _to, trig, g in states.TABLE)
-    assert sum(1 for r in states.TABLE if r[4] is not None) == 22   # 20 triggers, two of
+    # 24 rows: fyq1648 adds UNREADABLE -> CONSISTENT and UNREADABLE -> DRIFTED, both guarded
+    assert sum(1 for r in states.TABLE if r[4] is not None) == 24   # 20 triggers, two of
     # the mission's (`plan_needs_approval`, `plan_auto_approved`) fire from PLANNING and
     # from REPLANNING, so a guarded trigger is two rows and a row count is the check
     # that neither of them quietly became unguarded.
