@@ -41,12 +41,18 @@ def _real(m):
 
 
 def under_roots(path, roots):
-    """Is *path* one of *roots* or inside one? Links and '..' are resolved first."""
+    """Is *path* one of *roots* or inside one? Links and '..' are resolved first. A root
+    that bounds nothing (`/`, a drive root) is skipped, not matched as a prefix of everything."""
     if not isinstance(path, str):
         return False
     key = inspection.path_key(path)
-    return any(key == k or key.startswith(k.rstrip(os.sep) + os.sep)
-               for k in map(inspection.path_key, roots))
+    for k in map(inspection.path_key, roots):
+        k = k.rstrip(os.sep)
+        if not k or (len(k) == 2 and k[1] == ':'):
+            continue                                    # '' or a drive root: bounds nothing
+        if key == k or key.startswith(k + os.sep):
+            return True
+    return False
 
 
 def read_notes(path, held_at=None, *, allow_undated=False):

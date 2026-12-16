@@ -129,7 +129,7 @@ MUTATIONS = [
      "entities.Approval, **{'state': 'PENDING'})", 'entities.Approval)')],
      [SEAMS + '::test_attention_lists_exactly_what_waits_on_the_user']),
     ('M22', 'the output tail is not redacted', [(OUT,
-     '    events = [redact_json(e) for e in kept]',
+     '    events = [_shape(redact_json(e)) for e in kept]',
      '    events = list(kept)')],
      [SEAMS + '::test_the_output_tail_is_redacted_resumable_and_empty_before_a_process',
       'tests/test_fyq1418_output_tail_redacted.py::test_the_tail_read_masks_a_secret_the_adapter_did_not_redact']),

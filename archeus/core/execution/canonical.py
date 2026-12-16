@@ -700,7 +700,8 @@ def classifier_rules():
                  'carriage return; a $ or a backtick anywhere')
     lines.append('git: -C, --git-dir, --work-tree, --namespace and --super-prefix are skipped with '
                  'their value; -c, --config-env, and any other global option not in the tables, make '
-                 'the call unclassified')
+                 'the call unclassified; a --work-tree whose tree is not provably inside the '
+                 'workspace makes the call unclassified too')
     lines.append('a program not in the tables, given an argument that after a directory, a quote, '
                  'leading dashes or = is one of: ' + ', '.join(sorted(_ARG_WORDS))
                  + ', or a family name (below)')
@@ -964,6 +965,9 @@ def command(cmd, ctx):
     if sub in INSTALL.get(prog, ()):
         return [Action(action_class='install', target=prog, argv=tv)], False
     if prog in ('curl', 'wget'):
+        # a write or option-file switch is not browsing: fail closed to unclassified, never `web`
+        if any(_writes_a_file(p, prog) for p in _pieces(cmd)[1:] + args):
+            return [_unclassified(prog, argv)], True
         # the policy host is the first build's pick (a dotted word counts), so no decision moves
         # with the chip's host; the chip names only a URL that says its scheme
         url = next((a for a in args if not a.startswith('-') and ('.' in a or '//' in a)), '')
@@ -990,6 +994,22 @@ def command(cmd, ctx):
             _glob_names_command(a) for a in args):
         return [_unclassified(prog, argv)], True
     return [Action(action_class='exec', target=prog, argv=tv, paths=('.',))], False
+
+
+#: curl/wget switches that write a file or read an option file. Per program: `-c` is curl's
+#: cookie jar but wget's `--continue-at`. curl's `-o` stays `web` (pinned by test_p21_activity.py:256).
+_CURL_WRITES = ('-c', '--cookie-jar', '-K', '--config', '-w', '--write-out')
+_WGET_WRITES = ('-O', '--output-document', '-o', '--output-file', '-P', '--directory-prefix',
+                '--save-cookies')
+_WRITE_SWITCHES = {p: (frozenset(n for n in w if not n.startswith('--')),
+                      tuple(n[2:] for n in w if n.startswith('--')))
+                   for p, w in (('curl', _CURL_WRITES), ('wget', _WGET_WRITES))}
+
+
+def _writes_a_file(word, prog):
+    """Whether *word* is one of *prog*'s write switches, glued value and long abbreviations included."""
+    shorts, longs = _WRITE_SWITCHES[prog]
+    return _abbrev(word, longs) or word[:2] in shorts
 
 
 #: git's global options before the subcommand: the ones that take a value (skipped with it), and
@@ -1065,7 +1085,48 @@ def _push_parts(rest, branch):
     return remote, ref, deletes or forced
 
 
+_GIT_DRIVE = re.compile(r'(?:[A-Za-z]:|\\\\)')
+
+
+def _tree_not_inside(value, workdir):
+    """Whether a `--work-tree` value is a tree outside *workdir* (or unprovable without one)."""
+    folded = _fold(str(value))
+    if not folded:
+        return False
+    if _GIT_DRIVE.match(folded) and (not workdir or not re.match(r'[A-Za-z]:/', folded)):
+        return True
+    try:
+        return os.path.isabs(workspace_path(folded, workdir))
+    except ValueError:
+        return True
+
+
+def _work_tree_escapes(args, ctx):
+    """Whether git's global `--work-tree` names a tree outside the workspace (`_git_split` never judges it)."""
+    workdir = ctx.get('workdir')
+    i = 0
+    while i < len(args):
+        a = args[i]
+        name = a.partition('=')[0]
+        if _abbrev(a, ('work-tree',)):
+            _head, eq, val = a.partition('=')
+            value = val if eq else (args[i + 1] if i + 1 < len(args) else '')
+            if _tree_not_inside(value, workdir):
+                return True
+            i += 2
+        elif a in _GIT_VALUE:
+            i += 2
+        elif name in _GIT_VALUE or name == '--exec-path' or a in _GIT_FLAG:
+            i += 1
+        else:
+            return False                        # the subcommand, or an option `_git_split` refuses
+    return False
+
+
 def _git(args, argv, ctx):
+    # a global --work-tree outside the workspace writes where the policy cannot see
+    if _work_tree_escapes(args, ctx):
+        return [_unclassified('git', argv)], True
     sub, rest = _git_split(args)
     actions = _git_actions(sub, rest, argv, ctx) if sub else None
     if actions is None:

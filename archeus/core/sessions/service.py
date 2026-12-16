@@ -24,6 +24,8 @@ from ...infra.paths import is_absolute
 from ..application import sessions as S
 from ..application.world import Conflict
 from ..domain import entities
+from ..homes import scrub_shape
+from ..redact import redact
 from ..world.inspection import path_key
 
 log = logging.getLogger('archeus.sessions')
@@ -234,7 +236,8 @@ class SessionService:
                                                  title='Archeus session %s' % s.id)
         except Exception as e:                  # a launch is reported, never raised past here
             log.exception('session %s: launch failed', s.id)
-            got, err = None, '%s: %s' % (type(e).__name__, e)
+            # the row and the UI show this text: scrub launcher argv, env and home paths
+            got, err = None, scrub_shape(redact('%s: %s' % (type(e).__name__, e)))
         settled = self._do(S.launched, self.system, session_id=s.id, launch_seq=s.launch_seq,
                            provider_session_ref=got.ref if got else None, error=err or None)
         if err:
