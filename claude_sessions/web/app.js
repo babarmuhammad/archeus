@@ -5671,6 +5671,7 @@ async function osSel(i){
       ${st.builtin||st.scope==='built-in'?'':`<button class="btn sm danger" onclick='osDel(${hesc(st.name)})'>${ic('del')} Delete</button>`}`;
   h.innerHTML=`<h3>${esc(st.name)}
     ${st.active?'<span class="tag ok">in force</span>':''}
+    ${st.link?'<span class="tag warn">link, read-only</span>':''}
     <span class="tag">${esc(st.scope)}</span>
     <span class="sp"></span>${acts}</h3>
     <p class="secthint">${esc(st.description||'No description.')}</p>
@@ -5682,7 +5683,9 @@ async function osSel(i){
   if(h2&&OSSEL===st.name&&h2.querySelector('.empty'))
     h2.querySelector('.empty').outerHTML=r.body
       ?`<pre>${esc(r.body)}</pre>`
-      :'<div class="empty">Shipped inside Claude Code — there is no file to read. Copy a starter or write your own to replace it.</div>';
+      :st.link
+        ?'<div class="empty">This file is a symlink. archeus does not read, show or edit what it points to; Delete removes the link only.</div>'
+        :'<div class="empty">Shipped inside Claude Code — there is no file to read. Copy a starter or write your own to replace it.</div>';
 }
 function osScope(sc){OSSCOPE=sc;drawPage('ostyles');}
 /* Every write names its scope explicitly. It used to pass scope:'project'

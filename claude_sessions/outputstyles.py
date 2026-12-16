@@ -119,8 +119,9 @@ _MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read onl
 
 
 def _parse(path):
-    if os.path.islink(path):    # a repo can ship a link to any file; it is never read, listed or rewritten
-        return None
+    if os.path.islink(path):    # a repo can ship a link to any file: listed as a stub, never read or rewritten
+        return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                'body': '', 'lines': 0, 'truncated': False, 'unreadable': True, 'link': True}
     try:
         with open(path, encoding='utf-8-sig') as fh:
             # islink ran before the open; a file swapped for a link since then is refused here
@@ -355,6 +356,8 @@ def save(name, description, body, project_path=None, cfgdir=None):
         return False, f'{name} is a built-in style: pick another name'
     scope_dir = _dirs(project_path, cfgdir)[-1 if project_path else 0][1]
     path = os.path.join(scope_dir, f'{slug}.md')
+    if os.path.islink(path):    # a write would replace the link, or follow it into a file the style does not own
+        return False, f'{slug}.md is a link: not overwriting it'
     existing = _parse(path) if os.path.isfile(path) else None
     if os.path.isfile(path) and existing is None:
         return False, f'{slug}.md exists but cannot be read: not overwriting it'
