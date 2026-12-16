@@ -10,6 +10,7 @@ import os
 
 from ...harnesses import base
 from ...infra.paths import ExecPaths
+from ..homes import scrub_shape
 from ..redact import redact_json
 
 #: The most events one answer carries: a client tails, it does not archive.
@@ -17,6 +18,19 @@ MAX_EVENTS = 1000
 #: The most stream bytes one answer reads: the newest whole lines, so a long
 #: stream costs a tail's memory, not its own (a read from 0 skips the older part).
 MAX_BYTES = 4 << 20
+
+
+def _shape(obj):
+    r"""Every string leaf of *obj* through `homes.scrub_shape` (`/home/<user>`, `C:\Users\<name>`)."""
+    if isinstance(obj, str):
+        return scrub_shape(obj)
+    if isinstance(obj, dict):
+        return {k: _shape(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_shape(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_shape(v) for v in obj)
+    return obj
 
 
 def _size(path):
@@ -71,7 +85,7 @@ def read(execution, adapter, offset=0):
         if snap.offset >= end or snap.offset - cur < base.READ_BUDGET:
             break
         cur = snap.offset
-    events = [redact_json(e) for e in kept]
+    events = [_shape(redact_json(e)) for e in kept]
     return dict(out, events=events,
                 truncated=cut or snap.offset < end or total > MAX_EVENTS,
                 next_offset=snap.offset, available=True)
