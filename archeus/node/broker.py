@@ -588,7 +588,8 @@ class Broker:
             if abort is not None:
                 abort()
         except Exception as err:
-            wire.log_failure(err, 'broker request failed; answered 500')
+            wire.log_failure(err, 'broker request failed after its response began' if written
+                             else 'broker request failed; answered 500')
             row['status'] = 500
             if not written:         # once a response is open, an error ends it, never starts another
                 _reply(write, 500, 'Internal Error')

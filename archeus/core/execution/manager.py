@@ -760,6 +760,7 @@ class ExecutionManager:
                 return True
             try:
                 self._collect(e, p, st, budget_left=not p.get('backlog'))
+                p.pop('unread_since', None)    # readable again: the grace starts over
             except OSError as err:
                 # fyq1633: the exit is observed but its stream is not readable. Retried under the
                 # lost_after clock; past it the observed exit ends the execution without output
@@ -769,7 +770,10 @@ class ExecutionManager:
                     return True
                 p['no_output'] = True
                 p.pop('backlog', None)         # nothing more can be read from this stream
-                self._collect(e, p, st, budget_left=False)
+                try:
+                    self._collect(e, p, st, budget_left=False)
+                except OSError as err:
+                    log.warning('execution %s: exit not recorded this pass: %s', e.id, err)
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
         if e.state not in ('RUNNING', 'STARTING'):
@@ -779,7 +783,7 @@ class ExecutionManager:
             e = self._reload(e)                # _control may have moved it in this pass
             if e.state in ('STARTING', 'RUNNING') and p.get('unreadable'):
                 p.setdefault('halt_why', 'the execution stream has been unreadable for %d s (%s)'
-                             % (IDLE_OUTPUT_S, p['unreadable']))
+                             % (int(window), p['unreadable']))
                 self._halt(e, p)
                 did = True
             elif e.state in ('STARTING', 'RUNNING'):
@@ -884,7 +888,7 @@ class ExecutionManager:
             p['advanced'] = now
             return False
         if p.get('unreadable'):
-            if now - p['unreadable_since'] >= IDLE_OUTPUT_S:
+            if now - p['unreadable_since'] >= window:
                 return True
             p['advanced'] = now
             return False
@@ -897,7 +901,7 @@ class ExecutionManager:
             log.warning('execution %s: stream size unreadable this pass: %s', e.id, err)
             p['advanced'] = now
             since = p.setdefault('size_unreadable_since', now)
-            return now - since >= IDLE_OUTPUT_S
+            return now - since >= window
         p.pop('size_unreadable_since', None)
         if p.get('size') is None:
             p['size'] = size                   # the first sample is the baseline, no comparison
@@ -1295,7 +1299,11 @@ class ExecutionManager:
         adapter = self._adapter(e)
         if adapter is None:
             return True
-        caps = adapter.capabilities(None) if adapter.discover().installed else None
+        try:
+            installed = adapter.discover().installed
+        except Exception:                  # a probe that raises is not a capability
+            installed = False
+        caps = adapter.capabilities(None) if installed else None
         if caps is None or 'resume' not in caps.capabilities:
             self._do(X.refuse, execution_id=e.id, reason='%s cannot resume a halted process'
                      % e.harness_id, stop_reason='binding')

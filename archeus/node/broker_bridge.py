@@ -305,8 +305,8 @@ class Bridge:
         try:
             self._serve(sock)
         except Exception as err:
-            log_failure(err, 'bridge request failed; answered 500')
             _send(sock, local_reply(500, 'Internal Error'))
+            log_failure(err, 'bridge request failed; answered 500')
         finally:
             try:
                 sock.shutdown(socket.SHUT_RDWR)
