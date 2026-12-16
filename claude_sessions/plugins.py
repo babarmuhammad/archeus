@@ -475,6 +475,9 @@ def review_plugin(name, marketplace, cfg_dir=None):
     the approval gate are identical to the git-bundle path — one review screen,
     not two that drift.
     """
+    name = name.strip() if isinstance(name, str) else ''
+    if not _ID.match(name):
+        return False
     from . import skillscan
     mkt = next((m for m in known_marketplaces(cfg_dir)
                 if m['name'] == marketplace), None)

@@ -21,6 +21,7 @@ spawn already uses.
 """
 
 import os
+import ntpath
 import subprocess
 import sys
 
@@ -76,6 +77,9 @@ def _ps_toast(title, message):
         ").Show($t);" % xml)
     exe = os.path.join(os.environ.get('SystemRoot', 'C:\\Windows'), 'System32',
                        'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    # a set-but-blank, relative or drive-less SystemRoot names a program relative to cwd
+    if not ntpath.isabs(exe) or not ntpath.splitdrive(exe)[0]:
+        return None                 # a relative program path resolves against the working directory
     return [exe, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
             '-Command', script]
 
