@@ -166,3 +166,28 @@ def test_fyq5_a_failed_event_log_prune_does_not_end_the_sweep():
     w._run = lambda command, **kw: {'failed': 0}
     assert w.sweep() == 0
     assert w.pruned_at is not None
+
+
+def test_an_unreadable_payload_is_no_progress_so_the_runtime_waits(monkeypatch):
+    # world/worker.py pass_once() (T-2803 F1): an unreadable payload is no assessment, but the
+    # pass still reported changed, so the runtime ran the next pass at once: a spin
+    w = World(_Db(), actor='actor-1')
+    repo = SimpleNamespace(id='R1', project_id='pj', path='/repo')
+    insp = SimpleNamespace(entity=SimpleNamespace(id='I1', payload_sha256='sha'))
+
+    def gone(_sha):
+        raise OSError('payload blob missing')
+    monkeypatch.setattr(artifacts, 'get', gone)
+    monkeypatch.setattr(w, 'retain', lambda: None)
+    monkeypatch.setattr(w, '_heads', lambda: {})
+    monkeypatch.setattr(w, 'plan', lambda conn, heads: [
+        ('assess', SimpleNamespace(entity=repo), {'inspection': insp})])
+    assert w.pass_once() == {'changed': False, 'done': 1}
+
+
+def test_the_runtime_poll_interval_is_the_one_the_world_pause_uses():
+    # world/worker.py (T-2803 F4): UNCOUNTED_PAUSE_S was a copy of runtime's WORLD_POLL_S
+    from archeus.core import runtime
+    from archeus.core.world import worker as WORLD
+    assert runtime.WORLD_POLL_S is WORLD.WORLD_POLL_S
+    assert WORLD.UNCOUNTED_PAUSE_S == WORLD.WORLD_POLL_S

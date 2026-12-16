@@ -386,7 +386,7 @@ def test_an_unverifiable_payload_is_never_assessed(rig, caplog):
     assert rig.plan()[0][0] == 'assess'
     original = rig.corrupt(first.payload_sha256)
     with caplog.at_level('WARNING'):
-        assert rig.worker.pass_once() == {'changed': True, 'done': 1}
+        assert rig.worker.pass_once() == {'changed': False, 'done': 1}
     assert 'corrupt' in caplog.text
     repo = rig.repo(r.id)
     assert (repo.architecture_state, repo.findings) == ('STALE', ())

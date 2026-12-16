@@ -476,6 +476,7 @@ def test_a_mission_alone_replays_honestly(db):
                                         'reason': 'starting_state_not_recorded'}
     assert result['current_state']['source'] == 'Mission.integration_head'
     assert result['current_state']['answer'] == 'UNKNOWN'
+    assert result['current_state']['reason'] == 'current_state_not_recorded'
     assert [(r['machine'], r['answer']) for r in result['records']] == [
         ('mission', 'MAY-HAVE-TAKEN-EFFECT'), ('plan', 'AUTHORIZED'),
         ('task', 'INTENDED'), ('execution', 'RECORDED')]
@@ -489,3 +490,4 @@ def test_a_mission_alone_replays_honestly(db):
     assert result['policy_decisions'] == []
     assert result['external_effects'] == {'answer': 'UNKNOWN',
                                           'reason': 'external_effects_not_recorded'}
+

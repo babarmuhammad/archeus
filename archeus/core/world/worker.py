@@ -29,9 +29,10 @@ from . import drift, inspection
 
 log = logging.getLogger('archeus.core')
 
+WORLD_POLL_S = 10.0          # D6: the runtime polls the world at this interval
 BACKOFF_S = 60.0
 BACKOFF_MAX_S = 3600.0
-UNCOUNTED_PAUSE_S = 10.0     # one poll interval (runtime WORLD_POLL_S), owner Q161
+UNCOUNTED_PAUSE_S = WORLD_POLL_S      # one poll interval, owner Q161
 RETAIN_EVERY_S = 86400.0
 
 
@@ -152,11 +153,13 @@ class World:
         heads = self._heads()
         with self.db.read() as conn:
             work = self.plan(conn, heads)
+        progressed = False
         for action, r, detail in work:
             if self.stopping():
                 break
-            getattr(self, '_' + action)(r.entity, **detail)
-        return {'changed': bool(work), 'done': len(work)}
+            if getattr(self, '_' + action)(r.entity, **detail) is not False:
+                progressed = True
+        return {'changed': progressed, 'done': len(work)}
 
     def _unreadable(self, repo, head, why, retry_of):
         b = self._run(world.begin_inspection, repository_id=repo.id, revision=None,
@@ -214,7 +217,7 @@ class World:
                 # an unreadable or corrupt payload is no assessment this pass: the
                 # repository keeps its state, and the pass goes on to the others
                 log.warning('payload of %s unreadable, not assessed: %s', repo.path, e)
-                return
+                return False
         with self.db.read() as conn:
             cs = world.constraints(conn, repo.project_id)
         findings = drift.evaluate(payload, cs)

@@ -87,6 +87,8 @@ class Planner:
     def _handle(self, e):
         try:
             out = self._route(e)
+        except consumers.Hold:
+            raise
         except Exception as x:          # this event's failure, never the worker's death
             log.exception('planning for event %d failed', e.seq)
             why = redact('%s: %s' % (type(x).__name__, x))
@@ -95,11 +97,18 @@ class Planner:
                 self.failures[e.seq] = tries
                 raise consumers.Hold        # the batch stops here; the event comes round again
             self.failures.pop(e.seq, None)
+            self._forget(e.seq)
             if e.type in ('mission.state_changed', 'mission.updated'):
                 self._note_failed(e.subject.id, e.seq, why)
             return 'quarantined: %s' % why
         self.failures.pop(e.seq, None)
+        self._forget(e.seq)
         return out
+
+    def _forget(self, seq):
+        """Drop the round memos of event *seq*: the event is settled, no pass returns to it."""
+        for key in [k for k in self.done if k[1] == seq]:
+            del self.done[key]
 
     def _note_failed(self, mission_id, seq, why):
         """Leave the mission a note for a round that failed for good, so it is not
@@ -138,6 +147,7 @@ class Planner:
                 continue
             try:
                 self.done[(mid, seq)] = self.plan(mid, seq, why)
+                self.failures.pop((mid, seq), None)
                 out.append(self.done[(mid, seq)])
             except Exception as x:      # this mission's failure, not the pass's
                 log.exception('planning for mission %s failed', mid)
@@ -150,11 +160,9 @@ class Planner:
                     continue
                 self.failures.pop(key, None)
                 self._note_failed(mid, seq, fault)
-                out.append('failed: %s' % fault)
+                out.append('failed (see mission note)')
         if held:
             raise consumers.Hold                # the event comes round again, as in _handle
-        for mid in waiting:
-            self.done.pop((mid, seq), None)
         return out
 
     def plan(self, mission_id, round_seq, why):

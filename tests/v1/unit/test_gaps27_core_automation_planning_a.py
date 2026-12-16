@@ -141,7 +141,7 @@ def test_a_generic_failure_in_a_gated_retry_leaves_its_mission_a_failed_note(mon
         with pytest.raises(PW.consumers.Hold):
             p._retry_gated(9)
     assert noted == []
-    assert p._retry_gated(9) == ['failed: RuntimeError: boom']
+    assert p._retry_gated(9) == ['failed (see mission note)']
     assert [(m, s) for m, s, _ in noted] == [('mis_y', 9)]
     assert noted[0][2] == 'RuntimeError: boom'
 
