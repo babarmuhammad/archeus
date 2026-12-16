@@ -112,9 +112,9 @@ def unconfined(conn, mission_id):
     unknown (None) are guarded. Derived on every call, never stored: executions
     are never deleted and the field is written once, so a guarded mission stays
     guarded. Not `manager._isolated`, whose legacy rule routes None as ordinary."""
-    return all(r.entity.isolated is False
-               for r in _where(conn, entities.Execution, mission_id=mission_id)
-               if r.entity.process_seq >= 1)
+    prepared = [r.entity for r in _where(conn, entities.Execution, mission_id=mission_id)
+                if r.entity.process_seq >= 1]
+    return bool(prepared) and all(e.isolated is False for e in prepared)
 
 
 def confined(e, revision, workspace, *, switches=None):

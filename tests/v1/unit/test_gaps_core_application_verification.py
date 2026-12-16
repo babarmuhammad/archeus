@@ -334,10 +334,12 @@ def test_a_decision_rewrites_only_the_criteria_and_records_the_who(db):
 def test_only_a_prepared_execution_guards_its_mission(db, isolated, seq):
     """verification.py:114-116 (`unconfined`, with its `process_seq >= 1`
     filter): dropping the filter reads a never-prepared execution's unknown as a
-    verdict, and `is False` -> `is not False` lets an isolated one run commands."""
+    verdict, and `is False` -> `is not False` lets an isolated one run commands.
+    A mission with no prepared execution at all is the unknown third state and is
+    guarded (T-3478: an empty prepared set is not 'all confined')."""
     actor = who()
     w = _seed(db, actor, execution={'isolated': isolated, 'process_seq': seq})
-    if isolated is not False and seq >= 1:
+    if not (isolated is False and seq >= 1):
         with pytest.raises(V.Refused, match='verification withheld'):
             _do(db, V.start, actor=actor, missions=Missions(), subject=Ref('task', w['tid']),
                 verifier='code', execution_id=w['eid'], revision=IMP)
