@@ -30,7 +30,7 @@ def test_non_stream_reply_over_the_sse_cap_is_a_502(monkeypatch):
     sent = []
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda h, code, obj: sent.append((code, obj)))
-    gateway._Handler._once(_Upstream(b'{"choices": []}' + b' ' * 100), {'model': 'm'}, {})
+    gateway._Handler._once(_Upstream(b'{"choices": []}' + b' ' * 100), {'model': 'm'}, {}, {})
     code, obj = sent[0]
     assert code == 502
     assert 'over 64 bytes' in obj['error']['message']
@@ -40,7 +40,7 @@ def test_non_stream_reply_under_the_cap_is_relayed(monkeypatch):
     sent = []
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda h, code, obj: sent.append((code, obj)))
-    gateway._Handler._once(_Upstream(b'{"choices": []}'), {'model': 'm'}, {})
+    gateway._Handler._once(_Upstream(b'{"choices": []}'), {'model': 'm'}, {}, {})
     assert sent[0][0] == 200
 
 

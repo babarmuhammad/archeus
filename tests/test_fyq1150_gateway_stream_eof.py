@@ -54,7 +54,7 @@ BODY = {'model': 'm', 'messages': []}
 
 def _relay(body):
     client = _Client(body)
-    gateway._Handler._stream(client, BODY, {})
+    gateway._Handler._stream(client, BODY, {}, {})
     return client.wfile.getvalue()
 
 

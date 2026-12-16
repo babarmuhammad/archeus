@@ -47,7 +47,7 @@ def test_a_non_object_content_block_is_refused_as_a_client_error(monkeypatch):
     monkeypatch.setattr(gateway, '_marker_path', lambda: '/marker')
     monkeypatch.setattr(gateway._Handler, '_profile', lambda self: {
         'id': 'p1', 'gateway_target_base_url': 'https://models.example.test/v1'})
-    monkeypatch.setattr(gateway._Handler, '_once', lambda self, body, prof: calls.append(body))
+    monkeypatch.setattr(gateway._Handler, '_once', lambda self, body, prof, oa: calls.append(body))
     body = json.dumps({'model': 'm', 'messages': [{'role': 'user', 'content': [1]}]}).encode()
     h = _handler(body)
     h.do_POST()

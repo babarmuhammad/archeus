@@ -187,7 +187,7 @@ def merge_lessons(mem, new, sid):
         dup = next((e for e in existing
                     if _jaccard(e.get('summary', ''), l['summary']) > JACCARD_MERGE), None)
         if dup is not None:
-            dup['confidence'] = max(dup.get('confidence', 0), l['confidence'])
+            dup['confidence'] = max(_confidence(dup), l['confidence'])
             dup['last_used'] = counter
             dup.setdefault('sids', []).append(sid)
             continue

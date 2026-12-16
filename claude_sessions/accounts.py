@@ -30,6 +30,14 @@ def same_account_dir(d, active):
             == os.path.normcase(os.path.normpath(_resolved(active))))
 
 
+def dir_taken(s, d, name):
+    """Is home *d* already another Claude login's (or the default one's)? A second
+    account on the same home would share its credentials and its session folders."""
+    if same_account_dir(d, _default_dir()):
+        return True
+    return any(a.get('name') != name and same_account_dir(a.get('dir'), d) for a in _roster(s))
+
+
 def _accounts(s):
     """[(name, dir, is_active)] — always includes the built-in default account."""
     # env first, as config.get_config_dir resolves it: the list shows the account in force
@@ -296,6 +304,9 @@ def _add_account(s, hid=None):
         flash(f"Could not create dir: {e}", ok=False, secs=2)
         return
     if claude:
+        if dir_taken(s, d, name):
+            flash("That home already belongs to another login", ok=False, secs=2)
+            return
         accts = [a for a in _roster(s) if a.get('name') != name]
         accts.append({'name': name, 'dir': d})
         s['accounts'] = accts

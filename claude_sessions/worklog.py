@@ -40,6 +40,12 @@ def worklog_path(project_path):
     return store.workfile(os.path.abspath(project_path), 'memory', 'worklog.json')
 
 
+def _where(project_path):
+    """The project folder name and the file, for an event detail. The bare file name is the same
+    for every project, so two projects' refusals would read as one."""
+    return os.path.join(os.path.basename(os.path.abspath(project_path)), 'worklog.json')
+
+
 def load_worklog(project_path):
     from . import jsonstore
     return [e for e in jsonstore.load(worklog_path(project_path), expect=list)
@@ -75,7 +81,7 @@ def add_entry(project_path, entry):
     with lock:
         if not term.lock_file(lock):
             events.record('worklog', 'episode not saved: worklog.json is locked by another writer',
-                          detail=os.path.basename(path))
+                          detail=_where(project_path))
             return load_worklog(project_path)
         sid = entry.get('session_id')
         entries = [e for e in load_worklog(project_path)
@@ -87,7 +93,7 @@ def add_entry(project_path, entry):
             from . import jsonstore
             why = ('worklog.json is unreadable' if os.path.abspath(path) in jsonstore.unreadable
                    else 'worklog.json could not be written')
-            events.record('worklog', 'episode not saved: ' + why, detail=os.path.basename(path))
+            events.record('worklog', 'episode not saved: ' + why, detail=_where(project_path))
             return load_worklog(project_path)
         return entries
 
@@ -129,18 +135,18 @@ def apply_ttl(project_path):
     try:
         lock = open(path + '.lock', 'a+b')
     except OSError as e:
-        events.record('worklog', 'ttl skipped: cannot open the lock', detail=f'{os.path.basename(path)}: {type(e).__name__}')
+        events.record('worklog', 'ttl skipped: cannot open the lock', detail=f'{_where(project_path)}: {type(e).__name__}')
         return 0
     with lock:
         if not term.lock_file(lock):
-            events.record('worklog', 'ttl skipped: worklog.json is locked by another writer', detail=os.path.basename(path))
+            events.record('worklog', 'ttl skipped: worklog.json is locked by another writer', detail=_where(project_path))
             return 0
         entries = load_worklog(project_path)
         kept = _fresh(entries)
         if len(kept) == len(entries):
             return 0
         if not save_worklog(project_path, kept):
-            events.record('worklog', 'ttl not applied: worklog.json could not be saved', detail=os.path.basename(path))
+            events.record('worklog', 'ttl not applied: worklog.json could not be saved', detail=_where(project_path))
             return 0
         return len(entries) - len(kept)
 

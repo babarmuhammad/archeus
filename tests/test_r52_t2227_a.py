@@ -125,7 +125,7 @@ class _Client:
 
 def test_f2_a_mid_stream_upstream_failure_ends_with_an_error_event_then_message_stop():
     client = _Client(_Broken())
-    gateway._Handler._stream(client, {'model': 'm', 'messages': []}, {})
+    gateway._Handler._stream(client, {'model': 'm', 'messages': []}, {}, {})
     out = client.wfile.getvalue()
     assert b'event: error\n' in out, 'the client was not told the stream failed'
     assert out.index(b'event: error\n') < out.index(b'event: message_stop\n')

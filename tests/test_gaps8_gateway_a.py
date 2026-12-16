@@ -65,9 +65,9 @@ def routed(monkeypatch):
     monkeypatch.setattr(gateway._Handler, '_upstream_call',
                         lambda self, body, prof: calls.append(('upstream',)))
     monkeypatch.setattr(gateway._Handler, '_once',
-                        lambda self, body, prof: calls.append(('once', body)))
+                        lambda self, body, prof, oa: calls.append(('once', body)))
     monkeypatch.setattr(gateway._Handler, '_stream',
-                        lambda self, body, prof: calls.append(('stream', body)))
+                        lambda self, body, prof, oa: calls.append(('stream', body)))
     return calls
 
 

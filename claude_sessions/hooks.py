@@ -1436,6 +1436,8 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         if malformed:
             return False, 'settings.json has a %s block that is not a list; nothing was written' % event
         return False, 'that hook is already installed'
+    if failed:
+        return False, 'settings.json could not be written for one account; the hook is only on the others'
     if name or cat:
         set_label(event, want, name=name or None, cat=cat or None)
     return True, ''
