@@ -157,6 +157,53 @@ def _read_text(md_path):
         return None
 
 
+#: the CLAUDE.md.bak files archeus wrote in a project, relative to it: a git-ignored sidecar,
+#: so a later touch (the upgrade's migration sweep included) ignores only what archeus made
+BAK_SIDECAR = os.path.join('.claude', '.archeus-bak.json')
+
+
+def _sidecar_baks(project_path):
+    try:
+        with open(os.path.join(project_path, BAK_SIDECAR), encoding='utf-8') as f:
+            baks = json.load(f).get('baks', [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [b for b in baks if isinstance(b, str)]
+
+
+def _ignore_new_bak(project_path, bak, existed):
+    """Git-ignore a .bak archeus has just written, and record it in BAK_SIDECAR. A .bak that
+    existed before is the user's: nothing is done with it."""
+    if existed:
+        return
+    try:
+        rel = os.path.relpath(bak, project_path).replace('\\', '/')
+    except ValueError:
+        return
+    _c.exclude_created(project_path, bak, existed)
+    baks = _sidecar_baks(project_path)
+    if rel in baks:
+        return
+    path = os.path.join(project_path, BAK_SIDECAR)
+    sidecar_existed = os.path.lexists(path)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _c.write_atomic(path, json.dumps({'baks': baks + [rel]}, indent=2) + '\n')
+    except OSError as e:
+        _c.log.warning('could not record %s in %s: %s', rel, path, e)
+        return
+    _c.exclude_created(project_path, path, sidecar_existed)
+
+
+def _ignore_recorded_baks(project_path):
+    """Git-ignore again each recorded .bak that still exists, so a project touched after an
+    upgrade, or whose exclude line was lost, is covered. Unrecorded files are left alone."""
+    for rel in _sidecar_baks(project_path):
+        bak = os.path.join(project_path, rel)
+        if os.path.isfile(bak):
+            _c.exclude_created(project_path, bak, False)
+
+
 def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     """Insert, replace or REMOVE one sentinel block in <project>/<filename>,
     leaving everything else (user prose, AUTOGEN, SESSIONS, other blocks)
@@ -168,6 +215,7 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     PARAMETER for the same reason: Codex reads `AGENTS.md` and pi reads both, so
     a second harness needed one more argument here rather than one more copy of
     this function."""
+    _ignore_recorded_baks(project_path)
     md_path = os.path.join(project_path, filename)
     with _path_lock(md_path):
         existed = os.path.exists(md_path)
@@ -859,7 +907,7 @@ def write_claude_md(md_path, existing, final, project_path, proj_folder, reason)
         bak_written = _cfg.write_atomic(bak, existing)
         written = bak_written and _cfg.write_atomic(md_path, final)
     if bak_written:
-        _cfg.exclude_created(project_path, bak, bak_existed)   # a .bak left behind is archeus's too
+        _ignore_new_bak(project_path, bak, bak_existed)   # a .bak left behind is archeus's too
     if not written:
         return False
     try:
@@ -1597,19 +1645,26 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         print("\n  Refused: a stray archeus marker in CLAUDE.md, untouched.")
         time.sleep(2)
         return
-    bak_existed = os.path.lexists(md_path + '.bak')
-    if existing_for_sessions and not _c.write_atomic(md_path + '.bak', existing_for_sessions):
-        print("\n  Backup error: CLAUDE.md untouched.")
-        time.sleep(2)
-        return
-    if not _c.write_atomic(md_path, final):
-        print("\n  Write error: CLAUDE.md untouched.")
-        time.sleep(2)
-        return
+    with _path_lock(md_path):
+        # a CLAUDE.md that appeared during the confirm is not in `existing_for_sessions`:
+        # `final` was built without it, so it is left as the user wrote it
+        if not existed and os.path.lexists(md_path):
+            print("\n  CLAUDE.md appeared while you confirmed: untouched.")
+            time.sleep(2)
+            return
+        bak_existed = os.path.lexists(md_path + '.bak')
+        if existing_for_sessions and not _c.write_atomic(md_path + '.bak', existing_for_sessions):
+            print("\n  Backup error: CLAUDE.md untouched.")
+            time.sleep(2)
+            return
+        if not _c.write_atomic(md_path, final):
+            print("\n  Write error: CLAUDE.md untouched.")
+            time.sleep(2)
+            return
     if existing_for_sessions:
-        _c.exclude_created(project_path, md_path + '.bak', bak_existed)
-    if not existed:
-        _c.exclude_from_git(project_path, ['CLAUDE.md'])
+        _ignore_new_bak(project_path, md_path + '.bak', bak_existed)
+    if not existed and _c.exclude_from_git(project_path, ['CLAUDE.md']):
+        print("  Added /CLAUDE.md to .git/info/exclude (local, not tracked).")
     print(f"  Done — CLAUDE.md {'updated' if is_update else 'written'}.")
     time.sleep(1)
 
@@ -1667,8 +1722,9 @@ def scaffold_claude_md(project_path, proj_folder=None):
         lambda now: replace_machine_blocks(now, new_autogen, new_sessions) if now else final)
     if written is None:
         return False
-    if not existed:
-        _c.exclude_from_git(project_path, ['CLAUDE.md'])
+    if not existed and _c.exclude_from_git(project_path, ['CLAUDE.md']):
+        from .ui import flash
+        flash("Added /CLAUDE.md to .git/info/exclude (local, not tracked)", secs=1.6)
     try:
         from . import workspace
         workspace.update_manifest(project_path, proj_folder, 'scaffold')

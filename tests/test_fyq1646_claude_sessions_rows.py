@@ -31,7 +31,7 @@ def test_bak_is_excluded_when_the_claude_md_write_fails_after_the_bak(tmp_path, 
     monkeypatch.setattr(claude_md._cfg, 'exclude_created',
                         lambda project, path, existed: calls.append((path, existed)))
     assert claude_md.write_claude_md(str(md), 'old\n', '# new\n', str(tmp_path), None, 'test') is False
-    assert calls == [(str(md) + '.bak', False)]
+    assert calls[0] == (str(md) + '.bak', False)
 
 
 # ── T-2803 F9: a failing exclude does not escape write_agent ──
