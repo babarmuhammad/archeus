@@ -79,7 +79,7 @@ def test_pin_never_overwrites_a_corrupt_working_copy(monkeypatch, tmp_path):
 
 # 9569-1 ---------------------------------------------------------------------
 
-def test_a_style_file_that_is_a_link_is_not_read_or_listed(monkeypatch, tmp_path):
+def test_a_style_file_that_is_a_link_is_listed_as_a_stub_and_never_read(monkeypatch, tmp_path):
     # no symlink privilege on this machine: the link is faked at os.path.islink
     cfg = tmp_path / 'cfg'
     d = cfg / 'output-styles'
@@ -89,8 +89,8 @@ def test_a_style_file_that_is_a_link_is_not_read_or_listed(monkeypatch, tmp_path
     monkeypatch.setattr(os.path, 'islink',
                         lambda p: os.path.basename(str(p)) == 'leak.md' or real_islink(p))
     assert 'TOP-SECRET' not in outputstyles.read('leak', cfgdir=str(cfg))
-    listed = [s['name'] for s in outputstyles.listing(cfgdir=str(cfg)) if not s.get('builtin')]
-    assert 'leak' not in listed
+    listed = {s['name']: s for s in outputstyles.listing(cfgdir=str(cfg)) if not s.get('builtin')}
+    assert listed['leak'].get('link') and 'TOP-SECRET' not in listed['leak'].get('body', '')
 
 
 # 9571-1 ---------------------------------------------------------------------
