@@ -312,7 +312,7 @@ def pair_redeem(req):
         raise Invalid('name', 'is a non-empty string')
     _fits('name', b.get('name'))
     try:
-        grant = req.api.pairing.redeem(b['code'])
+        grant = req.api.pairing.redeem(b['code'], req.peer)
     except auth.PairingLocked:
         raise Refused(429, 'pairing_locked', headers={
             'Retry-After': str(int(auth.PairingCodes.FAIL_WINDOW_S))}) from None
@@ -832,6 +832,8 @@ def create_session(req):
     b = dict(req.body)
     key, launch = b.pop('idempotency_key'), b.pop('launch', None)
     b = {k: v for k, v in b.items() if v is not None}
+    if 'project_id' not in b and 'admin' not in req.principal['scopes']:
+        raise Refused(403, 'scope_required', {'scope': 'admin'})      # Q372
     svc = req.api.sessions
     if launch:
         b.pop('provider_session_ref', None)

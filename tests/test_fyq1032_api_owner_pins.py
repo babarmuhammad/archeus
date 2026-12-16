@@ -48,22 +48,17 @@ def _req(body=None, *, scopes=('observe', 'control', 'approve', 'admin'), paired
                            run=run, runs=runs, proven=False, api=api or base)
 
 
-# F1 (OWNER, p15 D10): a stranger's failed redemptions burn the owner's live code.
-@pytest.mark.xfail(strict=True, raises=auth.PairingLocked, reason=(
-    'OWNER: F1 pairing breaker is process-global, so 11 anonymous bad codes burn every '
-    'live code and refuse redemption for 60 s. Pinned by tests/v1/integration/test_presence.py '
-    'R4 and tests/v1/unit/test_api_origin.py. Recommendation: count failures per peer '
-    '(a token bucket per address) and keep the global burn only as a cap on total work.'))
+# F1 (p15 D10, fyq1652 Q370): a stranger's failed redemptions lock only the stranger.
 def test_f1_anonymous_bad_codes_do_not_burn_a_live_pairing_code():
     clock = Clock()
     codes = auth.PairingCodes(clock=clock)
     owner_code = codes.mint(GRANT)
     for _ in range(auth.PairingCodes.FAIL_LIMIT + 1):
         try:
-            codes.redeem('not-a-code')
+            codes.redeem('not-a-code', peer=('10.0.0.9', 5555))
         except auth.PairingLocked:
             pass
-    assert codes.redeem(owner_code) == GRANT
+    assert codes.redeem(owner_code, peer=('10.0.0.7', 6000)) == GRANT
 
 
 # F2 (OWNER, p15 D16): a second paired device may carry a different PIN.
@@ -75,7 +70,7 @@ def test_f1_anonymous_bad_codes_do_not_burn_a_live_pairing_code():
 def test_f2_a_second_pairing_with_another_pin_is_refused(monkeypatch):
     monkeypatch.setattr(authorization, 'paired_pin_hashes',
                         lambda conn, actor: [commands.hash_pin('111111')])
-    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code: GRANT),
+    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code, peer=None: GRANT),
                                 db=_Db(), origin=SimpleNamespace(remote=()))
     req = _req({'code': 'c', 'platform': 'android', 'pin': '222222'}, api=grant_api)
     try:
@@ -164,7 +159,7 @@ def test_f7_a_control_client_cannot_run_a_real_purge():
     'except FutureTimeout, as launch_redeem does.'))
 def test_f8_a_failed_pairing_write_puts_the_code_back():
     puts = []
-    pairing = SimpleNamespace(redeem=lambda code: GRANT,
+    pairing = SimpleNamespace(redeem=lambda code, peer=None: GRANT,
                               put_back=lambda code, hit: puts.append(code))
     req = _req({'code': 'c', 'platform': 'web'},
                api=SimpleNamespace(pairing=pairing, db=_Db(), origin=SimpleNamespace(remote=())))

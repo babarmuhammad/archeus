@@ -50,6 +50,17 @@ def opening(session_id, path, what):
                                                                                session_id))
 
 
+def _within(here, roots):
+    """Is *here* (a path_key) one of *roots* or inside one? A root with nothing above it
+    ('/') bounds nothing and is skipped, not matched as a prefix of every path; a drive
+    root keeps its separator and bounds its drive."""
+    for root in roots:
+        base = root.rstrip(os.sep)
+        if base and (here == root or here.startswith(base + os.sep)):
+            return True
+    return False
+
+
 class SessionService:
     def __init__(self, db, *, system, adapters, node):
         self.db, self.system, self.node = db, system, node
@@ -134,11 +145,9 @@ class SessionService:
             return cwd
         with self.db.read() as r:
             p = rows.get(r, entities.Project, project_id)
-        here = path_key(cwd)
         if p is None:
             raise ValueError('project %r is unknown' % project_id)
-        if not any(here == k or here.startswith(k.rstrip(os.sep) + os.sep)
-                   for k in map(path_key, p.entity.root_paths)):
+        if not _within(path_key(cwd), map(path_key, p.entity.root_paths)):
             raise ValueError('cwd %r is outside the project' % cwd)
         return cwd
 

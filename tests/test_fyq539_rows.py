@@ -74,7 +74,7 @@ def _pair_req(body, scopes):
         body=body, principal={'principal_id': 'p', 'device_id': 'd', 'scopes': auth.SCOPES},
         api=SimpleNamespace(pairing=SimpleNamespace(
             mint=lambda grant: calls.append(('mint', grant)) or 'CODE',
-            redeem=lambda code: calls.append(('redeem', code))),
+            redeem=lambda code, peer=None: calls.append(('redeem', code))),
             origin=SimpleNamespace(remote=None)))
 
 
