@@ -800,10 +800,13 @@ PINNED = ('_store_pin', '_project_git', '_frozen_config')
 #: and the shared git runner of the session tools (bf7b5adf): it switches the project's own
 #: fsmonitor and hooks off for read-only status calls, never opens Core's store
 PROC_GIT = ('claude_sessions/proc.py', 'git')
+#: and its module constant GIT_SAFE, the one place those flags are spelled: claude_sessions/config.py
+#: builds its exclude-file git calls from it instead of a second copy
+PROC_GIT_SAFE = ('claude_sessions/proc.py', None)
 
 
 def _reviewed(rel, fn):
-    return (rel == LOCAL and fn in PINNED) or (rel, fn) == PROC_GIT
+    return (rel == LOCAL and fn in PINNED) or (rel, fn) in (PROC_GIT, PROC_GIT_SAFE)
 #: who may call the spawner and the builder (later cards add theirs by name)
 CALLERS = {'store_git': ('store_open', 'store_read', 'store_fetch', 'store_resolve_base',
                          '_git_version', 'store_seed_ref', 'seed_workspace',

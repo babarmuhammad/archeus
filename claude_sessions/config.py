@@ -945,8 +945,7 @@ def _is_link(p):
 
 def _git_argv(project_path, *args):
     # the project's own config may name an fsmonitor or hooks program: switched off, as in proc.git
-    return ['git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=' + os.devnull,
-            '--no-optional-locks', '--literal-pathspecs', '-C', project_path, *args]
+    return ['git', *_proc.GIT_SAFE, '--literal-pathspecs', '-C', project_path, *args]
 
 
 def exclude_from_git(project_path, rel_paths, wild_name=False):
