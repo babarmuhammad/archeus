@@ -198,7 +198,9 @@ def render(template, event_type, seq, subject, payload):
             else values[m.group(1)]), _CONTROL.sub(' ', text))
     return {'title': sub(template['title'])[:MAX_VALUE],
             'objective': sub(template['objective'])[:MAX_OBJECTIVE],
-            'success_criteria': [dict(c) for c in template.get('success_criteria') or ()]}
+            'success_criteria': [
+                dict(c, text=_CONTROL.sub(' ', c['text']).strip()[:MAX_VALUE])
+                for c in template.get('success_criteria') or ()]}
 
 
 def should_suspend(recent):

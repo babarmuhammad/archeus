@@ -906,6 +906,16 @@ class ExecutionManager:
         if p.get('size') is None:
             p['size'] = size                   # the first sample is the baseline, no comparison
             return False
+        if size < p['size']:
+            # T-3473: a stream that is GONE reads 0 and a truncated one reads smaller. A shrink is
+            # not silence either, but it is not growth: the clock holds for `window` of shrunk
+            # passes (as the unreadable arm), and the size stays the high-water mark.
+            if 'shrunk_since' not in p:
+                log.warning('execution %s: the stream shrank from %d to %d; the idle clock holds',
+                            e.id, p['size'], size)
+            p['advanced'] = now
+            return now - p.setdefault('shrunk_since', now) >= window
+        p.pop('shrunk_since', None)
         if size > p['size']:
             p['size'], p['advanced'] = size, now
         return now - p.get('advanced', now) >= window

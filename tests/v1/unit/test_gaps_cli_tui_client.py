@@ -458,8 +458,8 @@ def test_a_frame_cut_off_before_its_blank_line_is_never_handed_on(opener):
     act on an event Core never finished writing."""
     cut = _Answer(lines=[b'id: 1\n', b'event: mission.created\n', b'data: {"subject": "m'])
     opener(cut)
-    with pytest.raises(ValueError):        # (124) the half line is not JSON: lost, not parsed
-        list(_core().events())
+    # (124) the half line is not JSON: signalled as MALFORMED after OPENED, never parsed or handed on
+    assert [e['event'] for e in list(_core().events())] == [C.OPENED, C.MALFORMED]
     opener(_Answer(lines=[b'id: 1\n', b'event: mission.created\n']))
     assert list(_core().events()) == [{'event': C.OPENED}]
 

@@ -152,7 +152,7 @@ class FakeHarness:
             return base.ProcStatus('running')
         try:
             ended = base.read_json(os.path.join(handle.exec_dir, 'ended'))
-        except ValueError:                             # corrupt exit record: no readable exit
+        except (OSError, ValueError):                     # corrupt exit record: no readable exit
             return base.ProcStatus('exited', None)     # (as claude_code/adapter.py status)
         if ended is not None and not isinstance(ended, dict):
             return base.ProcStatus('exited', None)

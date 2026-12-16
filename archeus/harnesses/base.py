@@ -326,12 +326,17 @@ def _write_json(path, obj):
 
 
 def read_json(path):
-    """A contract file's contents, or None when it does not exist."""
+    """A contract file's contents, or None when it does not exist. An unreadable
+    file raises ValueError — the one state every consumer already treats as
+    fail-closed — so a `RecursionError` from a too-deep document is converted,
+    not allowed to escape the `(OSError, ValueError)` guards that read it."""
     try:
         with open(path, encoding='utf-8') as f:
             return json.load(f)
     except FileNotFoundError:
         return None
+    except RecursionError as err:
+        raise ValueError('json too deeply nested') from err
 
 
 def halted_path(exec_dir):
