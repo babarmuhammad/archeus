@@ -641,7 +641,7 @@ def test_the_plan_decision_waits_on_what_the_rows_say_about_cost(db, band, ceili
                                            estimated_cost=band))
     _insert(db, actor, entities.Task(id=ids.new_id('task'), plan_id=pid, mission_id=mid,
                                      key='t1', title='T', kind='code_change',
-                                     state='SUCCEEDED'))
+                                     state='SUCCEEDED', action_classes=('read',)))
     out = db.writer.execute(missions().advance, dict(actor=actor, mission_id=mid))
     assert out['transitions'][0]['trigger'] == taken
     assert out['state'] == ('APPROVED' if taken == 'plan_auto_approved'

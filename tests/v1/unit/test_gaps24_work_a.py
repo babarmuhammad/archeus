@@ -151,7 +151,7 @@ def test_ready_tasks_is_refused_before_execution_and_moves_nothing(r):
     task made READY while the mission is still APPROVED would let dispatch run it
     before the person's go."""
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     assert r.m(mid).state == 'APPROVED'
     with pytest.raises(lifecycle.IllegalTrigger, match='ready_tasks'):
         r.do(r.work.ready_tasks, mission_id=mid)
@@ -163,7 +163,7 @@ def test_a_task_not_in_verifying_takes_no_verification(r):
     A verdict on a READY task would write a Verification row and a
     verification.created event for work that never ran."""
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.executing(mid)
     assert r.task(mid).state == 'READY'
     with pytest.raises(lifecycle.IllegalTrigger, match='record_task_verification'):
@@ -178,7 +178,7 @@ def test_a_mission_not_in_verifying_takes_no_automatic_verdict(r):
     verdict set recorded while the mission is still EXECUTING would count toward
     the criteria before any task has finished."""
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.executing(mid)
     with pytest.raises(lifecycle.IllegalTrigger, match='verify_mission'):
         r.do(r.work.verify_mission, mission_id=mid,
@@ -192,7 +192,7 @@ def test_a_review_outside_reviewing_records_no_review_and_no_event(r):
     Review is not verification (work.py:461-462): a mission still VERIFYING must
     not get an accepted review, which would complete it."""
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.verifying_mission(mid)
     with pytest.raises(lifecycle.IllegalTrigger, match='record_review'):
         r.do(r.work.record_review, mission_id=mid, verdict='accept', reviewer='human')
@@ -206,7 +206,7 @@ def test_a_failed_verification_retries_while_attempts_remain(r):
     sends the task back to READY (checks_failed_retry), and the next dispatch is a
     new execution, attempt 2, that runs under the same plan."""
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.verifying_task(mid)
     out = r.do(r.work.record_task_verification, task_id=r.task(mid).id, verdict='FAILED',
                verifier='code')
@@ -223,7 +223,7 @@ def test_a_failed_verification_ends_in_failed_once_attempts_are_spent(r):
     end the loop: the second FAILED verdict fails the task with failure_class
     'verification' and no third execution is created."""
     mid = r.mission()
-    r.propose(mid, task('t1', max_attempts=2))
+    r.propose(mid, task('t1', 'read', max_attempts=2))
     r.verifying_task(mid)
     r.do(r.work.record_task_verification, task_id=r.task(mid).id, verdict='FAILED',
          verifier='code')
@@ -242,7 +242,7 @@ def test_one_plan_event_and_one_task_event_per_task_are_written(r):
     `task.created` per task row, keyed by the planner's label and carrying the plan
     id. A dropped or doubled event here breaks the audit trail of the plan."""
     mid = r.mission()
-    out = r.propose(mid, task('t1'), task('t2', depends_on=['t1']))
+    out = r.propose(mid, task('t1', 'read'), task('t2', 'read', depends_on=['t1']))
     plan_events = r.events('plan.created')
     assert len(plan_events) == 1
     assert plan_events[0]['payload']['tasks'] == 2
@@ -289,7 +289,7 @@ def test_a_blocked_route_without_a_breaker_blocks_the_task_and_mission(db):
     it is not left READY for a retry it does not have, and no execution is created."""
     r = Rig(db, router=BlockedRouter())
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.executing(mid)
     out = r.do(r.work.dispatch_task, task_id=r.task(mid).id)
     assert out['state'] == 'BLOCKED'
