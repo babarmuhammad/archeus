@@ -39,7 +39,7 @@ from ..execution.command_allowlist import Allowed
 from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
 from . import authorization, lifecycle, peer_hold
 from .commands import active_plan
-from .public import system_value
+from .public import PATH_KEYS, system_value
 from .queries import _homes
 
 log = logging.getLogger('archeus.core')
@@ -1795,6 +1795,10 @@ def view(conn, execution_id, homes=None):
     out = v(row)
     out.pop('hook_token_hash', None)
     out.pop('broker_token_hash', None)
+    if homes is not None:      # the guard is load-bearing: the raw-without-homes read is
+        # the pinned contract (test_t144_cut_and_consumption.py:233) and `scrub_text` has
+        # no registry to project with when homes is None (T-9601 F3 owns that default)
+        out = system_value(out, homes, path_keys=PATH_KEYS, authored=())
     out['context'] = pressure.view(row.entity)
     from .live import explain, handoff_of
     out['handoff'] = handoff_of(conn, row.entity, homes)

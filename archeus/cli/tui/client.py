@@ -318,7 +318,7 @@ class Core:
                     yield {'event': 'heartbeat'}
                 frame, seen, comment, data, size, lines = {'event': 'message'}, False, False, [], 0, 0
             if any(data):    # a frame cut off before its blank line still fails as malformed, never handed on
-                json.loads('\n'.join(data))
+                yield {'event': MALFORMED, **({'id': frame['id']} if 'id' in frame else {})}
 
 
 class Stream(threading.Thread):

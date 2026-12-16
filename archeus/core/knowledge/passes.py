@@ -117,7 +117,7 @@ LESSONS_FINDINGS = (
 def _blank(v):
     if not isinstance(v, str):
         return True
-    return not ''.join(c for c in v if unicodedata.category(c) != 'Cf').strip()
+    return not ''.join(c for c in v if unicodedata.category(c) not in ('Cc', 'Cf')).strip()
 
 
 def _check_text(items, fields):

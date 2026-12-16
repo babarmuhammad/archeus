@@ -259,7 +259,7 @@ def _replan(conn, m, why, homes):
         latest[r.entity.task_id] = r.entity
     checkpoints = [{'key': t.key,
                     'open_problems': system_value(list(latest[t.id].open_problems), homes),
-                    'next_action': latest[t.id].next_action}
+                    'next_action': system_value(latest[t.id].next_action, homes) or ''}
                    for t in tasks if t.state in ('FAILED', 'BLOCKED') and t.id in latest]
     return {'why': why, 'plan_version': prev.entity.plan_version, 'failed': failed,
             'checkpoints': checkpoints,
