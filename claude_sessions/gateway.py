@@ -134,7 +134,7 @@ class _UpstreamRedirects(netsafe.SameOriginRedirect):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_UpstreamRedirects)
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _UpstreamRedirects)
 
 
 def ensure_running(prof):
