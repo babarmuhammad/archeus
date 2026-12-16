@@ -55,6 +55,8 @@ netsafe.install()
 # this IS "automatically choose best model, fall back when it runs out."
 AUTO_MODEL = 'auto/coding'
 
+_MAX_RESPONSE_BYTES = 8 * 1024 * 1024      # models.py:56, the same job, already agreed
+
 
 def prepare_launch(model, prof, ctx_bytes=0):
     """THE seam every routed launch goes through: bring *prof*'s backend up,
@@ -173,7 +175,12 @@ def _get(base_url, path, api_key, timeout=5):
         req.add_header('Authorization', f'Bearer {api_key}')
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read().decode('utf-8', 'replace')
+            # the timeout bounds seconds, not bytes: cap the read (models.py:187-189,
+            # and this module's own test_live error arm) — read one over, then compare
+            raw = r.read(_MAX_RESPONSE_BYTES + 1)
+        if len(raw) > _MAX_RESPONSE_BYTES:
+            raise _Answered(f'{path}: response larger than {_MAX_RESPONSE_BYTES} bytes')
+        raw = raw.decode('utf-8', 'replace')
     except urllib.error.HTTPError as e:
         try:
             e.close()          # the error body stays open until it is closed
@@ -182,7 +189,8 @@ def _get(base_url, path, api_key, timeout=5):
         raise
     try:
         d = json.loads(raw)
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:   # models.py:193-194: a deeply nested
+                                                # body parses to RecursionError
         raise _Answered(f'{path}: {e}') from e
     if not isinstance(d, dict):    # every endpoint read here answers an object
         raise _Answered(f'{path}: not a JSON object')

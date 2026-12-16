@@ -709,7 +709,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
         frame = [render.header(WORDMARK, title), '']
         if current_banner:
             for bl in current_banner.split('\n'):
-                frame.append(bl)
+                frame.append(render.sgr_safe(bl))
             frame.append('')
 
         if search_str:
@@ -753,7 +753,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
         # footer slot — may be multi-line ('\n'-joined status lines)
         if current_footer:
             for fl in current_footer.split('\n'):
-                frame.append(fl)
+                frame.append(render.sgr_safe(fl))
         else:
             frame.append('')
         return frame

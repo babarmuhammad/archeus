@@ -50,7 +50,7 @@ class _Resp:
         self._body = body
         self.headers = headers or {}
 
-    def read(self):
+    def read(self, n=-1):
         return self._body
 
     def __enter__(self):

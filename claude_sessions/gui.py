@@ -1022,10 +1022,15 @@ def _api_launch(q, body):
 
 
 def _api_rename(q, body):
+    # cfgdir is the caller's, and store.project_folder joins it as given: this is
+    # the one cfgdir-consuming route on this surface that WRITES, so it takes the
+    # same two lines the launch route has (gui.py:1004-1006) before it gets there.
+    from .gui_api import BadRequest, _cfgdir_ok
+    if body.get('cfgdir') and not _cfgdir_ok(body['cfgdir']):
+        raise BadRequest('not a known home folder')
     ok = rename_session(body.get('enc', ''), body.get('cfgdir', ''),
                         body.get('sid', ''), body.get('name', ''))
     if not ok:
-        from .gui_api import BadRequest
         raise BadRequest('could not rename that session')
     return {'ok': True}
 

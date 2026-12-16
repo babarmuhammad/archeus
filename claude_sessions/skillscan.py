@@ -465,6 +465,8 @@ def lint(text):
             run.append(body)
             out += [f for f in _line_findings(' '.join(run), start) if f.rule == 'fetch-and-execute']
             run, start = [], 0
+    if run:                                                    # text ended inside a continuation
+        out += [f for f in _line_findings(' '.join(run), start) if f.rule == 'fetch-and-execute']
     uris =[m.span() for m in _DATA_URI.finditer(text)]
     starts = [a for a, _ in uris]
     for m in _B64.finditer(text):

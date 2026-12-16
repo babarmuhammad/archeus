@@ -13,7 +13,7 @@ class _Body:
     def __exit__(self, *exc):
         return False
 
-    def read(self):
+    def read(self, n=-1):
         return b'\xef\xbb\xbf{"data": []}'
 
 
