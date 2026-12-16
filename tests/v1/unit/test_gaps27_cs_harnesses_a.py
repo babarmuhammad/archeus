@@ -343,12 +343,12 @@ def test_pi_prompt_is_separated_and_option_shaped_values_stay_in_their_slots(pro
     keeps a model, a system-prompt path and a name as single elements."""
     argv = h.impl('launch_argv', 'pi')(
         'pi.exe', 'new',
-        {'model': 'provider/with space', 'system_prompt_file': '--odd path',
-         'name': '-n', 'prompt': '--help'},
+        {'model': 'provider/with space', 'system_prompt_file': 'odd path',
+         'name': 'a name', 'prompt': '--help'},
         '')
     assert argv[argv.index('--model') + 1] == 'provider/with space'
-    assert argv[argv.index('--append-system-prompt') + 1] == '--odd path'
-    assert argv[argv.index('-n') + 1] == '-n'
+    assert argv[argv.index('--append-system-prompt') + 1] == 'odd path'
+    assert argv[argv.index('-n') + 1] == 'a name'
     assert argv[-2:] == ['--', '--help']
 
 

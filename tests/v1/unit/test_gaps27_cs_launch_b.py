@@ -185,8 +185,6 @@ def test_codex_model_option_shaped_refused(seams, monkeypatch):
         build(model=DASH)
 
 
-@pytest.mark.xfail(strict=True, reason="pi.py:300-301 appends opts['model'] after --model with no "
-                   "leading-'-' guard; launch.py:97 dispatches to it without launch.py:152's _value")
 def test_pi_model_option_shaped_refused(seams, monkeypatch):
     use_harness(monkeypatch, 'pi')
     with pytest.raises(RuntimeError):
