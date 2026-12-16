@@ -230,7 +230,7 @@ def test_gateway_relays_no_upstream_error_body_only_the_reason(monkeypatch):
 
     monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _req(gateway._Handler, 'POST', '/v1/messages', GOOD, b'{}')
-    h._once({'model': 'm', 'messages': []}, dict(GW_PROF))
+    h._once({'model': 'm', 'messages': []}, dict(GW_PROF), gateway.to_openai_request({'model': 'm', 'messages': []}))
     out = h.wfile.getvalue()
     assert _status(h) == 502
     assert b'\x1b' not in out and FAKE_KEY.encode() not in out
@@ -298,7 +298,7 @@ def test_gateway_upstream_error_message_redacts_exception_text(monkeypatch):
 
     monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _req(gateway._Handler, 'POST', '/v1/messages', GOOD, b'{}')
-    h._once({'model': 'm', 'messages': []}, dict(GW_PROF))
+    h._once({'model': 'm', 'messages': []}, dict(GW_PROF), gateway.to_openai_request({'model': 'm', 'messages': []}))
     assert FAKE_KEY not in h.wfile.getvalue().decode('utf-8', 'replace')
 
 

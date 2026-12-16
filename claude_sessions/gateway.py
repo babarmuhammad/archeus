@@ -588,15 +588,20 @@ class _Handler(BaseHTTPRequestHandler):
             # No OpenAI-shape equivalent. Claude Code falls back gracefully when
             # the endpoint is absent, but it asks first, so answer with the same
             # estimate the rest of archeus uses rather than 404 on every turn.
-            return _proxy.write_json(self, 200, {'input_tokens': _estimate_tokens(body)})
+            try:
+                n = _estimate_tokens(body)
+            except (AttributeError, TypeError, ValueError) as e:
+                return _proxy.write_json(self, 400, {'type': 'error', 'error': {
+                    'type': 'invalid_request_error', 'message': 'malformed messages: %s' % redact(str(e))}})
+            return _proxy.write_json(self, 200, {'input_tokens': n})
         if not path.endswith('/v1/messages'):
             return _proxy.write_json(self, 404, {'type': 'error', 'error': {
                 'type': 'not_found_error', 'message': 'unsupported path %s' % path}})
         try:
-            to_openai_request(body)     # a malformed payload is the client's 400, not an upstream 502
+            oa = to_openai_request(body)     # a malformed payload is the client's 400, not an upstream 502
         except (AttributeError, TypeError, ValueError) as e:
             return _proxy.write_json(self, 400, {'type': 'error', 'error': {
-                'type': 'invalid_request_error', 'message': 'malformed messages: %s' % e}})
+                'type': 'invalid_request_error', 'message': 'malformed messages: %s' % redact(str(e))}})
 
         prof = self._profile()
         why = target_error((prof or {}).get('gateway_target_base_url'))
@@ -604,16 +609,16 @@ class _Handler(BaseHTTPRequestHandler):
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': why}})
         if body.get('stream'):
-            self._stream(body, prof)
+            self._stream(body, prof, oa)
         else:
-            self._once(body, prof)
+            self._once(body, prof, oa)
 
     # ── upstream ──
 
-    def _upstream_call(self, body, prof):
+    def _upstream_call(self, oa, prof):
         base = urllib.parse.urlsplit((prof or {}).get('gateway_target_base_url') or '')
         url = base._replace(path=base.path.rstrip('/') + '/chat/completions').geturl()
-        payload = json.dumps(to_openai_request(body)).encode('utf-8')
+        payload = json.dumps(oa).encode('utf-8')
         req = urllib.request.Request(url, data=payload, method='POST')
         req.add_header('Content-Type', 'application/json')
         key = (prof or {}).get('gateway_target_api_key') or ''
@@ -625,9 +630,9 @@ class _Handler(BaseHTTPRequestHandler):
             e.close()
             raise
 
-    def _once(self, body, prof):
+    def _once(self, body, prof, oa):
         try:
-            with self._upstream_call(body, prof) as r:
+            with self._upstream_call(oa, prof) as r:
                 raw = r.read(SSE_MAX_LINE + 1)
             if len(raw) > SSE_MAX_LINE:
                 raise ValueError('upstream reply over %d bytes' % SSE_MAX_LINE)
@@ -638,9 +643,9 @@ class _Handler(BaseHTTPRequestHandler):
                 'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
         _proxy.write_json(self, 200, reply)
 
-    def _stream(self, body, prof):
+    def _stream(self, body, prof, oa):
         try:
-            resp = self._upstream_call(body, prof)
+            resp = self._upstream_call(oa, prof)
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})

@@ -288,7 +288,7 @@ def _coerce(kind, choices, value):
     if kind == 'json':
         import json
         parsed = value
-        if not isinstance(value, dict):
+        if isinstance(value, str):
             try:
                 parsed = json.loads(value)
             except Exception as e:

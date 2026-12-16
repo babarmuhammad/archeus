@@ -104,7 +104,7 @@ def test_once_closes_the_upstream_response_on_success(monkeypatch):
     resp = _Resp(data=b'{}')
     monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda *a, **k: None)
-    _Handler(resp)._once(BODY, PROF)
+    _Handler(resp)._once(BODY, PROF, gateway.to_openai_request(BODY))
     assert resp.closes == 1
 
 
@@ -118,7 +118,7 @@ def test_once_closes_the_upstream_error_response(monkeypatch):
     monkeypatch.setattr(gateway._OPENER, 'open', refuse)
     sent = []
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda h, code, obj: sent.append(code))
-    _Handler(resp)._once(BODY, PROF)
+    _Handler(resp)._once(BODY, PROF, gateway.to_openai_request(BODY))
     assert sent == [502]
     assert resp.closes == 1
 
@@ -126,7 +126,7 @@ def test_once_closes_the_upstream_error_response(monkeypatch):
 def test_stream_closes_the_upstream_response_on_success(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
     monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
-    _Handler(resp)._stream(dict(BODY, stream=True), PROF)
+    _Handler(resp)._stream(dict(BODY, stream=True), PROF, gateway.to_openai_request(BODY))
     assert resp.closes == 1
 
 
@@ -135,7 +135,7 @@ def test_stream_closes_the_upstream_response_when_the_client_is_gone(monkeypatch
     monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
     handler =_Handler(resp, header_error=BrokenPipeError('client went away'))
     with pytest.raises(BrokenPipeError):
-        handler._stream(dict(BODY, stream=True), PROF)
+        handler._stream(dict(BODY, stream=True), PROF, gateway.to_openai_request(BODY))
     assert resp.closes == 1
 
 

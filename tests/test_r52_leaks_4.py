@@ -70,7 +70,7 @@ def test_stream_closes_the_upstream_response_when_the_pinger_cannot_start(monkey
 
     monkeypatch.setattr(gateway.threading, 'Thread', _NoThread)
     with pytest.raises(RuntimeError):
-        _Handler()._stream(BODY, PROF)
+        _Handler()._stream(BODY, PROF, gateway.to_openai_request(BODY))
     assert resp.closes == 1
 
 
@@ -83,5 +83,5 @@ def test_stream_closes_the_upstream_response_when_the_translator_cannot_build(mo
 
     monkeypatch.setattr(gateway, 'StreamTranslator', no_translator)
     with pytest.raises(MemoryError):
-        _Handler()._stream(BODY, PROF)
+        _Handler()._stream(BODY, PROF, gateway.to_openai_request(BODY))
     assert resp.closes == 1

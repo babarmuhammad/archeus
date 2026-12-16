@@ -286,7 +286,7 @@ def test_f11_stream_writes_not_under_request_deadline(monkeypatch):
     h.command = 'POST'
     h.path = '/v1/messages'
     h.headers = _headers([])
-    h._stream({'model': 'm'}, {'name': 'p'})
+    h._stream({'model': 'm'}, {'name': 'p'}, gateway.to_openai_request({'model': 'm'}))
     assert h.wfile.seen, 'stream wrote nothing'
     assert all(t is None or t > gateway._Handler.timeout for t in h.wfile.seen)
 

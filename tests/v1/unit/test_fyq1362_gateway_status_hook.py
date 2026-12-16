@@ -78,7 +78,7 @@ def test_a_non_stream_reply_between_the_line_cap_and_a_reply_cap_is_relayed(monk
     sent = []
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64)
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda h, code, obj: sent.append((code, obj)))
-    gateway._Handler._once(_Upstream(b'{"choices": []}' + b' ' * 100), {'model': 'm'}, {})
+    gateway._Handler._once(_Upstream(b'{"choices": []}' + b' ' * 100), {'model': 'm'}, {}, {})
     assert sent[0][0] == 200
 
 

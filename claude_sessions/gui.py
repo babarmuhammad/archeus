@@ -252,7 +252,7 @@ def _clean_profile(body, prev=None):
     )
     # a stored key goes with the URL it was saved for: on a new URL it is cleared, never sent
     for k, url in (('api_key', 'base_url'), ('gateway_target_api_key', 'gateway_target_base_url')):
-        same_url = prof[url] == prev.get(url, '')
+        same_url = prof[url] == str(prev.get(url) or '').rstrip('/')
         prof[k] = str(body.get(k) or '').strip() or (prev.get(k, '') if same_url else '')
     return prof
 

@@ -991,6 +991,8 @@ def _cfgdir_ok(v):
     `output_styles` and `client_state` are already off for Codex. Per-handler
     `_claude_only()` guards if one of them ever writes something that matters.
     """
+    if not isinstance(v, str):
+        return False
     want = os.path.normcase(os.path.realpath(v))
     return any(os.path.normcase(os.path.realpath(d)) == want
                for _hid, d in _harnesses._homes())
@@ -2291,7 +2293,10 @@ def api_conventions_sync(q, body):
 
 def api_conventions_approve(q, body):
     from . import conventions
-    stored, synced = conventions.approve_convention_status((body or {}).get('text', ''), (body or {}).get('cfgdir'))
+    text = (body or {}).get('text') or ''
+    if len(text) > 300:     # lessons.py cuts a lesson summary to 300 characters at extraction
+        return {'ok': False, 'synced': False}
+    stored, synced = conventions.approve_convention_status(text, (body or {}).get('cfgdir'))
     return {'ok': bool(stored), 'synced': bool(synced)}
 
 
@@ -2680,7 +2685,7 @@ def _harness_homes_post(s, hid, act, name, body):
             return {'ok': False, 'error': 'name must be letters, digits, - or _'}
         d = body.get('dir') or os.path.join(
             _c._USERPROFILE, '.%s-%s' % (hid, name))
-        if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+        if not isinstance(d, str) or not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
             return {'ok': False, 'error': 'the home must be an absolute path'}
         if not _c.add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
@@ -2714,7 +2719,7 @@ def _harness_homes_post(s, hid, act, name, body):
 
 def api_accounts_post(q, body):
     from .config import load_settings, save_settings
-    from .accounts import _resolved, same_account_dir
+    from .accounts import _resolved, dir_taken, same_account_dir
     s = load_settings()
     act, name = body.get('action'), body.get('name', '')
     hid = _hid_of(q, body)
@@ -2728,11 +2733,15 @@ def api_accounts_post(q, body):
     if act == 'add':
         if not str(name or '').strip():
             return {'ok': False, 'error': 'name required'}
+        if name == 'default' or any(a.get('name') == name for a in s.get('accounts', [])):
+            return {'ok': False, 'error': 'name unavailable'}
         d = body.get('dir') or os.path.join(_c._USERPROFILE, f'.claude-{name}')
-        if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+        if not isinstance(d, str) or not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
             return {'ok': False, 'error': 'the home must be an absolute path'}
         if not _c.add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
+        if dir_taken(s, d, name):
+            return {'ok': False, 'error': 'that home already belongs to another login'}
         os.makedirs(_resolved(d), exist_ok=True)
         s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]
         s['accounts'].append({'name': name, 'dir': d})
@@ -3047,17 +3056,18 @@ def api_project_hide(q, body):
 def api_lessons_get(q, body):
     path = _known_project(q['path'])
     from .memory import load_memory
+    from .conventions import _confidence
     mem = load_memory(path, _folder(q.get('cfgdir'), q['enc']))
     lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     lessons.sort(key=lambda e: (e.get('status', 'pending') != 'pending',
-                                -e.get('confidence', 0)))
+                                -_confidence(e)))
     from .config import load_settings
     return {'lessons': [{'id': e.get('id'), 'name': e.get('name', ''),
                          'summary': e.get('summary', ''),
                          'status': e.get('status', 'pending'),
                          'kind': e.get('kind', ''),
                          'last_used': int(e.get('last_used') or 0),
-                         'confidence': e.get('confidence', 0)}
+                         'confidence': _confidence(e)}
                         for e in lessons],
             # decay is `counter - last_used > ttl` (lessons.apply_decay), so a
             # lesson's distance from eviction needs all three numbers. The table

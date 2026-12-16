@@ -371,7 +371,7 @@ def test_an_upstream_error_before_any_byte_is_a_502_with_no_200(monkeypatch):
 
     monkeypatch.setattr(gateway._Handler, '_upstream_call', boom)
     h = _handler()
-    h._stream({'model': 'm', 'stream': True}, PROF)
+    h._stream({'model': 'm', 'stream': True}, PROF, gateway.to_openai_request({'model': 'm', 'stream': True}))
     assert h.statuses == [502]
     assert _body(h)['error'] == {'type': 'api_error', 'message': 'gateway upstream: no route'}
 
@@ -383,7 +383,7 @@ def test_a_stream_is_relayed_with_connection_close_and_the_response_closed(monke
                  b'data: [DONE]\n\n')
     monkeypatch.setattr(gateway._Handler, '_upstream_call', lambda self, body, prof: resp)
     h = _handler()
-    h._stream({'model': 'm', 'stream': True}, PROF)
+    h._stream({'model': 'm', 'stream': True}, PROF, gateway.to_openai_request({'model': 'm', 'stream': True}))
     assert h.statuses == [200]
     assert ('Connection', 'close') in h.sent_headers
     assert ('Content-Type', 'text/event-stream') in h.sent_headers
@@ -405,7 +405,7 @@ def test_a_relay_failure_is_logged_and_the_response_is_still_closed(monkeypatch)
     resp = _Broken(b'')
     monkeypatch.setattr(gateway._Handler, '_upstream_call', lambda self, body, prof: resp)
     h = _handler()
-    h._stream({'model': 'm', 'stream': True}, PROF)
+    h._stream({'model': 'm', 'stream': True}, PROF, gateway.to_openai_request({'model': 'm', 'stream': True}))
     assert h.statuses == [200]
     assert lines == ['gateway: stream failed: upstream reset']
     assert resp.closed
@@ -419,7 +419,7 @@ def test_an_upstream_http_error_body_carries_its_reason_not_the_key(monkeypatch)
 
     monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _handler()
-    h._once({'model': 'm', 'messages': []}, PROF)
+    h._once({'model': 'm', 'messages': []}, PROF, gateway.to_openai_request({'model': 'm', 'messages': []}))
     assert h.statuses == [502]
     message = _body(h)['error']['message']
     assert 'HTTP Error 401' in message
@@ -429,7 +429,7 @@ def test_an_upstream_http_error_body_carries_its_reason_not_the_key(monkeypatch)
 def test_a_non_object_upstream_reply_is_a_502(monkeypatch):
     _capture_urlopen(monkeypatch, reply=b'[1, 2]')
     h = _handler()
-    h._once({'model': 'm', 'messages': []}, PROF)
+    h._once({'model': 'm', 'messages': []}, PROF, gateway.to_openai_request({'model': 'm', 'messages': []}))
     assert h.statuses == [502]
 
 
