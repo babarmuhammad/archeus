@@ -107,9 +107,10 @@ def test_only_a_64_char_lowercase_hex_digest_is_accepted(ledger, digest, accepte
             ledger._anchor('alpha')
 
 
-def test_no_anchor_file_means_the_journal_is_judged_on_its_own_lines(ledger):
+def test_no_anchor_file_with_lines_is_a_failed_verdict(ledger):
     assert ledger._anchor('gamma') is None
-    assert ledger._anchored('gamma', b'whatever') == b'whatever'
+    assert ledger._anchored('gamma', b'whatever') == b'invalid\n'
+    assert ledger._anchored('gamma', b'') == b''
 
 
 def test_an_empty_anchor_makes_only_its_own_journal_invalid(ledger):

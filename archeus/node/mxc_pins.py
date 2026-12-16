@@ -14,6 +14,8 @@ import json
 import os
 import re
 
+from ..infra.paths import refused_component
+
 UNSET = 'UNSET'
 PINS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mxc_pins.json')
 PINS_DIGEST = '2ebeef49faabcb906c8e2644cc07395727729a504256865bc09283eea7ee8a75'
@@ -34,7 +36,7 @@ def digest(pins):
 
 def safe_name(rel):
     return (isinstance(rel, str) and rel.isprintable() and '\\' not in rel and ':' not in rel
-            and not any(part in ('', '.', '..') for part in rel.split('/')))
+            and not any(refused_component(part) for part in rel.split('/')))
 
 
 def check_files(files, required, *, allow_unset=False):

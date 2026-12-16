@@ -227,7 +227,10 @@ class Ledger:
 
     def _anchored(self, execution_id, data):
         anchor = self._anchor(execution_id)
-        if anchor is None or not read_records(data, execution_id, anchor)[1]:
+        if anchor is None:
+            # lines with no anchor: removed or never written, a failed verdict
+            return b'invalid\n' if data else data
+        if not read_records(data, execution_id, anchor)[1]:
             return data
         return data if read_records(data, execution_id)[1] else b'invalid\n'
 
@@ -274,8 +277,9 @@ class Ledger:
         with open(path, 'rb') as stream:
             data = stream.read()
         torn = op == 'quarantine' and bool(data) and not data.endswith(b'\n')
-        records, invalid = read_records(data + b'\n' if torn else data, execution_id,
-                                        self._anchor(execution_id))
+        anchor = self._anchor(execution_id)
+        records, invalid = read_records(data + b'\n' if torn else data, execution_id, anchor)
+        invalid = invalid or (bool(data) and anchor is None)
         if invalid and op != 'quarantine':
             raise ValueError('corrupt ledger requires quarantine')
         ops = [r['op'] for r in records]
