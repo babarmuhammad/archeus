@@ -240,9 +240,9 @@ def test_an_emergency_stop_raised_during_the_first_attempt_stops_the_retry(db):
         if os.path.exists(_stop_sentinel_file()):
             os.remove(_stop_sentinel_file())
     assert len(scripted.sent) == 1
-    assert (got.state, got.attempts) == ('unavailable', 1)
+    assert (got.state, got.attempts) == ('invalid', 1)
     (rd,) = _decisions(db)
-    assert rd.outcome['state'] == 'unavailable' and rd.outcome['reason'] == 'emergency stop'
+    assert rd.outcome['state'] == 'invalid' and 'the retry did not run: emergency stop' in rd.outcome['reason']
     assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]
 
 
@@ -256,5 +256,5 @@ def test_provider_terms_revoked_during_the_first_attempt_stop_the_retry(db, monk
     scripted = Scripted('pi', [_no_json({'tokens_in': 20, 'tokens_out': 10})])
     got = _ask(_own(db, system, [scripted]))
     assert len(scripted.sent) == 1
-    assert (got.state, got.attempts) == ('gated', 1)
+    assert (got.state, got.attempts) == ('invalid', 1)
     assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]

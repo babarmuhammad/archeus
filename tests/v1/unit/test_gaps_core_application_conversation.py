@@ -409,7 +409,7 @@ def test_a_reply_must_belong_to_the_same_conversation(tx):
 
 @pytest.mark.parametrize('state, detail, needle', [
     ('gated', '', 'no harness is permitted'),
-    ('invalid', '', 'did not pass validation twice'),
+    ('invalid', '', 'did not pass validation'),
     ('harness_down', 'socket closed', 'harness_down (socket closed)'),
 ])
 def test_decline_says_why_and_writes_only_the_reply(tx, state, detail, needle):

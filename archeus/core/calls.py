@@ -146,12 +146,17 @@ class OwnCalls:
                              limits={'timeout_s': self.timeout_s}, no_tools=no_tools)
         usage, problems = {}, []
         for attempt in range(1, ATTEMPTS + 1):
-            refused = self._refusal(adapter) if attempt > 1 else None
+            try:
+                refused = self._refusal(adapter) if attempt > 1 else None
+            except RuntimeError as e:      # the database closed: the retry does not run
+                refused = ('unavailable', scrub_shape(redact(str(e))))
             if refused is not None:
-                self._end(rd, refused[0], usage=usage, reason=refused[1], attempts=attempt - 1,
+                # the first attempt ran and answered invalid: the retry is refused, so the call
+                # ends invalid, with the problems and the refusal, and its usage is ledgered
+                why = '%s; the retry did not run: %s' % ('; '.join(problems[:5]), refused[1])
+                self._end(rd, 'invalid', usage=usage, reason=why, attempts=attempt - 1,
                           account_ref=account.account_id)
-                return Called(rd, refused[0], None, usage, refused[1], attempt - 1,
-                              account.account_id)
+                return Called(rd, 'invalid', None, usage, why, attempt - 1, account.account_id)
             try:
                 res = adapter.call(spec)
             except (WriterClosed, IsolationClosed):     # Core is stopping: not a failed call

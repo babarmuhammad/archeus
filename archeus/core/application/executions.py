@@ -1103,7 +1103,7 @@ def _granted(a, at):
     if a is None or a.state not in ('APPROVED', 'CONSUMED'):
         return False
     if a.expires_at is None:
-        return True
+        return False                       # Q354: no deadline is never granted (fail closed)
     expiry = instants.instant(a.expires_at)
     return expiry is not None and expiry > instants.instant(at)
 

@@ -549,7 +549,8 @@ class Conversations:
                      resolution='declined', reason='%s: %s' % (state, detail))
         why = {'gated': 'no harness is permitted to make the call yet (provider terms: '
                         '`archeus terms <harness> permit`)',
-               'invalid': 'the reading did not pass validation twice',
+               'invalid': 'the reading did not pass validation'
+                          + (': %s' % detail if detail else ''),
                'unavailable': 'no harness that can make the call is installed'}
         return _reply(tx, actor, msg, it, 'I could not read this message: %s. Please '
                       'rephrase it, or use a control verb (pause, resume, status, why, '
