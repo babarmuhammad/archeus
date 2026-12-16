@@ -619,6 +619,14 @@ def _sweep_loops(cfgdir, fixed, failed):
     """
     from . import loops, proc
     rows = [r for r in loops._load(cfgdir) if r.get('id')]
+    from .checkpoints import _PLAIN_SID        # the shape launch.py:95 checks before an id reaches a child
+    kept = []
+    for r in rows:
+        if _PLAIN_SID.match(str(r['id'])):
+            kept.append(r)
+        else:
+            failed.append((cfgdir, 'loop %s: not a loop id, left where it is' % (r['id'],)))
+    rows = kept
     if not rows:
         return
     if proc.WINDOWS:

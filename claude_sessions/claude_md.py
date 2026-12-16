@@ -592,8 +592,14 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
 
     if not repos:
         try:
-            items = sorted(os.listdir(project_path))[:25]
-            block += "## Root structure\n```\n" + '\n'.join(items) + "\n```\n\n"
+            names = [clean(n) for n in sorted(os.listdir(project_path))[:25]]
+            # directory names are data, not instructions: cleaned like every other
+            # piece of repository text, and the fence is longer than any backtick
+            # run in them so no name closes it (the README rule above, same recipe)
+            fence = '`' * max(3, max((len(r) for r in
+                                      re.findall('`+', '\n'.join(names))), default=0) + 1)
+            block += ("## Root structure\n" + fence + "\n" +
+                      '\n'.join(names) + "\n" + fence + "\n\n")
         except Exception:
             pass
 
