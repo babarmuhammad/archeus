@@ -1,7 +1,7 @@
 """PROPOSED-591 (T-3470) probes for archeus/core/application/authorization.py: a NULL
-`expires_at` on an APPROVED action approval is a legal stored value (the sweep at the
-`expire_due` guard and `next_expiry` already treat it as "never expires", and
-worker.py's `_due`/`expire_due` carry the same rule since PROPOSED-47-3), so the two
+`expires_at` on an APPROVED action approval is a legal stored value (Q363: the sweep
+`expire_due`, `next_expiry` and worker.py's `_due` treat it as already due and end it
+EXPIRED, the same as the approve gate refuses it), so the two
 unguarded string comparisons in `_usable` and `ineligible` must not raise `TypeError`
 when an approval row has no deadline. The third comparison site (the ASK arm of
 `evaluate_action`) gets the same guard in the same edit; it sits behind the whole
@@ -68,7 +68,7 @@ def test_deciding_an_approval_with_no_expiry_is_refused_as_expired(monkeypatch):
     a = _approval(kind='action', expires_at=None, mission_id='msn_1', plan_id='pln_1',
                   plan_digest='d1', task_id=None)
     _stub_ineligible_post_fix(monkeypatch)
-    assert A.ineligible(None, a, now=NOW, approve=True)[0] == 'expired'
+    assert A.ineligible(None, a, now=NOW, approve=True) == ('expired', 'no expiry recorded')
 
 
 def test_deciding_an_action_approval_exactly_at_its_expiry_is_still_expired(monkeypatch):
