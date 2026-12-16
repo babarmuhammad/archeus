@@ -292,7 +292,15 @@ def head_branch(repo):
             text = f.readline(4096).strip()
     except OSError:
         return ''
-    return text[16:] if text.startswith('ref: refs/heads/') else ''
+    if not text.startswith('ref: refs/heads/'):
+        return ''
+    branch = text[16:]
+    # a branch is drawn, not execed: no control byte and no DEL may reach a terminal
+    # through it. Not a ref grammar — git's own check-refname_format is that, and a
+    # name this refuses is a repo that reads as detached, which is a worse lie.
+    if any(ord(ch) < 32 or ord(ch) == 0x7f for ch in branch):
+        return ''
+    return branch
 
 
 # ── cached git state ─────────────────────────────────────────

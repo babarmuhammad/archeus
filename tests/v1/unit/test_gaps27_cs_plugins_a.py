@@ -298,15 +298,13 @@ def test_null_install_location_asks_consent(home, gates):
     assert gates.gate == [] and len(gates.confirms) == 1
 
 
-def test_name_that_normalises_back_inside_the_root_is_reviewed(home, gates, tmp_path):
-    """plugins.py:475-478 resolves 'p/../p' to the same plugin directory, which is still under
-    the marketplace plugins dir, so the scan runs on that directory at :496."""
+def test_name_that_normalises_back_inside_the_root_is_refused(home, gates, tmp_path):
+    """'p/../p' fails `_ID`, so review_plugin refuses it before any scan or prompt, the
+    same as install_plugin does, even though it resolves inside the marketplace."""
     root = market_with_plugin(tmp_path, 'skills/s/SKILL.md')
     register(home, 'm', str(root))
-    plugins.review_plugin('p/../p', 'm', cfg_dir=str(home))
-    (scanned, plan, source), = gates.gate
-    assert os.path.normpath(scanned) == os.path.normpath(str(root / 'plugins' / 'p'))
-    assert source == 'p/../p@m'
+    assert plugins.review_plugin('p/../p', 'm', cfg_dir=str(home)) is False
+    assert gates.gate == [] and gates.confirms == []
 
 
 def test_sibling_directory_sharing_the_prefix_is_refused(home, gates, tmp_path):

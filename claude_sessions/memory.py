@@ -758,7 +758,13 @@ def _claude_stdin(prompt, cwd, timeout=EXTRACT_TIMEOUT,
             return ''
         from .config import load_settings, account_env
         m = (load_settings().get('headless_harness_model') or '').strip()
-        args, prompt = build_headless_args(exe, prompt, m, harness=hid)
+        try:
+            args, prompt = build_headless_args(exe, prompt, m, harness=hid)
+        except RuntimeError as e:
+            last_call_error = str(e)
+            from . import events
+            events.record('memory', last_call_error)
+            return ''
         env = account_env(_h.home_dir(hid))
     else:
         exe = get_claude_exe()
