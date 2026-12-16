@@ -67,6 +67,7 @@ SKIP = {
     'tests/test_gaps3_claude_sessions_migrate_b.py',
     'tests/test_gaps22_migrate_a.py',
     'tests/v1/unit/test_gaps27_cs_migrate_a.py',
+    'tests/v1/unit/test_propsd623_migrate_loop_task_id.py',
     'tests/v1/unit/test_r52_hunt_g.py',      # builds an old-name migration target for the mutant harness
     'tests/test_fyq307_tools.py',            # builds old-name settings and token files for the e2e migration probe
     'tests/test_no_old_brand_string.py',
