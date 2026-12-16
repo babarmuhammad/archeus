@@ -401,6 +401,32 @@ def test_an_unverifiable_payload_is_never_assessed(rig, caplog):
     assert ('drift_found' in {g['headline'] for g in rig.digest()['groups']})
 
 
+def test_a_payload_unreadable_three_times_makes_the_repository_unreadable_until_head_moves(
+        rig, caplog):
+    # Q368 (fyq1648): an unreadable payload of a COMPLETED inspection is no assessment, and
+    # no state can retry it, so the pass re-read it every poll. The MAX_ATTEMPTS-th failure
+    # of the same inspection records the repository UNREADABLE; plan() skips it until HEAD
+    # moves. The count is on the row, so it survives a restart.
+    r = rig.register('unreadable')
+    rig.worker.pass_once()
+    (first,) = rig.inspections(r.id)
+    rig.run(world.declare_constraint, project_id=r.project_id, statement='ghost module',
+            kind='module_exists', spec={'path': 'app/ghost.py'})
+    original = rig.corrupt(first.payload_sha256)
+    with caplog.at_level('WARNING'):
+        for _ in range(world.MAX_ATTEMPTS - 1):
+            assert rig.worker.pass_once() == {'changed': False, 'done': 1}
+            assert rig.repo(r.id).architecture_state == 'STALE'
+        assert rig.worker.pass_once() == {'changed': False, 'done': 1}
+    assert rig.repo(r.id).architecture_state == 'UNREADABLE'
+    assert rig.plan() == []
+    rig.restore(first.payload_sha256, original)
+    assert rig.plan() == []
+    rig.set_head(r, SHA_B)
+    assert rig.worker.pass_once()['changed'] is True
+    assert rig.repo(r.id).architecture_state in ('CONSISTENT', 'DRIFTED')
+
+
 # ── boundary values ─────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize('attempts,want', [

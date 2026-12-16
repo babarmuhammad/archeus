@@ -67,7 +67,7 @@ CATEGORIES = (
     ('repository_inspection', 'RUNNING', 'UNKNOWN'),
     ('repository_inspection', 'COMPLETED FAILED', 'RECORDED'),
     ('architecture', 'UNKNOWN', 'UNKNOWN'),
-    ('architecture', 'CONSISTENT DRIFTED STALE', 'RECORDED'),
+    ('architecture', 'CONSISTENT DRIFTED STALE UNREADABLE', 'RECORDED'),
     ('knowledge_item', 'CANDIDATE SUPERSEDED EXPIRED', 'RECORDED'),
     ('knowledge_item', 'CONFIRMED RETRACTED', 'RECONCILED'),
     ('device', 'PAIRING', 'INTENDED'),

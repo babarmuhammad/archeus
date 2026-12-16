@@ -427,10 +427,12 @@ class Repository(Entity):
     _WRITE_CAP = ('path', 'path_key')
     _CHOICES = {'kind': ('repo', 'submodule', 'worktree')}
     _REFS = {'last_inspection_id': 'repository_inspection'}
+    _NONNEG = ('unreadable_attempts',)
     _TYPED = {'id': 'str', 'workspace_id': 'str', 'project_id': 'str', 'path': 'str',
               'path_key': 'str', 'kind': 'str', 'architecture_state': 'str',
               'last_inspection_id': 'str', 'last_revision': 'str', 'default_branch': 'str',
-              'evaluated_against': 'str'}
+              'evaluated_against': 'str', 'unreadable_inspection_id': 'str',
+              'unreadable_attempts': 'int'}
     id: str
     workspace_id: str
     project_id: str
@@ -444,6 +446,8 @@ class Repository(Entity):
     findings: tuple = ()
     evaluated_against: str = None
     evaluated_constraints: tuple = ()
+    unreadable_inspection_id: str = None
+    unreadable_attempts: int = 0
 
 
 @entity

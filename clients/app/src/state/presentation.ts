@@ -103,7 +103,8 @@ export const PRESENTATION: Record<string, Record<string, string>> = {
     "CONSISTENT": "done",
     "DRIFTED": "needs_you",
     "STALE": "neutral",
-    "UNKNOWN": "neutral"
+    "UNKNOWN": "neutral",
+    "UNREADABLE": "blocked"
   },
   "automation": {
     "ARCHIVED": "inactive",
@@ -268,7 +269,8 @@ export const LABELS: Record<string, Record<string, string>> = {
     "UNKNOWN": "Unknown",
     "CONSISTENT": "Consistent",
     "STALE": "Stale — re-inspecting",
-    "DRIFTED": "Drifted"
+    "DRIFTED": "Drifted",
+    "UNREADABLE": "Unreadable"
   },
   "automation": {
     "DRAFT": "Draft",
@@ -462,20 +464,28 @@ export const TRIGGERS: Record<string, Record<string, string[]>> = {
   "architecture": {
     "CONSISTENT": [
       "constraints_changed",
-      "revision_moved"
+      "revision_moved",
+      "unreadable_payload"
     ],
     "DRIFTED": [
       "architecture_updated",
       "constraints_changed",
       "drift_accepted_as_change",
       "drift_rejected_mission_created",
-      "revision_moved"
+      "revision_moved",
+      "unreadable_payload"
     ],
     "STALE": [
       "reinspected_drift",
-      "reinspected_no_drift"
+      "reinspected_no_drift",
+      "unreadable_payload"
     ],
     "UNKNOWN": [
+      "first_inspection",
+      "first_inspection_drift",
+      "unreadable_payload"
+    ],
+    "UNREADABLE": [
       "first_inspection",
       "first_inspection_drift"
     ]

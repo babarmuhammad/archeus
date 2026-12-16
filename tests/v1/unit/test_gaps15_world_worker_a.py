@@ -178,6 +178,7 @@ def test_an_unreadable_payload_is_no_progress_so_the_runtime_waits(monkeypatch):
     def gone(_sha):
         raise OSError('payload blob missing')
     monkeypatch.setattr(artifacts, 'get', gone)
+    monkeypatch.setattr(w, '_run', lambda command, **kw: {})     # the count is a writer command
     monkeypatch.setattr(w, 'retain', lambda: None)
     monkeypatch.setattr(w, '_heads', lambda: {})
     monkeypatch.setattr(w, 'plan', lambda conn, heads: [

@@ -124,6 +124,9 @@ TYPES = (
      'an inspection moved state (scheduled, running, completed, failed)'),
     ('architecture.state_changed', 'repository', 'user', False,
      'a repository\'s architecture assessment moved (payload: from, to, trigger, reason)'),
+    ('repository.unreadable', 'repository', 'system', False,
+     'an assessment could not read back its inspection\'s payload (payload: inspection, '
+     'attempts); at MAX_ATTEMPTS the repository is UNREADABLE until HEAD moves — fyq1648'),
     ('knowledge_item.created', 'knowledge_item', 'user', False, 'a knowledge item was recorded'),
     ('knowledge_item.state_changed', 'knowledge_item', 'user', False,
      'a knowledge item moved state (confirmed, superseded, retracted)'),

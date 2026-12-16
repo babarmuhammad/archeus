@@ -1741,7 +1741,7 @@ interface Repository {
   project_id: string;
   path: string;
   kind: 'repo' | 'submodule' | 'worktree';
-  architecture_state: 'UNKNOWN' | 'CONSISTENT' | 'DRIFTED' | 'STALE';
+  architecture_state: 'UNKNOWN' | 'CONSISTENT' | 'DRIFTED' | 'STALE' | 'UNREADABLE';
   last_revision?: string | null;
   last_inspection_id?: string | null;
   findings?: Finding[];

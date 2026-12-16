@@ -274,6 +274,8 @@ def record_assessment(tx, *, actor, repository_id, inspection_id, findings, eval
                                                               repo.entity.last_revision))
         state = 'STALE'
     trigger = {('UNKNOWN', False): 'first_inspection', ('UNKNOWN', True): 'first_inspection_drift',
+               ('UNREADABLE', False): 'first_inspection',
+               ('UNREADABLE', True): 'first_inspection_drift',
                ('STALE', False): 'reinspected_no_drift', ('STALE', True): 'reinspected_drift'}[
         (state, bad)]
     facts = guards.ArchitectureFacts.of(ins.entity, bad)
@@ -286,6 +288,31 @@ def record_assessment(tx, *, actor, repository_id, inspection_id, findings, eval
                 'findings': tuple(findings), 'evaluated_against': now,
                 'evaluated_constraints': tuple((c['id'], c['version']) for c in current)})
     return {'repository': view(row), 'changed': True}
+
+
+def record_unreadable(tx, *, actor, repository_id, inspection_id):
+    """One assessment of COMPLETED *inspection_id* could not read its payload back. The
+    count is per inspection and kept on the repository row (so a restart keeps it); the
+    MAX_ATTEMPTS-th one makes the repository UNREADABLE, which the worker's plan() skips
+    until HEAD moves. Its findings are dropped: there is no evaluation of them to keep."""
+    repo = lifecycle.load(tx, entities.Repository, repository_id)
+    ins = lifecycle.load(tx, entities.RepositoryInspection, inspection_id)
+    same = repo.entity.unreadable_inspection_id == inspection_id
+    n = (repo.entity.unreadable_attempts if same else 0) + 1
+    fields = {'unreadable_inspection_id': inspection_id, 'unreadable_attempts': n}
+    if n >= MAX_ATTEMPTS:
+        fields.update(last_inspection_id=inspection_id, last_revision=ins.entity.revision,
+                      findings=(), evaluated_against=None, evaluated_constraints=())
+        row, _e = lifecycle.fire(
+            tx, entities.Repository, repository_id, 'unreadable_payload', actor=actor,
+            reason='payload of %s unreadable on %d assessments' % (inspection_id, n),
+            fields=fields)
+    else:
+        row = tx.update(entities.Repository, repository_id, fields, actor=actor)
+    tx.append(new_event('repository.unreadable', Ref('repository', repository_id), actor,
+                        payload={'inspection': inspection_id, 'attempts': n},
+                        workspace=row.entity.workspace_id, project=row.entity.project_id))
+    return {'repository': view(row), 'changed': n >= MAX_ATTEMPTS}
 
 
 def sweep_inspections(tx, *, actor):
