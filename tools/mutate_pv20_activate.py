@@ -197,8 +197,8 @@ MUTATIONS = [
      "                  else V.CONFINED_VERIFICATION_ENABLED)",
      "        active = V.CONFINED_VERIFICATION_ENABLED")], [ROUTE]),
     ('PK09', 'the worker starts a confined row without the bundle', [(WORKER,
-     "                           **self._switch)\n            self._run_confined(",
-     "                           )\n            self._run_confined(")], [CALLERS]),
+     "                           **self._switch)\n            try:\n                self._run_confined(",
+     "                           )\n            try:\n                self._run_confined(")], [CALLERS]),
     ('PK10', 'the worker retries without the bundle', [(WORKER,
      "self._do(V.retry, verification_id=v.id, **self._switch)['state'] != 'RUNNING':\n"
      "            return True\n        try:\n            if v.subject.kind == 'task':",

@@ -63,7 +63,7 @@ from .missions.intent import Intents
 from .automation.worker import Automations
 from .application.planning import Planning
 from .planning.worker import Planner
-from .world.worker import World
+from .world.worker import World, WORLD_POLL_S
 from .application.authorization import Authorization
 from .application.resources import ResourceRouter, Resources
 from .routing.usage import LegacyUsageFeed
@@ -72,7 +72,6 @@ from .policy.worker import Expiry
 
 DEFAULT_PORT = 7337
 IDLE_S = 1.0
-WORLD_POLL_S = 10.0         # D6
 QUIESCE_S = 10.0            # how long a stop waits, in all, for the workers that admit work (PV-20 on)
 LOG_BYTES, LOG_BACKUPS = 5 * 1024 * 1024, 3     # core.log: 5 MB, three old files (P21 D8)
 

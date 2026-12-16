@@ -1044,3 +1044,61 @@ def test_a_mission_retry_whose_git_read_keeps_failing_settles_the_row_not_runnin
     v = r.verification(vid)
     assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
     assert 'git read failed' in v.checks[-1]['detail']
+
+
+def test_a_refused_settle_does_not_stop_the_settling_of_the_pass_s_other_rows(rig, monkeypatch):
+    # verification/worker.py _settle_error (T-2802 F4): a V.record that refuses one row
+    # ended the settling loop, so the mission's other rows stayed RUNNING for good
+    def unreadable(*_a, **_k):
+        raise OSError('git status refused')
+    r = rig(mission_state='VERIFYING', base=BASE, head=REV, task_state='SUCCEEDED',
+            success=(AUTO, AUTO),
+            node=_Node(git_head=_script(REV), git_dirty=unreadable,
+                       run_check=_script(_result())))
+    refused = []
+    do = r.worker._do
+
+    def do_refusing_first(command, **kw):
+        if command is V.record and not refused:
+            refused.append(kw['verification_id'])
+            raise V.Refused('rig: the first row moved on')
+        return do(command, **kw)
+    monkeypatch.setattr(r.worker, '_do', do_refusing_first)
+    assert r.worker._verify_mission(r.mid) is True
+    states_by_id = {v.id: v.state for v in r.rows('mission')}
+    assert states_by_id[refused[0]] == 'RUNNING'
+    assert [s for vid, s in states_by_id.items() if vid != refused[0]] == ['ERROR']
+
+
+def test_a_confined_run_cut_short_by_an_os_error_settles_its_row_as_an_error(rig, monkeypatch):
+    # verification/worker.py _verify_task (T-2802 F5, the part no retry covers): a confined
+    # run that raises OSError after its row started used to leave the row RUNNING for good
+    monkeypatch.setattr(V, 'CONFINED_VERIFICATION_ENABLED', True)
+    r = rig(isolated=True, process_seq=1, imported=IMP)
+    monkeypatch.setattr(r.worker, '_confined_route',
+                        lambda m, t, e: (('test', 'tool --check'), [], [], 'pj', IMP))
+
+    def cut_short(*_a, **_k):
+        raise OSError('confined run cut short')
+    monkeypatch.setattr(r.worker, '_run_confined', cut_short)
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    v = r.one()
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert 'confined run cut short' in v.checks[-1]['detail']
+
+
+def test_a_retry_cut_short_by_a_non_os_error_settles_its_row_as_an_error(rig, monkeypatch):
+    # verification/worker.py _retry (T-2805 3): V.retry moves the row to RUNNING before the
+    # body runs; only OSError settled it, so any other error left the row RUNNING for good
+    from archeus.core.verification import evidence
+    r = rig(mission_state='VERIFYING', base=BASE, head=REV, task_state='SUCCEEDED',
+            success=(AUTO,), node=_Node(git_head=_script(REV), git_dirty=_script(False),
+                                        run_check=_script(_result())))
+    vid = r.vrow(subject='mission', criterion=0, state='ERROR', errors=1, holds_mission=False,
+                 revision=REV, workspace=r.root)
+
+    def unreadable(*_a, **_k):
+        raise ValueError('rig: commands unreadable')
+    monkeypatch.setattr(evidence, 'run_commands', unreadable)
+    assert r.worker._retry(vid) is True
+    assert r.verification(vid).state == 'ERROR'

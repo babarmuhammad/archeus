@@ -37,7 +37,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.planning import worker as WORKER_MODULE
 from archeus.core.planning.worker import Planner, _starts_round
 from archeus.infra.db import Database, rows
-from archeus.infra.eventlog import outbox
+from archeus.infra.eventlog import consumers, outbox
 
 WS = GLOBAL_WORKSPACE
 AUTO = {'text': 'the result passes its check', 'check': 'automatic'}
@@ -672,8 +672,9 @@ def test_a_gated_round_replans_only_when_the_terms_come_back(rig):
 def test_a_gated_round_that_raises_holds_its_event_then_is_recorded_as_failed(rig, monkeypatch):
     """worker.py _retry_gated(): a per-mission failure on a terms answer is held per
     (mission, seq) for MAX_ATTEMPTS tries, as _handle holds a failed round, and the
-    result says `failed:`. It used to be noted at once and the event moved on, so the
-    round never came round again and the answer was recorded as no failure at all."""
+    result says `failed (see mission note)`, the fault itself living in the note. It used
+    to be noted at once and the event moved on, so the round never came round again and
+    the answer was recorded as no failure at all."""
     mid = rig.mission_row(state='PLANNING')
     rig.set_block({'kind': 'call', 'outcome': 'gated', 'round_seq': 1})
     seq = rig.fire('provider_terms.decided', Ref('provider_terms', 'harness-fake'),
@@ -686,7 +687,7 @@ def test_a_gated_round_that_raises_holds_its_event_then_is_recorded_as_failed(ri
         rig.worker.pass_once()
         assert rig.effect(seq) is None                    # held: not recorded yet
     rig.worker.pass_once()
-    assert rig.effect(seq) == 'failed: ValueError: rig: gated round broke'
+    assert rig.effect(seq) == 'failed (see mission note)'
 
 
 def test_a_policy_blocked_round_replans_only_when_the_policy_moves(rig):
@@ -843,3 +844,55 @@ def test_a_held_policy_event_does_not_replan_siblings_already_answered(rig, monk
     assert calls.count(first) == 1                          # not planned again on replay
     assert calls.count(second) == 2
     assert rig.effect(seq) is not None
+
+
+def test_a_hold_is_the_rounds_signal_and_not_a_fault_of_the_event(rig, monkeypatch):
+    # planning/worker.py _handle() (T-2804 F1): consumers.Hold was caught by the event's own
+    # `except Exception`, so three held passes quarantined the event as a failure, and the
+    # outbox moved on with the round never planned
+    ev = types.SimpleNamespace(seq=7, type='provider_terms.decided', subject=None)
+
+    def held(_e):
+        raise consumers.Hold
+    monkeypatch.setattr(rig.worker, '_route', held)
+    for _ in range(WORKER_MODULE.MAX_ATTEMPTS + 1):
+        with pytest.raises(consumers.Hold):
+            rig.worker._handle(ev)
+    assert 7 not in rig.worker.failures
+
+
+def test_a_gated_mission_that_plans_after_a_held_pass_keeps_no_fault_count(rig, monkeypatch):
+    # planning/worker.py _retry_gated() (T-2804 F3): a (mission, seq) fault count was only
+    # dropped when the mission failed for good, so a mission that recovered kept it
+    mid = rig.mission_row(state='PLANNING')
+    rig.set_block({'kind': 'call', 'outcome': 'gated', 'round_seq': 1})
+    seq = rig.fire('provider_terms.decided', Ref('provider_terms', 'harness-fake'),
+                   payload={'harness_id': 'fake', 'headless': True})
+    outcomes = iter(['fail', 'ok'])
+
+    def flaky(mission_id, round_seq, why):
+        if next(outcomes) == 'fail':
+            raise ValueError('rig: a blip')
+        return 'planned'
+    monkeypatch.setattr(rig.worker, 'plan', flaky)
+    with pytest.raises(consumers.Hold):
+        rig.worker._retry_gated(seq)
+    assert rig.worker._retry_gated(seq) == ['planned']
+    assert (mid, seq) not in rig.worker.failures
+
+
+def test_a_quarantined_event_drops_the_round_memos_it_left(rig, monkeypatch):
+    # planning/worker.py _handle() (T-2806 9): a memo `done[(mission, seq)]` written on a
+    # held pass was only dropped by a clean pass of its own mission, so a quarantined event
+    # kept it for good
+    ev = types.SimpleNamespace(seq=9, type='provider_terms.decided', subject=None)
+    rig.worker.done[('M1', 9)] = 'planned'
+
+    def boom(_e):
+        raise ValueError('rig: gone')
+    monkeypatch.setattr(rig.worker, '_route', boom)
+    for _ in range(WORKER_MODULE.MAX_ATTEMPTS - 1):
+        with pytest.raises(consumers.Hold):
+            rig.worker._handle(ev)
+    assert rig.worker._handle(ev).startswith('quarantined')
+    assert ('M1', 9) not in rig.worker.done

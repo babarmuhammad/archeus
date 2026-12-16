@@ -243,7 +243,10 @@ class VerifyWorker:
                            verifier=_CODE, execution_id=e.id, revision=e.import_revision,
                            provenance=prov, criteria=[dict(c, result='unknown') for c in auto],
                            **self._switch)
-            self._run_confined(out['verification_id'], 0, *route)
+            try:
+                self._run_confined(out['verification_id'], 0, *route)
+            except OSError as err:
+                self._settle_error(out['verification_id'], err)
             return True
         # A6: a guarded mission's commands never run unconfined; a person decides instead
         cmds = [] if guarded else [('test', c) for c in tests] + [('build', c) for c in builds]
@@ -269,8 +272,12 @@ class VerifyWorker:
         """A row started and then cut short by an OSError settles as an error, so it is
         retried rather than left RUNNING for good (the planner counts RUNNING as covered)."""
         log.warning('verification: %s could not run: %s', vid, err)
-        self._do(V.record, missions=self.missions, verification_id=vid,
-                 checks=[{'name': 'run', 'kind': 'git', 'result': 'error', 'detail': str(err)}])
+        try:
+            self._do(V.record, missions=self.missions, verification_id=vid,
+                     checks=[{'name': 'run', 'kind': 'git', 'result': 'error', 'detail': str(err)}])
+        except V.Refused as refused:
+            # not RUNNING any more, or moved on: the other rows of this pass still settle
+            log.info('verification: %s not settled: %s', vid, refused)
 
     def _unreadable(self, t, e, err):
         log.warning('verification: task %s workspace could not be read: %s', t.id, err)
@@ -460,7 +467,9 @@ class VerifyWorker:
                 head = self.node.git_head(v.workspace) if integrated else None
                 self._do(V.record, missions=self.missions, verification_id=v.id, checks=checks,
                          head=head)
-        except OSError as err:
+        except errors.WriterClosed:
+            raise
+        except Exception as err:        # any failure after V.retry: the row must not stay RUNNING
             self._settle_error(v.id, err)
         return True
 

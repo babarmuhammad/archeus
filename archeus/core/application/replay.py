@@ -95,10 +95,10 @@ def category(machine, state):
     return _CATEGORY.get((machine, state), 'UNKNOWN')
 
 
-def _binding(source, revision):
+def _binding(source, revision, missing='starting_state_not_recorded'):
     return {'source': source, 'revision': revision,
             'answer': 'RECORDED' if revision is not None else 'UNKNOWN',
-            'reason': 'existing_commit_binding' if revision is not None else 'starting_state_not_recorded'}
+            'reason': 'existing_commit_binding' if revision is not None else missing}
 
 
 def _record(conn, entity, machine, state, floor):
@@ -191,7 +191,8 @@ def replay(conn, mission_id, *, homes=None):
     result = {
         'mission_id': mission_id, 'records': records,
         'starting_state': _binding('Mission.integration_base', mission.entity.integration_base),
-        'current_state': _binding('Mission.integration_head', mission.entity.integration_head),
+        'current_state': _binding('Mission.integration_head', mission.entity.integration_head,
+                                  'current_state_not_recorded'),
         'tasks': [{'id': t.id, 'scope': {k: getattr(t, k) for k in
                    ('objective', 'expected_output', 'boundaries', 'acceptance')}} for t in tasks.values()],
         'executions': [{'id': e.id, 'task_id': e.task_id, 'exit_reason': e.exit_reason,
