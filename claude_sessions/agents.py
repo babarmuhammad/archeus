@@ -104,10 +104,10 @@ def write_agent(path, meta, body, project_path=None):
         existed = os.path.lexists(path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ok = _c.write_atomic(path, out)
+        if ok and project_path:
+            _c.exclude_created(project_path, path, existed)
     except Exception:
         return False
-    if ok and project_path:
-        _c.exclude_created(project_path, path, existed)
     return ok
 
 
@@ -339,7 +339,7 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
             text = f'---\ncategory: {cat}\n---\n\n{md}'
     text = _stamp(text, os.path.basename(path))
     try:
-        existed = os.path.lexists(path)
+        existed = os.path.exists(path)   # a dangling link here is replaced by the write, so it is new
         os.makedirs(d, exist_ok=True)
         if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
             raise OSError('write failed')

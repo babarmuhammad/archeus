@@ -196,8 +196,9 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
         # holdout, and it is the writer for all three machine-maintained blocks.
         if not _c.write_atomic(md_path, new):
             return False, old, old
-        if not existed:
-            _c.exclude_from_git(project_path, [filename])
+    # git runs outside the lock: it is a subprocess, and other writers of this path wait on it
+    if not existed:
+        _c.exclude_from_git(project_path, [filename])
     return True, old, new
 
 
@@ -855,10 +856,12 @@ def write_claude_md(md_path, existing, final, project_path, proj_folder, reason)
         if _read_text(md_path) != existing:
             return False
         bak_existed = os.path.lexists(bak)
-        if not (_cfg.write_atomic(bak, existing)
-                and _cfg.write_atomic(md_path, final)):
-            return False
-    _cfg.exclude_created(project_path, bak, bak_existed)
+        bak_written = _cfg.write_atomic(bak, existing)
+        written = bak_written and _cfg.write_atomic(md_path, final)
+    if bak_written:
+        _cfg.exclude_created(project_path, bak, bak_existed)   # a .bak left behind is archeus's too
+    if not written:
+        return False
     try:
         diffview.record(project_path, proj_folder, 'claude_md', existing, final)
     except Exception:
