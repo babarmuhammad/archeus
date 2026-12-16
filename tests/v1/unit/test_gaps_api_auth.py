@@ -166,24 +166,25 @@ def test_a_successful_pairing_redeem_never_counts_toward_the_breaker():
 
 
 def test_the_pairing_breaker_reopens_with_a_working_code_after_its_window():
-    """auth.py:234 `_locked_until = now + self.FAIL_WINDOW_S` wrong (or the
-    clear at 232-233 dropped): after FAIL_WINDOW_S the breaker is supposed to
-    be closed again — a fresh mint must redeem, and a fresh set of FAIL_LIMIT
+    """auth.py `_locked[peer] = now + self.FAIL_WINDOW_S` wrong (or the failure
+    list not dropped on trip): after FAIL_WINDOW_S the peer is supposed to be
+    admitted again — a live code must redeem, and a fresh set of FAIL_LIMIT
     failures must again stop at the boundary instead of relocking at once."""
     c = Clock()
     codes = auth.PairingCodes(clock=c)
     stale = codes.mint({'starter': 'prn_a'})
     with pytest.raises(auth.PairingLocked):
         for _ in range(codes.FAIL_LIMIT + 1):
-            codes.redeem('wrong')
-    assert len(codes) == 0 and stale not in repr(codes.__dict__)     # burned, hashes only
+            codes.redeem('wrong', peer='10.0.0.9')
+    assert len(codes) == 1 and stale not in repr(codes.__dict__)     # live code kept, hashes only
     with pytest.raises(auth.PairingLocked):
-        codes.redeem('wrong')                                        # still closed
+        codes.redeem('wrong', peer='10.0.0.9')                       # still closed
     c.now += codes.FAIL_WINDOW_S                                     # window passed exactly
-    fresh = codes.mint({'starter': 'prn_b'})                         # minting never stopped
-    assert codes.redeem(fresh) == {'starter': 'prn_b'}
+    assert codes.redeem(stale, peer='10.0.0.9') == {'starter': 'prn_a'}
+    fresh = codes.mint({'starter': 'prn_b'})
     for _ in range(codes.FAIL_LIMIT):                                # old failures did not linger
-        assert codes.redeem('wrong') is None
+        assert codes.redeem('wrong', peer='10.0.0.9') is None
+    assert codes.redeem(fresh, peer='10.0.0.7') == {'starter': 'prn_b'}
 
 
 def test_a_minted_pairing_grant_survives_the_caller_editing_its_dict():

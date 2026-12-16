@@ -102,7 +102,7 @@ def api(**over):
             'step_up': SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: False, reset=lambda d: None),
             'sse': SimpleNamespace(close_device=lambda d: None),
             'launch': SimpleNamespace(mint=lambda *a, **k: 'CODE', take=lambda c: None),
-            'pairing': SimpleNamespace(mint=lambda g: 'PCODE', redeem=lambda c: None),
+            'pairing': SimpleNamespace(mint=lambda g: 'PCODE', redeem=lambda c, peer=None: None),
             'sessions': SimpleNamespace(launch=None, register=None, resume=None, handoff=None),
             'executions': SimpleNamespace(rearm='executions.rearm',
                                           estop='executions.estop',
@@ -322,7 +322,7 @@ def test_a_pairing_pin_that_is_not_six_to_twelve_digits_whole_is_refused(pin):
     `fullmatch` the prefix, the suffix and the twenty-digit case all pass, and a
     PIN policy that short is no policy."""
     req = Req(body={'code': 'PCODE', 'platform': 'ios', 'pin': pin},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: grant())))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: grant())))
     with pytest.raises(Invalid) as got:
         routes.pair_redeem(req)
     assert (got.value.field, got.value.why) == ('pin', 'is 6 to 12 digits')
@@ -332,7 +332,7 @@ def test_a_pairing_pin_that_is_not_six_to_twelve_digits_whole_is_refused(pin):
 @pytest.mark.parametrize('pin', ['482913', '123456789012'], ids=['six', 'twelve'])
 def test_a_pairing_pin_of_six_to_twelve_digits_whole_is_taken(pin):
     req = Req(body={'code': 'PCODE', 'platform': 'ios', 'pin': pin},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: grant())))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: grant())))
     assert routes.pair_redeem(req)[0] == 200
     assert req.runs.last.kwargs['pin_hash'] is not None and pin not in str(
         req.runs.last.kwargs)
@@ -343,7 +343,7 @@ def test_a_pairing_pin_of_six_to_twelve_digits_whole_is_taken(pin):
 def test_a_locked_pairing_is_429_with_a_retry_after_of_the_breakers_window():
     """routes.py:280-283. Drop the `headers=` (or send the wrong window) and the
     client retries blind and keeps the breaker hammered."""
-    def locked(code):
+    def locked(code, peer=None):
         raise auth.PairingLocked()
 
     req = Req(body={'code': 'PCODE', 'platform': 'web'},
@@ -359,7 +359,7 @@ def test_an_unknown_pairing_code_is_401_and_spends_nothing():
     """routes.py:284-285 (`if grant is None`). `if not grant` answers 200 for a
     grant that is an empty mapping, and registers a device from it."""
     req = Req(body={'code': 'PCODE', 'platform': 'web'},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: None)))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: None)))
     with pytest.raises(Refused) as got:
         routes.pair_redeem(req)
     assert (got.value.status, got.value.code, got.value.detail) == (
@@ -374,7 +374,7 @@ def test_a_pairing_redeem_is_unkeyed_and_only_hashes_reach_the_command():
     the token and the PIN enter only as their hashes."""
     g = grant(name='Pixel')
     req = Req(body={'code': 'PCODE', 'platform': 'ios', 'pin': None},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: g)))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: g)))
     status, out = routes.pair_redeem(req)
     call = req.runs.last
     assert status == 200 and call.keyed is False, 'the secret-bearing answer was keyed'
@@ -393,7 +393,7 @@ def test_a_pairing_redeem_names_the_client_from_the_grant_first(monkeypatch):
     redeemer cannot rename the client the starter named (D9)."""
     monkeypatch.setattr(routes.commands, 'hash_pin', lambda p: 'pbkdf2$' + auth.token_hash(p))
     req = Req(body={'code': 'PCODE', 'platform': 'ios', 'name': 'Evil', 'pin': '482913'},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: grant(name='Pixel'))))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: grant(name='Pixel'))))
     routes.pair_redeem(req)
     assert req.runs.last.kwargs['name'] == 'Pixel'
     assert req.runs.last.kwargs['pin_hash'].startswith('pbkdf2$')
@@ -403,11 +403,11 @@ def test_a_pairing_redeem_names_the_client_from_the_grant_first(monkeypatch):
 def test_a_pairing_redeem_falls_back_to_the_platform_name_and_the_callers_name(monkeypatch):
     """The same `or` chain's two remaining arms."""
     req = Req(body={'code': 'PCODE', 'platform': 'android', 'name': 'Tablet'},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: grant(name=None))))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: grant(name=None))))
     routes.pair_redeem(req)
     assert req.runs.last.kwargs['name'] == 'Tablet'
     req = Req(body={'code': 'PCODE', 'platform': 'android', 'name': None},
-              api=api(pairing=SimpleNamespace(redeem=lambda c: grant(name=None))))
+              api=api(pairing=SimpleNamespace(redeem=lambda c, peer=None: grant(name=None))))
     routes.pair_redeem(req)
     assert req.runs.last.kwargs['name'] == 'paired android'
 

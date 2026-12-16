@@ -41,7 +41,7 @@ def test_a_pairing_code_carries_its_grant_once_and_only_until_it_expires():
         assert codes.redeem(bad) is None
 
 
-def test_the_failure_breaker_burns_every_code_and_reopens_after_its_window():
+def test_the_failure_breaker_locks_the_failing_peer_and_reopens_after_its_window():
     c = Clock()
     codes = auth.PairingCodes(clock=c)
     live = codes.mint({'starter': 'p'})
@@ -52,7 +52,7 @@ def test_the_failure_breaker_burns_every_code_and_reopens_after_its_window():
     with pytest.raises(auth.PairingLocked):
         codes.redeem(live)
     c.now += codes.FAIL_WINDOW_S
-    assert codes.redeem(live) is None and len(codes) == 0
+    assert codes.redeem(live) == {'starter': 'p'} and len(codes) == 0
     # failures spread wider than the window never trip it
     for _ in range(codes.FAIL_LIMIT * 2):
         c.now += codes.FAIL_WINDOW_S / codes.FAIL_LIMIT + 0.1

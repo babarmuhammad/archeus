@@ -235,14 +235,14 @@ def test_P28_pairing_exposes_no_permanent_credential(remote):
     assert auth.token_hash(token).encode() in db                           # only its hash
 
 
-def test_R4_failed_redemptions_burn_every_live_code_and_lock_pairing(tc, clock):
+def test_R4_failed_redemptions_lock_the_failing_peer_and_spare_live_codes(tc, clock):
     good = start(tc).json()['code']
     got = [redeem(tc, 'x' * 22).status for _ in range(11)]
     assert got[:10] == [401] * 10 and got[10] == 429
     r = redeem(tc, good)
     assert (r.status, r.json()['error']) == (429, 'pairing_locked')
     clock.advance(61)
-    assert redeem(tc, good).json()['error'] == 'invalid_pairing_code'      # burned
+    assert redeem(tc, good).status == 200                                  # not burned (Q370)
     assert redeem(tc, start(tc).json()['code']).status == 200
 
 

@@ -317,7 +317,7 @@ def test_pair_start_refuses_a_grant_without_observe_and_a_blank_name():
 
 def test_pair_redeem_checks_the_pin_before_the_code_is_spent():
     spent = []
-    a = api(pairing=SimpleNamespace(redeem=lambda code: spent.append(code)))
+    a = api(pairing=SimpleNamespace(redeem=lambda code, peer=None: spent.append(code)))
     for pin in ['12345', '1234567890123', '12345a', '\u0661\u0662\u0663\u0664\u0665\u0666']:
         with pytest.raises(routes.Invalid) as e:
             routes.pair_redeem(req(api_=a, body={'code': 'c', 'platform': 'web', 'pin': pin}))
@@ -327,7 +327,7 @@ def test_pair_redeem_checks_the_pin_before_the_code_is_spent():
 
 def test_pair_redeem_refuses_a_blank_name_before_the_code_is_spent():
     spent = []
-    a = api(pairing=SimpleNamespace(redeem=lambda code: spent.append(code)))
+    a = api(pairing=SimpleNamespace(redeem=lambda code, peer=None: spent.append(code)))
     with pytest.raises(routes.Invalid) as e:
         routes.pair_redeem(req(api_=a, body={'code': 'c', 'platform': 'web', 'name': ' '}))
     assert e.value.field == 'name'
@@ -335,7 +335,7 @@ def test_pair_redeem_refuses_a_blank_name_before_the_code_is_spent():
 
 
 def test_pair_redeem_answers_a_locked_pairing_with_retry_after():
-    def locked(code):
+    def locked(code, peer=None):
         raise auth.PairingLocked('too many failed redemptions')
 
     a = api(pairing=SimpleNamespace(redeem=locked))
@@ -346,7 +346,7 @@ def test_pair_redeem_answers_a_locked_pairing_with_retry_after():
 
 
 def test_pair_redeem_answers_an_unknown_code_with_401():
-    a = api(pairing=SimpleNamespace(redeem=lambda code: None))
+    a = api(pairing=SimpleNamespace(redeem=lambda code, peer=None: None))
     with pytest.raises(routes.Refused) as e:
         routes.pair_redeem(req(api_=a, body={'code': 'c', 'platform': 'web'}))
     assert (e.value.status, e.value.code) == (401, 'invalid_pairing_code')

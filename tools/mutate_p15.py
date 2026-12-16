@@ -66,9 +66,9 @@ MUTATIONS = [
      "        'scopes': list(auth.PAIR_SCOPES), 'expires_at': expires, 'origin': 'paired',")],
      [I + '::test_P01_a_new_client_pairs_with_exactly_the_scopes_chosen_at_the_start']),
     ('M06', 'the pairing failure breaker never trips', [(AUTH,
-     "            if len(self._fails) > self.FAIL_LIMIT:",
+     "            if len(fails) > self.FAIL_LIMIT:",
      "            if False:")],
-     [I + '::test_R4_failed_redemptions_burn_every_live_code_and_lock_pairing']),
+     [I + '::test_R4_failed_redemptions_lock_the_failing_peer_and_spare_live_codes']),
     ('M07', "a revoked client's stream keeps running", [
         (RTS, "    req.api.sse.close_device(req.params['id'])", "    pass"),
         (SSE, "            return auth.live(queries.credential(conn, presented_hash), "

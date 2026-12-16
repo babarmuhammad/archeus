@@ -239,43 +239,51 @@ class LaunchCodes:
 
 
 class PairingLocked(RuntimeError):
-    """Too many failed redemptions: every live code was burned (p15 D10)."""
+    """Too many failed redemptions from one peer: that peer is refused (p15 D10)."""
 
 
 class PairingCodes(LaunchCodes):
     """Pairing bootstrap codes (p15-design-gate §6, D7, D10): 128 bits, 120 s,
     single use. The payload is the grant fixed at the start (starter, scopes,
     name, host label), so a redeemer cannot widen it. More than `FAIL_LIMIT`
-    failed redemptions inside `FAIL_WINDOW_S` burn every live code and refuse
-    redemption until the window has passed."""
+    failed redemptions from one peer inside `FAIL_WINDOW_S` refuse that peer's
+    redemptions until the window has passed. Live codes are never cleared by a
+    failure: a stranger cannot burn another device's pending code (Q370)."""
 
     FAIL_LIMIT = 10
     FAIL_WINDOW_S = 60.0
 
     def __init__(self, clock=time.monotonic, ttl=PAIR_TTL_S):
         super().__init__(clock=clock, ttl=ttl)
-        self._fails = []
-        self._locked_until = float('-inf')
+        self._fails = {}
+        self._locked = {}
 
     def mint(self, grant):
         return self._mint(dict(grant), nbytes=16)
 
-    def redeem(self, code):
+    def redeem(self, code, peer=None):
         """The grant, or None (unknown, expired, reused, malformed alike);
-        raises PairingLocked while the breaker is open."""
+        raises PairingLocked while the breaker is open for *peer* (an address or
+        an (address, port) pair: the port is ignored)."""
+        peer = peer[0] if isinstance(peer, tuple) else peer
         now = self.clock()
-        if now < self._locked_until:
+        if now < self._locked.get(peer, float('-inf')):
             raise PairingLocked()
         grant = self._pop(code)
         if grant is not None:
             return grant
         with self._lock:
-            self._fails = [t for t in self._fails if t > now - self.FAIL_WINDOW_S] + [now]
-            if len(self._fails) > self.FAIL_LIMIT:
-                self._codes.clear()
-                self._fails = []
-                self._locked_until = now + self.FAIL_WINDOW_S
+            # ponytail: one dict entry per peer address, swept on each failure; a
+            # per-address counter is enough for a LAN, add an LRU cap if peers explode
+            live = now - self.FAIL_WINDOW_S
+            self._fails = {p: ts for p, ts in self._fails.items() if ts[-1] > live}
+            self._locked = {p: until for p, until in self._locked.items() if until > now}
+            fails = [t for t in self._fails.get(peer, ()) if t > now - self.FAIL_WINDOW_S] + [now]
+            if len(fails) > self.FAIL_LIMIT:
+                self._fails.pop(peer, None)
+                self._locked[peer] = now + self.FAIL_WINDOW_S
                 raise PairingLocked()
+            self._fails[peer] = fails
         return None
 
     def withdraw(self, code, device_id):
