@@ -84,7 +84,7 @@ MUTATIONS = [
      "_HEX = re.compile(r'[0-9a-fA-F]{64}')")],
      [B + 'test_a_value_that_is_not_a_full_lowercase_hash_is_no_pin']),
     ('P15', 'a name that climbs out of the tree is a pin name', [(PINS,
-     "            and not any(part in ('', '.', '..') for part in rel.split('/')))",
+     "            and not any(refused_component(part) for part in rel.split('/')))",
      "            and True)")],
      [B + 'test_a_name_that_is_not_a_safe_relative_path_is_refused']),
     ('P16', 'the staged inventory is never compared with the pins', [(STAGING,
