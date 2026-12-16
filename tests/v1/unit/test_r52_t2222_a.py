@@ -139,7 +139,7 @@ def r(archeus_home):
 
 def test_r52_t2222_f3_passed_verdict_does_not_succeed_an_uncovered_task(r):
     mid = r.mission()
-    r.propose(mid, task('t1'))
+    r.propose(mid, task('t1', 'read'))
     r.verifying_task(mid)
     r.do(r.work.record_task_verification, task_id=r.task(mid).id, verdict='PASSED',
          verifier='code')
