@@ -327,9 +327,10 @@ def headless_argv(exe, model='', no_tools=False):
     *no_tools*: no tool at all. `--no-tools` alone only changes pi's default,
     so `--no-extensions` keeps an extension from bringing one back; verified on
     pi 0.85.1 with a real call that answered without a tool event (T-085)."""
+    from .launch import _value
     tools = ['--no-tools', '--no-extensions'] if no_tools else ['--tools', 'read,grep,find,ls']
     args = [exe, '-p', '--no-session'] + tools
-    return args + (['--model', model] if model else [])
+    return args + (['--model', _value('model', model)] if model else [])
 
 
 #: the levels `--thinking` accepts. An effort archeus offers that pi does not
