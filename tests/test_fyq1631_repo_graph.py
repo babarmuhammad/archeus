@@ -116,6 +116,7 @@ def test_approval_is_not_writable_through_the_settings_post(monkeypatch, tmp_pat
 def test_approve_route_stores_the_normalised_path(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     proj = _repo_with_graph(tmp_path, 'SHIPPED')
+    monkeypatch.setattr(gui_api._store, 'all_projects', lambda: [('mode', proj, 'enc', None)])
     out = gui_api.POST_ROUTES['/api/memory/approve_repo'](None, {'path': proj})
     assert out == {'ok': True}
     assert os.path.normcase(os.path.realpath(proj)) in c.load_settings()['repo_graphs_approved']

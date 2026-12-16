@@ -809,6 +809,7 @@ def _sync_locked(project_path, refs, routed):
     # is stamped with the mark, so a later sync can remove or update it.
     written = []
     collided = set()
+    created = []
     for fn, src in desired.items():
         # a name not yet managed is created exclusively, so a user file that
         # appeared after the check above wins; a managed name is overwritten
@@ -844,12 +845,14 @@ def _sync_locked(project_path, refs, routed):
             elif not _c.write_atomic(dest_path, content, errors='surrogateescape'):
                 # a managed file is replaced whole, so a write that fails keeps the old file
                 continue
-            _c.exclude_created(project_path, dest_path, not new)
+            if new:
+                created.append(dest_path)
             written.append(fn)
         except FileExistsError:
             collided.add(fn)
         except Exception:
             pass
+    _c.exclude_created_many(project_path, created)
     kept = [fn for fn in first if fn not in collided and os.path.lexists(os.path.join(dest, fn))]
     if kept != first:
         try:
