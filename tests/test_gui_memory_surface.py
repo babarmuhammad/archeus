@@ -36,6 +36,8 @@ SURFACE = {
         'n_entities', 'n_lessons', 'n_pending', 'n_unscanned', 'n_relations',
         'n_module_edges', 'n_modules', 'session_counter', 'generated_at',
         'hook_on', 'rules_on', 'auto_on', 'auto_updated', 'auto_last',
+        # a tracked graph the owner has not approved: the Approve button on this page
+        'repo_graph_blocked',
         # the cadence: a capped cycle leaves modules queued, and "until when"
         # has no answer without it
         'auto_interval',

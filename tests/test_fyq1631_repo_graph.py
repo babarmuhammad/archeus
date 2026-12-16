@@ -102,7 +102,7 @@ def test_tracked_check_runs_once_per_path(monkeypatch, tmp_path):
     proj = _repo_with_graph(tmp_path, 'SHIPPED')
     calls = []
     real = c.git_tracks
-    monkeypatch.setattr(c, 'git_tracks', lambda p, rel: calls.append(rel) or real(p, rel))
+    monkeypatch.setattr(c, 'git_tracks', lambda p, rel, **kw: calls.append(rel) or real(p, rel, **kw))
     for _ in range(100):
         memory.load_memory(proj, None)
     assert len(calls) == 1

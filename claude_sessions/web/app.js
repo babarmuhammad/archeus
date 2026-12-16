@@ -2743,6 +2743,11 @@ const WSFIX={claude_md:['Scaffold','cmScaffold()'],
   claude_md_claims:['CLAUDE.md',"TAB='claudemd';drawProject()"],
   conflicts:['AI analyze',"inlineJob('#jban','ai_scaffold',C(),{label:'AI-analyzing project',redraw:()=>drawMemory()})"]};
 
+async function repoGraphApprove(){
+  const r=await post('/api/memory/approve_repo',{path:CUR.path});
+  toast(r.ok?'Approved — the shipped memory graph is read now':'Not approved',r.ok?'ok':'err');
+  drawMemory();
+}
 async function drawMemory(){
   const nav=paintNow(LOADING);
   const c=C();
@@ -2786,7 +2791,7 @@ async function drawMemory(){
   const stored=[
     invRow('Semantic graph','Everything archeus has learned about the code. Nothing reads it directly — every surface above is written from it.',
       '.archeus/memory/graph.json',`${st.n_entities||0}+${st.n_lessons||0}`,
-      `<button class="btn sm" onclick="go('graph')">${ic('share')} Graph</button>`,W.graph),
+      `<button class="btn sm" onclick="go('graph')">${ic('share')} Graph</button>`+(st.repo_graph_blocked?`<button class="btn sm pri" onclick="repoGraphApprove()">${ic('check')} Read the memory graph this repository ships</button>`:''),W.graph),
     invRow('Reinforcement log','Which facts recall actually injected. Folded into the graph on the next build; it is what makes useful facts survive.',
       '.archeus/memory/hits.log',
       st.hits_pending?`<span class="tag">${st.hits_pending} to fold in</span>`:'folded in','',W.hits),
@@ -4600,7 +4605,7 @@ async function convApprove(text){
   const r=await post('/api/conventions/approve',{text});
   if(r.ok&&!r.synced){toast('Approved, but the global CLAUDE.md was not written. Press Approve again to retry.','err');return;}
   toast(r.ok?'Approved — written to the global CLAUDE.md':'Not approved',r.ok?'ok':'err');
-  drawConv();
+  drawPage('globalmd');
 }
 function gmdAcct(dir){GMDACCT=dir;drawPage('globalmd');}
 

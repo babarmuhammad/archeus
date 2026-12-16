@@ -129,17 +129,30 @@ def _repo_key(path):
     return os.path.normcase(os.path.realpath(path))
 
 
-def _repo_graph_blocked(project_path):
-    """True when git tracks the project's working-copy graph (the repository ships
-    it) and the owner has not approved that repo. Such a graph is skipped, so
-    it never reaches the injected context."""
+def _repo_graph_tracked(project_path):
+    """True when git tracks the project's working-copy graph: the repository ships it,
+    so refreshes must not write it. When git cannot say, it counts as tracked (fail
+    closed) and is not cached, so the next call asks again."""
+    if not project_path:
+        return False
     key = _repo_key(project_path)
     tracked = _repo_tracked.get(key)
     if tracked is None:
         rel = os.path.join(MEM_SUBDIR, GRAPH_NAME).replace('\\', '/')
-        tracked = _repo_tracked[key] = _c.git_tracks(project_path, rel)
-    if not tracked:
+        tracked = _c.git_tracks(project_path, rel, unknown=None)
+        if tracked is None:
+            return True
+        _repo_tracked[key] = tracked
+    return tracked
+
+
+def _repo_graph_blocked(project_path):
+    """True when git tracks the project's working-copy graph (the repository ships
+    it) and the owner has not approved that repo. Such a graph is skipped, so
+    it never reaches the injected context."""
+    if not _repo_graph_tracked(project_path):
         return False
+    key = _repo_key(project_path)
     return key not in {t for t in _c.load_settings().get('repo_graphs_approved') or [] if isinstance(t, str)}
 
 
@@ -159,12 +172,36 @@ def approve_repo_graph(project_path):
         return bool(_c.save_settings(s))
 
 
-def load_memory(project_path, proj_folder=None):
+def _read_dirs(project_path, proj_folder):
+    """The graph copies a read may use, live copy first. A shipped (git-tracked) copy is
+    never the live one: refreshes write the account copy, which wins whenever it exists.
+    An unapproved shipped copy is dropped altogether."""
+    dirs = _mem_dirs(project_path, proj_folder)
     own = os.path.join(project_path, MEM_SUBDIR) if project_path else None
-    for d in _mem_dirs(project_path, proj_folder):
+    if own in dirs and _repo_graph_tracked(project_path):
+        dirs = [d for d in dirs if d != own] + [own]
+        if _repo_graph_blocked(project_path):
+            dirs.remove(own)
+    return dirs
+
+
+def _write_dirs(project_path, proj_folder):
+    own = os.path.join(project_path, MEM_SUBDIR) if project_path else None
+    dirs = _mem_dirs(project_path, proj_folder)
+    if own not in dirs or not _repo_graph_tracked(project_path):
+        return dirs
+    dirs = [d for d in dirs if d != own]
+    # an unapproved shipped graph reads as empty: seeding an account copy from that would
+    # shadow the shipped graph for good once it is approved, so the save is refused
+    if _repo_graph_blocked(project_path) and not any(
+            os.path.isfile(os.path.join(d, GRAPH_NAME)) for d in dirs):
+        return []
+    return dirs
+
+
+def load_memory(project_path, proj_folder=None):
+    for d in _read_dirs(project_path, proj_folder):
         p = os.path.join(d, GRAPH_NAME)
-        if d == own and os.path.isfile(p) and _repo_graph_blocked(project_path):
-            continue                        # a shipped graph the owner has not approved
         if os.path.isfile(p):
             # A corrupt graph is moved aside rather than treated as an empty
             # one: `save_memory` writes straight back, so silently defaulting
@@ -186,7 +223,7 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
     exactly the ones that shrink it. Best-effort, never blocks the save."""
     try:
         from . import diffview
-        for d in _mem_dirs(project_path, proj_folder):
+        for d in _read_dirs(project_path, proj_folder):
             p = os.path.join(d, GRAPH_NAME)
             if not os.path.isfile(p):
                 continue
@@ -239,12 +276,12 @@ def save_memory(project_path, proj_folder, m):
     # Write to BOTH the working-dir and encoded-folder locations so the graph
     # is discoverable for cross-project scanning (conventions) regardless of
     # which one a caller resolves. Success if at least one write lands.
-    if any(jsonstore.refused(os.path.join(d, GRAPH_NAME))
-           for d in _mem_dirs(project_path, proj_folder)):
+    dirs = _write_dirs(project_path, proj_folder)
+    if any(jsonstore.refused(os.path.join(d, GRAPH_NAME)) for d in dirs):
         return False
     _snapshot_if_shrinking(project_path, proj_folder, m)
     ok = False
-    for d in _mem_dirs(project_path, proj_folder):
+    for d in dirs:
         try:
             os.makedirs(d, exist_ok=True)
             # atomic: a killed process (the detached bg worker, or archeus
