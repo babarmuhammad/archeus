@@ -14,7 +14,7 @@ from archeus.core.redact import redact
 
 from . import config as _c
 from . import render
-from .memory import _tokens, tokens_estimate
+from .memory import _tokens, tokens_estimate, _repo_graph_tracked, _repo_graph_blocked
 
 MAX_CONVENTIONS = 12
 MAX_TOKENS = 220
@@ -79,8 +79,9 @@ def _iter_project_graphs():
             # the working copy first, as load_memory reads it: the mirror can be
             # behind it, and a write of a stale mirror reverts the live graph. Once
             # the working copy exists it is the live graph even when it has no
-            # entities, so the mirror is read only for a project with no working copy
-            work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''
+            # entities, so the mirror is read only for a project with no working copy.
+            # A git-tracked working copy is the shipped one, never the live graph (fyq1636)
+            work = store.workfile(ppath, 'memory', 'graph.json') if ppath and not _repo_graph_tracked(ppath) else ''
             live = _parse_graph(work) if work and os.path.exists(work) else None
             if live is None:        # no working copy, or one that does not parse: the mirror
                 if work and os.path.exists(work):
@@ -95,7 +96,7 @@ def _iter_project_graphs():
                 yield enc, d, ppath, folder
     # working-directory copies, for projects whose mirror was never written
     for enc, ppath in paths.items():
-        if enc in seen or not ppath:
+        if enc in seen or not ppath or _repo_graph_blocked(ppath):
             continue
         d = _load_graph(store.workfile(ppath, 'memory', 'graph.json'))
         if d:

@@ -987,10 +987,13 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
         log.warning('exclude_from_git: could not ignore %s in %s: %s', rel_paths, project_path, e)
 
 
-def git_tracks(project_path, rel):
-    """True when git already tracks `rel` (relative to `project_path`)."""
+def git_tracks(project_path, rel, unknown=False):
+    """True when git already tracks `rel` (relative to `project_path`). `unknown` is
+    returned when git could not answer at all (missing, or timed out)."""
     r = _proc.run(['git', '-C', project_path, 'ls-files', '--error-unmatch', '--', rel], timeout=10)
-    return r is not None and r.returncode == 0
+    if r is None:
+        return unknown
+    return r.returncode == 0
 
 
 def exclude_created(project_path, path, existed):

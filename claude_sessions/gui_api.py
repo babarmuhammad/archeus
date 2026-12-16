@@ -2840,6 +2840,8 @@ def api_memory_state(q, body):
             'session_counter': int(mem.get('session_counter') or 0),
             'hook_on': st['hook_on'], 'rules_on': st['rules_on'],
             'auto_on': st['auto_on'],
+            # a git-tracked graph the owner has not approved: the Memory page offers Approve
+            'repo_graph_blocked': memory._repo_graph_blocked(path),
             # what the last cycle did and what it cost. `pending_units` and the
             # cost were both recorded and shown nowhere.
             'pending_units': int(mem.get('pending_units') or 0),
@@ -5470,7 +5472,7 @@ POST_ROUTES = {
     '/api/conventions/sync': api_conventions_sync,
     '/api/conventions/pin': api_conventions_pin,
     '/api/conventions/approve': api_conventions_approve,
-    '/api/memory/approve_repo': api_memory_approve_repo,  # no SPA control yet: OWNER follow-up (fyq1631 Q337)
+    '/api/memory/approve_repo': api_memory_approve_repo,
     '/api/brief/dismiss': api_brief_dismiss,
     '/api/cc-settings': api_cc_settings_set,
     '/api/automode': api_automode_set,
