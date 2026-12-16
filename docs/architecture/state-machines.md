@@ -335,7 +335,6 @@ stateDiagram-v2
     INTENT --> LOST: spawn_unconfirmed
     STARTING --> RUNNING: first_output
     STARTING --> LOST: start_timeout
-    STARTING --> STOPPING: output_idle
     RUNNING --> AWAITING_APPROVAL: hook_asked
     AWAITING_APPROVAL --> STARTING: resume_approved
     AWAITING_APPROVAL --> ENDED_REJECTED: rejected

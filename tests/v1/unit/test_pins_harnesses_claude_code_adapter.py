@@ -69,8 +69,8 @@ def test_the_limit_event_says_whether_a_plan_window_ran_out():
     assert window[0]['window'] is True
 
 
-def test_the_result_summary_is_cut_at_two_thousand_chars():
-    assert cc.normalise(_result_raw(result='x' * 2500))[-1]['summary'] == 'x' * 2000
+def test_the_result_summary_is_cut_one_char_over_the_core_text_cap():
+    assert cc.normalise(_result_raw(result='x' * 12000))[-1]['summary'] == 'x' * cc.PEER_TEXT_READ
 
 
 def test_billed_models_come_only_from_a_usage_object():
