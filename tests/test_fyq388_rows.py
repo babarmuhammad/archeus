@@ -185,7 +185,7 @@ def test_t2319_f10_stat_failure_keeps_the_cached_graph(tmp_path, monkeypatch):
     os.makedirs(os.path.dirname(graph))
     Path(graph).write_text('{}', encoding='utf-8')
     calls = []
-    monkeypatch.setattr(memory, 'load_memory', lambda p: calls.append(p) or {'n': len(calls)})
+    monkeypatch.setattr(memory, 'load_memory', lambda p, *a: calls.append(p) or {'n': len(calls)})
     statusline._graph_cache.pop(proj, None)
     statusline._load(proj)
     real_stat = os.stat

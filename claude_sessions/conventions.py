@@ -59,6 +59,7 @@ def _iter_project_graphs():
     """
     from . import store
     seen = set()
+    read = set()
     paths = {}
     try:
         from . import gui
@@ -88,20 +89,28 @@ def _iter_project_graphs():
                     ppath = ''      # a write must not replace the unparseable working copy
                 live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))
             d = live if live and live.get('entities') else None
+            if live is not None:
+                # an account graph that parses is the live one even with no entities: the
+                # shipped copy below must not bring back the lessons the owner removed (fyq1644)
+                read.add(enc)
             if d and enc not in seen:
                 seen.add(enc)
                 # the working-dir path matters for WRITES: save_memory mirrors
                 # to both, and pinning only the encoded copy leaves the working
                 # one (which load_memory reads first) to win the next read
                 yield enc, d, ppath, folder
-    # working-directory copies, for projects whose mirror was never written
+    # working-directory copies, for projects whose mirror was never written: only an
+    # approved shipped graph, and its write target is the account folder (a write into
+    # the shipped directory is refused, fyq1636)
+    accounts = list(_c.all_config_dirs())
     for enc, ppath in paths.items():
-        if enc in seen or not ppath or _repo_graph_blocked(ppath):
+        if enc in seen or enc in read or not ppath or _repo_graph_blocked(ppath):
             continue
         d = _load_graph(store.workfile(ppath, 'memory', 'graph.json'))
         if d:
             seen.add(enc)
-            yield enc, d, ppath, ''
+            account = os.path.join(store.projects_root(accounts[0][1]), enc) if accounts else ''
+            yield enc, d, ppath, account
 
 
 def _actual(enc, folder):

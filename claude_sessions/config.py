@@ -989,11 +989,19 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
 
 def git_tracks(project_path, rel, unknown=False):
     """True when git already tracks `rel` (relative to `project_path`). `unknown` is
-    returned when git could not answer at all (missing, or timed out)."""
-    r = _proc.run(['git', '-C', project_path, 'ls-files', '--error-unmatch', '--', rel], timeout=10)
+    returned when git could not answer (missing, timed out, or a failure other than
+    "not tracked")."""
+    r = _proc.run(['git', '-C', project_path, 'ls-files', '--error-unmatch', '--', rel], timeout=10,
+                  env=dict(os.environ, LC_ALL='C'))
     if r is None:
         return unknown
-    return r.returncode == 0
+    if r.returncode == 0:
+        return True
+    # exit 1 is "not tracked", and so is a folder outside any repository. Any other
+    # failure (unreadable index, unsafe repository) says nothing about the file: unknown.
+    if r.returncode == 1 or 'not a git repository' in (r.stderr or ''):
+        return False
+    return unknown
 
 
 def exclude_created(project_path, path, existed):

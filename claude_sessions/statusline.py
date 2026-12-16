@@ -93,12 +93,17 @@ _graph_lock = threading.Lock()
 
 
 def _load(project_path):
-    """The graph for this cwd. `load_memory` resolves the folder itself, so the
-    statusline never has to reproduce the encoding rules."""
-    from . import memory
-    p = os.path.join(project_path or '', memory.MEM_SUBDIR, memory.GRAPH_NAME)
+    """The graph for this cwd, the copy load_memory reads: the account copy wins over a
+    shipped (git-tracked) one (fyq1644). Cached on the mtime of the copy read, so a
+    refresh that wrote the account copy shows at once."""
+    from . import memory, store
+    from .paths import encode_component
+    folder = os.path.join(store.projects_root(), encode_component(project_path)) if project_path else None
+    p = next((q for q in (os.path.join(d, memory.GRAPH_NAME)
+                          for d in memory._read_dirs(project_path, folder))
+              if os.path.isfile(q)), None)
     try:
-        mtime = os.stat(p).st_mtime_ns
+        mtime = os.stat(p).st_mtime_ns if p else None
     except OSError:
         mtime = None
     with _graph_lock:
@@ -106,7 +111,7 @@ def _load(project_path):
         if hit and mtime is not None and hit[0] == mtime:
             _graph_cache[project_path] = _graph_cache.pop(project_path)  # a hit is most recently used
             return hit[1]
-    mem = memory.load_memory(project_path)
+    mem = memory.load_memory(project_path, folder)
     if mtime is not None:
         with _graph_lock:
             _graph_cache.pop(project_path, None)

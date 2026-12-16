@@ -395,8 +395,9 @@ def target_path(project_path, proj_folder, key):
     if key == 'system_prompt':
         return os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
     if key == 'memory_graph':
-        from .memory import _mem_dirs, GRAPH_NAME
-        dirs = _mem_dirs(project_path, proj_folder)
+        # the copy save_memory writes: the account copy for a tracked (shipped) graph (fyq1644)
+        from .memory import _write_dirs, GRAPH_NAME
+        dirs = _write_dirs(project_path, proj_folder)
         return os.path.join(dirs[0], GRAPH_NAME) if dirs else ''
     return ''
 

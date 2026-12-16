@@ -406,7 +406,7 @@ def test_2304_f2_a_large_skill_file_is_refused_before_the_review(tmp_path, monke
 def test_2304_f4_a_hot_project_survives_64_colder_inserts(tmp_path, monkeypatch):
     from claude_sessions import memory, statusline
     loads = []
-    monkeypatch.setattr(memory, 'load_memory', lambda p: loads.append(p) or {'entities': []})
+    monkeypatch.setattr(memory, 'load_memory', lambda p, *a: loads.append(p) or {'entities': []})
     statusline._graph_cache.clear()
 
     def project(name):
