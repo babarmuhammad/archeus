@@ -101,14 +101,22 @@ def write_agent(path, meta, body, project_path=None):
                    for k in keys if meta.get(k))
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
-        existed = os.path.lexists(path)
+        existed = os.path.exists(path)   # a dangling link here is replaced by the write, so it is new
         os.makedirs(os.path.dirname(path), exist_ok=True)
         ok = _c.write_atomic(path, out)
-        if ok and project_path:
-            _c.exclude_created(project_path, path, existed)
     except Exception:
         return False
+    if ok and project_path:
+        _ignore_written(project_path, path, existed)
     return ok
+
+
+def _ignore_written(project_path, path, existed):
+    # the file is already written: a failed git-ignore must not turn the write into a failure
+    try:
+        _c.exclude_created(project_path, path, existed)
+    except Exception as e:
+        _c.log.warning('could not git-ignore %s: %s', path, e)
 
 
 def list_agents(scope_dir):
@@ -344,7 +352,7 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
         if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
             raise OSError('write failed')
         if scope == 'project':
-            _c.exclude_created(project_path, path, existed)
+            _ignore_written(project_path, path, existed)
         return {'ok': True, 'path': path, 'name': name, 'error': '',
                 'warnings': warnings}
     except Exception as e:

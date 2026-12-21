@@ -184,17 +184,21 @@ def _ignore_new_bak(project_path, bak, existed):
     except ValueError:
         return
     _c.exclude_created(project_path, bak, existed)
-    baks = _sidecar_baks(project_path)
-    if rel in baks:
-        return
     path = os.path.join(project_path, BAK_SIDECAR)
-    sidecar_existed = os.path.lexists(path)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        _c.write_atomic(path, json.dumps({'baks': baks + [rel]}, indent=2) + '\n')
-    except OSError as e:
-        _c.log.warning('could not record %s in %s: %s', rel, path, e)
-        return
+    # read-modify-write as one step: two writers each reading the old list would drop one entry
+    with _path_lock(path):
+        baks = _sidecar_baks(project_path)
+        if rel in baks:
+            return
+        # a recorded .bak that was deleted is no longer ours to track
+        keep = [b for b in baks if os.path.isfile(os.path.join(project_path, b))]
+        sidecar_existed = os.path.lexists(path)
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            _c.write_atomic(path, json.dumps({'baks': keep + [rel]}, indent=2) + '\n')
+        except OSError as e:
+            _c.log.warning('could not record %s in %s: %s', rel, path, e)
+            return
     _c.exclude_created(project_path, path, sidecar_existed)
 
 
