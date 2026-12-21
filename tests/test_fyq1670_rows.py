@@ -72,3 +72,18 @@ def test_a_persistent_payload_read_error_is_retried_once_per_backoff_window(rig,
     rig.worker.clock.skipped += backoff(1) + 1
     rig.worker.pass_once()
     assert len(reads) == 2
+
+
+def test_a_row_stored_under_the_old_key_still_conflicts_with_another_spelling(tmp_path, monkeypatch):
+    d = tmp_path / 'Legacy'
+    d.mkdir()
+    stored = str(d)
+    other = stored.replace(os.sep, '/').upper()
+    old_key = os.path.realpath(os.path.abspath(stored))
+    repo = entities.Repository(id=ids.new_id('repository'), workspace_id=ids.GLOBAL_WORKSPACE,
+                               project_id=ids.new_id('project'), path=stored, path_key=old_key)
+    tx = _Tx(SimpleNamespace(entity=repo))
+    monkeypatch.setattr(W.inspection, 'discover', lambda roots: [(other, 'repo')])
+    with pytest.raises(W.Conflict) as e:
+        W.create_project(tx, actor=None, name='again', root_paths=[other])
+    assert e.value.detail['repositories'][0]['repository_id'] == repo.id

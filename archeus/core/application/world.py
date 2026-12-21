@@ -98,9 +98,11 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     taken = []
     for path, _kind in found:
         key = inspection.portable_key(path)
-        for r in tx.where(entities.Repository, workspace_id=workspace_id, path_key=key):
-            taken.append({'path': path, 'repository_id': r.entity.id,
-                          'project_id': r.entity.project_id})
+        for r in tx.where(entities.Repository, workspace_id=workspace_id):
+            # a row stored before portable_key keeps its old path_key: its path still matches
+            if key in (r.entity.path_key, inspection.portable_key(r.entity.path)):
+                taken.append({'path': path, 'repository_id': r.entity.id,
+                              'project_id': r.entity.project_id})
     if taken:
         raise Conflict('repository already registered', {'repositories': taken})
     prow = tx.insert(p, actor=actor)
