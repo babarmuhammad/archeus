@@ -891,12 +891,12 @@ def _new_skill_from_git(project_path):
 def build_ai_prompt(name, role, project_path):
     """The authoring prompt for AI skill generation. Shared by the TUI flow and
     the GUI job so both produce identical output."""
-    from .claude_md import _build_ai_context
+    from .claude_md import _build_ai_context, fence_untrusted
     ctx = _build_ai_context(project_path, None) if project_path else ''
     return (
         f"Author a Claude Code SKILL.md for a skill named '{_slug(name)}'.\n"
         f"Purpose: {role}\n\n"
-        + (f"PROJECT CONTEXT:\n{ctx}\n\n" if ctx else "")
+        + (f"PROJECT CONTEXT:\n{fence_untrusted(ctx)}\n\n" if ctx else "")
         + "A skill is instructions Claude loads on demand. Output EXACTLY this "
         "shape and nothing else:\n"
         "---\n"
