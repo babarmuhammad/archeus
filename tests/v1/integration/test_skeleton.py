@@ -17,7 +17,7 @@ import time
 import pytest
 
 from archeus.core import engine, ports
-from archeus.core.application import authorization, commands, lifecycle, queries, work
+from archeus.core.application import authorization, commands, conversation, lifecycle, queries, work
 from archeus.core.domain import entities, ids
 from archeus.core.domain.values import Ref
 from archeus.harnesses.fake import FakeHarness
@@ -680,19 +680,36 @@ def test_verification_failed_needs_a_failed_criterion(core):
     assert core.events()[-1]['seq'] == head
 
 
+def _challenge(core, mid):
+    """A planning challenge the way planning raises it: its card message is
+    recorded in the same transaction, and the edge is judged on that card."""
+    def card(tx, *, actor, mission_id):
+        m, _ = conversation._message(tx, actor, conversation_id=conversation.primary(tx, actor),
+                                     author='archeus', text='challenge',
+                                     cards=[{'type': 'challenge',
+                                             'ref': {'kind': 'mission', 'id': mission_id}}])
+        return m.id
+    card_id = core.do(card, mission_id=mid)
+    core.do(core.missions.challenge, mission_id=mid, reason='x',
+            planning_blocked={'kind': 'challenge'}, card_id=card_id)
+
+
 def test_redispatch_needs_a_plan_in_force(core):
     """Held before any plan: `unblock` then `redispatch` by name cannot reach
     EXECUTING; `resume` takes the mission back to UNDERSTANDING instead."""
     mid = core.mission()
-    for t in ('start', 'understood', 'context_ready', 'challenge_raised', 'unblock'):
+    for t in ('start', 'understood', 'context_ready'):
         core.do(core.missions.fire, mission_id=mid, trigger=t, reason='x')
+    _challenge(core, mid)
+    core.do(core.missions.fire, mission_id=mid, trigger='unblock', reason='x')
     with pytest.raises(lifecycle.GuardFailed, match='no approved plan is in force'):
         core.do(core.missions.fire, mission_id=mid, trigger='redispatch', reason='x')
     core.do(core.missions.fire, mission_id=mid, trigger='redispatch_before_plan', reason='x')
     assert core.row(entities.Mission, mid).entity.state == 'UNDERSTANDING'
     other = core.mission()
-    for t in ('start', 'understood', 'context_ready', 'challenge_raised'):
+    for t in ('start', 'understood', 'context_ready'):
         core.do(core.missions.fire, mission_id=other, trigger=t, reason='x')
+    _challenge(core, other)
     assert core.do(core.missions.resume, mission_id=other)['state'] == 'UNDERSTANDING'
     assert core.engine.run(other)['state'] == 'COMPLETED'      # through a plan, like any other
 

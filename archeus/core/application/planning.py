@@ -101,10 +101,11 @@ class Planning:
                        route_decision_id=called['route_decision_id'],
                        context_package_id=called['context_package_id'])
         card = {'type': block['kind'], 'ref': {'kind': 'mission', 'id': m.id}}
-        _message(tx, actor, conversation_id=primary(tx, actor), author='archeus',
-                 text=_text(m, block), cards=[card], links=[{'ref': dict(card['ref'])}])
+        msg, _ = _message(tx, actor, conversation_id=primary(tx, actor), author='archeus',
+                          text=_text(m, block), cards=[card], links=[{'ref': dict(card['ref'])}])
         if m.state == 'REASONING':
             self.missions.challenge(tx, actor=actor, mission_id=m.id, planning_blocked=blocked,
+                                    card_id=msg.id,
                                     reason='planning needs the user: %s' % block['kind'])
         else:
             _block(tx, actor, m, blocked)
