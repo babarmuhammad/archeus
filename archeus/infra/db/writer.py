@@ -28,6 +28,7 @@ Invariants this module enforces rather than documents:
 import dataclasses
 import hashlib
 import json
+import logging
 import queue
 import threading
 import time
@@ -39,6 +40,8 @@ from ...core.domain import events as ev
 from ...core.domain import ids, states
 from ...core.domain.values import Ref
 from . import rows
+
+log = logging.getLogger('archeus.infra.db')
 
 IDEMPOTENCY_TTL = timedelta(hours=24)       # api-and-realtime §2
 MAX_PENDING = 1024
@@ -461,8 +464,14 @@ class Writer:
             # the worker is still draining a full queue; with _closed set it exits once
             # the queue is empty, so wait for that instead of returning with a write in flight
             self._thread.join(max(0, deadline - time.monotonic()))
+            self._warn_if_running()
             return
         self._thread.join(max(0, deadline - time.monotonic()))
+        self._warn_if_running()
+
+    def _warn_if_running(self):
+        if self._thread.is_alive():
+            log.warning('the writer thread did not stop within the close budget')
 
     # ── the writer thread ──
 

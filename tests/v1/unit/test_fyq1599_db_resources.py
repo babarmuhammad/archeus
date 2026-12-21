@@ -3,6 +3,7 @@ and resource fixes. Each test pins one confirmed defect and fails on the base co
 import logging
 import sqlite3
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -51,7 +52,7 @@ def test_fyq1599_item1_where_refuses_a_none_value():
 
 # item 2 (9488 F3): close() returned on queue.Full without waiting for the worker
 
-def test_fyq1599_item2_close_waits_for_the_worker_when_the_stop_marker_cannot_be_queued():
+def test_fyq1599_item2_close_stays_inside_its_budget_when_the_stop_marker_cannot_be_queued(caplog):
     entered, gate = threading.Event(), threading.Event()
 
     def blocker(tx):
@@ -67,8 +68,12 @@ def test_fyq1599_item2_close_waits_for_the_worker_when_the_stop_marker_cannot_be
     w.submit(blocker)
     assert entered.wait(5)
     w.submit(noop)
-    threading.Timer(0.45, gate.set).start()
+    start = time.monotonic()
     w.close(drain=True, timeout=0.3)
+    assert time.monotonic() - start < 0.5       # the timeout is one budget, not two (fyq1668)
+    assert 'did not stop within the close budget' in caplog.text
+    gate.set()
+    w._thread.join(5)
     assert not w._thread.is_alive()
 
 
