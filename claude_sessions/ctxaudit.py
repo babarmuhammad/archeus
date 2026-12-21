@@ -123,17 +123,17 @@ def _rule_is_lazy(text):
     lines = (text or '').splitlines()
     if not lines or lines[0].strip() != '---':
         return False
-    for ln in lines[1:12]:
-        if ln.strip() == '---':
-            break
-        # `paths:` ONLY. Accepting `globs:` here is what let archeus's own
-        # rule files — which wrote `globs:` — be counted as lazy while Claude
-        # Code loaded every one of them into every session. The audit's whole
-        # job is the always-on total, so a false lazy is the worst answer it
-        # can give.
-        if re.match(r'^paths\s*:', ln.strip()):
-            return True
-    return False
+    body = lines[1:]
+    close = next((i for i, ln in enumerate(body) if ln.strip() == '---'), None)
+    if close is None:
+        return False
+    # `paths:` ONLY. Accepting `globs:` here is what let archeus's own
+    # rule files — which wrote `globs:` — be counted as lazy while Claude
+    # Code loaded every one of them into every session. The audit's whole
+    # job is the always-on total, so a false lazy is the worst answer it
+    # can give. The `paths:` line is looked for in the first 11 body lines
+    # only; the closing marker may come later, since a long closed list is still lazy.
+    return any(re.match(r'^paths\s*:', ln.strip()) for ln in body[:min(close, 11)])
 
 
 def audit_items(project_path, proj_folder, settings=None):

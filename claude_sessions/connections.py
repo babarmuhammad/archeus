@@ -387,9 +387,10 @@ def _load_cache(project_path, proj_folder):
             try:
                 with open(p, 'rb') as f:
                     c = _jsonstore.parse(f.read())
-                return c if isinstance(c, dict) else None
+                if isinstance(c, dict):
+                    return c
             except Exception:
-                return None
+                pass
     return None
 
 
