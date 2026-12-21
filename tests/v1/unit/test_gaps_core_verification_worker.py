@@ -669,7 +669,7 @@ def test_a_workspace_that_moved_or_dirtied_while_the_checks_ran_is_no_verdict(ri
         assert v.state == 'PASSED' and r.task().state == 'SUCCEEDED'
     elif case == 'dirty':
         assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
-        assert 'moved during verification' in v.checks[-1]['detail']
+        assert v.checks[-1]['detail'] == 'the workspace was dirty after verification'
         assert r.task().state == 'VERIFYING' and r.missions.fired == []
     else:
         # the head moved: the row is refused on that alone, and the tree of a

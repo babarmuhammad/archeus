@@ -405,10 +405,13 @@ class VerifyWorker:
         now = self.node.git_head(ws)
         moved = now is not None and now != revision
         dirty = None if moved else self.node.git_dirty(ws, tracked_only=True)
-        if moved or dirty:
+        if moved:
             checks.append({'name': 'workspace', 'kind': 'git', 'result': 'error',
                            'detail': 'the workspace moved during verification (%s -> %s)'
                                      % ((revision or '')[:12], (now or '')[:12])})
+        elif dirty:
+            checks.append({'name': 'workspace', 'kind': 'git', 'result': 'error',
+                           'detail': 'the workspace was dirty after verification'})
         elif now is None or dirty is None:      # refused, not observed to move
             unknown = ' and '.join(n for n, v in (('HEAD', now), ('git status', dirty)) if v is None)
             checks.append({'name': 'workspace', 'kind': 'git', 'result': 'error',
