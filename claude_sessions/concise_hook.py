@@ -42,5 +42,11 @@ def main():
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except Exception:
+    except Exception as e:
+        # exit stays 0 so the session is not failed, but a lost rule must leave a trace;
+        # stderr can itself be the broken thing, so the trace is best-effort
+        try:
+            print(f"concise_hook: failed ({type(e).__name__}), no output", file=sys.stderr)
+        except Exception:
+            pass
         sys.exit(0)
