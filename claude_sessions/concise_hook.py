@@ -20,6 +20,12 @@ try:
 except (AttributeError, ValueError, OSError):
     pass
 
+def _warn(msg):
+    # stdout is the hook's JSON channel: a diagnostic must never land there
+    if sys.stderr is not None:
+        print(msg, file=sys.stderr)
+
+
 def main():
     # the text itself lives in hookrules so the audit can count it
     # without importing this entry point — see that module
@@ -27,7 +33,7 @@ def main():
         from claude_sessions.hookrules import CONCISE as _RULE
     except Exception as e:
         # exit stays 0 so the session is not failed, but the lost rule must leave a trace
-        print(f"concise_hook: rule unavailable ({type(e).__name__}), no output", file=sys.stderr)
+        _warn(f"concise_hook: rule unavailable ({type(e).__name__}), no output")
         return 0
     try:
         json.load(sys.stdin)          # consume hook input (ignored)
@@ -46,7 +52,7 @@ if __name__ == '__main__':
         # exit stays 0 so the session is not failed, but a lost rule must leave a trace;
         # stderr can itself be the broken thing, so the trace is best-effort
         try:
-            print(f"concise_hook: failed ({type(e).__name__}), no output", file=sys.stderr)
+            _warn(f"concise_hook: failed ({type(e).__name__}), no output")
         except Exception:
             pass
         sys.exit(0)
