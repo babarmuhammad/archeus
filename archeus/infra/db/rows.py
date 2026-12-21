@@ -211,9 +211,16 @@ def where_not(conn, cls, column, values):
 
 
 def json_field(conn, cls, key):
-    """The *key* field of every row of *cls*, read from the body in SQL, oldest first.
-    No entity is decoded; a field that is a promoted column is read with `where` instead."""
+    """The *key* field of every row of *cls*, read from the body without building an entity,
+    oldest first. json_extract is not used: json1 is absent from some SQLite 3.31 builds."""
     if not _IDENT.fullmatch(key):
         raise ValueError('%r is not a plain field name' % (key,))
-    return [r[0] for r in conn.execute(
-        'SELECT json_extract(body, ?) FROM %s ORDER BY rowid' % table(cls), ('$.' + key,))]
+    return [_body(r[0]).get(key) for r in conn.execute(
+        'SELECT body FROM %s ORDER BY rowid' % table(cls))]
+
+
+def _body(text):
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise ValueError('a stored body is nested too deeply to read') from None
