@@ -2133,6 +2133,12 @@ class PolicyRule(Entity):
                         else 'a list of non-empty strings', v))
         elif self.decision == 'ALLOW_WITHIN_BOUNDARY':
             raise ValueError('ALLOW_WITHIN_BOUNDARY needs a boundary')
+        for globs in (self.match or {}, self.boundary or {}):
+            for v in globs.values():
+                for g in (v if isinstance(v, (list, tuple)) else (v,)):
+                    if isinstance(g, str) and '\\' in g:
+                        raise ValueError('a policy glob uses / separators, never a backslash: %r'
+                                         % (g,))
 
 
 @entity

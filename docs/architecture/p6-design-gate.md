@@ -111,7 +111,7 @@ the phase that records decisions made in conversation (P7).
 | **Retraction, forget** | `reject` (CANDIDATE), `retract` (CONFIRMED); `forget(selector, mode, dry_run=True)`: `retract` keeps the row, `purge` blanks title/text/anchors/constraint and keeps a tombstone with its provenance (`knowledge_item.purged`). A dry run changes nothing. |
 | **Expiry** | the edge exists; P6 has no automatic decay (§2). |
 | **Staleness** | a CONFIRMED item read from an inspection is labelled stale by P5 when its repository has moved past that inspection's revision (revision-level: an item cites its inspection, not the files the model read). |
-| **Identity** | `key(title)`: casefolded, whitespace collapsed — **equality, never similarity**. An entity or lesson already live under the same key and scope is not created twice. |
+| **Identity** | `key(title)`: NFC, casefolded, format characters (Cf) dropped, whitespace collapsed (the `grammar.key` fold, T-9682 F5) — **equality, never similarity**. An entity or lesson already live under the same key and scope is not created twice. |
 
 ## 7. The passes
 
