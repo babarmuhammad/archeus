@@ -5480,7 +5480,8 @@ function wtRow(w,repoPath,indent,overlaps){
       <span class="dot${live?' pip':''}" style="background:${live?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>
       <b style="min-width:${190-indent}px">${esc(w.name)}${w.main?' <span class="tag">main</span>':''}</b>
       <code style="min-width:190px;color:var(--dim)">${esc(w.branch)}</code>
-      ${w.dirty?`<span class="tag warn">${w.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}
+      ${w.dirty===null?'<span class="tag">? uncommitted</span>':w.dirty?`<span class="tag warn">${w.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}
+      ${w.ahead===null?'<span class="tag">? vs upstream</span>':''}
       ${w.ahead?`<span class="tag">+${w.ahead}</span>`:''}
       ${w.behind?`<span class="tag warn">-${w.behind}</span>`:''}
       ${wtClash(w,overlaps)}

@@ -112,9 +112,13 @@ def _collected_tests():
         r = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
                            cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='ignore', timeout=600)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError('pytest collection timed out after 600 s') from e
     except Exception:
         return 0
     out = (r.stdout or '') + (getattr(r, 'stderr', '') or '')
+    if getattr(r, 'returncode', 0) == 5:     # no tests collected: a real count of 0
+        return 0
     if getattr(r, 'returncode', 0) != 0:
         if 'No module named pytest' in out:
             return 0
