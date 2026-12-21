@@ -292,8 +292,9 @@ def retired_pins():
         return []
     seen, out = set(), []
     for where, mid in _pins():
-        # not Anthropic ids: checked against the Anthropic catalogue they always read as retired
-        if where == 'headless_harness_model' or where.startswith('failover '):
+        # headless and failover slots may hold another provider's model: against the Anthropic catalogue it would always read as retired
+        if (where == 'headless_harness_model' or where.startswith('failover ')) \
+                and not str(mid).lower().startswith('claude'):
             continue
         if alias(mid) in have or mid in seen:
             continue
