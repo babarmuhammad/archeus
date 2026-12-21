@@ -19,11 +19,12 @@ const GROUPS: { id: string; title: string; classes: string[] }[] = [
   { id: 'paused', title: 'Paused', classes: ['paused'] },
   { id: 'done', title: 'Done', classes: ['done'] },
   { id: 'ended', title: 'Failed or cancelled', classes: ['failed', 'inactive'] },
+  { id: 'other', title: 'Other states', classes: ['neutral'] },
 ];
 const PAGE = 50;
 
 /** A mission's group: its state's class — except that a mission Attention
- * holds an item for is under Needs you, whatever its state says (§6.1). */
+ * holds an item for is under Needs you, unless it is done, failed or inactive (§6.1). */
 export function groupOf(m: Mission, waiting: Set<string>): string {
   const cls = present('mission', m.state).cls;
   if (waiting.has(m.id) && cls !== 'done' && cls !== 'inactive' && cls !== 'failed') return 'needs';

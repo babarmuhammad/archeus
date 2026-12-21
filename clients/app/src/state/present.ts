@@ -232,9 +232,12 @@ export function explainState(x: {
 
 // ── time, for display only ──
 
+// a stamp without a zone designator (upper-case Z or ±HH:MM, Q380) is unknown: a bare Date.parse would read it as browser-local time
+const epochOf = (iso: string) => (/(Z|[+-]\d{2}:\d{2})$/.test(iso) ? Date.parse(iso) : NaN);
+
 export function ago(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '—';
-  const s = Math.round((now - Date.parse(iso)) / 1000);
+  const s = Math.round((now - epochOf(iso)) / 1000);
   if (Number.isNaN(s)) return '—';
   if (s < 0) return `in ${fmt(-s)}`;
   return s < 45 ? 'just now' : `${fmt(s)} ago`;
@@ -276,7 +279,7 @@ export const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** A limited account's reset: "resets in 5 min", or "reset due" once the instant has passed
  * while Core still reports LIMITED (the reset worker has not run yet). */
 export const resetText = (until: string, now = Date.now()) => {
-  const t = Date.parse(until);
+  const t = epochOf(until);
   if (Number.isNaN(t)) return 'reset time unknown';
   return t <= now ? 'reset due' : `resets ${ago(until, now)}`;
 };

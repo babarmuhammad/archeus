@@ -28,8 +28,8 @@ function compile(pattern: string, id: string): RegExp {
 /** A predicate over cache keys (read paths) for one frame. */
 export function staleBy(frame: { event: string; data?: unknown }): (path: string) => boolean {
   const subject = (frame.data as { subject?: { kind?: string; id?: string } } | undefined)?.subject;
-  // mirrors archeus/cli/tui/sync.py: a non-string or over-long id stales nothing (no '' pattern matching all)
-  const raw = subject?.id || '';
+  // mirrors archeus/cli/tui/sync.py: a non-string or over-long id stales nothing (no '' pattern matching all; 0 and false are not ids)
+  const raw = subject?.id ?? '';
   if (typeof raw !== 'string' || raw.length > 200) return () => false;
   const id = raw;
   const rules = subject?.kind && Object.hasOwn(RULES, subject.kind) ? RULES[subject.kind] : [];
