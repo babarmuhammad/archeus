@@ -254,6 +254,12 @@ class ExecutionManager:
         disarmed = self.node.disarmed()
         live, missions = self._read()
         self._prune_noted(live)
+        # Q404: the shared Glob budget goes to whoever is first, so the start rotates each pass
+        turn = getattr(self, '_turn', 0)
+        self._turn = turn + 1
+        if live:
+            k = turn % len(live)
+            live = live[k:] + live[:k]
         for e in live:
             try:
                 did += bool(self._step(e, missions.get(e.mission_id), disarmed))

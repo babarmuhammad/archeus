@@ -105,8 +105,9 @@ class World:
                 done = world.completed_inspection(conn, repo.id, head)
                 if done is not None:
                     if (repo.architecture_state == 'UNREADABLE'
-                            and repo.last_inspection_id == done.entity.id):
-                        continue          # capped (Q368): waits for HEAD to move
+                            and repo.last_inspection_id == done.entity.id
+                            and repo.evaluated_against == sets[repo.project_id]):
+                        continue          # capped (Q368): waits for HEAD or a constraint change (Q403)
                     if (repo.architecture_state in ('UNKNOWN', 'STALE')
                             or repo.last_inspection_id != done.entity.id
                             or repo.evaluated_against != sets[repo.project_id]):
@@ -216,9 +217,13 @@ class World:
         if payload is None:
             try:
                 payload = json.loads(artifacts.get(inspection.entity.payload_sha256))
-            except (OSError, ValueError) as e:
-                # an unreadable or corrupt payload is no assessment this pass; the
-                # count goes on the repository, and the cap makes it UNREADABLE (Q368)
+            except OSError as e:
+                # a transient read error is no assessment and no count (Q403): the next pass reads again
+                log.warning('payload of %s not readable now, not assessed: %s', repo.path, e)
+                return False
+            except ValueError as e:
+                # a corrupt payload is no assessment this pass; the count goes on the
+                # repository, and the cap makes it UNREADABLE (Q368)
                 log.warning('payload of %s unreadable, not assessed: %s', repo.path, e)
                 self._run(world.record_unreadable, repository_id=repo.id, inspection_id=iid)
                 return False

@@ -658,11 +658,14 @@ stateDiagram-v2
 ```
 
 The second machine is `Repository.architecture_state`. `unreadable_payload` (fyq1648, owner Q368):
-an assessment of a COMPLETED inspection found its stored payload unreadable. Each such failure
-counts on the repository (`unreadable_inspection_id`, `unreadable_attempts`, and one
-`repository.unreadable` event each). At `MAX_ATTEMPTS` (3) of the same inspection the repository
-goes UNREADABLE and the worker's plan skips it until HEAD moves to a revision that is inspected
-afresh; that assessment then leaves UNREADABLE by `first_inspection` or `first_inspection_drift`.
+an assessment of a COMPLETED inspection found its stored payload corrupt (ValueError). Each such
+failure counts on the repository (`unreadable_inspection_id`, `unreadable_attempts`, and one
+`repository.unreadable` event each). A transient read error (OSError) is no assessment and no
+count (Q403): the next pass reads it again. At `MAX_ATTEMPTS` (3) of the same inspection the
+repository goes UNREADABLE and the worker's plan skips it until HEAD moves to a revision that is
+inspected afresh, or until the project's constraints change (the capped row keeps the constraint
+token it saw, and a change releases it for one new assessment); that assessment then leaves
+UNREADABLE by `first_inspection` or `first_inspection_drift`.
 
 The other triggers: `revision_moved`: HEAD SHA differs from
 the last inspection's `revision` (checked cheaply from `.git/HEAD`, as `statusline` already
