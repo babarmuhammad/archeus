@@ -45,6 +45,9 @@ class _FakeOs:
         self.dest_at_replace = None
         self.fail_replace = False
 
+    def __getattr__(self, name):          # os.open, os.fdopen and the O_ flags: the temp is created private
+        return getattr(os, name)
+
     def exists(self, p):
         return os.path.exists(p)
 
