@@ -692,3 +692,20 @@ def test_derive_twice_keeps_the_first_checkpoint_and_one_event(world):
         events = r.execute("SELECT COUNT(*) FROM events WHERE type = 'checkpoint.created'"
                            ).fetchone()[0]
     assert events == 1
+
+
+def test_the_decision_scan_asks_the_store_for_its_project_type_and_state(world, monkeypatch):
+    """checkpoint.derive filters knowledge in SQL (promoted project_id, type, state), not after
+    decoding every item in the store (T-9646 2)."""
+    w = world(knowledge=[('FACT', 'CONFIRMED', 'same')])
+    asked = []
+    real = rows.where
+
+    def spy(conn, cls, **eq):
+        if cls is entities.KnowledgeItem:
+            asked.append(eq)
+        return real(conn, cls, **eq)
+
+    monkeypatch.setattr(rows, 'where', spy)
+    _derive(w)
+    assert asked and set(asked[0]) >= {'project_id', 'type', 'state'}

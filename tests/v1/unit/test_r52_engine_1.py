@@ -1,13 +1,9 @@
 """R52 probe for Engine.run's total budget on changed steps (owner question 112).
 
-run() checks its deadline only after a step reports no change and a manager tick
-reports no work. A step that reports a change takes `continue` before that check
-(archeus/core/engine.py run, the `continue` after `steps += 1`), so repeated
-changed steps can pass the total `timeout` and run on to the step cap. The probe
+run() checks its deadline after every step, changed or not (owner Q112: the timeout is
+a total budget), so repeated changed steps stop at the timeout. The probe
 uses a fake clock that advances one second per changed step, so the result does
-not depend on the machine. Whether `timeout` is a total budget at all is owner
-question 112; this probe pins the current documented intent (commit 738888af:
-"the deadline is checked after every tick and every wait"), not the question.
+not depend on the machine.
 """
 
 from types import SimpleNamespace
@@ -34,10 +30,6 @@ def _engine(step, tick, busy):
     return eng
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/engine.py run: a changed step takes `continue` before the deadline check, "
-    "so repeated changed steps pass the total timeout and run to the step cap; owner "
-    "question 112 is open on whether timeout is a total budget"))
 def test_changed_steps_are_stopped_by_the_total_timeout(monkeypatch):
     clock = Clock()
     count = [0]

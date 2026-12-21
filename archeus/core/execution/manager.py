@@ -233,16 +233,27 @@ class ExecutionManager:
     def _read(self):
         with self.db.read() as r:
             live = [x.entity for x in rows.where_not(r, entities.Execution, 'state', _ENDED)]
-            ms = {m.entity.id: m.entity for m in rows.where(r, entities.Mission)}
+            ms = {}
+            for mid in {e.mission_id for e in live}:
+                m = rows.get(r, entities.Mission, mid)
+                if m is not None:
+                    ms[mid] = m.entity
         return live, ms
+
+    def _prune_noted(self, live):
+        """Notes of executions that have ended are dropped: nothing judges them again (T-9646 9)."""
+        alive = {e.id for e in live}
+        self._noted = {n for n in getattr(self, '_noted', ()) if n[0] in alive}
 
     # ── the pass ──
 
     def tick(self):
         """One bounded pass; returns how many things it did."""
         did = 0
+        self._walk = [canonical._GLOB_CAP]
         disarmed = self.node.disarmed()
         live, missions = self._read()
+        self._prune_noted(live)
         for e in live:
             try:
                 did += bool(self._step(e, missions.get(e.mission_id), disarmed))
@@ -873,6 +884,8 @@ class ExecutionManager:
             if now - seen >= OPEN_CALL_HOLD_S:
                 ExecutionManager._close_call(p, call_id)
                 p['advanced'] = max(p.get('advanced', seen), seen + OPEN_CALL_HOLD_S)
+        if 'denied' in p:      # a denial whose tool line never came expires on the same clock (T-9646 10)
+            p['denied'] = [r for r in p['denied'] if now - r.get('parked_at', now) < OPEN_CALL_HOLD_S]
 
     def _idle(self, e, p, window=IDLE_OUTPUT_S):
         """p11 §15.4: True once the stream has not grown for `window` (IDLE_OUTPUT_S, or
@@ -1050,7 +1063,8 @@ class ExecutionManager:
             cwd = req.get('cwd')
             git = e.branch and not known
             branch_now = self.node.git_branch(workdir) if git else None
-            ctx = {'workdir': workdir, 'branch': branch_now,
+            # ponytail: no pass budget outside a tick (a caller that runs a hook alone walks unbounded)
+            ctx = {'workdir': workdir, 'branch': branch_now, 'walk': getattr(self, '_walk', None),
                    'remotes': self.node.git_remotes(workdir) if git else {}}
             try:
                 cwd_ok = cwd is None or _inside(cwd, workdir)
@@ -1066,6 +1080,8 @@ class ExecutionManager:
                                disarmed=disarmed, command_eligibility=command_eligibility)
             except errors.WriterClosed:
                 raise
+            except canonical.WalkWaits:     # this pass's Glob entries are spent: judged next pass
+                continue
             except Exception as err:        # never allow on a failure: fail closed
                 log.warning('hook request %d of %s: %s', seq, e.id, err)
                 out = {'decision': 'halt', 'reason': 'Archeus could not judge the request'}
@@ -1828,8 +1844,11 @@ class ExecutionManager:
             if not os.path.exists(paths.ended):
                 base.mark_ended(paths, None, reconciled=True)
             # written even when an unreadable ended record stands (fyq1583 F2)
-            self.node._registry({'op': 'end', 'execution_id': e.id,
-                                 'process_seq': e.process_seq, 'ended_at': time.time()})
+            try:
+                self.node._registry({'op': 'end', 'execution_id': e.id,
+                                     'process_seq': e.process_seq, 'ended_at': time.time()})
+            except OSError as err:          # the end itself is recorded: a failed note stops nothing
+                log.warning('execution %s: the end registry note was not written: %s', e.id, err)
 
     def _adopt(self, e, adapter, handle):
         self._procs[e.id] = self._fresh(adapter, handle, e.process_seq, e.stream_offset,
