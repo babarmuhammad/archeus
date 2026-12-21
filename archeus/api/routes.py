@@ -832,6 +832,8 @@ def create_session(req):
     b = dict(req.body)
     key, launch = b.pop('idempotency_key'), b.pop('launch', None)
     b = {k: v for k, v in b.items() if v is not None}
+    if isinstance(b.get('project_id'), str) and not b['project_id'].strip():
+        del b['project_id']                                           # blank is no project (Q372)
     if 'project_id' not in b and 'admin' not in req.principal['scopes']:
         raise Refused(403, 'scope_required', {'scope': 'admin'})      # Q372
     svc = req.api.sessions

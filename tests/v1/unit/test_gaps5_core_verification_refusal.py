@@ -197,11 +197,10 @@ def test_a_command_runner_that_dies_is_never_partially_recorded_and_raises_untou
     node = _node()
     r = rig(workdir='ws', kind='inspection', node=node, tests=(TEST1,))
     seen = r.spy()
-    with pytest.raises(RuntimeError, match='mid-battery'):
-        r.worker.pass_once()
-    assert _names(seen) == ['start']
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    assert _names(seen) == ['start', 'record']
     v = r.one()
-    assert v.state == 'RUNNING' and not v.checks
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
     assert r.task().state == 'VERIFYING' and r.missions.fired == []
     assert node.calls.count('git_head') == 1 and 'git_dirty' not in node.calls
 

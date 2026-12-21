@@ -245,7 +245,9 @@ class VerifyWorker:
                            **self._switch)
             try:
                 self._run_confined(out['verification_id'], 0, *route)
-            except OSError as err:
+            except errors.WriterClosed:
+                raise
+            except Exception as err:    # any failure after V.start: the row must not stay RUNNING
                 self._settle_error(out['verification_id'], err)
             return True
         # A6: a guarded mission's commands never run unconfined; a person decides instead
@@ -264,7 +266,9 @@ class VerifyWorker:
         try:
             self._run_and_record(out['verification_id'], m, t, root, ws, revision, base, cmds,
                                  out['verifier_version'])
-        except OSError as err:
+        except errors.WriterClosed:
+            raise
+        except Exception as err:        # any failure after V.start: the row must not stay RUNNING
             self._settle_error(out['verification_id'], err)
         return True
 
@@ -488,7 +492,12 @@ class VerifyWorker:
             return self._hold(v.id)
         if self._do(V.retry, verification_id=v.id, **self._switch)['state'] != 'RUNNING':
             return True
-        self._run_confined(v.id, v.errors, *route)
+        try:
+            self._run_confined(v.id, v.errors, *route)
+        except errors.WriterClosed:
+            raise
+        except Exception as err:        # any failure after V.retry: the row must not stay RUNNING
+            self._settle_error(v.id, err)
         return True
 
     def _hold(self, verification_id):

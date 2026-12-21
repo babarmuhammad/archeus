@@ -162,7 +162,7 @@ def test_a_starting_process_with_an_unreadable_size_stops_at_start_timeout(monke
     assert [(n, kw.get('stop_reason')) for n, kw in m.events] == [('stop', 'output_idle')]
 
 
-def test_a_retry_refused_by_the_emergency_stop_ends_the_call_invalid_and_ledgers_attempt_one(db):
+def test_a_retry_refused_by_the_e_stop_ends_unavailable_and_ledgers_attempt_one(db):
     import os
 
     from archeus.infra.paths import stop_sentinel
@@ -185,10 +185,10 @@ def test_a_retry_refused_by_the_emergency_stop_ends_the_call_invalid_and_ledgers
         if os.path.exists(stop_sentinel()):
             os.remove(stop_sentinel())
     assert len(scripted.sent) == 1
-    assert got.state == 'invalid' and got.attempts == 1
+    assert got.state == 'unavailable' and got.attempts == 1
     assert 'the answer carried no JSON' in got.detail and 'emergency stop' in got.detail
     (rd,) = _decisions(db)
-    assert rd.outcome['state'] == 'invalid'
+    assert rd.outcome['state'] == 'unavailable'
     assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]
 
 
@@ -224,9 +224,9 @@ def test_a_database_closed_while_checking_the_retry_ends_the_call_and_does_not_e
     monkeypatch.setattr(OC.OwnCalls, '_refusal', refusal)
     got = _ask(_own(db, system, [scripted]))
     assert len(scripted.sent) == 1
-    assert got.state == 'invalid' and 'the database is closed' in got.detail
+    assert got.state == 'failed' and 'the database is closed' in got.detail
     (rd,) = _decisions(db)
-    assert rd.outcome['state'] == 'invalid'
+    assert rd.outcome['state'] == 'failed'
     assert [(led.tokens_in, led.tokens_out) for led in _ledgers(db)] == [(20, 10)]
 
 

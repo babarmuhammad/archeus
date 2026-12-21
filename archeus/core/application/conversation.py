@@ -33,6 +33,7 @@ from ..domain.events import new_event
 from ..domain.words import LABELS
 from ..domain.guards import PLAN_IN_FORCE
 from ..domain.values import Ref
+from ..redact import redact
 from . import calls as C
 from . import knowledge as K
 from . import lifecycle
@@ -544,6 +545,7 @@ class Conversations:
         """The brain could not read the message (gated, no harness, invalid
         output twice, …). The call already ended; the reply says why, and
         nothing else is written (ADR-0006: then the user is asked)."""
+        detail = redact(detail) if detail else ''      # a validator reason can echo model output
         msg = _user(tx, message_id)
         it = _intent(tx, actor, msg, kind='question', route_decision_id=route_decision_id,
                      resolution='declined', reason='%s: %s' % (state, detail))
