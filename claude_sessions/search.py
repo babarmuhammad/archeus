@@ -22,9 +22,10 @@ def build_search_index(entries, silent=True):
         folder = store.project_folder(cfgdir, enc)
         name = load_name(folder, sid) or stats.get('title', '')
         display = name or stats.get('preview', '') or sid[:8]
+        # sid: display falls back to sid[:8], so the id shown must be typable in the filter.
         haystack = ' '.join(str(x or '') for x in [
             name, stats.get('title'), stats.get('preview'),
-            os.path.basename(ppath) or ppath,
+            os.path.basename(ppath) or ppath, sid,
         ]).lower()
         index.append({'mtime': mtime, 'path': ppath, 'enc': enc, 'sid': sid,
                       'display': display, 'haystack': haystack,
