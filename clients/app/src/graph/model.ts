@@ -235,7 +235,7 @@ export function impactOf(m: Model, vis: ReadonlySet<string>, drawn: readonly Dra
   const limit = Math.max(1, Math.min(IMPACT_HOPS.max, n));
   const adj = new Map<string, [string, GEdge][]>();
   for (const e of [...m.edges].sort((x, y) => (x.id < y.id ? -1 : 1))) {
-    if (tierOf(e) !== 'EXTRACTED') continue;
+    if (tierOf(e) !== 'EXTRACTED' || e.inactive) continue;
     const a = keyOf(e.from);
     const b = keyOf(e.to);
     adj.set(a, [...(adj.get(a) ?? []), [b, e]]);

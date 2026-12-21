@@ -56,7 +56,8 @@ function rowsOf(v: unknown, label: string, depth: number): [string, string][] {
   if (v === null || v === undefined) return [[label, 'none']];
   if (Array.isArray(v)) {
     if (v.every((x) => x === null || typeof x !== 'object')) return [[label, v.length ? v.map(String).join(', ') : 'none']];
-    return v.flatMap((x, i) => rowsOf(x, `${label} ${i + 1}`, depth));
+    if (depth >= READ_DEPTH) return [[label, 'nested deeper than shown']];
+    return v.flatMap((x, i) => rowsOf(x, `${label} ${i + 1}`, depth + 1));
   }
   if (typeof v === 'object') {
     if (depth >= READ_DEPTH) return [[label, 'nested deeper than shown']];
