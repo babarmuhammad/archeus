@@ -55,6 +55,13 @@ def path_key(path):
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
+def portable_key(path):
+    """The stored identity of a repository: `path_key` with the case folded on every
+    platform, so a spelling that differs only in case (or separators, which normcase
+    already unifies on Windows) reads as the same repository."""
+    return path_key(path).casefold()
+
+
 def _read(path, encoding='utf-8', limit=None):
     if limit is not None and os.path.getsize(path) > limit:
         raise OSError('larger than %d bytes' % limit)

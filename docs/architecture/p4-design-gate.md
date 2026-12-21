@@ -215,7 +215,7 @@ Backup before migration is the existing P2 mechanism. `rows.TABLES` gains the fi
 
 - `User`: `last_ack_event_seq: int = 0`.
 - `Project`: `root_paths` already exists; add `state` (ACTIVE/ARCHIVED, domain-model §4 default).
-- `Repository`: `path_key` (normalised: `os.path.normcase(os.path.realpath(path))`),
+- `Repository`: `path_key` (normalised: `inspection.portable_key(path)`, that is `os.path.normcase(os.path.realpath(path))` case-folded; Q407),
   `last_inspection_id`, `last_revision`, `default_branch`, and the assessment: `findings`,
   `evaluated_against`, `evaluated_constraints`.
 - `RepositoryInspection`: `extractor_version`, `inspected_at`, `dirty`, `complete` (false when
