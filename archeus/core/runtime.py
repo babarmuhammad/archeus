@@ -311,8 +311,11 @@ class ExecLoop:
             self.state = 'stopped'
         except errors.WriterClosed:
             self.state = 'stopped'
-            if not self._stop.is_set() and self.on_fail:
-                self.on_fail()
+            if not self._stop.is_set():
+                log.warning('the execution thread found the database writer closed; '
+                            'Core stops (exit 3)')
+                if self.on_fail:
+                    self.on_fail()
         except Exception:
             if self._stop.is_set():
                 self.state = 'stopped'

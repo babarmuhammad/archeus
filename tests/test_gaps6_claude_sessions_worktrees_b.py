@@ -133,8 +133,9 @@ def test_overlap_count_deduplicates_normalized_names_before_cap(monkeypatch):
     assert w._overlaps({'a': [], 'b': []}) == []
 
 
-@pytest.mark.parametrize('out,expected', [('7 2\n', (2, 7)), (None, (0, 0)),
-                                         ('', (0, 0)), ('bad 2', (0, 0)), ('1', (0, 0))])
+@pytest.mark.parametrize('out,expected', [('7 2\n', (2, 7)), (None, (None, None)),
+                                         ('', (None, None)), ('bad 2', (None, None)),
+                                         ('1', (None, None))])
 def test_ahead_behind_maps_sides_and_handles_unknown(monkeypatch, out, expected):
     calls = []
 
@@ -334,19 +335,18 @@ def test_overlap_pairs_are_enumerated_once_and_in_input_order(monkeypatch):
 @pytest.mark.parametrize('out,expected', [
     ('3 4 9\n', (4, 3)),      # only the first two tokens are read, in this order
     ('0 5\n', (5, 0)),        # 5 ahead / 0 behind, never the mirror image
-    ('   \n', (0, 0)),        # git said nothing usable: unknown, and unknown is 0/0
-    ('x y\n', (0, 0)),
+    ('   \n', (None, None)),    # git said nothing usable: unknown, shown as '?' (Q396)
+    ('x y\n', (None, None)),
 ])
 def test_ahead_behind_reads_the_two_counts_in_order_and_degrades_to_unknown(
         monkeypatch, out, expected):
-    """worktrees.py:157-163.
+    """worktrees.py `ahead_behind`.
 
     Catches: `return int(ahead), int(behind)` swapped (behind published as ahead
     and the board tells you to push what you actually have to pull), the
-    `[:2]` slice widened, or the except/empty fallback at :157-158 and
-    :162-163 raised instead of answering (0, 0). The last case is also the
-    honesty limit of this probe: unknown and a real 0/0 are the same tuple, so
-    (0, 0) is never a proof that no commits exist."""
+    `[:2]` slice widened, or the except/empty fallback raised instead of
+    answering (None, None). Unknown is None, never 0: a real 0/0 must stay
+    distinguishable from git not answering (Q396)."""
     calls = []
 
     def git(args, cwd):

@@ -537,7 +537,7 @@ def test_a_status_git_cannot_read_leaves_the_tree_out_without_raising(monkeypatc
                    status={'/wt-b': None})
     b = worktrees.board('/repo')
     assert b['overlaps'] == [] and 'overlaps_skipped' not in b
-    assert next(w for w in b['worktrees'] if w['name'] == 'wt-b')['dirty'] == 0
+    assert next(w for w in b['worktrees'] if w['name'] == 'wt-b')['dirty'] is None
 
 
 def _repo_with_two_trees(tmp_path, bare=False):

@@ -164,15 +164,16 @@ def _overlaps(changed):
 
 
 def ahead_behind(path, base='HEAD@{upstream}'):
-    """(ahead, behind) against the upstream, or (0, 0) when there is none."""
+    """(ahead, behind) against the upstream; (None, None) when git cannot say, which
+    includes a branch with no upstream."""
     out = _git(['rev-list', '--left-right', '--count', f'{base}...HEAD'], path)
     if not out:
-        return 0, 0
+        return None, None
     try:
         behind, ahead = out.split()[:2]
         return int(ahead), int(behind)
     except Exception:
-        return 0, 0
+        return None, None
 
 
 def _key(p):
@@ -240,7 +241,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
     each pair of worktrees whose changes since the merge-base with the main worktree's
     HEAD (a bare main repo's default branch), plus dirty files, share files;
     `overlaps_skipped` is set instead when there are more than OVERLAP_MAX_TREES
-    worktrees.
+    worktrees. `dirty`, `ahead` and `behind` are None where git could not say.
 
     `by_cwd` lets a multi-repo caller scan sessions ONCE and share the result;
     left alone it scans for itself, which is what the single-repo path does.
@@ -263,7 +264,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
         key = _key(t['path'])
         s = by_cwd.get(key)
         files = _dirty_files(t['path'])
-        n_dirty = len(files or ())
+        n_dirty = None if files is None else len(files)
         if check:
             changed[t['path']] = _changed_files(
                 t['path'], '' if t['main'] else base, files)
@@ -283,7 +284,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
     # finding the one that needs you, not for browsing directories
     rows.sort(key=lambda r: (r['main'],
                              not (r['session'] or {}).get('live'),
-                             -r['dirty']))
+                             -(r['dirty'] or 0)))
     out = {'worktrees': rows, 'repo': True, 'overlaps': _overlaps(changed),
            # git could not list these trees' changes, so "no overlap" would be a guess
            'overlaps_unknown': sorted(p for p, fs in changed.items() if fs is None)}
@@ -380,7 +381,7 @@ def project_board(root, proj_folder=None):
     def live(entry):
         return any((t.get('session') or {}).get('live') for t in entry['worktrees'])
 
-    tops.sort(key=lambda e: (not live(e), -e['dirty'], e['name'].lower()))
+    tops.sort(key=lambda e: (not live(e), -(e['dirty'] or 0), e['name'].lower()))
     # an unavailable repo was never measured: its dirty=0 / head='' must not reach the cache
     _repos.remember({e['path']: e for e in by_path.values() if not e['unavailable']})
     return {'repo': True, 'root': root, 'repos': tops,

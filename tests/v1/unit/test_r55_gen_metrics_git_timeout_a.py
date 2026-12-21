@@ -147,13 +147,13 @@ def test_main_handler_could_never_reach_timeout_expired():
 
 # ── 5) the sibling keeps its own guard ────────────────────────────────────────────
 
-def test_collected_tests_still_holds_its_own_except(gm, monkeypatch):
-    """gen_metrics.py:104-109: `_collected_tests` keeps its own `except Exception: return 0`
-    around its pytest subprocess.run — a timed-out collection is 0, exactly as before the
-    `_git` fix, which proves the guard did not move or widen that handler."""
+def test_collected_tests_raises_on_a_timed_out_collection(gm, monkeypatch):
+    """gen_metrics.py `_collected_tests`: a timed-out collection raises like a failed one
+    (owner Q415). It used to answer 0, which repo_facts reads as a real count."""
     def fake_run(argv, **kw):
         assert argv[0] == sys.executable and '--collect-only' in argv
         raise _timeout(argv)
 
     monkeypatch.setattr(gm.subprocess, 'run', fake_run)
-    assert gm._collected_tests() == 0
+    with pytest.raises(RuntimeError, match='timed out'):
+        gm._collected_tests()

@@ -42,7 +42,6 @@ def test_a_route_approval_whose_route_decision_is_gone_is_not_superseded(monkeyp
     assert events == []
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: tests/test_plugins_worktrees.py pins dirty 0 for an unreadable status')
 def test_an_unreadable_status_is_not_reported_as_a_clean_tree(monkeypatch):
     from test_plugins_worktrees import _two_trees_git
     from claude_sessions import worktrees

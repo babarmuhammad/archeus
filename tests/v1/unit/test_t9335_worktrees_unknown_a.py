@@ -40,8 +40,6 @@ no threads started here, no writes outside pytest's tmp_path.
 
 import os
 
-import pytest
-
 from claude_sessions import connections, repos
 from claude_sessions import worktrees as w
 
@@ -95,7 +93,6 @@ def _install_project(monkeypatch, found):
     return captured
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER: worktrees.board/ahead_behind fold None into 0 (worktrees.py:161-170, :259-272, :280, :368); the fix changes ahead_behind's (0, 0) contract pinned by tests/test_gaps6_claude_sessions_worktrees_b.py, owner rules on (None, None) first")
 def test_an_unreadable_status_is_not_reported_as_clean(monkeypatch, tmp_path):
     """A failed `git status` must reach the row as None, and the row's own
     overlaps_unknown must agree that the read failed — same screen, one answer."""
@@ -112,7 +109,6 @@ def test_an_unreadable_status_is_not_reported_as_clean(monkeypatch, tmp_path):
     assert os.path.normcase(repo) not in unknown
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER: worktrees.board/ahead_behind fold None into 0 (worktrees.py:161-170, :259-272, :280, :368); the fix changes ahead_behind's (0, 0) contract pinned by tests/test_gaps6_claude_sessions_worktrees_b.py, owner rules on (None, None) first")
 def test_the_board_survives_an_unknown_dirty_count(monkeypatch, tmp_path):
     """One tree with a known 3 changed files, one unknown: board() returns with
     the known one first instead of raising
@@ -146,7 +142,6 @@ def test_the_board_survives_an_unknown_dirty_count(monkeypatch, tmp_path):
     assert captured[unknown_repo]['dirty'] is None
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER: worktrees.board/ahead_behind fold None into 0 (worktrees.py:161-170, :259-272, :280, :368); the fix changes ahead_behind's (0, 0) contract pinned by tests/test_gaps6_claude_sessions_worktrees_b.py, owner rules on (None, None) first")
 def test_no_upstream_and_a_failed_read_are_not_the_same_number(monkeypatch):
     """`ahead_behind` answers (None, None) both when git could not read and
     when there is no upstream (git errors on `rev-list HEAD@{upstream}...HEAD`

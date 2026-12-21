@@ -125,8 +125,8 @@ def main():
             bad.append('leftovers: %s' % v['leftovers'])
         if v['failed']:
             bad.append('failed: %s' % v['failed'])
-        if v['pending'] and v['moved'] == 0:
-            bad.append('pending, but nothing was moved: the check checked nothing')
+        if not v['moved']:
+            bad.append('nothing was moved: the check checked nothing')
         if v['pending_after']:
             bad.append('still pending after the run')
         if bad:
