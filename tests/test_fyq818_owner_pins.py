@@ -11,8 +11,8 @@ def test_an_empty_windows_feed_reading_is_refused():
                                        'source': 's'}) is False
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: Action.paths skips the check_glob rules that '
-                   'add_dirs and rule patterns get')
+@pytest.mark.xfail(strict=True, reason='OWNER Q405: Action.paths stays permissive on purpose; policy (P9) judges a '
+                   'traversal or either separator as outside, so construction does not refuse it')
 def test_an_action_path_that_leaves_the_workspace_is_refused():
     with pytest.raises(ValueError):
         Action(action_class='read', target='cat', argv=('cat', 'x'), paths=('../secrets/token',))
