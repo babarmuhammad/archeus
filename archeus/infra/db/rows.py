@@ -128,9 +128,12 @@ def decode(cls, record):
     if cls is entities.Mission and not isinstance(criteria, (list, tuple)) and not criteria:
         data['success_criteria'] = []
     # a stored text over its cap loads cut to it: the cap is for new writes (Entity.__post_init__);
-    # a write-only cap (`_WRITE_CAP`) loads the text whole
+    # a write-only cap (`_WRITE_CAP`) loads the text whole; the stored whole text is kept beside
+    # the cut one so an update that does not change it writes it back whole (owner Q412)
+    whole = {}
     for k, most in cls._MAX_LEN.items():
         if k not in cls._WRITE_CAP and isinstance(data.get(k), str) and len(data[k]) > most:
+            whole[k] = data[k]
             data[k] = data[k][:most]
     # a null stored before the field was typed loads as null; new writes still refuse it
     cls.refuse_wrong_types({k: data[k] for k in cls._TYPED if data.get(k) is not None})
@@ -141,6 +144,8 @@ def decode(cls, record):
     finally:
         entities.DECODED.reset(decoded)
         entities.STORED.reset(token)
+    if whole:
+        object.__setattr__(entity, '_stored_whole', whole)
     return Row(entity, *(record[m] for m in META))
 
 

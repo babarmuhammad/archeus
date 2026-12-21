@@ -297,7 +297,9 @@ def public_account_secret():
                 view = view[os.write(fd, view):]
             os.fsync(fd)
         if len(secret) != 32:
-            raise ValueError('invalid public account secret')
+            found = '%d bytes' % len(secret) if len(secret) < 33 else 'more than 32 bytes'
+            raise ValueError('public account secret file %s holds %s, not 32; refusing to replace it '
+                             'because published ids depend on it' % (path, found))
         return secret
     finally:
         lock.release()

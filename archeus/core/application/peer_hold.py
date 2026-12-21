@@ -30,7 +30,7 @@ def hold(execution_id, text, now=None):
     number of older held texts dropped to make room (0 unless the hold was full, NQ-4)."""
     if not isinstance(text, str) or len(text) > CAP:
         return None
-    now = time.time() if now is None else now
+    now = time.monotonic() if now is None else now
     with _lock:
         live = [h for h in _held.get(execution_id, []) if h[0] > now]
         kept = (live + [(now + EXPIRY_S, text)])[-HOLD_MAX:]
@@ -40,7 +40,7 @@ def hold(execution_id, text, now=None):
 
 def take(execution_id, now=None):
     """The live held texts of the execution, joined, or None. They are gone after this call."""
-    now = time.time() if now is None else now
+    now = time.monotonic() if now is None else now
     with _lock:
         rows = _held.pop(execution_id, [])
     live = [text for until, text in rows if until > now]
