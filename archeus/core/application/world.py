@@ -301,12 +301,18 @@ def record_unreadable(tx, *, actor, repository_id, inspection_id):
     n = (repo.entity.unreadable_attempts if same else 0) + 1
     fields = {'unreadable_inspection_id': inspection_id, 'unreadable_attempts': n}
     if n >= MAX_ATTEMPTS:
+        # the constraint set seen now: plan() skips the capped repository until it changes (Q403)
+        current = constraints(tx.conn, repo.entity.project_id)
         fields.update(last_inspection_id=inspection_id, last_revision=ins.entity.revision,
-                      findings=(), evaluated_against=None, evaluated_constraints=())
-        row, _e = lifecycle.fire(
-            tx, entities.Repository, repository_id, 'unreadable_payload', actor=actor,
-            reason='payload of %s unreadable on %d assessments' % (inspection_id, n),
-            fields=fields)
+                      findings=(), evaluated_against=drift.token(current),
+                      evaluated_constraints=tuple((c['id'], c['version']) for c in current))
+        if repo.entity.architecture_state == 'UNREADABLE':
+            row = tx.update(entities.Repository, repository_id, fields, actor=actor)
+        else:
+            row, _e = lifecycle.fire(
+                tx, entities.Repository, repository_id, 'unreadable_payload', actor=actor,
+                reason='payload of %s unreadable on %d assessments' % (inspection_id, n),
+                fields=fields)
     else:
         row = tx.update(entities.Repository, repository_id, fields, actor=actor)
     tx.append(new_event('repository.unreadable', Ref('repository', repository_id), actor,
