@@ -372,9 +372,9 @@ FORBIDDEN_CALLS = {'timestamp', 'localtime', 'gmtime', 'mktime', 'tzset', 'utcno
 
 def test_the_module_touches_no_clock_no_zone_and_no_lenient_text():
     """instants.py:18 and :33 by structure rather than by value: the module imports
-    `datetime` only, never names a clock or zone call, never converts to the local zone
-    with an argument-less `astimezone()`, and never widens the text it parses with a
-    `strip()`/`upper()`; and no handler swallows everything.
+    `datetime` and `re` only (re reads the zone tail, ZONE), never names a clock or zone
+    call, never converts to the local zone with an argument-less `astimezone()`, and never
+    widens the text it parses with a `strip()`/`upper()`; and no handler swallows everything.
 
     Kills: the two regressions this module exists to prevent (`timestamp()` -> OSError on
     Windows outside 1970-2038, a local-zone read -> a wait in the wrong hours), plus the
@@ -388,7 +388,7 @@ def test_the_module_touches_no_clock_no_zone_and_no_lenient_text():
             imported |= {alias.name for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
             imported.add(node.module)
-    assert imported == {'datetime'}                       # no time, os, locale, dateutil
+    assert imported == {'datetime', 're'}                 # no time, os, locale, dateutil
     called = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):

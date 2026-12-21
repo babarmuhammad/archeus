@@ -109,11 +109,10 @@ def test_limit_passed_treats_an_unreadable_value_as_passed(stored):
     assert X.limit_passed(stored, NOW) is True
 
 
-# 4. a stored reset with seconds in its offset keeps that offset (+05:30:15 is 06:29:45 UTC)
-def test_limit_passed_keeps_an_offset_with_seconds():
+# 4. an offset with seconds is no time (Q380: only Z or ±HH:MM), so the limit counts as come
+def test_limit_passed_refuses_an_offset_with_seconds_as_no_time():
     stored = '2026-12-03T12:00:00+05:30:15'
-    assert X.limit_passed(stored, datetime(2026, 12, 3, 6, 29, 44, tzinfo=timezone.utc).timestamp()) is False
-    assert X.limit_passed(stored, datetime(2026, 12, 3, 6, 29, 45, tzinfo=timezone.utc).timestamp()) is True
+    assert X.limit_passed(stored, datetime(2026, 12, 3, 6, 29, 44, tzinfo=timezone.utc).timestamp()) is True
 
 
 # 3. 1120: 'Z' and '+00:00' agree; a value with no offset is local time

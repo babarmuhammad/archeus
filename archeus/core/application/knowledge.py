@@ -10,13 +10,12 @@ distinct missions. Nothing is deleted: supersession keeps the old item as
 history, retraction keeps the row, and purge keeps a tombstone.
 """
 
-import unicodedata
-
 from ..domain import entities, ids, instants
 from ..domain.events import new_event
 from ..domain.values import Ref
 from . import authorization as A
 from . import calls as C
+from . import grammar
 from . import lifecycle
 from .queries import view
 
@@ -30,9 +29,10 @@ REPLACED = 'replaced before it was confirmed'
 
 
 def key(title):
-    """The identity two items share when they are the same claim: the title,
-    casefolded, whitespace collapsed. Equality, never similarity."""
-    return ' '.join(unicodedata.normalize('NFC', title.casefold()).split())
+    """The identity two items share when they are the same claim: the title as
+    grammar.key folds it (casefolded, format characters dropped, whitespace collapsed).
+    Equality, never similarity (T-9682 F5)."""
+    return grammar.key(title)
 
 
 def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None, source_kind=None):

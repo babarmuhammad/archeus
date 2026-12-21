@@ -10,7 +10,12 @@ through timestamp() (OSError on Windows outside 1970-2038, T-106 r2). A stamp wh
 UTC instant is outside 1970 to 3000 is not a time (`instant` is None) on every platform.
 """
 
+import re
 from datetime import datetime, timezone
+
+#: the only zone a stamp may carry: upper-case Z or a ±HH:MM offset (Q380). The expiry check
+#: in authorization reads the same regex, so one stamp means one instant everywhere.
+ZONE = re.compile(r'(Z|[+-][0-9]{2}:[0-9]{2})$')
 
 _FIRST = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _LAST = datetime(3000, 12, 31, 23, 59, 59, 999999, tzinfo=timezone.utc)
@@ -18,9 +23,12 @@ _LAST = datetime(3000, 12, 31, 23, 59, 59, 999999, tzinfo=timezone.utc)
 
 def _shaped(iso):
     """The layout 3.10 and 3.11+ agree on: extended date, an optional `T` or space time,
-    no comma fraction, and no 24 hour (3.14 reads 24:00 as next day's midnight)."""
+    no comma fraction, no 24 hour (3.14 reads 24:00 as next day's midnight), and a zone
+    tail that is only Z or ±HH:MM (fromisoformat takes `+0200`, `+02` and `z` on some
+    Pythons and not others, T-9681 F1/F2)."""
     return ((iso[4:5], iso[7:8]) == ('-', '-') and iso[10:11] in ('', 'T', ' ')
-            and iso[11:13] != '24' and ',' not in iso)
+            and iso[11:13] != '24' and ',' not in iso
+            and (ZONE.search(iso) is not None or not re.search(r'[Zz+-]', iso[10:])))
 
 
 def _micro(iso):
