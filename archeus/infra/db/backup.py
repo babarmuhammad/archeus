@@ -34,6 +34,8 @@ from .connection import read_only_uri
 KEEP = 7
 TMP_GRACE_S = 3600                          # a temp younger than this is somebody's
 PATTERN = re.compile(r'archeus-(\d{8})\.db')
+TMP_SUFFIX = r'\.\d+\.[0-9a-f]{16}\.tmp'     # backup()'s temp name: <dest>.<pid>.<hex16>.tmp
+DAILY_TMP_PATTERN = re.compile(r'archeus-\d{8}\.db' + TMP_SUFFIX)
 MIGRATION_PATTERN = re.compile(r'migration-archeus-v(\d+)-to-v(\d+)-(\d{8}-\d{6})(-\d+)?\.db')
 
 
@@ -53,6 +55,20 @@ def _replace_when_free(src, dst):
             time.sleep(0.1)
 
 
+def _sweep_orphans(directory, name_pattern):
+    """Remove temps matching *name_pattern* that are older than TMP_GRACE_S. Debris that
+    cannot be removed never stops a backup."""
+    cutoff = time.time() - TMP_GRACE_S
+    with contextlib.suppress(OSError):
+        for name in os.listdir(directory):
+            if not name_pattern.fullmatch(name):
+                continue
+            orphan = os.path.join(directory, name)
+            with contextlib.suppress(OSError):
+                if os.stat(orphan).st_mtime < cutoff:       # a live writer's copy keeps its mtime
+                    os.remove(orphan)
+
+
 def backup(source, dest, *, replace=True):
     """Snapshot the database open on *source* (a sqlite3 connection) to *dest*.
     replace=False never overwrites: an existing *dest* raises FileExistsError,
@@ -67,18 +83,8 @@ def backup(source, dest, *, replace=True):
     # removal of it, and a SIGKILL, an OOM kill, a power loss or a Ctrl-C inside
     # _replace_when_free's retry sleep never runs it; daily()'s retention matches
     # PATTERN only, so nothing else would ever remove it either.
-    stem = os.path.basename(dest) + '.'
-    cutoff = time.time() - TMP_GRACE_S
-    with contextlib.suppress(OSError):                     # as above: debris never stops a backup
-        for name in os.listdir(os.path.dirname(os.path.abspath(dest))):
-            if not name.startswith(stem) or not name.endswith('.tmp'):
-                continue
-            if not re.fullmatch(r'\d+\.[0-9a-f]{16}', name[len(stem):-len('.tmp')]):
-                continue                                   # not today's temp-name shape
-            orphan = os.path.join(os.path.dirname(os.path.abspath(dest)), name)
-            with contextlib.suppress(OSError):
-                if os.stat(orphan).st_mtime < cutoff:       # a live writer's copy keeps its mtime
-                    os.remove(orphan)
+    _sweep_orphans(os.path.dirname(os.path.abspath(dest)),
+                   re.compile(re.escape(os.path.basename(dest)) + TMP_SUFFIX))
     tmp = '%s.%d.%s.tmp' % (dest, os.getpid(), secrets.token_hex(8))
     # created private before sqlite opens it: the umask never decides who reads a snapshot
     os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
@@ -106,6 +112,9 @@ def daily(source, directory, *, today=None, keep=KEEP):
     if keep < 1:
         raise ValueError('keep must be at least 1, got %r' % keep)
     day = (today or datetime.now(timezone.utc)).strftime('%Y%m%d')
+    # debris of an earlier day's backup that died mid-copy; today's name is backup()'s own sweep
+    _sweep_orphans(directory, re.compile(r'(?!%s\.)' % re.escape('archeus-%s.db' % day)
+                                         + DAILY_TMP_PATTERN.pattern))
     path = backup(source, os.path.join(directory, 'archeus-%s.db' % day))
     names = sorted(f for f in os.listdir(directory) if PATTERN.fullmatch(f))
     for old in names[:-keep]:

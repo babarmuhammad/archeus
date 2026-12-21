@@ -19,6 +19,9 @@ from .writer import Writer
 
 log = logging.getLogger('archeus.infra.db')
 
+# ponytail: a fixed cap; a burst of readers above it closes the extra connections on return
+IDLE_READ_CONNECTIONS = 8
+
 
 class Database:
     """One open archeus.db: the writer thread plus a pool of read connections.
@@ -32,7 +35,7 @@ class Database:
         self.path = path
         self.writer = writer
         self.homes_cache = {} if homes_cache is None else homes_cache
-        self._idle = queue.LifoQueue()
+        self._idle = queue.LifoQueue(IDLE_READ_CONNECTIONS)
         self._closed = False
 
     @classmethod
@@ -95,7 +98,13 @@ class Database:
                 except Exception as err:
                     log.warning('closing a read connection failed: %s', type(err).__name__)
             else:
-                self._idle.put(conn)
+                try:
+                    self._idle.put_nowait(conn)
+                except queue.Full:
+                    try:
+                        conn.close()
+                    except Exception as err:
+                        log.warning('closing a read connection failed: %s', type(err).__name__)
 
     def close(self, *, drain=True):
         """drain=False is the in-process stand-in for a kill: queued commands are

@@ -55,7 +55,9 @@ def put(data, home=None):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = '%s.%d.%d.tmp' % (dest, os.getpid(), threading.get_ident())
         try:
-            with open(tmp, 'wb') as f:
+            fd = os.open(tmp, os.O_CREAT | os.O_TRUNC | os.O_WRONLY | getattr(os, 'O_BINARY', 0),
+                         0o600)
+            with os.fdopen(fd, 'wb') as f:
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
@@ -68,7 +70,8 @@ def put(data, home=None):
                     # reader holds it open; the same bytes are already published, so
                     # the put still succeeds. Otherwise retry for a moment.
                     if _intact(dest, sha):
-                        os.remove(tmp)
+                        with contextlib.suppress(OSError):    # the finally below retries it
+                            os.remove(tmp)
                         break
                     if attempt == _REPLACE_TRIES - 1:
                         raise

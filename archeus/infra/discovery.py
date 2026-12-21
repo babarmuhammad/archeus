@@ -284,10 +284,17 @@ def public_account_secret():
     lock = CoreLock(fd)
     try:
         os.lseek(fd, 0, os.SEEK_SET)
-        secret = os.read(fd, 33)
+        secret = b''
+        while len(secret) < 33:
+            chunk = os.read(fd, 33 - len(secret))
+            if not chunk:
+                break
+            secret += chunk
         if not secret:
             secret = secrets.token_bytes(32)
-            os.write(fd, secret)
+            view = memoryview(secret)
+            while view:
+                view = view[os.write(fd, view):]
             os.fsync(fd)
         if len(secret) != 32:
             raise ValueError('invalid public account secret')
