@@ -38,6 +38,8 @@ PASSING = {
     # P9: a real authorisation of the plan in force; a recorded policy denial
     'approve': MissionFacts(plan_version=1, plan_approval='APPROVED'),
     'plan_denied': MissionFacts(denial='pdc_recorded'),
+    # fyq1656: a planning challenge is raised on the card message recorded with it
+    'challenge_raised': MissionFacts(challenge='msg_recorded'),
 }
 
 

@@ -77,7 +77,7 @@ GUARDED = {
         'plan_auto_approved', 'plan_needs_approval', 'all_tasks_done', 'verified',
         'awaiting_human_acceptance', 'replan_budget_exhausted', 'task_failed_retryable',
         'unrecoverable', 'verification_failed', 'redispatch', 'accepted', 'approve',
-        'plan_denied')} | {
+        'plan_denied', 'challenge_raised')} | {
     ('plan', 'ready'), ('approval', 'approve'), ('integration', 'task_verified')} | {
     ('architecture', name) for name in ('first_inspection', 'first_inspection_drift',
                                         'reinspected_no_drift', 'reinspected_drift')}
@@ -146,8 +146,9 @@ def test_the_guard_column_is_exactly_the_guard_table_and_nothing_else():
     assert all(g in (None, trig) for _m, _f, _to, trig, g in states.TABLE)
     assert all((g is None) == ((m, trig) not in GUARDED)
                for m, _f, _to, trig, g in states.TABLE)
-    # 24 rows: fyq1648 adds UNREADABLE -> CONSISTENT and UNREADABLE -> DRIFTED, both guarded
-    assert sum(1 for r in states.TABLE if r[4] is not None) == 24   # 20 triggers, two of
+    # 25 rows: fyq1648 adds UNREADABLE -> CONSISTENT and UNREADABLE -> DRIFTED, both guarded;
+    # fyq1656 guards REASONING -> BLOCKED `challenge_raised`
+    assert sum(1 for r in states.TABLE if r[4] is not None) == 25   # 21 triggers, two of
     # the mission's (`plan_needs_approval`, `plan_auto_approved`) fire from PLANNING and
     # from REPLANNING, so a guarded trigger is two rows and a row count is the check
     # that neither of them quietly became unguarded.
@@ -181,14 +182,16 @@ def test_no_guard_is_lost_by_a_typo_in_the_guard_table():
 
 def test_the_denial_edges_are_guarded_and_stay_reachable():
     """states.py:389 for the edges whose guard is a refusal — a recorded denial
-    (`plan_denied`), a real authorisation (`approve`, twice), the budget and failure
-    guards, P8's validator (`ready`) and P13's merge check (`task_verified`).
+    (`plan_denied`, `challenge_raised`: fyq1656), a real authorisation (`approve`, twice),
+    the budget and failure guards, P8's validator (`ready`) and P13's merge check
+    (`task_verified`).
 
     Each must exist exactly once, carry its guard, be offered from the one state
     that may fire it, and be refused from every other state of that machine: a
     trigger that is legal from two states is a second way to reach the same
     outcome without the guard being judged for that row."""
     for machine, frm, to, trig in (('mission', 'REASONING', 'BLOCKED', 'plan_denied'),
+                                   ('mission', 'REASONING', 'BLOCKED', 'challenge_raised'),
                                    ('mission', 'APPROVAL_REQUIRED', 'APPROVED', 'approve'),
                                    ('mission', 'REPLANNING', 'BLOCKED',
                                     'replan_budget_exhausted'),

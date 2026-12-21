@@ -378,8 +378,9 @@ _GUARDED = {
                 'task_failed_retryable', 'unrecoverable', 'verification_failed',
                 'redispatch', 'accepted',
                 # P9: approved only by a real authorisation; blocked only by a
-                # recorded denial (p9-design-gate D10, D11)
-                'approve', 'plan_denied'},
+                # recorded denial (p9-design-gate D10, D11); a challenge only with
+                # the card it was raised on (fyq1656, Q378)
+                'approve', 'plan_denied', 'challenge_raised'},
     # a plan version is ready only as far as Core's validator allows (P8)
     'plan': {'ready'},
     'approval': {'approve'},

@@ -81,6 +81,9 @@ class MissionFacts:
     # any guard: what the plan gate records is exactly what it judged)
     plan_approval: str = None
     denial: str = None
+    # fyq1656: the id of the card message a planning challenge was raised on (the
+    # REASONING -> BLOCKED `challenge_raised` proof), None: no challenge is recorded
+    challenge: str = None
     evaluated: tuple = ()
     # Q321 (MR-4): (execution id, report_status) of each incomplete hand-back of the plan's
     # tasks that has no coordinator waiver; the accept refuses while any is open
@@ -311,6 +314,15 @@ def plan_denied(mission, f):
     return _r('plan_denied', True, 'policy denies the plan (decision %s)' % f.denial)
 
 
+def challenge_raised(mission, f):
+    """REASONING -> BLOCKED because planning was challenged (fyq1656, Q378): only
+    with the recorded card the challenge is raised on, as plan_denied needs its
+    recorded denial."""
+    if not f.challenge:
+        return _r('challenge_raised', False, 'no challenge card is recorded for this mission')
+    return _r('challenge_raised', True, 'planning is challenged on card %s' % f.challenge)
+
+
 # ── plan (state-machines §2.1, P8) ──────────────────────────────────────────
 
 def ready(plan, f):
@@ -411,6 +423,7 @@ GUARDS = {
     ('mission', 'accepted'): accepted,
     ('mission', 'approve'): approve_mission,
     ('mission', 'plan_denied'): plan_denied,
+    ('mission', 'challenge_raised'): challenge_raised,
     ('plan', 'ready'): ready,
     ('approval', 'approve'): approve,
     ('architecture', 'first_inspection'): first_inspection,

@@ -457,11 +457,14 @@ class Missions:
         row, e = self._fire(tx, mission_id, 'reasoned', actor=actor, reason=reason, extra=extra)
         return _result(row, [e])
 
-    def challenge(self, tx, *, actor, mission_id, reason, planning_blocked):
+    def challenge(self, tx, *, actor, mission_id, reason, planning_blocked, card_id):
         """REASONING -> BLOCKED (`challenge_raised`) with why planning could not
         record a plan (P8, p8-design-gate D6): the mission-level challenge the P7
-        gate deferred to the planner. Leaving it is the explicit `resume`."""
+        gate deferred to the planner. Leaving it is the explicit `resume`. The
+        edge is judged on `card_id`, the card message recorded in this transaction
+        (fyq1656, Q378): no card, no challenge."""
         row, e = self._fire(tx, mission_id, 'challenge_raised', actor=actor, reason=reason,
+                            facts=guards.MissionFacts(challenge=card_id),
                             extra={'planning_blocked': dict(planning_blocked)})
         return _result(row, [e])
 

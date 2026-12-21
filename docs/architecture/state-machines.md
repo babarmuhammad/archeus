@@ -155,6 +155,7 @@ stateDiagram-v2
 | `verification_failed` | a criterion, automatic or human (as built since P13), has a FAILED verification of the plan in force (guarded since the P3.5 adversarial review: fired by name with nothing failed it was a free replan) |
 | `redispatch` | `mission.held_from` is EXECUTING or VERIFYING — an approved plan is in force. Held from anywhere else the mission starts over with `redispatch_before_plan` (guarded since the P3.5 adversarial review: `unblock` + `redispatch` by name reached EXECUTING with no plan) |
 | `accepted` | the latest Review of the plan in force is ACCEPTED. A human overrides a verdict by recording their own review, never by firing the edge (guarded since the P3.5 adversarial review: REVIEWING completed with no review at all) |
+| `challenge_raised` | a guarded edge since fyq1656 (Q378), as `plan_denied` is: REASONING → BLOCKED needs the card message the challenge is raised on, recorded in the same transaction (`planning.hold`, the clarification or challenge card). Fired by name, or with no card recorded, it refuses (`guards.challenge_raised`) |
 | `plan_needs_approval` | a guarded edge since P3.5: the plan in force is newer than `mission.decided_plan_version`, no action class is DENY (a denial is not a question for a human), and there is something to ask — an ASK, a task that declares no action class (Q341), or a cost band not known to be under the ceiling. With nothing to ask it refuses, so the two plan decisions never both pass |
 | plan freshness | taking `plan_auto_approved` or `plan_needs_approval` records the judged `plan_version` in `mission.decided_plan_version`; neither guard passes for that plan again. So REPLANNING, or PLANNING after `request_changes`, cannot re-decide the plan it is replacing — `advance` or a trigger fired by name alike — until a newer plan is proposed |
 | `pause` | cooperative: tasks move to PAUSED as their executions reach the next tool boundary; mission shows PAUSED immediately and "pausing N executions…" until they settle |
@@ -229,7 +230,8 @@ mission's inputs change while it waits in one), and records a PlanVersion throug
 `Work.propose_plan`, whose decision tail — `reasoned`, then `plan_auto_approved` or
 `plan_needs_approval` over the Policy port — is unchanged and runs in the same transaction (D4).
 REPLANNING judges the budget before the planner is asked. A first plan that needs the user takes
-the existing `REASONING → BLOCKED: challenge_raised`, with `Mission.planning_blocked`; leaving it
+the existing `REASONING → BLOCKED: challenge_raised` (guarded since fyq1656: judged on the card
+message recorded in the same transaction), with `Mission.planning_blocked`; leaving it
 is the explicit `resume`. PLANNING and REPLANNING gained **no** edge to BLOCKED — a BLOCKED
 mission resumes through `redispatch_before_plan` and REASONING, which never judges the replan
 budget — so there a blocked round waits in place with `planning_blocked` (D6).

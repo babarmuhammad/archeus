@@ -27,7 +27,7 @@ import types
 import pytest
 
 from archeus.core import ports
-from archeus.core.application import commands, work as W
+from archeus.core.application import commands, conversation, work as W
 from archeus.core.application.planning import Planning
 from archeus.core.domain import entities
 from archeus.core.domain.actions import Action
@@ -304,12 +304,20 @@ def drained(rig, limit=25):
     raise AssertionError('the queue never drains')
 
 
-def moved_during(rig, mid, frm, to):
+def moved_during(rig, mid):
     """A scripted call that takes the real time the mission takes to move away:
-    the move happens mid-call, so the recording must find it (fail closed)."""
+    the mission is challenged mid-call (REASONING -> BLOCKED, on its card, fyq1656),
+    so the recording must find it (fail closed)."""
+    def challenge(tx, *, actor):
+        card, _ = conversation._message(tx, actor, conversation_id=conversation.primary(tx, actor),
+                                        author='archeus', text='rig: challenge',
+                                        cards=[{'type': 'challenge',
+                                                'ref': {'kind': 'mission', 'id': mid}}])
+        rig.missions.challenge(tx, actor=actor, mission_id=mid, planning_blocked={'kind': 'challenge'},
+                               reason='rig: something asked first', card_id=card.id)
+
     def move(**_kw):
-        rig._do(lambda tx, *, actor: tx.transition(entities.Mission, mid, to, actor=actor,
-                                                   reason='rig: something asked first'))
+        rig._do(challenge)
         return call_result('ok', rig.scripted_answer, rig.rdid)
     rig.call_row()
     rig.calls.script(move)
@@ -405,7 +413,7 @@ def test_an_ok_answer_cannot_be_recorded_after_the_mission_moved(rig):
     stale reason, and the worker reports the why (`plan_version or why`)."""
     mid, seq = started(rig, to='REASONING')
     rig.scripted_answer = task_answer()
-    moved_during(rig, mid, 'REASONING', 'BLOCKED')
+    moved_during(rig, mid)
     got = rig.worker.plan(mid, seq, 'the mission changed')
     assert got == 'plan:the mission moved from REASONING to BLOCKED during the call'
     assert rig.where(entities.Plan) == []
@@ -419,10 +427,10 @@ def test_a_blocking_answer_cannot_be_recorded_after_the_mission_moved(rig):
     kind, and no message/block is written for a mission that is gone."""
     mid, seq = started(rig, to='REASONING')
     rig.scripted_answer = blocked_answer()
-    moved_during(rig, mid, 'REASONING', 'BLOCKED')
+    moved_during(rig, mid)
     assert rig.worker.plan(mid, seq, 'the mission changed') == \
         'blocked:the mission moved from REASONING to BLOCKED during the call'
-    assert rig.mission().planning_blocked is None
+    assert rig.mission().planning_blocked == {'kind': 'challenge'}
 
 
 def test_a_crash_while_recording_ends_the_call_failed_and_still_raises(rig, monkeypatch):
