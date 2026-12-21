@@ -53,6 +53,7 @@ class World:
         self.on_wake = None          # set by the thread that runs the passes
         self.stopping = lambda: False
         self.pruned_at = None
+        self.unread_retry = {}       # inspection id -> (attempts, next try); in memory, so a restart reads again
 
     # ── planning ──
 
@@ -215,18 +216,26 @@ class World:
     def _assess(self, repo, inspection=None, payload=None):
         iid = inspection if isinstance(inspection, str) else inspection.entity.id
         if payload is None:
+            held = self.unread_retry.get(iid)
+            if held is not None and self.clock() < held[1]:
+                return False
             try:
                 payload = json.loads(artifacts.get(inspection.entity.payload_sha256))
             except OSError as e:
-                # a transient read error is no assessment and no count (Q403): the next pass reads again
+                # a transient read error is no assessment and no count (Q403); a persistent one
+                # waits on the backoff schedule (Q413), so the next polls do not read it again
+                attempts = (held[0] if held else 0) + 1
+                self.unread_retry[iid] = (attempts, self.clock() + backoff(attempts))
                 log.warning('payload of %s not readable now, not assessed: %s', repo.path, e)
                 return False
             except ValueError as e:
                 # a corrupt payload is no assessment this pass; the count goes on the
                 # repository, and the cap makes it UNREADABLE (Q368)
+                self.unread_retry.pop(iid, None)
                 log.warning('payload of %s unreadable, not assessed: %s', repo.path, e)
                 self._run(world.record_unreadable, repository_id=repo.id, inspection_id=iid)
                 return False
+            self.unread_retry.pop(iid, None)
         with self.db.read() as conn:
             cs = world.constraints(conn, repo.project_id)
         findings = drift.evaluate(payload, cs)

@@ -90,14 +90,14 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
         raise ValueError('a project root needs a drive on Windows')
     unique = {}
     for p in root_paths:
-        unique.setdefault(inspection.path_key(p), p)
+        unique.setdefault(inspection.portable_key(p), p)
     root_paths = tuple(unique.values())
     p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
                          root_paths=root_paths)                 # the guards run before any walk
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:
-        key = inspection.path_key(path)
+        key = inspection.portable_key(path)
         for r in tx.where(entities.Repository, workspace_id=workspace_id, path_key=key):
             taken.append({'path': path, 'repository_id': r.entity.id,
                           'project_id': r.entity.project_id})
@@ -110,7 +110,7 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     repos_out = []
     for path, kind in found:
         r = entities.Repository(id=ids.new_id('repository'), workspace_id=workspace_id,
-                                project_id=p.id, path=path, path_key=inspection.path_key(path),
+                                project_id=p.id, path=path, path_key=inspection.portable_key(path),
                                 kind=kind)
         repos_out.append(view(tx.insert(r, actor=actor)))
         tx.append(new_event('repository.registered', Ref('repository', r.id), actor,
