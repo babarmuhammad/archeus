@@ -26,7 +26,7 @@ def _jsonl(tmp_path, *lines):
 def test_now_with_a_non_int_attention_count_still_draws():
     app, _core = make_app({endpoints.list_missions(): {'missions': []},
                            endpoints.attention_items(): {'count': 'x', 'items': []}})
-    assert 'Nothing needs you.' in said(render(app, SC.now))
+    assert 'Archeus state is unavailable.' in said(render(app, SC.now))
 
 
 def test_iter_json_skips_a_line_over_the_cap(tmp_path):
