@@ -116,6 +116,18 @@ def user_rules(conn):
             if r.entity.retired_at is None]
 
 
+def refuse_backslash_glob(rule):
+    """A new rule's globs use / separators. Checked at write only: a stored rule with a
+    backslash still decodes, so user_rules and rule repair are not blocked by it (fyq1657)."""
+    for globs in (rule.match or {}, rule.boundary or {}):
+        for v in globs.values():
+            for g in (v if isinstance(v, (list, tuple)) else (v,)):
+                if isinstance(g, str) and '\\' in g:
+                    raise ValueError('a policy glob uses / separators, never a backslash: %r'
+                                     % (g,))
+    return rule
+
+
 def policy_version(rules):
     """sha256 over the active user rules, the profiles and the engine (§7.2):
     recorded on every decision and approval, never part of an action_hash."""
@@ -1093,11 +1105,11 @@ def create_rule(tx, *, actor, scope_level, action_class, decision, scope_ref=Non
             raise lifecycle.IllegalTrigger('policy_rule', 'RETIRED', 'revise',
                                            'rule %s is already retired' % old.id)
         revision, before = old.revision + 1, old.to_dict()
-    r = entities.PolicyRule(
+    r = refuse_backslash_glob(entities.PolicyRule(
         id=ids.new_id('policy_rule'), scope_level=scope_level, scope_ref=scope_ref,
         action_class=action_class, decision=decision, locked=locked, match=match,
         boundary=boundary, outside=outside, expires_at=expires_at, source='user', note=note,
-        revision=revision, supersedes_rule_id=supersedes_rule_id)
+        revision=revision, supersedes_rule_id=supersedes_rule_id))
     if supersedes_rule_id is not None:
         _retire(tx, actor, supersedes_rule_id, replaced_by=r.id)
     row = tx.insert(r, actor=actor)
@@ -1231,11 +1243,10 @@ def _simulated_rule(conn, i, r, standin):
         u = owner(conn)
         r['scope_ref'] = u.id if u else standin
     r['expires_at'] = _expiry(r.get('expires_at'))
-    entities.PolicyRule(id=ids.new_id('policy_rule'), source='user',
-                        outside=r.get('outside') or 'ASK',
-                        **{k: r.get(k) for k in ('scope_level', 'scope_ref', 'action_class',
-                                                 'decision', 'locked', 'match', 'boundary',
-                                                 'expires_at')})
+    refuse_backslash_glob(entities.PolicyRule(
+        id=ids.new_id('policy_rule'), source='user', outside=r.get('outside') or 'ASK',
+        **{k: r.get(k) for k in ('scope_level', 'scope_ref', 'action_class', 'decision',
+                                 'locked', 'match', 'boundary', 'expires_at')}))
     return R.rule(**dict(r, id=r.get('id') or 'simulated:%d' % i, source='user'))
 
 

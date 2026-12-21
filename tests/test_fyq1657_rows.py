@@ -44,15 +44,17 @@ def test_a_knowledge_identity_ignores_format_characters_like_grammar_key(title):
 
 def test_a_policy_match_glob_with_a_backslash_is_refused_at_write():
     with pytest.raises(ValueError):
-        entities.PolicyRule(id=ids.new_id('policy_rule'), scope_level='USER', scope_ref='u',
-                            action_class='read', decision='ASK', match={'path_glob': 'src\\*.py'})
+        authorization.refuse_backslash_glob(entities.PolicyRule(
+            id=ids.new_id('policy_rule'), scope_level='USER', scope_ref='u',
+            action_class='read', decision='ASK', match={'path_glob': 'src\\*.py'}))
 
 
 def test_a_policy_boundary_path_with_a_backslash_is_refused_at_write():
     with pytest.raises(ValueError):
-        entities.PolicyRule(id=ids.new_id('policy_rule'), scope_level='USER', scope_ref='u',
-                            action_class='read', decision='ALLOW_WITHIN_BOUNDARY',
-                            boundary={'paths': ['src\\x']})
+        authorization.refuse_backslash_glob(entities.PolicyRule(
+            id=ids.new_id('policy_rule'), scope_level='USER', scope_ref='u',
+            action_class='read', decision='ALLOW_WITHIN_BOUNDARY',
+            boundary={'paths': ['src\\x']}))
 
 
 def test_a_policy_glob_with_slashes_is_accepted():

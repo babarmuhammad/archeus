@@ -555,14 +555,19 @@ def _glob_outside(base, pattern, workdir, walk=None):
     top = os.path.join(workdir, base)
     levels = None if '**' in pattern else _fold(pattern).count('/') + 1
     cap = _GLOB_CAP if levels else _GLOB_STAR_CAP
+    if walk is not None and walk[0] <= 0:
+        raise WalkWaits('the Glob entries of this tick pass are spent')
     found, seen = [], 0
     # ponytail: reports every outside entry in reach, not only pattern matches (fail-closed);
     # match them with the pattern if a Glob on a large tree is held too often.
     for dirpath, dirs, files in os.walk(top, onerror=_scan_error):
-        seen += len(dirs) + len(files)
+        n = len(dirs) + len(files)
+        seen += n
+        if walk is not None:
+            walk[0] -= n
         if seen > cap:
             raise ValueError('a glob over more than %d entries' % cap)
-        if walk is not None and seen > walk[0]:
+        if walk is not None and walk[0] < 0:
             walk[0] = 0
             raise WalkWaits('the Glob entries of this tick pass are spent')
         deeper = levels is None or dirpath[len(top):].count(os.sep) + 1 < levels
@@ -583,8 +588,6 @@ def _glob_outside(base, pattern, workdir, walk=None):
         dirs[:] = keep
         if len(found) > _GLOB_MATCH_CAP:
             raise ValueError('a glob with more than %d outside matches' % _GLOB_MATCH_CAP)
-    if walk is not None:
-        walk[0] -= seen
     return tuple(found)
 
 
