@@ -310,9 +310,10 @@ class App:
             parts.append(self.st.paint('[%s]' % label, 'text', bold=True) if d['id'] == cur
                          else self.st.paint(label, 'text-2'))
         n = att.get('count')            # absent when the read failed: shown as unknown, not 0
+        n = n if isinstance(n, int) and not isinstance(n, bool) else None
         a = next(d for d in DESTINATIONS if d['id'] == 'attention')
         parts.append(self.st.paint('%s %s %s attention' % (a['tui'], self.st.glyph(
-            {'cls': 'needs_you', 'glyph': '◆'}), '%d' % n if isinstance(n, int) else 'unknown'),
+            {'cls': 'needs_you', 'glyph': '◆'}), '%d' % n if n is not None else 'unknown'),
             'state.attention' if n else 'text-2'))
         parts.append(self.st.paint(time.strftime('%H:%M', time.localtime(self.clock())),
                                    'text-2'))
@@ -440,8 +441,10 @@ class App:
         e = self.read(endpoints.attention_items())
         if e['data'] is None and e['error'] is not None:
             return self.say(S.explain(e['error'].refusal()), error=True)
-        items = (e['data'] or {}).get('items') or []
-        ids = [i['ref']['id'] for i in items]
+        data = e['data'] if isinstance(e['data'], dict) else {}
+        items = data.get('items') if isinstance(data.get('items'), list) else []
+        ids = [i['ref']['id'] for i in items if isinstance(i, dict)
+               and isinstance(i.get('ref'), dict) and isinstance(i['ref'].get('id'), str)]
         if not ids:
             return self.say('Nothing waits on you.')
         seen = self.ui.get('attention_seen', set()) & set(ids)
