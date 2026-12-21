@@ -586,7 +586,7 @@ MUTATIONS = [
      "  return !s.focus || d.a === s.focus || d.b === s.focus ? 1 : ALPHA['alpha-recede'];", '  return 1;')],
      [CONST_TS]),
     ('N114', 'the impact view crosses suggested relations', [(MODEL,
-     "    if (tierOf(e) !== 'EXTRACTED') continue;\n", '    if (tierOf(e) === null) continue;\n')],
+     "    if (tierOf(e) !== 'EXTRACTED' || e.inactive) continue;\n", '    if (tierOf(e) === null || e.inactive) continue;\n')],
      [CONST_TS]),
     ('N115', 'the impact view ignores its bound', [(MODEL,
      '  for (let h = 1; h <= limit && ring.length; h++) {', '  for (let h = 1; h <= IMPACT_HOPS.max && ring.length; h++) {')],
