@@ -303,15 +303,14 @@ def test_a_command_that_raises_at_the_base_is_cleaned_up_and_stays_visible(rig):
         return _result(exit_code=1)
     r = _make(rig, _node(rec, run_check=run_check))
     seen = r.spy()
-    with pytest.raises(RuntimeError, match='the base runner died'):
-        r.worker.pass_once()
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
     tree = rec['made'][0][1]
     assert rec['dropped'] == [tree]                          # cleanup after the raise
     assert rec['order'][-2:] == [('run_check', tree), ('drop_checkout', tree)]
-    assert [n for n, _k in seen] == ['start']                # the original was not replaced
+    assert [n for n, _k in seen] == ['start', 'record']                # the original was not replaced
     v = _cur(r)
-    assert v.state == 'RUNNING' and not v.checks
-    assert r.task().state == 'VERIFYING' and r.plan() == []
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
+    assert r.task().state == 'VERIFYING' and r.plan() == [('retry', v.id)]
 
 
 # 6 - worker.py:327-330: `drop_checkout` raising while the original checkout
@@ -334,13 +333,12 @@ def test_a_failing_cleanup_under_a_failed_checkout_is_never_swallowed(rig):
         raise RuntimeError('the checkout would not go')
     r = _make(rig, _node(rec, base_checkout=base_checkout, drop_checkout=drop_checkout))
     seen = r.spy()
-    with pytest.raises(RuntimeError, match='would not go'):
-        r.worker.pass_once()
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
     tree = rec['made'][0][1]
     assert rec['dropped'] == [tree]                          # the attempt is a fact
-    assert [n for n, _k in seen] == ['start']                # nothing recorded clean
+    assert [n for n, _k in seen] == ['start', 'record']                # nothing recorded clean
     v = _cur(r)
-    assert v.state == 'RUNNING' and not v.checks
+    assert v.state == 'ERROR' and v.checks[-1]['result'] == 'error'
     assert r.task().state == 'VERIFYING'
     assert rec['order'] == [('run_check', 'ws'), ('base_checkout', tree),
                             ('drop_checkout', tree)]

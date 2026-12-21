@@ -86,6 +86,13 @@ class OwnCalls:
                 return 'gated', 'provider terms %s' % now
         return None
 
+    def _checked_refusal(self, adapter):
+        """_refusal, with a closed database read as a 'failed' end, not as a refusal."""
+        try:
+            return self._refusal(adapter)
+        except RuntimeError as e:
+            return 'failed', scrub_shape(redact(str(e)))
+
     def run(self, *, purpose, source, workspace_id, project_id, prompt, schema, check,
             workdir, context_package_id=None, forbidden=None, no_tools=False):
         """Route and make one call. `check(parsed)` is the caller's own
@@ -125,7 +132,7 @@ class OwnCalls:
             self._end(rd, state, reason=why)
             return Called(rd, state, None, None, why, 0, None)
         adapter = next(a for a in self.callers if a.id == d['harness_id'])
-        refused = self._refusal(adapter)
+        refused = self._checked_refusal(adapter)
         if refused is not None:
             self._end(rd, refused[0], reason=refused[1])
             return Called(rd, refused[0], None, None, refused[1], 0, None)
@@ -146,17 +153,15 @@ class OwnCalls:
                              limits={'timeout_s': self.timeout_s}, no_tools=no_tools)
         usage, problems = {}, []
         for attempt in range(1, ATTEMPTS + 1):
-            try:
-                refused = self._refusal(adapter) if attempt > 1 else None
-            except RuntimeError as e:      # the database closed: the retry does not run
-                refused = ('unavailable', scrub_shape(redact(str(e))))
+            refused = self._checked_refusal(adapter) if attempt > 1 else None
             if refused is not None:
                 # the first attempt ran and answered invalid: the retry is refused, so the call
-                # ends invalid, with the problems and the refusal, and its usage is ledgered
+                # ends in the refusal's own state (e-stop, gate, closed database), with the
+                # problems and the refusal, and its usage is ledgered
                 why = '%s; the retry did not run: %s' % ('; '.join(problems[:5]), refused[1])
-                self._end(rd, 'invalid', usage=usage, reason=why, attempts=attempt - 1,
+                self._end(rd, refused[0], usage=usage, reason=why, attempts=attempt - 1,
                           account_ref=account.account_id)
-                return Called(rd, 'invalid', None, usage, why, attempt - 1, account.account_id)
+                return Called(rd, refused[0], None, usage, why, attempt - 1, account.account_id)
             try:
                 res = adapter.call(spec)
             except (WriterClosed, IsolationClosed):     # Core is stopping: not a failed call
