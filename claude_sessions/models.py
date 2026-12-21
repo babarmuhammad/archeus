@@ -291,7 +291,10 @@ def retired_pins():
     if not have:
         return []
     seen, out = set(), []
-    for _where, mid in _pins():
+    for where, mid in _pins():
+        # not Anthropic ids: checked against the Anthropic catalogue they always read as retired
+        if where == 'headless_harness_model' or where.startswith('failover '):
+            continue
         if alias(mid) in have or mid in seen:
             continue
         seen.add(mid)

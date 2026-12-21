@@ -118,7 +118,7 @@ def _read(path):
 
 
 def _rule_is_lazy(text):
-    """A rule file with globs:/paths: frontmatter only loads when Claude
+    """A rule file with paths: frontmatter only loads when Claude
     touches matching files — zero always-on cost."""
     lines = (text or '').splitlines()
     if not lines or lines[0].strip() != '---':
@@ -131,9 +131,8 @@ def _rule_is_lazy(text):
     # rule files — which wrote `globs:` — be counted as lazy while Claude
     # Code loaded every one of them into every session. The audit's whole
     # job is the always-on total, so a false lazy is the worst answer it
-    # can give. The `paths:` line is looked for in the first 11 body lines
-    # only; the closing marker may come later, since a long closed list is still lazy.
-    return any(re.match(r'^paths\s*:', ln.strip()) for ln in body[:min(close, 11)])
+    # can give. Any line of the frontmatter counts, however far down it is.
+    return any(re.match(r'^paths\s*:', ln.strip()) for ln in body[:close])
 
 
 def audit_items(project_path, proj_folder, settings=None):
