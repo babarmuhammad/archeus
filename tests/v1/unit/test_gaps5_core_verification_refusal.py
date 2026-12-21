@@ -16,6 +16,7 @@ rig = W.rig
 TEST1 = 'tool --check'
 NAME1 = 'test: tool --check'
 MOVED = 'the workspace moved during verification (%s -> %s)'
+DIRTY = 'the workspace was dirty after verification'
 REFUSED = 'the workspace could not be checked after verification: %s refused or unavailable'
 
 
@@ -86,17 +87,17 @@ def test_a_refused_status_under_a_stable_head_names_git_status_and_never_head(ri
     _fail_only_row_is(r, v, REFUSED % 'git status')
 
 
-def test_a_tracked_change_seen_while_head_refused_is_recorded_as_moved(rig):
+def test_a_tracked_change_seen_while_head_refused_is_recorded_as_dirty(rig):
     r, seen = _go(rig, _node(head_final=None, dirty_final=True))
     v = r.one()
     check = _workspace(v)
-    assert check['detail'] == MOVED % (REV[:12], '')
+    assert check['detail'] == DIRTY
     assert 'refused' not in check['detail'] and 'unavailable' not in check['detail']
     assert _names(seen) == ['start', 'record']
-    _fail_only_row_is(r, v, MOVED % (REV[:12], ''))
+    _fail_only_row_is(r, v, DIRTY)
 
 
-def test_a_dirty_tree_at_a_stable_head_is_moved_wording_never_the_refusal_one(rig):
+def test_a_dirty_tree_at_a_stable_head_is_dirty_wording_never_the_refusal_one(rig):
     seen = {'dirty': []}
 
     def git_dirty(ws, **kw):
@@ -107,11 +108,11 @@ def test_a_dirty_tree_at_a_stable_head_is_moved_wording_never_the_refusal_one(ri
     r, spied = _go(rig, node)
     v = r.one()
     check = _workspace(v)
-    assert check['detail'] == MOVED % (REV[:12], REV[:12])
+    assert check['detail'] == DIRTY
     assert 'refused' not in check['detail'] and 'unavailable' not in check['detail']
     assert seen['dirty'] == [('ws', {'tracked_only': True})]
     assert _names(spied) == ['start', 'record']
-    _fail_only_row_is(r, v, MOVED % (REV[:12], REV[:12]))
+    _fail_only_row_is(r, v, DIRTY)
 
 
 def test_no_weakening_finding_omits_the_advisory_and_the_refusal_still_reaches_record(rig):

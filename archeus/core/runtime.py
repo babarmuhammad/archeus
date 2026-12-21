@@ -316,6 +316,7 @@ class ExecLoop:
         except Exception:
             if self._stop.is_set():
                 self.state = 'stopped'
+                log.exception('the execution thread crashed while Core was stopping')
                 return
             self.state = 'failed'
             log.exception('the execution thread failed; Core stops (exit 3)')

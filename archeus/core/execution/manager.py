@@ -807,7 +807,8 @@ class ExecutionManager:
     def _replaying(p, offset):
         """A process taken in after a restart: its open tool ids are rebuilt from the stream
         up to the offset the restart resumes at, before any idle check (p11 §15.4)."""
-        p.update(tools_ready=False, replay=0, replay_to=offset, closed=set())
+        p.update(tools_ready=False, replay=0, replay_to=offset, closed=set(),
+                 tools_open=set(), open_calls={}, size=None, advanced=time.monotonic())
 
     def _replay_tools(self, p):
         """One budget step of the restart replay. A call the live tail has already closed is
