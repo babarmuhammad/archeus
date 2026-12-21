@@ -259,12 +259,18 @@ def rebuilt(stored, **changes):
             raise ValueError('%s.%s has a control character or line break: %r'
                              % (cls.__name__, k, v))
     if any(getattr(stored, k) != v for k, v in changes.items() if k in cls._WRITE_CAP):
-        return dataclasses.replace(stored, **changes)
-    token = STORED.set(True)
-    try:
-        return dataclasses.replace(stored, **changes)
-    finally:
-        STORED.reset(token)
+        new = dataclasses.replace(stored, **changes)
+    else:
+        token = STORED.set(True)
+        try:
+            new = dataclasses.replace(stored, **changes)
+        finally:
+            STORED.reset(token)
+    # a text the read cut keeps its stored whole value unless this change sets it (owner Q412)
+    for k, v in getattr(stored, '_stored_whole', {}).items():
+        if k not in changes:
+            object.__setattr__(new, k, v)
+    return new
 
 
 # ── identity, principals, devices (domain-model §3) ─────────────────────────

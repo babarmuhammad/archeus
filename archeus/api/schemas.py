@@ -28,7 +28,7 @@ KEY = ID
 TITLE_MAX = entities.Mission._MAX_LEN['title']
 TEXT_MAX = entities.Message._MAX_LEN['text']
 #: an absolute path (a drive, a UNC share or a root), no control characters
-ABS_PATH = {'type': 'string', 'maxLength': 260,
+ABS_PATH = {'type': 'string', 'maxLength': 4096,
             'pattern': r'(?:[A-Za-z]:[\\/]|\\\\|/)[^\x00-\x1f\x7f-\x9f]*'}
 #: missions a single automation may start in an hour
 RATE_LIMIT_MAX = 10_000
