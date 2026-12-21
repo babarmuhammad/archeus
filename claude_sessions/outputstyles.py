@@ -126,7 +126,9 @@ def _parse(path):
         with open(path, encoding='utf-8-sig') as fh:
             # islink ran before the open; a file swapped for a link since then is refused here
             st = os.lstat(path)
-            if stat.S_ISLNK(st.st_mode) or not os.path.samestat(st, os.fstat(fh.fileno())):
+            fs = os.fstat(fh.fileno())
+            # a hardlink shares the inode, so samestat cannot see it: more than one name means it may be an outside file
+            if stat.S_ISLNK(st.st_mode) or not os.path.samestat(st, fs) or fs.st_nlink > 1:
                 return None
             text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
     except UnicodeDecodeError:

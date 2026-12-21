@@ -974,14 +974,19 @@ def exclude_from_git(project_path, rel_paths, wild_name=False):
             return False
 
         def anchored(p):
-            if '\n' in p or '\r' in p:
-                raise ValueError('a line break cannot be written in an exclude file')
             p = p.replace('\\', '/')
             if not wild_name:
                 return '/' + _gi_escape(prefix + p)
             head, _, name = p.rpartition('/')
             return '/' + _gi_escape(prefix + head) + ('/' if head else '') + name
-        want = [anchored(p) for p in rel_paths if p]
+        want = []
+        for p in rel_paths:
+            if not p:
+                continue
+            if '\n' in p or '\r' in p:
+                log.warning('exclude_from_git: refused %r in %s: a line break cannot be written in an exclude file', p, project_path)
+                continue
+            want.append(anchored(p))
         text = ''
         if os.path.exists(excl):
             with open(excl, encoding='utf-8', errors='replace') as f:
@@ -1017,7 +1022,8 @@ def git_tracks(project_path, rel, unknown=False):
 
 def _created_rel(project_path, path):
     """`path` relative to `project_path` when archeus may git-ignore it: a file inside
-    the project that git does not track, or that git cannot say about. '' otherwise."""
+    the project that git positively reports as untracked. '' otherwise, including when
+    git cannot say."""
     try:
         rel = os.path.relpath(path, project_path).replace('\\', '/')
     except ValueError:

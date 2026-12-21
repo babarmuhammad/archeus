@@ -303,22 +303,24 @@ class Core:
                     skip = False
                     continue
                 bad = size > _FRAME_MAX or lines > _FRAME_LINES_MAX
+                why = 'frame over the size or line cap'
                 if any(data) and not bad:
                     try:
                         frame['data'] = json.loads('\n'.join(data))
                     except ValueError:
-                        bad = True
+                        bad, why = True, 'data is not valid JSON'
                 elif data:
                     seen = False
                 if bad:
-                    yield {'event': MALFORMED, **({'id': frame['id']} if 'id' in frame else {})}
+                    yield {'event': MALFORMED, 'reason': why, **({'id': frame['id']} if 'id' in frame else {})}
                 elif seen:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
                 frame, seen, comment, data, size, lines = {'event': 'message'}, False, False, [], 0, 0
             if any(data):    # a frame cut off before its blank line still fails as malformed, never handed on
-                yield {'event': MALFORMED, **({'id': frame['id']} if 'id' in frame else {})}
+                yield {'event': MALFORMED, 'reason': 'stream ended before the frame was closed',
+                       **({'id': frame['id']} if 'id' in frame else {})}
 
 
 class Stream(threading.Thread):

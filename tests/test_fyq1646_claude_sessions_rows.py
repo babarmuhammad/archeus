@@ -36,13 +36,15 @@ def test_bak_is_excluded_when_the_claude_md_write_fails_after_the_bak(tmp_path, 
 
 # ── T-2803 F9: a failing exclude does not escape write_agent ──
 
-def test_write_agent_returns_false_when_the_exclude_raises(tmp_path, monkeypatch):
+def test_write_agent_keeps_ok_when_the_exclude_raises(tmp_path, monkeypatch):
+    # T-2816 F8: the file is written before the git-ignore, so its failure is not the write's
     def boom(*_a):
         raise OSError('git unavailable')
     monkeypatch.setattr(agents._c, 'exclude_created', boom)
     path = os.path.join(str(tmp_path), '.claude', 'agents', 'a.md')
     assert agents.write_agent(path, {'name': 'a', 'description': 'd'}, 'body',
-                              project_path=str(tmp_path)) is False
+                              project_path=str(tmp_path)) is True
+    assert os.path.isfile(path)
 
 
 # ── T-2803 F10: a dangling link at the agent path is a new file, so it is excluded ──
