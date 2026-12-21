@@ -1282,8 +1282,7 @@ class ExecutionManager:
         (K1: no store call may name one)."""
         with self.db.read() as r:
             m = rows.get(r, entities.Mission, e.mission_id).entity
-            workdirs = [x.entity.workdir for x in rows.where(r, entities.Execution)
-                        if x.entity.workdir]
+            workdirs = [w for w in rows.json_field(r, entities.Execution, 'workdir') if w]
         return m.project_id, workdirs
 
     def _facts(self, e, p):

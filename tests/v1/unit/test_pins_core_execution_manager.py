@@ -1642,6 +1642,6 @@ def test_an_import_names_the_project_and_only_the_workdirs_core_recorded(monkeyp
     # project and the workdirs are Core's own records with the absent ones dropped,
     # so no store call may name a workspace of its own.
     m = _mgr()
-    _rows(monkeypatch, Mission=SimpleNamespace(project_id='project-1'),
-          Execution=[SimpleNamespace(workdir='/w/one'), SimpleNamespace(workdir=None)])
+    _rows(monkeypatch, Mission=SimpleNamespace(project_id='project-1'))
+    monkeypatch.setattr(M.rows, 'json_field', lambda r, kind, key: ['/w/one', None])
     assert m._store_inputs(_e()) == ('project-1', ['/w/one'])
