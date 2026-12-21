@@ -95,7 +95,7 @@ def _day(stamp):
 
 
 def _collected_tests():
-    """What `pytest` says it has, or 0 when it cannot be asked.
+    """What `pytest` says it has; 0 only when pytest cannot be asked at all.
 
     A `def test_` count is not the number the suite reports: a parametrized
     function is one definition and many cases, and this project has hundreds of
@@ -105,6 +105,8 @@ def _collected_tests():
 
     Without pytest on the machine this returns 0 and repo_facts falls back to the
     definition count. metrics.yml sets GEN_METRICS_TESTS=defs instead of relying on that.
+    A collection that fails raises rather than answering with a partial count or 0,
+    which repo_facts would turn into the definition count.
     """
     try:
         r = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
@@ -112,6 +114,11 @@ def _collected_tests():
                            encoding='utf-8', errors='ignore', timeout=600)
     except Exception:
         return 0
+    out = (r.stdout or '') + (getattr(r, 'stderr', '') or '')
+    if getattr(r, 'returncode', 0) != 0:
+        if 'No module named pytest' in out:
+            return 0
+        raise RuntimeError('pytest collection failed (rc %s): %s' % (r.returncode, out[-400:]))
     m = re.search(r'(\d+)\s+tests? collected', r.stdout or '')
     return int(m.group(1)) if m else 0
 

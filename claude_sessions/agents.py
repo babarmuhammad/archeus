@@ -282,12 +282,12 @@ def _new_agent_manual(project_path):
 def build_ai_prompt(name, role, project_path=None):
     """The authoring prompt. Pure — shared by the TUI flow and the GUI job so
     both produce identical output."""
-    from .claude_md import _build_ai_context
+    from .claude_md import _build_ai_context, fence_untrusted
     ctx = _build_ai_context(project_path, None) if project_path else ''
     return (
         f"Author a Claude Code subagent definition named '{name}'.\n"
         f"Purpose: {role}\n\n"
-        + (f"PROJECT CONTEXT:\n{ctx}\n\n" if ctx else "")
+        + (f"PROJECT CONTEXT:\n{fence_untrusted(ctx)}\n\n" if ctx else "")
         + "Output a markdown file with EXACTLY this shape and nothing else:\n"
         "---\n"
         f"name: {name}\n"

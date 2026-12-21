@@ -21,6 +21,18 @@ P12_FILES = ('tests/v1/integration/test_sessions.py', 'tests/v1/integration/test
              'tests/v1/unit/test_session_boundaries.py', 'tests/v1/unit/test_session_units.py')
 
 
+# Keys each section indexes directly. A thin record (the writer's failed-measurement
+# path emits record(kind, error=...)) is skipped and counted in the header, not fatal.
+REQUIRED = {'p2_throughput': ('best', 'floor', 'batch_rates', 'commands', 'start', 'end',
+                              'probes', 'census'),
+            'reader_never_reads': ('writes', 'seconds', 'census'),
+            'executions': ('timeline',),
+            'drive_timeout': ('test', 'timeout', 'procs', 'timeline'),
+            'test': ('id', 'outcome'),
+            'module_start': ('module', 'census'),
+            'session_start': ('census',), 'session_end': ('census',)}
+
+
 def pct(xs, q):
     xs = sorted(x for x in xs if x is not None)
     return xs[min(len(xs) - 1, int(len(xs) * q))] if xs else None
@@ -44,11 +56,16 @@ def show(path):
             except ValueError:
                 pass
     by = collections.defaultdict(list)
+    skipped = 0
     for r in recs:
-        by[r['kind']].append(r)
+        kind = r.get('kind')
+        if kind is None or any(k not in r for k in REQUIRED.get(kind, ())):
+            skipped += 1
+            continue
+        by[kind].append(r)
     head = recs[0] if recs else {}
-    print('==== ARCHEUS-DIAG %s  job=%s platform=%s py=%s records=%d' % (
-        path, head.get('job'), head.get('platform'), head.get('py'), len(recs)))
+    print('==== ARCHEUS-DIAG %s  job=%s platform=%s py=%s records=%d, skipped=%d' % (
+        path, head.get('job'), head.get('platform'), head.get('py'), len(recs), skipped))
 
     for r in by['p2_throughput']:
         print('---- P2 throughput: best %.1f/s (floor %s), batches %s, %d commands, %.2fs wall'
