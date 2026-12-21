@@ -162,7 +162,7 @@ _FIND_RUN = ('-exec', '-execdir', '-ok', '-okdir')
 #: find's options that remove or write a file
 _FIND_WRITE = ('-delete', '-fls', '-fprint', '-fprint0', '-fprintf')
 #: sed runs code with its `e` command (`1e rm`) or with an `s///e` flag
-_SED_CODE = re.compile(r'(^|[\d$;{}\s!/])e(\s|;|}|$)|s(.)(?:\\.|(?!\3).)*\3(?:\\.|(?!\3).)*\3[0-9a-zA-Z]*e')
+_SED_CODE = re.compile(r'(^|[\d$;{}\s!/])e(\s|;|}|$)|s(.)(?:\\.|(?!\3)[^\\\n])*\3(?:\\.|(?!\3)[^\\\n])*\3[0-9a-zA-Z]*e')
 #: a sed script given with its option, glued (`-e'e x'`, `-ne'e x'`, `--expression='e x'`)
 _SED_OPTION = re.compile(r'^(?:-[a-zA-Z]*?e|--expression=)')
 #: the pagers run a `+` command or a `!` shell escape at startup (`less +!rm`)
@@ -455,7 +455,8 @@ def _canonicalise(tool, tool_input, ctx):
         cls = 'read' if tool in READ_TOOLS else 'write_repo'
         outside = ()
         if tool == 'Glob':
-            outside = _glob_outside(given_base, tool_input.get('pattern'), ctx.get('workdir'))
+            outside = _glob_outside(given_base, tool_input.get('pattern'), ctx.get('workdir'),
+                                    ctx.get('walk'))
         return [Action(action_class=cls, target=rel, paths=(rel, *outside))], False
     if tool == 'WebFetch':
         url = tool_input.get('url')
@@ -501,6 +502,10 @@ _GLOB_MATCH_CAP = 2000
 _GLOB_STAR_CAP = 2000
 
 
+class WalkWaits(Exception):
+    """A Glob walk past the entries the tick pass has left: the request waits for the next pass."""
+
+
 def _is_junction(p):
     isjunction = getattr(os.path, 'isjunction', None)
     if isjunction is not None:
@@ -535,13 +540,14 @@ def _scan_error(err):
         raise err
 
 
-def _glob_outside(base, pattern, workdir):
+def _glob_outside(base, pattern, workdir, walk=None):
     """The entries under the Glob's base that resolve outside the workspace (a link out of
     it), as workspace_path writes them: absolute, so P9 judges them as outside. The base alone
     does not show them. A base or pattern that leaves the workspace, a scan that cannot
     read a directory, a directory link inside the workspace that the pattern reaches, or more
     than _GLOB_CAP entries raises ValueError: the action is
-    unclassified instead of judged on a partial list."""
+    unclassified instead of judged on a partial list. `walk` is the tick pass's entry budget
+    (a one-item list, Q383): a walk past what is left raises WalkWaits and spends the rest."""
     if not workdir or not isinstance(pattern, str) or not pattern:
         return ()
     if _leaves(pattern) or os.path.isabs(workspace_path(base, workdir)):
@@ -556,6 +562,9 @@ def _glob_outside(base, pattern, workdir):
         seen += len(dirs) + len(files)
         if seen > cap:
             raise ValueError('a glob over more than %d entries' % cap)
+        if walk is not None and seen > walk[0]:
+            walk[0] = 0
+            raise WalkWaits('the Glob entries of this tick pass are spent')
         deeper = levels is None or dirpath[len(top):].count(os.sep) + 1 < levels
         keep = []
         for name in dirs + files:
@@ -574,6 +583,8 @@ def _glob_outside(base, pattern, workdir):
         dirs[:] = keep
         if len(found) > _GLOB_MATCH_CAP:
             raise ValueError('a glob with more than %d outside matches' % _GLOB_MATCH_CAP)
+    if walk is not None:
+        walk[0] -= seen
     return tuple(found)
 
 

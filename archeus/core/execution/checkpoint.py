@@ -107,10 +107,10 @@ def derive(tx, *, actor, execution, facts=None, context_package_id=None):
     if facts.get('context_insufficient'):
         problems.append(facts['context_insufficient'])
     decisions = list(facts.get('decisions') or ())
-    decisions += ['%s (knowledge %s)' % (k.entity.title, k.entity.id)
-                  for k in rows.where(tx.conn, entities.KnowledgeItem)
-                  if k.entity.type == 'DECISION' and k.entity.state == 'CONFIRMED'
-                  and k.entity.project_id == m.project_id][:MAX_ITEMS]
+    # ponytail: a mission with no project has no decisions here (a None column never matches)
+    known = rows.where(tx.conn, entities.KnowledgeItem, type='DECISION', state='CONFIRMED',
+                       project_id=m.project_id) if m.project_id is not None else []
+    decisions += ['%s (knowledge %s)' % (k.entity.title, k.entity.id) for k in known][:MAX_ITEMS]
     checks = ['%s: %s' % (v.entity.verifier, v.entity.state)
               for v in rows.where(tx.conn, entities.Verification)
               if v.entity.subject.kind == 'task' and v.entity.subject.id == t.id]

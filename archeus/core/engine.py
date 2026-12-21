@@ -137,6 +137,9 @@ class Engine:
             out = self.step(mission_id)
             if out['changed']:
                 steps += 1
+                if time.monotonic() > deadline:         # the timeout is a total budget (Q112)
+                    raise RuntimeError('mission %s: its executions ran past %.0fs'
+                                       % (mission_id, timeout))
                 continue
             ticked = self.manager.tick()
             if not ticked and not self._busy(mission_id):
