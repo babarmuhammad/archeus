@@ -47,7 +47,7 @@ def _dirs(home):
         return out
     for n in names:
         d = os.path.join(root, n)
-        if n.startswith(_WRAP) and os.path.isdir(d):
+        if n != _WRAP and n.startswith(_WRAP) and os.path.isdir(d):
             out.append(d)
     return out
 

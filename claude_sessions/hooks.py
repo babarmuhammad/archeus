@@ -599,8 +599,11 @@ def install_status_hook(cfgdir=None):
     for event in _STATUS_EVENTS:
         ours = list(_status_hooks(s, event))
         for h in ours:
-            if h.get('command') != cmd:
+            # both fields of the shape this installer writes: a hand-edited or deleted
+            # timeout would otherwise never be repaired once the command matches
+            if h.get('command') != cmd or h.get('timeout') != 5:
                 h['command'] = cmd
+                h['timeout'] = 5
                 changed = True
         if not ours:
             entries = hooks.setdefault(event, [])

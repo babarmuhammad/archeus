@@ -225,7 +225,7 @@ def test_a_former_install_whose_checkout_is_gone_is_ours_and_is_repaired(tmp_pat
                 % (tmp_path / 'old' / 'claude_sessions' / 'status_hook.py'))
     assert hooks.install_status_hook()
     assert json.loads(sp.read_text())['hooks']['Stop'] == [
-        {'hooks': [{'type': 'command', 'command': hooks._status_hook_command()}]}]
+        {'hooks': [{'type': 'command', 'command': hooks._status_hook_command(), 'timeout': 5}]}]
 
 
 @pytest.mark.skipif(os.path.normcase('A') == 'A', reason='file names are case-sensitive here')

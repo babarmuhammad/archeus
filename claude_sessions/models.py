@@ -244,6 +244,34 @@ def _pins():
         mid = _pin((d or {}).get('model')) if isinstance(d, dict) else ''
         if mid:
             pins.append(('project %s' % enc, mid))
+    # Three more pins live outside the six keys, and each reader coerces what
+    # settings holds: launch.py's fallback chain, memory.py's headless model,
+    # config.failover_models_of per provider profile. Mirror those coercions
+    # here, or a retired id in one of them stays invisible until an API error
+    # that names no field says otherwise. A value starting with '-' is not a
+    # model anywhere archeus passes one, so it reads as unset.
+    def usable(v):
+        mid = _pin(v)
+        return '' if mid.startswith('-') else mid
+
+    v = s.get('launch_fallback_models')
+    if isinstance(v, str):                       # a str is one model, never a set of characters
+        v = [v]
+    elif not isinstance(v, list):
+        v = []
+    for i, item in enumerate(v):
+        mid = usable(item)
+        if mid:
+            pins.append(('launch_fallback_models[%d]' % i, mid))
+    mid = usable(s.get('headless_harness_model'))
+    if mid:
+        pins.append(('headless_harness_model', mid))
+    for prof in _c.provider_profiles(s):
+        for i, item in enumerate(_c.failover_models_of(prof)):
+            mid = usable(item)
+            if mid:
+                who = prof.get('name') or prof.get('id') or '?'
+                pins.append(('failover %s[%d]' % (who, i), mid))
     return pins
 
 
