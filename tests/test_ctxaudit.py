@@ -119,7 +119,7 @@ def test_audit_items_labels_tokens_lazy(monkeypatch, tmp_path):
     # understated the always-on total by its whole size — on this repo, by the
     # ~3.9k tokens of all eleven memory rules at once.
     assert by['rule globs-rule.md']['lazy'] is False
-    assert 'system-prompt.txt (--system-prompt-file)' in by
+    assert 'system-prompt.txt (--append-system-prompt-file)' in by
     mcp_rows = [l for l in by if l.startswith('MCP servers (1)')]
     assert mcp_rows and by[mcp_rows[0]]['tokens'] == ctxaudit.MCP_TOKENS_PER_SERVER
     # lazy rules excluded from the always-on total

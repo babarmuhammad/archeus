@@ -155,7 +155,7 @@ class _TornWriter:
 
 @pytest.mark.xfail(strict=True, reason="system_prompt.py:21-22 merged prompt written with a "
                    "plain open(,'w') instead of write_atomic; a failed write truncates the "
-                   "file --system-prompt-file reads at launch. Not fixed: write_atomic returns "
+                   "file --append-system-prompt-file reads at launch. Not fixed: write_atomic returns "
                    "False instead of raising and writes via os.open, so it conflicts with "
                    "test_gaps7_claude_sessions_system_prompt.py:143 and "
                    "test_gaps3_claude_sessions_system_prompt.py:555 (both pin a raised OSError "
@@ -164,7 +164,7 @@ class _TornWriter:
 def test_a_torn_merged_prompt_write_leaves_the_previous_file_intact(tmp_path, monkeypatch):
     """system_prompt.py:21-22 writes the merged prompt with a plain open(,'w'),
     not write_atomic. A failure partway through truncates the file that
-    --system-prompt-file reads at launch."""
+    --append-system-prompt-file reads at launch."""
     base = tmp_path / 'system-prompt.txt'
     _write(str(base), 'BASE RULES\n')
     out = tmp_path / 'merged' / 'system-prompt.merged.txt'

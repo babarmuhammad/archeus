@@ -209,7 +209,7 @@ def test_claude_branch_pins_the_target_home(monkeypatch, tmp_path):
     assert _run(w) is True
     (args, kw), = w.spawned
     assert kw['env']['CLAUDE_CONFIG_DIR'] == w.cfg['tgt']
-    assert kw['cwd'] == w.proj and '--system-prompt-file' in args
+    assert kw['cwd'] == w.proj and '--append-system-prompt-file' in args
 
 
 def test_claude_branch_scrubs_the_api_key_shadow(monkeypatch, tmp_path):
@@ -512,7 +512,7 @@ def test_the_launch_names_the_merged_file_the_writer_was_asked_to_create(
     assert sp_file != out_path
     assert w.ctx_paths[0].replace(os.sep, '/') in pointer
     (args, _kw), = w.spawned
-    assert args[:3] == [w.exe, '--system-prompt-file', out_path]
+    assert args[:3] == [w.exe, '--append-system-prompt-file', out_path]
     assert os.path.isfile(out_path)
 
 

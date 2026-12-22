@@ -206,7 +206,7 @@ def test_exec_argv_keeps_model_and_dir_values_in_their_slots(monkeypatch, tmp_pa
     with pytest.raises(RuntimeError):      # fyq1141 item 8: a dash-led model is refused
         plan_execute.build_exec_launch(str(proj), str(folder), task, '--evil-model')
     args, env = plan_execute.build_exec_launch(str(proj), str(folder), task, 'claude-sonnet-5')
-    assert args == [exe, '--system-prompt-file',
+    assert args == [exe, '--append-system-prompt-file',
                     os.path.join(str(proj), '.archeus', 'plan-system-prompt.txt'),
                     '--model', 'claude-sonnet-5',
                     '--add-dir', str(flag_dir), str(other)]

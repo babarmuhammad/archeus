@@ -56,10 +56,8 @@ def _read_prompt(path):
 
 def merged_system_prompt(sp_file, pointer, out_path):
     """Merge the project's existing system prompt (if any) with a pointer line
-    and write it to out_path as ONE file. Used instead of stacking
-    --append-system-prompt on top of --system-prompt-file — when a project
-    already has a system-prompt.txt, --system-prompt-file silently replaces
-    the whole system prompt and the appended pointer never reaches Claude."""
+    and write it to out_path as ONE file, for --append-system-prompt-file: the
+    flag takes one file, and the pointer must not depend on a second flag."""
     base = _read_prompt(sp_file) if sp_file and os.path.isfile(sp_file) else ''
     text = (base + '\n\n' if base else '') + pointer
     os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
@@ -122,9 +120,9 @@ def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
         f"{context_block}"
         f"{existing_block}"
         f"{extra_block}"
-        f"The system prompt is injected before every Claude session in this project via --system-prompt-file.\n"
+        f"The text is added after Claude Code's own system prompt in every session of this project.\n"
         f"Plain text (no markdown code fences). Include:\n"
-        f"- Role/persona for Claude (what kind of engineer, what platform)\n"
+        f"- What the project is and which platform it targets\n"
         f"- Key codebase rules and conventions specific to this project\n"
         f"- Behavior guidelines (how to respond, what to avoid)\n"
         f"- Any language/tone rules\n\n"
@@ -195,7 +193,7 @@ def edit_system_prompt(proj_folder, project_name, project_path=None):
         if not _c.write_atomic(
                 sp_path,
                 f"# System prompt — {project_name}\n"
-                f"# Passed via --system-prompt-file on every launch for this project.\n\n"):
+                f"# Added to Claude Code's own system prompt (--append-system-prompt-file) on every launch for this project.\n\n"):
             return
     if not open_in_editor(sp_path):
         _cls()

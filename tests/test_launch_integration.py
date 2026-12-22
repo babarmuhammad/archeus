@@ -97,7 +97,7 @@ def test_direct_launch_all_flags(monkeypatch, tmp_path):
     assert '--permission-mode plan' in s
     assert '-n Sess' in s
     assert '-w' in argv
-    assert '--system-prompt-file' in s
+    assert '--append-system-prompt-file' in s
     assert '--add-dir' in s and dir1 in argv
 
 

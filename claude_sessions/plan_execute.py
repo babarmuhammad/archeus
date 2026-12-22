@@ -486,7 +486,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     merged_path = store.workfile(project_path, 'plan-system-prompt.txt')
     merged_system_prompt(sp_file, pointer, merged_path)
 
-    args = [exe, '--system-prompt-file', merged_path]
+    args = [exe, '--append-system-prompt-file', merged_path]
     if exec_model:
         from .launch import _value
         args += ['--model', _value('model', exec_model)]

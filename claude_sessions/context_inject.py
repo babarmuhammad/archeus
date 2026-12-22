@@ -369,7 +369,7 @@ def run(project_path, proj_folder, project_name):
         flash(f"Cannot read the base system prompt: {e}", ok=False, secs=3)
         return False
     from .launch import _value, project_add_dirs
-    args = [exe, '--system-prompt-file', merged_path]
+    args = [exe, '--append-system-prompt-file', merged_path]
     try:
         if model:
             args += ['--model', _value('model', model)]

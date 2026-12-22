@@ -222,7 +222,9 @@ def build_launch_command(path, encoded_name, choice, opts):
             args += ['-w', _value('worktree name', opts['worktree'])]
     # both resolved and guarded above the harness dispatch, so every CLI gets them
     if opts.get('system_prompt_file'):
-        args += ['--system-prompt-file', opts['system_prompt_file']]
+        # appended, not --system-prompt-file: that one replaces Claude Code's own
+        # prompt, which is tuned for each model
+        args += ['--append-system-prompt-file', opts['system_prompt_file']]
     if opts.get('add_dirs'):
         args += ['--add-dir', *opts['add_dirs']]
     # An opening message for an INTERACTIVE session — `claude "<text>"` submits

@@ -149,7 +149,7 @@ def test_max_thinking_is_stringified_into_env(seams):
 
 def test_missing_system_prompt_file_adds_no_flag(seams):
     args, _, _ = build()
-    assert '--system-prompt-file' not in args
+    assert '--append-system-prompt-file' not in args
 
 
 def test_system_prompt_file_path_is_one_argument(seams):
@@ -159,7 +159,7 @@ def test_system_prompt_file_path_is_one_argument(seams):
     with open(sp, 'w', encoding='utf-8') as f:
         f.write('be brief')
     args, _, _ = build()
-    assert tail(args, '--system-prompt-file') == sp
+    assert tail(args, '--append-system-prompt-file') == sp
 
 
 def test_project_add_dirs_keep_existing_directories_only(seams, tmp_path):
@@ -204,7 +204,7 @@ def test_explicit_add_dir_option_shaped_refused(seams):
 def test_system_prompt_directory_is_not_passed(seams):
     os.makedirs(os.path.join(store.project_folder(seams.elected, ENC), 'system-prompt.txt'))
     args, _, _ = build()
-    assert '--system-prompt-file' not in args
+    assert '--append-system-prompt-file' not in args
 
 
 def test_extra_path_joined_with_platform_separator(seams, monkeypatch, tmp_path):

@@ -3850,15 +3850,14 @@ def api_inject_launch(q, body):
                    f"background, then continue from where the user picks up.")
         sp = os.path.join(target_folder, 'system-prompt.txt')
         if os.path.isfile(sp):
-            # --system-prompt-file replaces the base prompt, so the pointer is
-            # merged into one file (as context_inject.run does) instead of dropped
+            # one file carries both, as in context_inject.run
             from .system_prompt import merged_system_prompt
             merged = _store.workfile(path, 'context-system-prompt.txt')
             try:
                 merged_system_prompt(sp, pointer, merged)
             except OSError as e:
                 return {'ok': False, 'error': f'cannot read the base system prompt: {e}'}
-            args = [exe, '--system-prompt-file', merged]
+            args = [exe, '--append-system-prompt-file', merged]
         else:
             args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)
@@ -3871,8 +3870,8 @@ def api_inject_launch(q, body):
     except RuntimeError as e:
         return {'ok': False, 'error': str(e)}
     sp = os.path.join(target_folder, 'system-prompt.txt')
-    if os.path.isfile(sp) and '--system-prompt-file' not in args:
-        args += ['--system-prompt-file', sp]
+    if os.path.isfile(sp) and '--append-system-prompt-file' not in args:
+        args += ['--append-system-prompt-file', sp]
     add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]

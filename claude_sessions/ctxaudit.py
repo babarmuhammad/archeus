@@ -223,7 +223,7 @@ def audit_items(project_path, proj_folder, settings=None):
     sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
     if sp and os.path.isfile(sp):
         t = tokens_estimate(_read(sp))
-        add('system-prompt.txt (--system-prompt-file)', t, sp,
+        add('system-prompt.txt (--append-system-prompt-file)', t, sp,
             warnings=([f'> {SYSPROMPT_TOKENS_WARN} tok'] if t > SYSPROMPT_TOKENS_WARN else []))
 
     # ── SessionStart hook injections ──

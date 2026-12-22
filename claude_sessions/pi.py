@@ -308,9 +308,7 @@ def launch_argv(exe, choice, opts, cwd):
     if choice == 'new' and opts.get('name'):
         args += ['-n', _value('name', opts['name'])]
     # the per-project system prompt, which archeus resolves above the harness
-    # dispatch. pi APPENDS rather than replacing — `--append-system-prompt` —
-    # which is the honest mapping: Claude Code's `--system-prompt-file` swaps
-    # the whole prompt out, and pi has no equivalent of that.
+    # dispatch; appended, as under Claude Code
     if opts.get('system_prompt_file'):
         args += ['--append-system-prompt', _value('system prompt file', opts['system_prompt_file'])]
     if opts.get('prompt'):
