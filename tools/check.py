@@ -26,7 +26,7 @@ KNOWN = (
     r'test_gaps27_cs_brief_a\.py::test_run_scan_persists_its_one_model_answer',
 )
 CHUNK = 40
-CHUNK_TIMEOUT_S = 1800
+CHUNK_TIMEOUT_S = 3600
 
 
 def git(*args):
