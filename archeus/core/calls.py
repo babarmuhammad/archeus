@@ -134,7 +134,7 @@ class OwnCalls:
         adapter = next(a for a in self.callers if a.id == d['harness_id'])
         refused = self._checked_refusal(adapter)
         if refused is not None:
-            self._end(rd, refused[0], reason=refused[1])
+            self._end(rd, refused[0], spawned=False, reason=refused[1])
             return Called(rd, refused[0], None, None, refused[1], 0, None)
         acct = next(a for a in snap['accounts'] if a['harness'] == d['harness_id']
                     and (a['id'] or a['ref']) == (d['account_id'] or d['account_ref']))

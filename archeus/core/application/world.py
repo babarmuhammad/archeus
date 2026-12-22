@@ -95,14 +95,18 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
                          root_paths=root_paths)                 # the guards run before any walk
     found = inspection.discover(list(root_paths))
-    taken = []
-    for path, _kind in found:
-        key = inspection.portable_key(path)
-        for r in tx.where(entities.Repository, workspace_id=workspace_id):
-            # a row stored before portable_key keeps its old path_key: its path still matches
-            if key in (r.entity.path_key, inspection.portable_key(r.entity.path)):
-                taken.append({'path': path, 'repository_id': r.entity.id,
-                              'project_id': r.entity.project_id})
+    keys = [inspection.portable_key(path) for path, _kind in found]
+    same = [path for (path, _kind), k in zip(found, keys) if keys.count(k) > 1]
+    if same:
+        # possible only on a case-sensitive disk; the stored key folds case on every platform
+        raise Conflict('repository paths differ only in case', {'paths': same})
+    known = {}
+    for r in tx.where(entities.Repository, workspace_id=workspace_id):
+        # a row stored before portable_key keeps its old path_key: its path still matches
+        for k in {r.entity.path_key, inspection.portable_key(r.entity.path)}:
+            known.setdefault(k, []).append(r.entity)
+    taken = [{'path': path, 'repository_id': e.id, 'project_id': e.project_id}
+             for (path, _kind), k in zip(found, keys) for e in known.get(k, ())]
     if taken:
         raise Conflict('repository already registered', {'repositories': taken})
     prow = tx.insert(p, actor=actor)

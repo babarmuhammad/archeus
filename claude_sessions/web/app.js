@@ -5514,7 +5514,7 @@ function wtSel(i){
   const wts=(r.worktrees||[]);
   h.innerHTML=`<h3>${esc(r.name)}
     ${r.kind==='submodule'?'<span class="tag">submodule</span>':''}
-    ${r.dirty?`<span class="tag warn">${r.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}</h3>
+    ${r.dirty===null?'<span class="tag">? uncommitted</span>':r.dirty?`<span class="tag warn">${r.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}</h3>
     <div class="kv"><span class="k">Branch</span><span><code>${esc(r.branch||'')}</code></span>
       <span class="k">Path</span><span><code>${esc(r.path||'')}</code></span>
       ${(r.children||[]).length?`<span class="k">Contains</span><span>${r.children.length} ${esc(r.sublabel||'')}</span>`:''}</div>
@@ -5543,7 +5543,7 @@ async function drawWorktrees(){
         style="background:${(r.worktrees||[]).some(w=>w.session&&w.session.live)?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>
       <span class="info">${esc(r.name)}</span>
       ${r.kind==='submodule'?'<span class="tag">submodule</span>':''}
-      ${r.dirty?`<span class="tag warn">${r.dirty}</span>`:''}
+      ${r.dirty===null?'<span class="tag" title="git did not answer">?</span>':r.dirty?`<span class="tag warn">${r.dirty}</span>`:''}
       ${r.ahead?`<span class="tag">+${r.ahead}</span>`:''}
       ${r.behind?`<span class="tag warn">-${r.behind}</span>`:''}</div>`;
   if(!shell(nav,`
