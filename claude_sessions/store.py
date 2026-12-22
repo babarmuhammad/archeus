@@ -117,7 +117,10 @@ def _projects_claude(home):
             continue
         actual = _paths.find_actual_path(enc, folder=proj)
         if actual:
-            out.append((os.path.getmtime(proj), actual, enc))
+            try:
+                out.append((os.path.getmtime(proj), actual, enc))
+            except OSError:
+                continue                  # gone since isdir: only this entry is lost
     return out
 
 
