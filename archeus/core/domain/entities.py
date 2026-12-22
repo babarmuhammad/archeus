@@ -1567,7 +1567,8 @@ class Review(Entity):
              'principal_id': 'principal'}
     _TYPED = {'id': 'str', 'mission_id': 'str', 'reviewer': 'str', 'independent': 'bool',
               'verdict': 'str', 'plan_id': 'str', 'summary': 'str', 'route_decision_id': 'str',
-              'reviewer_resource': 'dict', 'principal_id': 'str', 'state': 'str'}
+              'reviewer_resource': 'dict', 'principal_id': 'str', 'state': 'str',
+              'dropped': 'list'}
     id: str
     mission_id: str
     reviewer: str
@@ -1581,6 +1582,8 @@ class Review(Entity):
     regressions: tuple = ()
     follow_up: tuple = ()
     summary: str = ''
+    # Q433: objections the check did not confirm, each {list, objection, reason}
+    dropped: tuple = ()
     # a model review: its own call's decision and the resource it ran on; a
     # user review: the principal (p13-design-gate §14.4)
     route_decision_id: str = None
@@ -1592,6 +1595,9 @@ class Review(Entity):
         for k in REVIEW_LISTS:
             if not all(isinstance(x, str) for x in getattr(self, k)):
                 raise ValueError('Review.%s is a list of strings' % k)
+        if not all(isinstance(x, dict) and set(x) == {'list', 'objection', 'reason'}
+                   and all(isinstance(v, str) for v in x.values()) for x in self.dropped):
+            raise ValueError('Review.dropped is a list of {list, objection, reason}')
 
 
 @entity

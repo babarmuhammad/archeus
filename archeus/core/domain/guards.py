@@ -74,6 +74,7 @@ class MissionFacts:
     policy: tuple = ()
     declared_by: str = None
     review: str = None                  # state of the latest review of the plan in force
+    review_by_user: bool = False        # that review is a person's own (Q438)
     # P9: the state of the plan approval whose action_hash equals the one
     # recomputed for the plan in force (None: there is none), the DENY this
     # transaction recorded for the mission's plan (a policy decision id), and
@@ -200,17 +201,19 @@ def plan_needs_approval(mission, f):
 def all_tasks_done(mission, f):
     if f.plan_version is None or not f.tasks:
         return _r('all_tasks_done', False, 'no active plan with tasks')
-    open_ = [t.key for t in f.tasks
-             if t.kind != 'human' and t.state not in ('SUCCEEDED', 'SKIPPED')]
+    work = [t for t in f.tasks if t.kind != 'human']
+    open_ = [t.key for t in work if t.state not in ('SUCCEEDED', 'SKIPPED', 'CANCELLED')]
     if open_:
         return _r('all_tasks_done', False, 'tasks not done: %s' % ', '.join(open_))
+    if work and all(t.state == 'CANCELLED' for t in work):
+        return _r('all_tasks_done', False, 'every task was cancelled')
     # P13 (D11): mission verification runs on the mission branch, so every
     # worktree task's verified result must be merged there (or abandoned)
     unmerged = [t.key for t in f.tasks
                 if t.integration is not None and t.integration not in ('MERGED', 'ABANDONED')]
     if unmerged:
         return _r('all_tasks_done', False, 'results not merged yet: %s' % ', '.join(unmerged))
-    return _r('all_tasks_done', True, 'every non-human task succeeded or was skipped')
+    return _r('all_tasks_done', True, 'every non-human task succeeded, was skipped or was cancelled')
 
 
 def verified(mission, f):
@@ -279,6 +282,10 @@ def accepted(mission, f):
         return _r('accepted', False, 'incomplete hand-back without a waiver: %s; the coordinator '
                   'waives each with a reason first (Q321)'
                   % ', '.join('%s (%s)' % (ex, why) for ex, why in f.handback_open))
+    gone = [t.key for t in f.tasks if t.state == 'CANCELLED']
+    if f.review == 'ACCEPTED' and gone and not f.review_by_user:
+        return _r('accepted', False, 'cancelled tasks: %s; only you accept the result without '
+                  'them' % ', '.join(gone))
     if f.review == 'ACCEPTED':
         return _r('accepted', True, 'the latest review of the plan in force accepts it')
     return _r('accepted', False, 'no accepting review of the plan in force'

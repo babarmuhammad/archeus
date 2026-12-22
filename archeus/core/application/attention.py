@@ -12,6 +12,7 @@ from ...infra.db import rows
 from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
 from ..domain import entities
+from .commands import active_plan, cancelled_tasks
 from .queries import _homes, approval_view
 from .public import public_event, system_value
 
@@ -57,6 +58,13 @@ def _no_resource(conn, mission_id):
     return found
 
 
+def _all_cancelled(conn, mission_id):
+    plan = active_plan(conn, mission_id)
+    work = plan and [t.entity for t in rows.where(conn, entities.Task, plan_id=plan.entity.id)
+                     if t.entity.kind != 'human']
+    return bool(work) and all(t.state == 'CANCELLED' for t in work)
+
+
 def _denial_pause(conn, mission_id):
     """Why the denial limit paused this PAUSED mission, or None: its last move says so."""
     last = conn.execute("SELECT payload FROM events WHERE subject_kind = 'mission' AND "
@@ -64,6 +72,27 @@ def _denial_pause(conn, mission_id):
                         "ORDER BY seq DESC LIMIT 1", (mission_id,)).fetchone()
     said = (_body(last[0]) or {}).get('reason') if last else None
     return said if isinstance(said, str) and said.startswith(DENIAL_PAUSE) else None
+
+
+def _review_wait(conn, mission_id):
+    """(reason code, reason) of a REVIEWING mission that waits on the person for more than
+    the verdict: cancelled tasks (Q438), or objections none of which was confirmed (Q433)."""
+    plan = active_plan(conn, mission_id)
+    if plan is None:
+        return None
+    done = rows.where(conn, entities.Review, plan_id=plan.entity.id)
+    last = done[-1].entity if done else None
+    if last is not None and last.state == 'ACCEPTED' and last.principal_id is not None:
+        return None                             # accepted; a hand-back waiver is what is left
+    gone = cancelled_tasks(conn, plan.entity.id)
+    if gone:
+        return 'cancelled_tasks', ('Cancelled and not done: %s. Accept the result without them, '
+                                   'request changes, or reject.'
+                                   % ', '.join('%s (%s)' % (t.title, t.key) for t in gone))
+    if last is not None and last.state == 'CHANGES_REQUESTED' and last.dropped:
+        return 'objections_unconfirmed', ('None of the reviewer\'s objections was confirmed. '
+                                          'Accept the result, request changes, or reject.')
+    return None
 
 
 def _mission_of_task(conn, task_id):
@@ -116,7 +145,17 @@ def attention(conn, now=None, *, homes=None):
             asked = system_value('; '.join(pb.get('questions') or ()), homes) or None
             items.append(_item('mission', 'mission', r, m.state, pb.get('kind') or 'blocked',
                                asked, m.id, m.project_id))
+        elif m.state == 'REVIEWING':
+            wait = _review_wait(conn, m.id)
+            if wait:
+                items.append(_item('mission', 'mission', r, m.state, wait[0],
+                                   system_value(wait[1], homes), m.id, m.project_id))
         elif m.state == 'BLOCKED' and m.held_from == 'EXECUTING':
+            if _all_cancelled(conn, m.id):
+                items.append(_item('mission', 'mission', r, m.state, 'all_cancelled',
+                                   'Every task was cancelled, so there is no result. Cancel the '
+                                   'mission.', m.id, m.project_id))
+                continue
             route = _no_resource(conn, m.id)
             if route:
                 said = route.get('explanation')

@@ -52,7 +52,7 @@ def _public_verification(body, homes):
 
 def _public_review(body, homes):
     return system_value(body, homes, authored=tuple((k,) for k in
-                        (*entities.REVIEW_LISTS, 'summary', 'reviewer')))
+                        (*entities.REVIEW_LISTS, 'summary', 'reviewer')) + (('dropped',),))
 
 
 def view(row):

@@ -57,7 +57,7 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
             {current === 'outcome' && <Outcome m={mission} />}
             {current === 'plan' && <PlanTab snap={plan} mission={mission} />}
             {current === 'now' && <NowTab mission={mission} plan={plan.data} />}
-            {current === 'evidence' && <Evidence id={id} m={mission} />}
+            {current === 'evidence' && <Evidence id={id} m={mission} plan={plan.data} />}
             {current === 'why' && <Why m={mission} plan={plan.data} />}
             {current === 'timeline' && <TimelineTab id={id} />}
             {current === 'trace' && <TraceTab id={id} />}
@@ -591,7 +591,8 @@ function InventoryBlock({ x }: { x: Execution }) {
   );
 }
 
-function Evidence({ id, m }: { id: string; m: Mission }) {
+function Evidence({ id, m, plan }: { id: string; m: Mission; plan?: MissionPlan }) {
+  const gone = plan?.plan?.tasks.filter((t) => t.state === 'CANCELLED') ?? [];
   const v = useRead<VerificationList>(paths.listVerifications(id));
   const r = useRead<ReviewList>(paths.listReviews(id));
   return (
@@ -632,6 +633,8 @@ function Evidence({ id, m }: { id: string; m: Mission }) {
                     <StateBadge machine="review" state={x.state} /> {x.reviewer} · verdict {x.verdict ?? '—'}
                     {!x.independent ? <p className="hint">Not an independent review: no other resource was free, or no agent had done the work.</p> : null}
                     {(x.requirements_missing as string[] | undefined)?.length ? <p>Missing: {(x.requirements_missing as string[]).join('; ')}</p> : null}
+                    {x.dropped?.map((d, i) => <p key={i}>Dropped, not confirmed: {d.objection} ({d.reason})</p>)}
+                    {m.state === 'REVIEWING' && x.dropped?.length && !(x.requirements_missing as string[] | undefined)?.length && !(x.regressions as string[] | undefined)?.length ? <p className="hint">No objection was confirmed. The decision is yours.</p> : null}
                   </li>
                 ))}
               </ul>
@@ -640,6 +643,7 @@ function Evidence({ id, m }: { id: string; m: Mission }) {
             )
           }
         </Loadable>
+        {m.state === 'REVIEWING' && gone.length ? <p>Cancelled and not done: {gone.map((t) => `${t.key} · ${t.title}`).join('; ')}. Accept the result without them, request changes, or reject.</p> : null}
         {m.state === 'REVIEWING' ? <UserReview id={id} /> : null}
       </Section>
     </>

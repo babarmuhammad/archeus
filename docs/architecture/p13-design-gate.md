@@ -544,6 +544,12 @@ cut: a reviewer that sees only file names and passing checks cannot judge a crit
 transcript, no provider-private state. An answer is dropped, and the review asked again, when the
 mission's objective, outcome, requirements, constraints or criteria changed while the call ran.
 
+Amended 2026-12-22 (fyq1712, owner answer Q433): a `changes_requested` answer's objections
+(`requirements_missing`, `regressions`) are checked by one more `review` call over the same change
+before they are recorded; the unconfirmed ones move to `Review.dropped` with the reason, and with
+none left the mission stays in REVIEWING for the person. A check that fails, is refused or cannot
+read the whole change drops nothing.
+
 ### 14.3 Independence
 
 The worker asks the router for the call with the resources that executed the plan's tasks
