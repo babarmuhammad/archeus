@@ -462,6 +462,27 @@ def test_a_crash_while_recording_ends_the_call_failed_and_still_raises(rig, monk
     assert rig.where(entities.Plan) == []
 
 
+def test_a_call_that_cannot_be_ended_does_not_hide_why_the_plan_was_not_recorded(rig, monkeypatch):
+    mid, seq = started(rig)
+    rig.answer_with(task_answer())
+
+    def boom(tx, **_kw):
+        raise RuntimeError('rig: the recording broke')
+
+    def no_end(*_a, **_kw):
+        raise RuntimeError('rig: the end broke too')
+    monkeypatch.setattr(rig.planning, 'apply', boom)
+    monkeypatch.setattr(rig.worker, '_end', no_end)
+    with pytest.raises(RuntimeError, match='rig: the recording broke'):
+        rig.worker.plan(mid, seq, 'the mission changed')
+
+
+def test_a_settled_event_leaves_no_failure_count_behind(rig):
+    rig.worker.failures.update({('m1', 5): 1, ('m1', 6): 1, 6: 2})
+    rig.worker._forget(5)
+    assert rig.worker.failures == {('m1', 6): 1, 6: 2}
+
+
 def test_the_answer_of_a_call_that_never_ran_only_notes_the_mission(rig):
     """worker.py plan(): `c.state != 'ok'` -> Planning.note — a call that ended
     itself (gated, unavailable, invalid) is only noted: the mission waits with

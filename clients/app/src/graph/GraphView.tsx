@@ -20,7 +20,7 @@ import { browserHost, Loop } from './loop.ts';
 import { allExpanded, around, build, depthAlphas, haloed, hiddenStubs, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model.ts';
 import { drawSwatch, frame, type Camera, type DrawStats, type Layer } from './render.ts';
 import { applyLegend, legendRows, liveHidden, type LegendRow } from './legend.ts';
-import { doubleTap, selected as selectedEdge, start, step, type Walk } from './keys.ts';
+import { cross, doubleTap, selected as selectedEdge, start, step, type Walk } from './keys.ts';
 import { edgeWords } from './relations.ts';
 import { mirrorRows, type Around } from './mirror.ts';
 import { MIN_WIDTH, useWide } from './wide.ts';
@@ -486,7 +486,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
     const { hits, expanded: next } = search(model, expanded, q);
     setExpanded(next);
     if (hits[0]) {
-      setWalk({ at: hits[0], sel: 0, trail: [...walk.trail, walk.at] });
+      setWalk(cross(walk, hits[0]));
       setCentreOn({ k: hits[0] });
     } else {
       setCentreOn(null);
@@ -675,7 +675,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
             lastTap.current = second ? null : { k, t };
             if (second) return open(k); // A12: double-tap opens
           }
-          setWalk({ at: k, sel: 0, trail: walk.at && walk.at !== k ? [...walk.trail, walk.at] : walk.trail });
+          setWalk(walk.at && walk.at !== k ? cross(walk, k) : { ...walk, at: k, sel: 0 });
         }}
         onPointerCancel={(e) => void lift(e)}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
