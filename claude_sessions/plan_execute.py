@@ -30,8 +30,8 @@ PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
 # PLAN_TIMEOUT_MAX.
 _PLAN_TIMEOUT = 900
 
-# not proc.RUN_LIMIT: that one is for pip restores
-PLAN_TIMEOUT_MAX = 3600
+# half an hour (owner Q391); its own constant because proc.RUN_LIMIT is for pip restores
+PLAN_TIMEOUT_MAX = 1800
 
 
 def _env_timeout():

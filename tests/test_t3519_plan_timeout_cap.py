@@ -15,48 +15,48 @@ def _clean_env(monkeypatch):
 
 
 def test_ceiling_is_its_own_named_constant():
-    """The cap is PLAN_TIMEOUT_MAX=3600 in plan_execute, not proc.RUN_LIMIT."""
-    assert plan_execute.PLAN_TIMEOUT_MAX == 3600
+    """The cap is PLAN_TIMEOUT_MAX=1800 in plan_execute, not proc.RUN_LIMIT."""
+    assert plan_execute.PLAN_TIMEOUT_MAX == 1800
 
 
-def test_env_value_above_ceiling_is_capped_to_3600(monkeypatch):
+def test_env_value_above_ceiling_is_capped_to_1800(monkeypatch):
     _clean_env(monkeypatch)
     monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '7200')
-    assert plan_execute._env_timeout() == 3600
-    assert plan_execute._plan_timeout() == 3600
+    assert plan_execute._env_timeout() == 1800
+    assert plan_execute._plan_timeout() == 1800
 
 
-def test_env_value_of_3000_is_kept(monkeypatch):
-    """3000 used to be silently cut to proc.RUN_LIMIT (1800)."""
+def test_env_value_of_1500_is_kept(monkeypatch):
+    """A value under the ceiling is used as given."""
     _clean_env(monkeypatch)
-    monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '3000')
-    assert plan_execute._env_timeout() == 3000
-    assert plan_execute._plan_timeout() == 3000
+    monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '1500')
+    assert plan_execute._env_timeout() == 1500
+    assert plan_execute._plan_timeout() == 1500
 
 
-def test_settings_value_above_ceiling_is_capped_and_3000_kept(monkeypatch):
+def test_settings_value_above_ceiling_is_capped_and_1500_kept(monkeypatch):
     _clean_env(monkeypatch)
     monkeypatch.setattr(_c, 'load_settings', lambda: {'plan_timeout_sec': 7200})
-    assert plan_execute._plan_timeout() == 3600
-    monkeypatch.setattr(_c, 'load_settings', lambda: {'plan_timeout_sec': 3000})
-    assert plan_execute._plan_timeout() == 3000
+    assert plan_execute._plan_timeout() == 1800
+    monkeypatch.setattr(_c, 'load_settings', lambda: {'plan_timeout_sec': 1500})
+    assert plan_execute._plan_timeout() == 1500
 
 
 def test_proc_run_limit_change_does_not_move_the_ceiling(monkeypatch):
     """Changing the pip-restore limit must not move the plan ceiling in
     either direction: a lower RUN_LIMIT must not clamp, a higher one must
-    not raise the cap above 3600."""
+    not raise the cap above 1800."""
     _clean_env(monkeypatch)
     monkeypatch.setattr(proc, 'RUN_LIMIT', 100)
-    monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '3000')
-    assert plan_execute._env_timeout() == 3000
-    assert plan_execute._plan_timeout() == 3000
+    monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '1500')
+    assert plan_execute._env_timeout() == 1500
+    assert plan_execute._plan_timeout() == 1500
     monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '7200')
-    assert plan_execute._env_timeout() == 3600
-    assert plan_execute._plan_timeout() == 3600
+    assert plan_execute._env_timeout() == 1800
+    assert plan_execute._plan_timeout() == 1800
     monkeypatch.delenv('ARCHEUS_PLAN_TIMEOUT')
-    monkeypatch.setattr(_c, 'load_settings', lambda: {'plan_timeout_sec': 3000})
-    assert plan_execute._plan_timeout() == 3000
+    monkeypatch.setattr(_c, 'load_settings', lambda: {'plan_timeout_sec': 1500})
+    assert plan_execute._plan_timeout() == 1500
 
 
 def test_default_is_unchanged(monkeypatch):

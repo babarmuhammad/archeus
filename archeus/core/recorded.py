@@ -70,8 +70,11 @@ def failures(conn, plan_id, subject):
     """(attempt or None, [(name, result, detail, output)], how many more failed checks,
     [criterion texts], note) of the newest execution of *subject* (a task, or the mission,
     which has none) whose verification failed under plan *plan_id*, or None."""
-    bad = [r.entity for r in rows.where(conn, entities.Verification, plan_id=plan_id)
-           if r.entity.state == 'FAILED' and r.entity.subject == subject]
+    # a mission's rows are one per criterion and have no execution: the newest of each counts
+    latest = {(v.execution_id, v.criterion, None if subject.kind == 'mission' else v.id): v
+              for v in (r.entity for r in rows.where(conn, entities.Verification, plan_id=plan_id))
+              if v.subject == subject}
+    bad = [v for v in latest.values() if v.state == 'FAILED']
     if not bad:
         return None
     last = bad[-1]
