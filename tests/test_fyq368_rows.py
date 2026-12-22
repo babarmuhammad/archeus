@@ -24,7 +24,7 @@ from archeus.infra.db import connection
 def test_9085_f3_package_json_with_bom_keeps_deps_and_test_script(tmp_path):
     body = json.dumps({'scripts': {'test': 'jest'}, 'dependencies': {'left-pad': '1.0.0'}})
     (tmp_path / 'package.json').write_bytes(b'\xef\xbb\xbf' + body.encode('utf-8'))
-    deps = inspection._dependencies(str(tmp_path), [])
+    deps = inspection._dependencies(str(tmp_path), [], [])
     assert [d['name'] for d in deps] == ['left-pad']
     tests, _builds = inspection._commands(str(tmp_path), deps)
     assert 'npm test' in tests

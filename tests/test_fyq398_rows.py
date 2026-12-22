@@ -62,7 +62,7 @@ def test_signal_during_request_write_removes_part(tmp_path, monkeypatch):
 def test_manifest_names_match_in_any_case(tmp_path):
     (tmp_path / 'cargo.toml').write_bytes(b'[dependencies]\nserde = "1.0"\n')
     (tmp_path / 'GO.MOD').write_bytes(b'module example.com/x\n\nrequire github.com/a/b v1.2.3\n')
-    deps = inspection._dependencies(str(tmp_path), [])
+    deps = inspection._dependencies(str(tmp_path), [], [])
     assert {(d['name'], d['manifest']) for d in deps} == {
         ('serde', 'Cargo.toml'), ('github.com/a/b', 'go.mod')}
 

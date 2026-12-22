@@ -563,7 +563,8 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                         if os.path.isfile(full) and os.path.getsize(full) > skillscan._MAX_BYTES:
                             return False, (f'{fn} is larger than {skillscan._MAX_BYTES} bytes, '
                                            'so nothing was installed')
-                        rel = os.path.relpath(full, tmp).replace('\\', '/')
+                        # elsewhere a backslash is part of a file's name: renaming it hid the file from the scan
+                        rel = os.path.relpath(full, tmp).replace(os.sep, '/')
                         sub = os.path.relpath(full, d)
                         for root in roots:
                             plan.append((rel, os.path.join(root, name, sub), 'skill'))

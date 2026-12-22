@@ -213,7 +213,7 @@ def _pyproject(text):
     return [d for d in (_requirement(a or b, 'pyproject.toml') for a, b in items) if d]
 
 
-def _dependencies(root, notes):
+def _dependencies(root, notes, unread):
     deps = []
     for name in sorted(os.listdir(root)):
         p = os.path.join(root, name)
@@ -253,6 +253,7 @@ def _dependencies(root, notes):
                     deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})
         except (OSError, ValueError, AttributeError, RecursionError) as e:
             notes.append('%s could not be read: %s' % (name, e))
+            unread.append(name)
     return deps
 
 
@@ -307,8 +308,8 @@ def inspect(path):
     edges = sorted({(e['source'][5:], e['target'][5:]) for e in graph['dep_edges']
                     if e['source'].startswith('file:') and e['target'].startswith('file:')
                     and e['source'][5:] in fileset and e['target'][5:] in fileset})
-    notes = []
-    deps = _dependencies(root, notes)
+    notes, unread = [], []
+    deps = _dependencies(root, notes, unread)
     tests, builds = _commands(root, deps)
     langs = {}
     for f in files:
@@ -336,6 +337,8 @@ def inspect(path):
     payload = {'extractor_version': EXTRACTOR_VERSION, 'files': files,
                'edges': [list(e) for e in edges], 'dependencies': deps,
                'truncated': truncated, 'nested': nested}
+    if unread:
+        payload['unread_manifests'] = unread
     return observation, payload
 
 

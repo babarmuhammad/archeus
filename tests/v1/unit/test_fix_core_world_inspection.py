@@ -27,7 +27,7 @@ def test_a_commented_out_pyproject_dependency_is_not_a_dependency():
 def test_a_package_json_that_is_not_the_expected_shape_is_a_note_not_a_crash(tmp_path, body):
     (tmp_path / 'package.json').write_text(body)
     notes = []
-    inspection._dependencies(str(tmp_path), notes)
+    inspection._dependencies(str(tmp_path), notes, [])
     inspection._commands(str(tmp_path), [])
 
 
