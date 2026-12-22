@@ -136,3 +136,10 @@ class Planning:
         _block(tx, actor, m, {'kind': 'call', 'outcome': outcome, 'detail': detail,
                               'round_seq': round_seq, 'route_decision_id': route_decision_id})
         return {'recorded': False, 'blocked': 'call', 'outcome': outcome}
+
+    def note_wait(self, tx, *, actor, mission_id, detail):
+        """Say on a waiting mission why an answer did not plan it again. What it waits on
+        stays, so the next answer still does."""
+        m = lifecycle.load(tx, entities.Mission, mission_id).entity
+        if m.planning_blocked:
+            _block(tx, actor, m, dict(m.planning_blocked, detail=detail))

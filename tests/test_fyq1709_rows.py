@@ -77,17 +77,20 @@ def test_an_unreadable_waiting_list_leaves_each_waiting_mission_a_note(
     settle(rig)
     assert rig.effect(seq).startswith('quarantined:')
     blocked = rig.mission().planning_blocked
-    assert (blocked['outcome'], blocked['round_seq']) == ('failed', seq)
+    assert (blocked['kind'], blocked['outcome'], blocked['round_seq']) == (kind, 'gated', 1)
     assert 'unreadable' in blocked['detail']
-
-    _terms(rig)                                             # the note ends the wait for good
-    assert rig.calls.seen == []
 
     def never(*a, **kw):
         raise OSError('rig: unreadable')
 
     monkeypatch.setattr(W, 'rows', SimpleNamespace(where=never, get=rows.get))
     assert rig.effect(_terms(rig)).startswith('quarantined:')    # no list, so no note; no loop
+
+    monkeypatch.setattr(W, 'rows', rows)
+    rig.answer_with(task_answer())
+    rig.fire(type_, subject, payload={})                    # its round never ran: it still waits
+    settle(rig)
+    assert len(rig.calls.seen) == 1
 
 
 @pytest.mark.parametrize('state', ['ENDED_OK', 'PAUSING'])

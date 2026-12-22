@@ -118,7 +118,7 @@ class Planner:
                 try:
                     for mid in self._waiting(RETRIES[e.type]):
                         if (mid, e.seq) not in self.done:
-                            self._note_failed(mid, e.seq, why)
+                            self._do(self.planning.note_wait, mission_id=mid, detail=why)
                 except Exception:       # still unreadable: nothing to note, and no loop
                     log.exception('the missions waiting on event %d were not noted', e.seq)
             self._forget(e.seq)
