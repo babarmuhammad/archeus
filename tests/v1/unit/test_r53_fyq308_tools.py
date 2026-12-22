@@ -61,7 +61,7 @@ def test_a_pypi_version_that_is_a_version_is_kept(gen_metrics, monkeypatch):
 
 
 def test_an_image_over_the_pixel_cap_is_refused_from_its_header(tmp_path, monkeypatch):
-    from PIL import Image
+    Image = pytest.importorskip('PIL.Image')
     optimize_images = load_tool('optimize_images')
     path = tmp_path / 'big.png'
     Image.new('RGB', (20, 20), 'white').save(path)

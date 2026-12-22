@@ -15,6 +15,7 @@ def _load():
 
 
 def test_put_never_writes_through_a_planted_tmp_name(tmp_path):
+    pytest.importorskip('PIL.Image')          # the tool imports it at its top
     mod = _load()
     victim = tmp_path / 'outside.bin'
     victim.write_bytes(b'KEEP')
