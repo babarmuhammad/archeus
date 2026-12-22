@@ -382,7 +382,7 @@ _CHECK_FILES = re.compile(
     r'^\.github/(workflows|actions)/|^\.circleci/|^(\.gitlab-ci\.yml|azure-pipelines\.yml)$'
     r'|(^|/)(Jenkinsfile|\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|noxfile\.py|Makefile'
     r'|(jest|vitest|playwright)\.config\.(json|[cm]?[jt]s))$', re.I)
-#: a TOML table header; an array element is indented or ends with a comma
+#: a TOML table header
 _TABLE = re.compile(r'^\[\[?\s*([A-Za-z0-9_-]+(?:\s*\.\s*(?:"[^"]*"|\'[^\']*\'|[A-Za-z0-9_-]+))*)'
                     r'\s*\]\]?\s*(?:#.*)?$')
 #: `[tool.*]` tables that hold dependencies, not how checks run
@@ -401,6 +401,8 @@ def _tool_tables(text):
             table = re.sub(r'\s', '', m.group(1))
             continue
         line = line.strip()
+        if _TABLE.match(line):          # indented: a table header or the end of an array
+            raise ValueError('a header that cannot be told from an array')
         name = table or line.split('=')[0].strip()
         if (line and not line.startswith('#') and re.match(r'tool(\.|$)', name)
                 and not _DEPENDENCY_TABLE.fullmatch(name)):

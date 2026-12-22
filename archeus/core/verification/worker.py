@@ -236,15 +236,21 @@ class VerifyWorker:
             return V.unreadable('no revision to compare')
         changes = self.node.git_changes(workspace, base, revision)
         # a worktree was snapshotted; in place, what nobody committed is only on disk
+        edited = self.node.git_changes(workspace, revision) if in_place else []
         loose = self.node.git_untracked(workspace) if in_place else []
-        if changes is None or loose is None:
+        if changes is None or edited is None or loose is None:
             return V.unreadable('git could not list the change')
+        now = {p: s for s, p in changes}
+        now.update((p, 'D' if s == 'D' else now.get(p, s)) for s, p in edited)
+        now.update((p, 'M' if p in now else 'A') for p in loose)
+        on_disk = {p for _s, p in edited} | set(loose)
 
-        def texts(status, path):
+        def texts(status, path):        # what is only on disk is not read, so it asks
             return ('' if status == 'A' else self.node.git_file(workspace, base, path),
-                    '' if status == 'D' else self.node.git_file(workspace, revision, path))
+                    '' if status == 'D' else None if path in on_disk
+                    else self.node.git_file(workspace, revision, path))
         note = evidence.judging_note(evidence.judging_files(
-            changes + [('A', p) for p in loose], texts))
+            [(s, p) for p, s in now.items()], texts))
         return None if note is None else scrub_text(redact(note), homes)
 
     def _asked_up_front(self, m, t, e, workspace, revision, base):
