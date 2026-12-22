@@ -908,6 +908,8 @@ export interface PolicyRule {
   decision: string;
   revision: number;
   retired_at?: string | null;
+  last_used_at?: string | null;
+  unused?: boolean;
   [field: string]: unknown;
 }
 
@@ -1193,6 +1195,12 @@ export interface RouteDecisionList {
 export interface RuleWritten {
   id: string;
   version: number;
+  [field: string]: unknown;
+}
+
+export interface RulesRetired {
+  retired: string[];
+  skipped: Record<string, unknown>[];
   [field: string]: unknown;
 }
 
@@ -1753,6 +1761,11 @@ export interface RetireRuleRequest {
   idempotency_key: string;
 }
 
+export interface RetireUnusedRulesRequest {
+  rule_ids: string[];
+  idempotency_key: string;
+}
+
 export interface SetProfileRequest {
   scope: 'user' | 'mission';
   mission_id?: string | null;
@@ -2063,6 +2076,8 @@ export const api = {
     send<RuleWritten>('POST', '/v1/policies/rules', body),
   retireRule: (send: Send, id: string, body: RetireRuleRequest) =>
     send<RuleWritten>('POST', '/v1/policies/rules/' + seg(id) + '/retire', body),
+  retireUnusedRules: (send: Send, body: RetireUnusedRulesRequest) =>
+    send<RulesRetired>('POST', '/v1/policies/rules/retire-unused', body),
   setProfile: (send: Send, body: SetProfileRequest) =>
     send<ProfileSet>('POST', '/v1/policies/profile', body),
   simulatePolicy: (send: Send, body: SimulatePolicyRequest) =>

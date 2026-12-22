@@ -1009,6 +1009,11 @@ def retire_rule(req):
     return 200, req.run(req.api.authorization.retire_rule, {'rule_id': req.params['id']})
 
 
+def retire_unused_rules(req):
+    return 200, req.run(req.api.authorization.retire_unused_rules,
+                        {'rule_ids': req.body['rule_ids']})
+
+
 def set_profile(req):
     b = req.body
     return 200, req.run(req.api.authorization.set_profile, {
@@ -1429,6 +1434,8 @@ ROUTES = (
           schemas.CREATE_RULE, 'RuleWritten'),
     Route('POST', '/v1/policies/rules/{id}/retire', retire_rule, 'admin', 'required',
           schemas.KEYED, 'RuleWritten'),
+    Route('POST', '/v1/policies/rules/retire-unused', retire_unused_rules, 'admin', 'required',
+          schemas.RETIRE_UNUSED, 'RulesRetired'),
     Route('POST', '/v1/policies/profile', set_profile, 'admin', 'required',
           schemas.SET_PROFILE, 'ProfileSet'),
     Route('POST', '/v1/policies/simulate', simulate_policy, 'observe', None, schemas.SIMULATE,
@@ -1503,7 +1510,7 @@ _NAMED = {
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
         'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',
         'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
-        'POST /v1/policies/profile',
+        'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',
         'POST /v1/projects', 'POST /v1/provider-terms/{id}',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',

@@ -24,3 +24,8 @@ export function policyProblem(d: PolicyDraft): string | null {
 
 /** The budgets a draft sets: only the filled ones (a blank one is removed). */
 export const draftBudgets = (d: PolicyDraft) => Object.fromEntries(BUDGETS.filter(([k]) => d[k].trim()).map(([k]) => [k, Number(d[k])]));
+
+/** The rules Core calls unused (Q430). */
+export const unusedRules = <T extends { unused?: boolean }>(rules: T[]): T[] => rules.filter((r) => r.unused);
+
+export const lastUse = (at: string | null | undefined): string => at?.slice(0, 10) ?? 'never';

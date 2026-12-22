@@ -215,6 +215,15 @@ after it — "allow pushes for the next two hours"), `source` (`builtin` | `prof
 both are events with before/after (domain-model §10). Decisions snapshot the rule **contents** they
 used, so a retired rule never changes what an old decision says.
 
+**Unused ALLOW rules** (owner Q430): no rule retires or expires by itself; an end date the user
+gave (`expires_at`) still applies. A rule was **used** when a recorded decision has an item whose
+`deciding_rule` is the rule and whose `decision` is ALLOW (a simulation records none; a rule that
+only matched, or whose item asked or was denied, was not used). `GET /v1/policies` gives each live
+user ALLOW rule `last_used_at` (null: never) and `unused` (no use for 30 days, counted from the
+last use, or from the rule's creation when never used). Retiring them is one user action naming
+the rules shown; Core judges each again and skips one used since. The read scans the decisions
+recorded since the oldest live ALLOW rule; it has no index and no stored last use.
+
 ### 4.4 The implicit TASK contract rule [new] (**D6**)
 
 At the dispatch and action stages, a class **outside** the task's `declared ∪ implied` items is
@@ -799,6 +808,7 @@ event is added.
 | `expire_due(now)` | the sweep |
 | `evaluate_action` | action stage: records; ASK → Approval(action); a covered ASK → ALLOW + CONSUMED (P11 caller) |
 | `create_rule`, `retire_rule`, `set_profile` | admin commands, with before/after events |
+| `retire_unused_rules` | admin; `retire_rule` for each named rule that is still unused (§4.3), in one transaction |
 | `simulate` | pure evaluation of a hypothetical action (optionally with hypothetical rules); writes nothing |
 
 `archeus/core/policy/` holds the pure parts: `engine.py` (`PolicyEngine`, `is_stub = False`),
@@ -813,6 +823,7 @@ event is added.
 | `GET /v1/policies` | observe | — | active rules (built-in, profiles expanded, user), profiles, `policy_version` |
 | `POST /v1/policies/rules` | **admin** | required | create a rule (or a revision: `supersedes_rule_id`) |
 | `POST /v1/policies/rules/{id}/retire` | **admin** | required | |
+| `POST /v1/policies/rules/retire-unused` | **admin** | required | `{rule_ids}` → `{retired, skipped: [{id, why}]}` (§4.3) |
 | `POST /v1/policies/profile` | **admin** | required | `{scope: user | mission, mission_id?, profile}` |
 | `POST /v1/policies/simulate` | observe | — | writes nothing |
 | `GET /v1/policy-decisions` (`?mission`, `?stage`) · `GET /v1/policy-decisions/{id}` | observe | — | |

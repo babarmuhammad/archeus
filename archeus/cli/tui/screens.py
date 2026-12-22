@@ -948,6 +948,7 @@ def autonomy(app, doc):
                 + ('  ' + app.st.paint('locked', 'text-2') if r.get('locked') else '')
                 + ('  ' + app.st.paint('retired', 'state.paused') if r.get('retired_at') else ''),
                 acts=acts)
+    unused_rules(app, doc, p['rules'])
     doc.h('What would happen if…')
     got = app.ui.get('simulation')
 
@@ -967,6 +968,24 @@ def autonomy(app, doc):
                 + app.st.paint(' (nothing was done)', 'text-2'))
     else:
         doc.empty('[W] asks the policy about one action; nothing is done.')
+
+
+def unused_rules(app, doc, rules):
+    """The ALLOW rules Core calls unused (Q430), and the one action that retires those shown."""
+    unused = [r for r in rules if r.get('unused')]
+    if not unused:
+        return
+    doc.h('Not used for 30 days · %d' % len(unused))
+    for r in unused:
+        doc.add('  ' + T(app, '%s · %s → %s' % (r['scope_level'], r['action_class'], r['decision']))
+                + app.st.paint(' · last used: ', 'text-2')
+                + T(app, str(r.get('last_used_at') or 'never')[:10]))
+    ids = [r['id'] for r in unused]
+    doc.act('R', 'Retire all %d' % len(ids), 'admin',
+            lambda k, v: app.core.post(endpoints.retire_unused_rules(),
+                                       {'rule_ids': ids, 'idempotency_key': k}),
+            reread=[endpoints.get_policies()], ident='retire-unused:' + ','.join(ids),
+            confirm='Retire these rules: the policy stops applying them.')
 
 
 def automations(app, doc):

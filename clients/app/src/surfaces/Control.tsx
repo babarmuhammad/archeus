@@ -33,7 +33,7 @@ import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '.
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
-import { BUDGETS, draftBudgets, policyProblem, type PolicyDraft } from '../state/policy.ts';
+import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
@@ -133,10 +133,36 @@ function Autonomy() {
               <Empty>No rule of your own: the profile decides.</Empty>
             )}
           </Section>
+          <UnusedRules rules={p.rules} />
           <Simulate />
         </>
       )}
     </Loadable>
+  );
+}
+
+/** The ALLOW rules Core calls unused (Q430), and the one action that retires those shown. */
+function UnusedRules({ rules }: { rules: Policies['rules'] }) {
+  const unused = unusedRules(rules);
+  if (!unused.length) return null;
+  return (
+    <Section title={`Not used for 30 days · ${unused.length}`}>
+      <ul className="list">
+        {unused.map((r) => (
+          <li key={r.id}>
+            <span className="mono">{r.scope_level}</span> · {r.action_class} → <strong>{r.decision}</strong> · last used: {lastUse(r.last_used_at)}
+          </li>
+        ))}
+      </ul>
+      <ActionButton
+        label={`Retire all ${unused.length}`}
+        scope="admin"
+        confirm="Retire these rules: the policy stops applying them."
+        sig={unused.map((r) => r.id).join()}
+        run={(key) => api.retireUnusedRules(send(), { rule_ids: unused.map((r) => r.id), idempotency_key: key })}
+        reread={[paths.getPolicies()]}
+      />
+    </Section>
   );
 }
 
