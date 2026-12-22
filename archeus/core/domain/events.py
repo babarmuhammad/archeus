@@ -45,7 +45,8 @@ TYPES = (
     ('execution.prepared', 'execution', 'system', False,
      'a process of the execution is about to start (payload: process_seq, workdir, branch)'),
     ('execution.hook', 'execution', 'system', False,
-     'a hook request was answered (payload: seq, decision, reason)'),
+     'a hook request was answered (payload: seq, decision, reason; a policy denial adds '
+     'by_policy, the one that reaches the denial limit denial_limit)'),
     ('execution.handback_incomplete', 'execution', 'system', False,
      'an ok end\'s hand-back is flagged, never blocked (payload: report_status, missing: the '
      'labelled fields it lacks)'),
