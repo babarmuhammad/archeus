@@ -1540,7 +1540,8 @@ def evidence(app, doc, m, mp):
             doc.add('  ' + app.st.badge('review', x['state']) + '  ' + T(app, x['reviewer'])
                     + app.st.paint(' · verdict ') + T(app, x.get('verdict') or '—'))
             if not x.get('independent'):
-                doc.hint('Reviewed on the same resource — no other was free.', indent=4)
+                doc.hint('Not an independent review: no other resource was free, or no agent '
+                         'had done the work.', indent=4)
             if x.get('requirements_missing'):
                 doc.add('    ' + app.st.paint('Missing: ') + T(app, '; '.join(
                     x['requirements_missing'])))
