@@ -1042,11 +1042,17 @@ TYPES = {
     'PolicyRule': {'type': 'object', 'open': True, 'properties': {
         'id': {'type': 'string'}, 'scope_level': {'type': 'string'},
         'action_class': {'type': 'string'}, 'decision': {'type': 'string'},
-        'revision': {'type': 'integer'}, 'retired_at': {'type': 'string', 'nullable': True}},
+        'revision': {'type': 'integer'}, 'retired_at': {'type': 'string', 'nullable': True},
+        # a live user ALLOW rule only (Q430); null: never used
+        'last_used_at': {'type': 'string', 'nullable': True}, 'unused': {'type': 'boolean'}},
         'required': ['id', 'scope_level', 'action_class', 'decision', 'revision']},
     'RuleWritten': {'type': 'object', 'open': True, 'properties': {
         'id': {'type': 'string'}, 'version': {'type': 'integer'}},
         'required': ['id', 'version']},
+    'RulesRetired': {'type': 'object', 'open': True, 'properties': {
+        'retired': {'type': 'array', 'items': {'type': 'string'}},
+        'skipped': {'type': 'array', 'items': {'type': 'object'}}},
+        'required': ['retired', 'skipped']},
     'ProfileSet': {'type': 'object', 'open': True, 'properties': {
         'scope': {'type': 'string'}, 'profile': {'type': 'string', 'nullable': True}},
         'required': ['scope', 'profile']},
@@ -1205,6 +1211,9 @@ CREATE_RULE = {'type': 'object', 'properties': {
     'note': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
     'supersedes_rule_id': ID_NULL, 'idempotency_key': KEY},
     'required': ['scope_level', 'action_class', 'decision', 'idempotency_key']}
+RETIRE_UNUSED = {'type': 'object', 'properties': {
+    'rule_ids': {'type': 'array', 'maxItems': 1000, 'items': ID}, 'idempotency_key': KEY},
+    'required': ['rule_ids', 'idempotency_key']}
 SET_PROFILE = {'type': 'object', 'properties': {
     'scope': {'type': 'string', 'enum': ['user', 'mission']},
     'mission_id': ID_NULL,

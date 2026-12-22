@@ -581,13 +581,15 @@ def list_policy_decisions(conn, mission_id=None, stage=None, *, homes=None):
             for r in rows.listed(conn, entities.PolicyDecision, **eq)]
 
 
-def policies(conn):
+def policies(conn, now=None):
     """The policy in force: Core's own rules, the profiles, the user's rules
     (retired ones kept, marked), the user's default profile and the version."""
     from ..policy import rules as R
     from . import authorization
     u = authorization.owner(conn)
-    user = [view(r) for r in rows.listed(conn, entities.PolicyRule)]
+    use = authorization.allow_rule_use(conn, now or _now())
+    user = [dict(view(r), **use.get(r.entity.id, {}))
+            for r in rows.listed(conn, entities.PolicyRule)]
     return {'builtin': R.builtin(), 'profiles': {
         name: {c: {'decision': d, 'boundary': b} for c, (d, b) in table.items()}
         for name, table in R.PROFILES.items()},

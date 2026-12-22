@@ -79,7 +79,8 @@ def test_B4_p10_never_authorises_approves_or_changes_policy():
     link to P9 is reading the recorded dispatch decision."""
     forbidden = {'check_dispatch', 'evaluate', 'evaluate_task', 'evaluate_action', 'judge',
                  'record', 'record_plan_decision', 'decide', '_approve', '_approve_route',
-                 'create_rule', 'retire_rule', 'set_profile', 'simulate'}
+                 'create_rule', 'retire_rule', 'retire_unused_rules', 'set_profile',
+                 'simulate'}
     for rel in P10:
         assert not _calls(rel) & forbidden, (rel, _calls(rel) & forbidden)
         assert not {'..policy', '..policy.engine', '..policy.rules'} & _imports(rel), rel

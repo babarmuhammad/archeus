@@ -380,6 +380,10 @@ class endpoints:
         return _path('/v1/policies/rules/{id}/retire', id_)
 
     @staticmethod
+    def retire_unused_rules():
+        return _path('/v1/policies/rules/retire-unused')
+
+    @staticmethod
     def set_profile():
         return _path('/v1/policies/profile')
 

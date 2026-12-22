@@ -14,7 +14,8 @@ records what it answered (`PolicyDecision`, immutable), asks the user
     decide      decide / withdraw      (a user device; a cancelled mission)
     lifetime    supersede_for / expire_due
     action      evaluate_action        (the action stage; its caller is P11's hook)
-    policy      create_rule / retire_rule / set_profile / simulate
+    policy      create_rule / retire_rule / retire_unused_rules /
+               set_profile / simulate
 
 `action_hash` is the identity of the exact thing authorised and never
 contains the policy version (D7); the policy version is recorded beside it,
@@ -25,6 +26,7 @@ valid merely because it exists.
 import functools
 import hashlib
 import json
+import re
 from dataclasses import replace
 from datetime import timedelta, timezone
 
@@ -1160,6 +1162,60 @@ def retire_rule(tx, *, actor, rule_id):
     return {'id': rule_id, 'version': row.version, 'retired_at': row.entity.retired_at}
 
 
+#: How long an ALLOW rule may decide nothing before it is called unused (Q430).
+UNUSED_AFTER = timedelta(days=30)
+#: An item's `deciding_rule` and `decision` as a recorded body spells them: the two keys are
+#: neighbours in the sorted JSON. Read as text because SQLite 3.31 may have no json1.
+_ALLOWED_BY = re.compile(r'"deciding_rule": "([^"]+)", "decision": "ALLOW"')
+
+
+def allow_rule_use(conn, now):
+    """{rule id: {last_used_at, unused}} for every live user ALLOW rule. A use is a recorded
+    decision with an item the rule decided with ALLOW (a simulation records none); a rule
+    never used counts from its creation."""
+    live = {r.entity.id: r.created_at for r in rows.where(conn, entities.PolicyRule)
+            if r.entity.retired_at is None and r.entity.decision == 'ALLOW'
+            and r.entity.source == 'user'}
+    if not live:
+        return {}
+    last = {}
+    # one pass for all rules; no decision older than the oldest of them can name one
+    # ponytail: scans the decisions since then; a last-use column or table when that is slow
+    for at, body in conn.execute(
+            'SELECT created_at, body FROM policy_decisions WHERE created_at >= ?',
+            (min(live.values()),)):
+        for rule_id in _ALLOWED_BY.findall(body):
+            if rule_id in live and at > last.get(rule_id, ''):
+                last[rule_id] = at
+    cut = _parse(now) - UNUSED_AFTER
+    return {k: {'last_used_at': last.get(k), 'unused': _parse(last.get(k, made)) <= cut}
+            for k, made in live.items()}
+
+
+def retire_unused_rules(tx, *, actor, rule_ids):
+    """Retire the rules the person was shown as unused, judged again here: one that was used
+    since, or is no longer a live ALLOW rule, is skipped with the reason."""
+    _principal(tx, actor, 'admin')
+    use = allow_rule_use(tx.conn, tx.now)
+    retired, skipped = [], []
+    for rule_id in dict.fromkeys(rule_ids):
+        got = rows.get(tx.conn, entities.PolicyRule, rule_id)
+        if got is None:
+            why = 'not_found'
+        elif got.entity.retired_at is not None:
+            why = 'already_retired'
+        elif rule_id not in use:
+            why = 'not_an_allow_rule'
+        elif not use[rule_id]['unused']:
+            why = 'used_recently'
+        else:
+            retire_rule(tx, actor=actor, rule_id=rule_id)
+            retired.append(rule_id)
+            continue
+        skipped.append({'id': rule_id, 'why': why})
+    return {'retired': retired, 'skipped': skipped}
+
+
 def set_profile(tx, *, actor, scope, profile, mission_id=None):
     """The user's default autonomy, or a mission's (§5): admin only — the
     brain and a `control` device never raise autonomy (D5)."""
@@ -1237,6 +1293,7 @@ class Authorization:
 
     create_rule = staticmethod(create_rule)
     retire_rule = staticmethod(retire_rule)
+    retire_unused_rules = staticmethod(retire_unused_rules)
     set_profile = staticmethod(set_profile)
     expire_due = staticmethod(expire_due)
 

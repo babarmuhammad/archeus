@@ -109,6 +109,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/policies` | observe | — | — | — | `Policies` |
 | POST | `/v1/policies/rules` | admin | required | — | `CreateRuleRequest` | `RuleWritten` |
 | POST | `/v1/policies/rules/{id}/retire` | admin | required | — | `RetireRuleRequest` | `RuleWritten` |
+| POST | `/v1/policies/rules/retire-unused` | admin | required | — | `RetireUnusedRulesRequest` | `RulesRetired` |
 | POST | `/v1/policies/profile` | admin | required | — | `SetProfileRequest` | `ProfileSet` |
 | POST | `/v1/policies/simulate` | observe | — | — | `SimulatePolicyRequest` | `Simulation` |
 | GET | `/v1/policy-decisions` | observe | — | `mission`, `stage` | — | `PolicyDecisionList` |
@@ -1437,6 +1438,8 @@ interface PolicyRule {
   decision: string;
   revision: number;
   retired_at?: string | null;
+  last_used_at?: string | null;
+  unused?: boolean;
   [field: string]: unknown;
 }
 ```
@@ -1854,6 +1857,16 @@ interface RouteDecisionList {
 interface RuleWritten {
   id: string;
   version: number;
+  [field: string]: unknown;
+}
+```
+
+### `RulesRetired`
+
+```ts
+interface RulesRetired {
+  retired: string[];
+  skipped: Record<string, unknown>[];
   [field: string]: unknown;
 }
 ```
@@ -2694,6 +2707,15 @@ interface CreateRuleRequest {
 
 ```ts
 interface RetireRuleRequest {
+  idempotency_key: string;
+}
+```
+
+### `RetireUnusedRulesRequest`
+
+```ts
+interface RetireUnusedRulesRequest {
+  rule_ids: string[];
   idempotency_key: string;
 }
 ```
