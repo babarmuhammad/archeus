@@ -347,9 +347,9 @@ def classify_failure(detail):
         return 'timeout'
     if re.search(r'\b410\b', d):
         return 'gone'            # provider retired the id -- permanent
-    if 'limit' in d or '429' in d or 'quota' in d:
+    if 'limit' in d or re.search(r'\b429\b', d) or 'quota' in d:
         return 'limited'         # free-tier budget spent -- resets on a timer
-    if '403' in d or '401' in d or 'permission' in d:
+    if re.search(r'\b40[13]\b', d) or 'permission' in d:
         return 'auth'            # key not authorized for that provider
     return 'error'
 

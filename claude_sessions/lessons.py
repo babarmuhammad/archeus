@@ -65,7 +65,8 @@ def pending_sids(proj_folder, mem):
                 continue
             p = os.path.join(folder, nm)
             try:
-                if now - os.path.getmtime(p) < MIN_AGE_SEC:
+                mt = os.path.getmtime(p)
+                if now - mt < MIN_AGE_SEC:
                     continue                  # probably still running
                 if os.path.getsize(p) < 500:
                     continue                  # too small to learn from
@@ -74,7 +75,7 @@ def pending_sids(proj_folder, mem):
             if is_internal_session(p):
                 continue                      # archeus's own claude -p calls
             seen_sids.add(sid)
-            out.append((os.path.getmtime(p), sid))
+            out.append((mt, sid))
     return [sid for _mt, sid in sorted(out)]
 
 
