@@ -67,6 +67,7 @@ class App:
         self.mode = None                    # prompt / confirm / help / picker
         self.ui = {}                        # per-screen view state (never Core's state)
         self.keys = {}                      # action ident -> (its values, the key to use next)
+        self.unread = set()                 # unreadable answers already logged
         self.settle_at = None
         self.quit = False
         self.dirty = True
@@ -120,8 +121,11 @@ class App:
                 self.dirty = True
 
     def can(self, scope):
-        me = (self.read(endpoints.sync())['data'] or {}).get('client') or {}
-        return scope in (me.get('scopes') or [])
+        """Whether this client holds *scope*; None when Core's answer does not say readably."""
+        body = self.read(endpoints.sync())['data'] or {}
+        me = (body.get('client') or {}) if isinstance(body, dict) else None
+        scopes = (me.get('scopes') or []) if isinstance(me, dict) else None
+        return scope in scopes if isinstance(scopes, list) else None
 
     def signal(self, sig):
         if sig in ('unauthorized', 'self_revoked'):
@@ -244,11 +248,12 @@ class App:
     def build(self, width):
         doc = SC.Doc(self, width)
         r = self.route
-        if r['view'] == 'object':
-            SC.inspector(self, doc, r['kind'], r['id'], r.get('tab'))
-        else:
-            doc.title = SC.dest(r['view'])['label']
-            SC.SCREENS[r['view']](self, doc)
+        with SC.guarded(self, doc, 'this screen'):
+            if r['view'] == 'object':
+                SC.inspector(self, doc, r['kind'], r['id'], r.get('tab'))
+            else:
+                doc.title = SC.dest(r['view'])['label']
+                SC.SCREENS[r['view']](self, doc)
         self._doc = doc
         return doc
 
@@ -300,7 +305,8 @@ class App:
         return [self.st.line(x, width) for x in lines[:height]]
 
     def top_line(self, width):
-        att = (self.cache.get(endpoints.attention_items()) or {}).get('data') or {}
+        att = (self.cache.get(endpoints.attention_items()) or {}).get('data')
+        att = att if isinstance(att, dict) else {}
         cur = self.route['view'] if self.route['view'] != 'object' else self.under['view']
         parts = [self.st.paint('ARCHEUS', 'text', bold=True)]
         for d in DESTINATIONS:
@@ -490,10 +496,13 @@ class App:
         """Go to a destination, a loaded mission or a loaded project, or tell
         Archeus: the text goes to the primary conversation unparsed (no client
         grammar, p16 §5)."""
-        missions = ((self.cache.get(endpoints.list_missions()) or {}).get('data') or {}).get('missions', [])
-        projects = ((self.cache.get(endpoints.list_projects()) or {}).get('data') or {}).get('projects', [])
+        def loaded(path, key, name):
+            rows = SC._rows((self.cache.get(path) or {}).get('data'), key) or ()
+            return [r for r in rows if isinstance(r.get('id'), str) and isinstance(r.get(name), str)]
+        missions = loaded(endpoints.list_missions(), 'missions', 'title')
+        projects = loaded(endpoints.list_projects(), 'projects', 'name')
         hits = [('Go to ' + d['label'], ('go', {'view': d['id']})) for d in DESTINATIONS]
-        hits += [('Mission: ' + clean(m.get('title')), ('open', 'mission', m['id'], None))
+        hits += [('Mission: ' + clean(m['title']), ('open', 'mission', m['id'], None))
                  for m in missions]
         hits += [('Project: ' + clean(p['name']), ('go', {'view': 'world', 'project': p['id']}))
                  for p in projects]
@@ -569,7 +578,10 @@ class App:
     # ── commands (the SPA's ActionButton) ──
 
     def why_not(self, act):
-        if not self.can(act['scope']):
+        held = self.can(act['scope'])
+        if held is None:
+            return 'What this client may do could not be read; nothing was sent.'
+        if not held:
             return 'This client does not hold the “%s” scope.' % act['scope']
         if self.conn['conn'] == 'resynced':
             return 'Catching up after a reconnect — nothing is sent until the state is read again.'
