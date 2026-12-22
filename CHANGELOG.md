@@ -15,6 +15,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A project's system prompt is added to Claude Code's own.** Worker and session launches pass it with
+  `--append-system-prompt-file` instead of `--system-prompt-file`, so it no longer replaces the
+  prompt Claude Code ships with.
 - **A task that changed what decides its checks waits for you.** When a task edits or deletes an
   existing test, or changes CI or check configuration, and its checks pass, the files are listed and
   a person accepts or rejects before the task succeeds or its result is merged. New test files do

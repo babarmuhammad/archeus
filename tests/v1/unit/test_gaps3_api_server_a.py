@@ -51,10 +51,10 @@ error paths (source file:line → nearest existing test → why it misses → te
    passing test.
 4. server.py:94-99 — the `NOT_BUILT` fallback is for `FileNotFoundError` only:
    an `index.html` that exists but is unreadable (a `PermissionError` from the
-   open) must surface, not be papered over with the not-built page. Nearest:
+   open) is a 404, not papered over with the not-built page. Nearest:
    `test_api_auth.py:227 test_without_a_build_the_root_serves_a_plain_not_
-   built_page` — the file is merely absent there; widening the `except` to
-   `OSError` (a real fail-open: an unreadable app reports itself "not built")
+   built_page` — the file is merely absent there; answering every `OSError`
+   with that page (a real fail-open: an unreadable app reports itself "not built")
    still passes it. → `test_the_not_built_page_is_only_for_a_missing_index`
 5. server.py:75-80 + 123 — the fixed MIME table, every row, served from
    `TYPES.get(splitext(name)[1].lower(), 'application/octet-stream')`; it is
@@ -253,18 +253,18 @@ def test_an_unallow_listed_root_file_never_answers_200_with_its_bytes(tmp_path):
 # ── 4: the not-built page is earned only by a missing index ──────────────────
 
 def test_the_not_built_page_is_only_for_a_missing_index(tmp_path, monkeypatch):
-    """server.py:94-99 (replaces card probe 6's covered fallback): an
-    `index.html` that exists but whose open raises `PermissionError` must
-    surface the fault, not be swallowed into the "app is not built" lie — the
+    """server.py:106-113 (replaces card probe 6's covered fallback): an
+    `index.html` that exists but whose open raises `PermissionError` is a 404 with
+    no path (fyq1717), not swallowed into the "app is not built" lie — the
     fail-open shape that hides a broken or grabbed static tree behind a friendly
-    page. Broaden the `except` (to `OSError` or worse) and this test no longer
-    sees the error. The honest fallback is re-asserted on a truly missing index
+    page. The honest fallback is re-asserted on a truly missing index
     so the test pins the WIDTH of the arm, not a fake that always explodes."""
     boom = PermissionError(13, 'fake index denial (seam only, no real OS error)')
     seams = OsSeams(monkeypatch, open_fail=boom)
     root = _build(tmp_path)
-    with pytest.raises(PermissionError):                         # NOT_BUILT must not be returned
+    with pytest.raises(server.Refused) as e:                     # NOT_BUILT must not be returned
         server.Static(str(root)).index()
+    assert (e.value.status, e.value.code, e.value.detail) == (404, 'not_found', {})
     assert seams.calls == [('open', 'index.html')]               # it died on the real file
     seams.open_fail = None                                       # seam honest again
     status, raw = server.Static(str(tmp_path / 'nothing')).index()

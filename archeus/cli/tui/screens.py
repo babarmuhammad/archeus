@@ -1028,9 +1028,10 @@ def automations(app, doc):
     for a in al['automations']:
         reread = [endpoints.list_automations()]
 
-        def set_state(action, a=a):
-            return lambda k, v: app.core.post(endpoints.set_automation_state(a['id']), {
-                'action': action, 'expected_version': a['version'], 'idempotency_key': k})
+        # the version is read while the screen is built: a press must not fail on a field
+        def set_state(action, aid=a['id'], version=a['version']):
+            return lambda k, v: app.core.post(endpoints.set_automation_state(aid), {
+                'action': action, 'expected_version': version, 'idempotency_key': k})
         acts = []
         if a['state'] == 'ENABLED':
             acts.append(Act('D', 'Disable', 'admin', set_state('disable'), reread=reread,

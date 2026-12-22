@@ -109,6 +109,8 @@ class Static:
                 return 200, Raw(f.read(), 'text/html; charset=utf-8')
         except FileNotFoundError:
             return 200, Raw(NOT_BUILT, 'text/html; charset=utf-8')
+        except OSError:
+            raise Refused(404, 'not_found') from None
 
     #: The PWA files served at the root (p16-design-gate D6), by name only.
     ROOT = {'sw.js': 'text/javascript; charset=utf-8',
@@ -118,7 +120,7 @@ class Static:
         try:
             with open(os.path.join(self.dir, name), 'rb') as f:
                 return 200, Raw(f.read(), self.ROOT[name])
-        except FileNotFoundError:
+        except OSError:
             raise Refused(404, 'not_found') from None
 
     def asset(self, name):
