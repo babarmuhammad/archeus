@@ -28,7 +28,7 @@ def _workspace_checks(node):
     recorded = []
     me = SimpleNamespace(node=node, timeout_s=1, missions=None,
                          _do=lambda fn, **kw: recorded.append(kw['checks']),
-                         _with_base=lambda *a: a[6])
+                         _with_base=lambda *a: a[6], _judging=lambda *a: None)
     task = SimpleNamespace(kind='scratch', plan_id='p')
     VerifyWorker._run_and_record(me, 'vid', None, task, 'root', 'ws', REV, None, [], 'v1')
     return [c for c in recorded[0] if c['name'] == 'workspace']

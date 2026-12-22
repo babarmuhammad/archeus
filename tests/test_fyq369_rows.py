@@ -69,7 +69,7 @@ def test_an_unreadable_workspace_puts_the_task_to_a_person(monkeypatch):
     w.missions = None
     w._do = lambda command, **kw: calls.append((command, kw))
     monkeypatch.setattr(evidence, 'provenance', lambda e: {})
-    t = SimpleNamespace(id='t1', acceptance=[{'check': 'automatic', 'text': 'x'}])
+    t = SimpleNamespace(id='t1', kind='scratch', acceptance=[{'check': 'automatic', 'text': 'x'}])
     e = SimpleNamespace(id='e1', import_revision=None)
     assert w._unreadable(t, e, OSError('boom')) is True
     ((command, kw),) = calls

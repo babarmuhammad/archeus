@@ -501,8 +501,10 @@ class ExecutionManager:
                      reason='the settings sources could not be inventoried: %s'
                      % type(err).__name__)
             return True
-        # before the process exists: nothing it commits can move this base
-        head = None if isolated or e.process_seq else self.node.git_head(workdir)
+        # before the process exists: nothing it commits can move this base. A mission with no
+        # project has no repository to read
+        head = (None if isolated or e.process_seq or m.project_id is None
+                else self.node.git_head(workdir))
         out = self._do(X.prepare_process, execution_id=e.id, token_digest=X.token_hash(token),
                        head=head, workdir=workdir, branch=branch, process_seq=seq, isolated=isolated,
                        seed_revision=seed, inventory_sha256=sha, inventory_size=size,

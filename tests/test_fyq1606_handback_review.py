@@ -48,9 +48,10 @@ def _due(core, w):
 
 def _record_accept(core, mid, plan_id, ended):
     called = SimpleNamespace(route_decision_id=ids.new_id('route_decision'), attempts=1, account_ref=None, usage=None)
+    asked = worker._asked(core.row(entities.Mission, mid).entity)
     return core.do(worker._record_review, missions=core.missions, mission_id=mid, called=called,
                    verdict='accept', summary='', independent=True, reviewer_resource=None,
-                   found={}, generation=(plan_id, 0))
+                   found={}, generation=(plan_id, 0, asked))
 
 
 def test_a_held_accept_keeps_its_review_and_call_end_and_no_second_review_starts(core, monkeypatch):

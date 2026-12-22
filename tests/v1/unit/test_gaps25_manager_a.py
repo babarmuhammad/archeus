@@ -49,6 +49,9 @@ class FakeNode:
     def disarmed(self):
         return self._disarmed
 
+    def git_head(self, workdir):
+        return None
+
     def spawn(self, *args, **kw):
         self.spawned.append((args, kw))
         raise AssertionError('a process was spawned')
