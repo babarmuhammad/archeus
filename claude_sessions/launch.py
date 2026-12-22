@@ -33,6 +33,14 @@ def project_add_dirs(proj_folder):
             for d in load_add_dirs(proj_folder) if os.path.isdir(d)]
 
 
+def project_settings_args(proj_folder):
+    """--settings for the project's own claude-settings.json, if there is one. It is read
+    from the account's project folder and never from the repository: it can grant
+    permissions, and Claude Code ignores `autoMode` in a repository's settings."""
+    p = os.path.join(proj_folder, 'claude-settings.json') if proj_folder else ''
+    return ['--settings', p] if p and os.path.isfile(p) else []
+
+
 def build_launch_command(path, encoded_name, choice, opts):
     """Pure launch assembly shared by the TUI and GUI paths. Returns
     (args, env, proj_folder): the claude.exe argv, the child environment,
@@ -225,6 +233,7 @@ def build_launch_command(path, encoded_name, choice, opts):
         # appended, not --system-prompt-file: that one replaces Claude Code's own
         # prompt, which is tuned for each model
         args += ['--append-system-prompt-file', opts['system_prompt_file']]
+    args += project_settings_args(proj_folder)
     if opts.get('add_dirs'):
         args += ['--add-dir', *opts['add_dirs']]
     # An opening message for an INTERACTIVE session — `claude "<text>"` submits

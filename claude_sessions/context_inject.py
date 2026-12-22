@@ -368,7 +368,7 @@ def run(project_path, proj_folder, project_name):
     except OSError as e:
         flash(f"Cannot read the base system prompt: {e}", ok=False, secs=3)
         return False
-    from .launch import _value, project_add_dirs
+    from .launch import _value, project_add_dirs, project_settings_args
     args = [exe, '--append-system-prompt-file', merged_path]
     try:
         if model:
@@ -378,6 +378,7 @@ def run(project_path, proj_folder, project_name):
     except RuntimeError as e:
         flash(str(e), ok=False, secs=3)
         return False
+    args += project_settings_args(target_folder)
     add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]

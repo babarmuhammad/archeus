@@ -3861,7 +3861,7 @@ def api_inject_launch(q, body):
         else:
             args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)
-    from .launch import _value, project_add_dirs
+    from .launch import _value, project_add_dirs, project_settings_args
     try:
         if model:
             args += ['--model', _value('model', model)]
@@ -3872,6 +3872,7 @@ def api_inject_launch(q, body):
     sp = os.path.join(target_folder, 'system-prompt.txt')
     if os.path.isfile(sp) and '--append-system-prompt-file' not in args:
         args += ['--append-system-prompt-file', sp]
+    args += project_settings_args(target_folder)
     add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
