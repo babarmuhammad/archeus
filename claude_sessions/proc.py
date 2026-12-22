@@ -550,6 +550,8 @@ _TERM_GRACE = 2.0
 
 
 def _signal_pid(pid, sig):
+    if pid <= 1:            # killpg(1) is kill(-1): every process this user owns
+        raise ValueError('refused to signal pid %d' % pid)
     if os.getpgid(pid) == pid:
         # it leads its own group (spawn_detached's start_new_session)
         os.killpg(pid, sig)
@@ -910,7 +912,8 @@ def kill_group(proc, sig=15, group=None, budget=None):
                 return
             if r.returncode:      # no such pid, or access denied — try direct
                 proc.kill()
-        elif (group if group is not None else os.getpgid(proc.pid)) == proc.pid:
+        elif proc.pid > 1 and (group if group is not None else os.getpgid(proc.pid)) == proc.pid:
+            # pid 1 never: killpg(1) is kill(-1), every process this user owns.
             # Only when the child leads its own group. Otherwise its group is
             # OURS, and killpg would take down archeus along with it.
             os.killpg(proc.pid, sig)
