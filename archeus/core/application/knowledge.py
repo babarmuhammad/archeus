@@ -394,19 +394,19 @@ def record_decisions(tx, *, actor, called, meeting_id, result):
     return {'items': created, 'duplicates': dup}
 
 
-def record_lessons(tx, *, actor, called, mission_id, result, reviewed=False):
+def record_lessons(tx, *, actor, called, mission_id, result):
     """LESSON candidates from a mission that ended. The same lesson (same key,
     same scope) from another mission is not a second item: it is a second
     `learned_from`, and at CORROBORATION distinct missions the lesson confirms
-    itself. Model confidence plays no part (p6-design-gate D4). A new lesson the
-    model drew from review findings, when the call was shown some (`reviewed`), is
-    sourced `review` (T-1106): kept for the reviewer, out of a worker's context."""
+    itself. Model confidence plays no part (p6-design-gate D4)."""
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     src = Ref('mission', mission_id)
     created, corroborated, confirmed = 0, 0, 0
     for les in result['lessons']:
         k = key(les['title'])
-        kind = 'review' if reviewed and les.get('from_review') is True else 'execution'
+        # matched among 'execution' only: a stored 'review' twin must neither swallow
+        # nor be corroborated by this one
+        kind = 'execution'
         live = _live(tx, type_='LESSON', project_id=m.project_id, workspace_id=m.workspace_id,
                      k=k, source_kind=kind)
         if live is None:

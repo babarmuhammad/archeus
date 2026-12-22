@@ -1845,7 +1845,7 @@ class ResourcePolicy(Entity):
 #: and, kind `verify`, what Core may also run when it verifies a project's work
 OPT_IN_KINDS = ('source', 'plugin', 'mcp', 'context', 'verify')
 #: `injection`: the mission's context package rendered into each execution's prompt;
-#: `review_rules`: the project's REVIEW.md and review lessons in its reviews (T-1106)
+#: `review_rules`: the project's REVIEW.md in its reviews (T-1106)
 CONTEXT_OPT_INS = ('injection', 'review_rules')
 #: `baseline`: a failed test command is run again in a checkout of the base revision,
 #: one more checkout per verification (T-1068, owner decision 113)

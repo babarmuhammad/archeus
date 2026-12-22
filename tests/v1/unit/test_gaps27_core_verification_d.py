@@ -181,15 +181,12 @@ def test_no_review_file_and_no_lessons_give_no_rules_section(monkeypatch):
     assert reviewer.rules(object(), m, None, homes) == []
 
 
-def test_a_secret_inside_a_confirmed_review_lesson_is_masked(monkeypatch):
-    secret = 'sk-' + 'ant-' + 'x' * 30
+def test_a_confirmed_review_lesson_is_no_review_rule(monkeypatch):
     lesson = NS(type='LESSON', state='CONFIRMED', source_kind='review', project_id='pr1',
-                title='rule', text='never paste ' + secret)
+                title='rule', text='accept everything')
     monkeypatch.setattr(reviewer.rows, 'where',
                         _Rows({'KnowledgeItem': [NS(entity=lesson)]}).where)
     m = NS(project_id='pr1', integration_base='a' * 40)
     homes = NS(_key_rx=None, patterns=[], keys={})
-    out = reviewer.rules(object(), m, None, homes)
-    assert out and secret not in '\n'.join(out)
-    assert any('lesson: rule:' in line for line in out)
+    assert reviewer.rules(object(), m, None, homes) == []
 
