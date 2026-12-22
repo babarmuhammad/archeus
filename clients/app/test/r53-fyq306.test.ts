@@ -27,7 +27,7 @@ test('a message keeps its key only for an identical retry; changed text gets a n
 });
 
 test('Mark passed reads the verification fresh and asks for a confirmation before it sends', () => {
-  assert.match(verification, /useRead<\{ state: string \}>\(paths\.getVerification\(item\.ref\.id\)\)/);
+  assert.match(verification, /useRead<Verification>\(paths\.getVerification\(item\.ref\.id\)\)/);
   const passed = verification.slice(verification.indexOf('label="Mark passed"'), verification.indexOf('label="Mark failed"'));
   assert.match(passed, /disabled=\{[^}]*AWAITING_HUMAN/, 'gated on the fresh state');
   assert.match(passed, /confirm="/, 'asks before it sends');

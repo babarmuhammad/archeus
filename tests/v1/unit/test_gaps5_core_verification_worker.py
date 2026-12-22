@@ -80,7 +80,9 @@ def test_an_unreadable_head_short_circuits_the_read_and_becomes_a_persons(rig):
     v = r.one()
     assert (v.verifier, v.state) == ('generic_human', 'AWAITING_HUMAN')
     assert (v.revision, v.base_revision, v.workspace) == (None, None, 'ws')
-    assert [c['result'] for c in v.criteria] == ['unknown']
+    assert [c['result'] for c in v.criteria] == ['unknown', 'unknown']
+    # the second is the question: what the change did to its checks cannot be read (Q429)
+    assert v.criteria[1]['index'] is None and 'could not be read' in v.criteria[1]['text']
     assert _names(node) == ['git_head']
     assert r.task().state == 'VERIFYING'
     assert [(m, t) for m, t, _w in r.missions.fired] == [(r.mid, 'block')]
@@ -111,7 +113,9 @@ def test_a_missing_workdir_is_never_read_and_never_decided_by_the_machine(rig):
     v = r.one()
     assert (v.verifier, v.state) == ('generic_human', 'AWAITING_HUMAN')
     assert (v.revision, v.workspace) == (None, None)
-    assert [c['result'] for c in v.criteria] == ['unknown']
+    assert [c['result'] for c in v.criteria] == ['unknown', 'unknown']
+    # the second is the question: what the change did to its checks cannot be read (Q429)
+    assert v.criteria[1]['index'] is None and 'could not be read' in v.criteria[1]['text']
     assert node.calls == []
     assert r.task().state == 'VERIFYING'
     assert [(m, t) for m, t, _w in r.missions.fired] == [(r.mid, 'block')]

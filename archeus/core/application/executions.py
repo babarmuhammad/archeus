@@ -330,7 +330,7 @@ def binding(conn, e):
 
 def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, process_seq,
                     isolated, inventory_sha256=None, inventory_size=None, seed_revision=None,
-                    broker_digest=None):
+                    broker_digest=None, head=None):
     """Before a process starts: the binding still holds (else the execution ends
     uncharged and the task is re-dispatched), and the new process's number,
     workdir, branch and hook token hash are recorded — and (P20, ADR-0049) the
@@ -384,7 +384,9 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
                                                 'branch': branch,
                                                 'inventory': inventory_sha256,
                                                 'isolated': recorded,
-                                                'seed_revision': seed})
+                                                'seed_revision': seed,
+                                                # where an in-place task's change starts (Q429)
+                                                'head': head})
     return {'execution_id': e.id, 'process_seq': process_seq, 'refused': None}
 
 

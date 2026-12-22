@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A task that changed what decides its checks waits for you.** When a task edits or deletes an
+  existing test, or changes CI or check configuration, and its checks pass, the files are listed and
+  a person accepts or rejects before the task succeeds or its result is merged. New test files do
+  not ask.
 - **Historical usage and cost totals for multi-block responses drop.** A Claude response written as
   several transcript blocks is now counted once for its API error flag as well as for its usage, after
   the response-id dedupe. Totals from older transcripts fall for such responses; the stats cache is

@@ -172,7 +172,8 @@ class VerifyWorker:
                 return []
         if any(v.state in ('RUNNING', 'AWAITING_HUMAN') for v in mine):
             return []
-        if all(v.state == 'PASSED' for v in mine) and V.uncovered(t, mine):
+        if all(v.state == 'PASSED' for v in mine) and (V.uncovered(t, mine)
+                                                       or V.unconfirmed(mine)):
             return [('verify_human', t.id, e.id)]
         return []
 
@@ -222,6 +223,42 @@ class VerifyWorker:
                 else None)
         return root, workspace, head, base, evidence.commands(conn, m.project_id, root)
 
+    def _judging(self, m, t, workspace, revision, base):
+        """What a person is asked about the change to what decides the checks of *t*'s
+        work, or None when it changed nothing of that (Q429). *base* is a worktree
+        task's; one in place starts where its first execution did."""
+        with self.db.read() as conn:
+            in_place = V.verified_execution(conn, t).branch != V.task_branch(t)
+            homes = resources.bound_homes(conn, self.db.writer.live)
+            if in_place:
+                base = V.start_revision(conn, t)
+        if revision is None or base is None:
+            return V.unreadable('no revision to compare')
+        changes = self.node.git_changes(workspace, base, revision)
+        # a worktree was snapshotted; in place, what nobody committed is only on disk
+        loose = self.node.git_untracked(workspace) if in_place else []
+        if changes is None or loose is None:
+            return V.unreadable('git could not list the change')
+
+        def texts(status, path):
+            return ('' if status == 'A' else self.node.git_file(workspace, base, path),
+                    '' if status == 'D' else self.node.git_file(workspace, revision, path))
+        note = evidence.judging_note(evidence.judging_files(
+            changes + [('A', p) for p in loose], texts))
+        return None if note is None else scrub_text(redact(note), homes)
+
+    def _asked_up_front(self, m, t, e, workspace, revision, base):
+        """The judging criterion of a task that goes to a person without any check."""
+        if m.project_id is None:
+            return []
+        if e.isolated is True:
+            note = V.unreadable('its workspace is isolated') if t.kind in evidence.CODE_KINDS else None
+        elif revision is None and t.kind not in evidence.CODE_KINDS:
+            note = None
+        else:
+            note = self._judging(m, t, workspace, revision, base)
+        return [] if note is None else [V.judging_criterion(note)]
+
     def _verify_task(self, task_id, execution_id):
         unreadable = None
         with self.db.read() as conn:
@@ -263,7 +300,8 @@ class VerifyWorker:
             self._do(V.start, missions=self.missions, subject=Ref('task', t.id),
                      verifier=_HUMAN, execution_id=e.id, revision=revision,
                      base_revision=base, workspace=ws, provenance=prov,
-                     criteria=[dict(c, result='unknown') for c in indexed])
+                     criteria=[dict(c, result='unknown') for c in indexed]
+                     + self._asked_up_front(m, t, e, ws, revision, base))
             return True
         out = self._do(V.start, missions=self.missions, subject=Ref('task', t.id),
                        verifier=_CODE, execution_id=e.id, revision=revision,
@@ -295,7 +333,9 @@ class VerifyWorker:
                  verifier=_HUMAN, execution_id=e.id, revision=None, base_revision=None,
                  workspace=None, provenance=evidence.provenance(e),
                  criteria=[dict(c, index=i, result='unknown')
-                           for i, c in enumerate(t.acceptance)])
+                           for i, c in enumerate(t.acceptance)]
+                 + ([V.judging_criterion(V.unreadable('the workspace could not be read'))]
+                    if t.kind in evidence.CODE_KINDS else []))
         return True
 
     # ── confined (A6-4, T-054 C-1013 §4) ──
@@ -336,9 +376,12 @@ class VerifyWorker:
         after it: Core materialised the input and runs no Git over what the verifier
         wrote."""
         def record(result):
+            checks = [evidence.check_of(cmd[0], cmd[1], argv, result)]
+            if V.verdict_of(checks) == 'PASSED':
+                # Core runs no Git over an imported workspace: unread, so asked
+                checks.append(V.judging_check(V.unreadable('the check ran confined')))
             try:
-                self._do(V.record, missions=self.missions, verification_id=vid,
-                         checks=[evidence.check_of(cmd[0], cmd[1], argv, result)])
+                self._do(V.record, missions=self.missions, verification_id=vid, checks=checks)
             except V.Refused as err:
                 # the verdict is not kept: an error settles the row, so it is retried
                 # rather than left RUNNING; a row no longer RUNNING refuses this too
@@ -409,6 +452,7 @@ class VerifyWorker:
             advisory = evidence.weakening_check(self.node, root, base, revision)
             if advisory:
                 checks.append(advisory)
+        note = self._judging(m, t, ws, revision, base)   # before the commands write anything
         checks += evidence.run_commands(self.node, ws, cmds, verification_id=vid,
                                         timeout_s=self.timeout_s, verifier_version=version)
         checks = self._with_base(vid, m, t.plan_id, root, base, cmds, checks, version)
@@ -427,6 +471,8 @@ class VerifyWorker:
             checks.append({'name': 'workspace', 'kind': 'git', 'result': 'error',
                            'detail': 'the workspace could not be checked after verification: '
                                      '%s refused or unavailable' % unknown})
+        if note is not None and V.verdict_of(checks) == 'PASSED':
+            checks.append(V.judging_check(note))
         self._do(V.record, missions=self.missions, verification_id=vid, checks=checks)
 
     def _verify_human(self, task_id, execution_id):
@@ -440,6 +486,9 @@ class VerifyWorker:
         first = vs[0]
         left = [dict(c, index=i, result='unknown') for i, c in enumerate(t.acceptance)
                 if i in V.uncovered(t, vs)]
+        note = V.unconfirmed(vs)
+        if note is not None:
+            left.append(V.judging_criterion(note))
         self._do(V.start, missions=self.missions, subject=Ref('task', t.id), verifier=_HUMAN,
                  execution_id=e.id, revision=first.revision, base_revision=first.base_revision,
                  workspace=first.workspace, provenance=first.provenance, criteria=left)

@@ -377,6 +377,83 @@ def weakening_check(node, root, base, revision):
     return report
 
 
+#: CI definitions and check configuration: any change asks, a new one too (Q429)
+_CHECK_FILES = re.compile(
+    r'^\.github/(workflows|actions)/|^\.circleci/|^(\.gitlab-ci\.yml|azure-pipelines\.yml)$'
+    r'|(^|/)(Jenkinsfile|\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|noxfile\.py|Makefile'
+    r'|(jest|vitest|playwright)\.config\.(json|[cm]?[jt]s))$', re.I)
+#: a TOML table header; an array element is indented or ends with a comma
+_TABLE = re.compile(r'^\[\[?\s*([A-Za-z0-9_-]+(?:\s*\.\s*(?:"[^"]*"|\'[^\']*\'|[A-Za-z0-9_-]+))*)'
+                    r'\s*\]\]?\s*(?:#.*)?$')
+#: `[tool.*]` tables that hold dependencies, not how checks run
+_DEPENDENCY_TABLE = re.compile(r'tool\.(poetry\.(.+\.)?(dev-)?dependencies|(uv|pdm)\.dev-dependencies)')
+_LISTED = 20
+
+
+def _tool_tables(text):
+    """The lines of a pyproject.toml that sit under `tool`, by table. Read by
+    header, as `world/inspection.py` does: 3.10 has no tomllib."""
+    # ponytail: a multi-line string holding a header-like line would end its table
+    table, out = '', {}
+    for line in text.splitlines():
+        m = _TABLE.match(line)
+        if m:
+            table = re.sub(r'\s', '', m.group(1))
+            continue
+        line = line.strip()
+        name = table or line.split('=')[0].strip()
+        if (line and not line.startswith('#') and re.match(r'tool(\.|$)', name)
+                and not _DEPENDENCY_TABLE.fullmatch(name)):
+            out.setdefault(table, []).append(line)
+    return out
+
+
+def _scripts(text):
+    data = json.loads(text) if text.strip() else {}
+    return {k: data[k] for k in ('scripts', 'jest') if k in data}
+
+
+#: manifests that ask only when the part that configures checks changed
+_MANIFESTS = {'pyproject.toml': _tool_tables, 'package.json': _scripts}
+
+
+def judging_files(changes, texts):
+    """[(path, 'new' | 'changed' | 'deleted')] of the *changes* [(git status, path)]
+    that decide whether a check passed (Q429): an existing test or a conftest, CI,
+    check configuration. *texts*(status, path) is a manifest's (before, after),
+    '' where it is absent and None where it cannot be read, which asks. Pure."""
+    found = []
+    for status, path in changes:
+        name = path.rsplit('/', 1)[-1]
+        if _CHECK_FILES.search(path):
+            asks = True
+        elif name in _MANIFESTS:
+            before, after = texts(status, path)
+            try:
+                asks = (before is None or after is None
+                        or _MANIFESTS[name](before) != _MANIFESTS[name](after))
+            except (ValueError, TypeError, AttributeError, RecursionError):
+                asks = True
+        else:
+            asks = _shape_of(path) is not None and (status != 'A' or name == 'conftest.py')
+        if asks:
+            found.append((path, {'A': 'new', 'D': 'deleted'}.get(status, 'changed')))
+    return found
+
+
+def judging_note(found):
+    """What a person is asked about *found*: paths are data, so bounded and with no
+    control characters. None when there is nothing to ask."""
+    if not found:
+        return None
+    listed = ', '.join('%s (%s)' % (''.join(c for c in _render_path(p) if c.isprintable()), what)
+                       for p, what in found[:_LISTED])
+    if len(found) > _LISTED:
+        listed += ', and %d more' % (len(found) - _LISTED)
+    return ('This task changed files that decide whether its checks pass; confirm the change is '
+            'intended: ' + listed)
+
+
 def reported_model(execution_id):
     """The last model the execution's own stream names, or None (§22):
     corroborating evidence, compared with the routed model, never trusted."""

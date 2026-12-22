@@ -60,7 +60,7 @@ def _app():
 
 def _item(state='AWAITING_HUMAN', **over):
     item = {'kind': 'verification', 'state': state, 'ref': {'kind': 'verification', 'id': VID},
-            'since': NOW_ISO, 'reason': 'verifier crashed', 'mission_id': 'm1'}
+            'since': NOW_ISO, 'reason': None, 'mission_id': 'm1'}
     item.update(over)
     return item
 

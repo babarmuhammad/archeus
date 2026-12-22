@@ -1332,6 +1332,10 @@ table.canonical {
   font-weight: 600;
 }
 
+.att-why {
+  overflow-wrap: anywhere;
+}
+
 /* rulebook §46.4 S-1: the card reads its own width. Too narrow for four
    columns (measured at the 13 px body type: headers whole at a 690 px card,
    53 em, broken mid-word at 626 px, 48 em; in em so a larger type stacks

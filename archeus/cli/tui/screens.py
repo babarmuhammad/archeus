@@ -840,12 +840,17 @@ def verification_decision(app, doc, item, head):
     path = endpoints.decide_verification(vid)
     note = [('note', 'Note (optional)', False)]
     acts = []
+    # Core gives a waiting request a reason only when the task changed what decides its checks
+    why = item.get('reason') if human else None
+    vpath = endpoints.get_verification(vid)
+    unread = ('Not decidable now: what it asks was not read.'
+              if why and app.read(vpath)['data'] is None else None)
     if human:
         acts = [Act('A', 'Accept result', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'accept',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
-                    fields=note, reread=reread, ident='accept:' + vid,
+                    fields=note, reread=reread, ident='accept:' + vid, disabled=unread,
                     confirm='Accept this result as verified by you. It cannot be undone.'),
                 Act('R', 'Reject result', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'reject',
@@ -854,11 +859,20 @@ def verification_decision(app, doc, item, head):
                     fields=note, reread=reread, ident='rejectv:' + vid,
                     confirm='Reject this result. It cannot be undone.')]
     doc.add(head, target=open_('verification', vid), acts=acts)
-    doc.add('    ' + (app.st.paint('Nothing deterministic could check this: it waits for you to '
-                                   'accept or reject the result.') if human else
-                      app.st.paint('The verifier broke (') + T(app, item.get('reason')
-                                                               or 'no reason')
-                      + app.st.paint(') — this is not a failure of the work.')))
+    if why:
+        doc.para(why, indent=4)
+        v = doc.load(vpath, 'the verification') or {}
+        also = [c['text'] for c in v.get('criteria') or () if c.get('index') is not None]
+        if also:
+            doc.hint('It also asks you to judge:', indent=4)
+            for text in also:
+                doc.para(text, indent=6)
+    else:
+        doc.add('    ' + (app.st.paint('Nothing deterministic could check this: it waits for you '
+                                       'to accept or reject the result.') if human else
+                          app.st.paint('The verifier broke (') + T(app, item.get('reason')
+                                                                   or 'no reason')
+                          + app.st.paint(') — this is not a failure of the work.')))
     if item.get('mission_id'):
         doc.add('    ' + app.st.paint('Mission evidence', 'text'),
                 target=open_('mission', item['mission_id'], 'evidence'))
