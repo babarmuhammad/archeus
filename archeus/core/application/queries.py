@@ -210,12 +210,12 @@ def events(conn, after_seq=0, *, limit=None, homes=None):
     """Envelopes after *after_seq*, payloads projected; every one when *limit* is None (paged)."""
     out, cursor = [], after_seq
     while True:
-        page = outbox.events_after(conn, cursor, limit=outbox.MAX_LIMIT if limit is None else limit)
+        page, cursor, full = outbox.page_after(
+            conn, cursor, limit=outbox.MAX_LIMIT if limit is None else limit)
         homes = _homes(conn, homes) if page else homes
         out += [public_event(e.to_envelope(), homes) for e in page]
-        if limit is not None or len(page) < outbox.MAX_LIMIT:
+        if limit is not None or not full:
             return out
-        cursor = page[-1].seq
 
 
 # ── knowledge and own calls (P6) ────────────────────────────────────────────

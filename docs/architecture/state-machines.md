@@ -773,4 +773,5 @@ wake-and-requery, on one SQLite file.
 
 A row that the reader cannot decode is a poison row. The consumer delivers every readable row
 before it, then raises at the poison row and stops there; the cursor never moves past it, so no
-row is skipped. `outbox.events_after` (SSE and REST replay) still decodes a whole page at once.
+row is skipped. A reader with no effects (SSE and REST replay) skips the row with a log line and
+moves past it (`outbox.page_after`), so one bad row never ends a stream.

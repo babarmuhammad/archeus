@@ -151,3 +151,12 @@ def test_a_consumer_registered_before_any_event_holds_retention_at_its_start(db,
     assert result['events'] == 0
     assert consumers.deliver(db, 'late', lambda e: seen.append(e.seq) or 'ok', limit=100) == head
     assert seen == list(range(1, head + 1))
+
+
+def test_the_unlimited_event_list_reads_past_a_full_page_with_a_bad_row(db, new_mission, monkeypatch):
+    from archeus.core.application import queries
+    from archeus.infra.eventlog import outbox
+    _three_missions_with_poison_in_the_middle(db, new_mission)
+    monkeypatch.setattr(outbox, 'MAX_LIMIT', 2)      # the bad row leaves the first page short
+    with db.read() as r:
+        assert [e['seq'] for e in queries.events(r)] == [1, 3]

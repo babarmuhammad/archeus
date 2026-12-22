@@ -80,20 +80,20 @@ def resumable(conn):
 
 
 #: how many of the newest live missions a new title is compared with
-TWIN_WINDOW = 20
+TWIN_WINDOW = 100
 
 
 def _live_titles(conn):
+    """(id, title) of the newest live missions; an unreadable row is left out, being no
+    reason to refuse a new mission."""
     # ponytail: a window and no entities, because this runs inside the writer for every
     # mission made and only feeds a warning; an indexed title key if it must be complete
     done = sorted(states.terminal('mission'))
-    for mid, body in conn.execute(
-            'SELECT id, body FROM %s WHERE state NOT IN (%s) ORDER BY rowid DESC LIMIT ?'
-            % (rows.table(entities.Mission), ', '.join('?' for _ in done)), (*done, TWIN_WINDOW)):
-        try:
-            yield mid, json.loads(body)['title']
-        except (ValueError, KeyError, RecursionError):
-            continue            # an unreadable row is no reason to refuse a new mission
+    got = conn.execute(
+        "SELECT id, CASE WHEN json_valid(body) THEN json_extract(body, '$.title') END "
+        'FROM %s WHERE state NOT IN (%s) ORDER BY rowid DESC LIMIT ?'
+        % (rows.table(entities.Mission), ', '.join('?' for _ in done)), (*done, TWIN_WINDOW))
+    return [(mid, title) for mid, title in got if isinstance(title, str)]
 
 
 def create_mission(tx, *, actor, title, objective, project_id=None,
@@ -108,7 +108,8 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
                          project_id=project_id, title=title, objective=objective,
                          success_criteria=tuple(dict(c) for c in success_criteria),
                          max_replans=max_replans, origin=origin, origin_ref=origin_ref)
-    twins = [mid for mid, other in _live_titles(tx.conn) if grammar.key(other) == grammar.key(title)]
+    folded = grammar.key(title)
+    twins = [mid for mid, other in _live_titles(tx.conn) if grammar.key(other) == folded]
     # fyq1611 F7: the chat grammar cannot tell these apart; not refused. Said once, when a
     # title first collides: an automation makes the same title every run, and a log line
     # costs this transaction a file write
