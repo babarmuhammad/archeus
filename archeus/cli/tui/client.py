@@ -307,7 +307,7 @@ class Core:
                 if any(data) and not bad:
                     try:
                         frame['data'] = json.loads('\n'.join(data))
-                    except ValueError:
+                    except (ValueError, RecursionError):
                         bad, why = True, 'data is not valid JSON'
                 elif data:
                     seen = False

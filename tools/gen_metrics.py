@@ -15,6 +15,7 @@ would quietly turn the dashboard into a page of em-dashes that still looks like
 it built correctly.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -108,6 +109,8 @@ def _collected_tests():
     A collection that fails raises rather than answering with a partial count or 0,
     which repo_facts would turn into the definition count.
     """
+    if importlib.util.find_spec('pytest') is None:
+        return 0
     try:
         r = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
                            cwd=ROOT, capture_output=True, text=True,

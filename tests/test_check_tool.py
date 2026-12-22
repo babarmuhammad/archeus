@@ -1,0 +1,48 @@
+"""tools/check.py: which tests a change selects, and what counts as a verdict."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
+import check  # noqa: E402
+
+MODULE = 'archeus/core/world/worker.py'
+
+
+@pytest.mark.parametrize('text', [
+    'from archeus.core.world import worker',
+    'from archeus.core.world import inspection, worker as w',
+    'from archeus.core.world import (\n    inspection,\n    worker)',
+    'import archeus.core.world.worker',
+    "SRC = 'archeus/core/world/worker.py'",
+])
+def test_a_test_that_names_a_changed_module_is_selected(text):
+    assert check.tests_for([MODULE], {'tests/test_x.py': text}) == ['tests/test_x.py']
+
+
+def test_the_same_file_name_in_another_package_is_not_selected():
+    text = 'from archeus.core.verification import worker'
+    assert check.tests_for([MODULE], {'tests/test_x.py': text}) == []
+
+
+def test_a_changed_test_is_selected_and_a_deleted_one_is_not():
+    files = ['tests/test_a.py', 'tests/test_gone.py']
+    assert check.tests_for(files, {'tests/test_a.py': ''}) == ['tests/test_a.py']
+
+
+def test_a_known_failure_passes_and_any_other_one_does_not():
+    known = 'FAILED tests/v1/unit/test_mutation_suites_parse.py::test_x[mutate_mxc_broker] - x'
+    assert check.verdict(1, known) == ([], True)
+    assert check.verdict(1, known + '\nFAILED tests/test_a.py::test_b - boom') == (
+        ['tests/test_a.py::test_b'], True)
+
+
+@pytest.mark.parametrize('code', [None, 2, 3, 4, 5, 1])
+def test_a_run_that_named_no_failing_test_is_no_verdict(code):
+    assert check.verdict(code, 'INTERNALERROR') == ([], False)
+
+
+def test_every_fixed_gate_exists():
+    assert [g for g in check.GATES + check.SLOW if not (check.ROOT / g).exists()] == []

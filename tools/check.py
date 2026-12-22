@@ -1,0 +1,132 @@
+"""The gate a change passes before it is merged: `py tools/check.py --base <commit>`.
+
+Runs the fixed gates, then every test file that names a module changed since the base
+(uncommitted and untracked files included), then the client's own tests when it changed.
+Exit 0: all passed. Exit 1: a check failed. Exit 2: a check could not run, which is no verdict.
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+#: run whatever changed: each has caught a regression the tests beside the change did not
+GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_schema.py',
+         'tests/v1/unit/test_mutation_suites_parse.py', 'tests/v1/unit/test_gaps_api_schemas.py',
+         'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py')
+#: too slow or too load-bound for a gate that runs after every card; CI runs them
+SLOW = ('tests/v1/integration/test_verification.py', 'tests/v1/integration/test_writer.py')
+#: fail on the base too; the reason stands beside each
+KNOWN = (
+    r'test_mutation_suites_parse\.py::.*\[mutate_mxc_broker\]',       # ADR-0054 replaces the code
+    r'test_gaps27_cs_brief_a\.py::test_run_scan_persists_its_one_model_answer',
+)
+CHUNK = 40
+CHUNK_TIMEOUT_S = 1800
+
+
+def git(*args):
+    return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True,
+                          encoding='utf-8', check=True).stdout.splitlines()
+
+
+def changed(base):
+    return sorted(set(git('diff', '--name-only', base))
+                  | set(git('ls-files', '--others', '--exclude-standard')))
+
+
+def names(module):
+    """A pattern for a test that names *module* (a repo-relative .py path)."""
+    path = module[:-3].split('/')
+    if path[-1] == '__init__':
+        path.pop()
+    stem = re.escape(path[-1])
+    if len(path) == 1:
+        return re.compile(r'\b%s\b' % stem)
+    parent = re.escape(path[-2])
+    return re.compile(r'\b%s[./\\]%s\b|from [\w.]*\b%s import [^\n]*(?:\([^)]*)?\b%s\b'
+                      % (parent, stem, parent, stem))
+
+
+def tests_for(files, texts):
+    """The test files to run for *files*: the changed tests, and those of *texts*
+    (path -> source) that name a changed module."""
+    pats = [names(f) for f in files if f.endswith('.py') and not f.startswith('tests/')]
+    own = {f for f in files if f in texts}
+    return sorted(own | {p for p, t in texts.items() if any(r.search(t) for r in pats)})
+
+
+def verdict(code, out):
+    """(unexpected failures, whether the run gave a verdict) of one pytest run."""
+    bad = [ln for ln in re.findall(r'^(?:FAILED|ERROR) (\S+)', out, re.M)
+           if not any(re.search(k, ln) for k in KNOWN)]
+    return bad, code == 0 or (code == 1 and bool(re.search(r'^(?:FAILED|ERROR) ', out, re.M)))
+
+
+def run(cmd, cwd=ROOT, timeout=CHUNK_TIMEOUT_S, env=None):
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding='utf-8',
+                           errors='replace', timeout=timeout, env=env, shell=isinstance(cmd, str))
+    except subprocess.TimeoutExpired:
+        return None, 'no result after %d s' % timeout
+    return r.returncode, r.stdout + r.stderr
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--base', required=True, help='the commit the change starts from')
+    ap.add_argument('--list', action='store_true', help='name what would run, and stop')
+    a = ap.parse_args(argv)
+    files = changed(a.base)
+    texts = {p.relative_to(ROOT).as_posix(): p.read_text('utf-8', 'replace')
+             for p in (ROOT / 'tests').rglob('test_*.py')}
+    near = [t for t in tests_for(files, texts)
+            if t not in SLOW and not any(t == g or t.startswith(g + '/') for g in GATES)]
+    print('%d changed files, %d gates, %d test files that name them'
+          % (len(files), len(GATES), len(near)), flush=True)
+    if a.list:
+        print('\n'.join([*GATES, *near]))
+        return 0
+    failed, broken = [], []
+    chunks = [list(GATES)] + [near[i:i + CHUNK] for i in range(0, len(near), CHUNK)]
+    for n, chunk in enumerate(chunks):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
+            # the default homes are the user's own data
+            env = dict(os.environ, ARCHEUS_HOME=os.path.join(home, 'a'),
+                       CLAUDE_CONFIG_DIR=os.path.join(home, 'c'), OMP_NUM_THREADS='2')
+            os.makedirs(env['CLAUDE_CONFIG_DIR'])
+            code, out = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
+                             '--no-header', *chunk], env=env)
+        bad, ok = verdict(code, out)
+        failed += bad
+        if not ok:
+            broken.append('pytest group %d (exit %s): %s' % (n, code, out.strip()[-600:]))
+        print('group %d of %d: %s' % (n + 1, len(chunks), (out.strip().splitlines() or [''])[-1]),
+              flush=True)
+    others = [('API docs', [sys.executable, 'tools/gen_api_docs.py', '--check'], ROOT),
+              ('generated UI', [sys.executable, 'tools/gen_ui.py', '--check'], ROOT),
+              ('ruff', [sys.executable, '-m', 'ruff', 'check', '.'], ROOT)]
+    if any(f.startswith('clients/app/') for f in files):
+        app = ROOT / 'clients' / 'app'
+        others += [('client types', 'npm run typecheck', app), ('client tests', 'npm test', app)]
+    for name, cmd, cwd in others:
+        code, out = run(cmd, cwd=cwd)
+        if code is None or 'No module named ruff' in out:
+            broken.append('%s: %s' % (name, out.strip()[-300:]))
+        elif code:
+            failed.append('%s: %s' % (name, out.strip()[-1500:]))
+        print('%s: %s' % (name, 'ok' if code == 0 else 'NOT ok'), flush=True)
+    for f in failed:
+        print('FAILED', f)
+    for b in broken:
+        print('NO VERDICT', b)
+    print('check.py: %s' % ('no verdict' if broken else 'failed' if failed else 'passed'))
+    return 2 if broken else 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

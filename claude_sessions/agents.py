@@ -291,6 +291,9 @@ def build_ai_prompt(name, role, project_path=None):
     """The authoring prompt. Pure — shared by the TUI flow and the GUI job so
     both produce identical output."""
     from .claude_md import _build_ai_context, fence_untrusted
+    # one line each: a newline in either would start a frontmatter key of its own
+    name = ' '.join(str(name).split())
+    role = ' '.join(str(role).split())
     ctx = _build_ai_context(project_path, None) if project_path else ''
     return (
         f"Author a Claude Code subagent definition named '{name}'.\n"
