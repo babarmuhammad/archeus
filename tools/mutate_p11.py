@@ -205,7 +205,8 @@ MUTATIONS = [
      [I + '::test_E83_output_written_before_the_spawn_returns_is_first_output',
       I + '::test_E84_pressure_written_before_the_spawn_returns_still_hands_off']),
     ('X32', 'independent tasks of a mission serialised', [('archeus/core/engine.py',
-     "            if len(mine) >= MISSION_PARALLEL:",
+     "            if len(mine) >= ((m.resource_preferences or {}).get('max_parallel')\n"
+     "                             or entities.PARALLEL_DEFAULT):",
      "            if len(mine) >= 1:")],
      [I + '::test_E50_independent_tasks_run_at_the_same_time']),
     # ── a task's workspace (§28 note 11) ──

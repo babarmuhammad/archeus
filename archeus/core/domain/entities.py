@@ -872,7 +872,9 @@ COST_BANDS = ('low', 'medium', 'high')      # bands, never precise (domain-model
 #: `intent_id` (ADR-0042 §3). A user device setting the lists clears them.
 RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
                             'forbidden_harnesses', 'max_cost_band', 'since', 'directives',
-                            'max_tokens', 'max_cost_usd')
+                            'max_tokens', 'max_cost_usd', 'max_parallel')
+#: how many of a mission's workers run at once: its `max_parallel`, else the default (owner Q431)
+PARALLEL_DEFAULT, PARALLEL_MAX = 3, 10
 #: T-1101: a mission's spend cap, None (the default) for no cap; a number >= 0
 SPEND_CAP_KEYS = ('max_tokens', 'max_cost_usd')
 DIRECTIVE_KEYS = ('key', 'id', 'message_id', 'intent_id')
@@ -971,6 +973,10 @@ class Mission(Entity):
                 if v is not None and not (finite_number(v) and v >= 0):
                     raise ValueError('Mission.resource_preferences[%r] is a number >= 0 or None: '
                                      '%r' % (k, v))
+            v = rp.get('max_parallel')
+            if v is not None and not (type(v) is int and 1 <= v <= PARALLEL_MAX):
+                raise ValueError('max_parallel is a whole number from 1 to %d, or None: %r'
+                                 % (PARALLEL_MAX, v))
             if not isinstance(rp.get('directives') or (), (list, tuple)):
                 raise ValueError('directives is a list, and a directive is {%s}: %r'
                                  % (', '.join(DIRECTIVE_KEYS), rp['directives']))

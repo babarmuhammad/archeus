@@ -49,7 +49,7 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 **In order.** The plan is proposed and waits for approval, unless a rule the person set already covers it. Tasks that touch the same files run one after the other. Each has its own branch and its own acceptance criteria. Work can start from a schedule or an event, with a loop guard. The model is chosen per role.
 
-**In order: three workers per mission.** `MISSION_PARALLEL` in `core/engine.py` is 3 (owner Q431). An earlier version of this note said there was no limit; that was wrong. It is a constant, and still has to become a setting.
+**In order: three workers per mission.** The default is 3 and each mission can set its own, from 1 to 10 (owner Q431, card fyq1692). An earlier version of this note said there was no limit; that was wrong.
 
 **Broken: a task could start before the work it depends on was merged.** A dependency counted as done once verified, while the next task forks from the mission branch. Card fyq1684 waits for the merge.
 
@@ -67,7 +67,7 @@ A person used to steer an agent, approve its commands and check its work. In ses
 | 6 | The reviewer sees the diff | fyq1685 | no |
 | 7 | Edits to existing tests and check configuration need a person | fyq1688, PV-34 | no |
 | 8 | List and retire unused ALLOW rules | next | to confirm |
-| 9 | The limit of three workers as a setting | next | no |
+| 9 | The limit of three workers as a setting | fyq1692 | no |
 | 10 | One verification of review findings, capped rounds | needs a cost estimate | no |
 | 11 | Isolation of the process | PV-20 | own plan |
 

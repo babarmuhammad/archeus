@@ -52,9 +52,6 @@ from .execution import manager as _exec_manager
 from .execution.manager import ExecutionManager
 from .planning.validate import overlap
 
-#: at most this many live executions per mission (p11-design-gate §16)
-MISSION_PARALLEL = 3
-
 #: A mission starts as soon as it exists: whether the user must confirm it
 #: first is the autonomy profile's (P9), and the P1 policy stub never asks.
 START = 'start'
@@ -306,7 +303,8 @@ class Engine:
                 return False
             live = [x.entity for x in rows.where_not(r, entities.Execution, 'state', _ENDED)]
             mine = [x for x in live if x.mission_id == m.id]
-            if len(mine) >= MISSION_PARALLEL:
+            if len(mine) >= ((m.resource_preferences or {}).get('max_parallel')
+                             or entities.PARALLEL_DEFAULT):
                 return False
             if m.project_id is None:
                 return True

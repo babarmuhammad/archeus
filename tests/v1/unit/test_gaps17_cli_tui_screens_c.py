@@ -286,7 +286,7 @@ def test_outcome_set_routing_preferences_action(seams):
     act = doc.acts['F']
     assert [f[0] for f in act['fields']] == ['preferred_harnesses', 'forbidden_harnesses',
                                              'preferred_accounts', 'forbidden_accounts',
-                                             'max_cost_band']
+                                             'max_cost_band', 'max_parallel']
     assert act['ident'] == 'prefs:m1'
     assert act['reread'] == [endpoints.get_mission('m1')]
 
@@ -296,7 +296,8 @@ def test_outcome_set_routing_preferences_action(seams):
     assert app.core.posts[-1] == (endpoints.set_mission_resources('m1'), {
         'idempotency_key': 'k2', 'preferred_harnesses': ['codex', 'claude'],
         'forbidden_harnesses': [], 'preferred_accounts': [], 'forbidden_accounts': ['a1'],
-        'max_cost_band': None})
+        'max_cost_band': None, 'max_parallel': None})
 
-    act['run']('k3', {'max_cost_band': 'high'})
+    act['run']('k3', {'max_cost_band': 'high', 'max_parallel': ' 5 '})
     assert app.core.posts[-1][1]['max_cost_band'] == 'high'
+    assert app.core.posts[-1][1]['max_parallel'] == 5

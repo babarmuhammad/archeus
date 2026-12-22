@@ -71,6 +71,7 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
 
 type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {
   max_cost_band?: string | null;
+  max_parallel?: number | null;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
   directives?: { key: string; id: string; message_id: string }[];
 };
@@ -218,6 +219,7 @@ function Outcome({ m }: { m: Mission }) {
             ['Origin', `${String(m.origin ?? '—')}`],
             ['Autonomy profile', String(m.autonomy_profile ?? 'the user default')],
             ['Replans allowed', String(m.max_replans ?? '—')],
+            ['Workers at once', String(((m.resource_preferences ?? {}) as Prefs).max_parallel ?? 3)],
             ['Resource preferences', <PrefsText p={(m.resource_preferences ?? {}) as Prefs} />],
           ]}
         />
@@ -239,6 +241,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
       preferred_accounts: (p.preferred_accounts ?? []).join(', '),
       forbidden_accounts: (p.forbidden_accounts ?? []).join(', '),
       max_cost_band: p.max_cost_band ?? '',
+      max_parallel: String(p.max_parallel ?? ''),
     };
   });
   const list = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -266,6 +269,10 @@ function ResourcePreferences({ m }: { m: Mission }) {
           <option value="high">high</option>
         </select>
       </label>
+      <label>
+        Workers at once, 1 to 10 (empty: 3)
+        <input type="number" min={1} max={10} step={1} value={f.max_parallel} onChange={(e) => setF({ ...f, max_parallel: e.target.value })} />
+      </label>
       <ActionButton
         label="Save preferences"
         scope="admin"
@@ -278,6 +285,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
             preferred_accounts: list(f.preferred_accounts),
             forbidden_accounts: list(f.forbidden_accounts),
             max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | 'high' | null,
+            max_parallel: f.max_parallel ? Number(f.max_parallel) : null,
           })
         }
         reread={[paths.getMission(m.id)]}

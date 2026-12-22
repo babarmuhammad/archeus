@@ -329,7 +329,8 @@ def test_preferences_form_always_sends_all_four_lists_so_a_blank_one_clears_it()
     act(doc, 'F')['run']('k', {'preferred_accounts': 'a, b'})
     assert core.posts[-1] == (endpoints.set_mission_resources('m1'), {
         'idempotency_key': 'k', 'preferred_accounts': ['a', 'b'], 'forbidden_accounts': [],
-        'preferred_harnesses': [], 'forbidden_harnesses': [], 'max_cost_band': None})
+        'preferred_harnesses': [], 'forbidden_harnesses': [], 'max_cost_band': None,
+        'max_parallel': None})
 
 
 def test_change_card_policy_branch_posts_the_policy_route():

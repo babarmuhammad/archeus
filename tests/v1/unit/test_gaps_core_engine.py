@@ -39,7 +39,7 @@ GAP 7  161-174  `step`'s PolicyDenied: a plan denial is recorded once, a spec-le
                 denial records nothing
 GAP 8  181-195  `step`'s `wake_at` (via `_wake_at`): a parked EXECUTING mission says
                 WHEN it wakes, and only a parked one
-GAP 9  267-289  `_admit`: MISSION_PARALLEL, the project scope of the workspace
+GAP 9  267-289  `_admit`: the mission's parallelism, the project scope of the workspace
                 conflict, the fail-closed conflict forms, the disarmed node
 GAP 10 130-156  `run`'s two limits (steps, wall clock) and `_busy`'s live-execution
                 state set
@@ -274,12 +274,13 @@ class Rig:
         self.db.writer.execute(seed, {})
 
     def mission(self, *, state='EXECUTING', criteria=(AUTO,), project_id=None,
-                planning_blocked=None, max_replans=2):
+                planning_blocked=None, max_replans=2, resource_preferences=None):
         mid = ids.new_id('mission')
         self.insert(entities.Mission(
             id=mid, workspace_id=ids.GLOBAL_WORKSPACE, title='M', objective='o',
             success_criteria=list(criteria), project_id=project_id, state=state,
-            planning_blocked=planning_blocked, max_replans=max_replans),
+            planning_blocked=planning_blocked, max_replans=max_replans,
+            resource_preferences=resource_preferences),
             subject=Ref('mission', mid))
         return mid
 
@@ -902,11 +903,11 @@ def test_a_mission_that_moved_or_waits_in_no_executing_state_reports_no_hour():
 
 def test_a_mission_never_runs_more_than_mission_parallel_executions():
     """engine.py:279-281 — `mine = [x for x in live if x.mission_id == m.id]`, `if
-    len(mine) >= MISSION_PARALLEL: return False`: at the cap the next READY task
-    waits, one under it it starts. Read `> MISSION_PARALLEL`, or count every
+    len(mine) >= its limit: return False`: at the cap the next READY task
+    waits, one under it it starts. Read `>`, or count every
     mission's work, and the gate P11 §16 set on parallel work is gone."""
-    assert engine.MISSION_PARALLEL == 3
-    for live, expected in ((engine.MISSION_PARALLEL, []), (engine.MISSION_PARALLEL - 1,
+    assert entities.PARALLEL_DEFAULT == 3
+    for live, expected in ((entities.PARALLEL_DEFAULT, []), (entities.PARALLEL_DEFAULT - 1,
                                                            ['INTENT'])):
         rig = Rig()
         try:
