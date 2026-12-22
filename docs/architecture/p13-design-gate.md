@@ -176,6 +176,13 @@ Unchanged. What P13 decides is *who fires what, when, with what evidence*:
   architecture's "Attention item", §17). Resuming the mission permits one more attempt.
 - **AWAITING_HUMAN is not a failure and not a pass.** The task stays VERIFYING; the mission is
   blocked "waiting for your acceptance" (§17); only a user device's decision moves the row.
+- **A task that changed what decides its checks also waits** (owner Q429). When its automatic
+  checks passed, Core lists the files changed between the task's base and the verified revision
+  that are existing tests, a `conftest.py`, CI definitions or check configuration (one table,
+  `verification/evidence.py`). The list is kept as a `judging files` check on the code row, and
+  `settle_task` does not move the task until a `generic_human` row of the same execution is
+  accepted; with a human criterion it is the same request. A change that cannot be read asks
+  too. In place, the base is the HEAD recorded on the task's first `execution.prepared`.
 
 ## 7. Review vocabulary and state machine [spec + clar]
 

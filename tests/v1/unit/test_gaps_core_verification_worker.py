@@ -195,6 +195,16 @@ class _Rig:
             branch=V.task_branch(t) if branch == 'task' else branch,
             seed_revision=seed_rev, import_revision=imported))
         self._place(*items)
+        # what a dispatch leaves for a change to be read from (fyq1688): the HEAD it began
+        # at, and a change that touched nothing that decides a check
+        if process_seq >= 1:
+            def began(tx, *, actor):
+                tx.append(new_event('execution.prepared', Ref('execution', self.eid), actor,
+                                    payload={'process_seq': 1, 'head': BASE},
+                                    workspace=ids.GLOBAL_WORKSPACE, project=self.proj))
+            self.db.writer.execute(began, {'actor': self.actor})
+        for name in ('git_changes', 'git_untracked'):
+            getattr(self.node, 'fake', {}).setdefault(name, _script([]))
 
     # ── placing rows ──
 

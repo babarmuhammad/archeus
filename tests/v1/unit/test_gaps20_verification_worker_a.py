@@ -29,7 +29,7 @@ EXECUTION = SimpleNamespace(id='X')
 def _ver(vid='v1', *, subject=None, execution_id='X', **kw):
     base = dict(id=vid, subject=subject or Ref('task', 't1'), execution_id=execution_id,
                 revision='r1', base_revision='b1', workspace='ws', provenance='pv',
-                verifier_version='v', errors=('e1',))
+                verifier_version='v', errors=('e1',), verifier='code', checks=())
     base.update(kw)
     return SimpleNamespace(**base)
 

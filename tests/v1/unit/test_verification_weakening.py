@@ -251,6 +251,7 @@ def test_the_worker_records_the_check_after_changes_and_only_for_a_code_change(m
         git_diff=lambda *a: _diff('tests/test_a.py', (['def test_a():'], [])))
     me = SimpleNamespace(node=node, timeout_s=1, missions=None,
                          _do=lambda fn, **kw: recorded.append(kw['checks']),
+                         _judging=lambda *a: None,       # and the fyq1688 question too
                          _with_base=lambda *a: a[6])      # the T-1068 base check is its own tests'
     task = SimpleNamespace(kind='code_change', plan_id='p')
     VerifyWorker._run_and_record(me, 'vid', None, task, 'root', 'ws', REV, BASE, [], 'v1')

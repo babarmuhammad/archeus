@@ -570,7 +570,7 @@ def test_a_snapshot_whose_staged_check_fails_still_commits_what_is_staged(tmp_pa
 
 #: the Git a legacy unknown or ordinary execution keeps under G1 (never a command)
 _GIT = ('git_head', 'git_dirty', 'git_snapshot', 'branch_exists', 'git_merge_base',
-        'mission_worktree', 'git_is_ancestor', 'git_merge', 'remove_worktree')
+        'mission_worktree', 'git_is_ancestor', 'git_merge', 'remove_worktree', 'git_changes')
 
 
 class _Node:
@@ -1140,9 +1140,12 @@ def test_A6_4_a_guarded_task_with_its_import_runs_confined_and_its_pass_is_marke
     v = _row(core, mid)
     assert (v.verifier, v.verifier_version, v.revision) == ('code', V.CONFINED_VERIFIER, IMP)
     assert (v.workspace, v.base_revision) == (None, None)
-    (check,) = v.checks
+    (check, judged) = v.checks
     assert check['result'] == 'pass' and check['confinement'] == {'isolated': True,
                                                                   'job': 'fake'}
+    # Core cannot list what a confined run's change touched, so a person is asked (Q429)
+    assert judged['name'] == V.JUDGING and 'the check ran confined' in judged['detail']
+    assert _t(core, mid) == 'VERIFYING'
     prog = os.path.normcase(toolchain[1])
     assert [os.path.normcase(check['argv'][0])] + check['argv'][1:] == [prog, '--check']
     ((vid, n, argv, chain),) = fake.seen
@@ -1155,6 +1158,10 @@ def test_A6_4_a_guarded_task_with_its_import_runs_confined_and_its_pass_is_marke
         recorded = [x.entity.workdir for x in rows.where(r, entities.Execution)
                     if x.entity.workdir]
     assert (project_id, revision, workdirs) == (m.project_id, IMP, recorded)
+    pump(core, lambda: _state(core, mid) == 'BLOCKED')
+    (asked,) = [x for x in _vs(core, mid, 'task') if x['verifier'] == 'generic_human']
+    core.decide_verification(asked['id'], 'accept')
+    pump(core, lambda: _t(core, mid) == 'SUCCEEDED')
 
 
 def test_A6_4_with_the_switch_off_a_guarded_task_still_goes_to_you(core, monkeypatch,

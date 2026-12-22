@@ -85,6 +85,7 @@ def _item(kind, ref_kind, row, state, reason_code, reason=None, mission_id=None,
 
 
 def attention(conn, now=None, *, homes=None):
+    from .verification import asked     # verification imports executions, which imports this
     homes = _homes(conn, homes)
     items = []
     for r in rows.where(conn, entities.Approval, **{'state': 'PENDING'}):
@@ -100,9 +101,10 @@ def attention(conn, now=None, *, homes=None):
             if state == 'ERROR' and not v.holds_mission:
                 continue                # an ERROR retried by Core waits on nobody
             mid = v.subject.id if v.subject.kind == 'mission' else _mission_of_task(conn, v.subject.id)
+            said = v.error if state == 'ERROR' else asked(v.criteria)
             items.append(_item('verification', 'verification', r, state,
                                'acceptance' if state == 'AWAITING_HUMAN' else 'verifier_error',
-                               system_value(v.error, homes) if state == 'ERROR' else None,
+                               system_value(said, homes) if said else None,
                                mid, _project(conn, mid)))
     # a terminal mission matches neither branch below: skip its decode
     for r in rows.where_not(conn, entities.Mission, 'state',

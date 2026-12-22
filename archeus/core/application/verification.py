@@ -19,6 +19,8 @@ decides which task, plan, execution or revision a verdict is about.
     record_review / user_review                           Review (§14, §7)
 """
 
+import json
+
 from ...infra.artifacts import store
 from ..domain import entities, guards, ids
 from ..domain.events import new_event
@@ -44,6 +46,52 @@ _REVIEW = {'accept': 'verdict_accept', 'changes_requested': 'verdict_changes',
 #: why a command check of a guarded mission waits on a person (A6, T-041)
 WITHHELD = ('verification withheld: its commands would run over content of a mission with '
             'isolated or unknown provenance')
+
+
+#: the check a code row keeps when its change touched what decides its checks (Q429)
+JUDGING = 'judging files'
+
+
+def judging_check(note):
+    return {'name': JUDGING, 'kind': 'git', 'result': 'pass', 'detail': note}
+
+
+def unreadable(why):
+    return ('Whether this task changed files that decide its checks pass could not be read '
+            '(%s); confirm the change is intended' % why)
+
+
+def judging_criterion(note):
+    """*note* as the criterion of a person's row; no acceptance index, it covers none."""
+    return {'index': None, 'text': note, 'check': 'human', 'result': 'unknown'}
+
+
+def asked(criteria):
+    """The judging note among a row's *criteria*, or None."""
+    return next((c['text'] for c in criteria if c.get('index', 0) is None), None)
+
+
+def unconfirmed(vs):
+    """The judging note of one execution's rows *vs* that no person accepted yet, or None."""
+    note = next((c.get('detail') for v in vs for c in v.checks if c.get('name') == JUDGING), None)
+    if any(v.verifier == 'generic_human' and v.state == 'PASSED' for v in vs):
+        return None
+    return note
+
+
+def start_revision(conn, t):
+    """The HEAD task *t* began from in place: what `execution.prepared` recorded for the
+    first process of its first execution. None when it was not recorded or is gone."""
+    ran = [r.entity for r in _where(conn, entities.Execution, task_id=t.id)
+           if r.entity.process_seq >= 1]
+    if not ran:
+        return None
+    first = min(ran, key=lambda e: (e.attempt, e.id))
+    row = conn.execute("SELECT payload FROM events WHERE subject_kind = 'execution' AND "
+                       "subject_id = ? AND type = 'execution.prepared' ORDER BY seq LIMIT 1",
+                       (first.id,)).fetchone()
+    p = json.loads(row[0]) if row else {}
+    return p.get('head') if p.get('process_seq') == 1 else None
 
 
 class Refused(ValueError):
@@ -225,12 +273,14 @@ def start(tx, *, actor, missions, subject, verifier, execution_id=None, criterio
             'plan_id': plan_id, 'execution_id': execution_id, 'revision': revision,
             'verifier': verifier})
     if verifier == 'generic_human':
-        why = WITHHELD if guarded else 'nothing deterministic can decide this'
+        note = asked(v.criteria)
+        why = WITHHELD if guarded else note or 'nothing deterministic can decide this'
         row = _fire(tx, entities.Verification, v.id, 'generic_verifier', actor,
                     why + '; waiting for your acceptance')
         if subject.kind == 'task':
-            _hold(tx, actor, missions, m, row, 'waiting for your acceptance of task %s%s'
-                  % (t.key, ' (%s)' % WITHHELD if guarded else ''))
+            _hold(tx, actor, missions, m, row, 'waiting for your acceptance of task %s%s%s'
+                  % (t.key, ' (%s)' % WITHHELD if guarded else '',
+                     ': %s' % note if note else ''))
         return {'verification_id': v.id, 'state': 'AWAITING_HUMAN'}
     _fire(tx, entities.Verification, v.id, 'start', actor, 'verifier %s' % verifier)
     return {'verification_id': v.id, 'state': 'RUNNING', 'verifier_version': version}
@@ -298,7 +348,8 @@ def settle_task(tx, *, actor, task_id):
     """Move a VERIFYING task by the verifications of its verified execution:
     any FAILED -> retry or FAILED; every one PASSED (none awaiting, none in
     error or running) -> SUCCEEDED, starting its merge-back when it ran in a
-    worktree. Otherwise it keeps waiting."""
+    worktree. Otherwise it keeps waiting, as it does while a change to what
+    decides its checks has no person's acceptance (Q429)."""
     t = lifecycle.load(tx, entities.Task, task_id).entity
     if t.state != 'VERIFYING':
         return {'state': t.state, 'changed': False}
@@ -312,7 +363,7 @@ def settle_task(tx, *, actor, task_id):
         t2 = charged_failure(tx, actor, t, 'checks_failed_retry', 'checks_failed_final',
                              'verification', 'verification %s failed' % bad.id).entity
         return {'state': t2.state, 'changed': True}
-    if not mine or any(s != 'PASSED' for s in states_) or uncovered(t, mine):
+    if not mine or any(s != 'PASSED' for s in states_) or uncovered(t, mine) or unconfirmed(mine):
         return {'state': t.state, 'changed': False}
     fields = None
     if e.branch == task_branch(t):              # it ran in its own worktree (§12)

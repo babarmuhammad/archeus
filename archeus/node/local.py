@@ -1454,6 +1454,25 @@ class LocalNode:
         return rows
 
     @staticmethod
+    def git_changes(root, base, rev):
+        """[(status letter, path)] of base..rev, renames as a delete and an add; None
+        when git cannot tell."""
+        out = _project_git_text(root, ['diff', '--name-status', '--no-renames', '-z', base,
+                                       rev, '--'], timeout=60)
+        if out is None:
+            return None
+        parts = out.split('\0')
+        return [(s[:1], p) for s, p in zip(parts[::2], parts[1::2])]
+
+    @staticmethod
+    def git_untracked(workdir):
+        """The files of *workdir*'s whole repository git neither tracks nor ignores,
+        named from its root; None when git cannot tell."""
+        out = _project_git_text(workdir, ['ls-files', '--others', '--exclude-standard',
+                                          '--full-name', '-z', '--', ':/'])
+        return None if out is None else [p for p in out.split('\0') if p]
+
+    @staticmethod
     def git_file(root, rev, path):
         """The text of *path* as committed at *rev*, read from the object store
         (no checkout, no worktree, no filter); None when it is not there."""
