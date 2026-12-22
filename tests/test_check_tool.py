@@ -55,3 +55,15 @@ def test_inherited_pytest_options_do_not_reach_the_gate(monkeypatch):
     monkeypatch.setattr(check, 'run', lambda cmd, env=None, **kw: seen.append(env) or (0, 'ok'))
     assert check.main(['--base', 'x']) == 0
     assert seen[0]['PYTEST_ADDOPTS'] == ''
+
+
+def test_a_base_git_does_not_know_is_no_verdict(capsys):
+    assert check.main(['--base', 'no-such-commit']) == 2
+    assert 'NO VERDICT git: ' in capsys.readouterr().out
+
+
+def test_a_client_change_without_npm_is_no_verdict(monkeypatch):
+    monkeypatch.setattr(check, 'changed', lambda base: ['clients/app/src/x.ts'])
+    monkeypatch.setattr(check, 'run', lambda cmd, **kw: (0, 'ok'))
+    monkeypatch.setattr(check.shutil, 'which', lambda name: None)
+    assert check.main(['--base', 'x']) == 2

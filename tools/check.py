@@ -8,6 +8,7 @@ Exit 0: all passed. Exit 1: a check failed. Exit 2: a check could not run, which
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_schema.py',
          'tests/v1/unit/test_mutation_suites_parse.py', 'tests/v1/unit/test_gaps_api_schemas.py',
          'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py')
-#: too slow or too load-bound for a gate that runs after every card; CI runs them
-SLOW = ('tests/v1/integration/test_verification.py', 'tests/v1/integration/test_writer.py')
+#: too slow for a gate that runs after every card; CI runs it
+SLOW = ('tests/v1/integration/test_verification.py',)
 #: fail on the base too; the reason stands beside each
 KNOWN = (
     r'test_mutation_suites_parse\.py::.*\[mutate_mxc_broker\]',       # ADR-0054 replaces the code
@@ -81,7 +82,11 @@ def main(argv=None):
     ap.add_argument('--base', required=True, help='the commit the change starts from')
     ap.add_argument('--list', action='store_true', help='name what would run, and stop')
     a = ap.parse_args(argv)
-    files = changed(a.base)
+    try:
+        files = changed(a.base)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print('NO VERDICT git: %s' % (getattr(e, 'stderr', None) or e))
+        return 2
     texts = {p.relative_to(ROOT).as_posix(): p.read_text('utf-8', 'replace')
              for p in (ROOT / 'tests').rglob('test_*.py')}
     near = [t for t in tests_for(files, texts)
@@ -115,7 +120,8 @@ def main(argv=None):
         app = ROOT / 'clients' / 'app'
         others += [('client types', 'npm run typecheck', app), ('client tests', 'npm test', app)]
     for name, cmd, cwd in others:
-        code, out = run(cmd, cwd=cwd)
+        code, out = (run(cmd, cwd=cwd) if not isinstance(cmd, str) or shutil.which('npm')
+                     else (None, 'npm is not installed'))
         if code is None or 'No module named ruff' in out:
             broken.append('%s: %s' % (name, out.strip()[-300:]))
         elif code:
