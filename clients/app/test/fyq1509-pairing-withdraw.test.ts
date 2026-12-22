@@ -16,7 +16,7 @@ test('the generated client has the withdraw call for the route', () => {
 
 test('the shown code is withdrawn when hidden and when a new one replaces it', () => {
   // replace path; the hide path withdraws `was` and waits for the answer (fyq1571, Q297)
-  assert.match(pairStart, /if \(code\) withdraw\(code\);\s*setCode\(out as PairingCode\);/);
+  assert.match(pairStart, /const was = code;\s*setCode\(out as PairingCode\);\s*if \(!was\) return;\s*void withdraw\(was\)/);
   assert.match(pairStart, /const hide = \(\) => \{[\s\S]*?withdraw\(was\)/);
 });
 

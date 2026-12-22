@@ -1,6 +1,6 @@
 // fyq1571 (owner answer Q297, option b): Hide code waits for the withdraw. On success the
 // code goes; on failure it stays shown with a note that it is still valid. Leaving the
-// page (unmount) and replacing the code stay silent (Q303). Source-shape probe, as fyq1509.
+// page (unmount) stays silent (Q303); replacing the code warns on failure (Q342, fyq1711). Source-shape probe, as fyq1509.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

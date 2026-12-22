@@ -4,8 +4,8 @@
 // switched off again there. The permission is asked for in that click, never
 // at load. A read of Attention sets the baseline, which never notifies; each
 // approval, verification or planning question that arrives after it is
-// notified once, whether or not the setting was on when it arrived. The title
-// is the item's fixed label; the body is Core's own reason, with every id it
+// notified once; one that arrives while the setting is off is not notified
+// later. The title is the item's fixed label; the body is Core's own reason, with every id it
 // names said as its kind.
 import type { AttentionItem } from '../api/generated.ts';
 import { attentionLabel, mentions } from './present.ts';

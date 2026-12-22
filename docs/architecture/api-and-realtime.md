@@ -319,6 +319,8 @@ client; 5 consecutive wrong proofs revoke the client. A paired credential expire
 
 *Amended 2026-12-11 (owner answer A-PIN-1206e, Codex r80-2):* 5 consecutive wrong PIN proofs no longer revoke the client. They lock its step-up proofs for 15 min, doubled on each repeat lockout, and each lockout is audited; the client stays ACTIVE (`archeus/api/auth.py:281-345`, `archeus/api/routes.py:1051-1066`).
 
+*Amended 2026-12-22 (fyq1711, owner answer Q434):* a correct PIN brings the next wait back to 15 min when that device's last lockout was armed 24 h or more earlier. A lockout armed inside 24 h keeps the doubling.
+
 *Amended 2026-12-22 (fyq1700):* a cancel card's confirmation weighs the proof inside its write transaction, as an approval decision does.
 There is no post-redemption confirmation step (D11); the new client is announced on every stream
 and revocable at once. `GET /v1/devices` lists clients with presence; `GET /v1/sync` is the

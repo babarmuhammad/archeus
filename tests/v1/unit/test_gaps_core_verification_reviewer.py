@@ -570,13 +570,13 @@ def test_an_execution_whose_model_is_unknown_is_the_same_resource():
 
 def test_every_execution_of_the_plan_is_compared_not_only_the_first():
     # reviewer.py:105-109: one differently-looking resource must not excuse the
-    # whole plan wherever it appears in the list, and nothing executed leaves
-    # nothing to be captured by
+    # whole plan wherever it appears in the list, and with nothing executed there is
+    # nothing to be independent of (Q350)
     assert reviewer.independent(('h', 'a', 'm'), [('other', 'x', 'y'),
                                                   ('h', 'a', 'm')]) is False
     assert reviewer.independent(('h', 'a', 'm'), [('h', 'a', 'm'),
                                                   ('other', 'x', 'y')]) is False
-    assert reviewer.independent(('h', 'a', 'm'), []) is True
+    assert reviewer.independent(('h', 'a', 'm'), []) is False
     assert reviewer.independent(('h', 'a', 'm'), [('h', None, 'm')]) is True
     assert reviewer.independent(('h', None, 'm-large'), [('h', None, 'm-large')]) is False
     assert reviewer.independent(('h', None, 'm-large'), [('h', None, 'm-small')]) is True

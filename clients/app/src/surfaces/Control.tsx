@@ -803,6 +803,8 @@ function PairStart() {
   const [left, setLeft] = useState(0);
   // Hide pressed and the withdraw failed: the code stays shown and still works (owner Q297)
   const [stuck, setStuck] = useState(false);
+  // replaced codes whose withdraw failed and that have not expired yet (owner Q342)
+  const [old, setOld] = useState(0);
   useEffect(() => {
     setStuck(false);
     if (!code) return;
@@ -864,11 +866,21 @@ function PairStart() {
               withdraw(out as PairingCode);
               return;
             }
-            if (code) withdraw(code);
+            const was = code;
             setCode(out as PairingCode);
+            if (!was) return;
+            void withdraw(was).then((ok) => {
+              if (ok || !mounted.current) return;
+              setOld((n) => n + 1);
+              // its remaining life is at most expires_in, so the note never ends early
+              setTimeout(() => setOld((n) => n - 1), was.expires_in * 1000);
+            });
           }}
         />
       </form>
+      {old ? (
+        <p className="warn" role="alert">Could not withdraw the previous code; it stays valid until it expires.</p>
+      ) : null}
       {code ? (
         <div className="pairing" role="status">
           <p>
