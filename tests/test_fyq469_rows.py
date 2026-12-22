@@ -62,16 +62,17 @@ def test_a_quarantine_that_finds_the_file_gone_does_not_block_later_saves(monkey
     assert jsonstore.load(str(path), expect=dict) == {'a': 1}
 
 
-# ── G53 proc: a capped git output is a cut read, never a success ──
+# ── G53 proc: a capped git output is a cut read, never a whole one ──
 
-def test_git_answers_none_when_the_capped_output_was_cut(monkeypatch, tmp_path):
+def test_git_marks_a_capped_output_as_cut(monkeypatch, tmp_path):
     def capped(args, **kw):
         r = subprocess.CompletedProcess(args, 0, b'abc', b'')
         r.cut = True
         return r
 
     monkeypatch.setattr(proc, 'run_capped', capped)
-    assert proc.git(['status'], str(tmp_path), max_bytes=2) is None
+    out = proc.git(['status'], str(tmp_path), max_bytes=2)
+    assert out == 'abc' and out.cut
 
 
 # ── G53 proc: Windows exit code 259 is also a real exit code ──

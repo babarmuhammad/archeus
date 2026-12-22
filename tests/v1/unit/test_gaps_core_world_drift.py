@@ -127,25 +127,26 @@ def test_the_token_is_the_digest_of_exactly_the_id_version_pairs():
     ('3.0', 'violated'),        # digits inside the version are not the version
 ])
 def test_a_pin_is_the_version_itself_or_a_release_of_it(version, status):
-    p = _payload(dependencies=[{'name': 'react', 'spec': '^19.3.0',
+    p = _payload(dependencies=[{'name': 'react', 'spec': '19.3.0',
                                 'manifest': 'package.json'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'react', 'version': version})])
     assert f['status'] == status, (version, f)
 
 
-def test_only_the_first_version_like_token_counts_and_an_unpinned_spec_pins_nothing():
+def test_a_range_pins_nothing_and_neither_does_an_unpinned_spec():
     p = _payload(dependencies=[
         {'name': 'liberty', 'spec': '>=2.0, ~=1.9.3', 'manifest': 'pyproject.toml'},
         {'name': 'loose', 'spec': None, 'manifest': 'pyproject.toml'},
         {'name': 'weird', 'spec': 'latest', 'manifest': 'pyproject.toml'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '2.0'})])
-    assert f['status'] == 'satisfied'            # the first token is '2.0'
+    assert f['status'] == 'unchecked'            # a range: neither clause is a pin
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '1.9.3'}, i=2)])
-    assert f['status'] == 'violated'              # no resolver: the later token is not it
-    assert f['reason'] == "liberty is declared as '>=2.0, ~=1.9.3', not 1.9.3"
+    assert f['status'] == 'unchecked'             # not a wrong version either
+    assert f['reason'] == ("liberty is declared as the range '>=2.0, ~=1.9.3', "
+                           "which pins no version")
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'loose', 'version': '1'}, i=3)])
     assert f['status'] == 'violated'              # a spec-less requirement pins nothing
@@ -158,8 +159,8 @@ def test_only_the_first_version_like_token_counts_and_an_unpinned_spec_pins_noth
 def test_the_missing_package_the_multi_manifest_pin_and_the_reason_that_names_both():
     p = _payload(dependencies=[
         {'name': 'flask-login', 'spec': None, 'manifest': 'web/requirements.txt'},
-        {'name': 'react', 'spec': '~18.0.0', 'manifest': 'web/package.json'},
-        {'name': 'react', 'spec': '^19.3.0', 'manifest': 'docs/package.json'}])
+        {'name': 'react', 'spec': '18.0.0', 'manifest': 'web/package.json'},
+        {'name': 'react', 'spec': '19.3.0', 'manifest': 'docs/package.json'}])
     # a package missing from every manifest is a violation, and the reason names
     # it the way the payload spells it (norm_package, on the constraint's side too)
     (f,) = drift.evaluate(p, [_c('framework_pinned', {'package': 'Zope_Interface'})])

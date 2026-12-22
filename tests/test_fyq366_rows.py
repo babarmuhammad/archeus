@@ -83,10 +83,10 @@ def test_2301_6_a_base_exception_kills_the_group_even_when_the_child_exited(tmp_
 
 # ── 2301-2, 2301-3, 2307-4, 2307-8: the process layer ──
 
-def test_2301_2_a_capped_git_read_that_fails_after_the_cut_is_a_failure(monkeypatch, tmp_path):
+def test_2301_2_a_capped_git_read_that_fails_uncut_is_a_failure(monkeypatch, tmp_path):
     class Cut:
         returncode = 1
-        cut = True
+        cut = False
         stdout = b'partial'
     monkeypatch.setattr(proc, 'run_capped', lambda *a, **k: Cut())
     assert proc.git(['diff'], str(tmp_path), max_bytes=10) is None

@@ -267,14 +267,11 @@ def _api_provider_save(q, body):
     prof = _clean_profile(body, prev)
     if not prof['port']:
         prof['port'] = _c.free_profile_port(s)
-    if prev:
-        s['providers'] = [prof if p['id'] == prof['id'] else p for p in existing]
-    else:
-        if len(existing) >= 12:
-            raise BadRequest('12 provider profiles is already more than anyone needs')
-        s['providers'] = existing + [prof]
-        if not s.get('provider_active'):
-            s['provider_active'] = prof['id']
+    if not prev and len(existing) >= 12:
+        raise BadRequest('12 provider profiles is already more than anyone needs')
+    _c.put_provider(s, prof['id'], prof)
+    if not prev and not s.get('provider_active'):
+        s['provider_active'] = prof['id']
     save_settings(s)
     return {'ok': True, 'id': prof['id']}
 
@@ -288,7 +285,7 @@ def _api_provider_delete(q, body):
     reappear the moment an id was reused."""
     pid = str(body.get('id') or '')
     s = load_settings()
-    s['providers'] = [p for p in _c.provider_profiles(s) if p['id'] != pid]
+    _c.put_provider(s, pid, None)
     for k in ('provider_active', 'headless_provider_id'):
         if s.get(k) == pid:
             s[k] = ''

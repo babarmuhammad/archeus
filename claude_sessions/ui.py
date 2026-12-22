@@ -986,8 +986,7 @@ def _failover_label(s):
 
 def _save_profile(s, prof):
     """Write one profile back into the list, by id."""
-    s['providers'] = [prof if p['id'] == prof['id'] else p
-                      for p in _c.provider_profiles(s)]
+    _c.put_provider(s, prof['id'], prof)
     return save_settings(s)
 
 

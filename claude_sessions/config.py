@@ -714,6 +714,24 @@ def active_provider(s=None):
     return provider_profile(s.get('provider_active') or '', s)
 
 
+def put_provider(s, pid, prof):
+    """In `s['providers']`, replace the stored entry *pid* with *prof* (appending
+    when there is none), or drop it when *prof* is None. Works on the stored list,
+    not provider_profiles(): entries and fields archeus cannot use stay as they are."""
+    raw = s.get('providers')
+    out, found = [], False
+    for p in raw if isinstance(raw, list) else []:
+        if pid and isinstance(p, dict) and p.get('id') == pid:
+            found = True
+            if prof is not None:
+                out.append({**p, **prof})
+        else:
+            out.append(p)
+    if prof is not None and not found:
+        out.append(prof)
+    s['providers'] = out
+
+
 def free_profile_port(s=None):
     """The next unused failover port. Each profile owns a PAIR — failover on
     `port`, its gateway on `port + 1` — so they step by two.
