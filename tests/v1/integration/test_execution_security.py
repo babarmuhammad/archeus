@@ -21,7 +21,7 @@ from archeus.core.domain import entities, ids
 from archeus.infra.paths import ExecPaths
 
 from v1.integration import test_execution as _E
-from v1.integration.test_execution import Rig, _running, ended  # noqa: F401
+from v1.integration.test_execution import Rig, _live_with_token, _running, ended  # noqa: F401
 from v1.integration.test_policy import task
 
 x = _E.x        # the rig fixture, shared with the main suite
@@ -49,14 +49,11 @@ def test_S02_usage_cannot_name_its_own_account_or_decision(x):
 def test_S03_a_hook_request_is_judged_on_the_state_inside_its_transaction(x):
     """Check-then-use: the manager read RUNNING, the user stopped it before the
     command ran — the command re-reads and halts."""
-    x.scenarios['t1'] = [{'emit': {'type': 'working'}}, {'sleep': 30}]
-    mid = x.ready(task('t1', 'write_repo', 'read'))
-    e = _running(x, mid)
-    stale = x.state(e.id)
-    x.do(X.stop, execution_id=e.id, reason='user')
+    _mid, stale, token = _live_with_token(x)    # only the token's holder is told the state
+    x.do(X.stop, execution_id=stale.id, reason='user')
     from archeus.core.execution import canonical
     out = x.do(X.serve_hook, policy=x.policy, execution_id=stale.id, seq=1,
-               request={'token': 'hook_any'}, canon=canonical.canonicalise(
+               request={'token': token}, canon=canonical.canonicalise(
                    'Read', {'file_path': 'a'}, {'workdir': stale.workdir}),
                cwd_ok=True, branch_ok=True, disarmed=False)
     assert out['decision'] == 'halt' and 'STOPPING' in out['reason']

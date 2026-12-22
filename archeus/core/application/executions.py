@@ -1499,10 +1499,10 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
         # (T-2779 F1, F2): that is said in any state, and only to the holder of the token
         return dict(_hook_answer(tx, actor, e, None, 'halt',
                                  'request %d was already answered' % seq), call_runs=authentic)
-    if e.state not in ('STARTING', 'RUNNING'):
-        return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
     if not authentic:
         return _hook_answer(tx, actor, e, None, 'halt', 'the request is not this execution\'s')
+    if e.state not in ('STARTING', 'RUNNING'):
+        return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
     act = _current(first)
     if disarmed:
         return _hook_answer(tx, actor, e, seq, 'halt', 'emergency stop', act)
