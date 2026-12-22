@@ -105,6 +105,7 @@ def _exe(**over):
 
 def _spawn_rig(monkeypatch, node):
     m = _bare(node)
+    m._brief = lambda *a: 'brief'
     task = SimpleNamespace(key='t1', kind='k', estimate=None, action_classes=(), title='T')
     monkeypatch.setattr(M.resources, 'terms_permit', lambda r, adapter: True)
     monkeypatch.setattr(M.rows, 'get', lambda r, kind, key: SimpleNamespace(entity=task))

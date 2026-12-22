@@ -119,6 +119,7 @@ def _mgr(db=None, who=None, node=None, reply=None):
     faked and answers *reply*."""
     m = ExecutionManager.__new__(ExecutionManager)
     m.db, m.actor, m.node = db, who, node or Node()
+    m._brief = lambda *a: 'brief'
     m._procs, m._noted, m.writes = {}, set(), []
     m._unconfirmed_since = {}
     m._clock = {'accounts': float('inf'), 'usage': float('inf'), 'isolation': float('inf')}

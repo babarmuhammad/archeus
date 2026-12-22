@@ -152,12 +152,12 @@ def of_execution(conn, execution_id):
     return got[0].entity if got else None
 
 
-def text_of(cp, homes=None):
+def text_of(cp, homes=None, *, briefed=False):
     """The rendering of a checkpoint, or a statement that it is unavailable —
     never an invented one (§18)."""
     try:
         text = artifacts.get(cp.artifact_sha).decode('utf-8')
-        return render.checkpoint(cp, homes) if homes is not None else text
+        return render.checkpoint(cp, homes, briefed=briefed) if homes is not None else text
     except (OSError, ValueError, TypeError):
         return ('[checkpoint %s of execution %s is unavailable: its rendering could not be '
                 'read. Continue from the task and the workdir.]' % (cp.id, cp.execution_id))

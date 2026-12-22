@@ -1740,6 +1740,7 @@ def _spawn_rig(monkeypatch, tmp_path, decide=False, authority='present', opt_ins
     m.registry = SimpleNamespace(get=lambda hid: adapter)
     m.db = SimpleNamespace(read=contextlib.nullcontext)
     m.node, m._procs, m._do, m._workspace = node, {}, do, workspace
+    m._brief = lambda *a: 'brief'      # read from rows these stand-ins do not hold
     m.scenarios = {'t1': scenario} if scenario else {}
     m.policy = m.missions = m.router = None
     m._reload = lambda e: e

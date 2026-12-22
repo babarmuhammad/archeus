@@ -523,7 +523,7 @@ MUTATIONS = [
      "    data = render.checkpoint(cp).encode('utf-8')")],
      [I3 + 'test_checkpoint_write_projects_artifact_keeps_raw_row']),
     ('Z579', 'historical checkpoint artifact is consumed raw', [('archeus/core/execution/checkpoint.py',
-     "        return render.checkpoint(cp, homes) if homes is not None else text",
+     "        return render.checkpoint(cp, homes, briefed=briefed) if homes is not None else text",
      "        return text")],
      ['tests/v1/unit/test_t144_checkpoint_consumption.py::test_checkpoint_artifact_and_prompt_project_before_render']),
     ('Z580', 'continuation omits live registry homes', [('archeus/core/execution/manager.py',
