@@ -468,7 +468,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     # 'is this the active one?' is exactly what it should answer.
     from .config import get_claude_exe
     from .sessions import prepend_path, read_extra_paths
-    from .launch import project_add_dirs
+    from .launch import project_add_dirs, project_settings_args
     from .system_prompt import merged_system_prompt
 
     exe = get_claude_exe()
@@ -494,6 +494,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     if exec_model:
         from .launch import _value
         args += ['--model', _value('model', exec_model)]
+    args += project_settings_args(proj_folder)
     add_dirs = project_add_dirs(proj_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]

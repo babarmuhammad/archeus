@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Claude Code settings per project.** A `claude-settings.json` in the account's project folder, next
+  to `add-dirs.txt`, is passed to Claude Code on every launch of that project. `autoMode` belongs there:
+  Claude Code ignores it in a repository's own settings.
+
 ### Changed
 
 - **Historical usage and cost totals for multi-block responses drop.** A Claude response written as

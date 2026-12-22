@@ -59,6 +59,7 @@ writes several files there:
 | `<session-id>.name` | Custom display name you set with r |
 | `extra-paths.txt` | Additional PATH directories added when launching Claude |
 | `add-dirs.txt` | Directories passed via `--add-dir` on every launch |
+| `claude-settings.json` | Claude Code settings passed via `--settings` on every launch, for this project only. Use it for `autoMode`, which Claude Code ignores in a repository's own settings |
 | `system-prompt.txt` | Text added to Claude Code's own system prompt (`--append-system-prompt-file`) on every launch |
 | `tags.json` | Per-session tags (`sid → [tags]`) |
 | `session-agents.json` | Selected agent refs, keyed by `__project__` (project-level picks) |
