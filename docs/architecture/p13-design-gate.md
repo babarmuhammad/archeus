@@ -552,7 +552,7 @@ recorded, so "no independent resource was free" is visible, not asserted.
 `follow_up`, `summary`, `route_decision_id`, `reviewer_resource` `{harness_id, account, model}`,
 and `review.requested` carries `independent` and `reviewer_resource`. `changes_requested` →
 REPLANNING (unchanged) with `requirements_missing` as a replan input (the planner's `_replan`
-gains it and the failing checks, §15).
+gains it and the failing checks, §15). The review's `regressions` go with it, and for each task\nor mission verification that failed, the failed checks, unmet criteria and the person's note:\nquoted as records, bounded, every cut said.
 
 ## 15. Integration with P4–P12
 

@@ -184,6 +184,7 @@ def prompt(mission, lines, *, replan=None):
                 c['next_action'] or 'continue from the diff'))
         if replan.get('review'):
             parts.append('Review: %s' % replan['review'])
+        parts += replan.get('records') or ()
     return '\n'.join(parts)
 
 
