@@ -113,6 +113,8 @@ def main(argv=None):
             broken.append('pytest group %d (exit %s): %s' % (n, code, out.strip()[-600:]))
         print('group %d of %d: %s' % (n + 1, len(chunks), (out.strip().splitlines() or [''])[-1]),
               flush=True)
+        for f in bad:               # now, not an hour later with the verdict
+            print('  FAILED', f, flush=True)
     others = [('API docs', [sys.executable, 'tools/gen_api_docs.py', '--check'], ROOT),
               ('generated UI', [sys.executable, 'tools/gen_ui.py', '--check'], ROOT),
               ('ruff', [sys.executable, '-m', 'ruff', 'check', '.'], ROOT)]
