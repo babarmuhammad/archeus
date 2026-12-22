@@ -308,11 +308,14 @@ class Work:
     # ── tasks ──
 
     def ready_tasks(self, tx, *, actor, mission_id):
-        """PENDING tasks of the plan in force whose dependencies are done -> READY."""
+        """PENDING tasks of the plan in force whose dependencies are done -> READY. A
+        dependency that ran in a worktree is done once its result is on the mission branch
+        (or was given up): the task forks from there and must see it (p13-design-gate §12.1)."""
         m = lifecycle.load(tx, entities.Mission, mission_id)
         _require('mission', m, ('EXECUTING',), 'ready_tasks')
         tasks = tx.where(entities.Task, plan_id=active_plan(tx.conn, mission_id).entity.id)
-        done = {r.entity.key for r in tasks if r.entity.state in DONE}
+        done = {r.entity.key for r in tasks if r.entity.state in DONE
+                and r.entity.integration_state in (None, 'MERGED', 'ABANDONED')}
         ready = [r.entity.id for r in tasks if r.entity.state == 'PENDING'
                  and set(r.entity.depends_on) <= done]
         for tid in ready:
