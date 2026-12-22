@@ -80,7 +80,7 @@ def resumable(conn):
 
 
 #: how many of the newest live missions a new title is compared with
-TWIN_WINDOW = 100
+TWIN_WINDOW = 25
 
 
 def _live_titles(conn):
@@ -89,11 +89,18 @@ def _live_titles(conn):
     # ponytail: a window and no entities, because this runs inside the writer for every
     # mission made and only feeds a warning; an indexed title key if it must be complete
     done = sorted(states.terminal('mission'))
-    got = conn.execute(
-        "SELECT id, CASE WHEN json_valid(body) THEN json_extract(body, '$.title') END "
-        'FROM %s WHERE state NOT IN (%s) ORDER BY rowid DESC LIMIT ?'
-        % (rows.table(entities.Mission), ', '.join('?' for _ in done)), (*done, TWIN_WINDOW))
-    return [(mid, title) for mid, title in got if isinstance(title, str)]
+    out = []
+    for mid, body in conn.execute(
+            'SELECT id, body FROM %s WHERE state NOT IN (%s) ORDER BY rowid DESC LIMIT ?'
+            % (rows.table(entities.Mission), ', '.join('?' for _ in done)),
+            (*done, TWIN_WINDOW)):
+        try:
+            title = json.loads(body)['title']
+        except (ValueError, KeyError, TypeError):
+            continue
+        if isinstance(title, str):
+            out.append((mid, title))
+    return out
 
 
 def create_mission(tx, *, actor, title, objective, project_id=None,
