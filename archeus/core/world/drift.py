@@ -43,14 +43,25 @@ def _edges_finding(c, payload, bad):
     return _finding(c, 'satisfied')
 
 
+#: specifier syntax that can cross a major version; `^19.3` and `~=1.9` stay on theirs
+_RANGE = re.compile(r'[<>|]|!=|\s-\s')
+
+
 def _version_of(spec):
+    """The version *spec* pins, or None: the `==`/`===` clause, else the first
+    version-like token of a spec that is not a range."""
+    exact = re.search(r'===?\s*v?(\d+(?:\.\d+)*)', spec or '')
+    if exact:
+        return exact.group(1)
+    if _RANGE.search(spec or ''):
+        return None
     m = re.search(r'\d+(?:\.\d+)*', spec or '')
     return m.group(0) if m else None
 
 
 def _pins(spec, version):
-    """Does a declared specifier name *version* (itself, or a release of it:
-    `19` is pinned by `^19.3.0`)? No resolver: the first version-like token."""
+    """Does a declared specifier pin *version* (itself, or a release of it:
+    `19` is pinned by `^19.3.0`)? No resolver: an open range pins nothing."""
     got = _version_of(spec)
     return got is not None and (got == version or got.startswith(version + '.'))
 
@@ -93,9 +104,16 @@ def evaluate(payload, constraints):
             else:
                 v = spec['version']
                 ok = [d for d in found if _pins(d['spec'], v)]
-                out.append(_finding(c, 'satisfied') if ok else _finding(
-                    c, 'violated', '%s is declared as %r, not %s'
-                    % (want, ', '.join(d['spec'] or '(unpinned)' for d in found), v)))
+                declared = ', '.join(d['spec'] or '(unpinned)' for d in found)
+                if ok:
+                    out.append(_finding(c, 'satisfied'))
+                elif all(_version_of(d['spec']) is None and _RANGE.search(d['spec'] or '')
+                         for d in found):
+                    out.append(_finding(c, 'unchecked', '%s is declared as the range %r, '
+                                        'which pins no version' % (want, declared)))
+                else:
+                    out.append(_finding(c, 'violated', '%s is declared as %r, not %s'
+                                        % (want, declared, v)))
         else:           # doc_matches_code: no deterministic definition exists
             out.append(_finding(c, 'unchecked', '%s: cannot check automatically' % kind))
     return out

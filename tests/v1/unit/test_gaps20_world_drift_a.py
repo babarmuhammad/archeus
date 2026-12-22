@@ -21,21 +21,16 @@ def _payload(files=(), edges=(), dependencies=(), truncated=False):
             'truncated': truncated}
 
 
-def test_pins_first_token_documents_operator_blindness():
-    """PREMISE, pinned by design: _version_of takes the first digit run and ignores the
-    operator, so '<2' and '>=2' both pin '2' (drift.py:52-53 documents "no resolver").
-    test_gaps_core_world_drift.py:139-148 pins the same blindness for '>=2.0, ~=1.9.3'.
-    This test documents it for '<2' and '>=2'; it is not a defect to fix.
-    """
-    assert drift._pins('<2', '2') is True
-    assert drift._pins('>=2', '2') is True
-    assert drift._pins('<2', '1') is False
+def test_pins_read_the_operator_so_a_range_pins_nothing():
+    """fyq1696 replaced the earlier premise that the first digit run is the pin whatever
+    the operator: '<2' is not a pin on 2, and not a wrong version either."""
+    assert drift._pins('<2', '2') is False
+    assert drift._pins('>=2', '2') is False
+    assert drift._pins('==2', '2') is True
     p = _payload(dependencies=[{'name': 'lib', 'spec': '<2', 'manifest': 'pyproject.toml'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned', {'package': 'lib', 'version': '2'})])
-    assert f['status'] == 'satisfied'
-    (f,) = drift.evaluate(p, [_c('framework_pinned', {'package': 'lib', 'version': '1'}, i=2)])
-    assert f['status'] == 'violated'
-    assert f['reason'] == "lib is declared as '<2', not 1"
+    assert (f['status'], f['reason']) == (
+        'unchecked', "lib is declared as the range '<2', which pins no version")
 
 
 def test_edges_finding_precedence_bad_then_truncated():
@@ -54,5 +49,5 @@ def test_version_of_first_digit_run_or_none():
     assert drift._version_of('') is None
     assert drift._version_of('latest') is None
     assert drift._version_of('1.2.3-rc1') == '1.2.3'
-    assert drift._version_of('>=2.0, ~=1.9.3') == '2.0'
+    assert drift._version_of('>=2.0, ~=1.9.3') is None
     assert drift._version_of('^19') == '19'

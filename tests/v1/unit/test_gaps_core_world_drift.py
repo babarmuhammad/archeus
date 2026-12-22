@@ -134,18 +134,19 @@ def test_a_pin_is_the_version_itself_or_a_release_of_it(version, status):
     assert f['status'] == status, (version, f)
 
 
-def test_only_the_first_version_like_token_counts_and_an_unpinned_spec_pins_nothing():
+def test_a_range_pins_nothing_and_neither_does_an_unpinned_spec():
     p = _payload(dependencies=[
         {'name': 'liberty', 'spec': '>=2.0, ~=1.9.3', 'manifest': 'pyproject.toml'},
         {'name': 'loose', 'spec': None, 'manifest': 'pyproject.toml'},
         {'name': 'weird', 'spec': 'latest', 'manifest': 'pyproject.toml'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '2.0'})])
-    assert f['status'] == 'satisfied'            # the first token is '2.0'
+    assert f['status'] == 'unchecked'            # a range: neither clause is a pin
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '1.9.3'}, i=2)])
-    assert f['status'] == 'violated'              # no resolver: the later token is not it
-    assert f['reason'] == "liberty is declared as '>=2.0, ~=1.9.3', not 1.9.3"
+    assert f['status'] == 'unchecked'             # not a wrong version either
+    assert f['reason'] == ("liberty is declared as the range '>=2.0, ~=1.9.3', "
+                           "which pins no version")
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'loose', 'version': '1'}, i=3)])
     assert f['status'] == 'violated'              # a spec-less requirement pins nothing

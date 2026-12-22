@@ -198,7 +198,7 @@ def test_the_gui_setting_keys_are_derived_from_the_registry():
     for k in ('side_w', 'headless_budget_usd', 'ui_mode'):
         assert k in body, '%s is excluded from the generic loop and unhandled' % k
     owner = src[src.index('def _api_provider_save('):src.index('def _api_provider_delete(')]
-    assert "s['providers']" in owner
+    assert '_c.put_provider(s, ' in owner
     assert "'/api/provider/save': _api_provider_save" in src
 
 

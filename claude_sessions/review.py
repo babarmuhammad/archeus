@@ -23,6 +23,8 @@ SEV_ORDER = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}
 SEV_COLOR = {'critical': _c.C_ERR, 'high': _c.C_ERR,
              'medium': _c.C_WARN, 'low': _c.C_DIM}
 MAX_DIFF_CHARS = 60000
+CUT_NOTE = ('[The diff was cut: only the first %d bytes are shown, the rest was not '
+            'reviewed.]' % MAX_DIFF_CHARS)
 
 
 # ── git ──────────────────────────────────────────────────────
@@ -35,13 +37,16 @@ def _git(cwd, args, timeout=15):
 
 
 def _diff(project_path, args):
-    """git diff text capped at MAX_DIFF_CHARS bytes, or None when git failed or
-    timed out: a failed run must not read as an empty diff. The reviewed repo's
+    """git diff text capped at MAX_DIFF_CHARS bytes and ending in CUT_NOTE when
+    there was more, or None when git failed or timed out: a failed run must not
+    read as an empty diff. The reviewed repo's
     own config must not run programs, so textconv and external diff are off."""
     from . import proc
     d = proc.git(['diff', '--no-ext-diff', '--no-textconv', *args[1:]], project_path,
                  max_bytes=MAX_DIFF_CHARS)
-    return None if d is None else d[:MAX_DIFF_CHARS]
+    if getattr(d, 'cut', False):
+        return d + '\n' + CUT_NOTE
+    return d
 
 
 def get_diff(project_path, staged=False, base=None):
@@ -221,13 +226,15 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
     kept = [f for f in raw if _conf(f) is not None and _conf(f) >= min_confidence]
     kept.sort(key=_sev_key)
     return {'findings': kept, 'empty': False, 'raw_count': len(raw),
-            'min': min_confidence}
+            'min': min_confidence, 'cut': diff.endswith(CUT_NOTE)}
 
 
 # ── render ───────────────────────────────────────────────────
 
 def render_lines(result):
     """Colored text lines summarizing a review result (for pager / CLI)."""
+    if result.get('cut'):
+        return [f"{_c.C_WARN}{CUT_NOTE}{_c.C_RESET}", ''] + render_lines(dict(result, cut=False))
     if result.get('empty'):
         return [f"{_c.C_DIM}No changes to review (empty diff).{_c.C_RESET}"]
     if result.get('failed'):
