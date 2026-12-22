@@ -8,7 +8,7 @@ behaviour here is faked through a seam and never read off the host.
 The slice holds three functions. The contract that matters most is the one in
 the `merged_system_prompt` docstring (system_prompt.py:11-15): **prompt file
 injection retains base instructions** — a project's own `system-prompt.txt`
-must survive into the single file `--system-prompt-file` feeds every session,
+must survive into the single file `--append-system-prompt-file` feeds every session,
 with the pointer line appended after it. Losing that base silently is a
 user-visible data loss no log reports, so it is what most of this file attacks.
 
@@ -534,7 +534,7 @@ def test_merged_missing_base_still_writes_pointer(rig):
 def test_merged_makedirs_failure_propagates_and_writes_nothing(rig):
     """:23 error path. When the merged file's directory cannot be created the
     merge has to fail loudly: the launch sites hand the returned path straight
-    to `--system-prompt-file` (context_inject.py:180-181, plan_execute.py:455-458),
+    to `--append-system-prompt-file` (context_inject.py:180-181, plan_execute.py:455-458),
     so a swallowed mkdir error means launching Claude on a prompt file that does
     not exist."""
     base = write_file(os.path.join(rig.folder, 'system-prompt.txt'), 'BASE RULE\n')
@@ -754,7 +754,7 @@ def test_edit_manual_without_editor_reports_the_path(rig):
 
     assert os.path.exists(rig.sp)
     body = rig.read_sp()
-    assert 'alpha' in body and '--system-prompt-file' in body
+    assert 'alpha' in body and '--append-system-prompt-file' in body
     assert 'No editor found' in rig.printed and rig.sp in rig.printed
     assert rig.pause.called
     assert rig.editor.calls[0][0][0] == rig.sp

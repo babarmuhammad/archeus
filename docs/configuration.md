@@ -59,7 +59,7 @@ writes several files there:
 | `<session-id>.name` | Custom display name you set with r |
 | `extra-paths.txt` | Additional PATH directories added when launching Claude |
 | `add-dirs.txt` | Directories passed via `--add-dir` on every launch |
-| `system-prompt.txt` | System prompt injected via `--system-prompt-file` on every launch |
+| `system-prompt.txt` | Text added to Claude Code's own system prompt (`--append-system-prompt-file`) on every launch |
 | `tags.json` | Per-session tags (`sid → [tags]`) |
 | `session-agents.json` | Selected agent refs, keyed by `__project__` (project-level picks) |
 | `archived/` | Archived sessions (restorable from the A view) |

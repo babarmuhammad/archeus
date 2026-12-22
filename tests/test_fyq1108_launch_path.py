@@ -128,7 +128,20 @@ def test_gui_inject_keeps_pointer_when_project_has_system_prompt(monkeypatch, tm
                                      'account': 'work'})
     args = rec[0][0]
     assert '--append-system-prompt' not in args
-    merged = args[args.index('--system-prompt-file') + 1]
+    merged = args[args.index('--append-system-prompt-file') + 1]
     text = open(merged, encoding='utf-8').read()
     assert 'Project rules' in text
     assert 'Prior conversation context' in text
+
+
+def test_no_launch_replaces_the_agents_own_system_prompt():
+    """Q428: every Claude launch adds the project's text to the CLI's own prompt."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(gui_api.__file__)))
+    found = []
+    for base, _dirs, names in os.walk(os.path.join(root, 'claude_sessions')):
+        for name in names:
+            if name.endswith('.py'):
+                with open(os.path.join(base, name), encoding='utf-8') as f:
+                    if "'--system-prompt-file'" in f.read():
+                        found.append(name)
+    assert found == []

@@ -191,16 +191,15 @@ def test_context_inject_with_unreadable_base_never_launches(tmp_path, monkeypatc
 
 def test_context_inject_keeps_base_before_pointer_without_stacking_flags(tmp_path, monkeypatch):
     """Caller probe 10, context_inject. A readable base reaches the single merged
-    file ahead of the pointer, and the launch argv carries --system-prompt-file
-    only. A second --append-system-prompt would silently drop the pointer when
-    --system-prompt-file is also present."""
+    file ahead of the pointer, and the launch argv carries --append-system-prompt-file
+    only: the pointer does not depend on a second flag."""
     base, calls, _flashes = _fake_context_seams(monkeypatch, tmp_path)
     _write(base, 'Existing rules.')
     assert context_inject.run(str(tmp_path / 'proj'), str(tmp_path / 'pf'), 'proj') is True
     (args,) = calls
     assert '--append-system-prompt' not in args
     merged = tmp_path / 'work' / 'context-system-prompt.txt'
-    assert args[:3] == ['claude-fake', '--system-prompt-file', str(merged)]
+    assert args[:3] == ['claude-fake', '--append-system-prompt-file', str(merged)]
     text = merged.read_text(encoding='utf-8')
     assert text.startswith('Existing rules.\n\nPrior conversation context')
     assert text.endswith('then continue from where the user picks up.')
@@ -252,7 +251,7 @@ def test_plan_execute_with_unreadable_base_never_launches(tmp_path, monkeypatch)
 
 def test_plan_execute_keeps_base_before_pointer_without_stacking_flags(tmp_path, monkeypatch):
     """Caller probe 10, plan_execute. A readable base reaches the merged file ahead
-    of the plan pointer, the launch argv uses --system-prompt-file only, and the
+    of the plan pointer, the launch argv uses --append-system-prompt-file only, and the
     pointer ends with the task text the model is told to execute."""
     calls, _flashes = _fake_exec_seams(monkeypatch, tmp_path)
     proj = tmp_path / 'pf'
@@ -261,7 +260,7 @@ def test_plan_execute_keeps_base_before_pointer_without_stacking_flags(tmp_path,
     (args,) = calls
     assert '--append-system-prompt' not in args
     merged = tmp_path / 'work' / 'plan-system-prompt.txt'
-    assert args[:3] == ['claude-fake', '--system-prompt-file', str(merged)]
+    assert args[:3] == ['claude-fake', '--append-system-prompt-file', str(merged)]
     text = merged.read_text(encoding='utf-8')
     assert text.startswith('Existing rules.\n\nAn approved implementation plan')
     assert text.endswith('Task: do the thing')

@@ -45,8 +45,8 @@ def test_plan_execute_happy_path(monkeypatch, tmp_path):
     # execution launched with exec model + merged system-prompt pointer file
     args = launched['args']
     assert '--model' in args and 'claude-sonnet-5' in args
-    assert '--system-prompt-file' in args
-    sp_path = args[args.index('--system-prompt-file') + 1]
+    assert '--append-system-prompt-file' in args
+    sp_path = args[args.index('--append-system-prompt-file') + 1]
     ptr = open(sp_path, encoding='utf-8').read()
     assert 'plan-latest.md' in ptr
 
