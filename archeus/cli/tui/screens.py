@@ -6,6 +6,7 @@ with a reason where the row says so. Nothing here decides a state, a policy, a
 route, a session or a verdict.
 """
 
+import contextlib
 import json
 import logging
 import math
@@ -53,6 +54,8 @@ ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
                      'drift': 'architecture', 'automation': 'automation',
                      'account': 'account_health'}
+# what a body of another shape raises while it is read into lines
+SHAPE_ERRORS = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 TAIL = 200
 TIMELINE_PAGES = 8              # the first page plus the newest older pages; the middle ones are dropped
 # ponytail: a dropped middle page leaves a gap with no marker; add one if a long timeline is read this way
@@ -84,8 +87,9 @@ class Doc:
     def changed(self):
         """The objects Core's digest names: changed since the user last looked."""
         if self._changed is None:
-            d = self.app.read(endpoints.digest())['data'] or {}
-            self._changed = {o for o in map(_digest_obj, d.get('groups') or ()) if o}
+            d = self.app.read(endpoints.digest())['data']
+            d = d if isinstance(d, dict) else {}
+            self._changed = {o for o in map(_digest_obj, _rows(d, 'groups') or ()) if o}
         return self._changed
 
     def h(self, title):
@@ -136,6 +140,26 @@ class Doc:
         f = fresh(self.app, path)
         if f:
             self.add(f)
+
+
+@contextlib.contextmanager
+def guarded(app, doc, what):
+    """A part of a screen that Core's answer cannot be read into is taken out whole,
+    its commands with it, and said in one line (fyq1704)."""
+    lines, acts, rows = len(doc.lines), len(doc.acts), dict(doc.item_rows)
+    try:
+        yield
+    except SHAPE_ERRORS as e:
+        del doc.lines[lines:], doc.acts[acts:]
+        doc.item_rows = rows
+        seen = (what, type(e).__name__, str(e))
+        if seen not in app.unread:          # a screen is built on every redraw: log it once
+            app.unread.add(seen)
+            logging.getLogger(__name__).exception('could not read %s', what)
+        for x in app.cache.values():        # the next redraw asks Core again
+            if x['error'] is None:          # failed reads keep their own schedule (fyq691)
+                x['stale'] = True
+        doc.hint('Could not read %s: unexpected answer from Core. Any key asks again.' % what)
 
 
 def Act(key, label, scope, run, *, reread=(), confirm=None, disabled=None, fields=(),
@@ -343,30 +367,32 @@ def conversation(app, doc, cid='primary', title='Conversation'):
     """The primary conversation on Now, a mission's thread on its Now tab (P19
     S1: a mission's id names its thread)."""
     doc.h(title)
-    ml = doc.load(endpoints.list_messages(cid), 'the conversation')
     doc.act('M', 'Message', 'control',
             lambda key, v: app.core.post(endpoints.post_message(cid),
                                          {'text': v['text'], 'idempotency_key': key}),
             fields=[('text', 'Tell Archeus what you want', True)],
             reread=[endpoints.list_messages(cid)], ident='message:' + cid,
             sent='Sent — Archeus is reading it.')
-    if ml is None:
-        return
-    msgs = ml['messages']
-    shown = msgs[-100:]
-    if not shown:
-        doc.empty('No messages yet. Tell Archeus what you want: [M] Message.')
-    if len(msgs) > len(shown):
-        doc.hint('%d older messages are not shown.' % (len(msgs) - len(shown)))
-    for m in shown:
-        who = {'archeus': 'Archeus', 'user': 'You'}.get(m['author'], 'System')
-        doc.add('  ' + app.st.paint(who, 'text', bold=True) + '  '
-                + app.st.paint(ago(app, m.get('created_at')), 'text-2')
-                + ('  ' + app.st.paint('(AI-generated)', 'text-2') if m['author'] == 'archeus'
-                   else ''))
-        doc.para(m['text'], indent=4)
-        for i, c in enumerate(m.get('cards') or []):
-            card(app, doc, m, i, c, cid)
+    with guarded(app, doc, 'the conversation'):
+        ml = doc.load(endpoints.list_messages(cid), 'the conversation')
+        if ml is None:
+            return
+        msgs = ml['messages']
+        shown = msgs[-100:]
+        if not shown:
+            doc.empty('No messages yet. Tell Archeus what you want: [M] Message.')
+        if len(msgs) > len(shown):
+            doc.hint('%d older messages are not shown.' % (len(msgs) - len(shown)))
+        for m in shown:
+            with guarded(app, doc, 'one message'):
+                who = {'archeus': 'Archeus', 'user': 'You'}.get(m['author'], 'System')
+                doc.add('  ' + app.st.paint(who, 'text', bold=True) + '  '
+                        + app.st.paint(ago(app, m.get('created_at')), 'text-2')
+                        + ('  ' + app.st.paint('(AI-generated)', 'text-2') if m['author'] == 'archeus'
+                           else ''))
+                doc.para(m['text'], indent=4)
+                for i, c in enumerate(m.get('cards') or []):
+                    card(app, doc, m, i, c, cid)
 
 
 def card(app, doc, m, i, c, cid='primary'):
@@ -546,11 +572,12 @@ def chat_approval(app, doc, aid, ident, cid):
     reread = [endpoints.list_messages(cid), endpoints.get_approval(aid),
               endpoints.attention_items(), endpoints.list_missions()]
 
+    decision = {'approval_id': aid, 'action_hash': a['action_hash'],
+                'expected_version': a['version']}
+
     def decide(text):
         return lambda key, v: app.core.post(endpoints.post_message(cid), {
-            'text': text, 'decision': {'approval_id': aid, 'action_hash': a['action_hash'],
-                                       'expected_version': a['version']},
-            'idempotency_key': key})
+            'text': text, 'decision': decision, 'idempotency_key': key})
     acts = [Act('A', 'Approve', 'approve', decide('approve'), reread=reread, disabled=closed,
                 ident=ident + ':a', confirm='Approve %s.' % clean_title(scope)),
             Act('R', 'Reject', 'approve', decide('reject'), reread=reread, disabled=refuse_closed,
@@ -722,7 +749,8 @@ def attention_items(app, doc, limit=None):
     if not a['items']:
         doc.empty('Nothing waits on you.')
     for i in items:
-        entry(app, doc, i)
+        with guarded(app, doc, 'one item that waits on you'):
+            entry(app, doc, i)
     if limit and len(a['items']) > limit:
         doc.add('  ' + app.st.paint('All %d items that wait on you' % len(a['items']), 'text'),
                 target=go(view='attention'))
@@ -779,7 +807,9 @@ def approval_card(app, doc, aid, head=None):
 
     def decide(decision):
         return lambda key, v: app.core.post(path, S.decide_body(
-            a, decision, key, {k: v[k] for k in ('step_up', 'note') if v.get(k)}))
+            echoed, decision, key, {k: v[k] for k in ('step_up', 'note') if v.get(k)}))
+    # read while the card is built: a decision must not fail on a field once confirmed
+    echoed = {k: a[k] for k in ('action_hash', 'version')}
     cons = p.get('consequences') or {}
     # a decision is final: it is confirmed in prose, in Core's own words when it
     # gave them (p17-design-gate §8, T03)
