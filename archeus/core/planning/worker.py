@@ -46,6 +46,7 @@ log = logging.getLogger('archeus.core')
 CONSUMER = 'plan'
 #: failed rounds on one event before it is recorded quarantined (owner Q312; as automation/worker.py)
 MAX_ATTEMPTS = 3
+STALE_TRIES = 3         # planner calls one round may spend on answers gone stale
 
 
 def _starts_round(e, mission_id=None):
@@ -168,21 +169,35 @@ class Planner:
         return out
 
     def plan(self, mission_id, round_seq, why):
-        """One planning round; returns what it did."""
+        """One planning round; returns what it did. A project or a cited item that moves
+        during the call makes its answer stale and starts no round of its own, so the
+        round asks again, and says so on the mission when it keeps happening."""
+        did = None
+        for _ in range(STALE_TRIES):
+            got, stale = self._plan(mission_id, round_seq, why)
+            if stale is None:           # a skip now means the stale answer was the last word
+                return did if did and got.startswith('skip') else got
+            did = got
+        self._note_failed(mission_id, round_seq, 'the context changed during every one of '
+                          '%d planning calls; last: %s' % (STALE_TRIES, stale))
+        return did
+
+    def _plan(self, mission_id, round_seq, why):
+        """(what one try of the round did, why its answer was stale or None)."""
         with self.db.read() as conn:
             row = rows.get(conn, entities.Mission, mission_id)
             if row is None or row.entity.state not in PLANNING_STATES:
-                return 'skip: not planning'
+                return 'skip: not planning', None
             if rows.where(conn, entities.Plan, mission_id=mission_id, round_seq=round_seq):
-                return 'skip: round %d already recorded' % round_seq
+                return 'skip: round %d already recorded' % round_seq, None
             newer = conn.execute('SELECT * FROM events WHERE seq > ? AND subject_id = ? '
                                  'ORDER BY seq', (round_seq, mission_id)).fetchall()
             if any(_starts_round(outbox.decode(r), mission_id) for r in newer):
-                return 'skip: a newer round started'
+                return 'skip: a newer round started', None
         state = row.entity.state
         if state == 'REPLANNING' and self._do(self.planning.work.replan_budget_spent,
                                               mission_id=mission_id):
-            return 'replan_budget_exhausted'         # judged before the planner is asked
+            return 'replan_budget_exhausted', None   # judged before the planner is asked
         pkg_id = self._package(mission_id)
         with self.db.read() as conn:
             m = rows.get(conn, entities.Mission, mission_id).entity
@@ -203,7 +218,7 @@ class Planner:
         if c.state != 'ok':
             self._do(self.planning.note, outcome=c.state, detail=c.detail,
                      route_decision_id=c.route_decision_id, **base)
-            return 'call:%s' % c.state
+            return 'call:%s' % c.state, None
         called = {'route_decision_id': c.route_decision_id, 'attempts': c.attempts,
                   'account_ref': c.account_ref, 'usage': c.usage, 'context_package_id': pkg_id}
         block = planner.blocking(c.parsed)
@@ -211,17 +226,20 @@ class Planner:
             if block is not None:
                 out = self._do(self.planning.hold, called=called,
                                block=planner.resolve_block(block, facts), **base)
-                return 'blocked:%s' % out.get('blocked', out.get('why'))
+                return 'blocked:%s' % out.get('blocked', out.get('why')), (
+                    None if 'blocked' in out else out.get('why'))
             spec, explicit, asked = planner.resolve(c.parsed, facts)
             out = self._do(self.planning.apply, called=called,
                            proposal={'spec': spec, 'explicit': explicit, 'asked': asked},
                            **base)
-            return 'plan:%s' % (out.get('plan_version') or out.get('why'))
+            return ('plan:%s' % (out.get('plan_version') or out.get('why')),
+                    None if out.get('plan_version') else out.get('why'))
         except PolicyDenied as e:
             # refused before anything was written (P3.5); the denial itself is
             # recorded, with the call's end, by the command answering it (P9 D12)
             out = self._do(self.planning.deny, called=called, specs=e.specs or [], **base)
-            return 'policy_denied:%s' % (out.get('policy_decision_id') or out.get('why'))
+            return ('policy_denied:%s' % (out.get('policy_decision_id') or out.get('why')),
+                    None if out.get('policy_decision_id') else out.get('why'))
         except Exception as e:
             self._end(c, 'failed', reason='could not record the plan: %s: %s'
                       % (type(e).__name__, e), called=called)

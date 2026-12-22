@@ -392,19 +392,27 @@ def test_a_denial_that_carried_no_specs_is_still_judged_again(rig, monkeypatch):
     """worker.py plan(): `specs=e.specs or []` — a PolicyDenied from a dispatch
     (no specs) must still run the recording command, which re-judges the policy
     in its own transaction and, finding no denial, reports that the policy no
-    longer denies — the next round plans (P9 D12)."""
+    longer denies — and the round asks again, since nothing else would (P9 D12)."""
     mid, seq = started(rig)
+    real, first = rig.work._refuse_denied, []
 
     def refuse(tx, mission, actor, specs):
+        if first:
+            return real(tx, mission, actor, specs)
+        first.append(rig.rdid)
         raise W.PolicyDenied(entities.PolicyDecision(
             id=new_id('policy_decision'), decision='DENY', reason='rig: refused',
             action=Action(action_class='exec', target='task:t1')), 't1', None)
 
-    rig.answer_with(task_answer())
+    def answer(**_kw):
+        rig.rdid = new_id('route_decision')
+        rig.call_row()
+        return call_result('ok', task_answer(), rig.rdid)
+    rig.calls.script(answer)
     monkeypatch.setattr(rig.work, '_refuse_denied', refuse)
-    assert rig.worker.plan(mid, seq, 'the mission changed') == \
-        'policy_denied:the policy no longer denies this plan'
-    assert rig.mission().planning_blocked is None
+    assert rig.worker.plan(mid, seq, 'the mission changed') == 'plan:1'
+    assert rig.get(entities.RouteDecision, first[0]).outcome['planned'] is False
+    assert len(rig.calls.seen) == 2 and rig.mission().planning_blocked is None
 
 
 def test_an_ok_answer_cannot_be_recorded_after_the_mission_moved(rig):

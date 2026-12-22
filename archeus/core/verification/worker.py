@@ -92,6 +92,7 @@ class VerifyWorker:
     def pass_once(self):
         with self.db.read() as conn:
             due = self.plan(conn)
+        out = {'changed': False}
         for item in due:
             if self.stopping():
                 break
@@ -100,12 +101,17 @@ class VerifyWorker:
                     return {'changed': True, 'did': item[0]}
             except errors.WriterClosed:
                 raise
-            except (V.Refused,) + errors.LOST_RACE as e:
+            except V.Refused as e:
+                # an item refused on every pass must not starve the ones after it, nor
+                # count as progress: the loop would then run again without a wait
+                log.info('verification: %s %s refused: %s', item[0], item[1:], e)
+                out['did'] = 'lost_race'
+            except errors.LOST_RACE as e:
                 log.info('verification: %s %s lost a race: %s', item[0], item[1:], e)
                 return {'changed': True, 'did': 'lost_race'}
             except OSError as e:
                 log.warning('verification: %s %s could not run: %s', item[0], item[1:], e)
-        return {'changed': False}
+        return out
 
     # ── what is due (§18) ──
 
@@ -657,10 +663,11 @@ class VerifyWorker:
             homes = resources.bound_homes(conn, self.db.writer.live)
             text = reviewer.prompt(conn, m, diff, homes, reviewer.rules(
                 conn, m, review_md, homes) if ruled else (), patch=patch)
-            # the plan and its reviews as the prompt saw them: a human review that lands
-            # while the call runs changes the plan's reviews, and the answer is then stale
+            # what the prompt was built from: a human review or a change to the mission that
+            # lands while the call runs makes the answer stale. *m* is what the prompt read,
+            # so a change since it was loaded counts too
             plan_id = active_plan(conn, m.id).entity.id
-            generation = (plan_id, len(_rows(conn, entities.Review, plan_id=plan_id)))
+            generation = (plan_id, len(_rows(conn, entities.Review, plan_id=plan_id)), _asked(m))
         if shown and patch is None:
             text += ('\nThe change itself could not be read. Name what you could not judge '
                      'under risks.')
@@ -692,6 +699,11 @@ class VerifyWorker:
         return True
 
 
+def _asked(m):
+    """What mission *m* asks for, as its review prompt states it."""
+    return (m.objective, m.desired_outcome, m.requirements, m.constraints, m.success_criteria)
+
+
 def _accept_due(conn, plan):
     """Q321: the plan's latest review accepts and no hand-back is open: the accept a held
     review left out is due (the waiver was recorded)."""
@@ -708,18 +720,19 @@ def _accept_waived(tx, *, actor, missions, mission_id):
 def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary, independent,
                    reviewer_resource, found, generation):
     """The review and the call's end in one transaction (as the planner records
-    a plan with its call's end, P8). An answer whose plan or reviews changed while
-    the call ran is superseded: its call's end and usage are kept, no Review row."""
-    plan_id, seen = generation
+    a plan with its call's end, P8). An answer whose plan, reviews or mission changed
+    while the call ran is superseded: its call's end and usage are kept, no Review row."""
+    plan_id, seen, asked = generation
     mission = lifecycle.load(tx, entities.Mission, mission_id).entity
     plan = active_plan(tx.conn, mission_id)
-    if (mission.state != 'REVIEWING' or plan is None
+    if (mission.state != 'REVIEWING' or plan is None or _asked(mission) != asked
             or (plan.entity.id, len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen)):
         # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
         C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
                    outcome={'state': 'ok', 'attempts': called.attempts,
                             'account_ref': called.account_ref,
-                            'reason': 'superseded: a review of the plan landed during the call'},
+                            'reason': 'superseded: the mission, its plan or its reviews changed '
+                                      'during the call'},
                    usage=called.usage or None)
         return None
     C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
