@@ -103,3 +103,9 @@ def test_g2_no_spawn_when_pytest_is_absent(monkeypatch):
                         types.SimpleNamespace(stdout='', stderr='', returncode=1))
     assert gm._collected_tests() == 0
     assert calls == []
+
+
+def test_paths_inside_a_block_of_text_does_not_make_a_rule_lazy():
+    text = '---\ndescription: |\n  Example:\n  paths: src/**\n---\nbody'
+    assert ctxaudit._rule_is_lazy(text) is False
+    assert ctxaudit._rule_is_lazy('---\npaths: src/**\n---\nbody') is True
