@@ -109,9 +109,10 @@ class Planner:
         return out
 
     def _forget(self, seq):
-        """Drop the round memos of event *seq*: the event is settled, no pass returns to it."""
-        for key in [k for k in self.done if k[1] == seq]:
-            del self.done[key]
+        """Drop the per-mission memos of event *seq*: the event is settled, no pass returns to it."""
+        for memo in (self.done, self.failures):
+            for key in [k for k in memo if isinstance(k, tuple) and k[1] == seq]:
+                del memo[key]
 
     def _note_failed(self, mission_id, seq, why):
         """Leave the mission a note for a round that failed for good, so it is not
@@ -241,8 +242,11 @@ class Planner:
             return ('policy_denied:%s' % (out.get('policy_decision_id') or out.get('why')),
                     None if out.get('policy_decision_id') else out.get('why'))
         except Exception as e:
-            self._end(c, 'failed', reason='could not record the plan: %s: %s'
-                      % (type(e).__name__, e), called=called)
+            try:
+                self._end(c, 'failed', reason='could not record the plan: %s: %s'
+                          % (type(e).__name__, e), called=called)
+            except Exception:           # the boot sweep ends the call; *e* is what the person needs
+                log.exception('the failed planning call could not be ended')
             raise
 
     def _end(self, c, state, *, reason, called):

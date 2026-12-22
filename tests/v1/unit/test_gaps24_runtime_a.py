@@ -146,6 +146,21 @@ def test_a_failure_before_any_worker_closes_the_database_and_releases_the_lock(s
     assert seams.lock.released == 1 and seams.written == [] and _no_rotating_log_handler()
 
 
+def test_a_cleanup_that_fails_does_not_hide_why_the_start_failed(seams, monkeypatch):
+    def unreadable(self):
+        raise RuntimeError('local token file unreadable')
+    monkeypatch.setattr(runtime.Core, '_ensure_local_token', unreadable)
+    core = _core()
+    real = core.stop
+
+    def stop():
+        real()
+        raise RuntimeError('rig: the cleanup broke')
+    monkeypatch.setattr(core, 'stop', stop)
+    with pytest.raises(RuntimeError, match='unreadable'):
+        core.start()
+
+
 def test_a_rival_holder_is_refused_before_any_log_or_core_json_is_touched(monkeypatch):
     # runtime.py:422-427: a LockHeld from acquire is the one failure stop() must not
     # clean up after. The rival's core.json and lock are not ours; removing them would

@@ -437,7 +437,10 @@ class Core:
         try:
             self._start()
         except BaseException:
-            self.stop()
+            try:
+                self.stop()
+            except Exception:
+                log.exception('cleanup after a failed start did not finish')
             raise
         return self
 

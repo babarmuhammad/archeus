@@ -22,6 +22,11 @@ export function start(root: string): Walk {
   return { at: root, sel: 0, trail: [] };
 }
 
+/** The walk moved to *at*, remembering where it came from. */
+export function cross(w: Walk, at: string): Walk {
+  return { at, sel: 0, trail: [...w.trail, w.at].slice(-MAX_TRAIL) };
+}
+
 export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string): { walk: Walk; command: Command } {
   const edges = around(drawn, w.at);
   const n = edges.length;
@@ -33,7 +38,7 @@ export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string
     case 'ArrowRight': {
       const e = edges[w.sel];
       if (!e) return { walk: w, command: null };
-      return { walk: { at: e.other, sel: 0, trail: [...w.trail, w.at].slice(-MAX_TRAIL) }, command: null };
+      return { walk: cross(w, e.other), command: null };
     }
     case 'ArrowLeft': {
       if (!w.trail.length) return { walk: w, command: null };

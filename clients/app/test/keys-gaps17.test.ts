@@ -3,7 +3,8 @@
 // double-tap window and Escape. Pure: Drawn edges are built inline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOUBLE_TAP_MS, doubleTap, selected, start, step } from '../src/graph/keys.ts';
+import { readFileSync } from 'node:fs';
+import { DOUBLE_TAP_MS, MAX_TRAIL, cross, doubleTap, selected, start, step } from '../src/graph/keys.ts';
 import type { Drawn } from '../src/graph/model.ts';
 
 const dr = (id: string, a: string, b: string): Drawn => ({ id, a, b, count: 1, edges: [], inactive: false, structural: false });
@@ -107,4 +108,17 @@ test('test_escape_clears_selection_then_down', () => {
   assert.deepEqual(esc.walk.trail, w1.trail);
   assert.equal(esc.command, 'clear');
   assert.equal(step(esc.walk, 'ArrowDown', D, 'root').walk.sel, 0);
+});
+
+test('test_a_jump_keeps_the_trail_bounded', () => {
+  const full = { at: 'x', sel: 3, trail: Array.from({ length: MAX_TRAIL }, (_, i) => `n${i}`) };
+  const w = cross(full, 'y');
+  assert.equal(w.trail.length, MAX_TRAIL);
+  assert.equal(w.trail.at(-1), 'x');
+  assert.deepEqual([w.at, w.sel], ['y', 0]);
+});
+
+test('test_the_graph_never_builds_a_trail_by_hand', () => {
+  const src = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\.\.\.walk\.trail/);
 });
