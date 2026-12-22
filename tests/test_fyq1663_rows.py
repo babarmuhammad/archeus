@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from claude_sessions import claude_md, plan_execute, proc
+from claude_sessions import claude_md, plan_execute
 from claude_sessions import agents, skills
 from tools import ci_diag as CD
 from tools import gen_metrics as gm
@@ -136,17 +136,17 @@ def test_t3513_complete_records_report_zero_skipped(tmp_path, capsys):
     assert 'skipped=0' in out
 
 
-# ── T-3517: plan step timeout is capped at proc.RUN_LIMIT ──
+# ── T-3517: plan step timeout is capped at plan_execute.PLAN_TIMEOUT_MAX ──
 
-def test_t3517_env_timeout_is_capped_at_run_limit(monkeypatch):
+def test_t3517_env_timeout_is_capped_at_the_plan_maximum(monkeypatch):
     monkeypatch.setenv('ARCHEUS_PLAN_TIMEOUT', '999999')
-    assert plan_execute._env_timeout() == proc.RUN_LIMIT
+    assert plan_execute._env_timeout() == plan_execute.PLAN_TIMEOUT_MAX
 
 
-def test_t3517_settings_timeout_is_capped_at_run_limit(monkeypatch):
+def test_t3517_settings_timeout_is_capped_at_the_plan_maximum(monkeypatch):
     monkeypatch.delenv('ARCHEUS_PLAN_TIMEOUT', raising=False)
     monkeypatch.setattr(plan_execute._c, 'load_settings', lambda: {'plan_timeout_sec': 999999})
-    assert plan_execute._plan_timeout() == proc.RUN_LIMIT
+    assert plan_execute._plan_timeout() == plan_execute.PLAN_TIMEOUT_MAX
 
 
 def test_t3517_default_and_shorter_values_unchanged(monkeypatch):

@@ -18,7 +18,6 @@ import time
 
 from . import config as _c
 from . import llmcall as _llmcall
-from . import proc
 from . import store
 
 PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
@@ -28,8 +27,11 @@ PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
 # the plan job spinning in 'running' forever. Overridable via the
 # ARCHEUS_PLAN_TIMEOUT env var or the plan_timeout_sec setting (see
 # _plan_timeout); the value here is the default. Any override is capped at
-# proc.RUN_LIMIT, the same ceiling every headless run uses.
+# PLAN_TIMEOUT_MAX.
 _PLAN_TIMEOUT = 900
+
+# not proc.RUN_LIMIT: that one is for pip restores
+PLAN_TIMEOUT_MAX = 3600
 
 
 def _env_timeout():
@@ -37,20 +39,22 @@ def _env_timeout():
         t = int(os.environ.get('ARCHEUS_PLAN_TIMEOUT') or _PLAN_TIMEOUT)
     except ValueError:
         return _PLAN_TIMEOUT
-    return min(t, proc.RUN_LIMIT) if t > 0 else _PLAN_TIMEOUT
+    return min(t, PLAN_TIMEOUT_MAX) if t > 0 else _PLAN_TIMEOUT
 
 
 def _plan_timeout():
     """Effective plan-generation timeout in seconds: the env var when set, else
-    settings 'plan_timeout_sec', else the constant (900). The env var goes first
-    because the settings file always carries the default and would shadow it."""
+    settings 'plan_timeout_sec', else the constant (900); any override is capped
+    at PLAN_TIMEOUT_MAX and non-positive values fall back to the default. The env
+    var goes first because the settings file always carries the default and would
+    shadow it."""
     if os.environ.get('ARCHEUS_PLAN_TIMEOUT'):
         return _env_timeout()
     try:
         t = int(_c.load_settings().get('plan_timeout_sec') or _env_timeout())
     except Exception:
         return _env_timeout()
-    return min(t, proc.RUN_LIMIT) if t > 0 else _env_timeout()
+    return min(t, PLAN_TIMEOUT_MAX) if t > 0 else _env_timeout()
 
 
 def check_endpoint(base, label='OmniRoute/failover endpoint'):

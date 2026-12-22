@@ -37,6 +37,7 @@ PATTERN = re.compile(r'archeus-(\d{8})\.db')
 TMP_SUFFIX = r'\.\d+\.[0-9a-f]{16}\.tmp'     # backup()'s temp name: <dest>.<pid>.<hex16>.tmp
 DAILY_TMP_PATTERN = re.compile(r'archeus-\d{8}\.db' + TMP_SUFFIX)
 MIGRATION_PATTERN = re.compile(r'migration-archeus-v(\d+)-to-v(\d+)-(\d{8}-\d{6})(-\d+)?\.db')
+MIGRATION_TMP_PATTERN = re.compile(MIGRATION_PATTERN.pattern + TMP_SUFFIX)  # a killed snapshot's
 
 
 def backups_dir(home=None):
@@ -129,6 +130,9 @@ def before_migration(source, directory, from_version, to_version, *, now=None):
     stem = 'migration-archeus-v%d-to-v%d-%s' % (
         from_version, to_version,
         (now or datetime.now(timezone.utc)).strftime('%Y%m%d-%H%M%S'))
+    # each snapshot's name carries its own time, so backup()'s sweep of its own dest never
+    # reaches the temp a killed one left, as large as the database
+    _sweep_orphans(directory, MIGRATION_TMP_PATTERN)
     for n in range(1000):
         dest = os.path.join(directory, stem + ('-%d' % n if n else '') + '.db')
         try:
