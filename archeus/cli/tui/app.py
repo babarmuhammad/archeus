@@ -676,34 +676,36 @@ def run(app, *, live, once=False):
     from claude_sessions import render, term
     with _sigterm_quits() as quiet:
         try:
-            if live:
-                render.screen_init()
-            if app.stream is not None:
-                app.stream.start()
-            if once:
-                # one screen, read on a connection that is actually open, not a pretended one
-                deadline = time.monotonic() + ONCE_WAIT_S
-                while app.conn['conn'] == 'connecting' and time.monotonic() < deadline:
-                    app.pump()
-                    time.sleep(0.05)
-            size = app.size()
-            while not app.quit:
-                now = app.size()
-                if now != size:
-                    size, app.dirty = now, True
-                if app.pump():
-                    app.dirty = False
-                    show(app.frame(), live)
+            try:
+                if live:
+                    render.screen_init()
+                if app.stream is not None:
+                    app.stream.start()
                 if once:
-                    return
-                if term.kbhit():
-                    ev = term.key_event()           # None: a key this client ignores
-                    if ev:
-                        app.handle(ev)
-                else:
-                    time.sleep(0.03)
-        finally:
-            quiet()     # from here a SIGTERM is ignored, so none can cut the restore short
+                    # one screen, read on a connection that is actually open, not a pretended one
+                    deadline = time.monotonic() + ONCE_WAIT_S
+                    while app.conn['conn'] == 'connecting' and time.monotonic() < deadline:
+                        app.pump()
+                        time.sleep(0.05)
+                size = app.size()
+                while not app.quit:
+                    now = app.size()
+                    if now != size:
+                        size, app.dirty = now, True
+                    if app.pump():
+                        app.dirty = False
+                        show(app.frame(), live)
+                    if once:
+                        return
+                    if term.kbhit():
+                        ev = term.key_event()           # None: a key this client ignores
+                        if ev:
+                            app.handle(ev)
+                    else:
+                        time.sleep(0.03)
+            finally:
+                quiet()     # from here a SIGTERM is ignored, so none can cut the restore short
+        finally:            # outer: a SIGTERM that lands before quiet() takes effect still restores
             if app.stream is not None:
                 app.stream.stop()
             if live:
