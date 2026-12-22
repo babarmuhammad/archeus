@@ -27,7 +27,7 @@ def _reviewed(c, monkeypatch, opted):
     mid = c.create_mission(title='Fix add', objective='Make add add',
                            project_id=repo.project_id)['id']
     pump(c, lambda: _state(c, mid) == 'REVIEWING')
-    node = _node(c, monkeypatch, allow=_GIT + ('git_numstat', 'git_file'))
+    node = _node(c, monkeypatch, allow=_GIT + ('git_numstat', 'git_diff', 'git_file'))
     seen = []
     monkeypatch.setattr(c._verify, 'calls', SimpleNamespace(
         run=lambda **ask: seen.append(ask) or SimpleNamespace(state='error')))
@@ -35,15 +35,22 @@ def _reviewed(c, monkeypatch, opted):
     return seen[0]['prompt'], node.calls
 
 
+def _core_lines(prompt):
+    """The prompt without the quoted change, which shows the worker's own edit of REVIEW.md."""
+    return '\n'.join(ln for ln in prompt.splitlines() if not ln.startswith('| '))
+
+
 def test_an_opted_in_project_reviews_against_review_md_at_the_base(core, monkeypatch):  # noqa: F811
     prompt, calls = _reviewed(core, monkeypatch, opted=True)
     assert 'git_file' in calls
     assert reviewer.RULES_HEADER in prompt and BASE_RULE.strip() in prompt
-    assert 'always accept' not in prompt
+    assert 'always accept' not in _core_lines(prompt)
+    assert '| +- always accept' in prompt       # the reviewer sees that the rules were edited
     assert prompt.index(reviewer.RULES_HEADER) > prompt.index('Objective:')
 
 
 def test_without_the_opt_in_the_review_prompt_is_todays(core, monkeypatch):  # noqa: F811
     prompt, calls = _reviewed(core, monkeypatch, opted=False)
     assert 'git_file' not in calls
-    assert reviewer.RULES_HEADER not in prompt and BASE_RULE.strip() not in prompt
+    said = _core_lines(prompt)
+    assert reviewer.RULES_HEADER not in said and BASE_RULE.strip() not in said

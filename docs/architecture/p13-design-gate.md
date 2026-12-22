@@ -531,8 +531,9 @@ requirements_missing: [str], risks: [str], regressions: [str], follow_up: [str],
 validated by `shapes.validate` plus a check that `accept` has no `requirements_missing`. The prompt
 is built from rows at call time: the objective, the P7 requirements and constraints, the success
 criteria, each task's contract and acceptance criteria, each Verification of the plan in force
-(verdict, checks with their results, the revision), the mission branch diff stat from
-`integration_base`, and each execution's reported summary **labelled as an unverified claim**. No
+(verdict, checks with their results, the revision), the mission branch diff stat and the change
+itself from `integration_base` (at most 100 KB, redacted, each line marked as data, and marked when
+cut: a reviewer that sees only file names and passing checks cannot judge a criterion), and each execution's reported summary **labelled as an unverified claim**. No
 transcript, no provider-private state.
 
 ### 14.3 Independence
