@@ -7,7 +7,10 @@ import pytest
 
 from archeus.api import auth
 from archeus.core import engine, ports, runtime
-from archeus.core.domain import ids
+from archeus.core.application import authorization, errors
+from archeus.core.domain import entities, ids
+from archeus.core.domain.values import Ref
+from archeus.infra.db import rows
 from archeus.harnesses.fake import FakeHarness
 from archeus.node.local import LocalNode
 from claude_sessions import proc
@@ -167,3 +170,19 @@ def test_stop_pause_and_resume_confirmations_need_no_pin(core):
     r = _confirm(core, token, reply['id'], 'resume')
     assert r.status == 200, r.body
     _wait(lambda: _mission(core, mid)['state'] == 'EXECUTING', 'resumed after the stop')
+
+
+def test_the_cancel_step_up_is_weighed_inside_the_write_itself(core):
+    """fyq1700: the command refuses by itself, so a pairing that lands between
+    the route and the writer cannot slip a cancel through."""
+    pair(core)
+    mid, card = _cancel_card(core, 'Idle four')
+    before = _snapshot(core, mid)
+    with core.core.db.read() as conn:
+        phone = next(r.entity for r in rows.where(conn, entities.Device)
+                     if authorization.is_paired(r.entity))
+    with pytest.raises(errors.GuardFailed):
+        core.core.db.writer.execute(core.core.api.conversations.confirm_by_message, {
+            'actor': Ref('user_device', phone.principal_id), 'text': 'cancel',
+            'conversation_id': 'primary', 'message_id': card}, timeout=30)
+    _untouched(core, mid, before)

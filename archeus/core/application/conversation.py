@@ -31,7 +31,7 @@ from ...infra.db import rows
 from ..domain import entities, ids, states
 from ..domain.events import new_event
 from ..domain.words import LABELS
-from ..domain.guards import PLAN_IN_FORCE
+from ..domain.guards import PLAN_IN_FORCE, GuardResult
 from ..domain.values import Ref
 from ..redact import redact
 from . import calls as C
@@ -426,16 +426,23 @@ class Conversations:
         it = _set(tx, actor, it, resolution=resolution)
         return _reply(tx, actor, msg, it, text, cards, links)
 
-    def confirm_by_message(self, tx, *, actor, text, conversation_id, message_id):
+    def confirm_by_message(self, tx, *, actor, text, conversation_id, message_id,
+                           step_up=None):
         """Confirm on a `stop`, `cancel`, `pause` or `resume` card (P19 B10, C-33; T-151 G6;
         A-PAUSE-1206): the turn, its reading and the action in one transaction, by the
         poster's principal. Each card confirms by its own word. The mission is the card's,
         never the words'; a mission that can no longer take the action writes nothing,
-        and a cancel, pause, resume or stop card whose mission moved since is refused."""
+        and a cancel, pause, resume or stop card whose mission moved since is refused.
+        A cancel also needs a paired client's step-up (`step_up` is its `pin_verdict`)."""
         from .grammar import parse
         p = parse(text)
         if p is None or p.verb not in ('stop', 'cancel', 'pause', 'resume'):
             raise ValueError('a message confirming a card says stop, cancel, pause or resume')
+        if p.verb == 'cancel':
+            from . import authorization
+            if not authorization._step_up_valid(tx, actor, step_up):
+                raise lifecycle.GuardFailed('card', 'asked', 'confirmed', 'cancel', GuardResult(
+                    'step_up', False, 'this cancel needs a valid step-up proof'))
         row = tx.get(entities.Message, message_id)
         carried = [c for c in (row.entity.cards if row else ())
                    if c['type'] in ('stop', 'cancel', 'pause', 'resume')]

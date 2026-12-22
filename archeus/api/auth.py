@@ -306,12 +306,14 @@ class StepUpFailures:
     `LIMIT`th in a row locks its proofs out for `WAIT_S`, the device itself stays live,
     doubled on each repeat lockout of the same device (no cap). When the wait has
     passed the count is cleared and proofs are admitted again. A correct proof
-    resets the count and the lockout. A proof in flight is reserved by `begin`,
+    resets the count and the lockout, not the repeats. A proof in flight is reserved by `begin`,
     under the same lock as the count it is checked against, so failures plus
     proofs under way never pass `LIMIT`."""
 
     LIMIT = 5
     WAIT_S = 900.0
+    #: past this many devices with repeats, the oldest without an armed lockout go
+    MAX_REPEATS = 1024
 
     def __init__(self, clock=time.monotonic):
         self.clock = clock
@@ -352,6 +354,12 @@ class StepUpFailures:
                 self._repeats[device_id] = repeats
                 wait = self.WAIT_S * 2 ** (repeats - 1)
                 self._until[device_id] = (self.clock() + wait, wait)
+                over = len(self._repeats) - self.MAX_REPEATS
+                if over > 0:
+                    idle = [d for d in self._repeats
+                            if d not in self._until or self.clock() >= self._until[d][0]]
+                    for d in idle[:over]:
+                        del self._repeats[d]
             return self._n[device_id] >= self.LIMIT
 
     def reset(self, device_id):
