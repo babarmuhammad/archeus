@@ -119,15 +119,25 @@ class SessionService:
         itself (pi) when none is recorded; None when it cannot be found."""
         ref = s.provider_session_ref
         if ref is None:
-            ref = adapter.find(home, s.cwd, _epoch(s.started_at))
+            ref = self._ask(s, adapter.find, home, s.cwd, _epoch(s.started_at))
             if ref is None:
                 return None
             self._do(S.observe, self.system, session_id=s.id, provider_session_ref=ref)
-        got = adapter.locate(ref, home, s.cwd)
+        got = self._ask(s, adapter.locate, ref, home, s.cwd)
         if got is not None and got.transcript_path != s.transcript_path:
             self._do(S.observe, self.system, session_id=s.id,
                      transcript_path=got.transcript_path)
         return got
+
+    def _ask(self, s, call, *args):
+        """An adapter that fails to answer says nothing about the session: it stays as
+        it is and the operation is refused (owner Q353)."""
+        try:
+            return call(*args)
+        except Exception:
+            log.exception('session %s: its provider session could not be checked', s.id)
+            raise Refused('the provider session of %s could not be checked'
+                          % s.id)
 
     # ── operations ──
 
@@ -198,7 +208,7 @@ class SessionService:
             # read-only: a hand-off never writes its source (invariant 6), not
             # even what Core found out about it on the way
             sa = self.adapters.get(src.harness_id)
-            got = sa.locate(src.provider_session_ref, home, src.cwd) \
+            got = self._ask(src, sa.locate, src.provider_session_ref, home, src.cwd) \
                 if sa is not None and src.provider_session_ref else None
             turns = [list(t) for t in sa.turns(got.transcript_path, 400)] if got else None
         out = self._do(S.handoff, actor, key, source_session_id=source_session_id,

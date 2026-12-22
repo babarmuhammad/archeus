@@ -41,7 +41,7 @@ reviews only through injected stubs, and otherwise only judges what it recorded)
 import time
 
 from ..infra.db import rows
-from .application.commands import active_plan
+from .application.commands import active_plan, open_handbacks
 from .application import authorization, resources
 from .application import executions as X
 from .application import verification as V
@@ -188,10 +188,20 @@ class Engine:
         stop = STOPS.get(m.state, 'waiting')
         if (m.planning_blocked or {}).get('kind') == 'policy':
             stop = 'policy_denied'          # waits in place on a recorded denial (P9)
+        elif did is None and m.state == 'REVIEWING' and self._accept_held(m):
+            stop = 'handback_open'
         out = {'mission_id': mission_id, 'changed': did is not None, 'did': did,
                'state': m.state, 'stop': None if did else stop}
         wake = None if did or m.state != 'EXECUTING' else self._wake_at(m)
         return out if wake is None else dict(out, wake_at=wake)
+
+    def _accept_held(self, m):
+        """An accepting review waits for a hand-back waiver (Q321): not a rejection."""
+        with self.db.read() as r:
+            plan = active_plan(r, m.id)
+            done = rows.where(r, entities.Review, plan_id=plan.entity.id)
+            return bool(done) and done[-1].entity.state == 'ACCEPTED' \
+                and bool(open_handbacks(r, plan.entity.id))
 
     def _wake_at(self, m):
         """When the first READY task of *m* stops waiting after a failed start or

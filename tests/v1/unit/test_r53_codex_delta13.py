@@ -43,10 +43,11 @@ def test_an_automation_path_is_judged_after_it_is_normalised(path):
     assert origin.automation(path)
 
 
-@pytest.mark.parametrize('op, hits', [('glob', True), ('not_glob', False)])
-def test_a_glob_is_judged_on_the_whole_event_value_not_its_first_200_characters(op, hits):
+@pytest.mark.parametrize('op', ['glob', 'not_glob'])
+def test_an_event_value_over_the_cap_passes_no_glob_test(op):
+    # owner Q347: never judged on a cut value either, so `not_glob` cannot pass on one
     from archeus.core.automation import matcher
     value = 'x' * 300 + 'failed'
     fired, _ = matcher.matches({'kind': 'event', 'type': 'e', 'where': {'k': {op: '*failed'}}},
                                'e', {'k': value})
-    assert fired is hits
+    assert fired is False

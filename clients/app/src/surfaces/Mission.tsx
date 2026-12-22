@@ -630,7 +630,7 @@ function Evidence({ id, m }: { id: string; m: Mission }) {
                 {l.reviews.map((x) => (
                   <li key={x.id}>
                     <StateBadge machine="review" state={x.state} /> {x.reviewer} · verdict {x.verdict ?? '—'}
-                    {!x.independent ? <p className="hint">Reviewed on the same resource — no other was free.</p> : null}
+                    {!x.independent ? <p className="hint">Not an independent review: no other resource was free, or no agent had done the work.</p> : null}
                     {(x.requirements_missing as string[] | undefined)?.length ? <p>Missing: {(x.requirements_missing as string[]).join('; ')}</p> : null}
                   </li>
                 ))}

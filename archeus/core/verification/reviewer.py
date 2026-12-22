@@ -151,7 +151,10 @@ def forbidden(executed):
 
 def independent(reviewer, executed):
     """True iff the reviewer's resource differs from every execution's: another
-    harness or account, or on the same one another model (state-machines §7)."""
+    harness or account, or on the same one another model (state-machines §7).
+    False when nothing executed: there is nothing to be independent of."""
+    if not executed:
+        return False
     h, a, model = reviewer
     for eh, ea, em in executed:
         same_resource = eh == h and ea == a

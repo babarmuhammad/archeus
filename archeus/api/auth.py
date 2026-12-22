@@ -306,7 +306,9 @@ class StepUpFailures:
     `LIMIT`th in a row locks its proofs out for `WAIT_S`, the device itself stays live,
     doubled on each repeat lockout of the same device (no cap). When the wait has
     passed the count is cleared and proofs are admitted again. A correct proof
-    resets the count and the lockout, not the repeats. A proof in flight is reserved by `begin`,
+    resets the count and the lockout; it also clears the repeats when the device's last
+    lockout was armed `QUIET_S` or more before it (owner Q434), measured from the arming,
+    not from the end of the wait. A proof in flight is reserved by `begin`,
     under the same lock as the count it is checked against, so failures plus
     proofs under way never pass `LIMIT`."""
 
@@ -314,6 +316,7 @@ class StepUpFailures:
     WAIT_S = 900.0
     #: past this many devices with repeats, the oldest without an armed lockout go
     MAX_REPEATS = 1024
+    QUIET_S = 86400.0
 
     def __init__(self, clock=time.monotonic):
         self.clock = clock
@@ -321,6 +324,7 @@ class StepUpFailures:
         self._live = {}
         self._until = {}
         self._repeats = {}
+        self._armed = {}                    # device -> when its last lockout was armed
         self._lock = threading.Lock()
 
     def _lift(self, device_id):
@@ -354,18 +358,24 @@ class StepUpFailures:
                 self._repeats[device_id] = repeats
                 wait = self.WAIT_S * 2 ** (repeats - 1)
                 self._until[device_id] = (self.clock() + wait, wait)
+                self._armed[device_id] = self.clock()
                 over = len(self._repeats) - self.MAX_REPEATS
                 if over > 0:
                     idle = [d for d in self._repeats
                             if d not in self._until or self.clock() >= self._until[d][0]]
                     for d in idle[:over]:
                         del self._repeats[d]
+                        self._armed.pop(d, None)
             return self._n[device_id] >= self.LIMIT
 
     def reset(self, device_id):
         with self._lock:
             self._n.pop(device_id, None)
             self._until.pop(device_id, None)
+            armed = self._armed.get(device_id)
+            if armed is not None and self.clock() - armed >= self.QUIET_S:
+                del self._armed[device_id]
+                self._repeats.pop(device_id, None)
 
     def locked(self, device_id):
         """True while the count stands at LIMIT, i.e. a lockout is armed and its wait runs."""

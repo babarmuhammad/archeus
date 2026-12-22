@@ -49,7 +49,7 @@ def test_f10_a_control_only_turn_never_reaches_the_model(make):
 # F7 (rationale part): matches() caps a string payload value in the run's rationale at
 # MAX_VALUE, as a substituted value is capped (owner answer 313).
 def test_f7_a_rationale_value_is_capped_like_a_substituted_value():
-    fired, why = M.matches({'type': 'e', 'where': {'p': {'glob': '*'}}}, 'e',
+    fired, why = M.matches({'type': 'e', 'where': {'p': 'x' * 5000}}, 'e',
                            {'p': 'x' * 5000})
     assert fired
     assert len(why['where']['p']['value']) <= M.MAX_VALUE

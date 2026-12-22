@@ -21,6 +21,7 @@ R1 and H1 run over two harnesses with no domain change.
 
 import json
 import os
+import stat
 import uuid
 from dataclasses import dataclass, field
 from typing import Optional
@@ -169,7 +170,11 @@ class ClaudeCodeSessions:
         p = os.path.join(folder, '%s.jsonl' % ref)
         if not base._inside(p, [store.projects_root(cfg)]):
             return None
-        return Located(p) if os.path.isfile(p) else None
+        try:
+            mode = os.stat(p).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            return None                 # not there; any other OSError means unknown
+        return Located(p) if stat.S_ISREG(mode) else None
 
     def launch_argv(self, spec):
         from claude_sessions import paths

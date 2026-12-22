@@ -163,6 +163,10 @@ def validate_template(template):
 def _test(want, got):
     if isinstance(want, dict):
         (op, pattern), = want.items()
+        # fnmatch backtracks over the whole value: an overlong one passes no glob test,
+        # `not_glob` included, so padding a value does not get it past an exclusion (Q347)
+        if isinstance(got, str) and len(got) > MAX_VALUE:
+            return False
         hit = isinstance(got, str) and fnmatch.fnmatchcase(got, pattern)
         return hit if op == 'glob' else not hit
     return type(want) is type(got) and want == got
