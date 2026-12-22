@@ -382,9 +382,11 @@ def test_the_batch_is_read_in_one_snapshot_and_written_after_it_closes(db, new_m
                     state['open'] = False
 
     assert consumers.deliver(Spy(db), 'snap', lambda e: 'ok') == 3
-    assert len(reads) == 1                                        # one snapshot for all 3 reads
+    # the registration check (Q423), then one snapshot for all 3 reads of the batch
+    assert len(reads) == 2
     assert [w[1] for w in writes] == [False] * len(writes)         # nothing written inside it
     assert [w[0] for w in writes] == [                              # effect, then cursor, per event
+        '_register',
         '_record_effect', '_advance',
         '_record_effect', '_advance',
         '_record_effect', '_advance']
