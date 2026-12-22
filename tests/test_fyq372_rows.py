@@ -32,11 +32,14 @@ mutate_p18 = _load('mutate_p18')
 mutcheck_stage = _load('mutcheck_stage')
 mut_migration = _load('_mut_migration')
 rename_brand = _load('_rename_brand')
-optimize_images = _load('optimize_images')
 
 from tools.pv20_mxc import controller, fixtures  # noqa: E402
-from tools.pv20_mxc.native import common, n1_check, n3_check, n4_check  # noqa: E402
+from tools.pv20_mxc.native import common, n1_check, n4_check  # noqa: E402
 from tools.pv20_mxc.protocol import STAGES  # noqa: E402
+
+WINDOWS_ONLY = pytest.mark.skipif(os.name != 'nt', reason='n3_check loads ctypes.WinDLL at import')
+if os.name == 'nt':
+    from tools.pv20_mxc.native import n3_check  # noqa: E402
 
 
 def _dead_pid():
@@ -299,6 +302,8 @@ def test_create_root_retry_after_a_cut_short_write_succeeds(tmp_path, monkeypatc
 # tools/optimize_images.py: a failed write never truncates the published PNG (9073-10)
 
 def test_put_keeps_the_old_bytes_when_the_write_is_interrupted(tmp_path, monkeypatch):
+    pytest.importorskip('PIL.Image', reason='optimize_images needs Pillow')
+    optimize_images = _load('optimize_images')
     target = tmp_path / 'shot.png'
     target.write_bytes(b'OLD-MASTER')
 
@@ -407,6 +412,7 @@ def test_n1_main_kills_owned_children_on_keyboard_interrupt(tmp_path, monkeypatc
     assert kills == [1]
 
 
+@WINDOWS_ONLY
 def test_n3_proc_snapshot_refuses_an_invalid_snapshot_handle(monkeypatch):
     closed = []
 
@@ -422,6 +428,7 @@ def test_n3_proc_snapshot_refuses_an_invalid_snapshot_handle(monkeypatch):
     assert closed == []
 
 
+@WINDOWS_ONLY
 def test_n3_proc_snapshot_closes_the_handle_when_the_walk_raises(monkeypatch):
     closed = []
 
@@ -481,8 +488,8 @@ def test_shot_gui_refuses_when_another_process_holds_the_port(monkeypatch):
 
 
 def test_shot_tui_removes_every_sandbox_it_makes(monkeypatch, tmp_path):
+    Image = pytest.importorskip('PIL.Image')
     shot_tui = _load('shot_tui')
-    from PIL import Image
     from claude_sessions import tour as tour_mod
 
     made = []

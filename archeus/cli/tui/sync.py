@@ -185,7 +185,8 @@ def stale_by(frame):
     subject = _obj(_obj(frame.get('data')).get('subject'))
     kind = subject.get('kind')
     sid = subject.get('id') or ''
-    if not isinstance(sid, str) or len(sid) > 200:
+    # an explicit '' names no object; a missing id is substituted as ''
+    if not isinstance(sid, str) or len(sid) > 200 or subject.get('id') == '':
         return lambda path: False
     rx = [_compile(p, sid) for p in RULES.get(kind, [])] \
         if isinstance(kind, str) and kind else []

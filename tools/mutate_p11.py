@@ -423,7 +423,7 @@ def restore(files):
     does not stop the others. Returns the paths still not restored."""
     unrestored = []
     for path, (src, _mutated) in files.items():
-        for step in (lambda: _write(path, src), lambda: _drop_pyc(path)):
+        for step in (lambda p=path, s=src: _write(p, s), lambda p=path: _drop_pyc(p)):
             try:
                 step()
             except OSError:

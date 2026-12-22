@@ -52,6 +52,12 @@ test('a subject without an id substitutes the empty string for {id}', () => {
   assert.equal(stale('/v1/plans/pln_1'), false);
 });
 
+test('an explicit empty-string id makes nothing stale, id-free rules included', () => {
+  for (const [kind, path] of [['plan', '/v1/plans/'], ['plan', '/v1/missions/m1/plan'], ['relation', '/v1/knowledge']]) {
+    assert.equal(staleBy(frame(kind, ''))(path), false, `${kind} ${path}`);
+  }
+});
+
 test('the relation rule reads the graph, the knowledge item and the trace', () => {
   assert.deepEqual(RULES.relation, ['/v1/world/graph**', '/v1/knowledge**', '/v1/missions/*/trace']);
 });

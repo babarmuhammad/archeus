@@ -11,7 +11,6 @@ import subprocess
 import sys
 import time
 
-import psutil
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -73,6 +72,7 @@ def test_a_guard_past_the_timeout_is_reported_as_a_timeout(monkeypatch):
 
 
 def _alive(pid):
+    psutil = pytest.importorskip('psutil')
     try:
         return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
     except psutil.NoSuchProcess:

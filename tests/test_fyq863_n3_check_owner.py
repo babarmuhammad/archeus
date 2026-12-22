@@ -1,6 +1,11 @@
+import os
+
 import pytest
 
-from tools.pv20_mxc.native import n3_check as n3
+if os.name != 'nt':    # n3_check loads ctypes.WinDLL at import
+    pytest.skip('the native isolation check is Windows-only', allow_module_level=True)
+
+from tools.pv20_mxc.native import n3_check as n3  # noqa: E402
 
 
 class _Rec:
