@@ -13,7 +13,7 @@ and the replacement list is (source line -> test):
   4. outbox.py:38-41, :60       `floor` is MIN(seq) - 1 even across a hole, so a
                                  retained history is never silently refused ........ t4
   5. outbox.py:57               the int-subclass accept arm of the limit guard ..... t5
-  6. outbox.py:50, :64          truncated payload JSON aborts the whole page; the
+  6. outbox.py:50, :64          truncated payload JSON is left out of the page; the
                                  reader is never handed an invented event .......... t6
   7. outbox.py:49               malformed / foreign cause_chain JSON refused ....... t7
   8. outbox.py:44-50            an unregistered event type cannot be read back ..... t8
@@ -279,25 +279,33 @@ def test_t5_an_int_subclass_page_size_is_accepted(db):
     assert [e.seq for e in after(db, 0, limit=_Int(MAX))] == [1, 2, 3]
 
 
-# ── error paths: damaged data in the log must fail the read, never invent an event ─
+# ── error paths: a damaged row is left out of the page (Q422), never turned into an event ─
 
 
-def test_t6_truncated_payload_json_aborts_the_page_and_invents_nothing(db):
+def _refused(db, exc, match=None, seq=1):
+    """Row *seq* is refused by decode and left out of the page, never invented (Q422)."""
+    with db.read() as conn:
+        row = conn.execute('SELECT * FROM events WHERE seq = ?', (seq,)).fetchone()
+        with pytest.raises(exc, match=match):
+            outbox.decode(row)
+        events, last, _ = outbox.page_after(conn, seq - 1, limit=1)
+    assert (events, last) == ([], seq)
+
+
+def test_t6_truncated_payload_json_is_skipped_and_invents_nothing(db):
     # outbox.py:50 `json.loads(r['payload'])` and the comprehension at :64. The closest
     # existing tests, gaps g14 and test_eventlog.py's replay test, only ever read a
     # payload the writer itself wrote. Wrap the loads in `try: ... except: payload={}`
     # (the "resilient" edit that keeps a page flowing past one corrupt row) and the
     # reader gets a well-formed Event whose payload was invented: the row said
     # `{"n": 2` and the answer says `{}` or `{'n': 1}` - data the log never held. The
-    # whole page must fail instead (fail-closed: no partial list escapes), while a page
-    # that ends before the damaged row must still read, so the refusal stays data-bound.
+    # row is left out instead (owner Q422), and the rows on both sides of it still read.
     seed(db, 3)                                                # rows 1..3, payloads fine
     put(db, [_row(over={'payload': '{"n": 2'})])              # row 4: truncated JSON
-    with pytest.raises(json.JSONDecodeError):                  # subclass of ValueError
-        after(db, 0)                          # the page that CONTAINS the damage
-    assert [e.payload for e in after(db, 0, limit=3)] == [{'n': 1}] * 3   # stops before it
-    with pytest.raises(json.JSONDecodeError):
-        after(db, 3)                          # reached from any cursor that exposes row 4
+    seed(db, 1)                                                # row 5, behind the damage
+    _refused(db, json.JSONDecodeError, seq=4)
+    assert [e.seq for e in after(db, 0)] == [1, 2, 3, 5]
+    assert [e.payload for e in after(db, 0)] == [{'n': 1}] * 4
 
 
 def test_t7_a_foreign_cause_chain_is_refused_not_defaulted(db):
@@ -306,13 +314,11 @@ def test_t7_a_foreign_cause_chain_is_refused_not_defaulted(db):
     # (events.py:221-222) must be what refuses the second, reached through this line.
     # gaps g14 only ever stores real ULIDs. Replace the loads with `[]` (a defaulted
     # chain is silently rewritten provenance: the audit trail says "caused by nothing")
-    # and both assertions below fail, because an Event comes back where a read raises.
+    # and both assertions below fail, because an Event comes back where decode raises.
     put(db, [_row(over={'cause_chain': 'not json {'})])                # seq 1: not JSON
-    with pytest.raises(json.JSONDecodeError):
-        after(db, 0)
+    _refused(db, json.JSONDecodeError)
     put(db, [_row(over={'cause_chain': '["nope"]'})])                  # seq 2: foreign ids
-    with pytest.raises(ValueError, match='cause_chain holds event ids'):
-        after(db, 1)                          # only the second row is in this page
+    _refused(db, ValueError, 'cause_chain holds event ids', seq=2)
 
 
 def test_t8_an_unregistered_event_type_cannot_be_read_as_an_event(db):
@@ -321,19 +327,19 @@ def test_t8_an_unregistered_event_type_cannot_be_read_as_an_event(db):
     # the read. The closest existing test, gaps g14, only decodes registered types; make
     # `decode` paper over the type (default it, or swallow the domain's ValueError) and
     # the reader gets an invented event - same seq, wrong facts - where it must get a
-    # hard failure, and this test's raise becomes a returned list.
+    # refusal, and the row left out of the page becomes a returned one.
     seed(db, 1)
     put(db, [_row(over={'type': 'quantum.tunneled'})])
     assert [e.type for e in after(db, 0, limit=1)] == ['mission.created']
-    with pytest.raises(ValueError, match='unregistered event type'):
-        after(db, 1)
+    _refused(db, ValueError, 'unregistered event type', seq=2)
 
 
-@pytest.mark.parametrize('damage, exc', [
-    (lambda r: r.update(payload=None), TypeError),             # column present, value NULL
-    (lambda r: r.pop('cause_chain'), (KeyError, IndexError)),  # column absent (corrupt dump)
+@pytest.mark.parametrize('damage, exc, skipped', [
+    (lambda r: r.update(payload=None), TypeError, True),       # column present, value NULL
+    # column absent: not one bad row but the wrong table, so the whole read fails
+    (lambda r: r.pop('cause_chain'), (KeyError, IndexError), False),
 ], ids=['null-payload', 'missing-cause-chain'])
-def test_t9_a_null_or_missing_column_fails_the_read_rather_than_fabricates(damage, exc):
+def test_t9_a_null_or_missing_column_is_refused_rather_than_fabricated(damage, exc, skipped):
     # outbox.py:44-50, the two ways a row can be missing data the envelope needs. The
     # real schema is NOT NULL (0001_init.sql:77-90), so only a seam can present a NULL
     # - which is the point: `decode` is called with whatever a connection hands it and
@@ -345,7 +351,12 @@ def test_t9_a_null_or_missing_column_fails_the_read_rather_than_fabricates(damag
     damage(row)
     conn = _Spy([row], head=1)
     with pytest.raises(exc):
-        outbox.events_after(conn, 0)
+        outbox.decode(row)
+    if skipped:
+        assert outbox.events_after(conn, 0) == []
+    else:
+        with pytest.raises(exc):
+            outbox.events_after(conn, 0)
     assert [s for s, _ in conn.calls if 'seq > ?' in s]          # the row WAS offered
     assert len(conn.calls) == 3, conn.calls                      # bounds + page, nothing more
     assert all(s.lstrip().upper().startswith('SELECT') for s, _ in conn.calls)
@@ -360,5 +371,4 @@ def test_t10_a_stored_null_payload_is_refused_not_fabricated_as_an_empty_object(
     # must start passing (and then XPASS against the strict marker) when the source
     # refuses.
     put(db, [_row(over={'payload': 'null'})])
-    with pytest.raises(ValueError):
-        after(db, 0)
+    _refused(db, ValueError)

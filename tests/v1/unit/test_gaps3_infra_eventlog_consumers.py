@@ -122,18 +122,17 @@ class Spy:
 
 # ── fail-closed and denial first ──
 
-def test_hold_first_event_writes_nothing_at_all(db, new_mission):
-    """consumers.py:57-60 — `except Hold: return n` at n == 0 is BEFORE both
-    `db.writer.execute` calls (63-65): a held FIRST event must leave no effect row,
-    no cursor row at all and zero writer submissions, and nothing behind it may be
-    offered. Closest existing test: `test_a_held_event_leaves_no_cause_behind`
+def test_hold_first_event_writes_only_the_registration(db, new_mission):
+    """consumers.py — `except Hold: return n` at n == 0 is BEFORE both
+    `db.writer.execute` calls: a held FIRST event must leave no effect row, only the
+    cursor row the first call registers at the floor (owner Q423), and nothing behind
+    it may be offered. Closest existing test: `test_a_held_event_leaves_no_cause_behind`
     (test_cwrite.py) asserts only the `0` return and CAUSE; T-761's
     `test_a_hold_stops_the_batch_and_nothing_after_it_overtakes` holds at the SECOND
     event, where the first event's advance has already created the cursor row, so
-    neither can see a Hold creating one. If the held event were recorded or advanced
-    (or a cursor row were seeded), retention would treat this consumer as protected
-    at a seq whose side effect never ran, and the event would never be delivered
-    again. Catches: recording or advancing before the Hold check."""
+    neither can see a Hold moving one. If the held event were recorded or advanced,
+    retention would treat this consumer as past a seq whose side effect never ran,
+    and the event would never be delivered again. Catches: recording or advancing before the Hold check."""
     made = [new_mission()['seq'] for _ in range(2)]
     calls = []
 
@@ -145,29 +144,28 @@ def test_hold_first_event_writes_nothing_at_all(db, new_mission):
     assert consumers.deliver(spy, 'held1', handler) == 0
     assert calls == [made[0]]                                     # the second was never offered
     assert _effects(db, 'held1') == []
-    assert _cursor_rows(db, 'held1') == []                        # not even a row at 0
-    assert spy.writer.submits == []                               # nothing submitted at all
+    assert _cursor(db, 'held1') == made[0] - 1                    # registered, not advanced
+    assert spy.writer.submits == ['_register']                    # and nothing else submitted
     assert consumers.deliver(db, 'held1', lambda e: 'ok') == 2    # a later pass still gets it
     assert _cursor(db, 'held1') == made[-1]
 
 
-def test_empty_batch_submits_no_writes_no_cursor_row(db, new_mission):
-    """consumers.py:48-54 (loop zero times) + 63-66 — an empty batch submits ZERO
-    writer commands: the caught-up consumer does not even refresh `updated_at`, and
-    a consumer that has never seen an event gets no cursor row. Closest existing:
+def test_empty_batch_writes_only_the_first_registration(db, new_mission):
+    """consumers.py (loop zero times) — an empty batch advances nothing: the
+    caught-up consumer does not even refresh `updated_at`, and a consumer that has
+    never seen an event only gets its registration at the floor, once (owner Q423). Closest existing:
     `test_a_batch_that_was_already_delivered_moves_the_cursor_and_runs_no_handler`
     (T-761) asserts only the return value and handler silence, never the absence of
     writes; the T-761 spy test observes the writer only for a non-empty batch. A
-    stray `_advance` on an empty pass would create a cursor row for a consumer that
-    delivered nothing: retention's `MIN(last_seq) FROM consumer_cursors` would pin
-    the prune floor to it forever, and the effects/cursor audit would claim a pass
+    stray `_advance` on an empty pass would make the effects/cursor audit claim a pass
     that never touched an event. Catches: any write executed outside the batch loop
     or unconditionally per pass."""
     spy = Spy(db)
     assert consumers.deliver(spy, 'never', lambda e: pytest.fail('empty log delivers nothing')
                              ) == 0                                # empty log, cursor unknown
-    assert spy.writer.submits == []
-    assert _cursor_rows(db, 'never') == []                        # no row seeded for an empty pass
+    assert consumers.deliver(spy, 'never', lambda e: pytest.fail('empty log')) == 0
+    assert spy.writer.submits == ['_register']                    # once, not on every pass
+    assert _cursor(db, 'never') == 0
     assert _effects(db, 'never') == []
 
     made = [new_mission()['seq'] for _ in range(2)]

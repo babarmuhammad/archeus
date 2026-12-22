@@ -103,7 +103,9 @@ def _review_capture(monkeypatch, parsed):
         usage=None))
     w._do = lambda fn, **kw: seen.append(kw)
     mission = SimpleNamespace(id='M1', project_id='P1', workspace_id='W1',
-                              integration_base=None, integration_head=None)
+                              integration_base=None, integration_head=None,
+                              objective='o', desired_outcome='', requirements=(),
+                              constraints=(), success_criteria=())
     monkeypatch.setattr(W.rows, 'get', lambda conn, kind, id_: SimpleNamespace(entity=mission))
     monkeypatch.setattr(evidence, 'project_root', lambda conn, pid: None)
     monkeypatch.setattr(reviewer, 'executions_of', lambda conn, m: [])
