@@ -1089,7 +1089,7 @@ MUTATIONS = [
      [ACT + 'test_E01_every_answer_is_unchanged_and_each_authentic_request_becomes_the_current_action']),
     ('Z95', 'a denied call is never the current action', [(EX,
      "'; '.join(reasons), _current(denier))",
-     "'; '.join(reasons))")],
+     "'; '.join(reasons), None)")],
      [ACT + 'test_E01_every_answer_is_unchanged_and_each_authentic_request_becomes_the_current_action']),
     ('Z96', 'a refused call leaves as soon as an allowed one', [(CH,
      "    const ttl = a.decision === 'allow' ? CHIP_TTL_MS : CHIP_TTL_ERROR_MS;",

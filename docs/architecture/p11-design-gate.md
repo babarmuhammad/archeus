@@ -220,7 +220,7 @@ halted and stopped.
 | `RUNNING → AWAITING_APPROVAL: hook_asked` | manager serving a hook request | P9 answered ASK and no approval covers it | `approval.requested` (P9) |
 | `AWAITING_APPROVAL → STARTING: resume_approved` | manager | the action approval is APPROVED, resume checks (§14) pass | `execution.started` |
 | `AWAITING_APPROVAL → ENDED_REJECTED: rejected` | manager | the action approval is REJECTED or EXPIRED | `execution.ended` |
-| `RUNNING → PAUSING: pause_requested` | `executions.pause` (mission paused) | — | state_changed |
+| `RUNNING → PAUSING: pause_requested` | `executions.pause` (mission paused); `serve_hook` at the denial limit (§10.4) | — | state_changed |
 | `PAUSING → PAUSED: halted_at_boundary` | manager | the process exited after the hook halted it for pause | state_changed |
 | `PAUSING → STOPPING: pause_timeout` | manager | no boundary within `pause_timeout` (120 s) | state_changed |
 | `PAUSED → STARTING: resume` | manager | mission EXECUTING again, resume checks (§14) | `execution.started` |
