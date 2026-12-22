@@ -116,6 +116,7 @@ def test_enter_on_an_empty_path_dialog_never_returns_the_posix_root(monkeypatch)
     assert ui.path_input('Open') is None
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows names differ only in case')
 def test_prune_removes_a_stale_rule_whose_name_differs_only_in_case(monkeypatch, tmp_path):
     from claude_sessions import config, memrules
     monkeypatch.setattr(os.path, 'normcase', posixpath.normcase)

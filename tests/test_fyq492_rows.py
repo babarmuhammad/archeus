@@ -84,6 +84,7 @@ def test_g67_dangling_link_in_pruned_dir_is_removed(tmp_path, monkeypatch):
     assert not os.path.lexists(gone)
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows names differ only in case')
 def test_g68_scan_heavy_matches_names_case_insensitively(tmp_path, monkeypatch):
     monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'archeus-home'))
     proj = tmp_path / 'proj'

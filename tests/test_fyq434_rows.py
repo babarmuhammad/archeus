@@ -148,6 +148,7 @@ def test_cluster_of_names_a_repo_at_the_filesystem_root(tmp_path):
 
 # 2345-9: a repo path that differs only in case still marks its directory as a repo
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows names differ only in case')
 def test_build_hierarchy_marks_a_repo_whose_path_differs_only_in_case(tmp_path, monkeypatch):
     (tmp_path / 'outer' / 'inner').mkdir(parents=True)
     (tmp_path / 'outer' / 'inner' / 'a.py').write_text('x = 1\n', encoding='utf-8')

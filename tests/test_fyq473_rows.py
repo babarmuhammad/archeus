@@ -241,6 +241,7 @@ def test_live_holder_lock_is_not_reaped_by_age(tmp_path):
     assert os.path.isfile(p)
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows names differ only in case')
 def test_scan_guard_treats_case_variant_roots_as_one(tmp_path):
     proj = tmp_path / 'Proj'
     proj.mkdir()

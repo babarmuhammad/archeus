@@ -59,6 +59,7 @@ def test_an_unusable_latest_keeps_the_unpinned_install_and_announces_nothing(spa
     assert env['ARCHEUS_UPDATE_TO'] == ''
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='the Scripts folder is the Windows layout')
 def test_console_scripts_keeps_only_this_installs_scripts_folder(monkeypatch, tmp_path):
     prefix = tmp_path / 'Py'
     own = prefix / 'Scripts' / 'archeus.exe'

@@ -34,8 +34,8 @@ def test_unknown_tool_whose_input_cannot_be_flattened_is_refused_with_message(ru
 
 
 def test_unknown_tool_with_real_deep_input_is_refused(run_guard):
-    # 350 lists: json.loads parses it, _flat overflows (probed); the refusal holds either way
-    raw = '{"tool_name":"mcp__demo__run","tool_input":{"command":' + '[' * 350 + '"git status"' + ']' * 350 + '}}'
+    # past the limit of every supported Python: 3.12 reads 350 lists, and may then judge them
+    raw = '{"tool_name":"mcp__demo__run","tool_input":{"command":' + '[' * 200_000 + '"git status"' + ']' * 200_000 + '}}'
     code, _ = run_guard(raw)
     assert code == 2
 

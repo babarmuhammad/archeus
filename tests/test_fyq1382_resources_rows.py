@@ -2,6 +2,7 @@
 next account of the batch; a probe detail that is not a str gets the fixed reason; an own
 call's why_not is scrubbed with the bound homes; a free-text note is cut to 300 characters;
 an own default home in a model note is scrubbed (pin)."""
+import os
 from types import SimpleNamespace
 
 from archeus.core import ports
@@ -12,7 +13,7 @@ from v1.integration.conftest import db  # noqa: F401
 from v1.integration.test_routing import Rig
 from v1.integration.test_t144_leak_sweep import HomeCaller
 
-HOME = 'D:/srv/accounts/q'
+HOME = 'D:/srv/accounts/q' if os.name == 'nt' else '/srv/accounts/q'
 
 
 class _Adapter:

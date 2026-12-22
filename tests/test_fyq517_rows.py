@@ -137,6 +137,7 @@ def test_an_unclassified_glob_is_held_on_its_pattern_not_the_tool_name(tmp_path)
 
 
 # Q-36: an empty ENTER in the path prompt with exactly one drive fills that drive
+@pytest.mark.skipif(os.name != 'nt', reason='drive letters')
 def test_empty_enter_with_one_drive_fills_the_drive(monkeypatch):
     from types import SimpleNamespace
     from claude_sessions import ui
