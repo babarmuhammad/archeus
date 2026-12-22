@@ -69,6 +69,7 @@ def _bare(**attrs):
     m._do = do
     m._reload = lambda e: e
     m.node = SimpleNamespace()
+    m._brief = lambda *a: 'brief'
     m.db = SimpleNamespace(read=contextlib.nullcontext)
     for k, v in attrs.items():
         setattr(m, k, v)

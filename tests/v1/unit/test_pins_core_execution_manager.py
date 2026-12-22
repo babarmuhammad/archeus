@@ -1251,6 +1251,8 @@ def _spawn_rig(monkeypatch, permitted=True, disarms=(False, False), prepare_refu
     monkeypatch.setattr(M.optins, 'effective', lambda r, account_id=None, project_id=None: ())
     _rows(monkeypatch, Task=_task('worktree'))
     m._workspace = _workspace
+    # the brief is read from rows these stand-ins do not hold (tests/test_fyq1678_worker_brief.py)
+    m._brief = lambda *a: 'THE BRIEF'
     m._offset = _offset
     m._do = _do
     m.node.answers['disarmed'] = _disarmed
@@ -1292,7 +1294,8 @@ def test_the_process_is_recorded_with_the_generation_and_token_it_was_started_wi
     assert prepared['workdir'] == spec.workdir == '/work'
     assert set(recorded) == {'execution_id', 'pid', 'create_time', 'process_seq', 'context_cut'}
     assert spec.process_seq == prepared['process_seq'] == recorded['process_seq'] == 3
-    assert spec.prompt.startswith('the aim\n\nT\n'), 'what the child is told'
+    assert spec.prompt == 'THE BRIEF\n\n%s\n\n%s\n' % (M.brief.CLOSING, M.HANDBACK_CONTRACT), \
+        'what the child is told'
     assert X.token_hash(spec.env['ARCHEUS_HOOK_TOKEN']) == prepared['token_digest']
     assert recorded['pid'] == 4242 and recorded['create_time'] == 7.5
     assert spec.account.account_id == 'fake' and spec.account.home_ref is None, \
@@ -1591,7 +1594,7 @@ def test_a_hand_off_chain_is_counted_whole_and_its_predecessor_checkpoint_is_pre
         return SimpleNamespace(entity=got[id_]) if id_ in got else None
     monkeypatch.setattr(M.rows, 'get', _get)
     monkeypatch.setattr(CP, 'of_execution', lambda r, xid: {'k': 'cp'})
-    monkeypatch.setattr(CP, 'text_of', lambda cp, homes: 'the checkpoint')
+    monkeypatch.setattr(CP, 'text_of', lambda cp, homes, **kw: 'the checkpoint')
     monkeypatch.setattr(M.resources, 'homes', lambda r, reg, live: 'the homes')
     assert m._continuation(e, 'the aim\n\nT\n') == ('the aim\n\nT\n\nthe checkpoint\n', 2)
 

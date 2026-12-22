@@ -1107,3 +1107,17 @@ Card fyq1536 (Qwen T-2758 F3) bounds the same hold when no request is pending: o
 been unreadable for `IDLE_OUTPUT_S` without a readable pass in between, the idle check fires and the
 execution is stopped with `stream_unreadable` (not `output_idle`), its reason naming the read error.
 A readable pass starts the bound again.
+
+### Addendum 2026-12-22 (card fyq1678): what the worker is sent
+
+The prompt opens with a brief built from rows at each start (`execution/brief.py`): the mission
+objective and desired outcome; the task's title, objective, expected output and the requirements
+it covers; what done means (each acceptance item, marked as checked by Archeus or judged by a
+person, the inspection's test and build commands when verification will run them, and the
+mission's success criteria); the mission constraints and task boundaries; what the task takes from
+earlier tasks; and on a retry the failed checks of the last failed verification with the end of
+their output, quoted as data. Empty sections are left out, and every string is redacted and
+bounded with a visible cut, and all but the mission's own words lose registered homes: a task about
+a file in a home must still name it. The confirmed memory (when opted in), a short
+closing part and the hand-back contract follow. A hand-off continuation appends the checkpoint
+without the objective, constraints and criteria the brief already states.

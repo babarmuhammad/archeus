@@ -42,7 +42,7 @@ from ..application import errors, executions as X, lifecycle, optins, resources
 from ..context import assemble
 from ..domain import entities, states
 from ..redact import redact, redact_json  # p11-design-gate §19; shared since P12, and P20's inventory
-from . import canonical, origin, pressure as P
+from . import brief, canonical, origin, pressure as P
 
 log = logging.getLogger('archeus.execution')
 
@@ -445,6 +445,7 @@ class ExecutionManager:
         with self.db.read() as r:
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
+            text = self._brief(r, e, m, t, workdir, isolated)
             memory, cut = '', {}
             if INJECTION in opt_ins:
                 # the plan's package, recorded when it was proposed: a replan leaves the
@@ -457,14 +458,14 @@ class ExecutionManager:
                         r, self.registry, self.db.writer.live[1]), cut=cut)
         # Q270: what the memory trim kept and dropped, recorded on execution.started
         context_cut = cut or None
-        prompt, continuation = '%s\n\n%s\n' % (m.objective, t.title), 0
+        prompt, continuation = '%s\n' % text, 0
         if memory:
             prompt += '\n%s\n' % memory
-        prompt += '\n%s\n' % HANDBACK_CONTRACT
+        prompt += '\n%s\n\n%s\n' % (brief.CLOSING, HANDBACK_CONTRACT)
         if e.handoff_from is not None:
             # a continuation (p12-design-gate §10.1): the checkpoint of the
             # execution it continues is the variable suffix of its prompt
-            prompt, continuation = self._continuation(e, prompt)
+            prompt, continuation = self._continuation(e, prompt, briefed=True)
         spec = base.ExecutionSpec(
             execution_id=e.id, prompt=prompt, workdir=workdir,
             attempt=e.attempt, model=e.model, effort=e.effort, process_seq=seq,
@@ -647,8 +648,34 @@ class ExecutionManager:
                 'size': None, 'advanced': time.monotonic(), 'tools_open': set(),
                 'tools_ready': True}
 
-    def _continuation(self, e, prompt):
-        """(prompt with the checkpoint suffix, hand-offs before this one)."""
+    def _brief(self, conn, e, m, t, workdir, isolated):
+        """The worker's brief for *e*. Commands are named only where verification will run
+        them (`verification/worker.py` `_verify_task`): anything else a person judges.
+        `V.unconfined` is asked after the process exists; here *e* is not recorded yet, so
+        *isolated* answers for it and the rows for the mission's others."""
+        from ..verification import evidence
+        plan = rows.get(conn, entities.Plan, e.plan_id) if e.plan_id else None
+        commands = ()
+        if (not isolated and t.kind in evidence.CODE_KINDS
+                and any(c['check'] == 'automatic' for c in t.acceptance)
+                and all(r.entity.isolated is False or r.entity.process_seq < 1
+                        for r in rows.where(conn, entities.Execution, mission_id=m.id)
+                        if r.entity.id != e.id)
+                and self.node.git_head(workdir) is not None):
+            tests, builds = evidence.commands(conn, m.project_id,
+                                              evidence.project_root(conn, m.project_id))
+            commands = [('test', c) for c in tests] + [('build', c) for c in builds]
+        return brief.render(
+            m, t, homes=resources.homes(conn, self.registry, self.db.writer.live[1]),
+            requirements=plan.entity.inputs if plan else (),
+            tasks=[x.entity for x in rows.where(conn, entities.Task, plan_id=t.plan_id)],
+            commands=commands,
+            failed=brief.failures(conn, t) if e.attempt > 1 else None)
+
+    def _continuation(self, e, prompt, *, briefed=False):
+        """(prompt with the checkpoint suffix, hand-offs before this one). *briefed*: the
+        prompt already states the objective, limits and criteria, so the suffix leaves
+        them out."""
         from . import checkpoint
         n, cur = 0, e
         with self.db.read() as r:
@@ -660,7 +687,8 @@ class ExecutionManager:
                 cur = row.entity if row else None
         if cp is None:
             return prompt, n
-        return '%s\n\n%s\n' % (prompt.rstrip('\n'), checkpoint.text_of(cp, homes)), n
+        text = checkpoint.text_of(cp, homes, briefed=briefed)
+        return '%s\n\n%s\n' % (prompt.rstrip('\n'), text), n
 
     def _window(self, e, adapter):
         """(window, source) of the execution's model (§13.1, ADR-0047 §2): the

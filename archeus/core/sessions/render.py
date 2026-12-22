@@ -6,6 +6,7 @@ rendering is a delivery, never a source of truth and never a grant.
 """
 
 import re
+from dataclasses import replace
 
 from ..redact import redact
 
@@ -44,17 +45,20 @@ def _lines(items, fmt=str):
     return ['- %s' % fmt(x) for x in items] or ['- (none)']
 
 
-def checkpoint(cp, homes=None):
-    """The markdown of one checkpoint: what the next execution's prompt ends with."""
+def checkpoint(cp, homes=None, *, briefed=False):
+    """The markdown of one checkpoint: what the next execution's prompt ends with.
+    *briefed* leaves out what the worker's brief above it already states."""
     if homes is not None:
         from ..application.public import system_value
-        from dataclasses import replace
         cp = replace(cp, **system_value(cp.to_dict(), homes,
                      authored=(('objective',), ('constraints',), ('success_criteria',))))
     out = ['# Checkpoint %s' % cp.id, '',
            'Continuing task `%s` of mission `%s` (plan v%s), from execution `%s` (%s).'
-           % (cp.task_id, cp.mission_id, cp.plan_version, cp.execution_id, cp.trigger), '',
-           '## Objective', '', cp.objective or '(none)', '']
+           % (cp.task_id, cp.mission_id, cp.plan_version, cp.execution_id, cp.trigger), '']
+    if briefed:
+        cp = replace(cp, constraints=(), success_criteria=())
+    else:
+        out += ['## Objective', '', cp.objective or '(none)', '']
     if cp.constraints:
         out += ['## Constraints', ''] + _lines(cp.constraints) + ['']
     if cp.success_criteria:
