@@ -71,6 +71,29 @@ def _files(d):
     return out
 
 
+def check_readable(home):
+    """Raise when part of the session store cannot be read: 'not found' is then no
+    answer. The listings above skip such a part."""
+    if not home:
+        return
+    root = os.path.join(home, 'sessions')
+    try:
+        names = os.listdir(root)
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    for n in names:
+        if n == _WRAP or not n.startswith(_WRAP):
+            continue
+        d = os.path.join(root, n)
+        try:
+            for f in os.listdir(d):
+                if f.endswith('.jsonl'):
+                    with open(os.path.join(d, f), 'rb'):
+                        pass
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+
+
 def header(path):
     """The first line of a session file, or {}.
 

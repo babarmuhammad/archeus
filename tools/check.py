@@ -8,6 +8,7 @@ Exit 0: all passed. Exit 1: a check failed. Exit 2: a check could not run, which
 import argparse
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,6 +78,27 @@ def run(cmd, cwd=ROOT, timeout=CHUNK_TIMEOUT_S, env=None):
     return r.returncode, r.stdout + r.stderr
 
 
+def without_early_stop(addopts):
+    """PYTEST_ADDOPTS without the options that stop at the first failures: a run that
+    stops at a known failure says nothing about the rest."""
+    kept, words = [], iter(shlex.split(addopts))
+    for w in words:
+        if w == '--maxfail':
+            next(words, None)
+            continue
+        if w.startswith('--maxfail=') or w in ('--exitfirst', '--sw', '--stepwise',
+                                               '--sw-skip', '--stepwise-skip'):
+            continue
+        # -x alone or bundled with other switches; `-rxs` and `-kx` take a value
+        flags = re.match(r'-([xvqsl]*)', w)
+        if flags and 'x' in flags[1]:
+            w = '-' + flags[1].replace('x', '') + w[flags.end():]
+            if w == '-':
+                continue
+        kept.append(w)
+    return shlex.join(kept)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--base', required=True, help='the commit the change starts from')
@@ -103,7 +125,7 @@ def main(argv=None):
             # the default homes are the user's own data
             env = dict(os.environ, ARCHEUS_HOME=os.path.join(home, 'a'),
                        CLAUDE_CONFIG_DIR=os.path.join(home, 'c'), OMP_NUM_THREADS='2',
-                       PYTEST_ADDOPTS='')      # an inherited -x would stop at a known failure
+                       PYTEST_ADDOPTS=without_early_stop(os.environ.get('PYTEST_ADDOPTS', '')))
             os.makedirs(env['CLAUDE_CONFIG_DIR'])
             code, out = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
                              '--no-header', *chunk], env=env)
