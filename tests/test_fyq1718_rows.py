@@ -67,17 +67,18 @@ def test_a_path_list_that_could_not_be_saved_is_said(monkeypatch, tmp_path):
     assert any('could not be saved' in m for m in said)
 
 
-def test_a_manifest_that_cannot_be_read_leaves_the_pin_unchecked(tmp_path):
+def test_a_manifest_that_cannot_be_read_leaves_the_pin_unchecked(monkeypatch, tmp_path):
     (tmp_path / 'package.json').write_text('{"dependencies": ', encoding='utf-8')
-    notes, unread = [], []
-    deps = inspection._dependencies(str(tmp_path), notes, unread)
-    assert (deps, unread) == ([], ['package.json'])
+    monkeypatch.setattr(inspection.connections, 'build_hierarchy', lambda *a, **k: {
+        'nodes': [], 'dep_edges': [], 'meta': {}})
+    _obs, payload = inspection.inspect(str(tmp_path))
+    assert payload['dependencies'] == []
     pin = {'id': 'c', 'statement': 's', 'constraint': {
         'kind': 'framework_pinned', 'spec': {'package': 'react', 'version': None}}}
-    base = {'files': [], 'edges': [], 'dependencies': deps, 'truncated': False}
-    (got,) = drift.evaluate(dict(base, unread_manifests=unread), [pin])
-    assert (got['status'], got['reason']) == ('unchecked', 'package.json could not be read')
-    (got,) = drift.evaluate(base, [pin])
+    (got,) = drift.evaluate(payload, [pin])
+    assert (got['status'], got['reason']) == ('unchecked', 'a manifest could not be read')
+    (tmp_path / 'package.json').write_text('{}', encoding='utf-8')
+    (got,) = drift.evaluate(inspection.inspect(str(tmp_path))[1], [pin])
     assert got['status'] == 'violated'
 
 

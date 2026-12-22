@@ -893,7 +893,7 @@ def _status_lines(project_path, proj_folder):
         field('CLAUDE.md status', '', md_state),
         field('MCP docs status', '', mcp_state),
         field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_state == 'stale'
-              else f"{_c.C_OK}No{R}" if repo_state == 'fresh' else f"{D}n/a{R}"),
+              else f"{D}n/a{R}" if repo_state == 'n/a' else f"{_c.C_OK}No{R}"),
         field('Safe to launch', f"{_c.C_OK}Yes{R}" if safe else f"{_c.C_ERR}No{R}"),
         '',
         f"  {D}Workspace freshness score:{R} "
