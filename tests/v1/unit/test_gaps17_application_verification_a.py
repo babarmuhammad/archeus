@@ -77,7 +77,7 @@ def env(monkeypatch):
 def _verif(vid='v1', subject=('mission', 'm1'), execution_id=None, state='RUNNING',
            revision='h1', criteria=()):
     return NS(id=vid, state=state, subject=Ref(*subject), plan_id='plan1',
-              execution_id=execution_id, criteria=criteria, errors=0, verifier='code',
+              execution_id=execution_id, criteria=criteria, checks=(), errors=0, verifier='code',
               revision=revision)
 
 
