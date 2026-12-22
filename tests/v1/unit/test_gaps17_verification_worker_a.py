@@ -181,7 +181,7 @@ def test_record_review_ends_call_then_records(monkeypatch):
     assert [step for step, _ in log] == ['end', 'rec']
     assert log[0][1] == {'actor': 'A', 'route_decision_id': 'RD', 'usage': None,
                          'outcome': {'state': 'ok', 'attempts': 2, 'account_ref': 'ref'}}
-    assert log[1][1] == {'actor': 'A', 'missions': 'MS', 'mission_id': 'M1',
+    assert log[1][1] == {'actor': 'A', 'missions': 'MS', 'mission_id': 'M1', 'dropped': (),
                          'verdict': 'accept', 'reviewer': 'model', 'independent': True,
                          'route_decision_id': 'RD', 'reviewer_resource': res, 'summary': 's',
                          'risks': []}
