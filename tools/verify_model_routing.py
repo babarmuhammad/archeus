@@ -115,6 +115,11 @@ def main():
     if not judged:
         print("FAIL: no reported turn was judged (%d assistant turns, none with a model id)" % len(turns))
     failed = not judged or bool(result["main_violations"] or result["agent_violations"])
+    for side, name in ((False, "main"), (True, "agent/skill")):
+        models = [t["model"] for t in turns if t["sidechain"] is side]
+        if judged and models and not any(map(_reported, models)):    # none at all is reported above
+            print("FAIL: no %s turn was judged (%d turns, none with a model id)" % (name, len(models)))
+            failed = True
     print("RESULT:", "FAIL" if failed else "PASS")
     sys.exit(1 if failed else 0)
 

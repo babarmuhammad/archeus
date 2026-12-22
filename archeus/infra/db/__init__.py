@@ -100,6 +100,8 @@ class Database:
             else:
                 try:
                     self._idle.put_nowait(conn)
+                    if self._closed:        # close() ran since the check above: nobody else drains
+                        self._drain()
                 except queue.Full:
                     try:
                         conn.close()
@@ -113,12 +115,15 @@ class Database:
         # must be the last connection to close for the WAL to fold into the database
         self._closed = True
         try:
-            while True:
-                try:
-                    conn = self._idle.get_nowait()
-                except queue.Empty:
-                    break
-                with contextlib.suppress(Exception):
-                    conn.close()
+            self._drain()
         finally:
             self.writer.close(drain=drain)
+
+    def _drain(self):
+        while True:
+            try:
+                conn = self._idle.get_nowait()
+                with contextlib.suppress(Exception):
+                    conn.close()
+            except queue.Empty:
+                return

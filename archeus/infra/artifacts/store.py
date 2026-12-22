@@ -33,8 +33,11 @@ def path_for(sha, home=None):
 
 def _intact(path, sha):
     try:
+        digest = hashlib.sha256()
         with open(path, 'rb') as f:
-            return hashlib.sha256(f.read()).hexdigest() == sha
+            for chunk in iter(lambda: f.read(1 << 20), b''):
+                digest.update(chunk)
+        return digest.hexdigest() == sha
     except OSError:
         return False
 

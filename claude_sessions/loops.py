@@ -221,7 +221,7 @@ def listing(cfgdir=None, with_activity=True):
         r.setdefault('kind', 'session')
         exp = _num(r.get('expires'))
         started = _num(r.get('started'))
-        r['expired'] = bool(exp) and time.time() >= exp
+        r['expired'] = exp is not None and time.time() >= exp
         if r['kind'] == 'schedule':
             r['running'] = bool(is_scheduled(r['id'])) and not r.get('stopped')
             r['unknown_pid'] = False
@@ -553,7 +553,7 @@ def run_once(loop_id, cfgdir=None):
         row['last_error'] = 'expiry unreadable'
         _save(rows, cfgdir)
         return 0
-    if exp and time.time() >= exp:
+    if exp is not None and time.time() >= exp:
         unschedule(loop_id)
         row['stopped'] = time.time()
         row['last_error'] = 'expired'
