@@ -119,6 +119,11 @@ def test_t3513_thin_drive_timeout_does_not_take_the_report_down(tmp_path, capsys
     assert 'skipped=1' in out
 
 
+def test_t3521_a_line_that_is_no_object_does_not_take_the_report_down(tmp_path, capsys):
+    CD.show(_jsonl(tmp_path, 7, None, ['x'], {'kind': 'session_start', 'census': {'total': 1}}))
+    assert '---- session_start census' in capsys.readouterr().out
+
+
 def test_t3513_record_without_kind_is_skipped(tmp_path, capsys):
     p = _jsonl(tmp_path,
                {'job': 'j', 'platform': 'linux', 'py': '3.10'},

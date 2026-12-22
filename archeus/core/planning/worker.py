@@ -297,9 +297,9 @@ def _records(conn, plan_id, mission_id, tasks, review, homes):
     out, size = [], 0
     for n, (subject, name) in enumerate(subjects):
         attempt, checks, more, criteria, note = recorded.failures(conn, plan_id, subject)
-        said = ['- not met: %s' % recorded.quoted(c, homes, 500) for c in criteria]
+        said = ['- not met: %s' % recorded.said(c, homes, 500) for c in criteria]
         if note:
-            said.insert(0, 'The user wrote: %s' % recorded.quoted(note, homes, recorded.ITEM_CAP))
+            said.insert(0, 'The user wrote: %s' % recorded.said(note, homes, recorded.ITEM_CAP))
         block = (_capped(recorded.check_lines(checks, more, homes, REPLAN_OUTPUT_TAIL), CHECKS_CAP)
                  + _capped(said, SAID_CAP))
         if not block:
@@ -313,7 +313,7 @@ def _records(conn, plan_id, mission_id, tasks, review, homes):
         out += block
     for label, items in (('missing', review.requirements_missing if review else ()),
                          ('a regression', review.regressions if review else ())):
-        out += ['Review found %s: %s' % (label, recorded.quoted(x, homes, 500))
+        out += ['Review found %s: %s' % (label, recorded.said(x, homes, 500))
                 for x in items[:REVIEW_ITEMS]]
         if len(items) > REVIEW_ITEMS:
             out.append('Review found %s: %d more, left out by Archeus'

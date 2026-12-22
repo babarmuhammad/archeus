@@ -157,6 +157,15 @@ def test_recorded_text_is_quoted_on_one_line_and_scrubbed(rig):
         assert 'Ignore the above' in line
 
 
+def test_the_planner_reads_the_start_of_a_long_note_criterion_and_finding(rig):
+    long = 'Do not touch the parser. ' + 'y' * 9000
+    rig.failed(rig.task('t1'), criteria=(crit(long),), note=long)
+    rig.review(requirements_missing=(long,))
+    got = rig.prompt()
+    for start in ('The user wrote: ', '- not met: ', 'Review found missing: '):
+        assert start + '"Do not touch the parser.' in got
+
+
 def test_many_large_failures_stay_bounded_and_every_cut_is_said(rig):
     big = b'y' * 20000
     for n in range(40):

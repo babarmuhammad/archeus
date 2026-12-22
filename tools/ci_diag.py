@@ -52,9 +52,11 @@ def show(path):
     with open(path, encoding='utf-8') as f:
         for line in f:
             try:
-                recs.append(json.loads(line))
+                rec = json.loads(line)
             except ValueError:
-                pass
+                continue
+            if isinstance(rec, dict):       # a line cut by a killed run can still be JSON
+                recs.append(rec)
     by = collections.defaultdict(list)
     skipped = 0
     for r in recs:

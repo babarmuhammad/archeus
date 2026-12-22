@@ -12,7 +12,7 @@ item and section is bounded and every cut says so.
 from .. import recorded
 from ..domain import entities
 from ..domain.values import Ref
-from ..recorded import ITEM_CAP, check_lines, clean, cut, quoted
+from ..recorded import ITEM_CAP, check_lines, clean, cut
 from ..verification import evidence
 
 SECTION_CAP = 6000
@@ -104,7 +104,7 @@ def render(mission, task, *, homes, requirements=(), tasks=(), commands=(), fail
         mine += check_lines(checks, more, homes)
         mine += ['- not met: %s' % line(c) for c in criteria[:ITEMS]]
         if note:
-            mine.append('The user wrote: %s' % quoted(note, homes, ITEM_CAP))
+            mine.append('The user wrote: %s' % recorded.said(note, homes, ITEM_CAP))
         if not (checks or criteria or note):
             mine = ['It was judged failed; no detail was recorded.']
         # its own bound: the checks and their quoted output are already bounded
