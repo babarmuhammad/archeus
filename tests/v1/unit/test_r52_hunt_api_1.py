@@ -13,6 +13,7 @@ from archeus.core.domain import ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.eventlog import outbox
+from v1.unit.outbox_fakes import page_of
 
 MAX = outbox.MAX_LIMIT
 PAGES_BEFORE_GIVING_UP = 4
@@ -81,6 +82,7 @@ def test_a_revoked_credential_closes_the_stream_before_a_full_page_backlog_is_re
 
     monkeypatch.setattr(sse.outbox, 'head', lambda conn: 10 ** 9)
     monkeypatch.setattr(sse.outbox, 'events_after', events_after)
+    monkeypatch.setattr(sse.outbox, 'page_after', page_of(events_after))
     db = types.SimpleNamespace(writer=_Writer(), read=lambda: contextlib.nullcontext(('conn',)))
     st = sse.Streams(db, heartbeat_s=15.0, stopping=lambda: False)
     monkeypatch.setattr(sse.Streams, '_still_valid', lambda self, h: req.valid)

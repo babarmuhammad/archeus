@@ -23,6 +23,7 @@ import pytest
 from archeus.api import routes, schemas, sse
 from archeus.api.schemas import Invalid
 from archeus.infra.eventlog import outbox
+from v1.unit.outbox_fakes import page_of
 
 NUMBER_BODY = {'type': 'object', 'properties': {'x': {'type': 'number'}}, 'required': ['x']}
 
@@ -203,6 +204,7 @@ class _Req:
 def streams(monkeypatch):
     monkeypatch.setattr(sse.outbox, 'head', lambda conn: 0)
     monkeypatch.setattr(sse.outbox, 'events_after', lambda conn, cursor, *, limit: [_event()])
+    monkeypatch.setattr(sse.outbox, 'page_after', page_of(lambda conn, cursor, *, limit: [_event()]))
     return sse.Streams(_Db(), heartbeat_s=15.0)
 
 
