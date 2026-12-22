@@ -97,7 +97,9 @@ def evaluate(payload, constraints):
         elif kind == 'framework_pinned':
             want = norm_package(spec['package'])
             found = [d for d in payload['dependencies'] if d['name'] == want]
-            if not found:
+            if not found and payload.get('manifests_unread'):
+                out.append(_finding(c, 'unchecked', 'a manifest could not be read'))
+            elif not found:
                 out.append(_finding(c, 'violated', '%s is not a dependency' % want))
             elif spec.get('version') is None:
                 out.append(_finding(c, 'satisfied'))

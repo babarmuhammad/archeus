@@ -101,7 +101,9 @@ MUTATIONS = [
      '                    0')],
      [T + 'test_the_peer_is_checked_again_when_its_request_arrives_and_released_after']),
     ('L18', 'a failing release escapes the handler', [(LST,
+     '                    origin.bounded(self.backend.release, ctx, evidence)\n'
      '                except Exception:\n                    pass',
+     '                    origin.bounded(self.backend.release, ctx, evidence)\n'
      '                except OSError:\n                    pass')],
      [T + 'test_a_release_that_fails_does_not_unserve_the_response']),
     ('L19', 'closing the listener leaves its connections open', [(LST,

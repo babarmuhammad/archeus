@@ -1329,7 +1329,7 @@ def _prioritise(todo, mem, edited=(), sigs=None, root=''):
         key = (e.get('repo'), e.get('module'))
         covered.add(key)
         rank[key] = max(rank.get(key, 0), _number(e.get('rank')))
-    edited = {os.path.abspath(p) for p in (edited or ())}
+    edited = {os.path.normcase(os.path.abspath(p)) for p in (edited or ())}
     sigs = sigs or {}
 
     def _mtime(f):
@@ -1338,7 +1338,8 @@ def _prioritise(todo, mem, edited=(), sigs=None, root=''):
 
     def _key(u):
         repo, module, fs = u
-        just_edited = bool(edited) and any(os.path.abspath(f) in edited for f in fs)
+        just_edited = bool(edited) and any(
+            os.path.normcase(os.path.abspath(f)) in edited for f in fs)
         return (not just_edited,                          # what you just touched
                 (repo, module) in covered,                # then never-covered
                 -rank.get((repo, module), 0),             # then most-depended-on

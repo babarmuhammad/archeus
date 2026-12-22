@@ -309,6 +309,7 @@ def inspect(path):
                     and e['source'][5:] in fileset and e['target'][5:] in fileset})
     notes = []
     deps = _dependencies(root, notes)
+    unread = bool(notes)                # every note so far is a manifest that could not be read
     tests, builds = _commands(root, deps)
     langs = {}
     for f in files:
@@ -336,6 +337,8 @@ def inspect(path):
     payload = {'extractor_version': EXTRACTOR_VERSION, 'files': files,
                'edges': [list(e) for e in edges], 'dependencies': deps,
                'truncated': truncated, 'nested': nested}
+    if unread:
+        payload['manifests_unread'] = True
     return observation, payload
 
 

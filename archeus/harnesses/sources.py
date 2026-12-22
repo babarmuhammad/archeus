@@ -396,7 +396,6 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     found = [(src, s) for src, root in (('user', os.path.join(home, 'skills') if home else None),
                                         ('project', os.path.join(workdir, '.claude', 'skills')
                                          if workdir else None)) if root for s in _skills(root)]
-    skill_in = any(status(src) != 'excluded' for src, _s in found) or dir_skills
     for src, s in found:
         add(src, 'skill', s, status(src))
     # the account's synced skills (skills/synced/<id>/<name>) come with `user`
@@ -408,6 +407,8 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     for d in synced_dirs:
         for s in _skills(os.path.join(synced, d)):
             add('user', 'skill', s, status('user'), via='synced')
+            found.append(('user', s))
+    skill_in = any(status(src) != 'excluded' for src, _s in found) or dir_skills
     # CLAUDE.md follows its setting source (PV-19): none loads with none opted in
     mds = [('user', 'CLAUDE.md', os.path.join(home, 'CLAUDE.md'))] if home else []
     for src, label, path in mds + _claude_mds(workdir):

@@ -42,7 +42,7 @@ from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
 RESOLVABLE = ('project', 'mission', 'idea')
-_DATE = re.compile(r'\b(\d{4})-(\d{2})-(\d{2})\b')
+_DATE = re.compile(r'\b([0-9]{4})-([0-9]{2})-([0-9]{2})\b')
 
 
 def primary(tx, actor):

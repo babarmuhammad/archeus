@@ -183,7 +183,8 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
 
     try:
         proc = subprocess.Popen(
-            args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            # the screen reads this terminal's keys: a child must not take them
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='ignore', cwd=cwd, env=env,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
             start_new_session=os.name != 'nt')
@@ -1511,7 +1512,8 @@ def paths_menu(proj_folder, project_name, filename='extra-paths.txt', title='EXT
 
     def _save(paths):
         os.makedirs(proj_folder, exist_ok=True)   # a folder Claude never ran in has none yet
-        _c.write_atomic(os.path.join(proj_folder, filename), '\n'.join(paths))
+        if not _c.write_atomic(os.path.join(proj_folder, filename), '\n'.join(paths)):
+            flash(f"{filename} could not be saved; nothing was changed", ok=False, secs=2)
 
     while True:
         paths = _load()

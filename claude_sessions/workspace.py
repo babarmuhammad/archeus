@@ -883,7 +883,7 @@ def _status_lines(project_path, proj_folder):
     if md_state == 'fresh':
         md_state = _state_of(checks, 'claude_md_fresh')
     mcp_state = _state_of(checks, 'mcp_docs')
-    repo_changed = _state_of(checks, 'repo') == 'stale'
+    repo_state = _state_of(checks, 'repo')
 
     lines = [
         field('Repo HEAD', head),
@@ -892,7 +892,8 @@ def _status_lines(project_path, proj_folder):
               else f"{_c.C_DIM}not read yet{R}"),
         field('CLAUDE.md status', '', md_state),
         field('MCP docs status', '', mcp_state),
-        field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_changed else f"{_c.C_OK}No{R}"),
+        field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_state == 'stale'
+              else f"{D}n/a{R}" if repo_state == 'n/a' else f"{_c.C_OK}No{R}"),
         field('Safe to launch', f"{_c.C_OK}Yes{R}" if safe else f"{_c.C_ERR}No{R}"),
         '',
         f"  {D}Workspace freshness score:{R} "

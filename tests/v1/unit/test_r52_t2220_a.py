@@ -85,9 +85,6 @@ def test_r52_t2220_a_fake_write_stays_inside_the_workdir(tmp_path, monkeypatch):
     assert not outside.exists()
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F5: a synced skill is recorded loaded '
-                   '(opted_in) while flags disable slash commands, so the record and '
-                   'the argv disagree')
 def test_r52_t2220_a_synced_skill_recorded_loaded_is_not_disabled(tmp_path):
     home = tmp_path / 'home'
     work = tmp_path / 'work'
