@@ -25,7 +25,8 @@ def _board(monkeypatch, tmp_path, *, kind):
 
 def test_a_repo_git_did_not_answer_for_is_unknown_not_clean(monkeypatch, tmp_path):
     repo, saved = _board(monkeypatch, tmp_path, kind='repo')
-    assert repo['unavailable'] and repo['dirty'] is None
+    assert repo['unavailable']
+    assert (repo['dirty'], repo['ahead'], repo['behind']) == (None, None, None)
     assert saved == [{}]
 
 

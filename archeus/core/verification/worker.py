@@ -749,14 +749,17 @@ class VerifyWorker:
         # Q433: the objections are checked against the change before they send work back.
         # A change withheld, unread or cut is not checked: the review stands
         objections = [(k, x) for k in reviewer.OBJECTION_LISTS for x in found[k]]
-        checked, dropped = None, []
+        answered, dropped = None, []
         if (c.parsed['verdict'] == 'changes_requested' and objections and patch
                 and not getattr(patch, 'cut', False)):
+            # the review's call ends first: its slot may be the account's only one
+            self._do(_end_answered, answered=[c])
             checked = self.calls.run(**dict(
                 ask, prompt=reviewer.check_prompt(patch, objections, homes),
                 schema=reviewer.CHECK_SCHEMA, check=lambda parsed: [],
                 **({'forbidden': used} if used else {})))
-            if checked.state == 'ok':
+            answered = [checked] if checked.state == 'ok' else []     # another state ended itself
+            if answered:
                 kept, dropped = reviewer.judged(checked.parsed, objections, homes)
                 found.update(kept)
         self._do(_record_review, missions=self.missions, mission_id=m.id, called=c,
@@ -765,7 +768,7 @@ class VerifyWorker:
                  independent=reviewer.independent(
                      (res['harness_id'], res['account'], res['model']), executed),
                  reviewer_resource=res, found=found, generation=generation,
-                 checked=checked, dropped=dropped)
+                 answered=answered, dropped=dropped)
         return True
 
 
@@ -789,33 +792,33 @@ def _accept_waived(tx, *, actor, missions, mission_id):
     return True
 
 
+def _end_answered(tx, *, actor, answered, reason=None):
+    """End the calls that answered and are still open, with their usage."""
+    for c in answered:
+        C.end_call(tx, actor=actor, route_decision_id=c.route_decision_id,
+                   outcome={'state': 'ok', 'attempts': c.attempts, 'account_ref': c.account_ref,
+                            **({'reason': reason} if reason else {})},
+                   usage=c.usage or None)
+
+
 def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary, independent,
-                   reviewer_resource, found, generation, checked=None, dropped=()):
+                   reviewer_resource, found, generation, answered=None, dropped=()):
     """The review and the call's end in one transaction (as the planner records
     a plan with its call's end, P8). An answer whose plan, reviews or mission changed
-    while the call ran is superseded: its call's end and usage are kept, no Review row."""
+    while the call ran is superseded: its call's end and usage are kept, no Review row.
+    *answered* are the calls still to end: *called* alone when None."""
     plan_id, seen, asked = generation
-    if checked is not None and checked.state == 'ok':    # any other state ended itself
-        C.end_call(tx, actor=actor, route_decision_id=checked.route_decision_id,
-                   outcome={'state': 'ok', 'attempts': checked.attempts,
-                            'account_ref': checked.account_ref},
-                   usage=checked.usage or None)
+    answered = [called] if answered is None else answered
     mission = lifecycle.load(tx, entities.Mission, mission_id).entity
     plan = active_plan(tx.conn, mission_id)
     if (mission.state != 'REVIEWING' or plan is None or _asked(mission) != asked
             or (plan.entity.id, len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen)):
         # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
-        C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
-                   outcome={'state': 'ok', 'attempts': called.attempts,
-                            'account_ref': called.account_ref,
-                            'reason': 'superseded: the mission, its plan or its reviews changed '
-                                      'during the call'},
-                   usage=called.usage or None)
+        _end_answered(tx, actor=actor, answered=answered,
+                      reason='superseded: the mission, its plan or its reviews changed '
+                             'during the call')
         return None
-    C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
-               outcome={'state': 'ok', 'attempts': called.attempts,
-                        'account_ref': called.account_ref},
-               usage=called.usage or None)
+    _end_answered(tx, actor=actor, answered=answered)
     return V.record_review(tx, actor=actor, missions=missions, mission_id=mission_id,
                            verdict=verdict, reviewer='model', independent=independent,
                            route_decision_id=called.route_decision_id,

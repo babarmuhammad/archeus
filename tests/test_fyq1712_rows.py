@@ -1,12 +1,14 @@
 """fyq1712: a reviewer's objections are checked before they send work back (owner Q433), and a
 cancelled task counts as closed but the person accepts the result without it (owner Q438)."""
 
+import time
+
 import pytest
 
 from archeus.cli.tui import screens as SC
 from archeus.cli._api import endpoints
 from archeus.core import engine
-from archeus.core.application import attention, queries
+from archeus.core.application import attention, queries, resources
 from archeus.core.domain import entities, guards
 from archeus.core.verification import worker
 from archeus.harnesses.fake import FakeCaller
@@ -114,6 +116,18 @@ def test_a_check_that_fails_or_judges_nothing_drops_no_objection(reviewed, reply
     assert (r['requirements_missing'], r['regressions'], r['dropped']) == (
         ('no tests',), ('add is broken',), ())
     assert TV._state(c, mid) == 'REPLANNING'
+
+
+def test_the_review_frees_its_slot_before_the_check(reviewed):
+    live = []
+
+    def during(c, mid):
+        now = time.time()
+        with c._core().read() as conn:
+            live.extend(r for r in resources.own_calls(conn, now)
+                        if resources.own_call_live(r, now))
+    reviewed({'parsed': {'objections': [_no(1), _no(2)]}}, during=during)
+    assert len(live) == 1               # the check itself: an account with one slot can run it
 
 
 def test_an_accepting_review_is_not_checked(reviewed):
