@@ -15,6 +15,7 @@ from archeus.core.application import authorization, public, queries
 from archeus.core.domain import entities
 from archeus.core.homes import Homes
 from archeus.infra.eventlog import outbox
+from v1.unit.outbox_fakes import page_of
 
 TOKENS = """CREATE TABLE tokens (
     token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL, principal_id TEXT NOT NULL,
@@ -104,6 +105,7 @@ def test_an_unlimited_read_pages_until_a_short_page_and_moves_the_cursor(monkeyp
         calls.append((cursor, limit))
         return pages.pop(0)
     monkeypatch.setattr(queries.outbox, 'events_after', events_after)
+    monkeypatch.setattr(queries.outbox, 'page_after', page_of(events_after))
     got = queries.events(None, 0, homes=Homes())
     assert [e['seq'] for e in got] == list(range(1, outbox.MAX_LIMIT + 3))
     assert calls == [(0, outbox.MAX_LIMIT), (outbox.MAX_LIMIT, outbox.MAX_LIMIT)]
@@ -116,6 +118,7 @@ def test_a_limited_read_asks_the_outbox_once_and_never_pages(monkeypatch):
         calls.append((cursor, limit))
         return [_event(s) for s in range(1, 6)]
     monkeypatch.setattr(queries.outbox, 'events_after', events_after)
+    monkeypatch.setattr(queries.outbox, 'page_after', page_of(events_after))
     got = queries.events(None, 0, limit=5, homes=Homes())
     assert len(got) == 5 and calls == [(0, 5)]
 

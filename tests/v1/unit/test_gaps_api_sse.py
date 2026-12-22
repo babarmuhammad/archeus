@@ -31,6 +31,7 @@ from archeus.core.domain import ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.eventlog import outbox
+from v1.unit.outbox_fakes import page_of
 
 MAX = outbox.MAX_LIMIT
 
@@ -134,6 +135,7 @@ def _streams(monkeypatch, head=0, heartbeat_s=15.0, always_valid=False):
     log = _Log(head)
     monkeypatch.setattr(sse.outbox, 'head', lambda conn: log.head)
     monkeypatch.setattr(sse.outbox, 'events_after', log.events_after)
+    monkeypatch.setattr(sse.outbox, 'page_after', page_of(log.events_after))
     writer = _Writer()
     db = types.SimpleNamespace(writer=writer, read=log.read)
     st = sse.Streams(db, heartbeat_s=heartbeat_s, stopping=lambda: log.stopping)
