@@ -43,8 +43,8 @@ def _edges_finding(c, payload, bad):
     return _finding(c, 'satisfied')
 
 
-#: specifier syntax that admits more than one version
-_RANGE = re.compile(r'[<>~^|]|!=|\s-\s')
+#: specifier syntax that can cross a major version; `^19.3` and `~=1.9` stay on theirs
+_RANGE = re.compile(r'[<>|]|!=|\s-\s')
 
 
 def _version_of(spec):
@@ -61,7 +61,7 @@ def _version_of(spec):
 
 def _pins(spec, version):
     """Does a declared specifier pin *version* (itself, or a release of it:
-    `19` is pinned by `==19.3.0`)? No resolver: a range pins nothing."""
+    `19` is pinned by `^19.3.0`)? No resolver: an open range pins nothing."""
     got = _version_of(spec)
     return got is not None and (got == version or got.startswith(version + '.'))
 

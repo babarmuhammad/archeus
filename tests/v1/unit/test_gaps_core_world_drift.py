@@ -127,7 +127,7 @@ def test_the_token_is_the_digest_of_exactly_the_id_version_pairs():
     ('3.0', 'violated'),        # digits inside the version are not the version
 ])
 def test_a_pin_is_the_version_itself_or_a_release_of_it(version, status):
-    p = _payload(dependencies=[{'name': 'react', 'spec': '19.3.0',
+    p = _payload(dependencies=[{'name': 'react', 'spec': '^19.3.0',
                                 'manifest': 'package.json'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'react', 'version': version})])
@@ -159,8 +159,8 @@ def test_a_range_pins_nothing_and_neither_does_an_unpinned_spec():
 def test_the_missing_package_the_multi_manifest_pin_and_the_reason_that_names_both():
     p = _payload(dependencies=[
         {'name': 'flask-login', 'spec': None, 'manifest': 'web/requirements.txt'},
-        {'name': 'react', 'spec': '18.0.0', 'manifest': 'web/package.json'},
-        {'name': 'react', 'spec': '19.3.0', 'manifest': 'docs/package.json'}])
+        {'name': 'react', 'spec': '~18.0.0', 'manifest': 'web/package.json'},
+        {'name': 'react', 'spec': '^19.3.0', 'manifest': 'docs/package.json'}])
     # a package missing from every manifest is a violation, and the reason names
     # it the way the payload spells it (norm_package, on the constraint's side too)
     (f,) = drift.evaluate(p, [_c('framework_pinned', {'package': 'Zope_Interface'})])

@@ -114,8 +114,8 @@ def _finding(spec, version):
     return f
 
 
-@pytest.mark.parametrize('spec', ['<2', '<=2', '>2', '>=2', '~=2.0', '!=2', '>=1,<3',
-                                  '^2.0.0', '~2.0', '1.0.0 - 2.0.0', '1.x || 2.x'])
+@pytest.mark.parametrize('spec', ['<2', '<=2', '>2', '>=2', '!=2', '>=1,<3', '1.0.0 - 2.0.0',
+                                  '1.x || 2.x', '^1 || ^2'])
 def test_a_range_is_neither_a_pin_nor_a_wrong_version(spec):
     f = _finding(spec, '2')
     assert f['status'] == 'unchecked' and repr(spec) in f['reason']
@@ -127,6 +127,9 @@ def test_a_range_is_neither_a_pin_nor_a_wrong_version(spec):
     # exact forms of the other ecosystems carry no range operator
     ('2.1.0', 'satisfied'), ('=2.1.0', 'satisfied'), ('v2.1.0', 'satisfied'),
     ('1.0.0', 'violated'), ('', 'violated'),
+    # these stay on their major version, which is what most npm projects declare
+    ('^2.0.0', 'satisfied'), ('~2.0', 'satisfied'), ('~=2.0', 'satisfied'),
+    ('^1.8.2', 'violated'), ('~1.8', 'violated'), ('^20.1', 'violated'),
 ])
 def test_an_exact_version_is_still_judged(spec, status):
     assert _finding(spec, '2')['status'] == status

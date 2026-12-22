@@ -111,12 +111,11 @@ def test_get_diff_reports_failed_git_as_none_not_empty_text(monkeypatch, tmp_pat
     assert review.get_diff(str(tmp_path), staged=True) is None
 
 
-def test_get_diff_truncates_to_max_diff_chars(monkeypatch, tmp_path):
-    big = 'x' * (review.MAX_DIFF_CHARS + 500)
+def test_get_diff_says_when_git_cut_it(monkeypatch, tmp_path):
+    big = proc.CutText('x' * review.MAX_DIFF_CHARS)     # proc.git caps it (test_fyq469_rows)
+    big.cut = True
     _install_git(monkeypatch, big)
-    out = review.get_diff(str(tmp_path), staged=True)
-    assert len(out) == review.MAX_DIFF_CHARS
-    assert out == big[:review.MAX_DIFF_CHARS]
+    assert review.get_diff(str(tmp_path), staged=True) == big + '\n' + review.CUT_NOTE
 
 
 def _no_memory(monkeypatch):

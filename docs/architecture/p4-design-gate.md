@@ -359,7 +359,7 @@ relative to the repository root (`fnmatch` over `/`-separated paths; `**` spans 
 | `forbid_dependency` | `{from, to}` | any file edge `src ∈ from`, `dst ∈ to` | checked |
 | `require_layering` | `{layers: [glob, …]}` top to bottom | an edge from a lower layer to a higher one (expands to `forbid_dependency` pairs) | checked |
 | `module_exists` | `{path}` | no file matches | checked |
-| `framework_pinned` | `{package, version?}` | the dependency is absent, or its declared specifier does not satisfy `version` (string prefix/equality only — no resolver) | checked |
+| `framework_pinned` | `{package, version?}` | the dependency is absent, or its declared specifier does not satisfy `version` (string prefix/equality only — no resolver); an open range such as `>=2` or `<3` is `unchecked` | checked |
 | `doc_matches_code` | `{doc, code}` | — | **unchecked** (`cannot check automatically`): it needs either a model or a definition this repository does not have |
 | no kind (prose) | — | — | **unchecked** |
 

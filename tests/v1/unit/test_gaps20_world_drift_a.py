@@ -50,4 +50,4 @@ def test_version_of_first_digit_run_or_none():
     assert drift._version_of('latest') is None
     assert drift._version_of('1.2.3-rc1') == '1.2.3'
     assert drift._version_of('>=2.0, ~=1.9.3') is None
-    assert drift._version_of('^19') is None
+    assert drift._version_of('^19') == '19'
