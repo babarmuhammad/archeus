@@ -47,6 +47,9 @@ CONSUMER = 'plan'
 #: failed rounds on one event before it is recorded quarantined (owner Q312; as automation/worker.py)
 MAX_ATTEMPTS = 3
 STALE_TRIES = 3         # planner calls one round may spend on answers gone stale
+#: the events that plan waiting missions again -> the kind of wait each answers
+RETRIES = {'provider_terms.decided': 'call', 'policy_rule.created': 'policy',
+           'policy_rule.retired': 'policy', 'user.updated': 'policy'}
 
 
 def _starts_round(e, mission_id=None):
@@ -58,6 +61,15 @@ def _starts_round(e, mission_id=None):
     if e.type == 'mission.updated':
         return bool(set((e.payload or {}).get('fields', ())) & set(planner.INPUT_FIELDS))
     return False
+
+
+def _waits_on(blocked, kind):
+    """Is a mission blocked like this planned again by an answer to *kind*? Not after a
+    round that failed for good (`_note_failed`: `failed`, with no call of its own): only a
+    change to the mission plans that again."""
+    b = blocked or {}
+    return b.get('kind') == kind and not (b.get('outcome') == 'failed'
+                                          and not b.get('route_decision_id'))
 
 
 class Planner:
@@ -100,9 +112,16 @@ class Planner:
                 self.failures[e.seq] = tries
                 raise consumers.Hold        # the batch stops here; the event comes round again
             self.failures.pop(e.seq, None)
-            self._forget(e.seq)
             if e.type in ('mission.state_changed', 'mission.updated'):
                 self._note_failed(e.subject.id, e.seq, why)
+            elif e.type in RETRIES:
+                try:
+                    for mid in self._waiting(RETRIES[e.type]):
+                        if (mid, e.seq) not in self.done:
+                            self._note_failed(mid, e.seq, why)
+                except Exception:       # still unreadable: nothing to note, and no loop
+                    log.exception('the missions waiting on event %d were not noted', e.seq)
+            self._forget(e.seq)
             return 'quarantined: %s' % why
         self.failures.pop(e.seq, None)
         self._forget(e.seq)
@@ -128,21 +147,23 @@ class Planner:
         if _starts_round(e):
             why = (e.payload or {}).get('reason') or 'the mission changed'
             return self.plan(e.subject.id, e.seq, why)
-        if e.type == 'provider_terms.decided':
-            return ';'.join(self._retry_gated(e.seq)) or 'no round waits on the terms'
-        if e.type in ('policy_rule.created', 'policy_rule.retired', 'user.updated'):
-            return (';'.join(self._retry_gated(e.seq, kind='policy'))
-                    or 'no round waits on the policy')
-        return ''
+        kind = RETRIES.get(e.type)
+        if kind is None:
+            return ''
+        return (';'.join(self._retry_gated(e.seq, kind))
+                or 'no round waits on the %s' % ('terms' if kind == 'call' else 'policy'))
+
+    def _waiting(self, kind):
+        with self.db.read() as conn:
+            return [r.entity.id for r in rows.where(conn, entities.Mission)
+                    if r.entity.state in PLANNING_STATES
+                    and _waits_on(r.entity.planning_blocked, kind)]
 
     def _retry_gated(self, seq, kind='call'):
         """Plan again every mission waiting in a planning state on *kind*: a
         gated call when the terms are answered (P8), a policy denial when the
         policy changes (P9 D24)."""
-        with self.db.read() as conn:
-            waiting = [r.entity.id for r in rows.where(conn, entities.Mission)
-                       if r.entity.state in PLANNING_STATES
-                       and (r.entity.planning_blocked or {}).get('kind') == kind]
+        waiting = self._waiting(kind)
         why = 'the provider terms were answered' if kind == 'call' else 'the policy changed'
         out, held = [], False
         for mid in waiting:
