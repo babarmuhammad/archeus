@@ -45,15 +45,12 @@ def _now_lines(missions, attention, digest=None):
     return [ln['text'] for ln in doc.lines]
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a non-number count reads as 0 and says "Nothing needs '
-                   'you"; test_r52_fyq233 pins that wording, the owner must rule (T-2508 F1)')
 def test_a_count_sent_as_text_is_unknown_not_nothing_needs_you():
     lines = _now_lines({'missions': []}, {'count': '12', 'items': []})
     assert 'Nothing needs you' not in lines[0]
     assert 'unavailable' in lines[0]
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: same ruling as the text count (T-2508 F1)')
 def test_a_count_that_is_missing_is_unknown_not_nothing_needs_you():
     lines = _now_lines({'missions': []}, {'items': []})
     assert 'Nothing needs you' not in lines[0]

@@ -32,7 +32,6 @@ def test_a_null_missions_list_is_empty_not_a_crash():
     assert _header(data) == '  Archeus is idle. Nothing needs you.'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: pinned by tests/v1/unit/test_r52_fyq233.py:26')
 def test_a_count_that_is_not_a_number_is_unknown_not_zero():
     data = {'/v1/missions': {'missions': []}, '/v1/attention': {'items': [], 'count': True}}
     assert _header(data) == '  Archeus state is unavailable.'

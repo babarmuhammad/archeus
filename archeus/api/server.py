@@ -437,19 +437,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def _length(self):
         """The body length, or None when the framing is not one the server reads: a
-        Content-Length that is not a run of ASCII digits (a negative one stays a
-        no-body length), repeated, or beside a Transfer-Encoding (never decoded here)."""
+        Content-Length that is not a run of ASCII digits (a negative one included: a
+        body it cannot frame would desync keep-alive), repeated, or beside a
+        Transfer-Encoding (never decoded here)."""
         values = self.headers.get_all('Content-Length') or ['0']
         text = values[0].strip() or '0'
         if (len(values) > 1 or self.headers.get('Transfer-Encoding') is not None
-                or not re.fullmatch(r'-?[0-9]+', text)):
+                or not re.fullmatch(r'[0-9]+', text)):
             return None
         # int() raises past CPython's digit limit; no real length has 19 digits
-        digits = text.lstrip('-').lstrip('0')
+        digits = text.lstrip('0')
         if len(digits) > 18:
-            return 0 if text[0] == '-' else MAX_BODY + 1
-        value = int(digits or '0')
-        return -value if text[0] == '-' else value
+            return MAX_BODY + 1
+        return int(digits or '0')
 
     def _refuse(self, status, code, detail=None, headers=None):
         self._respond(status, {'error': code, 'detail': detail or {}}, headers)

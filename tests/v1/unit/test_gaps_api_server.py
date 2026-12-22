@@ -220,7 +220,8 @@ def test_a_blank_token_in_the_query_is_still_a_token_in_the_query(core, name):
 
 # ── Content-Length: read as a number, bounded on both sides ──
 
-@pytest.mark.parametrize('length', ['abc', '1e3', '12 34', '0x10', '-abc', '+-1', '+ 7'])
+@pytest.mark.parametrize('length', ['abc', '1e3', '12 34', '0x10', '-abc', '+-1', '+ 7',
+                                    '-1', '-5', '-1048576'])
 def test_a_content_length_that_is_not_a_number_is_refused_before_anything_is_read(core,
                                                                                    length):
     """server.py `_serve`: `length = int(self.headers.get('Content-Length') or 0)`
@@ -236,15 +237,14 @@ def test_a_content_length_that_is_not_a_number_is_refused_before_anything_is_rea
     assert (_head(core), _keys(core)) == (before, keys)
 
 
-@pytest.mark.parametrize('length', [0, -1, -(1 << 30), -MAX_BODY, '', ' '])
+@pytest.mark.parametrize('length', [0, '', ' '])
 def test_a_content_length_that_is_not_a_positive_number_is_never_handed_to_the_socket(core,
                                                                                        length):
-    """server.py `_serve`: `length = int(self.headers.get('Content-Length') or 0)`,
-    `raw = self.rfile.read(length) if length is not None and 0 < length <= MAX_BODY
-    else b''`. An empty length means no body; a negative one is never a read
-    length. Drop the `0 < length` half and read(-1) waits for an EOF this test
-    never sends: the answer must arrive on a socket that is still open, and the
-    request must not be routed."""
+    """server.py `_serve`: `raw = self.rfile.read(length) if length is not None and
+    0 < length <= MAX_BODY else b''`. An empty length means no body and is never a
+    read length. Drop the `0 < length` half and read(0) would still be harmless, but
+    a negative length is refused earlier (see the test above). The request must not
+    be routed."""
     before, keys = _head(core), _keys(core)
     r = _post(core, '/v1/missions', b'', length=length)
     assert r.error is None, 'the handler blocked in rfile.read'

@@ -288,7 +288,7 @@ def now(app, doc):
     if rows is not None and not all(isinstance(m.get('state'), str) for m in rows):
         rows = None
     active = None if rows is None else [m for m in rows if m['state'] not in SETTLED]
-    needs = None if att is None else (P._count(att.get('count')) or 0)
+    needs = None if att is None else P._count(att.get('count'))
     n_active = None if active is None else len(active)
     doc.add('  ' + app.st.paint(P.state_sentence(n_active, needs), 'text'))
     g = doc.load(endpoints.digest(), 'the digest')

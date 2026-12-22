@@ -6,10 +6,8 @@ Handlers are built with object.__new__ and no socket: rfile is a scripted reader
 headers are an HTTPMessage, and the api is a fake. _respond is captured. routes.match
 is pinned to one route. No network, no real socket, no subprocess, no real home.
 
-Not written here, on purpose: a negative Content-Length (-5) is documented in
-server._length as a deliberate no-body length, and test_gaps_api_server.py pins that a
-negative length is never a read length. The keep-alive desync it can cause is an open
-owner question, not a strict xfail. The token-in-query, Host-before-fetch order,
+A negative Content-Length (-5) is framing the server cannot read: _length returns None
+for it, so it is answered 400 and the connection closed (owner Q421). The token-in-query, Host-before-fetch order,
 busy and stopping refusals are already pinned by test_gaps_api_server.py and
 test_pins_api_server.py.
 """
@@ -87,6 +85,7 @@ def _serve(monkeypatch, headers, rfile, api=None):
     ([('Content-Length', '2'), ('Content-Length', '2')], None),
     ([('Content-Length', '5'), ('Transfer-Encoding', 'chunked')], None),
     ([('Content-Length', '+5')], None),
+    ([('Content-Length', '-5')], None),
     ([('Content-Length', '５')], None),
     ([('Content-Length', '²')], None),
     ([('Content-Length', '')], 0),
