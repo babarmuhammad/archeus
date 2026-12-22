@@ -65,11 +65,11 @@ def _mission(db, project_id):
     return m.id
 
 
-def _item(db, *, type_, title, state, project_id, source_ref=None):
+def _item(db, *, type_, title, state, project_id, source_ref=None, source_kind='user'):
     k = entities.KnowledgeItem(id=ids.new_id('knowledge_item'),
                                workspace_id=ids.GLOBAL_WORKSPACE, type=type_, title=title,
                                origin='explicit', state=state, project_id=project_id,
-                               source_kind='user', source_ref=source_ref)
+                               source_kind=source_kind, source_ref=source_ref)
     _seed(db, k)
     return k.id
 
@@ -119,24 +119,6 @@ def test_an_entity_name_equal_after_casefold_is_the_same_entity(db):
     assert [i.id for i in _all(db, entities.KnowledgeItem)] == [live]
 
 
-@pytest.mark.parametrize('reviewed, from_review, source_kind', [
-    (True, True, 'review'),
-    (False, True, 'execution'),
-    (True, False, 'execution'),
-])
-def test_a_lesson_is_review_sourced_only_when_the_call_was_shown_review_and_says_so(
-        db, reviewed, from_review, source_kind):
-    """knowledge.py:387: a lesson takes source 'review' only when the call was shown
-    review findings (`reviewed`) AND the model marked it `from_review is True`; either
-    alone leaves it 'execution'."""
-    pid = _project(db)
-    mid = _mission(db, pid)
-    _run(db, K.record_lessons, called=_called(), mission_id=mid, reviewed=reviewed,
-         result={'lessons': [{'title': 'Check the seam', 'from_review': from_review}]})
-    item = _all(db, entities.KnowledgeItem)[0]
-    assert item.source_kind == source_kind
-
-
 def test_the_same_lesson_twice_in_one_result_is_one_item_and_no_corroboration(db, ends):
     """knowledge.py:384-397: the second copy finds the first (written earlier in this
     same transaction) as live, its learned_from already exists, and one mission is one
@@ -182,9 +164,9 @@ def test_a_workers_lesson_is_not_swallowed_by_a_reviewers_twin(db):
     who may read the item, so an execution lesson matching a review item is never
     created and stays invisible to every worker."""
     pid = _project(db)
-    _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid), reviewed=True,
-         result={'lessons': [{'title': 'Run the linter first', 'from_review': True}]})
-    _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid), reviewed=False,
+    _item(db, type_='LESSON', title='Run the linter first', state='CANDIDATE', project_id=pid,
+          source_kind='review')
+    _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid),
          result={'lessons': [{'title': ' run the  LINTER First'}]})
     assert sorted(i.source_kind for i in _all(db, entities.KnowledgeItem)) == [
         'execution', 'review']
@@ -195,5 +177,5 @@ def test_the_same_execution_lesson_from_two_missions_is_still_one_item(db):
     pid = _project(db)
     for _ in range(2):
         _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid),
-             reviewed=False, result={'lessons': [{'title': 'Pin the formatter'}]})
+             result={'lessons': [{'title': 'Pin the formatter'}]})
     assert [i.source_kind for i in _all(db, entities.KnowledgeItem)] == ['execution']

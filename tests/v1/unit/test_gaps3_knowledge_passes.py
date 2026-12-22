@@ -1,6 +1,6 @@
 """T-1130 · the ten highest-risk uncovered branches of
 archeus/core/knowledge/passes.py lines 269-338 inclusive (HEAD 56d53504, 2026-11-10):
-the review findings of the lessons pass (88feb23b) and the consolidation pass
+the lessons pass (88feb23b) and the consolidation pass
 (a94cc3a7). Nothing outside this one file is edited.
 
 Fail-closed and denial first, then boundaries, then error paths, then one
@@ -20,14 +20,7 @@ concurrency ordering forced with a seam and `threading.Event`s (never a sleep):
    fact extraction (one payload read), one call, both ids shown, no context package.
 6. passes.py:334-335 — a consolidation call that did not answer records no
    candidate, and its open call is never ended as a success.
-7. passes.py:280-281 — a review finding carrying a keyed secret and a bound account
-   home is redacted and scrubbed BEFORE the FINDING_CHARS cut, so the cut cannot
-   leave a secret or home prefix behind.
-8. passes.py:280-281 — FINDINGS_MAX and FINDING_CHARS boundaries keep each line's
-   category, the (review, list, item) order, and cut the tail.
-9. passes.py:280-281 with 290 and 297 — what a reviewer put in `requirements_met`
-    or `follow_up` is not a finding: no findings header, and no `reviewed` opt-in
-    even when the model says `from_review`.
+7. to 9. no list of a review reaches the lessons prompt (PV26-Q7); only its state does.
 10. passes.py:319-337 — the items shown are exactly the single snapshot read at 319:
     a concurrent commit cannot join the prompt or `shown` (ordering forced by the
     artifact seam plus Events).
@@ -63,13 +56,8 @@ REPO_PATH = 'repo/under/t1130'
 #: What the fake model quotes back (one line `_facts` really prints).
 QUOTE_TWO = 'Package dependencies: beta-dep'
 LESSONS = {'lessons': [{'title': 'Pin the formatter', 'text': 'it drifts',
-                        'outcome': 'failed', 'from_review': True}]}
-F_CHAR = passes.FINDING_CHARS
-F_MAX = passes.FINDINGS_MAX
+                        'outcome': 'failed'}]}
 _SEQ = itertools.count(1)
-#: The three lists a finding may come from, spelled out rather than read from the
-#: source: `passes.FINDING_LISTS` is the contract this asserts, not its input.
-LABELS = ('requirements_missing', 'regressions', 'risks')
 AccountRef = namedtuple('AccountRef', 'account_id home_ref')
 
 
@@ -563,7 +551,7 @@ def test_a_consolidation_call_that_did_not_answer_records_nothing_and_never_ends
     assert _count(db, entities.UsageLedger, route_decision_id=rd) == 0
 
 
-# ── 7: a finding is redacted and scrubbed before it is cut ──────────────────
+# ── 7: the mission's own text is redacted and scrubbed ────────────────────
 
 class _HomeCaller:
     """What `application/resources.py:831-834` reads as `db.writer.live`: the pair
@@ -577,36 +565,6 @@ class _HomeCaller:
 
     def default_account(self):
         return self.ref
-
-
-def test_a_lesson_finding_is_redacted_and_scrubbed_before_it_is_cut(db, actor, monkeypatch,
-                                                                     tmp_path):
-    """passes.py:280-281, the `scrub_text(redact(x), homes)[:FINDING_CHARS]` order.
-    Move the cut outside `redact`/`scrub_text` and a secret or an account home that
-    starts near FINDING_CHARS is cut to a fragment its matcher no longer recognises,
-    so the prompt carries the readable prefix of a credential or of where an account
-    lives. The existing findings test uses no bound home and a secret that ends well
-    before the cut, so neither ordering is visible there."""
-    home = str(tmp_path / 'T1130-LiveHome')
-    (tmp_path / 'T1130-LiveHome').mkdir()
-    db.writer.live = (None, [_HomeCaller(home)])
-    s = mission(db, actor, reviews=[{
-        'regressions': ['a' * (F_CHAR - 4) + 'sk-' + 'q' * 30],
-        'requirements_missing': ['b' * (F_CHAR - 10) + ' ' + home + '/secrets/id-key'],
-        'risks': ['read %s/settings.json' % home]}])
-    r = Rig(db, actor, monkeypatch, answers=[answer(parsed=LESSONS)])
-    assert r.passes.lessons(s['mission_id']) == 'ok'
-    assert _finding_lines(r.prompt()) == [
-        # the home is a word-boundary match: the cut falls ten characters into it,
-        # where the raw path would still be recognisable if it had been cut first
-        'Review finding (requirements_missing): ' + 'b' * (F_CHAR - 10) + ' its home/',
-        'Review finding (regressions): ' + 'a' * (F_CHAR - 4) + '[red',
-        'Review finding (risks): read its home/settings.json']
-    prompt = r.prompt()
-    assert home not in prompt and 'secrets/id-key' not in prompt
-    assert 'sk-' not in prompt and 'q' * 6 not in prompt
-    assert 'q' * 30 not in prompt
-    assert r.recorded[0]['reviewed'] is True
 
 
 def test_a_lesson_objective_is_scrubbed_and_redacted_like_a_finding(db, actor, monkeypatch,
@@ -627,64 +585,21 @@ def test_a_lesson_objective_is_scrubbed_and_redacted_like_a_finding(db, actor, m
         'Objective: reproduce the crash in its home/app (token ')
 
 
-# ── 8: the two caps keep category, order and the tail ───────────────────────
+# ── 9: nothing a reviewer filed is lesson input ────────────────────────────
 
-def test_the_findings_cap_and_the_per_finding_cut_keep_category_and_order(db, actor,
-                                                                           monkeypatch):
-    """passes.py:280-281, `[:FINDINGS_MAX]` and `[:FINDING_CHARS]` together. Drop the
-    outer cap and a review with hundreds of findings puts them all in one call; drop
-    the inner one and one giant finding is carried whole; and iterate `reviews` in an
-    unstable order (or the two comprehensions swapped) and which finding survives the
-    cap, and under which category label it is named, is no longer (review, list, item)
-    order."""
-    long_fit, long_over = 'y' * F_CHAR, 'z' * (F_CHAR + 1)
-    first = {'requirements_missing': ('m1', 'm2'), 'regressions': ('r1', 'r2'),
-             'risks': ('k1', 'k2')}
-    second = {'requirements_missing': tuple('n%d' % i for i in range(7)),
-              'regressions': tuple('s%d' % i for i in range(4)),
-              'risks': (long_fit, long_over, 'tail-kept', 'tail-dropped')}
-    s = mission(db, actor, reviews=[first, second])
-    r = Rig(db, actor, monkeypatch, answers=[answer(parsed=LESSONS)])
-    assert r.passes.lessons(s['mission_id']) == 'ok'
-    # what the reviewer filed, in (review, list, item) order, uncapped and uncut:
-    # one finding over the cap, so the tail is what must fall away.
-    raw = ['Review finding (%s): %s' % (label, x)
-           for found in (first, second) for label in LABELS for x in found[label]]
-    assert len(raw) == F_MAX + 1
-    expected = raw[:F_MAX]
-    over = expected.index('Review finding (risks): ' + long_over)
-    expected[over] = 'Review finding (risks): ' + long_over[:F_CHAR]
-    got = _finding_lines(r.prompt())
-    assert got == expected                                  # every label and every byte
-    assert len(got) == F_MAX                                # the tail, and only it, is gone
-    assert 'tail-dropped' not in r.prompt() and 'tail-kept' in r.prompt()
-    assert ('z' * (F_CHAR + 1)) not in r.prompt()           # the extra byte did not survive
-    assert ('y' * F_CHAR) in r.prompt()                     # the exact fit is not cut at all
-
-
-# ── 9: what a reviewer filed elsewhere is not a finding ────────────────────
-
-def test_a_reviewers_met_list_and_follow_up_are_not_findings_and_give_no_opt_in(
-        db, actor, monkeypatch):
-    """passes.py:280-281 (`for f in FINDING_LISTS`) with 290 and 297. Fold
-    `requirements_met` or `follow_up` into the findings and the lessons prompt is
-    told to set `from_review` on lessons drawn from what a reviewer said went FINE,
-    and `reviewed=bool(found)` opts the project into review-sourced lessons that no
-    reviewer ever reported. The landed findings tests only ever seed the three lists
-    they name, together with a `reviewed` they read back, never this combination."""
+def test_no_list_of_a_review_reaches_the_lessons_prompt(db, actor, monkeypatch):
     s = mission(db, actor, reviews=[{'requirements_met': ('the tests all pass',),
                                      'follow_up': ('file a card for the docs',),
+                                     'risks': ('no rollback',),
                                      'summary': 'looked good'}])
     r = Rig(db, actor, monkeypatch, answers=[answer(parsed=LESSONS)])
     assert r.passes.lessons(s['mission_id']) == 'ok'
-    assert _finding_lines(r.prompt()) == []
-    assert passes.LESSONS_FINDINGS not in r.prompt()        # no findings header at all
     assert r.prompt().startswith(passes.LESSONS_PREFIX + 'Mission: ')
-    assert 'the tests all pass' not in r.prompt() and 'file a card' not in r.prompt()
+    for text in ('the tests all pass', 'file a card', 'no rollback', 'looked good'):
+        assert text not in r.prompt()
     assert 'Review: PENDING' in r.prompt()                  # the verdict is still shown
     (got,) = r.recorded
-    assert got['reviewed'] is False                         # no provenance opt-in
-    assert got['result'] == LESSONS                         # the model's claim changes nothing
+    assert got['result'] == LESSONS
 
 
 # ── 10: what is shown is exactly the one snapshot the pass read ─────────────
