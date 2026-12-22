@@ -743,20 +743,23 @@ def test_A6_an_unknown_execution_keeps_its_git_and_loses_its_commands(core, monk
     core._verify._review(mid)
     assert 'withheld, not empty' in seen[0]['prompt']
     assert (seen[0]['no_tools'], seen[0]['workdir']) == (True, paths.fresh_call_dir)
-    assert 'run_check' not in node.calls and 'git_numstat' not in node.calls
+    assert not {'run_check', 'git_numstat', 'git_diff'} & set(node.calls)
 
 
 def test_A6_an_ordinary_review_still_reads_the_mission_diff(core, monkeypatch):
     _repo, mid = _mission(core, Rig(core), steps=[_write(FIX), {'emit': {'type': 'result',
                                                                          'summary': 'Goal: done\nDecisions taken: none\nNext steps: none'}}])
     pump(core, lambda: _state(core, mid) == 'REVIEWING')
-    node = _node(core, monkeypatch, allow=_GIT + ('git_numstat',))
+    node = _node(core, monkeypatch, allow=_GIT + ('git_numstat', 'git_diff'))
     seen = []
     monkeypatch.setattr(core._verify, 'calls', SimpleNamespace(
         run=lambda **ask: seen.append(ask) or SimpleNamespace(
             state='unavailable' if len(seen) == 1 else 'error')))
     core._verify._review(mid)
-    assert node.calls == ['git_numstat'] and 'withheld' not in seen[0]['prompt']
+    assert node.calls == ['git_numstat', 'git_diff'] and 'withheld' not in seen[0]['prompt']
+    # the reviewer judges the code, not a list of file names (fyq1685)
+    assert '| +    return a + b' in seen[0]['prompt']
+    assert '| +++ b/calc.py' in seen[0]['prompt']
     # T-081: the retry without `forbidden` (no independent resource) is the same
     # call, with no tools in a fresh directory of its own, never ARCHEUS_HOME
     first, retry = seen

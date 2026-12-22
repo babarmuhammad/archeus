@@ -35,6 +35,7 @@ def review(monkeypatch):
         yield 'CONN'
     node = SimpleNamespace(
         git_numstat=lambda root, base, head: s.log.append(('numstat', root, base, head)) or 'NUM',
+        git_diff=lambda root, base, head, max_bytes, context: 'PATCH',
         git_file=lambda root, base, path: s.log.append(('file', root, base, path)) or 'RULES')
     calls = SimpleNamespace(run=lambda **kw: (s.runs.append(kw), s.responses.pop(0))[1])
     w = W.VerifyWorker.__new__(W.VerifyWorker)
@@ -55,7 +56,7 @@ def review(monkeypatch):
     monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
         entity=SimpleNamespace(id='P1')))
     monkeypatch.setattr(W, '_rows', lambda conn, cls, **eq: [])
-    monkeypatch.setattr(reviewer, 'prompt', lambda conn, m, diff, homes, rules_lines=(): (
+    monkeypatch.setattr(reviewer, 'prompt', lambda conn, m, diff, homes, rules_lines=(), patch=None: (
         s.log.append(('prompt', diff, homes, rules_lines)), 'PROMPT')[1])
     monkeypatch.setattr(reviewer, 'rules', lambda conn, m, md, homes: ('RULES', md))
     monkeypatch.setattr(reviewer, 'resource_of', lambda conn, rd: s.resource)

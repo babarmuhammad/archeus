@@ -1460,14 +1460,14 @@ class LocalNode:
         return _project_git_text(root, ['cat-file', 'blob', '%s:%s' % (rev, path)])
 
     @staticmethod
-    def git_diff(root, base, rev, max_bytes=None):
-        """The unified diff of base..rev, no context lines and no configured diff
+    def git_diff(root, base, rev, max_bytes=None, context=0):
+        """The unified diff of base..rev, *context* lines around a change, no configured diff
         program (nothing is spawned but git), every file as text, its paths
         unquoted, prefixed `a/` and `b/` and never paired as renames whatever the
         repository configures; None when git cannot tell. With *max_bytes* at most
         that many bytes are read and the text is a CutText whose `cut` says whether
         the diff was longer. A cut is not a failure: git was stopped on purpose."""
-        r = _project_git(root, ['-c', 'core.quotePath=false', 'diff', '-U0', '--no-color',
+        r = _project_git(root, ['-c', 'core.quotePath=false', 'diff', '-U%d' % context, '--no-color',
                                 '--text', '--no-ext-diff', '--no-textconv', '--no-renames',
                                 '--src-prefix=a/', '--dst-prefix=b/', base, rev, '--'],
                          max_bytes=max_bytes)

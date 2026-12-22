@@ -644,8 +644,11 @@ class VerifyWorker:
             guarded = not V.unconfined(conn, m.id)
             ruled = reviewer.RULES_OPT_IN in optins.effective(conn, account_id=None,
                                                                project_id=m.project_id)
-        diff = (self.node.git_numstat(root, m.integration_base, m.integration_head)
-                if m.integration_base and m.integration_head and not guarded else None)
+        shown = m.integration_base and m.integration_head and not guarded
+        span = (root, m.integration_base, m.integration_head)
+        diff = self.node.git_numstat(*span) if shown else None
+        patch = (self.node.git_diff(*span, max_bytes=reviewer.PATCH_BYTES, context=3)
+                 if shown else None)
         # T-1106: the rules are read at the commit the mission branched from, never
         # from its head or a workspace, so no agent writes its own rules
         review_md = (self.node.git_file(root, m.integration_base, reviewer.RULES_FILE)
@@ -653,11 +656,14 @@ class VerifyWorker:
         with self.db.read() as conn:
             homes = resources.bound_homes(conn, self.db.writer.live)
             text = reviewer.prompt(conn, m, diff, homes, reviewer.rules(
-                conn, m, review_md, homes) if ruled else ())
+                conn, m, review_md, homes) if ruled else (), patch=patch)
             # the plan and its reviews as the prompt saw them: a human review that lands
             # while the call runs changes the plan's reviews, and the answer is then stale
             plan_id = active_plan(conn, m.id).entity.id
             generation = (plan_id, len(_rows(conn, entities.Review, plan_id=plan_id)))
+        if shown and patch is None:
+            text += ('\nThe change itself could not be read. Name what you could not judge '
+                     'under risks.')
         if guarded:
             text += ('\nChanges on the mission branch: withheld, not empty (the mission has '
                      'isolated or unknown provenance).')
