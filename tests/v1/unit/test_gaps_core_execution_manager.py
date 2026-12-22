@@ -48,6 +48,9 @@ class Node:
     def disarmed(self):
         return self.disarmed_flag
 
+    def git_head(self, workdir):
+        return None
+
     def kill(self, adapter, handle, reason=None):
         self.kills.append((adapter, handle))
 

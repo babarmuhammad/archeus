@@ -1140,6 +1140,15 @@ _ABSOLUTE = re.compile(r'(?:[a-z]:)?[\\/]')
 _WORD = re.compile(r'(?:"[^"]*"|\'[^\']*\'|[^\s;|&(){},+=\'"])+')
 
 
+# cmd's escape character, with the line end it joins; inside quotes it is a character like any other
+_CARET = re.compile(r'''("[^"]*"|'[^']*')|\^(?:\r?\n)?''')
+
+
+def _uncaret(text):
+    """*text* as cmd reads it: `^del` and `r^d` are del and rd."""
+    return _CARET.sub(lambda m: m.group(1) or '', text)
+
+
 def _base(word):
     """The program name a command word stands for: quotes, shim suffix and path dropped."""
     return re.split(r'[\\/]', _SHIM.sub('', re.sub(r'["\'`]', '', word)))[-1]
@@ -1371,6 +1380,7 @@ def _recursive_delete(tool, tool_input):
         if target is not None:
             return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
     # a deleter split across fields (`find .` and `-delete`) is one command: judged on the joined fields
+    units = [_uncaret(u) for u in units]
     joined = ' '.join(units).translate(_DASHES).lower()
     words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in _WORD.findall(joined)]
     other = _other_deleter({_base(w) for w in words}, words, joined)
@@ -1382,7 +1392,7 @@ def _recursive_delete(tool, tool_input):
     # paths), so `script: grep -r x` next to `command: rm notes.txt` is denied too: the safe side.
     lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in units)) & _DELETES
     if lead and len(units) > 1:
-        words = [re.sub(r'["\'`]', '', w) for w in _WORD.findall(cmd.translate(_DASHES).lower())]
+        words = [re.sub(r'["\'`]', '', w) for w in _WORD.findall(_uncaret(cmd).translate(_DASHES).lower())]
         force = bool(lead & {'remove-item', 'ri'}) and any(_force_switch(w) for w in words)
         if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
             return Action(action_class='destructive', target=sorted(lead)[0], argv=_stored_command(cmd, tool))
@@ -1422,7 +1432,9 @@ def _judge_command(cmd):
             inner = _judge_command(quoted[0] or quoted[1])
             if inner is not None:
                 return inner
-    return target or _other_deleter(names, words, text) or _computed_program(text)
+    found = target or _other_deleter(names, words, text) or _computed_program(text)
+    plain = _uncaret(cmd)
+    return found if found is not None or plain == cmd else _judge_command(plain)
 
 
 #: refusals by policy that stop an execution for its owner: in a row (an allowed call ends the

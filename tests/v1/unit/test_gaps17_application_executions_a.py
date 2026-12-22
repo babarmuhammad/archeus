@@ -119,10 +119,11 @@ def ladder(monkeypatch):
     e.hook_token_hash = X.token_hash(TOKEN)
     monkeypatch.setattr(X.lifecycle, 'load', lambda tx, kind, id_: SimpleNamespace(entity=e))
 
-    def answer(tx, actor, e, seq, decision, reason, action=None):
+    def answer(tx, actor, e, seq, decision, reason, action=None, by_policy=False):
         calls.append((decision, reason, seq, action))
         return {'decision': decision, 'reason': reason, 'execution_id': e.id}
     monkeypatch.setattr(X, '_hook_answer', answer)
+    monkeypatch.setattr(X, '_denials', lambda conn, execution_id: (0, 0))
 
     def fire(tx, e_id, trigger, actor, reason, fields=None):
         fires.append((trigger, reason))
