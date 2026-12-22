@@ -21,10 +21,6 @@ class _Db:
         return self._Read()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'VerifyWorker.pass_once returns on the first V.Refused (or lost race), so a due item that '
-    'refuses on every pass starves every due item after it; the runtime loop then reruns the '
-    'same pass without a wait'))
 def test_a_refused_item_does_not_starve_the_due_item_after_it():
     seen = []
     w = verification_worker.VerifyWorker.__new__(verification_worker.VerifyWorker)
@@ -37,7 +33,7 @@ def test_a_refused_item_does_not_starve_the_due_item_after_it():
             raise V.Refused('task A has no lineage a check may take')
         return True
     w._verify_task = verify_task
-    w.pass_once()
+    assert w.pass_once()['changed'] is True
     assert seen == ['A', 'B']
 
 

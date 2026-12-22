@@ -534,7 +534,8 @@ criteria, each task's contract and acceptance criteria, each Verification of the
 (verdict, checks with their results, the revision), the mission branch diff stat and the change
 itself from `integration_base` (at most 100 KB, redacted, each line marked as data, and marked when
 cut: a reviewer that sees only file names and passing checks cannot judge a criterion), and each execution's reported summary **labelled as an unverified claim**. No
-transcript, no provider-private state.
+transcript, no provider-private state. An answer is dropped, and the review asked again, when the
+mission's objective, outcome, requirements, constraints or criteria changed while the call ran.
 
 ### 14.3 Independence
 
@@ -609,7 +610,8 @@ quoted as records, bounded, every cut said.
 - **`archeus-verify`**, a `WorldLoop`-hosted worker (the world/knowledge/intent/plan pattern:
   `sweep()` at boot, then `pass_once()`; `pending()` = the number of due items). **Scan-based on
   durable state, not event-driven**: after G01, a continuation is found from rows, so a lost
-  wake-up can only delay work, never lose it. The writer's commit notification wakes it.
+  wake-up can only delay work, never lose it. The writer's commit notification wakes it. An item
+  that is refused is left for a later pass and the pass goes on to the next one (owner 184).
 - **Due items**, in order, one per pass: (1) a VERIFYING task of the plan in force with no open
   AWAITING_HUMAN row and no ERROR row that has used its attempts in this hold; (2) an integration
   PENDING (or a MERGING left by a dead Core); (3) a mission in VERIFYING whose criteria lack a

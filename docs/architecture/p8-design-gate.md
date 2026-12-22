@@ -374,7 +374,7 @@ P8 decides structural readiness. It never decides that the user has authorised e
 |---|---|---|
 | requirements or constraints change while planning / waiting | `mission.updated` (P7 continue_work) in REASONING, PLANNING, REPLANNING | new round |
 | the user asks for changes to a proposed plan | `request_changes` → PLANNING (P3) | new round; the reason is a planner input |
-| world state changes (a cited item moved, the repository changed) | currency (§11.3) | stale shown on the plan; in a planning state a new round |
+| world state changes (a cited item moved, the repository changed) | currency (§11.3) | stale shown on the plan; in a planning state the same round asks again, at most 3 times, then says so on the mission (fyq1694) |
 | a task becomes impossible (fails its attempts) | `task_failed_retryable` → REPLANNING (P3.5) | new round; previous version, task states and failure classes are inputs |
 | execution reports failure | P11 through the same edge | contract only |
 | verification or review shows the plan did not achieve the outcome | `verification_failed`, `changes_requested` → REPLANNING (P3.5/P13) | new round; failing verifications and the review's `requirements_missing` of the version in force are inputs |

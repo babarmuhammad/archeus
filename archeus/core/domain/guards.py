@@ -247,8 +247,9 @@ def replan_budget_exhausted(mission, f):
 
 def task_failed_retryable(mission, f):
     for t in f.tasks:
-        if (t.state == 'FAILED' and t.attempts >= t.max_attempts
-                and t.failure_class not in NOT_RETRYABLE):
+        # a rejected action fails its task at once, attempts left or not (P11 §8.3)
+        if (t.state == 'FAILED' and t.failure_class not in NOT_RETRYABLE
+                and (t.attempts >= t.max_attempts or t.failure_class == 'rejected')):
             return _r('task_failed_retryable', True,
                       'task %s failed after %d attempts (%s)'
                       % (t.key, t.attempts, t.failure_class or 'unclassified'))

@@ -351,7 +351,8 @@ def test_a_closed_writer_is_raised_and_never_recorded_as_a_lost_race(rig, monkey
     def lost(command, **kw):
         raise V.Refused('the task moved on')
     monkeypatch.setattr(r.worker, '_do', lost)
-    assert r.worker.pass_once() == {'changed': True, 'did': 'lost_race'}
+    # a refusal is no progress: the loop waits instead of running again at once (fyq1694)
+    assert r.worker.pass_once() == {'changed': False, 'did': 'lost_race'}
     assert r.rows() == []                       # contention starts nothing either
 
 
