@@ -2,14 +2,14 @@
 // GET /v1/attention. Each item is decided through its own P9/P6/P13 command;
 // nothing here judges eligibility — the row says whether it can be decided.
 import { useEffect, useState } from 'react';
-import { paths, api, type Approval, type Attention as AttentionT, type AttentionItem, type Sync } from '../api/generated.ts';
+import { paths, api, type Approval, type Attention as AttentionT, type AttentionItem, type Sync, type Verification } from '../api/generated.ts';
 import { announceApproval } from '../a11y/announce.ts';
 import { decideBody, tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { useRead, useRefresh } from '../data/cache.ts';
 import { href, objectHref } from '../nav/destinations.ts';
 import { own } from '../state/own.ts';
-import { ago, attentionLabel, resetText, stepUpBlocked } from '../state/present.ts';
+import { ago, attentionLabel, humanAsk, resetText, stepUpBlocked } from '../state/present.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
 
 export function AttentionView({ limit, heading = true }: { limit?: number; heading?: boolean }) {
@@ -242,15 +242,24 @@ function RequestChanges({ approval }: { approval: Approval }) {
 
 function VerificationDecision({ item }: { item: AttentionItem }) {
   const [note, setNote] = useState('');
-  const fresh = useRead<{ state: string }>(paths.getVerification(item.ref.id));
+  const fresh = useRead<Verification>(paths.getVerification(item.ref.id));
   const human = item.state === 'AWAITING_HUMAN';
+  const ask = humanAsk(item.reason, fresh.data?.criteria);
   return (
     <div>
-      <p>
-        {human ? 'Nothing deterministic could check this: it waits for you to say whether it passed.' : <>The verifier broke (<Prose text={item.reason ?? 'no reason'} />) — this is not a failure of the work.</>}{' '}
+      <p className="att-why">
+        {human ? ask.why : <>The verifier broke (<Prose text={item.reason ?? 'no reason'} />) — this is not a failure of the work.</>}{' '}
         <a href={objectHref('verification', item.ref.id)}>Evidence</a>
         {item.mission_id ? <> · <a href={objectHref('mission', item.mission_id, 'evidence')}>Mission</a></> : null}
       </p>
+      {human && ask.also.length ? (
+        <>
+          <p>It also asks you to judge:</p>
+          <ul className="att-why">
+            {ask.also.map((text, n) => <li key={n}>{text}</li>)}
+          </ul>
+        </>
+      ) : null}
       {human ? (
         <>
           <label>

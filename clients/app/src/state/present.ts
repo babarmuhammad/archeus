@@ -555,3 +555,10 @@ export function inventoryLines(inv: InventoryLike | null | undefined): [string, 
   if (inv.truncated) rows.push(['More', 'the record was cut; not every item is listed']);
   return rows;
 }
+
+/** What a verification waiting for the user asks. Core gives it a reason only when the task
+ * changed what decides its checks; its other criteria (index not null) are asked with it. */
+export function humanAsk(reason: unknown, criteria: Record<string, unknown>[] = []) {
+  if (typeof reason !== 'string' || !reason) return { why: 'Nothing deterministic could check this: it waits for you to say whether it passed.', also: [] as string[] };
+  return { why: reason, also: criteria.filter((c) => c.index != null).map((c) => String(c.text)) };
+}

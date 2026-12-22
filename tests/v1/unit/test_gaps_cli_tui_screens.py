@@ -445,7 +445,7 @@ def test_verification_waits_only_for_a_human(state, human):
     # screens.py:701-720: Accept/Reject exist only while AWAITING_HUMAN; the
     # broken verifier (722-725) explains itself and offers nothing.
     item = attention_item(kind='verification', state=state, iid='v1',
-                         reason='verifier crashed', mission_id='m1')
+                         reason=None if human else 'verifier crashed', mission_id='m1')
     app, core = make_app({endpoints.attention_items(): {'count': 1, 'items': [item]}})
     doc = render(app, SC.entry, item)
     assert keys(doc) == (['A', 'R'] if human else [])
@@ -829,3 +829,63 @@ def test_re_arm_asks_first_like_the_emergency_stop_it_undoes():
     doc = render(app, SC.about)
     assert act(doc, 'E')['confirm']
     assert isinstance(act(doc, 'R')['confirm'], str)
+
+
+# ── pv20-fyq1698: a request made because a task changed what decides its checks ──
+
+OLD = 'Nothing deterministic'
+LONG = 'tests/check_' + 'x' * 200 + '.py'
+FILES = ', '.join(['%s (changed)' % LONG]
+                  + ['tests/check_%d.py (deleted)' % i for i in range(19)])
+CHANGED = ('This task changed files that decide whether its checks pass; confirm the change is '
+           'intended: ' + FILES + ', and 1 more')
+UNREAD = ('Whether this task changed files that decide its checks pass could not be read '
+          '(git could not list the change); confirm the change is intended')
+
+
+def _squash(text):
+    """Wrapping may split a name anywhere, so compare without white space."""
+    return ''.join(text.split())
+
+
+def _judging(reason, *ordinary):
+    item = attention_item(kind='verification', state='AWAITING_HUMAN', iid='v1', reason=reason)
+    criteria = [{'index': i, 'text': t, 'check': 'human', 'result': 'unknown'}
+                for i, t in enumerate(ordinary)]
+    criteria.append({'index': None, 'text': reason, 'check': 'human', 'result': 'unknown'})
+    app, _core = make_app({endpoints.get_verification('v1'): {'criteria': criteria}})
+    return render(app, SC.entry, item)
+
+
+@pytest.mark.parametrize('reason', [CHANGED, UNREAD], ids=('files', 'unread'))
+def test_the_reason_and_the_files_are_shown_whole_and_the_old_sentence_is_not(reason):
+    doc = _judging(reason)
+    assert _squash(reason) in _squash(said(doc))
+    assert OLD not in said(doc)
+    assert max(len(ln['text']) for ln in doc.lines) <= 100
+    assert 'also asks' not in said(doc)
+    assert act(doc, 'A')['disabled'] is None
+
+
+def test_an_ordinary_criterion_is_shown_with_the_files():
+    text = said(_judging(CHANGED, 'you like it\x1b[2J'))
+    assert _squash(CHANGED) in _squash(text)
+    assert 'It also asks you to judge:' in text and 'you like it' in text
+    assert '\x1b' not in text and OLD not in text
+
+
+def test_an_ordinary_human_criterion_keeps_the_old_sentence():
+    item = attention_item(kind='verification', state='AWAITING_HUMAN', iid='v1', reason=None)
+    app, core = make_app()
+    doc = render(app, SC.entry, item)
+    assert 'Nothing deterministic could check this' in said(doc)
+    assert endpoints.get_verification('v1') not in core.gets
+    assert act(doc, 'A')['disabled'] is None
+
+
+def test_a_judging_request_cannot_be_accepted_before_what_it_asks_was_read():
+    item = attention_item(kind='verification', state='AWAITING_HUMAN', iid='v1', reason=CHANGED)
+    app, _core = make_app()
+    doc = render(app, SC.entry, item)
+    assert _squash(CHANGED) in _squash(said(doc))
+    assert act(doc, 'A')['disabled'] and act(doc, 'R')['disabled'] is None
