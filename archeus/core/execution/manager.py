@@ -442,10 +442,15 @@ class ExecutionManager:
         home = account.entity.home_ref if account is not None else next(
             (a.get('home_ref') for a in accts if a.get('id') is None
              and a['harness'] == e.harness_id and a.get('ref') == rd.entity.account_ref), None)
+        from ..verification import evidence
+        # asked before the read opens: git may take a minute, and a read holds its snapshot
+        checked_here = (not isolated and t.kind in evidence.CODE_KINDS
+                        and any(c['check'] == 'automatic' for c in t.acceptance)
+                        and self.node.git_head(workdir) is not None)
         with self.db.read() as r:
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
-            text = self._brief(r, e, m, t, workdir, isolated)
+            text = self._brief(r, e, m, t, checked_here)
             memory, cut = '', {}
             if INJECTION in opt_ins:
                 # the plan's package, recorded when it was proposed: a replan leaves the
@@ -652,20 +657,19 @@ class ExecutionManager:
                 'size': None, 'advanced': time.monotonic(), 'tools_open': set(),
                 'tools_ready': True}
 
-    def _brief(self, conn, e, m, t, workdir, isolated):
+    def _brief(self, conn, e, m, t, checked_here):
         """The worker's brief for *e*. Commands are named only where verification will run
         them (`verification/worker.py` `_verify_task`): anything else a person judges.
         `V.unconfined` is asked after the process exists; here *e* is not recorded yet, so
-        *isolated* answers for it and the rows for the mission's others."""
+        *checked_here* (code work with automatic criteria, not isolated, in a repository)
+        answers for it and the rows for the mission's others."""
         from ..verification import evidence
         plan = rows.get(conn, entities.Plan, e.plan_id) if e.plan_id else None
         commands = ()
-        if (not isolated and t.kind in evidence.CODE_KINDS
-                and any(c['check'] == 'automatic' for c in t.acceptance)
+        if (checked_here
                 and all(r.entity.isolated is False or r.entity.process_seq < 1
                         for r in rows.where(conn, entities.Execution, mission_id=m.id)
-                        if r.entity.id != e.id)
-                and self.node.git_head(workdir) is not None):
+                        if r.entity.id != e.id)):
             tests, builds = evidence.commands(conn, m.project_id,
                                               evidence.project_root(conn, m.project_id))
             commands = [('test', c) for c in tests] + [('build', c) for c in builds]

@@ -2085,6 +2085,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
     ignores some of these pins: it is asked its version and nothing else. With
     *max_bytes* stdout is read only up to that many bytes (`proc.run_capped`) and
     the result's `cut` says whether there was more."""
+    if not root:                        # git would run in Core's own directory
+        return None
     exe = proc.which('git', avoid=[root])
     if exe is None:
         return None
