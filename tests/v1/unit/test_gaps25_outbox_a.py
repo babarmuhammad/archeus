@@ -99,6 +99,16 @@ def _put_raw(db, *over):
     db.writer.execute(_insert, {'rows': [_row(o) for o in over]})
 
 
+def _refused(db, exc, match=None, seq=1):
+    """Row *seq* is refused by decode and left out of the page, never invented (Q422)."""
+    with db.read() as conn:
+        row = conn.execute('SELECT * FROM events WHERE seq = ?', (seq,)).fetchone()
+        with pytest.raises(exc, match=match):
+            outbox.decode(row)
+        events, last, _ = outbox.page_after(conn, seq - 1, limit=1)
+    assert (events, last) == ([], seq)
+
+
 def _after(db, cursor, **kw):
     with db.read() as conn:
         return outbox.events_after(conn, cursor, **kw)
@@ -127,8 +137,7 @@ def test_p1_a_non_object_payload_is_refused_on_read(db, payload):
     # outbox.py:46-47. gaps t10 covers `null` only; the other JSON non-objects reach the
     # same guard and must not be handed to Event as a payload.
     _put_raw(db, {'payload': payload})
-    with pytest.raises(ValueError, match='must be an object'):
-        _after(db, 0)
+    _refused(db, ValueError, 'must be an object')
 
 
 # ── p2 and p3: a stored cause_chain must be a chain ───────────────────────────────
@@ -136,15 +145,13 @@ def test_p1_a_non_object_payload_is_refused_on_read(db, payload):
 
 def test_p2_a_cause_chain_stored_as_an_object_is_refused(db):
     _put_raw(db, {'cause_chain': json.dumps({ids.new_ulid(): 1})})
-    with pytest.raises(ValueError):
-        _after(db, 0)
+    _refused(db, ValueError)
 
 
 def test_p3_a_cause_chain_that_is_a_json_scalar_fails_the_read(db):
     # tuple(5) raises TypeError: the read fails, it does not invent a chain.
     _put_raw(db, {'cause_chain': '5'})
-    with pytest.raises((TypeError, ValueError)):
-        _after(db, 0)
+    _refused(db, (TypeError, ValueError))
 
 
 # ── p4 and p5: retention while an effects-only consumer is pending ────────────────

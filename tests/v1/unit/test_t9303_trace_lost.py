@@ -95,6 +95,7 @@ from archeus.core.application import commands
 from archeus.core.domain import ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
+from v1.unit.outbox_fakes import page_of
 
 FUTURE = '2999-01-01T00:00:00.000Z'
 
@@ -197,6 +198,7 @@ def _streams(monkeypatch, head=0, heartbeat_s=15.0):
     log = _Log(head)
     monkeypatch.setattr(sse.outbox, 'head', lambda conn: log.head)
     monkeypatch.setattr(sse.outbox, 'events_after', log.events_after)
+    monkeypatch.setattr(sse.outbox, 'page_after', page_of(log.events_after))
     monkeypatch.setattr(sse, 'queries', types.SimpleNamespace(
         credential=lambda conn, token_hash: (log.credential_calls.append((conn, token_hash)),
                                              log.tokens.get(token_hash))[1]))

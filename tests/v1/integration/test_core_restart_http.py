@@ -11,13 +11,15 @@ one task live, and seq never goes backwards."""
 import os
 import time
 
+from archeus.core.engine import DEFAULT_SCENARIO
 from archeus.infra import paths
 from claude_sessions import proc
 from v1.judge.http import CoreProcess
 
 SLOW = {'work': [{'sleep': 60}]}
 #: long enough to outlive the first Core, short enough to finish under the second
-ADOPTABLE = {'work': [{'emit': {'type': 'working'}}, {'sleep': 4}]}
+# it ends with the hand-back report, or the accept waits for a person's waiver (Q321)
+ADOPTABLE = {'work': [{'emit': {'type': 'working'}}, {'sleep': 4}, *DEFAULT_SCENARIO]}
 
 
 def _wait(pred, timeout=30, what='condition'):

@@ -20,6 +20,7 @@ from archeus.core.homes import Homes
 from archeus.infra.artifacts import store
 from archeus.infra.db.writer import NotFound
 from archeus.infra.eventlog import outbox
+from v1.unit.outbox_fakes import page_of
 
 HOME = 'C:/T327/Work-Claude'
 KEY = 'h:' + HOME.lower()
@@ -363,6 +364,7 @@ def _paged(calls):
 def test_events_pages_from_the_last_seq_read_and_stops_at_a_short_page(homes, monkeypatch):
     calls = []
     monkeypatch.setattr(outbox, 'events_after', _paged(calls))
+    monkeypatch.setattr(outbox, 'page_after', page_of(_paged(calls)))
     got = queries.events(None, 0, homes=homes)
     assert [e['seq'] for e in got] == list(range(1, outbox.MAX_LIMIT + 2))
     assert calls == [(0, outbox.MAX_LIMIT), (outbox.MAX_LIMIT, outbox.MAX_LIMIT)]
