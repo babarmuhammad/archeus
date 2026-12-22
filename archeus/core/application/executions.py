@@ -38,7 +38,8 @@ from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
 from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
 from . import authorization, lifecycle, peer_hold
-from .commands import active_plan
+from .attention import DENIAL_PAUSE
+from .commands import Missions, active_plan
 from .public import PATH_KEYS, system_value
 from .queries import _homes
 
@@ -1422,6 +1423,48 @@ def _judge_command(cmd):
     return target or _other_deleter(names, words, text) or _computed_program(text)
 
 
+#: refusals by policy that stop an execution for its owner: in a row (an allowed call ends the
+#: run) and in one execution; the two numbers Claude Code itself hands control back at
+DENIALS_IN_A_ROW, DENIALS_TOTAL = 3, 20
+
+
+def _denials(conn, execution_id):
+    """(in a row, in total) policy denials in the hook answers recorded since the limit last
+    stopped this execution: read from the events, so a restarted Core counts the same."""
+    run = total = 0
+    unbroken = True
+    for (raw,) in conn.execute("SELECT payload FROM events WHERE subject_kind = 'execution' AND "
+                               "subject_id = ? AND type = 'execution.hook' ORDER BY seq DESC",
+                               (execution_id,)):
+        p = json.loads(raw)
+        if p.get('denial_limit'):
+            break
+        if p.get('by_policy'):
+            total += 1
+            run += unbroken
+        elif p.get('decision') == 'allow':
+            unbroken = False
+    return run, total
+
+
+def _denied(tx, actor, policy, e, seq, reason, chip):
+    """A call policy refused. At the limit the execution is halted for its owner: its mission
+    takes the `pause` edge (an execution alone would be resumed on the next pass) and it goes
+    PAUSING, so the halt ends in PAUSED and a resume continues it."""
+    run, total = _denials(tx.conn, e.id)
+    run, total = run + 1, total + 1
+    if run < DENIALS_IN_A_ROW and total < DENIALS_TOTAL:
+        return _hook_answer(tx, actor, e, seq, 'deny', reason, chip, by_policy=True)
+    from . import resources
+    why = resources.cut_bound(tx, '%s%d tool calls refused by policy (%d in a row); last: %s '
+                              '(%s): %s' % (DENIAL_PAUSE, total, run, chip['label'],
+                                            chip['action_class'], reason), 500)
+    if lifecycle.load(tx, entities.Mission, e.mission_id).entity.state == 'EXECUTING':
+        Missions(policy=policy).pause(tx, actor=actor, mission_id=e.mission_id, reason=why)
+    _fire(tx, e.id, 'pause_requested', actor, why)
+    return _hook_answer(tx, actor, e, seq, 'halt', why, chip, by_policy=True, denial_limit=True)
+
+
 def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, branch_ok,
                disarmed, command_eligibility=None):
     """Answer one hook request: (decision, reason) with decision allow | deny |
@@ -1484,7 +1527,7 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
                 asked, asker = got, a
             reasons.append(_reason(tx, got))
     if worst == 'deny':
-        return _hook_answer(tx, actor, e, seq, 'deny', '; '.join(reasons), _current(denier))
+        return _denied(tx, actor, policy, e, seq, '; '.join(reasons), _current(denier))
     if asked is not None:
         _fire(tx, e.id, 'hook_asked', actor, 'waiting for approval %s' % asked['approval_id'])
         return _hook_answer(tx, actor, e, seq, 'halt', 'waiting for your approval (%s)'
@@ -1560,7 +1603,7 @@ def _label(a):
     return name + ' ' + verb if verb in _VERBS.get(name, ()) else name
 
 
-def _hook_answer(tx, actor, e, seq, decision, reason, action=None):
+def _hook_answer(tx, actor, e, seq, decision, reason, action=None, **mark):
     """Only a request past the token check passes *action*: a foreign one is not
     this execution's, so it never becomes its current action."""
     from . import resources
@@ -1569,7 +1612,7 @@ def _hook_answer(tx, actor, e, seq, decision, reason, action=None):
         fields['current_action'] = dict(action, decision=decision, seq=seq)
     if fields:
         tx.update(entities.Execution, e.id, fields, actor=actor)
-    _event(tx, 'execution.hook', e, actor, {'seq': seq, 'decision': decision,
+    _event(tx, 'execution.hook', e, actor, {'seq': seq, 'decision': decision, **mark,
                                             'reason': resources.cut_bound(tx, reason, 500)})
     return {'decision': decision, 'reason': reason, 'execution_id': e.id}
 

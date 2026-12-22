@@ -350,6 +350,15 @@ Decisions are `allow`, `deny` (with the reason, the agent may adapt) and `halt` 
 7. any DENY → `deny` (the reasons); any uncovered ASK → `halt`, `hook_asked` (the execution waits,
    the task stays RUNNING, D7); else `allow`.
 
+**Denial limit.** A policy DENY of step 7 is recorded with `by_policy`. The third in a row
+(`DENIALS_IN_A_ROW`; an `allow` ends the run) or the twentieth in one execution (`DENIALS_TOTAL`)
+is answered `halt` instead: the mission takes `pause`, the execution `pause_requested`, so it ends
+the halt PAUSED (§14). Attention lists the mission (`denial_limit`) with the count, the last
+refused action and its rule; the owner changes a rule and resumes it, or cancels it. The counts are
+read from the `execution.hook` events, so a restart keeps them, and they start again after the event
+that reached the limit. A denial that delivers an owner message, a halt and an unreadable request
+are not counted. The pause is the mission's, so its other running executions halt with it.
+
 The response file is written only after the transaction commits; a Core that dies between leaves
 the hook to time out, which denies (fail closed).
 

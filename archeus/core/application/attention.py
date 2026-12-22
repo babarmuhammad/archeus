@@ -17,6 +17,9 @@ from .public import public_event, system_value
 
 #: The kinds, in the order they are listed.
 KINDS = ('approval', 'verification', 'mission', 'knowledge', 'drift', 'automation', 'account')
+#: how the reason of a pause by the hook's denial limit starts (executions._denied): the
+#: mission's last move is the only record of why it is held, so it is told apart by this
+DENIAL_PAUSE = 'stopped after repeated refusals: '
 #: Account health that waits on the user, with its reason code (P21 D12, K7):
 #: signing in again, and the three a provider or the breaker put it in
 ACCOUNT = (('UNAUTHENTICATED', 'reauth'), ('LIMITED', 'limited'), ('DEGRADED', 'degraded'),
@@ -52,6 +55,15 @@ def _no_resource(conn, mission_id):
             return None
         found = found or route
     return found
+
+
+def _denial_pause(conn, mission_id):
+    """Why the denial limit paused this PAUSED mission, or None: its last move says so."""
+    last = conn.execute("SELECT payload FROM events WHERE subject_kind = 'mission' AND "
+                        "subject_id = ? AND type = 'mission.state_changed' "
+                        "ORDER BY seq DESC LIMIT 1", (mission_id,)).fetchone()
+    said = (_body(last[0]) or {}).get('reason') if last else None
+    return said if isinstance(said, str) and said.startswith(DENIAL_PAUSE) else None
 
 
 def _mission_of_task(conn, task_id):
@@ -110,6 +122,11 @@ def attention(conn, now=None, *, homes=None):
                                    system_value(said, homes) if said else None, m.id,
                                    m.project_id,
                                    unblock_at=route.get('unblock_at')))
+        elif m.state == 'PAUSED':
+            said = _denial_pause(conn, m.id)
+            if said:                     # resume after changing a rule, or cancel
+                items.append(_item('mission', 'mission', r, m.state, 'denial_limit',
+                                   system_value(said, homes), m.id, m.project_id))
     for r in rows.where(conn, entities.KnowledgeItem, **{'state': 'CANDIDATE'}):
         items.append(_item('knowledge', 'knowledge_item', r, 'CANDIDATE', r.entity.type,
                            r.entity.title, project_id=r.entity.project_id))
