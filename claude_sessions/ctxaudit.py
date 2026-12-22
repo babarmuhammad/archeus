@@ -132,7 +132,7 @@ def _rule_is_lazy(text):
     # Code loaded every one of them into every session. The audit's whole
     # job is the always-on total, so a false lazy is the worst answer it
     # can give. Any line of the frontmatter counts, however far down it is.
-    return any(re.match(r'^paths\s*:', ln.strip()) for ln in body[:close])
+    return any(re.match(r'paths\s*:', ln) for ln in body[:close])
 
 
 def audit_items(project_path, proj_folder, settings=None):

@@ -46,3 +46,12 @@ def test_a_run_that_named_no_failing_test_is_no_verdict(code):
 
 def test_every_fixed_gate_exists():
     assert [g for g in check.GATES + check.SLOW if not (check.ROOT / g).exists()] == []
+
+
+def test_inherited_pytest_options_do_not_reach_the_gate(monkeypatch):
+    seen = []
+    monkeypatch.setenv('PYTEST_ADDOPTS', '-x')
+    monkeypatch.setattr(check, 'changed', lambda base: [])
+    monkeypatch.setattr(check, 'run', lambda cmd, env=None, **kw: seen.append(env) or (0, 'ok'))
+    assert check.main(['--base', 'x']) == 0
+    assert seen[0]['PYTEST_ADDOPTS'] == ''

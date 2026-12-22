@@ -37,7 +37,11 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 **A Stop hook is not needed for V1.** The guide uses one to send an agent back when its checks fail. Archeus does the same from outside, by verifying after the end and starting a new attempt, which cannot be skipped or edited by the agent. It only works if the new attempt knows what failed, which is part of fyq1678. PV-35 can stay parked until there is evidence that a check inside the session is cheaper.
 
-**Missing: the author can edit the judge.** A worker may change the tests or the CI configuration that decide whether it passed. An edit to an existing test, CI or check configuration will be listed and confirmed by a person before the merge; new tests do not count (owner Q429, PV-34).
+**Missing: the author can edit the judge.** A worker may change the tests or the CI configuration that decide whether it passed. An edit to an existing test, CI or check configuration will be listed and confirmed by a person before the merge; new tests do not count (owner Q429, PV-34). A task that works in place is never merged, so it has no such gate: a change to these files there has to be refused or moved to a worktree.
+
+**Broken: the reviewer does not see the code.** Review is where the meaning of an acceptance criterion is judged (`docs/architecture/p13-design-gate.md` §8.4), but the prompt holds file names, line counts and check results, and the reviewer has no tools (`core/verification/reviewer.py`, `prompt`). Passing tests and a plausible summary are enough to be accepted. It needs a bounded diff of the revision under review, and a person when that diff must be withheld.
+
+**Broken: a new plan does not learn why the last one failed.** The replan input holds the name of the failed check and the review's verdict, without the details or the missing requirements that §14.4 promises (`core/planning/worker.py`, `_replan`).
 
 **Missing: nobody checks the reviewer.** A finding sends work back without being verified. One check of each finding against the code, one round by default and a cap on minor remarks keep a review from going round in circles.
 
@@ -45,7 +49,9 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 **In order.** The plan is proposed and waits for approval. Tasks that touch the same files run one after the other. Each has its own branch and its own acceptance criteria. Work can start from a schedule or an event, with a loop guard. The model is chosen per role.
 
-**To change.** Three workers at a time per mission when nothing is configured (owner Q431). More than that and the review becomes the bottleneck.
+**In order: three workers per mission.** `MISSION_PARALLEL` in `core/engine.py` is 3 (owner Q431). An earlier version of this note said there was no limit; that was wrong. It is a constant, and still has to become a setting.
+
+**Broken: a task could start before the work it depends on was merged.** A dependency counted as done once verified, while the next task forks from the mission branch. Card fyq1684 waits for the merge.
 
 **For the V2 assistant.** It should be the coordinator and nothing else: it takes a goal and its "done when", proposes the split, and reports what came back with the output of the checks. It should send back a report without evidence once, and never relay one agent's objection to another as a rule. Rules live in the project, not in messages.
 
@@ -55,12 +61,15 @@ A person used to steer an agent, approve its commands and check its work. In ses
 | --- | --- | --- | --- |
 | 1 | The full contract and the last failure in the worker brief | fyq1678 | no |
 | 2 | Refusal limit that reaches Attention | fyq1680 | no |
-| 3 | Edits to existing tests and check configuration need a person | next, PV-34 | to confirm |
-| 4 | Three workers per mission by default | next | no |
-| 5 | Append the project system prompt; audit for outdated instructions | next | no |
-| 6 | List and retire unused ALLOW rules | next | to confirm |
-| 7 | One verification of review findings, capped rounds | needs a cost estimate | no |
-| 8 | Isolation of the process | PV-20 | own plan |
+| 3 | A task waits for the merge of what it depends on | fyq1684 | no |
+| 4 | Append the project system prompt | fyq1681 | no |
+| 5 | Failure details and missing requirements in a new plan | next | no |
+| 6 | The reviewer sees the diff | next | no |
+| 7 | Edits to existing tests and check configuration need a person | next, PV-34 | to confirm |
+| 8 | List and retire unused ALLOW rules | next | to confirm |
+| 9 | The limit of three workers as a setting | next | no |
+| 10 | One verification of review findings, capped rounds | needs a cost estimate | no |
+| 11 | Isolation of the process | PV-20 | own plan |
 
 ## How this repository is worked on
 

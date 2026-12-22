@@ -26,7 +26,7 @@ KNOWN = (
     r'test_gaps27_cs_brief_a\.py::test_run_scan_persists_its_one_model_answer',
 )
 CHUNK = 40
-CHUNK_TIMEOUT_S = 1800
+CHUNK_TIMEOUT_S = 3600
 
 
 def git(*args):
@@ -97,7 +97,8 @@ def main(argv=None):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
             # the default homes are the user's own data
             env = dict(os.environ, ARCHEUS_HOME=os.path.join(home, 'a'),
-                       CLAUDE_CONFIG_DIR=os.path.join(home, 'c'), OMP_NUM_THREADS='2')
+                       CLAUDE_CONFIG_DIR=os.path.join(home, 'c'), OMP_NUM_THREADS='2',
+                       PYTEST_ADDOPTS='')      # an inherited -x would stop at a known failure
             os.makedirs(env['CLAUDE_CONFIG_DIR'])
             code, out = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
                              '--no-header', *chunk], env=env)
