@@ -306,7 +306,7 @@ class StepUpFailures:
     `LIMIT`th in a row locks its proofs out for `WAIT_S`, the device itself stays live,
     doubled on each repeat lockout of the same device (no cap). When the wait has
     passed the count is cleared and proofs are admitted again. A correct proof
-    resets the count, the lockout and the repeats. A proof in flight is reserved by `begin`,
+    resets the count and the lockout, not the repeats. A proof in flight is reserved by `begin`,
     under the same lock as the count it is checked against, so failures plus
     proofs under way never pass `LIMIT`."""
 
@@ -366,7 +366,6 @@ class StepUpFailures:
         with self._lock:
             self._n.pop(device_id, None)
             self._until.pop(device_id, None)
-            self._repeats.pop(device_id, None)
 
     def locked(self, device_id):
         """True while the count stands at LIMIT, i.e. a lockout is armed and its wait runs."""

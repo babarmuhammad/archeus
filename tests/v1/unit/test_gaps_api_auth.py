@@ -280,7 +280,7 @@ def test_security_headers_can_carry_another_cache_directive():
         {k: v for k, v in plain.items() if k != 'Cache-Control'}
 
 
-def test_a_reset_forgets_a_devices_repeats_and_the_record_of_them_is_capped(monkeypatch):
+def test_a_reset_keeps_a_devices_repeats_and_the_record_of_them_is_capped(monkeypatch):
     now = [0.0]
     monkeypatch.setattr(auth.StepUpFailures, 'MAX_REPEATS', 2, raising=False)
     f = auth.StepUpFailures(clock=lambda: now[0])
@@ -291,11 +291,10 @@ def test_a_reset_forgets_a_devices_repeats_and_the_record_of_them_is_capped(monk
 
     lock('d_a')
     f.reset('d_a')
-    assert 'd_a' not in f._repeats
     lock('d_a')
-    assert f.lock_of('d_a')[0] == f.WAIT_S
+    assert f.lock_of('d_a')[0] == 2 * f.WAIT_S
     lock('d_b')
-    now[0] = f.WAIT_S + 1                               # both waits have run out
+    now[0] = 2 * f.WAIT_S + 1                               # both waits have run out
     lock('d_c')
     lock('d_d')
     assert set(f._repeats) == {'d_c', 'd_d'}            # armed lockouts are never dropped
