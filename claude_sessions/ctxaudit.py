@@ -25,6 +25,13 @@ SYSPROMPT_TOKENS_WARN = 500
 
 COMPACT_HEADING = '# Compact instructions'
 
+#: Prompt habits written for older models. Shouted words are counted from SHOUTS_WARN on:
+#: one capital for the one rule that must hold is fine, a page of them ranks nothing.
+SHOUTS_WARN = 3
+_SHOUT_RE = re.compile(r'\b(?:IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|MANDATORY|EXTREMELY)\b')
+_THINK_RE = re.compile(r'\b(?:think (?:very )?(?:hard|harder|deeply)|ultrathink|megathink)\b', re.I)
+_CODE_RE = re.compile(r'^(```|~~~).*?^\1|`[^`\n]*`', re.M | re.S)
+
 
 #: the user-owned fence. Every other sentinel in this codebase protects
 #: archeus's output from a human editing it; this one is the reverse, and it
@@ -117,6 +124,19 @@ def _read(path):
         return ''
 
 
+def dated_habits(text):
+    """Warnings for instructions that current models no longer need."""
+    text = _CODE_RE.sub('', text or '')
+    out, shouts = [], _SHOUT_RE.findall(text)
+    if len(shouts) >= SHOUTS_WARN:
+        out.append('%d words in capitals (%s): give the reason instead'
+                   % (len(shouts), ', '.join(sorted(set(shouts)))))
+    think = _THINK_RE.search(text)
+    if think:
+        out.append('"%s": set the effort level instead' % think.group(0).lower())
+    return out
+
+
 def _rule_is_lazy(text):
     """A rule file with paths: frontmatter only loads when Claude
     touches matching files — zero always-on cost."""
@@ -158,6 +178,7 @@ def audit_items(project_path, proj_folder, settings=None):
             manual_warn.append(f"CLAUDE.md > {CLAUDE_MD_LINES_WARN} lines — compress it (c)")
         if COMPACT_HEADING.lower() not in md.lower():
             manual_warn.append("no '# Compact instructions' section — add one (i)")
+        manual_warn += dated_habits(_KEEP_RE.sub('', blocks['manual']))
         add('CLAUDE.md · manual content',
             tokens_estimate(_KEEP_RE.sub('', blocks['manual'])),
             md_path, warnings=manual_warn)
@@ -207,7 +228,7 @@ def audit_items(project_path, proj_folder, settings=None):
                  else f'global CLAUDE.md ({_acct})')
         add(label, t, gpath,
             warnings=([f'> {GLOBAL_TOKENS_WARN} tok — loads in EVERY project']
-                      if t > GLOBAL_TOKENS_WARN else []))
+                      if t > GLOBAL_TOKENS_WARN else []) + dated_habits(g))
 
     # ── .claude/rules/*.md ──
     rules_dir = os.path.join(project_path, '.claude', 'rules') if project_path else ''
@@ -217,14 +238,16 @@ def audit_items(project_path, proj_folder, settings=None):
                 continue
             txt = _read(os.path.join(rules_dir, nm))
             add(f'rule {render.clean(nm)}', tokens_estimate(txt), os.path.join(rules_dir, nm),
-                lazy=_rule_is_lazy(txt))
+                lazy=_rule_is_lazy(txt), warnings=dated_habits(txt))
 
     # ── per-project system prompt ──
     sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
     if sp and os.path.isfile(sp):
-        t = tokens_estimate(_read(sp))
+        prompt = _read(sp)
+        t = tokens_estimate(prompt)
         add('system-prompt.txt (--append-system-prompt-file)', t, sp,
-            warnings=([f'> {SYSPROMPT_TOKENS_WARN} tok'] if t > SYSPROMPT_TOKENS_WARN else []))
+            warnings=([f'> {SYSPROMPT_TOKENS_WARN} tok'] if t > SYSPROMPT_TOKENS_WARN else [])
+            + dated_habits(prompt))
 
     # ── SessionStart hook injections ──
     try:

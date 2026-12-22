@@ -19,7 +19,7 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 **In order.** No prompt Archeus writes uses capitals for emphasis beyond the word "ONLY". The worker is asked for a result and not given a script.
 
-**To change.** A project system prompt is passed with `--system-prompt-file`, which replaces the agent's own instructions, tuned for each model. It will be appended instead (owner Q428). The context audit should also flag outdated instructions: capitals, "think hard", folder tours, rules without a reason.
+**To change.** A project system prompt is passed with `--system-prompt-file`, which replaces the agent's own instructions, tuned for each model. It will be appended instead (owner Q428). The context audit flags two outdated habits in every file it counts: three or more words in capitals, and "think hard" (fyq1693). Folder tours and rules without a reason need a reader and are not detected.
 
 ## Approving
 
