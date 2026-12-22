@@ -1116,7 +1116,8 @@ it covers; what done means (each acceptance item, marked as checked by Archeus o
 person, the inspection's test and build commands when verification will run them, and the
 mission's success criteria); the mission constraints and task boundaries; what the task takes from
 earlier tasks; and on a retry the failed checks of the last failed verification with the end of
-their output, quoted as data. Empty sections are left out, and every string is redacted, loses
-registered homes and is bounded with a visible cut. The confirmed memory (when opted in), a short
+their output, quoted as data. Empty sections are left out, and every string is redacted and
+bounded with a visible cut, and all but the mission's own words lose registered homes: a task about
+a file in a home must still name it. The confirmed memory (when opted in), a short
 closing part and the hand-back contract follow. A hand-off continuation appends the checkpoint
 without the objective, constraints and criteria the brief already states.

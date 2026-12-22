@@ -2,8 +2,9 @@
 limits, what it takes from earlier tasks and, on a retry, what failed last time.
 
 `render` is pure over the rows and facts it is given; `failures` reads the last failed
-verification. Every string is redacted and loses registered homes before it is cut, so a
-cut never splits one; recorded output and a user's note also lose any home-shaped path and
+verification. Every string is redacted, and all but the mission's own words lose registered
+homes, before it is cut, so a cut never splits one. What the user wrote keeps its paths: a
+task about a file in a home must still name it. Recorded output and a user's note also lose any home-shaped path and
 are quoted, so neither reads as Archeus's own words. Each item and section is bounded and
 every cut says so.
 """
@@ -33,7 +34,8 @@ CLOSING = ('Solve the actual problem, not only the cases the checks cover. If a 
 
 
 def _clean(text, homes):
-    return scrub_text(redact(sessions._CONTROL.sub('', str(text))), homes).strip()
+    text = redact(sessions._CONTROL.sub('', str(text)))
+    return (text if homes is None else scrub_text(text, homes)).strip()
 
 
 def _cut(text, n):
@@ -58,11 +60,11 @@ def render(mission, task, *, homes, requirements=(), tasks=(), commands=(), fail
     """The brief. *requirements* are the plan's {handle, kind, text} inputs, *tasks* the
     plan's tasks, *commands* the (kind, command) pairs Archeus will run for this task (none
     when a person judges it), *failed* what `failures` returned."""
-    def line(x, n=ITEM_CAP):
-        return _cut(' '.join(_clean(x, homes).split()), n)
+    def line(x, homes=homes):
+        return _cut(' '.join(_clean(x, homes).split()), ITEM_CAP)
 
-    def items(values):
-        out = ['- %s' % line(v) for v in values[:ITEMS]]
+    def items(values, homes=homes):
+        out = ['- %s' % line(v, homes) for v in values[:ITEMS]]
         if len(values) > ITEMS:
             out.append('- and %d more, left out by Archeus' % (len(values) - ITEMS))
         return out
@@ -74,9 +76,9 @@ def render(mission, task, *, homes, requirements=(), tasks=(), commands=(), fail
             out.append('## %s\n\n%s' % (title, _cut('\n'.join(lines), cap)))
 
     cap = entities.Mission._MAX_LEN['objective']
-    mine = [_cut(_clean(mission.objective, homes), cap)]
+    mine = [_cut(_clean(mission.objective, None), cap)]
     if mission.desired_outcome:
-        mine.append('Desired outcome: %s' % line(mission.desired_outcome))
+        mine.append('Desired outcome: %s' % line(mission.desired_outcome, None))
     section('Mission objective', mine, cap + ITEM_CAP)
 
     mine = [line(task.title)]
@@ -101,12 +103,12 @@ def render(mission, task, *, homes, requirements=(), tasks=(), commands=(), fail
             mine.append('It also checks that the task changed something.')
     if mission.success_criteria:
         mine.append('The mission as a whole is judged by these; your task covers its part:')
-        mine += items([c['text'] for c in mission.success_criteria])
+        mine += items([c['text'] for c in mission.success_criteria], None)
     section('Done means', mine)
 
     mine = []
     if mission.constraints:
-        mine += ['Mission constraints:'] + items([_text(c) for c in mission.constraints])
+        mine += ['Mission constraints:'] + items([_text(c) for c in mission.constraints], None)
     if task.boundaries:
         mine += ['Task boundaries:'] + items([_text(c) for c in task.boundaries])
     section('Limits', mine)
