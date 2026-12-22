@@ -11,11 +11,15 @@ import math
 from ...core.domain.instants import instant
 from ._tables import CLASSES, EDGE_WORDS, LABELS, PRESENTATION, TRIGGERS
 
+#: Triggers that need a recorded card (fyq1656, Q414): only planning.hold raises them, so
+#: the TUI never offers them from a table row.
+CARD_TRIGGERS = frozenset(('challenge_raised',))
+
 
 def offers(machine, state, *trigger):
     """Whether the state machine has *trigger* from *state* at all — what a
     command may be offered for. Whether it may fire now is Core's."""
-    have = TRIGGERS.get(machine, {}).get(state, [])
+    have = [t for t in TRIGGERS.get(machine, {}).get(state, []) if t not in CARD_TRIGGERS]
     return any(t in have for t in trigger)
 
 

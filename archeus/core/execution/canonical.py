@@ -566,6 +566,8 @@ def _glob_outside(base, pattern, workdir, walk=None):
         if walk is not None:
             walk[0] -= n
         if seen > cap:
+            if walk is not None:
+                walk[0] = max(walk[0], 0)
             raise ValueError('a glob over more than %d entries' % cap)
         if walk is not None and walk[0] < 0:
             walk[0] = 0

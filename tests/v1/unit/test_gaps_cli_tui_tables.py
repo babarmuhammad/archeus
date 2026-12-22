@@ -55,6 +55,9 @@ def test_offers_only_what_the_trigger_table_lists_and_nothing_else():
             assert len(set(triggers)) == len(triggers), (machine, state)
             for t in triggers:
                 assert isinstance(t, str) and t and t == t.strip() and ' ' not in t
+                if t in present.CARD_TRIGGERS:      # fyq1674 (Q414): never offered from a row
+                    assert present.offers(machine, state, t) is False, (machine, state, t)
+                    continue
                 assert present.offers(machine, state, t) is True, (machine, state, t)
             assert present.offers(machine, state, 'not_a_real_trigger') is False
     assert present.offers('no_such_machine', 'RUNNING', 'stop') is False
