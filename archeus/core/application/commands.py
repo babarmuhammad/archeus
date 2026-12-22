@@ -12,6 +12,7 @@ stub port without touching a caller.
 
 import hashlib
 import hmac
+import json
 import logging
 import secrets
 from dataclasses import replace
@@ -78,6 +79,23 @@ def resumable(conn):
     return b.id, held
 
 
+#: how many of the newest live missions a new title is compared with
+TWIN_WINDOW = 20
+
+
+def _live_titles(conn):
+    # ponytail: a window and no entities, because this runs inside the writer for every
+    # mission made and only feeds a warning; an indexed title key if it must be complete
+    done = sorted(states.terminal('mission'))
+    for mid, body in conn.execute(
+            'SELECT id, body FROM %s WHERE state NOT IN (%s) ORDER BY rowid DESC LIMIT ?'
+            % (rows.table(entities.Mission), ', '.join('?' for _ in done)), (*done, TWIN_WINDOW)):
+        try:
+            yield mid, json.loads(body)['title']
+        except (ValueError, KeyError, RecursionError):
+            continue            # an unreadable row is no reason to refuse a new mission
+
+
 def create_mission(tx, *, actor, title, objective, project_id=None,
                    workspace_id=ids.GLOBAL_WORKSPACE, success_criteria=(), max_replans=2,
                    origin='api', origin_ref=None, cause=()):
@@ -90,12 +108,13 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
                          project_id=project_id, title=title, objective=objective,
                          success_criteria=tuple(dict(c) for c in success_criteria),
                          max_replans=max_replans, origin=origin, origin_ref=origin_ref)
-    twins = [r.entity.id for r in tx.where(entities.Mission)
-             if r.entity.state not in states.terminal('mission')
-             and grammar.key(r.entity.title) == grammar.key(title)]
-    for other in twins:       # fyq1611 F7: the chat grammar cannot tell these apart; not refused
+    twins = [mid for mid, other in _live_titles(tx.conn) if grammar.key(other) == grammar.key(title)]
+    # fyq1611 F7: the chat grammar cannot tell these apart; not refused. Said once, when a
+    # title first collides: an automation makes the same title every run, and a log line
+    # costs this transaction a file write
+    if len(twins) == 1:
         log.warning('mission %s title %r folds to the same key as live mission %s',
-                    m.id, title, other)
+                    m.id, title, twins[0])
     row = tx.insert(m, actor=actor)
     e = tx.append(new_event('mission.created', Ref('mission', m.id), actor,
                             payload={'title': title}, workspace=workspace_id,

@@ -85,3 +85,18 @@ def test_a_distinct_mission_title_does_not_warn(db, caplog):
     caplog.set_level(logging.WARNING, logger='archeus.core')
     _mission(db, 'Plan B')
     assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
+
+
+def test_a_title_that_keeps_colliding_is_warned_about_once(db, caplog):
+    """One line per live twin made every creation slower than the last (CI: 20 a second)."""
+    caplog.set_level(logging.WARNING, logger='archeus.core')
+    for _ in range(4):
+        _mission(db, 'Plan')
+    assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
+
+
+def test_an_unreadable_mission_does_not_stop_a_new_one(db):
+    broken = _mission(db, 'Plan')
+    db.writer.execute(lambda tx: tx.conn.execute(
+        "UPDATE missions SET body = '{' WHERE id = ?", (broken,)) and None, {})
+    assert _state(db, _mission(db, 'Other')) == 'CREATED'
