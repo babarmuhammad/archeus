@@ -184,7 +184,7 @@ def test_a_resume_and_a_cancel_card_each_offer_their_own_verb():
         app = _verb_app(verb, state='PAUSED' if verb == 'resume' else 'PLANNING')
         (act,) = [a for x in app._doc.lines for a in x['acts'] if a['label'] == label]
         sent = []
-        app.core.post = lambda path, body: sent.append((path, body)) or {}
+        app.core.post = lambda path, body, sent=sent: sent.append((path, body)) or {}
         act['run']('k4', {})
         assert sent == [(endpoints.post_message(MID), {
             'text': verb, 'confirm': {'message_id': 'msg_4'}, 'idempotency_key': 'k4'})]

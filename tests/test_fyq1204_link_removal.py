@@ -6,7 +6,6 @@ followed. The folder the link points to, and its files, must survive. Links are 
 inside tmp_path only; the directory link case needs symlink privilege and is skipped
 without it.
 """
-import _winapi
 import os
 import subprocess
 
@@ -14,6 +13,9 @@ import pytest
 
 from archeus.node.local import LocalNode
 from claude_sessions import worktrees
+
+if os.name == 'nt':    # no such module elsewhere; its users are WINDOWS_ONLY
+    import _winapi
 
 WINDOWS_ONLY = pytest.mark.skipif(os.name != 'nt', reason='directory junctions are Windows only')
 

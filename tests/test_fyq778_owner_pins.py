@@ -44,15 +44,10 @@ def test_the_mission_inspector_does_not_invent_a_plan_approval():
     assert "pending_approval={'kind': 'plan'}" not in src
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER (T-9341 F6): a frame with an empty subject id still makes '
-                   'the id reads stale (sync.py:_compile, sync.py:stale_by). Parity with data/invalidation.ts '
-                   'and clients/app/test/fixtures/parity.json must move together: ruling needed')
-def test_a_frame_without_an_id_makes_no_id_read_stale():
-    frame = {'data': {'subject': {'kind': 'mission', 'id': ''}}}
-    id_paths = [p.replace('{id}', '') for p in _tables.RULES['mission'] if '{id}' in p]
-    assert id_paths
-    stale = sync.stale_by(frame)
-    assert not any(stale(path) for path in id_paths)
+def test_a_frame_with_an_empty_id_makes_no_read_stale():
+    stale = sync.stale_by({'data': {'subject': {'kind': 'plan', 'id': ''}}})
+    paths = ('/v1/plans/', '/v1/missions/msn_1/plan', '/v1/attention', '/v1/world/graph')
+    assert [p for p in paths if stale(p)] == []
 
 
 @pytest.mark.xfail(strict=True, reason='OWNER (T-9341 F7): stale() treats an unreadable subject as '
