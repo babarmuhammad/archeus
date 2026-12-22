@@ -12,6 +12,7 @@ test('an attention item is named by its reason when the reason changes what it i
   assert.equal(attentionLabel({ kind: 'account', reason_code: 'degraded' }), 'Account failing');
   assert.equal(attentionLabel({ kind: 'account', reason_code: 'open' }), 'Account stopped after repeated errors');
   assert.equal(attentionLabel({ kind: 'mission', reason_code: 'no_resource' }), 'No resource can run this mission');
+  assert.equal(attentionLabel({ kind: 'mission', reason_code: 'denial_limit' }), 'Paused after repeated refusals');
   assert.equal(attentionLabel({ kind: 'account', reason_code: 'reauth' }), 'Account needs signing in');
   assert.equal(attentionLabel({ kind: 'mission', reason_code: 'planning_blocked' }), 'Planning asks you');
   assert.equal(attentionLabel({ kind: 'unheard_of', reason_code: 'x' }), 'unheard_of');
