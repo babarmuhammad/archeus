@@ -18,7 +18,9 @@ from archeus.core.verification import evidence, reviewer
 from archeus.core.verification import worker as W
 
 MISSION = SimpleNamespace(id='M1', project_id='P1', workspace_id='W1',
-                          integration_base='B', integration_head='H')
+                          integration_base='B', integration_head='H', state='REVIEWING',
+                          objective='o', desired_outcome=None, requirements=(), constraints=(),
+                          success_criteria=())
 OK = SimpleNamespace(state='ok', parsed={'verdict': 'accept', 'risks': ['r']},
                      route_decision_id='RD', attempts=1, account_ref='a', usage=None)
 HOMES = SimpleNamespace(_key_rx=None, patterns=(), keys={})
@@ -172,10 +174,10 @@ def test_record_review_ends_call_then_records(monkeypatch):
     monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
         entity=SimpleNamespace(id='P1')))
     tx = SimpleNamespace(conn='CONN', where=lambda cls, **eq: ['review of P1'],
-                         get=lambda cls, eid: SimpleNamespace(entity=SimpleNamespace(state='REVIEWING')))
+                         get=lambda cls, eid: SimpleNamespace(entity=MISSION))
     W._record_review(tx, actor='A', missions='MS', mission_id='M1', called=called,
                      verdict='accept', summary='s', independent=True, reviewer_resource=res,
-                     found={'risks': []}, generation=('P1', 1))
+                     found={'risks': []}, generation=('P1', 1, W._asked(MISSION)))
     assert [step for step, _ in log] == ['end', 'rec']
     assert log[0][1] == {'actor': 'A', 'route_decision_id': 'RD', 'usage': None,
                          'outcome': {'state': 'ok', 'attempts': 2, 'account_ref': 'ref'}}

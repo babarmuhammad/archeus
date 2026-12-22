@@ -17,13 +17,14 @@ def test_a_superseded_model_review_is_not_counted_as_a_success(monkeypatch):
     monkeypatch.setattr(worker, 'active_plan', lambda conn, mid: SimpleNamespace(entity=SimpleNamespace(id='P2')))
     monkeypatch.setattr(lifecycle, 'load',
                         lambda tx, cls, eid: SimpleNamespace(entity=SimpleNamespace(state='REVIEWING')))
+    monkeypatch.setattr(worker, '_asked', lambda m: 'asked')
     monkeypatch.setattr(worker.C, 'end_call', lambda tx, **kw: ended.append(kw))
     monkeypatch.setattr(worker.V, 'record_review', lambda tx, **kw: None)
     tx = SimpleNamespace(conn=None, where=lambda cls, **kw: [])
     called = SimpleNamespace(route_decision_id='R1', attempts=1, account_ref=None, usage=None)
     worker._record_review(tx, actor=None, missions=None, mission_id='M1', called=called,
                           verdict='accept', summary='', independent=True, reviewer_resource={},
-                          found={}, generation=('P1', 1))
+                          found={}, generation=('P1', 1, 'asked'))
     assert ended and ended[0]['outcome']['state'] != 'ok'
 
 

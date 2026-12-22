@@ -1690,6 +1690,9 @@ def _spawn_rig(monkeypatch, tmp_path, decide=False, authority='present', opt_ins
         def disarmed(self):
             return False
 
+        def git_head(self, workdir):
+            return None
+
         def spawn(self, adapter, spec, **kw):
             log.append(('spawn', spec, kw))
             return SimpleNamespace(pid=1, create_time=1.0)
