@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
-        run: python -m pip install pytest
+        run: python -m pip install pytest pillow psutil
       - name: Collected-test floor
         # A suite that silently stops collecting still reports success. This repo
         # already learned that from tools/smoke_gui.py, which printed
