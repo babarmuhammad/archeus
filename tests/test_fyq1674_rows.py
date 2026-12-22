@@ -116,6 +116,20 @@ def test_a_challenge_needs_a_card_recorded_for_this_mission(tmp_path, actor):
         w.close()
 
 
+def test_a_message_that_only_links_the_mission_is_no_card(tmp_path, actor):
+    def linked(tx, *, actor, mission_id):
+        return _message(tx, actor, conversation_id=primary(tx, actor), author='archeus', text='x',
+                        links=[{'ref': {'kind': 'mission', 'id': mission_id}}])[0].id
+    w = writer.Writer(lambda: _store(str(tmp_path / 'l.db')))
+    try:
+        mid = _reasoning_mission(w, actor, 'a')
+        msg = w.execute(linked, {'actor': actor, 'mission_id': mid})
+        with pytest.raises(ValueError, match='recorded for this mission'):
+            w.execute(_challenge, {'actor': actor, 'mission_id': mid, 'card_id': msg})
+    finally:
+        w.close()
+
+
 def test_a_generic_fire_of_challenge_raised_without_a_card_is_refused(tmp_path, actor):
     w = writer.Writer(lambda: _store(str(tmp_path / 'f.db')))
     try:

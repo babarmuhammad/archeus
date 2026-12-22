@@ -39,6 +39,11 @@ def quoted(text, homes, n):
     return json.dumps(text, ensure_ascii=False)
 
 
+def said(text, homes, n):
+    """What a person or a reviewer wrote as one quoted line, its start kept."""
+    return json.dumps(cut(scrub_shape(clean(text, homes)), n), ensure_ascii=False)
+
+
 def check_lines(checks, more, homes, tail=OUTPUT_TAIL):
     """The failed checks of `failures`, quoted; also read by the planner."""
     out = []
