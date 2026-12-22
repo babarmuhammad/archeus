@@ -327,11 +327,13 @@ def project_board(root, proj_folder=None):
     def one(path):
         if kinds.get(path) == 'submodule':
             st = _repos.state(path)
+            unread = st['stale'] and not st['head']      # git never answered: not clean, unknown
             return {'worktrees': [{
                 'path': path, 'name': os.path.basename(path) or path,
                 'branch': st['branch'] or ('detached @ ' + st['head']),
-                'head': st['head'], 'main': True, 'dirty': st['dirty'],
-                'ahead': st['ahead'], 'behind': st['behind'],
+                'head': st['head'], 'main': True,
+                'dirty': None if unread else st['dirty'],
+                'ahead': None if unread else st['ahead'], 'behind': st['behind'],
                 'session': shared.get(_key(path)),
             }], 'repo': True}
         return board(path, proj_folder, by_cwd=shared)
@@ -357,7 +359,7 @@ def project_board(root, proj_folder=None):
             'path': path, 'name': os.path.basename(path) or path,
             'kind': kinds.get(path) or 'repo',
             'branch': main.get('branch', ''), 'head': main.get('head', ''),
-            'dirty': main.get('dirty', 0),
+            'dirty': None if unavailable else main.get('dirty', 0),
             'ahead': main.get('ahead', 0), 'behind': main.get('behind', 0),
             'worktrees': trees, 'children': [],
             'overlaps': b.get('overlaps', []),
@@ -382,8 +384,8 @@ def project_board(root, proj_folder=None):
         return any((t.get('session') or {}).get('live') for t in entry['worktrees'])
 
     tops.sort(key=lambda e: (not live(e), -(e['dirty'] or 0), e['name'].lower()))
-    # an unavailable repo was never measured: its dirty=0 / head='' must not reach the cache
-    _repos.remember({e['path']: e for e in by_path.values() if not e['unavailable']})
+    # a repo git did not answer for was never measured: it must not reach the cache
+    _repos.remember({e['path']: e for e in by_path.values() if e['dirty'] is not None})
     return {'repo': True, 'root': root, 'repos': tops,
             'multi': len(by_path) > 1, 'partial': len(ok) < len(futures)}
 

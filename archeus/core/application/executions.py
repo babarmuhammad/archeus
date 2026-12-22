@@ -1450,7 +1450,12 @@ def _denials(conn, execution_id):
     for (raw,) in conn.execute("SELECT payload FROM events WHERE subject_kind = 'execution' AND "
                                "subject_id = ? AND type = 'execution.hook' ORDER BY seq DESC",
                                (execution_id,)):
-        p = json.loads(raw)
+        try:
+            p = json.loads(raw)
+        except (ValueError, RecursionError):
+            continue                    # a damaged row says nothing, and must not fail every later call
+        if not isinstance(p, dict):
+            continue
         if p.get('denial_limit'):
             break
         if p.get('by_policy'):

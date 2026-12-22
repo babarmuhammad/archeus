@@ -122,8 +122,8 @@ MUTATIONS = [
     ('M20', 'every connection is traced, not only the transitions', [
         (SSE, "            if first:\n                self._trace(req, stream, True)",
               "            if True:\n                self._trace(req, stream, True)"),
-        (SSE, "            if self._unregister(stream):",
-              "            if self._unregister(stream) or True:")],
+        (SSE, "            last = self._unregister(stream)",
+              "            last = self._unregister(stream) or True")],
      [I + '::test_R5_presence_is_traced_on_transitions_only_with_the_connection']),
     # ── realtime and resync (§11, §13) ──
     ('M15', 'the stream narrowing is ignored', [(SSE,
