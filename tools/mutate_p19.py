@@ -270,9 +270,8 @@ MUTATIONS = [
      "api.postMessage(send(), 'primary', { text: 'approve', decision,")],
      [SPA_APPROVE]),
     ('P39', "the TUI's card sends a bare word", [(SCR,
-     "            'text': text, 'decision': {'approval_id': aid, 'action_hash': a['action_hash'],\n"
-     "                                       'expected_version': a['version']},\n",
-     "            'text': text,\n")],
+     "            'text': text, 'decision': decision, 'idempotency_key': key})",
+     "            'text': text, 'idempotency_key': key})")],
      [TUI_CA + 'test_approve_posts_the_turn_with_the_cards_hash_and_version_to_the_thread']),
     ('P40', "the TUI offers a PIN step-up it cannot take", [(SCR,
      "PIN, which Attention asks for.' if capability == 'pin'",
