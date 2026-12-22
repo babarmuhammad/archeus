@@ -1297,6 +1297,8 @@ MISSION_RESOURCES = {'type': 'object', 'properties': {
     'preferred_accounts': _IDS, 'preferred_harnesses': _IDS, 'forbidden_accounts': _IDS,
     'forbidden_harnesses': _IDS,
     'max_cost_band': {'type': 'string', 'nullable': True, 'enum': list(entities.COST_BANDS)},
+    'max_parallel': {'type': 'integer', 'nullable': True, 'minimum': 1,
+                     'maximum': entities.PARALLEL_MAX},
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['idempotency_key']}
 _S ={'type': 'string', 'nullable': True}

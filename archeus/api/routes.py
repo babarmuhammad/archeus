@@ -669,7 +669,8 @@ def set_mission_resources(req):
     kw = {'mission_id': req.params['id'],
           'preferences': {k: b[k] for k in ('preferred_accounts', 'preferred_harnesses',
                                             'forbidden_accounts', 'forbidden_harnesses',
-                                            'max_cost_band') if b.get(k) is not None}}
+                                            'max_cost_band', 'max_parallel')
+                          if b.get(k) is not None}}
     if b.get('expected_version') is not None:
         kw['expected_version'] = b['expected_version']
     return 200, req.run(resources.set_mission_resources, kw)

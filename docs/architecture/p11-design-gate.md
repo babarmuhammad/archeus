@@ -629,7 +629,8 @@ long as admission allows; the manager runs them concurrently. Admission, in the 
 against the database:
 
 - not disarmed;
-- the mission has fewer than `MISSION_PARALLEL` (3) live executions;
+- the mission has fewer live executions than its `max_parallel` resource preference (1 to 10, set by
+  a user device), or than 3 when it names none (owner Q431);
 - **workspace conflicts**: an `in_place` task never runs beside another live execution in the same
   project; two tasks whose `touches` overlap (glob prefix overlap, conservative) never run at once;
   a task with no `touches` is exclusive within its project; *(PV-20, ADR-0053 §7 A1; not admitted to production dispatch (PV-20 status 2026-11-01): `in_place` is withdrawn for isolated executions, so its clause does not apply to

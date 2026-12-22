@@ -1327,6 +1327,7 @@ def outcome(app, doc, m, mp):
     doc.kv([('Origin', T(app, str(m.get('origin') or '—'))),
             ('Autonomy profile', T(app, str(m.get('autonomy_profile') or 'the user default'))),
             ('Replans allowed', T(app, str(m.get('max_replans', '—')))),
+            ('Workers at once', T(app, str(prefs.get('max_parallel') or 3))),
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
             ('Resource preferences', T(app, json.dumps(prefs)) if prefs else
              app.st.paint('none'))])
@@ -1336,6 +1337,10 @@ def outcome(app, doc, m, mp):
     def lst(s):
         s = (s or '').strip()
         return [x.strip() for x in s.split(',') if x.strip()]
+
+    def whole(s):
+        s = (s or '').strip()
+        return int(s) if s.isdecimal() else s or None      # Core refuses what is no number
     doc.act('F', 'Set routing preferences', 'admin',
             lambda k, v: app.core.post(endpoints.set_mission_resources(m['id']), {
                 'idempotency_key': k,
@@ -1343,13 +1348,15 @@ def outcome(app, doc, m, mp):
                 'forbidden_harnesses': lst(v.get('forbidden_harnesses')),
                 'preferred_accounts': lst(v.get('preferred_accounts')),
                 'forbidden_accounts': lst(v.get('forbidden_accounts')),
-                'max_cost_band': (v.get('max_cost_band') or '').strip() or None}),
+                'max_cost_band': (v.get('max_cost_band') or '').strip() or None,
+                'max_parallel': whole(v.get('max_parallel'))}),
             fields=[('preferred_harnesses', 'Preferred harnesses (comma-separated ids)', False),
                     ('forbidden_harnesses', 'Forbidden harnesses (comma-separated ids)', False),
                     ('preferred_accounts', 'Preferred accounts (comma-separated ids)', False),
                     ('forbidden_accounts', 'Forbidden accounts (comma-separated ids)', False),
                     ('max_cost_band', 'Cost ceiling: low, medium or high (empty: none)',
-                     False)],
+                     False),
+                    ('max_parallel', 'Workers at once, 1 to 10 (empty: 3)', False)],
             reread=[endpoints.get_mission(m['id'])], ident='prefs:' + m['id'])
 
 
