@@ -1,3 +1,4 @@
+import contextlib
 import types
 
 from archeus.api import sse
@@ -35,3 +36,18 @@ def test_a_superseded_stream_is_never_the_last_one_open():
     a3, _ = st._register('dvc_a', _Conn())
     assert [st._unregister(a3), st._unregister(a2)] == [False, True]
     assert st._unregister(a1) is False
+
+
+def test_a_stream_is_done_before_its_closing_trace_is_written(monkeypatch):
+    conn = types.SimpleNamespace(__enter__=None)
+    db = types.SimpleNamespace(read=lambda: contextlib.nullcontext(conn))
+    st = sse.Streams(db)
+    monkeypatch.setattr(sse.outbox, 'head', lambda c: 0)
+    monkeypatch.setattr(st, '_loop', lambda *a: 'client_gone')
+    done = []
+    monkeypatch.setattr(st, '_trace', lambda req, stream, opened, reason=None:
+                        opened or done.append(stream.done.is_set()))
+    req = types.SimpleNamespace(principal={'device_id': 'dvc_a'}, connection=_Conn(),
+                                start_stream=lambda: None)
+    st.serve(req, None)
+    assert done == [True]

@@ -177,9 +177,10 @@ class Streams:
             reason = self._loop(req, stream, cursor, keep)
         finally:
             stream.hangup()
-            if self._unregister(stream):
+            last = self._unregister(stream)
+            stream.done.set()           # before the trace: it can wait on the writer
+            if last:
                 self._trace(req, stream, False, reason)
-            stream.done.set()
         return None
 
     def _trace(self, req, stream, opened, reason=None):

@@ -215,6 +215,8 @@ The cursor contract (`seq` in `Last-Event-ID` or `?after=`), implemented by
   current `gui.py` has a single 32-slot semaphore that SSE would exhaust. *As built, P20 D2:* a
   device at its own cap gets its new stream and its oldest is closed (the newest wins); only
   the pool's cap answers `429 too_many_streams`.
+  A client has 30 s in all to send its request line, headers and body (monotonic clock), so one
+  that trickles bytes frees its connection; the answer and a stream are not under that deadline.
 - **One stream per browser.** The SPA elects a leader tab (Web Locks API) that owns the SSE
   connection and fans events out to other tabs via `BroadcastChannel`; this avoids the HTTP/1.1
   six-connections-per-origin limit.
@@ -316,6 +318,8 @@ PIN (6–12 digits, optional) is stored as a pbkdf2-sha256 record and is P9's st
 client; 5 consecutive wrong proofs revoke the client. A paired credential expires after 180 days.
 
 *Amended 2026-12-11 (owner answer A-PIN-1206e, Codex r80-2):* 5 consecutive wrong PIN proofs no longer revoke the client. They lock its step-up proofs for 15 min, doubled on each repeat lockout, and each lockout is audited; the client stays ACTIVE (`archeus/api/auth.py:281-345`, `archeus/api/routes.py:1051-1066`).
+
+*Amended 2026-12-22 (fyq1700):* a correct PIN proof now also clears the repeats, so the next lockout is 15 min again. A cancel card's confirmation weighs the proof inside its write transaction, as an approval decision does.
 There is no post-redemption confirmation step (D11); the new client is announced on every stream
 and revocable at once. `GET /v1/devices` lists clients with presence; `GET /v1/sync` is the
 resync anchor (§4 *as built*).

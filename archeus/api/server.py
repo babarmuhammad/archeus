@@ -25,6 +25,7 @@ device: never a header, a query string or a body.
 """
 
 import concurrent.futures
+import io
 import itertools
 import json
 import logging
@@ -44,7 +45,7 @@ from ..core.domain.values import Ref
 from ..core.homes import scrub_shape
 from ..core.redact import redact_json
 from ..infra.eventlog import outbox
-from . import auth, origin, routes, sse
+from . import auth, origin, presence, routes, sse
 from .routes import Refused
 from .schemas import Invalid, validate
 
@@ -62,15 +63,18 @@ MAX_CONNECTIONS = 64
 #: pairs itself before it has one (the code is the credential)
 TUNNEL_BOOTSTRAP = ('POST', '/v1/devices/pair/redeem')
 COMMAND_TIMEOUT_S = 30.0
-#: How long a connection may stall while sending its request head or body before it
-#: is dropped; a stream swaps it for the write timeout once the head is read (`start_stream`).
+#: How long a client has, in all, to send its request line, headers and body before it
+#: is dropped. A per-read timeout would let one byte at a time hold a connection for ever.
 REQUEST_TIMEOUT_S = 30.0
 #: a stream write that stalls this long (a reader that stopped reading) raises, and the
 #: stream closes; the client reconnects, so a stalled one holds no thread for ever
 STREAM_WRITE_TIMEOUT_S = 30.0
+#: past this many clients, `saw` forgets the longest unseen (never a `recent` one)
+SEEN_MAX = 1024
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 
 log = logging.getLogger('archeus.core')
+_seen_lock = threading.Lock()
 
 NOT_BUILT = b"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Archeus</title></head>
@@ -217,6 +221,18 @@ def _translate(e):
     return 500, 'internal', {'ref': ref}, {}
 
 
+def saw(seen, device_id):
+    """Note in `Api.seen` that *device_id* just asked, keeping the dict near SEEN_MAX."""
+    with _seen_lock:
+        now = time.monotonic()
+        seen[device_id] = (now, auth.now_iso())
+        over = len(seen) - SEEN_MAX
+        if over > 0:
+            for d, (at, _) in sorted(seen.items(), key=lambda kv: kv[1])[:over]:
+                if now - at >= presence.RECENT_S:
+                    del seen[d]
+
+
 class Api:
     """What the handlers reach: the database, the Missions actions (which carry
     the Policy port), the launch codes, the streams and Core's health."""
@@ -308,8 +324,26 @@ def _no_dupes(pairs):
     return dict(pairs)
 
 
+class _Reader(socket.SocketIO):
+    """The request socket, with one deadline over all its reads while armed."""
+    deadline = None
+
+    def __init__(self, sock):
+        super().__init__(sock, 'r')
+        self.sock = sock
+
+    def readinto(self, buffer):
+        if self.deadline is not None:
+            left = self.deadline - time.monotonic()
+            if left <= 0:
+                raise socket.timeout('the request took too long')
+            self.sock.settimeout(left)
+        return super().readinto(buffer)
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_S
+    reader = None                   # armed per request once `handle` has a socket
 
     def setup(self):
         self.context = origin.ConnectionContext(
@@ -322,6 +356,22 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.api.origin_enforcement_enabled:
             self.transport_evidence()          # bound at accept, before the peer sends a byte
         super().setup()
+
+    def handle(self):
+        self.rfile.close()          # reads go through `_Reader` instead
+        self.reader = _Reader(self.connection)
+        self.rfile = io.BufferedReader(self.reader)
+        super().handle()
+
+    def handle_one_request(self):
+        self.reader.deadline = time.monotonic() + self.timeout
+        super().handle_one_request()
+
+    def _read_done(self):
+        """The request is in: what follows (the answer, a stream) is not under its deadline."""
+        if self.reader is not None:
+            self.reader.deadline = None
+            self.connection.settimeout(self.timeout)
 
     def finish(self):
         try:
@@ -410,6 +460,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_error(self, code, message=None, explain=None):
         """The stdlib's own refusals (a malformed request line, a URI too long)
         carry our headers and shape too."""
+        self._read_done()
         self._respond(code, {'error': 'invalid_request' if code == 400 else 'http_%d' % code,
                              'detail': {}})
 
@@ -489,6 +540,7 @@ class Handler(BaseHTTPRequestHandler):
             except socket.timeout:
                 self.close_connection = True
                 return                          # a stalled client is dropped, not answered
+            self._read_done()
             if length is None or length > MAX_BODY:
                 self.close_connection = self._unread = True
             hosts = self.headers.get_all('Host') or [None]
@@ -553,7 +605,7 @@ class Handler(BaseHTTPRequestHandler):
                 if (self.api.origin_enforcement_enabled
                         and not self.origin_allows(self.principal['origin'], tunnel_route)):
                     raise Refused(403, 'origin_refused')
-                self.api.seen[self.principal['device_id']] = (time.monotonic(), auth.now_iso())
+                saw(self.api.seen, self.principal['device_id'])
                 if route.method == 'GET' and route.path != routes.STREAM:
                     # read BEFORE the handler's own read: the body reflects at
                     # least this seq (p15-design-gate §13, P25)

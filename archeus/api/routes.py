@@ -909,8 +909,8 @@ def post_message(req):
                    'message_id': b['confirm']['message_id']}
         if not _is_cancel(b['text']):
             return 200, req.run(req.api.conversations.confirm_by_message, confirm)
-        return 200, _with_step_up(req, b.get('step_up'), lambda verdict:
-                                  _confirm_cancel(req, confirm, verdict))
+        return 200, _with_step_up(req, b.get('step_up'), lambda verdict: req.run(
+            req.api.conversations.confirm_by_message, dict(confirm, step_up=verdict)))
     if d is None:
         kw = {'text': b['text'], 'conversation_id': req.params['id'],
               'in_reply_to': b.get('in_reply_to')}
@@ -937,23 +937,6 @@ def _is_cancel(text):
     from ..core.application import grammar
     p = grammar.parse(text) if isinstance(text, str) else None
     return p is not None and p.verb == 'cancel'
-
-
-def _confirm_cancel(req, confirm, verdict):
-    """A cancel card's confirmation once the PIN proof is weighed (`verdict`, as
-    `_with_step_up` gives it): a paired client needs a proof that matched, as an approval
-    does (`authorization._step_up_valid`); a refusal is a guard failure, so the wrong PIN
-    counts toward the lockout and nothing is written."""
-    from ..core.application import authorization
-    from ..core.domain.guards import GuardResult
-    with req.api.db.read() as conn:
-        paired = authorization._paired_devices(conn, _device(req))
-    if paired and verdict is not True:
-        raise errors.GuardFailed('card', 'asked', 'confirmed', 'cancel', GuardResult(
-            'step_up', False, 'this cancel needs a valid step-up proof'))
-    out = req.run(req.api.conversations.confirm_by_message, confirm)
-    req.proven = verdict is True
-    return out
 
 
 def get_intent(req):
