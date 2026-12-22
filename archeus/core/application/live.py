@@ -85,7 +85,7 @@ def live_work(conn, project_id=None, homes=None, now=None):
             'kind': 'execution', 'id': e.id, 'mission_id': m.id, 'mission_title': m.title,
             'project_id': m.project_id, 'task_id': t.id, 'task_key': t.key,
             'task_title': t.title, 'task_state': t.state, 'state': e.state,
-            'attempt': e.attempt, 'workdir': e.workdir, 'branch': e.branch,
+            'attempt': e.attempt, 'workdir': _clean(e.workdir, homes), 'branch': e.branch,
             'harness_id': e.harness_id, 'account_id': e.account_id, 'model': e.model,
             'effort': e.effort, 'route_decision_id': e.route_decision_id,
             'checkpoints': len(rows.where(conn, entities.Checkpoint, task_id=t.id)),

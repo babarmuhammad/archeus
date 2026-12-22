@@ -315,9 +315,12 @@ def _records(conn, plan_id, mission_id, tasks, review, homes):
     failed = {r.entity.subject for r in rows.where(conn, entities.Verification, plan_id=plan_id)
               if r.entity.state == 'FAILED'}
     subjects = [s for s in subjects if s[0] in failed]
-    out, size = [], 0
-    for n, (subject, name) in enumerate(subjects):
-        attempt, checks, more, criteria, note = recorded.failures(conn, plan_id, subject)
+    out, size, left = [], 0, 0
+    for subject, name in subjects:
+        found = recorded.failures(conn, plan_id, subject)
+        if found is None:           # failed once, and a later round settled it
+            continue
+        attempt, checks, more, criteria, note = found
         said = ['- not met: %s' % recorded.said(c, homes, 500) for c in criteria]
         if note:
             said.insert(0, 'The user wrote: %s' % recorded.said(note, homes, recorded.ITEM_CAP))
@@ -329,9 +332,11 @@ def _records(conn, plan_id, mission_id, tasks, review, homes):
             name, ', attempt %d' % attempt if attempt else ''))
         size += sum(len(ln) + 1 for ln in block)
         if size > RECORDS_CAP:
-            out.append('and %d more failed records, left out by Archeus' % (len(subjects) - n))
-            break
-        out += block
+            left += 1
+        else:
+            out += block
+    if left:
+        out.append('and %d more failed records, left out by Archeus' % left)
     for label, items in (('missing', review.requirements_missing if review else ()),
                          ('a regression', review.regressions if review else ())):
         out += ['Review found %s: %s' % (label, recorded.said(x, homes, 500))

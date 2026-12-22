@@ -116,6 +116,7 @@ def daily(source, directory, *, today=None, keep=KEEP):
     # debris of an earlier day's backup that died mid-copy; today's name is backup()'s own sweep
     _sweep_orphans(directory, re.compile(r'(?!%s\.)' % re.escape('archeus-%s.db' % day)
                                          + DAILY_TMP_PATTERN.pattern))
+    _sweep_orphans(directory, MIGRATION_TMP_PATTERN)    # the next migration may never come
     path = backup(source, os.path.join(directory, 'archeus-%s.db' % day))
     names = sorted(f for f in os.listdir(directory) if PATTERN.fullmatch(f))
     for old in names[:-keep]:
