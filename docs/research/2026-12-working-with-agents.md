@@ -47,7 +47,7 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 ## Orchestrating
 
-**In order.** The plan is proposed and waits for approval. Tasks that touch the same files run one after the other. Each has its own branch and its own acceptance criteria. Work can start from a schedule or an event, with a loop guard. The model is chosen per role.
+**In order.** The plan is proposed and waits for approval, unless a rule the person set already covers it. Tasks that touch the same files run one after the other. Each has its own branch and its own acceptance criteria. Work can start from a schedule or an event, with a loop guard. The model is chosen per role.
 
 **In order: three workers per mission.** `MISSION_PARALLEL` in `core/engine.py` is 3 (owner Q431). An earlier version of this note said there was no limit; that was wrong. It is a constant, and still has to become a setting.
 
@@ -63,9 +63,9 @@ A person used to steer an agent, approve its commands and check its work. In ses
 | 2 | Refusal limit that reaches Attention | fyq1680 | no |
 | 3 | A task waits for the merge of what it depends on | fyq1684 | no |
 | 4 | Append the project system prompt | fyq1681 | no |
-| 5 | Failure details and missing requirements in a new plan | next | no |
-| 6 | The reviewer sees the diff | next | no |
-| 7 | Edits to existing tests and check configuration need a person | next, PV-34 | to confirm |
+| 5 | Failure details and missing requirements in a new plan | fyq1687 | no |
+| 6 | The reviewer sees the diff | fyq1685 | no |
+| 7 | Edits to existing tests and check configuration need a person | fyq1688, PV-34 | no |
 | 8 | List and retire unused ALLOW rules | next | to confirm |
 | 9 | The limit of three workers as a setting | next | no |
 | 10 | One verification of review findings, capped rounds | needs a cost estimate | no |
