@@ -116,11 +116,19 @@ def user_rules(conn):
             if r.entity.retired_at is None]
 
 
+#: The rule keys the engine reads as globs (rules._PATH_KEYS and the *_glob / branch / host
+#: keys). `environment` is compared as a literal, so a backslash there is no glob (Q389).
+_GLOB_RULE_KEYS = frozenset(('path_glob', 'paths', 'command_glob', 'branch_glob', 'branches',
+                             'host_glob', 'hosts'))
+
+
 def refuse_backslash_glob(rule):
     """A new rule's globs use / separators. Checked at write only: a stored rule with a
     backslash still decodes, so user_rules and rule repair are not blocked by it (fyq1657)."""
     for globs in (rule.match or {}, rule.boundary or {}):
-        for v in globs.values():
+        for key, v in globs.items():
+            if key not in _GLOB_RULE_KEYS:
+                continue
             for g in (v if isinstance(v, (list, tuple)) else (v,)):
                 if isinstance(g, str) and '\\' in g:
                     raise ValueError('a policy glob uses / separators, never a backslash: %r'
@@ -1247,7 +1255,7 @@ def _simulated_rule(conn, i, r, standin):
         id=ids.new_id('policy_rule'), source='user', outside=r.get('outside') or 'ASK',
         **{k: r.get(k) for k in ('scope_level', 'scope_ref', 'action_class', 'decision',
                                  'locked', 'match', 'boundary', 'expires_at')}))
-    return R.rule(**dict(r, id=r.get('id') or 'simulated:%d' % i, source='user'))
+    return R.rule(**dict(r, id='simulated:%d' % i, source='user'))
 
 
 def simulate(conn, policy, *, now, action, mission_id=None, task_id=None, stage='plan',

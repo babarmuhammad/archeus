@@ -482,6 +482,12 @@ class Missions:
         gate deferred to the planner. Leaving it is the explicit `resume`. The
         edge is judged on `card_id`, the card message recorded in this transaction
         (fyq1656, Q378): no card, no challenge."""
+        card = rows.get(tx.conn, entities.Message, card_id) if card_id else None
+        msg = card.entity if card else None
+        refs = [dict(c.get('ref') or {})
+                for c in (tuple(msg.cards) + tuple(msg.links) if msg else ())]
+        if not any(r.get('kind') == 'mission' and r.get('id') == mission_id for r in refs):
+            raise ValueError('a challenge is raised on a card recorded for this mission')
         row, e = self._fire(tx, mission_id, 'challenge_raised', actor=actor, reason=reason,
                             facts=guards.MissionFacts(challenge=card_id),
                             extra={'planning_blocked': dict(planning_blocked)})
