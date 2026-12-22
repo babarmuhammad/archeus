@@ -1454,11 +1454,11 @@ class LocalNode:
         return rows
 
     @staticmethod
-    def git_changes(root, base, rev):
-        """[(status letter, path)] of base..rev, renames as a delete and an add; None
-        when git cannot tell."""
-        out = _project_git_text(root, ['diff', '--name-status', '--no-renames', '-z', base,
-                                       rev, '--'], timeout=60)
+    def git_changes(root, base, rev=None):
+        """[(status letter, path)] of base..rev, or of *base* to the tracked files on disk
+        without *rev*, renames as a delete and an add; None when git cannot tell."""
+        out = _project_git_text(root, ['diff', '--name-status', '--no-renames', '-z', base]
+                                + ([rev] if rev else []) + ['--'], timeout=60)
         if out is None:
             return None
         parts = out.split('\0')

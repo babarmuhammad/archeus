@@ -59,6 +59,8 @@ POETRY = '[tool.poetry.dependencies]\na = "1"\n\n[tool.poetry]\nname = "x"\n'
     ('pyproject.toml', PYPROJECT, PYPROJECT.replace('-q', '--co'), True),
     ('pyproject.toml', PYPROJECT, PYPROJECT.split('[tool')[0], True),
     ('pyproject.toml', POETRY, POETRY.replace('"1"', '"2"'), False),
+    ('pyproject.toml', PYPROJECT.replace('[tool', ' [tool'),
+     PYPROJECT.replace('[tool', ' [tool').replace('-q', '--co'), True),
     ('pyproject.toml', 'x = 1\n', 'tool.pytest.ini_options.addopts = "--co"\nx = 1\n', True),
     ('package.json', '{"scripts": {"test": "jest"}, "dependencies": {"a": "1"}}',
      '{"scripts": {"test": "jest"}, "dependencies": {"a": "2"}}', False),
@@ -226,6 +228,13 @@ def test_an_in_place_task_that_left_a_new_conftest_uncommitted_asks(core):
     _commit(repo.path)                          # calc.py only: conftest.py stays untracked
     _v, text = _waiting(core, mid)
     assert 'conftest.py (new)' in text
+
+
+def test_an_in_place_edit_nobody_committed_is_listed_when_no_check_runs(core, monkeypatch):
+    monkeypatch.setattr(evidence, 'commands', lambda *a: ((), ()))
+    _repo, mid = _in_place(core, [_write(FIX), EDIT_TEST, DONE])
+    _v, text = _waiting(core, mid)
+    assert 'tests/check_calc.py (changed)' in text
 
 
 def test_an_in_place_task_that_changed_no_judging_file_does_not_ask(core):
