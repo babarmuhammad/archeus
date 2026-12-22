@@ -957,7 +957,10 @@ TYPES = {
         'id': {'type': 'string'}, 'mission_id': {'type': 'string'},
         'state': {'type': 'string', 'enum': sorted(states.states('review'))},
         'reviewer': {'type': 'string'}, 'independent': {'type': 'boolean'},
-        'verdict': {'type': 'string', 'nullable': True}, 'plan_id': {'type': 'string'}},
+        'verdict': {'type': 'string', 'nullable': True}, 'plan_id': {'type': 'string'},
+        'dropped': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'list': {'type': 'string'}, 'objection': {'type': 'string'},
+            'reason': {'type': 'string'}}, 'required': ['list', 'objection', 'reason']}}},
         'required': ['id', 'mission_id', 'state', 'reviewer', 'independent']},
     'ReviewList': {'type': 'object', 'properties': {
         'mission_id': {'type': 'string'},

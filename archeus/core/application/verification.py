@@ -27,7 +27,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from ..redact import redact
 from . import lifecycle
-from .commands import active_plan, open_handbacks
+from .commands import active_plan, cancelled_tasks, open_handbacks
 from .executions import charged_failure
 
 #: the verifier implementation a row names (p13-design-gate §8.2)
@@ -624,7 +624,7 @@ def note_integration_head(tx, *, actor, mission_id, head, base=None):
 
 def record_review(tx, *, actor, missions, mission_id, verdict, reviewer, independent=False,
                   user=False, route_decision_id=None, reviewer_resource=None, summary='',
-                  **found):
+                  dropped=(), **found):
     """A review of a REVIEWING mission and the mission's response: `accept` ->
     COMPLETED (the P3 `accept`), `changes_requested` -> REPLANNING, `reject`
     waits for the user. A user's review is `user_reviews`, always independent."""
@@ -645,7 +645,7 @@ def record_review(tx, *, actor, missions, mission_id, verdict, reviewer, indepen
         plan_id=active_plan(tx.conn, mission_id).entity.id,
         summary=summary or '', route_decision_id=route_decision_id,
         reviewer_resource=reviewer_resource, principal_id=actor.id if user else None,
-        **{k: tuple(v) for k, v in found.items()})
+        dropped=tuple(dropped), **{k: tuple(v) for k, v in found.items()})
     tx.insert(r, actor=actor)
     _event(tx, 'review.requested', Ref('review', r.id), actor, m.entity,
            {'mission_id': mission_id, 'plan_id': r.plan_id, 'independent': r.independent,
@@ -656,15 +656,20 @@ def record_review(tx, *, actor, missions, mission_id, verdict, reviewer, indepen
           'reviewer %s: %s' % (r.reviewer, verdict), fields={'verdict': verdict})
     reason = 'review %s: %s' % (r.id, verdict)
     out, held = None, []
+    # Q438: with a task cancelled the mission waits for the person: a model's verdict neither
+    # accepts the result without it nor replans the work back in
+    waits = not user and bool(cancelled_tasks(tx.conn, r.plan_id))
     if verdict == 'accept':
         # Q321: the accept guard refuses while a hand-back is open. That refusal would roll the
         # review and the call's end back too, so the review stands and the accept waits for
         # the waiver; the verification worker's next pass makes it (worker `_accept_due`).
         held = [{'execution_id': x, 'report_status': s}
                 for x, s in open_handbacks(tx.conn, r.plan_id)]
-        if not held:
+        if not held and not waits:
             out = missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
-    elif verdict == 'changes_requested':
+    # Q433: with every objection unconfirmed the person decides: the mission stays in review
+    elif verdict == 'changes_requested' and not waits and not (
+            r.dropped and not (r.requirements_missing or r.regressions)):
         out = missions.request_changes(tx, actor=actor, mission_id=mission_id, reason=reason)
     return {'review_id': r.id, 'verdict': verdict, 'independent': r.independent,
             'mission': out, 'held': held}

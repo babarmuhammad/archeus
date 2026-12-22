@@ -49,7 +49,10 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'account.degraded': 'Account failing',
                     'account.open': 'Account stopped after repeated errors',
                     'mission.denial_limit': 'Paused after repeated refusals',
-                    'mission.no_resource': 'No resource can run this mission'}
+                    'mission.no_resource': 'No resource can run this mission',
+                    'mission.cancelled_tasks': 'Accept the result without cancelled tasks?',
+                    'mission.all_cancelled': 'Every task was cancelled',
+                    'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
                      'drift': 'architecture', 'automation': 'automation',
@@ -1545,7 +1548,19 @@ def evidence(app, doc, m, mp):
             if x.get('requirements_missing'):
                 doc.add('    ' + app.st.paint('Missing: ') + T(app, '; '.join(
                     x['requirements_missing'])))
+            for d in x.get('dropped') or ():
+                doc.add('    ' + app.st.paint('Dropped, not confirmed: ')
+                        + T(app, '%s (%s)' % (d['objection'], d['reason'])))
+            if m['state'] == 'REVIEWING' and x.get('dropped') \
+                    and not (x.get('requirements_missing') or x.get('regressions')):
+                doc.hint('No objection was confirmed. The decision is yours.', indent=4)
     if m['state'] == 'REVIEWING':
+        gone = [t for t in ((mp or {}).get('plan') or {}).get('tasks') or ()
+                if t['state'] == 'CANCELLED']
+        if gone:
+            doc.add('  ' + app.st.paint('Cancelled and not done: ') + T(app, '; '.join(
+                '%s · %s' % (t['key'], clean_title(t['title'])) for t in gone) + '.'))
+            doc.hint('Accept the result without them, request changes, or reject.')
         doc.hint('Your review is recorded as a review of its own; accepting completes the '
                  'mission (P13).')
         reread, path = reread_mission(m['id']), endpoints.review_mission(m['id'])

@@ -1161,6 +1161,11 @@ export interface Review {
   independent: boolean;
   verdict?: string | null;
   plan_id?: string;
+  dropped?: {
+    list: string;
+    objection: string;
+    reason: string;
+  }[];
   [field: string]: unknown;
 }
 

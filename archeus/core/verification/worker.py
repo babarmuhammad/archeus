@@ -30,7 +30,7 @@ from ...node.local import LocalNode, PathTooLong
 from ...node.pv20_switches import checked
 from ..application import calls as C
 from ..application import errors, lifecycle, optins, resources, verification as V
-from ..application.commands import active_plan, open_handbacks
+from ..application.commands import active_plan, cancelled_tasks, open_handbacks
 from ..domain import entities
 from ..domain.values import Ref
 from ..engine import SETTLED
@@ -735,22 +735,37 @@ class VerifyWorker:
                    workspace_id=m.workspace_id, project_id=m.project_id, prompt=text,
                    schema=reviewer.SCHEMA, check=reviewer.check,
                    workdir=paths.fresh_call_dir, no_tools=True)
-        c = self.calls.run(forbidden=reviewer.forbidden(executed), **ask)
+        used = reviewer.forbidden(executed)
+        c = self.calls.run(forbidden=used, **ask)
         if c.state == 'unavailable':
             # no independent resource is free: the review runs anyway (§14.3)
-            c = self.calls.run(**ask)
+            used, c = None, self.calls.run(**ask)
         if c.state != 'ok':
             return True             # the call ended itself; counted by `_review_due`
         with self.db.read() as conn:
             res = reviewer.resource_of(conn, c.route_decision_id)
         found = {k: [scrub_text(redact(x), homes) for x in c.parsed.get(k) or ()]
                  for k in entities.REVIEW_LISTS}
+        # Q433: the objections are checked against the change before they send work back.
+        # A change withheld, unread or cut is not checked: the review stands
+        objections = [(k, x) for k in reviewer.OBJECTION_LISTS for x in found[k]]
+        checked, dropped = None, []
+        if (c.parsed['verdict'] == 'changes_requested' and objections and patch
+                and not getattr(patch, 'cut', False)):
+            checked = self.calls.run(**dict(
+                ask, prompt=reviewer.check_prompt(patch, objections, homes),
+                schema=reviewer.CHECK_SCHEMA, check=lambda parsed: [],
+                **({'forbidden': used} if used else {})))
+            if checked.state == 'ok':
+                kept, dropped = reviewer.judged(checked.parsed, objections, homes)
+                found.update(kept)
         self._do(_record_review, missions=self.missions, mission_id=m.id, called=c,
                  verdict=c.parsed['verdict'],
                  summary=scrub_text(redact(c.parsed.get('summary') or ''), homes),
                  independent=reviewer.independent(
                      (res['harness_id'], res['account'], res['model']), executed),
-                 reviewer_resource=res, found=found, generation=generation)
+                 reviewer_resource=res, found=found, generation=generation,
+                 checked=checked, dropped=dropped)
         return True
 
 
@@ -764,7 +779,9 @@ def _accept_due(conn, plan):
     review left out is due (the waiver was recorded)."""
     reviews = _rows(conn, entities.Review, plan_id=plan.entity.id)
     return (bool(reviews) and reviews[-1].state == 'ACCEPTED'
-            and not open_handbacks(conn, plan.entity.id))
+            and not open_handbacks(conn, plan.entity.id)
+            and (reviews[-1].principal_id is not None
+                 or not cancelled_tasks(conn, plan.entity.id)))
 
 
 def _accept_waived(tx, *, actor, missions, mission_id):
@@ -773,11 +790,16 @@ def _accept_waived(tx, *, actor, missions, mission_id):
 
 
 def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary, independent,
-                   reviewer_resource, found, generation):
+                   reviewer_resource, found, generation, checked=None, dropped=()):
     """The review and the call's end in one transaction (as the planner records
     a plan with its call's end, P8). An answer whose plan, reviews or mission changed
     while the call ran is superseded: its call's end and usage are kept, no Review row."""
     plan_id, seen, asked = generation
+    if checked is not None and checked.state == 'ok':    # any other state ended itself
+        C.end_call(tx, actor=actor, route_decision_id=checked.route_decision_id,
+                   outcome={'state': 'ok', 'attempts': checked.attempts,
+                            'account_ref': checked.account_ref},
+                   usage=checked.usage or None)
     mission = lifecycle.load(tx, entities.Mission, mission_id).entity
     plan = active_plan(tx.conn, mission_id)
     if (mission.state != 'REVIEWING' or plan is None or _asked(mission) != asked
@@ -797,5 +819,6 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
     return V.record_review(tx, actor=actor, missions=missions, mission_id=mission_id,
                            verdict=verdict, reviewer='model', independent=independent,
                            route_decision_id=called.route_decision_id,
-                           reviewer_resource=reviewer_resource, summary=summary, **found)
+                           reviewer_resource=reviewer_resource, summary=summary,
+                           dropped=dropped, **found)
 

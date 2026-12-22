@@ -280,7 +280,14 @@ class Engine:
                 return 'verify_task'
         if self._do(self.missions.advance, mission_id=m.id)['changed']:
             return 'advance'
-        if self._do(self.work.ready_tasks, mission_id=m.id)['ready']:
+        if all(t.state == 'CANCELLED' for t in tasks if t.kind != 'human') \
+                and any(t.kind != 'human' for t in tasks):
+            # Q438: nothing was done, so there is no result to verify or accept
+            self._do(self.missions.fire, mission_id=m.id, trigger='block',
+                     reason='every task was cancelled')
+            return 'block'
+        out = self._do(self.work.ready_tasks, mission_id=m.id)
+        if out['ready'] or out.get('cancelled'):
             return 'ready_tasks'
         for t in tasks:
             if t.state == 'READY' and self._admit(m, t):
@@ -358,8 +365,8 @@ class Engine:
         with self.db.read() as r:
             plan = active_plan(r, m.id)
             done = rows.where(r, entities.Review, plan_id=plan.entity.id)
-        if any(x.entity.state in ('REJECTED', 'ACCEPTED') for x in done):
-            return None             # a human decides; an ACCEPTED review waits for its hand-back waiver (fyq1617)
+        if done:        # still REVIEWING with a review: a human decides, or (ACCEPTED) a hand-back
+            return None             # waiver is awaited (fyq1617), or a task was cancelled (Q438)
         rv = self.reviewer.review(m)
         self._do(self.work.record_review, mission_id=m.id, verdict=rv.verdict,
                  reviewer=rv.reviewer, independent=rv.independent)

@@ -42,7 +42,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from ..planning import planner, validate
 from . import authorization, lifecycle, resources
-from .commands import active_plan, open_handbacks, record_context_package
+from .commands import active_plan, cancelled_tasks, open_handbacks, record_context_package
 from .verification import settle_task, verified_execution
 
 #: the task fields a plan spec may carry (its dispatch contract, P8 §7.1)
@@ -316,8 +316,21 @@ class Work:
         tasks = tx.where(entities.Task, plan_id=active_plan(tx.conn, mission_id).entity.id)
         done = {r.entity.key for r in tasks if r.entity.state in DONE
                 and r.entity.integration_state in (None, 'MERGED', 'ABANDONED')}
+        # Q438: what follows a cancelled task never runs, so it is cancelled too and named
+        # to the person with it; left PENDING it would hold the mission silently
+        gone, cancelled = {r.entity.key for r in tasks if r.entity.state == 'CANCELLED'}, []
+        while True:
+            more = [r.entity for r in tasks if r.entity.state == 'PENDING'
+                    and r.entity.key not in gone and gone.intersection(r.entity.depends_on)]
+            if not more:
+                break
+            for t in more:
+                self._fire(tx, entities.Task, t.id, 'cancel', actor,
+                           'a task it depends on was cancelled')
+                gone.add(t.key)
+                cancelled.append(t.id)
         ready = [r.entity.id for r in tasks if r.entity.state == 'PENDING'
-                 and set(r.entity.depends_on) <= done]
+                 and r.entity.key not in gone and set(r.entity.depends_on) <= done]
         for tid in ready:
             self._fire(tx, entities.Task, tid, 'deps_satisfied', actor, 'dependencies done')
         # a task routing blocked blocked its mission too (P10): the mission is
@@ -326,7 +339,7 @@ class Work:
         for tid in blocked:
             self._fire(tx, entities.Task, tid, 'unblock', actor,
                        'the mission was resumed: routing again')
-        return {'ready': ready + blocked}
+        return {'ready': ready + blocked, 'cancelled': cancelled}
 
     def dispatch_task(self, tx, *, actor, task_id, now=None):
         """READY -> ROUTING -> RUNNING and a new Execution in INTENT, committed
@@ -475,6 +488,7 @@ class Work:
             raise ValueError('a review verdict is accept, changes_requested or reject')
         r = entities.Review(id=ids.new_id('review'), mission_id=mission_id, reviewer=reviewer,
                             independent=independent,
+                            principal_id=actor.id if actor.kind == 'user_device' else None,
                             plan_id=active_plan(tx.conn, mission_id).entity.id)
         tx.insert(r, actor=actor)
         self._event(tx, 'review.requested', Ref('review', r.id), actor, m.entity,
@@ -484,15 +498,17 @@ class Work:
                    'reviewer %s: %s' % (reviewer, verdict), {'verdict': verdict})
         reason = 'review %s: %s' % (r.id, verdict)
         out, held = None, []
+        # as verification.record_review: with a task cancelled the person decides (Q438)
+        waits = actor.kind != 'user_device' and bool(cancelled_tasks(tx.conn, r.plan_id))
         if verdict == 'accept':
             # fyq1617 (as verification.record_review, Q321): the accept guard refuses while a
             # hand-back is open, and that refusal would roll the review back; the review stands
             # and the verification worker's `_accept_due` makes the accept after the waiver
             held = [{'execution_id': x, 'report_status': s}
                     for x, s in open_handbacks(tx.conn, r.plan_id)]
-            if not held:
+            if not held and not waits:
                 out = self.missions.accept(tx, actor=actor, mission_id=mission_id, reason=reason)
-        elif verdict == 'changes_requested':
+        elif verdict == 'changes_requested' and not waits:
             out = self.missions.request_changes(tx, actor=actor, mission_id=mission_id,
                                                 reason=reason)
         return {'review_id': r.id, 'verdict': verdict, 'mission': out, 'held': held}

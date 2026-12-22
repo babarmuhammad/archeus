@@ -301,10 +301,17 @@ def persisted_facts(tx, row):
         plan_version=plan.entity.plan_version, tasks=tasks, criteria=criteria,
         explicit_plan_approval=authorization.asks_before_start(tx.conn, m),
         review=reviews[-1].entity.state if reviews else None,
+        review_by_user=bool(reviews) and reviews[-1].entity.principal_id is not None,
         handback_open=open_handbacks(tx.conn, plan.entity.id),
         cost_within_ceiling=None if band is None else (
             entities.COST_BANDS.index(band)
             <= entities.COST_BANDS.index(auto_approve_ceiling(m))))
+
+
+def cancelled_tasks(conn, plan_id):
+    """Q438: the plan's cancelled tasks, by key. A result without them is the person's to accept."""
+    return sorted((t.entity for t in rows.where(conn, entities.Task, plan_id=plan_id)
+                   if t.entity.state == 'CANCELLED'), key=lambda t: t.key)
 
 
 def open_handbacks(conn, plan_id):
