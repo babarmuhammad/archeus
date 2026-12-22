@@ -248,7 +248,7 @@ class Planner:
 CHECKS_CAP = 6000
 SAID_CAP = 3000
 RECORDS_CAP = 18000
-REVIEW_ITEMS = 20       # what the reviewer.s schema allows a list
+REVIEW_ITEMS = 20       # the list limit of the reviewer schema
 REPLAN_OUTPUT_TAIL = 600
 
 
