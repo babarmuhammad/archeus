@@ -52,7 +52,7 @@ _ENDED = states.terminal('execution')
 #: the hand-back a worker's final message carries (Q321): built from the labels `handback_check`
 #: reads, so the prompt and the check cannot drift apart
 HANDBACK_CONTRACT = ('Finish with a hand-back. Your final message must contain each of these '
-                     'labelled lines, at the start of a line: %s. Goal: what the task was. '
+                     'labelled lines, at the start of a line: %s. Goal: the task, in your own words. '
                      'Decisions taken: what you chose and why. Next steps: what remains, or none.'
                      % ', '.join(X.HANDBACK_LABELS))
 #: the address the broker grant of an isolated start is reached at (broker_listener)
