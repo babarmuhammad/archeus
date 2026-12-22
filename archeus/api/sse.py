@@ -148,7 +148,7 @@ class Streams:
 
     def _page(self, cursor):
         with self.db.read() as conn:
-            return outbox.events_after(conn, cursor, limit=outbox.MAX_LIMIT)
+            return outbox.page_after(conn, cursor, limit=outbox.MAX_LIMIT)
 
     def _still_valid(self, presented_hash):
         with self.db.read() as conn:
@@ -211,7 +211,7 @@ class Streams:
                 if self.stopping() or stream.closing.is_set():
                     break               # the outer loop tells a stop from a close
                 try:
-                    page = self._page(cursor)
+                    page, last, full = self._page(cursor)
                 except outbox.CursorExpired as e:
                     req.write(('event: cursor_expired\ndata: %s\n\n' % json.dumps(
                         {'reason': e.reason, 'floor': e.floor, 'head': e.head})).encode())
@@ -222,9 +222,8 @@ class Streams:
                 if shown:
                     req.write(b''.join(frame(e) for e in shown))
                     last_write = time.monotonic()
-                if page:
-                    cursor = page[-1].seq
-                if len(page) < outbox.MAX_LIMIT:
+                cursor = last
+                if not full:
                     break
             wait = self.heartbeat_s - (time.monotonic() - last_write)
             if wait <= 0:

@@ -16,8 +16,11 @@ The cursor contract (api-and-realtime §3.4; HTTP arrives in P3.5):
 """
 
 import json
+import logging
 
 from ...core.domain.events import Event
+
+log = logging.getLogger(__name__)
 
 DEFAULT_LIMIT = 500
 MAX_LIMIT = 1000
@@ -73,6 +76,23 @@ def rows_after(conn, cursor, *, limit=DEFAULT_LIMIT):
                              (cursor, limit)))
 
 
+def page_after(conn, cursor, *, limit=DEFAULT_LIMIT):
+    """(events, last_seq, full): the decodable events after *cursor*, oldest first, and the
+    seq of the last row read (the cursor when there is none), so a reader moves past a row it
+    skips. *full* says the page reached *limit* and more rows may follow."""
+    rows = rows_after(conn, cursor, limit=limit)
+    events = []
+    for r in rows:
+        try:
+            events.append(decode(r))
+        except (ValueError, TypeError) as err:
+            log.warning('skipped event seq %s (id %s): the stored row cannot be decoded: %s',
+                        r['seq'], r['id'], err)
+    last = rows[-1]['seq'] if rows else cursor
+    return events, last, len(rows) == limit
+
+
 def events_after(conn, cursor, *, limit=DEFAULT_LIMIT):
-    """Committed events with seq > *cursor*, oldest first, at most *limit*."""
-    return [decode(r) for r in rows_after(conn, cursor, limit=limit)]
+    """Committed events with seq > *cursor*, oldest first, at most *limit*; an undecodable
+    row is skipped with a log warning, so one bad row never blocks the events after it."""
+    return page_after(conn, cursor, limit=limit)[0]

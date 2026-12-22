@@ -41,6 +41,11 @@ def _record_effect(tx, *, name, seq, result):
                'VALUES (?, ?, ?, ?)', (name, seq, result, tx.now))
 
 
+def _register(tx, *, name):
+    tx.execute('INSERT OR IGNORE INTO consumer_cursors (name, last_seq, updated_at) '
+               'VALUES (?, ?, ?)', (name, outbox.floor(tx.conn), tx.now))
+
+
 def _advance(tx, *, name, seq):
     tx.execute('INSERT INTO consumer_cursors (name, last_seq, updated_at) VALUES (?, ?, ?) '
                'ON CONFLICT (name) DO UPDATE SET '
@@ -51,6 +56,12 @@ def _advance(tx, *, name, seq):
 def deliver(db, name, handler, *, limit=100):
     """Deliver the next batch to *handler(event) -> str*; returns how many
     events the cursor moved past."""
+    with db.read() as conn:
+        known = conn.execute('SELECT 1 FROM consumer_cursors WHERE name = ?', (name,)).fetchone()
+    if known is None:
+        # the first call registers the consumer: its row holds retention at the floor it
+        # starts from, before any event is read, so a consumer with no read yet keeps its events
+        db.writer.execute(_register, {'name': name})
     with db.read() as conn:
         held = cursor(conn, name)
         if isinstance(held, bool) or not isinstance(held, int):
