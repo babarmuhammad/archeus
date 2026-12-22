@@ -46,6 +46,7 @@ def test_9091_1_empty_base_path_adds_no_trailing_separator(monkeypatch):
 
 # ── 9091-2: a read-only file is removed after one chmod retry ──
 
+@pytest.mark.skipif(os.name != 'nt', reason='the read-only flag blocks a delete on Windows only')
 def test_9091_2_remove_retries_once_after_a_permission_error(tmp_path, monkeypatch):
     acct = tmp_path / 'acct'
     acct.mkdir()

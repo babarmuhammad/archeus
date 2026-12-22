@@ -359,9 +359,10 @@ class _Handler(BaseHTTPRequestHandler):
                 try:
                     resp = conn.getresponse()
                 except Exception:
-                    if cut['fired']:
-                        raise TimeoutError('candidate deadline timed out') from None
-                    raise
+                    if not cut['fired']:
+                        raise
+            if cut['fired']:    # on POSIX the cut reads as the end of the headers, not as an error
+                raise TimeoutError('candidate deadline timed out')
             # getresponse() detaches the socket from a close-delimited (SSE) reply, and
             # _relay must still bound that socket after the commit point
             conn.sock = sock

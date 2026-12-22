@@ -55,7 +55,7 @@ def test_9083_4_posix_colon_is_not_a_stream_separator():
 def test_9081_5_posix_backslash_is_not_folded_to_a_separator():
     with _posix():
         assert C._fold('a\\b') == 'a\\b'
-    assert C._fold('a\\b') == 'a/b'
+    assert C._fold('a\\b') == ('a/b' if os.name == 'nt' else 'a\\b')
 
 
 # 9081-4: an isolated spawn is refused at the decision, with the platform as the reason

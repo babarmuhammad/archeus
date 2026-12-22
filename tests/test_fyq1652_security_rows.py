@@ -117,6 +117,7 @@ def test_b_a_posix_root_bounds_nothing():
     assert service._within('/tmp', ['/tmp'])
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='drive letters')
 def test_b_a_drive_root_still_bounds_its_drive():
     assert service._within('C:\\x\\y', ['C:\\'])
     assert service._within('C:\\', ['C:\\'])

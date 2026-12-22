@@ -38,13 +38,13 @@ def store(monkeypatch, tmp_path):
     return state
 
 
-def test_a_pin_made_during_a_lesson_scan_survives_the_scan_saves(store, monkeypatch):
+def test_a_pin_made_during_a_lesson_scan_survives_the_scan_saves(store, monkeypatch, tmp_path):
     def extract_and_pin(project_path, proj_folder, sid):
         lessons._set_status(project_path, proj_folder, 'l1', 'pinned')
         return []
     monkeypatch.setattr(lessons, 'extract_lessons', extract_and_pin)
 
-    lessons.scan_sessions('/p', '/f', ['s1'])
+    lessons.scan_sessions(str(tmp_path), '/f', ['s1'])
 
     assert store['graph']['entities'][0]['status'] == 'pinned'
 

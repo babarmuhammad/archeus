@@ -12,7 +12,7 @@ import pytest
 
 from claude_sessions import guard_hook
 
-DEPTH = 2000
+DEPTH = 200_000     # past the limit of every supported Python; 3.12 reads 2000 levels
 
 
 @pytest.fixture

@@ -77,7 +77,7 @@ def test_run_closes_stdin_stdout_and_stderr_when_the_pump_is_abandoned(monkeypat
         return made[-1]
 
     monkeypatch.setattr(proc.subprocess, 'Popen', fake_popen)
-    monkeypatch.setattr(proc, 'kill_group', lambda p: None)
+    monkeypatch.setattr(proc, 'kill_group', lambda *a: None)
     assert proc.run([sys.executable], timeout=0.05, stdin='x') is None
     p = made[0]
     for f in (p.stdin, p.stdout, p.stderr):
