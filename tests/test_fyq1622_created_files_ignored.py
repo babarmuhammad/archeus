@@ -173,9 +173,12 @@ def test_exclude_refuses_a_linked_info_folder(repo, tmp_path):
     info = repo / '.git' / 'info'
     if info.exists():
         shutil.rmtree(info)
-    r = subprocess.run(['cmd', '/c', 'mklink', '/J', str(info), str(outside)], capture_output=True)
-    if r.returncode:
-        pytest.skip('directory junctions unavailable')
+    try:
+        os.symlink(outside, info, target_is_directory=True)
+    except OSError:
+        if os.name != 'nt' or subprocess.run(['cmd', '/c', 'mklink', '/J', str(info), str(outside)],
+                                             capture_output=True).returncode:
+            pytest.skip('host allows neither symlinks nor junctions')
     c.exclude_from_git(str(repo), ['CLAUDE.md'])
     assert not (outside / 'exclude').exists()
 

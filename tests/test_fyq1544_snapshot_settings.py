@@ -72,10 +72,13 @@ def _junction_proj(home):
     proj.mkdir()
     outside_dir = home / 'outside_claude'
     outside_dir.mkdir()
-    r = subprocess.run(['cmd', '/c', 'mklink', '/J', str(proj / '.claude'), str(outside_dir)],
-                       capture_output=True)
-    if r.returncode != 0:
-        pytest.skip('host allows neither file symlinks nor junctions')
+    try:
+        os.symlink(outside_dir, proj / '.claude', target_is_directory=True)
+    except OSError:
+        if os.name != 'nt' or subprocess.run(
+                ['cmd', '/c', 'mklink', '/J', str(proj / '.claude'), str(outside_dir)],
+                capture_output=True).returncode:
+            pytest.skip('host allows neither symlinks nor junctions')
     return proj, outside_dir / 'settings.json'
 
 
