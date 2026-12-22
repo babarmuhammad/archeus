@@ -93,7 +93,8 @@ def test_a_hardlink_to_a_file_outside_the_styles_folder_is_refused(tmp_path):
     except OSError as e:
         pytest.skip(f'hardlinks cannot be created here: {e}')
     assert ostyles._parse(str(styles / 'ok.md')) is not None
-    assert ostyles._parse(str(link)) is None
+    row = ostyles._parse(str(link))
+    assert row['unreadable'] and row['body'] == ''
 
 
 def _events(monkeypatch, body):

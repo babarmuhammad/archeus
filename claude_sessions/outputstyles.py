@@ -128,8 +128,13 @@ def _parse(path):
             st = os.lstat(path)
             fs = os.fstat(fh.fileno())
             # a hardlink shares the inode, so samestat cannot see it: more than one name means it may be an outside file
-            if stat.S_ISLNK(st.st_mode) or not os.path.samestat(st, fs) or fs.st_nlink > 1:
+            if stat.S_ISLNK(st.st_mode) or not os.path.samestat(st, fs):
                 return None
+            if fs.st_nlink > 1:
+                # listed as a stub like every other refusal here, so the style does not vanish; its bytes are never read
+                return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                        'body': '', 'lines': 0, 'truncated': False, 'unreadable': True,
+                        'reason': 'hard-linked to another file'}
             text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
     except UnicodeDecodeError:
         # listed as a stub so the user sees it; save refuses it, so its bytes are never rewritten
@@ -364,7 +369,8 @@ def save(name, description, body, project_path=None, cfgdir=None):
     if os.path.isfile(path) and existing is None:
         return False, f'{slug}.md exists but cannot be read: not overwriting it'
     if existing and existing.get('unreadable'):
-        return False, f'{slug}.md is not UTF-8 text: not overwriting it'
+        why = existing.get('reason') or 'not UTF-8 text'  # the hard-link stub carries its own short reason
+        return False, f'{slug}.md is {why}: not overwriting it'
     if existing and existing['truncated']:
         # the body shown for this file was cut at the read cap; writing it back would drop the tail
         return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS // 1024} KiB of text: edit it by hand'
