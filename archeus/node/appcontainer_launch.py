@@ -1,9 +1,42 @@
-"""AppContainer launch order: create suspended, assign to Job, verify, resume.
+"""A journalled AppContainer launch (ADR-0054): intent, profile, suspended create, Job,
+ownership, watchdog, seed re-check, one resume; then a verified ending or a quarantine.
 
-Every Win32 call goes through the injected bindings; this module makes none itself.
+Every Win32 effect goes through the injected bindings; this module makes none itself.
+
+    create_profile(name) -> (sid, root)     raises when the profile already exists: a
+        binding that reuses one would let this launch delete somebody else's profile
+    delete_profile(name)
+    profile_exists(name) -> True or False
+    create_suspended(argv, env, cwd, sid) -> child with pid, create_time, stdin, stdout,
+        stderr; raises only when it leaves no process behind
+    assign(job, child), is_in_job(job, child), resume(child)
+    wait(child, timeout) -> exit code, or None while it runs
+    terminate(child), close_process(child)
+    terminate_job(job), job_active_processes(job)
+    process_started(pid) -> creation time of the process under pid; None only when there
+        is none, and a raise when it cannot be read
+
+The caller owns the Job from its creation to its close; nothing here closes it.
+
+Whatever `resource_reader` mxc_reconcile is given must look the
+`appcontainer-profile:` entries up with profile_exists. No reader does yet, so after a Core
+crash such a journal is quarantined and its profile stays.
+
+ponytail: a Core crash between create_suspended and assign leaves a suspended child that
+no journal names by pid (the journal stays unverified, never clean). Closing that window
+needs bindings that create the child inside the Job.
 """
 
+import hashlib
 import logging
+import math
+import os
+import threading
+import time
+
+from . import appcontainer_spec, isolation, mxc_ledger
+from .local import (_MXC_CLAIMS, _MXC_CLAIMS_LOCK, _MXC_LIVE, _MXC_LIVE_LOCK,
+                    MXC_QUIESCENCE_WAIT_S, JournalledLaunch)
 
 log = logging.getLogger(__name__)
 
@@ -12,35 +45,235 @@ class LaunchError(RuntimeError):
     pass
 
 
-class AppContainerLauncher:
-    def __init__(self, bindings):
-        self._b = bindings
+class AppContainerLaunch(JournalledLaunch):
+    _resource = None        # read by MxcLaunch._separate over the shared live set
 
-    def run(self, launch, profile):
-        sid, _root = self._b.create_profile(profile)
-        job = None
+    def __init__(self, bindings, *, spec, execution_id, process_seq, ledger, broker=None,
+                 watchdog, seed_recheck, clock=time.monotonic, pause=time.sleep,
+                 quiescence_wait=MXC_QUIESCENCE_WAIT_S):
+        if watchdog is None or seed_recheck is None:
+            raise LaunchError('the launch needs its watchdog and its seed re-check')
+        if type(quiescence_wait) not in (int, float) or not 0 <= quiescence_wait < math.inf:
+            raise LaunchError('the launch needs a finite bound for its ending')
         try:
-            job = self._b.create_job()
-            proc = self._b.create_suspended(launch['argv'], launch['env'], launch['cwd'], sid)
+            self.journal = mxc_ledger.journal_name(execution_id, process_seq)
+        except ValueError:
+            raise LaunchError('the launch needs an execution id and process generation the '
+                              'ledger can name') from None
+        self._b = self.boundary = bindings
+        self.spec, self.execution_id, self.ledger = spec, execution_id, ledger
+        self.broker, self.watchdog, self.seed_recheck = broker, watchdog, seed_recheck
+        self.clock, self.pause, self.quiescence_wait = clock, pause, quiescence_wait
+        self.profile = isolation.profile_name(execution_id)
+        self._tag = 'appcontainer-profile:' + self.profile
+        self.process = self.job = self.end_state = None
+        self.verdict = self.facts = self._quiet_why = None
+        self._started = self._ended = self._quiescent = False
+        self._profile_asked = self._profile_made = False
+        self._revoked = self._job_ended = False
+        self._cancelled = self._starting = None
+        self._end_lock = threading.RLock()
+        self._wait_lock = threading.Lock()      # held while the child's handle is waited on
+        self._close_due = self._closed = False
+
+    # ── the start ──
+
+    def start(self, *, job):
+        with self._end_lock:                # an ending from another thread waits its turn
+            if self._started or self._ended:
+                raise LaunchError('the launch is already consumed')
+            if job is None:
+                raise LaunchError('the launch needs a Job the caller holds')
+            claim = self._claim()
             try:
-                self._b.assign(job, proc)
-                if self._b.is_in_job(job, proc) is not True:
-                    raise LaunchError('child not in Job, not resumed')
-                self._b.resume(proc)
-                return self._b.wait(proc)
-            except BaseException:
-                self._b.terminate(proc)
-                raise
-        finally:
-            try:
-                if job is not None:
-                    self._b.close_job(job)
-            except BaseException:
-                # a failed close_job must not leave the AppContainer profile behind,
-                # and its error is the one raised: a delete_profile error is only logged
+                if self.ledger.journal(self.journal) is not None:
+                    raise LaunchError('the execution id already has a ledger journal')
+                self._started, self.job = True, job
+                self._starting = threading.get_ident()
                 try:
-                    self._b.delete_profile(profile)
-                except Exception:
-                    log.exception('delete_profile failed after close_job failed for %s', profile)
-                raise
-            self._b.delete_profile(profile)
+                    self._steps()
+                except BaseException:
+                    self._end(reason=self._cancelled or 'launch failed', outcome=None)
+                    raise
+                with _MXC_LIVE_LOCK:        # before the claim goes: a sweep sees one of them
+                    _MXC_LIVE.add(self)
+            finally:
+                self._starting = None
+                with _MXC_CLAIMS_LOCK:
+                    _MXC_CLAIMS.discard(claim)
+        return self
+
+    def _steps(self):
+        b, spec = self._b, self.spec
+        digest = hashlib.sha256(mxc_ledger._json({
+            'argv': list(spec['argv']), 'cwd': os.fspath(spec['cwd']), 'env': spec['env'],
+            'profile': self.profile,
+            'capabilities': list(appcontainer_spec.CAPABILITIES)})).hexdigest()
+        self._check()
+        self.ledger.append(self.journal, 'intent', requested_policy_digest=digest,
+                           planned=[self._tag], applied=[], observed={})
+        self._check()
+        self._profile_asked = True
+        sid, _root = b.create_profile(self.profile)
+        self._profile_made = True
+        self._check()
+        self.process = child = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid)
+        self._check()
+        b.assign(self.job, child)
+        if b.is_in_job(self.job, child) is not True:
+            raise LaunchError('child not in Job, not resumed')
+        self.ledger.append(self.journal, 'ownership', pid=child.pid,
+                           create_time=child.create_time, requested_policy_digest=digest,
+                           applied=[], observed={}, owned=[self._tag])
+        self.watchdog.record({'execution_id': self.journal, 'pid': child.pid,
+                              'create_time': child.create_time, 'job_ref': self.job})
+        self.seed_recheck()
+        self._check()
+        b.resume(child)
+        self._check()
+
+    def _check(self):
+        if self._cancelled is not None or self._ended:
+            raise LaunchError('the launch was cancelled while it started')
+
+    # ── the live child ──
+
+    @property
+    def pid(self):
+        return self.process.pid
+
+    @property
+    def create_time(self):
+        return self.process.create_time
+
+    @property
+    def stdin(self):
+        return self.process.stdin
+
+    @property
+    def stdout(self):
+        return self.process.stdout
+
+    @property
+    def stderr(self):
+        return self.process.stderr
+
+    def wait(self, timeout=None):
+        """The exit code, after the ending. A wait that expires ends the execution."""
+        code = failed = None
+        if not self._wait_lock.acquire(blocking=False):
+            raise LaunchError('the child is already being waited for')
+        try:
+            if self.process is None or self._ended:
+                raise LaunchError('the launch has no live child to wait for')
+            try:
+                code = self._b.wait(self.process, timeout)
+            except BaseException as err:
+                failed = err
+            if self._close_due:         # an ending gave up on this wait and left it to us
+                self._close_once()
+        finally:
+            self._wait_lock.release()
+        if failed is not None:          # ended outside the lock: the ending takes it too
+            self._end(reason='the wait failed', outcome=None)
+            raise failed
+        with self._end_lock:            # an ending under way killed it: its code is no outcome
+            if self._ended:
+                raise LaunchError('the launch was ended while it was waited for')
+            if type(code) is not int:
+                self._end(reason='the child never exited', outcome=None)
+                raise LaunchError('the child has not exited')
+            self._end(reason='child exited', outcome=code)
+        return code
+
+    def cancel(self, *, reason='cancelled', outcome=None):
+        """From inside one of the start's own steps this only asks: the start ends itself
+        once the step returns, so nothing is created behind an ending already over."""
+        self._cancelled = reason
+        if self._starting == threading.get_ident():
+            return None
+        with self._end_lock:
+            if not self._started:       # nothing is ours to end, the journal included
+                self._ended = True
+                return None
+            return self._end(reason=reason, outcome=outcome)
+
+    def close(self):
+        """Ends a child that is still running; the ending closes our handles."""
+        if not self._ended:
+            self.cancel(reason='closed')
+
+    # ── the two ending steps that are this launch's own ──
+
+    def _revoke(self, execution=None):
+        super()._revoke(execution)
+        self._revoked = True
+
+    def _end_job_step(self, execution):
+        try:
+            try:
+                self._b.terminate_job(self.job)
+            finally:
+                if self.process is not None:
+                    self._stop_child()
+        finally:
+            if self.process is not None:
+                self._close_child()
+        self._job_ended = True
+
+    def _close_child(self):
+        """Closing a handle another thread waits on is undefined in Windows: when that wait
+        does not return in time, the waiter closes it once it does."""
+        self._close_due = True
+        if not self._wait_lock.acquire(timeout=self.quiescence_wait):
+            raise LaunchError('the child is still being waited for')
+        try:
+            self._close_once()
+        finally:
+            self._wait_lock.release()
+
+    def _close_once(self):
+        if not self._closed:
+            self._b.close_process(self.process)
+            self._closed = True
+
+    def _quarantine(self, why):
+        """Names the child: one that never reached the Job has no ownership record."""
+        if self.process is not None:
+            why = 'child pid %s created %s; %s' % (self.process.pid, self.process.create_time,
+                                                   why)
+        super()._quarantine(why)
+
+    def _stop_child(self):
+        """A child that never reached the Job is not ended by it. Neither call proves
+        anything (ending an exited process fails): the read-back does."""
+        for call in (lambda: self._b.terminate(self.process),
+                     lambda: self._b.wait(self.process, self.quiescence_wait)):
+            try:
+                call()
+            except Exception:
+                log.debug('stopping the child of %s', self.journal, exc_info=True)
+
+    def _read_back_step(self, execution, deadline=None):
+        """True when the process and the profile are both gone, the list of what may be
+        left otherwise, None when it cannot be told. The profile is deleted here, and only
+        once every earlier step held."""
+        if deadline is not None and self.clock() >= deadline:
+            return None
+        left = []
+        if self.process is not None:
+            started = self._b.process_started(self.process.pid)
+            if started is not None and type(started) is not int:
+                return None
+            if started == self.process.create_time:
+                left.append('process:%d' % self.process.pid)
+        if not self._profile_asked:
+            return left or True
+        if left or not (self._revoked and self._job_ended and self._quiescent):
+            return left + [self._tag]
+        if self._profile_made:          # a refused create may be somebody else's profile
+            self._b.delete_profile(self.profile)
+        exists = self._b.profile_exists(self.profile)
+        if exists is False:
+            return True
+        return [self._tag] if exists is True else None

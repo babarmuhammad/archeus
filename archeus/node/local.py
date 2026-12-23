@@ -267,7 +267,175 @@ def mxc_env(env, *, writable, readonly, path):
     return out
 
 
-class MxcLaunch:
+class JournalledLaunch:
+    """What every journalled launch shares, MXC and AppContainer: the claim on the
+    execution id and the ending. A subclass sets the state they read and supplies
+    `_end_job_step` and `_read_back_step`."""
+
+    def _claim(self):
+        if self.ledger is None:
+            return None
+        claim = (self._ledger_key(), self.journal)
+        with _MXC_CLAIMS_LOCK:
+            if claim in _MXC_CLAIMS:
+                raise staging.StageError('execution id is already being started')
+            _MXC_CLAIMS.add(claim)
+        return claim
+
+    def _ledger_key(self):
+        return os.path.normcase(os.path.abspath(self.ledger.root))
+
+    def cancel(self, *, reason='cancelled', outcome=None):
+        """Stop an execution and say how far the stop was verified. Idempotent: a second
+        call reports the first ending instead of ending anything twice (from another
+        thread, once that ending is over; from one of its own callbacks, None)."""
+        return self._end(reason=reason, outcome=outcome)
+
+    # ── the ending, in the order the audit froze (audit §2 'Cancellation') ──
+
+    def _end(self, *, reason, outcome):
+        """The order and the verdict are mxc_cancel's: revoke, end the Job through the
+        caller's own callback, wait for quiescence through the open handle, read the
+        owned resources back, record. Only a verified disposal of an execution whose
+        workload outcome was observed ends clean; every other verdict is quarantined."""
+        with self._end_lock:                                 # cancel and the drain race here
+            if self._ended:
+                return self.end_state
+            self._ended = True
+            self._quiet_why = self.verdict = self.facts = None
+            self._quiescent = False
+            fatal = None
+            try:
+                self.verdict = mxc_cancel.cancel(
+                    self.execution_id, self._revoke, self._end_job_step, self._wait_step,
+                    self._read_back_step,
+                    lambda execution, verdict, facts: self._record(verdict, facts, reason,
+                                                                   outcome),
+                    clock=self.clock, wait_s=self.quiescence_wait + MXC_READBACK_WAIT_S)
+            except BaseException as err:
+                self._quarantine('the ending did not finish: %s' % type(err).__name__)
+                fatal = None if isinstance(err, Exception) else err
+            clean = self.verdict == mxc_cancel.DISPOSED_VERIFIED
+            self.end_state = {'state': mxc_ledger.DEAD_CLEAN if clean
+                              else mxc_ledger.DEAD_UNVERIFIED,
+                              'reason': reason, 'quiescence': self._quiescence_text()}
+            if fatal is not None:
+                raise fatal
+            return self.end_state
+
+    def _revoke(self, execution=None):
+        if self.broker is not None:                          # admission first: no new request
+            self.broker.revoke(self.execution_id)
+
+    def _wait_step(self, execution, deadline):
+        """True once the Job reports no member within the bound, False when it still
+        has some at the bound, and a raise when it cannot be read at all. The count is
+        read through the caller's still open handle, as the isolation fence does; a
+        boundary that cannot answer leaves the end unverified, it never proves
+        cleanliness."""
+        self._quiet_why = None
+        self._quiescent = False
+        if self.boundary is None or self.job is None:
+            self._quiet_why = 'no boundary Job was held to read'
+            raise OSError(self._quiet_why)
+        count = getattr(self.boundary, 'job_active_processes', None)
+        if count is None:
+            self._quiet_why = 'the boundary supplies no Job process count'
+            raise OSError(self._quiet_why)
+        limit = self._now() + self.quiescence_wait
+        while True:
+            try:
+                n = count(self.job)
+            except Exception as err:
+                self._quiet_why = 'the Job count failed: %s' % type(err).__name__
+                raise
+            if type(n) is int and n == 0:
+                self._quiescent = True
+                return True
+            if self._now() >= limit:
+                self._quiet_why = 'the Job answered %r, not zero members' % (n,)
+                return False
+            self.pause(MXC_QUIESCENCE_POLL_S)
+
+    def _now(self):
+        now = self.clock()
+        if type(now) not in (int, float) or not _finite(now):
+            self._quiet_why = 'the clock gave no usable reading'
+            raise OSError(self._quiet_why)
+        return now
+
+    def _record(self, verdict, facts, reason, outcome):
+        """What mxc_cancel asks to be persisted, and the verdict that really was. A
+        verified disposal is journalled only for an observed workload outcome; every
+        other ending is a quarantine, and a journal that refuses either write is one
+        too."""
+        if verdict is None:                      # the read of what is already on record
+            if self.ledger is None or not self._quarantined():
+                return None
+            return mxc_cancel.QUARANTINE_UNVERIFIED
+        self.facts = facts
+        if verdict != mxc_cancel.DISPOSED_VERIFIED:
+            self._quarantine('%s: %s' % (verdict, self._quiescence_text() or
+                                         ', '.join('%s %s' % item
+                                                   for item in sorted(facts['faults'].items()))
+                                         or 'not verified'))
+            return verdict
+        if outcome is None:
+            self._quarantine('no workload outcome was observed (%s)' % reason)
+            return mxc_cancel.QUARANTINE_UNVERIFIED
+        try:
+            self._stand_down()
+            self.ledger.append(self.journal, 'disposal', verified_absent=True)
+            self.ledger.complete(self.journal, outcome)
+        except Exception as err:
+            self._quarantine('completion unrecorded: %s' % type(err).__name__)
+            return mxc_cancel.QUARANTINE_UNVERIFIED
+        return verdict
+
+    def _stand_down(self):
+        """A clean end retires the watchdog only if it is still armed, so it never fired
+        or lost its reading while this launch ran, and only if this launch is the one job
+        it holds: a watchdog shared with other jobs stays armed for them."""
+        if self.watchdog is None:
+            return
+        report = self.watchdog.report(self.journal)
+        if report['state'] != mxc_watchdog.ARMED:
+            raise staging.StageError('the watchdog is %s: %s' % (report['state'],
+                                                                report['reason']))
+        if report['recorded'] == [self.journal]:
+            self.watchdog.stand_down('launch ended')
+
+    def _quiescence_text(self):
+        faults = (self.facts or {}).get('faults', {})
+        steps = ['%s %s' % (name, faults[name]) for name in ('revoke_admission', 'end_job')
+                 if name in faults]
+        parts = (['an ending step failed: %s' % ', '.join(steps)] if steps else []) + (
+            [self._quiet_why] if self._quiet_why else [])
+        return '; '.join(parts) or None
+
+    def _quarantine(self, why):
+        """The evidence that an end was not verified. The quarantine is written once, and
+        a quarantine that cannot be written never turns an unverified end into a clean
+        one: the state stays DEAD_UNVERIFIED either way."""
+        if self.ledger is None:
+            return
+        try:
+            if self._quarantined():
+                return
+            self.ledger.append(self.journal, 'quarantine',
+                               reason=str(why)[:200] or 'end unverified')
+        except Exception:
+            pass                                       # the ledger keeps what it could
+
+    def _quarantined(self):
+        if self.ledger is None:
+            return True
+        rows, _ = mxc_ledger.read_records(
+            self.ledger.journal(self.journal) or b'', self.journal)
+        return any(row['op'] == 'quarantine' for row in rows)
+
+
+class MxcLaunch(JournalledLaunch):
     """One MXC execution, wired to the native transport and to Core's ledger.
 
     Everything it can touch is injected: the Win32 api, Core's boundary, the ledger,
@@ -395,16 +563,6 @@ class MxcLaunch:
                 with _MXC_CLAIMS_LOCK:
                     _MXC_CLAIMS.discard(claim)
 
-    def _claim(self):
-        if self.ledger is None:
-            return None
-        claim = (self._ledger_key(), self.journal)
-        with _MXC_CLAIMS_LOCK:
-            if claim in _MXC_CLAIMS:
-                raise staging.StageError('MXC execution id is already being started')
-            _MXC_CLAIMS.add(claim)
-        return claim
-
     def _start_claimed(self, job):
         if self.ledger is not None and self.ledger.journal(self.journal) is not None:
             # a journal means this execution id already ran, or half-ran: reconciled at
@@ -520,9 +678,6 @@ class MxcLaunch:
             self._resource = record
             _MXC_LIVE.add(self)
 
-    def _ledger_key(self):
-        return os.path.normcase(os.path.abspath(self.ledger.root))
-
     # ── the streams, and the two exits that are never mixed up ──
 
     @property
@@ -593,48 +748,6 @@ class MxcLaunch:
             self.launcher_exit, lambda: self.workload_reader(self.process), expected)
         return self.bound.workload_exit if self.bound.succeeded else None
 
-    def cancel(self, *, reason='cancelled', outcome=None):
-        """Stop an execution and say how far the stop was verified. Idempotent: a second
-        call reports the first ending instead of ending anything twice (from another
-        thread, once that ending is over; from one of its own callbacks, None)."""
-        return self._end(reason=reason, outcome=outcome)
-
-    # ── the ending, in the order the audit froze (audit §2 'Cancellation') ──
-
-    def _end(self, *, reason, outcome):
-        """The order and the verdict are mxc_cancel's: revoke, end the Job through the
-        caller's own callback, wait for quiescence through the open handle, read the
-        owned resources back, record. Only a verified disposal of an execution whose
-        workload outcome was observed ends clean; every other verdict is quarantined."""
-        with self._end_lock:                                 # cancel and the drain race here
-            if self._ended:
-                return self.end_state
-            self._ended = True
-            self._quiet_why = self.verdict = self.facts = None
-            self._quiescent = False
-            fatal = None
-            try:
-                self.verdict = mxc_cancel.cancel(
-                    self.execution_id, self._revoke, self._end_job_step, self._wait_step,
-                    self._read_back_step,
-                    lambda execution, verdict, facts: self._record(verdict, facts, reason,
-                                                                   outcome),
-                    clock=self.clock, wait_s=self.quiescence_wait + MXC_READBACK_WAIT_S)
-            except BaseException as err:
-                self._quarantine('the ending did not finish: %s' % type(err).__name__)
-                fatal = None if isinstance(err, Exception) else err
-            clean = self.verdict == mxc_cancel.DISPOSED_VERIFIED
-            self.end_state = {'state': mxc_ledger.DEAD_CLEAN if clean
-                              else mxc_ledger.DEAD_UNVERIFIED,
-                              'reason': reason, 'quiescence': self._quiescence_text()}
-            if fatal is not None:
-                raise fatal
-            return self.end_state
-
-    def _revoke(self, execution=None):
-        if self.broker is not None:                          # admission first: no new request
-            self.broker.revoke(self.execution_id)
-
     def _end_job_step(self, execution):
         """The caller's own callback ends the tree (it must terminate the Job, never
         close it: the count is still to be read through the open handle). Our handles
@@ -646,43 +759,6 @@ class MxcLaunch:
             close = getattr(self.process, 'close', None)     # our handles, never the Job's
             if close is not None:
                 close()
-
-    def _wait_step(self, execution, deadline):
-        """True once the Job reports no member within the bound, False when it still
-        has some at the bound, and a raise when it cannot be read at all. The count is
-        read through the caller's still open handle, as the isolation fence does; a
-        boundary that cannot answer leaves the end unverified, it never proves
-        cleanliness."""
-        self._quiet_why = None
-        self._quiescent = False
-        if self.boundary is None or self.job is None:
-            self._quiet_why = 'no boundary Job was held to read'
-            raise OSError(self._quiet_why)
-        count = getattr(self.boundary, 'job_active_processes', None)
-        if count is None:
-            self._quiet_why = 'the boundary supplies no Job process count'
-            raise OSError(self._quiet_why)
-        limit = self._now() + self.quiescence_wait
-        while True:
-            try:
-                n = count(self.job)
-            except Exception as err:
-                self._quiet_why = 'the Job count failed: %s' % type(err).__name__
-                raise
-            if type(n) is int and n == 0:
-                self._quiescent = True
-                return True
-            if self._now() >= limit:
-                self._quiet_why = 'the Job answered %r, not zero members' % (n,)
-                return False
-            self.pause(MXC_QUIESCENCE_POLL_S)
-
-    def _now(self):
-        now = self.clock()
-        if type(now) not in (int, float) or not _finite(now):
-            self._quiet_why = 'the clock gave no usable reading'
-            raise OSError(self._quiet_why)
-        return now
 
     def _read_back_step(self, execution, deadline=None):
         """True only when the injected reader verified every owned resource absent: it
@@ -714,76 +790,6 @@ class MxcLaunch:
         if invalid or [row['op'] for row in rows] != ['intent', 'ownership']:
             raise ValueError('verified ownership required')
         return rows[-1]
-
-    def _record(self, verdict, facts, reason, outcome):
-        """What mxc_cancel asks to be persisted, and the verdict that really was. A
-        verified disposal is journalled only for an observed workload outcome; every
-        other ending is a quarantine, and a journal that refuses either write is one
-        too."""
-        if verdict is None:                      # the read of what is already on record
-            if self.ledger is None or not self._quarantined():
-                return None
-            return mxc_cancel.QUARANTINE_UNVERIFIED
-        self.facts = facts
-        if verdict != mxc_cancel.DISPOSED_VERIFIED:
-            self._quarantine('%s: %s' % (verdict, self._quiescence_text() or
-                                         ', '.join('%s %s' % item
-                                                   for item in sorted(facts['faults'].items()))
-                                         or 'not verified'))
-            return verdict
-        if outcome is None:
-            self._quarantine('no workload outcome was observed (%s)' % reason)
-            return mxc_cancel.QUARANTINE_UNVERIFIED
-        try:
-            self._stand_down()
-            self.ledger.append(self.journal, 'disposal', verified_absent=True)
-            self.ledger.complete(self.journal, outcome)
-        except Exception as err:
-            self._quarantine('completion unrecorded: %s' % type(err).__name__)
-            return mxc_cancel.QUARANTINE_UNVERIFIED
-        return verdict
-
-    def _stand_down(self):
-        """A clean end retires the watchdog only if it is still armed, so it never fired
-        or lost its reading while this launch ran, and only if this launch is the one job
-        it holds: a watchdog shared with other jobs stays armed for them."""
-        if self.watchdog is None:
-            return
-        report = self.watchdog.report(self.journal)
-        if report['state'] != mxc_watchdog.ARMED:
-            raise staging.StageError('the watchdog is %s: %s' % (report['state'],
-                                                                report['reason']))
-        if report['recorded'] == [self.journal]:
-            self.watchdog.stand_down('launch ended')
-
-    def _quiescence_text(self):
-        faults = (self.facts or {}).get('faults', {})
-        steps = ['%s %s' % (name, faults[name]) for name in ('revoke_admission', 'end_job')
-                 if name in faults]
-        parts = (['an ending step failed: %s' % ', '.join(steps)] if steps else []) + (
-            [self._quiet_why] if self._quiet_why else [])
-        return '; '.join(parts) or None
-
-    def _quarantine(self, why):
-        """The evidence that an end was not verified. The quarantine is written once, and
-        a quarantine that cannot be written never turns an unverified end into a clean
-        one: the state stays DEAD_UNVERIFIED either way."""
-        if self.ledger is None:
-            return
-        try:
-            if self._quarantined():
-                return
-            self.ledger.append(self.journal, 'quarantine',
-                               reason=str(why)[:200] or 'end unverified')
-        except Exception:
-            pass                                       # the ledger keeps what it could
-
-    def _quarantined(self):
-        if self.ledger is None:
-            return True
-        rows, _ = mxc_ledger.read_records(
-            self.ledger.journal(self.journal) or b'', self.journal)
-        return any(row['op'] == 'quarantine' for row in rows)
 
 
 class CutText(str):
