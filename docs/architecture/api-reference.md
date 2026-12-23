@@ -77,6 +77,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/provider-terms/{id}` | admin | required | — | `DecideProviderTermsRequest` | `ProviderTermsDecided` |
 | GET | `/v1/harnesses` | observe | — | — | — | `HarnessList` |
 | GET | `/v1/accounts` | observe | — | — | — | `AccountList` |
+| GET | `/v1/models` | observe | — | — | — | `ModelList` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
@@ -334,6 +335,22 @@ interface Card {
   type: 'mission_proposal' | 'plan' | 'approval' | 'route_explanation' | 'diff' | 'verification' | 'digest' | 'mission' | 'idea' | 'challenge' | 'clarification' | 'knowledge' | 'status' | 'estop' | 'stop' | 'change' | 'cancel' | 'resume' | 'pause';
   ref: Subject;
   [field: string]: unknown;
+}
+```
+
+### `CatalogueModel`
+
+```ts
+interface CatalogueModel {
+  harness_id: string;
+  id: string;
+  name: string;
+  family: string | null;
+  provider: string | null;
+  context_window: number | null;
+  efforts: string[];
+  source: 'bundled' | 'cache' | 'pi_package';
+  observed_at: string | null;
 }
 ```
 
@@ -1275,6 +1292,44 @@ interface MissionPlan {
 interface MissionStopped {
   mission_id: string;
   stopped: string[];
+}
+```
+
+### `ModelList`
+
+```ts
+interface ModelList {
+  tools: ModelTool[];
+  catalogue: CatalogueModel[];
+  offers: ModelOffer[];
+}
+```
+
+### `ModelOffer`
+
+```ts
+interface ModelOffer {
+  harness_id: string;
+  account_id: string;
+  account_label: string;
+  model_id: string;
+  name: string;
+  context_window: number | null;
+  state: 'AVAILABLE' | 'NOT_CONFIGURED' | 'DISABLED' | 'HARNESS_UNSUPPORTED' | 'AUTH_REQUIRED' | 'HEALTH_CHECK_FAILED' | 'UNAVAILABLE';
+  reason: string | null;
+  until: string | null;
+  served_at: string | null;
+}
+```
+
+### `ModelTool`
+
+```ts
+interface ModelTool {
+  harness_id: string;
+  name: string;
+  installed: boolean;
+  notes: string[];
 }
 ```
 

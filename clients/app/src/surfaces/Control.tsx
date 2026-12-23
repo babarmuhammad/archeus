@@ -15,6 +15,7 @@ import {
   type HarnessList,
   type MetricsDaily,
   type MissionList,
+  type ModelList,
   type OptInList,
   type PairingCode,
   type ProjectList,
@@ -37,6 +38,7 @@ import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
+import { byTool, catalogueNote, offerWords } from '../state/models.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
@@ -405,6 +407,57 @@ function AutomationRuns({ id }: { id: string }) {
 
 // ── resources (§6.4): harness, account and model are three things ──
 
+// ADR-0036: Core decides each offer's state; this only puts it in words, and the
+// catalogue is never listed as something that can run
+function Models() {
+  const m = useRead<ModelList>(paths.listModels());
+  return (
+    <Section title="Models" actions={<Fresh snap={m} />}>
+      <Loadable snap={m} what="the models">
+        {(l) =>
+          l.tools.length ? (
+            <>
+              {byTool(l).map(({ tool, offers, catalogue }) => (
+                <div key={tool.harness_id} className="model-tool" data-model-tool={tool.harness_id}>
+                  <h3>
+                    {tool.name}
+                    {tool.installed ? null : <span className="muted"> · not installed on this computer</span>}
+                  </h3>
+                  {offers.length ? (
+                    <ul className="list">
+                      {offers.map((o) => (
+                        <li key={tupleKey(o.account_id, o.model_id)} data-offer={o.model_id}>
+                          <strong>{o.name}</strong> · {o.account_label}
+                          <br />
+                          {offerWords(o)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {tool.notes.map((n) => (
+                    <p key={n} className="hint">
+                      {n}
+                    </p>
+                  ))}
+                  {!offers.length && !tool.notes.length ? <p className="hint">No model of {tool.name} is listed as runnable.</p> : null}
+                  {catalogue.length ? (
+                    <details className="details">
+                      <summary>{catalogueNote(catalogue)}</summary>
+                      <p>{catalogue.map((c) => c.name).join(', ')}</p>
+                    </details>
+                  ) : null}
+                </div>
+              ))}
+            </>
+          ) : (
+            <Empty>Archeus knows of no tool that runs models.</Empty>
+          )
+        }
+      </Loadable>
+    </Section>
+  );
+}
+
 function ResourcesSection() {
   const h = useRead<HarnessList>(paths.listHarnesses());
   const a = useRead<AccountList>(paths.listAccounts());
@@ -446,6 +499,7 @@ function ResourcesSection() {
           )}
         </Loadable>
       </Section>
+      <Models />
       <Section title="Accounts">
         <Loadable snap={a} what="the accounts">
           {(l) => (

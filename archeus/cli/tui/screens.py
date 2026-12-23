@@ -1307,6 +1307,60 @@ def _account_shaped(x):
     return all(k in x for k in ACCOUNT_KEYS) and (rp is None or all(k in rp for k in POLICY_KEYS))
 
 
+#: an offer's state in words (ADR-0036); the web client's are state/models.ts
+OFFER_WORDS = {'AVAILABLE': 'Ready', 'NOT_CONFIGURED': 'Not set up', 'DISABLED': 'Turned off',
+               'HARNESS_UNSUPPORTED': 'Cannot run here', 'AUTH_REQUIRED': 'Sign-in needed',
+               'HEALTH_CHECK_FAILED': 'Not responding', 'UNAVAILABLE': 'At its limit'}
+SOURCE_WORDS = {'bundled': 'built-in list', 'cache': 'list saved from the provider',
+                'pi_package': 'list shipped with pi'}
+#: a catalogue can hold over a thousand names; the screen names this many
+CATALOGUE_NAMES = 40
+
+
+def _offer_words(app, o):
+    said = OFFER_WORDS.get(o['state'], 'Cannot run')
+    if o['state'] == 'AVAILABLE':
+        said += (' · last answered %s' % ago(app, o['served_at']) if o['served_at']
+                 else ' · unproven, no answer from it recorded yet')
+        return '%s. %s' % (said, o['reason']) if o['reason'] else said
+    if o['until']:
+        said += ' until %s UTC' % o['until'][:16].replace('T', ' ')
+    return '%s: %s' % (said, o['reason'])
+
+
+def _models_part(app, doc):
+    doc.h('Models' + fresh(app, endpoints.list_models()))
+    got = doc.load(endpoints.list_models(), 'the models')
+    if got is None:
+        return
+    if not got['tools']:
+        doc.empty('Archeus knows of no tool that runs models.')
+    for t in got['tools']:
+        hid = t['harness_id']
+        doc.add('  ' + T(app, t['name'], bold=True) + app.st.paint(
+            '' if t['installed'] else ' · not installed on this computer', 'text-2'))
+        offers = [o for o in got['offers'] if o['harness_id'] == hid]
+        for o in offers:
+            doc.add('    ' + T(app, o['name']) + app.st.paint(' · ', 'text-2')
+                    + T(app, o['account_label']))
+            doc.hint(_offer_words(app, o), indent=6)
+        for n in t['notes']:
+            doc.hint(n, indent=4)
+        if not offers and not t['notes']:
+            doc.hint('No model of %s is listed as runnable.' % t['name'], indent=4)
+        rows = [m for m in got['catalogue'] if m['harness_id'] == hid]
+        if rows:
+            first = rows[0]
+            doc.hint('%d %s in its catalogue (%s%s)' % (
+                len(rows), 'model' if len(rows) == 1 else 'models',
+                SOURCE_WORDS.get(first['source'], first['source']),
+                ', %s' % ago(app, first['observed_at']) if first['observed_at'] else ''),
+                indent=4)
+            more = len(rows) - CATALOGUE_NAMES
+            doc.hint(', '.join(m['name'] for m in rows[:CATALOGUE_NAMES])
+                     + (' and %d more' % more if more > 0 else ''), indent=6)
+
+
 def resources_section(app, doc):
     doc.h('Harnesses' + fresh(app, endpoints.list_harnesses()))
     hl = doc.load(endpoints.list_harnesses(), 'the harnesses')
@@ -1325,6 +1379,7 @@ def resources_section(app, doc):
                 doc.add('    ' + app.st.paint('cannot start ', 'text-2') + T(app, '%s · %s' % (
                     'next try at %s' % b['until'] if b['state'] == 'open'
                     else 'one task may try now', b.get('error') or 'no reason recorded')))
+    _models_part(app, doc)
     doc.h('Accounts')
     _add_account(app, doc, hl)
     al = doc.load(endpoints.list_accounts(), 'the accounts')

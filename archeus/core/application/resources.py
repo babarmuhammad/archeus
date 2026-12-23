@@ -1071,6 +1071,92 @@ class Resources:
             out[a.id] = dict(v, calls=True)
         return [out[k] for k in sorted(out)]
 
+    def models(self, conn, public_homes=None):
+        """GET /v1/models (ADR-0036 §7): the catalogue and the offers, never mixed.
+        Built from disk and the database: no adapter here may fetch, start a
+        process or read a login."""
+        from ...harnesses.calls import CodexCatalogue, tool_name
+        from ..routing.availability import offer_state
+        from .public import system_value
+        now = time.time()
+        ids_, adapters = self.registry.ids(), {}
+        for a in [*[self.registry.get(i) for i in ids_], *self.callers, CodexCatalogue()]:
+            if callable(getattr(a, 'model_catalogue', None)):
+                adapters.setdefault(a.id, a)        # an executor first, else its caller
+        policies = {r.entity.account_id: r.entity
+                    for r in rows.where(conn, entities.ResourcePolicy)}
+        accounts = [r.entity for r in rows.where(conn, entities.Account)]
+        served = _served(conn)
+        tools, catalogue, offers = [], [], []
+        for hid in sorted(adapters):
+            ad, notes, listed = adapters[hid], [], []
+            try:
+                installed = bool(ad.discover().installed)
+                listed = ad.model_catalogue()
+            except Exception as ex:             # the type only: the message can carry a path
+                log.warning('models: %s listing failed: %s', hid, type(ex).__name__)
+                installed, notes = False, ['Archeus could not read its list of models.']
+            name = tool_name(hid)
+            tool = {'name': name, 'installed': installed,
+                    'served': getattr(ad, 'runs', True), 'breaker': breaker(conn, hid, now)}
+            by_id = {m['id']: m for m in listed}
+            catalogue += [dict(m, harness_id=hid) for m in listed]
+            mine = [a for a in accounts if a.harness_id == hid]
+            if not tool['served']:
+                notes.append('Archeus cannot run work with %s yet; its models are listed for '
+                             'reference.' % name)
+            elif not mine:
+                notes.append('No account is added for %s, so none of its models is listed as '
+                             'runnable.' % name)
+            for a in mine:
+                try:
+                    known, note = ad.known_models(a.home_ref)
+                except Exception as ex:
+                    log.warning('models: %s account listing failed: %s', hid, type(ex).__name__)
+                    known, note = [], 'Archeus could not read which models it can run.'
+                if note:
+                    notes.append('%s: %s' % (a.label, _note_text(note, conn, (None, ()))))
+                p = policies.get(a.id)
+                state = offer_state({
+                    'health': a.health, 'limited_until': a.limited_until,
+                    'policy': None if p is None else effective_policy(p),
+                    'usage': _unexpired(latest_usage(conn, a.id), now),
+                    'ledger': ledger_totals(conn, a.id, _iso(now)[:10], now)}, tool)
+                for mid in known:
+                    m = by_id.get(mid)
+                    offers.append(dict(
+                        state, harness_id=hid, account_id=a.id, account_label=a.label,
+                        model_id=mid,
+                        # an id the catalogue does not hold is a family alias (`opus`)
+                        name=m['name'] if m else mid if '/' in mid else
+                        '%s (newest)' % mid.capitalize(),
+                        context_window=m and m['context_window'],
+                        served_at=_served_at(served.get(a.id, ()), mid)))
+            tools.append({'harness_id': hid, 'name': name, 'installed': installed,
+                          'notes': notes})
+        return system_value({'tools': tools, 'catalogue': catalogue, 'offers': offers},
+                            public_homes if public_homes is not None
+                            else homes(conn, None, ()),
+                            authored=(('offers', 'account_label'),))
+
+
+def _served(conn):
+    """{account_id: [(model, when)]} of the requests a provider answered (P21).
+    ponytail: reads every execution; index by account if the read gets slow."""
+    out = {}
+    for r in rows.where(conn, entities.Execution):
+        e = r.entity
+        if e.served_model and e.served_level in ('SERVED', 'BILLED'):
+            out.setdefault(e.account_id, []).append((e.served_model, r.updated_at))
+    return out
+
+
+def _served_at(served, model_id):
+    """When *model_id* (or a model of that family alias) last answered, or None."""
+    from claude_sessions import models
+    return max((at for m, at in served
+                if model_id in (m, models.alias(m), models.family(m))), default=None)
+
 
 # ── views ──────────────────────────────────────────────────────────────────
 

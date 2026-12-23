@@ -122,16 +122,19 @@ export const RULES: Record<string, string[]> = {
   "account": [
     "/v1/accounts",
     "/v1/accounts/{id}/claude-md",
+    "/v1/models",
     "/v1/attention"
   ],
   "resource_policy": [
-    "/v1/accounts"
+    "/v1/accounts",
+    "/v1/models"
   ],
   "opt_in": [
     "/v1/opt-ins"
   ],
   "harness": [
-    "/v1/harnesses"
+    "/v1/harnesses",
+    "/v1/models"
   ],
   "route_decision": [
     "/v1/world/graph**",

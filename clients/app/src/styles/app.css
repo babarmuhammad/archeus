@@ -1770,7 +1770,8 @@ dialog.command input[data-ready='reconnecting'] {
   overflow-wrap: anywhere;
 }
 
-.device-group h3 {
+.device-group h3,
+.model-tool h3 {
   color: var(--text-2);
 }
 

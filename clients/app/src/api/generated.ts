@@ -140,6 +140,18 @@ export interface Card {
   [field: string]: unknown;
 }
 
+export interface CatalogueModel {
+  harness_id: string;
+  id: string;
+  name: string;
+  family: string | null;
+  provider: string | null;
+  context_window: number | null;
+  efforts: string[];
+  source: 'bundled' | 'cache' | 'pi_package';
+  observed_at: string | null;
+}
+
 export interface Check {
   name: string;
   kind: 'command' | 'git' | 'state';
@@ -790,6 +802,32 @@ export interface MissionPlan {
 export interface MissionStopped {
   mission_id: string;
   stopped: string[];
+}
+
+export interface ModelList {
+  tools: ModelTool[];
+  catalogue: CatalogueModel[];
+  offers: ModelOffer[];
+}
+
+export interface ModelOffer {
+  harness_id: string;
+  account_id: string;
+  account_label: string;
+  model_id: string;
+  name: string;
+  context_window: number | null;
+  state: 'AVAILABLE' | 'NOT_CONFIGURED' | 'DISABLED' | 'HARNESS_UNSUPPORTED' | 'AUTH_REQUIRED' | 'HEALTH_CHECK_FAILED' | 'UNAVAILABLE';
+  reason: string | null;
+  until: string | null;
+  served_at: string | null;
+}
+
+export interface ModelTool {
+  harness_id: string;
+  name: string;
+  installed: boolean;
+  notes: string[];
 }
 
 export interface OptIn {
@@ -1949,6 +1987,7 @@ export const paths = {
   listProviderTerms: () => '/v1/provider-terms',
   listHarnesses: () => '/v1/harnesses',
   listAccounts: () => '/v1/accounts',
+  listModels: () => '/v1/models',
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   getExecution: (id: string) => '/v1/executions/' + seg(id),
@@ -2091,6 +2130,8 @@ export const api = {
     send<HarnessList>('GET', paths.listHarnesses()),
   listAccounts: (send: Send) =>
     send<AccountList>('GET', paths.listAccounts()),
+  listModels: (send: Send) =>
+    send<ModelList>('GET', paths.listModels()),
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>

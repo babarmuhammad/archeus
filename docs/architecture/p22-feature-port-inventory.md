@@ -28,7 +28,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 16 | Accounts and usage | Client usage and client project usage | gui_api.py client_usage, client_project; client_state | none | missing | S | leave | fold into the usage view; no separate screen needed | - |
 | 17 | Accounts and usage | Account rotation on limit with notice | limit_hook.py; quota.py; rotate.py; gui_api.py rotate_state | router fallback; GET /v1/route-decisions; state/notify.ts | covered | S | leave | V1 router does the rotation; notification path exists in the SPA | - |
 | 18 | Accounts and usage | Provider profiles and failover proxy (add, save, delete, serve, stop) | failover.py; gateway.py; proxy_base.py; omniroute.py; ui.py _failover_menu; gui_api.py provider_* | archeus/node/broker.py provider_proxy path; GET /v1/provider-terms | partial | L | owner | a separate proxy service; the user decides whether it stays a sidecar or moves into Core | archeus/node/broker.py:159, 225, 283: provider_proxy upstream kind exists. Partial confirmed; add, save, serve and stop of profiles are not routes. |
-| 19 | Accounts and usage | Model catalogue and harness model lists | models.py; gui_api.py provider_models, harness_models | none; P22 plan moves the catalogue into Core as GET /v1/models (not built) | missing | M | port | already planned in the P22 orchestration foundations | No /v1/models in routes.py ROUTES or clients/app/src. Confirmed missing. |
+| 19 | Accounts and usage | Model catalogue and harness model lists | models.py; gui_api.py provider_models, harness_models | GET /v1/models (catalogue and offers apart); Models in Control > Resources and the terminal Resources screen | covered | M | port | already planned in the P22 orchestration foundations | GET /v1/models built (fyq1769): routes.py, resources.py `models`, routing/availability.py. It lists only what is already on disk or recorded: no network refresh, and pi offers appear once a routing snapshot has asked pi. |
 | 20 | Accounts and usage | Harness setup, doctor and update | gui_api.py harness_setup, harness_doctor, harness_update; main.py _harnesses_screen | GET /v1/harnesses, GET /v1/health; archeus doctor verb | partial | M | port | read side exists; setup and update actions are not routes | - |
 | 21 | Accounts and usage | Codex and pi harness screens | codex.py; pi.py; app.js HARNESS_TABS | archeus/harnesses/claude_code only; Codex adapter planned for P23 | missing | L | owner | P23 owns Codex; pi has no V1 plan yet | archeus/harnesses/ holds claude_code, fake, fake_agent only; no codex or pi module. Confirmed missing. |
 | 22 | Project memory and CLAUDE.md | Project memory graph and entity view | memory.py, memhub.py, memory_map; gui_api.py memory_map, memory_entity, memory_state, memory_progress; app.js Memory tab | GET /v1/knowledge, GET /v1/world/graph; components/Relations.tsx | partial | L | port | knowledge and graph exist; the memory map screen is a new build | routes.py:1225 GET /v1/world/graph, 1238 GET /v1/knowledge; clients/app/src/graph/relations.ts:29; components/Relations.tsx; surfaces/World.tsx:20, 26 (Projects and Knowledge tabs). Partial confirmed; memory map screen not built. |
@@ -72,13 +72,13 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 7 |
+| covered | 8 |
 | partial | 36 |
-| missing | 18 |
+| missing | 17 |
 | all rows | 61 |
 
 ## Totals per recommendation
