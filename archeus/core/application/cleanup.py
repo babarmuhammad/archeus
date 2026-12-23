@@ -250,8 +250,8 @@ def _view(preview):
             'conversations': sorted(({'project': i['project'], 'date': i['date'], 'bytes': i['size']}
                                      for i in a['items'] if i['group'] == 'conversations'),
                                     key=lambda c: (c['date'], c['project']))})
-    return dict({g: _total([i for i in everything if i['group'] == g]) for g in GROUPS},
-                state='ready', preview_id=preview['id'], accounts=accounts)
+    return {**{g: _total([i for i in everything if i['group'] == g]) for g in GROUPS},
+            'state': 'ready', 'preview_id': preview['id'], 'accounts': accounts}
 
 
 def _not_yet(state):
@@ -390,7 +390,7 @@ class Cleaner:
                 'stopped': stopped}})
         except Exception:       # the files are gone: the person is still told what happened
             log.exception('disk clean-up: the event was not recorded')
-        return dict(done, state='done', stopped=stopped, skipped=skipped)
+        return {**done, 'state': 'done', 'stopped': stopped, 'skipped': skipped}
 
     def _take(self, preview, groups, done, skipped):
         """Remove the shown files, counting into *done* as it goes."""

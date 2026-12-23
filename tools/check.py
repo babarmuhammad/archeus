@@ -21,7 +21,13 @@ ROOT = Path(__file__).resolve().parent.parent
 GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_schema.py',
          'tests/v1/unit/test_mutation_suites_parse.py', 'tests/v1/unit/test_planning_units.py',
          'tests/v1/unit/test_gaps_api_schemas.py',
-         'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py')
+         'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py',
+         # these read the whole source tree, so they name no module a change could match
+         'tests/v1/unit/test_guards.py', 'tests/v1/unit/test_policy_boundaries.py',
+         'tests/v1/unit/test_pv20_activate.py', 'tests/v1/unit/test_t144_log_guard.py',
+         'tests/v1/unit/test_v2_pv3_modality_pin.py', 'tests/v1/unit/test_v2_seams_pin.py',
+         'tests/test_encoding_and_atomicity.py', 'tests/test_persisted_scrub.py',
+         'tests/test_no_shadowed_tests.py')
 #: too slow for a gate that runs after every card; CI runs it
 SLOW = ('tests/v1/integration/test_verification.py',)
 #: patterns of tests that fail on the base too; the reason stands beside each
