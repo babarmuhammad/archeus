@@ -62,7 +62,10 @@ def reviewed(archeus_home, monkeypatch):
                     during(c, mid)
             return real(spec)
         monkeypatch.setattr(brain, 'call', call)
-        c = InProcessClient(archeus_home, callers=[brain], real_verification=True)
+        # Q449: the check needs a resource that neither did the work nor reviewed it
+        other = FakeCaller('other')
+        other.call = call
+        c = InProcessClient(archeus_home, callers=[brain, other], real_verification=True)
         cores.append(c)
         monkeypatch.setattr(support, 'idle', c._idle)
         _repo, mid = TV._mission(c, Rig(c), steps=[TV._write(TV.FIX), RESULT])
