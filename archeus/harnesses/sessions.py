@@ -219,6 +219,10 @@ class ClaudeCodeSessions:
         from claude_sessions import harnesses
         return home or harnesses.home_dir(self._legacy)
 
+    def versions_home(self, home):
+        """The folder whose `file-history` holds the saved file versions of a session."""
+        return self._home(home)
+
     def discover(self):
         from claude_sessions import config
         exe = config.get_claude_exe()

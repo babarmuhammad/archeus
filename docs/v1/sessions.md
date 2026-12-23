@@ -28,10 +28,30 @@ account. When there is none it says "No session is known to Archeus yet."
 | `manual`, `interactive_attached` | A session you work in yourself. |
 | `headless` | A session that belongs to an execution. It closes when the run ends. |
 
-A session page has three tabs. **Brief** shows what mattered, what changed since
+A session page has these tabs. **Brief** shows what mattered, what changed since
 the session last looked, what is unresolved and what to see next. It is rebuilt
 from Archeus's records; the transcript is not replayed. **Lineage** shows the
 earlier and later sessions. **Relations** shows what the session is linked to.
+
+## Saved file versions
+
+Claude Code keeps a copy of a file before it edits it. The **Versions** tab of a
+session (**V** in the terminal client), headed **Saved file versions**, lists the files that
+session edited, newest first, with the time of each saved version. Choose a file
+to see what changed between its last two versions, or pick any two. Added lines
+start with `+` and removed lines with `-`. The tab only reads: it restores and
+deletes nothing. It is not the **Checkpoints** tab of an execution, which is a
+hand-over note.
+
+It needs the **control** permission, like the transcript. Secrets and home
+folders are masked, so a change inside a masked value does not show. Masking
+works on known shapes of secrets, so do not treat a diff as safe to publish. A
+very large file is not compared, a long diff is cut with a line saying how much
+was left out, and a file that is not text is not shown.
+
+The tab says so when no version was saved, when saved versions cannot be matched
+to a file, when the tool of the session saves none (only Claude Code does
+today), and when the account folder is not on this computer.
 
 ## Resuming
 

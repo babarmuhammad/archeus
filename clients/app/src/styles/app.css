@@ -2042,6 +2042,68 @@ html[data-contrast='high'] {
   overflow-wrap: anywhere;
 }
 
+/* saved file versions (P22): a diff keeps its spaces and wraps; + and - carry the meaning, colour repeats it */
+.saved-files,
+.diff {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+
+.saved-files > li {
+  border-top: 1px solid var(--line);
+  padding: var(--space-3) 0;
+}
+
+.saved-files > li > .btn {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.pick label,
+.pick select {
+  max-width: 100%;
+}
+
+.diff {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  padding: var(--space-2) var(--space-3);
+}
+
+.diff li {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+}
+
+.diff li > span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff li.add {
+  color: var(--state-done);
+}
+
+.diff li.del {
+  color: var(--state-blocked);
+}
+
+.diff li.hunk,
+.diff li.note {
+  display: block;
+  color: var(--text-2);
+}
+
 .pager {
   display: flex;
   gap: var(--space-2);

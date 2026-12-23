@@ -112,6 +112,11 @@ def _columns(line, limit):
     return out + [cur]
 
 
+def wrap_exact(line, width):
+    """An already cleaned line in pieces that fit, its spaces kept (code, not prose)."""
+    return _columns(line, max(10, width))
+
+
 def wrap(text, width, indent=0):
     """Core prose wrapped to the width, already cleaned. `textwrap` counts
     characters, so a line of wide ones is cut again by columns: a line wider than

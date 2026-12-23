@@ -34,7 +34,7 @@ import { canCommand } from '../data/connection.ts';
 import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
+import { SessionCuration, Transcript, sessionTitle, SavedFiles } from './SessionRecord.tsx';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
@@ -896,6 +896,7 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
           <div role="tabpanel" id={`panel-${current}`} aria-labelledby={`tab-${current}`} className="panel">
             {current === 'brief' && <Brief id={id} />}
             {current === 'transcript' && <Transcript key={x.id} x={x} />}
+            {current === 'versions' && <SavedFiles key={x.id} x={x} />}
             {current === 'lineage' && (
               <ol className="list">
                 {[...(x.lineage ?? []), x.id, ...(x.targets ?? [])].map((y) => (

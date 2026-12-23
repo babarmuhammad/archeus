@@ -104,6 +104,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/sessions/{id}` | observe | — | — | — | `Session` |
 | GET | `/v1/sessions/{id}/brief` | observe | — | — | — | `SessionBrief` |
 | GET | `/v1/sessions/{id}/transcript` | control | — | `offset` | — | `SessionTranscript` |
+| GET | `/v1/sessions/{id}/file-versions` | control | — | — | — | `SessionFileVersions` |
+| GET | `/v1/sessions/{id}/file-versions/diff` | control | — | `file`, `from_v`, `to_v` | — | `SessionFileDiff` |
 | POST | `/v1/sessions` | control | required | — | `CreateSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/resume` | control | required | — | `ResumeSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/handoff` | control | required | — | `HandoffSessionRequest` | `SessionOutcome` |
@@ -2049,6 +2051,40 @@ interface SessionBrief {
   changes: Record<string, unknown>;
   context: Record<string, unknown>;
   [field: string]: unknown;
+}
+```
+
+### `SessionFileDiff`
+
+```ts
+interface SessionFileDiff {
+  status: 'ok' | 'binary' | 'gone' | 'unreadable' | 'too_large';
+  lines: Array<{
+    kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
+    text: string;
+  }>;
+  omitted: number;
+  cut_lines: number;
+  masked_only: boolean;
+}
+```
+
+### `SessionFileVersions`
+
+```ts
+interface SessionFileVersions {
+  status: 'ok' | 'unsupported' | 'none' | 'no_folder' | 'gone' | 'unreadable' | 'too_large';
+  recognised: boolean;
+  orphans: number;
+  files: {
+    id: string;
+    name: string;
+    versions: {
+      v: number;
+      mtime: number;
+      size: number;
+    }[];
+  }[];
 }
 ```
 

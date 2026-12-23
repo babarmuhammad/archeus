@@ -898,6 +898,25 @@ TYPES = {
         'offset': {'type': 'integer'}, 'next_offset': {'type': 'integer', 'nullable': True},
         'total': {'type': 'integer'}, 'omitted': {'type': 'integer'}},
         'required': ['status', 'messages', 'offset', 'next_offset', 'total', 'omitted']},
+    'SessionFileVersions': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'unsupported', 'none', 'no_folder', 'gone',
+                                              'unreadable', 'too_large']},
+        'recognised': {'type': 'boolean'}, 'orphans': {'type': 'integer'},
+        'files': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'name': {'type': 'string'},
+            'versions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                'v': {'type': 'integer'}, 'mtime': {'type': 'integer'},
+                'size': {'type': 'integer'}}, 'required': ['v', 'mtime', 'size']}}},
+            'required': ['id', 'name', 'versions']}}},
+        'required': ['status', 'recognised', 'orphans', 'files']},
+    'SessionFileDiff': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'binary', 'gone', 'unreadable', 'too_large']},
+        'lines': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
+            'text': {'type': 'string'}}, 'required': ['kind', 'text']}},
+        'omitted': {'type': 'integer'}, 'cut_lines': {'type': 'integer'},
+        'masked_only': {'type': 'boolean'}},
+        'required': ['status', 'lines', 'omitted', 'cut_lines', 'masked_only']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
         'mission': {'type': 'object', 'nullable': True}, 'changes': {'type': 'object'},
