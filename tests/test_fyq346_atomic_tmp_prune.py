@@ -1,10 +1,11 @@
 import os
 import time
 
-from claude_sessions import config
+from claude_sessions import config, proc
 
 
-def test_write_atomic_removes_stale_temp_siblings_of_a_killed_writer(tmp_path):
+def test_write_atomic_removes_stale_temp_siblings_of_a_killed_writer(tmp_path, monkeypatch):
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: False)   # the number may be in use here
     target = tmp_path / 'worklog.json'
     stale = tmp_path / 'worklog.json.4242.7.0a1b2c3d.tmp'
     fresh = tmp_path / 'worklog.json.4243.8.0a1b2c3e.tmp'

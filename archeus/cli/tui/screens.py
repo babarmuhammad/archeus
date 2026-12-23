@@ -1747,6 +1747,7 @@ def about(app, doc):
                 ('Workers', T(app, 'world %s · knowledge %s · intent %s · plan %s · policy %s' % (
                     h['world']['state'], h['knowledge']['state'], h['intent']['state'],
                     h['plan']['state'], h['policy']['state'])))])
+    _versions(app, doc)
     doc.h('This client')
     s = doc.load(endpoints.sync(), 'this client')
     if s is not None:
@@ -1765,6 +1766,27 @@ def about(app, doc):
     doc.act('R', 'Re-arm', 'control', lambda k, v: app.core.post(endpoints.rearm(),
                                                                   {'idempotency_key': k}),
             reread=[endpoints.health()])
+
+
+def _versions(app, doc):
+    """P22-42: Core words the status; nothing is checked until asked."""
+    doc.h('Installed tools and updates' + fresh(app, endpoints.list_updates()))
+    u = doc.load(endpoints.list_updates(), 'the versions')
+    if u is not None:
+        for x in u['tools']:
+            doc.add('  ' + T(app, x['name'], bold=True) + '  ' + app.st.paint('installed ', 'text-2')
+                    + T(app, x['installed'] or '—') + app.st.paint(' · newest known ', 'text-2')
+                    + T(app, x['newest'] or '—')
+                    + app.st.paint(' · checked %s' % ago(app, x['checked_at'])
+                                   if x['checked_at'] else '', 'text-2'))
+            doc.add('    ' + T(app, x['status']))
+            if x['command']:
+                doc.add('    ' + app.st.paint('update with ', 'text-2') + T(app, x['command']))
+        if u['checking']:
+            doc.add('  ' + app.st.paint('A check is still running.', 'text-2'))
+    doc.act('U', 'Check for updates', 'control',
+            lambda k, v: app.core.post(endpoints.check_updates(), {}),
+            reread=[endpoints.list_updates()])
 
 
 # ── inspectors ───────────────────────────────────────────────────────────────
@@ -2301,8 +2323,14 @@ def session_insp(app, doc, kind, sid, tab):
     _header(app, doc, x.get('title') or 'Session', 'session', x['state'], path,
             T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']))
     doc.add('  ' + resources(app, x))
+    if x.get('deleted_at'):
+        doc.hint('This session was deleted. Archeus keeps this record of it for the missions '
+                 'that used it.')
+        return
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
+    if x.get('delete_error'):
+        doc.hint('The last delete did not happen: ' + clean_title(x['delete_error']))
     if x['state'] != 'LOST' and x['mode'] != 'headless':
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
             'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
@@ -2319,6 +2347,14 @@ def session_insp(app, doc, kind, sid, tab):
         'title': v.get('title') or None, 'idempotency_key': k}),
         fields=[('title', 'Name (empty goes back to none)', False)],
         reread=reread, ident='rename:' + sid)
+    doc.act('D', 'Delete', 'admin', lambda k, v: app.core.post(endpoints.delete_session(sid), {
+        'expected_version': x.get('version'), 'idempotency_key': k}),
+        confirm='Delete “%s” (%s)? Its conversation file on this computer is removed; files '
+                'of its subagents and tool results stay here. Close its terminal first. This '
+                'cannot be undone. Missions and their history stay.'
+                % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id']),
+        disabled='Close the session first.' if x['state'] == 'OPEN' else None,
+        reread=reread, ident='delete:' + sid)
     harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
     doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
         'request_id': k, 'harness_id': v['harness'],

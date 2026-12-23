@@ -16,6 +16,8 @@ provider session is looked for.
 import logging
 import os
 import sys
+import threading
+import time
 from datetime import datetime, timezone
 
 from ...harnesses import sessions as SA
@@ -35,6 +37,8 @@ log = logging.getLogger('archeus.sessions')
 #: the newest messages kept, and the largest file read at all
 TRANSCRIPT_PAGE, TRANSCRIPT_CHARS, TRANSCRIPT_TURNS = 100, 20000, 5000
 TRANSCRIPT_BYTES = 256 * 1024 * 1024
+#: a conversation written to this lately may still be open in a terminal
+RECENT_S = 120
 
 
 class Refused(Conflict):
@@ -71,6 +75,8 @@ class SessionService:
     def __init__(self, db, *, system, adapters, node):
         self.db, self.system, self.node = db, system, node
         self.adapters = {a.id: a for a in adapters}
+        self.clock = time.time
+        self._deleting, self._lock = set(), threading.Lock()    # deletes running now
 
     def _do(self, command, actor, key=None, **kw):
         return self.db.writer.execute(command, dict(kw, actor=actor), idempotency_key=key)
@@ -272,6 +278,103 @@ class SessionService:
         return dict(out, messages=page, offset=start, total=len(turns), omitted=omitted,
                     next_offset=end if end < len(turns) else None)
 
+    def delete(self, actor, *, session_id, expected_version):
+        """Remove the harness's one conversation file and mark the record deleted:
+        intent, then the file, then the result. A replayed request is judged again,
+        never answered from a stored intent, so no idempotency key is taken."""
+        with self._lock:
+            if session_id in self._deleting:
+                raise Refused('session %s is being deleted' % session_id)
+            self._deleting.add(session_id)
+        try:
+            return self._delete(actor, session_id, expected_version)
+        finally:
+            self._deleting.discard(session_id)
+
+    def _delete(self, actor, session_id, expected_version):
+        s, version = self._row(session_id)
+        if s.deleting_at:               # nobody is deleting it: its result was never written
+            settled = self._settle_from_disk(s)
+            if expected_version == version:             # our own write, not a change to re-read
+                expected_version = self._row(session_id)[1]
+            s, _ = self._row(session_id)
+            if settled['deleted_at']:
+                return settled
+        deletable = hasattr(self.adapters.get(s.harness_id), 'own_file')
+        again = False
+        if s.deleted_at:
+            if deletable and s.provider_session_ref:
+                try:
+                    again = self._own_file(s) is not None
+                except SA.NotRemovable as e:
+                    raise Refused('nothing was deleted: %s' % e)
+        elif not deletable:
+            raise Refused('Archeus cannot delete a %s conversation; archive the session '
+                          'instead' % s.harness_id)
+        elif not s.provider_session_ref:
+            raise Refused('Archeus does not know which file holds this conversation; '
+                          'archive the session instead')
+        out = self._do(S.request_delete, actor, session_id=session_id,
+                       expected_version=expected_version, again=again)
+        if out.pop('already', False):
+            return out
+        try:
+            path = self._own_file(s)
+            if path is not None:
+                if self.clock() - os.stat(path).st_mtime < RECENT_S:
+                    raise SA.NotRemovable('it was written to a moment ago: close its terminal '
+                                          'first, then delete')
+                os.remove(path)
+        except Exception as e:
+            why = str(e) if isinstance(e, SA.NotRemovable) else \
+                'its conversation file could not be removed (in use or not permitted)'
+            log.warning('session %s: not deleted', s.id, exc_info=True)
+            self._do(S.settle_delete, self.system, session_id=session_id, error=why)
+            raise Refused('nothing was deleted: %s' % why)
+        return self._do(S.settle_delete, self.system, session_id=session_id,
+                        file='already_gone' if path is None else 'removed')
+
+    def _row(self, session_id):
+        with self.db.read() as r:
+            row = rows.get(r, entities.Session, session_id)
+        if row is None:
+            from ..application.lifecycle import NotFound
+            raise NotFound(session_id)
+        return row.entity, row.version
+
+    def _own_file(self, s):
+        """The conversation file of *s*; None when no account home holds it."""
+        with self.db.read() as r:
+            accounts = [x.entity for x in rows.where(r, entities.Account)]
+        home = None
+        if s.account_id is not None:
+            account = next((a for a in accounts if a.id == s.account_id), None)
+            if account is None:
+                raise SA.NotRemovable('the account of this session is not known')
+            home = account.home_ref
+        homes = [None] + [a.home_ref for a in accounts if a.harness_id == s.harness_id]
+        return self.adapters[s.harness_id].own_file(s.provider_session_ref, home, s.cwd, homes)
+
+    def _settle_from_disk(self, s):
+        """Settle a delete whose result was never written: record the file that is gone;
+        never remove one here."""
+        try:
+            gone = self._own_file(s) is None
+        except Exception:
+            log.warning('session %s: its file could not be checked', s.id, exc_info=True)
+            gone = False
+        return self._do(S.settle_delete, self.system, session_id=s.id, **(
+            {'file': 'already_gone'} if gone else
+            {'error': 'the delete did not finish; nothing more was removed. Delete again '
+                      'to finish it'}))
+
+    def _settle_interrupted(self):
+        """A Core that stopped between a delete's intent and its result."""
+        with self.db.read() as r:
+            pending = [x.entity for x in rows.where(r, entities.Session) if x.entity.deleting_at]
+        for s in pending:
+            self._settle_from_disk(s)
+
     def _vanish(self, s, why):
         try:
             self._do(S.vanished, self.system, session_id=s.id, reason=why)
@@ -320,9 +423,11 @@ class SessionService:
         """After a restart: expire unsettled launches (never replay them), and
         look for every OPEN or LOST user session's provider session."""
         expired = self._do(S.expire_launches, self.system)['expired']
+        self._settle_interrupted()
         with self.db.read() as r:
             live = [x.entity for x in rows.where(r, entities.Session)
                     if x.entity.mode != 'headless' and x.entity.state in ('OPEN', 'LOST')
+                    and not x.entity.deleted_at
                     and x.entity.provider_session_ref]
         moved = []
         for s in live:

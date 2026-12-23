@@ -40,6 +40,14 @@ def archeus_home(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_update_fetch(monkeypatch):
+    """The whole-table tests post to every route, `/v1/updates/check` among them:
+    no feed is asked and no version cache written. P22-42's own tests restore it."""
+    from archeus.core.application import updates
+    monkeypatch.setattr(updates, '_fetch', lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_installed_runtime_stage(monkeypatch):
     """No test stages the real install (owner, T-040). The guard sits on `_plan`,
     the first thing every `stage` does however it was imported, so it fails before

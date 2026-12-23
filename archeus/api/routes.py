@@ -66,7 +66,7 @@ from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, live, loadable, optins, sessions
-from ..core.application import instructions, verification
+from ..core.application import instructions, updates, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
@@ -730,6 +730,17 @@ def list_harnesses(req):
                                    for h in hs]}
 
 
+def list_updates(req):
+    """P22-42: installed versions and the stored result of the last check."""
+    return 200, updates.report()
+
+
+def check_updates(req):
+    """The one request that asks the release feeds; no transaction is open."""
+    updates.check()
+    return 200, updates.report()
+
+
 def list_models(req):
     with req.api.db.read() as conn:
         return 200, req.api.resources.models(conn, _read_homes(req, conn))
@@ -961,6 +972,11 @@ def rename_session(req):
 def archive_session(req):
     return 200, req.run(sessions.archive, {'session_id': req.params['id'],
                                            'archived': req.body['archived']})
+
+
+def delete_session(req):
+    return 200, req.api.sessions.delete(_device(req), session_id=req.params['id'],
+                                        expected_version=req.body['expected_version'])
 
 
 def list_checkpoints(req):
@@ -1450,6 +1466,9 @@ ROUTES = (
     Route('GET', '/v1/harnesses', list_harnesses, 'observe', None, None, 'HarnessList'),
     Route('GET', '/v1/accounts', list_accounts, 'observe', None, None, 'AccountList'),
     Route('GET', '/v1/models', list_models, 'observe', None, None, 'ModelList'),
+    Route('GET', '/v1/updates', list_updates, 'observe', None, None, 'UpdateList'),
+    Route('POST', '/v1/updates/check', check_updates, 'control', None, schemas.EMPTY,
+          'UpdateList'),
     Route('POST', '/v1/accounts', register_account, 'admin', 'required',
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
@@ -1511,6 +1530,8 @@ ROUTES = (
           schemas.RENAME_SESSION, 'Session'),
     Route('POST', '/v1/sessions/{id}/archive', archive_session, 'control', 'required',
           schemas.ARCHIVE_SESSION, 'Session'),
+    Route('POST', '/v1/sessions/{id}/delete', delete_session, 'admin', 'required',
+          schemas.DELETE_SESSION, 'Session'),
     Route('GET', '/v1/executions/{id}/checkpoints', list_checkpoints, 'observe', None, None,
           'CheckpointList'),
     Route('POST', '/v1/executions/{id}/handoff', handoff_execution, 'control', 'required',
@@ -1602,7 +1623,7 @@ _NAMED = {
         'POST /v1/sessions/{id}/handoff', 'POST /v1/executions/{id}/handoff',
         'POST /v1/sessions', 'POST /v1/sessions/{id}/resume', 'POST /v1/sessions/{id}/link',
         'POST /v1/sessions/{id}/close', 'POST /v1/sessions/{id}/rename',
-        'POST /v1/sessions/{id}/archive',
+        'POST /v1/sessions/{id}/archive', 'POST /v1/sessions/{id}/delete',
         'POST /v1/plans/{id}/edit', 'POST /v1/approvals/{id}/decide',
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
         'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',
@@ -1619,6 +1640,7 @@ _NAMED = {
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
+        'POST /v1/updates/check',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
         # unclear against §3.6, so privileged
         'POST /v1/projects/{id}/constraints', 'POST /v1/conversations/{id}/messages',

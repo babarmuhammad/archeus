@@ -246,7 +246,10 @@ P12 = {
 P22 = {
     ('POST', '/v1/sessions/{id}/rename', 'control', 'required'),
     ('POST', '/v1/sessions/{id}/archive', 'control', 'required'),
+    ('POST', '/v1/sessions/{id}/delete', 'admin', 'required'),
     ('GET', '/v1/sessions/{id}/transcript', 'control', None),
+    ('GET', '/v1/updates', 'observe', None),     # P22-42
+    ('POST', '/v1/updates/check', 'control', None),
 }
 #: P13 (p13-design-gate §21): reads, the two human decisions, one abandon; no
 #: route takes checks, a revision or a verdict

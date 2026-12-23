@@ -91,7 +91,7 @@ def test_pairing_never_requests_the_admin_scope():
 
 def test_pairing_code_is_shown_when_the_reply_has_no_url():
     app, _ = make_app(base_answers())
-    app.ui['pairing'] = {'code': 'ABCD-1234', 'expires_in': 120, 'deadline': time.monotonic() + 90,
+    app.ui['pairing'] = {'code': 'ABCD-1234', 'expires_in': 120, 'deadline': time.monotonic() + 89.5,
                          'scopes': ['observe', 'control', 'approve'], 'url': None}
     doc = render(app)
     assert 'ABCD-1234' in said(doc)
@@ -101,7 +101,7 @@ def test_pairing_code_is_shown_when_the_reply_has_no_url():
 
 def test_pairing_code_is_shown_with_its_url_too():
     app, _ = make_app(base_answers())
-    app.ui['pairing'] = {'code': 'ABCD-1234', 'expires_in': 120, 'deadline': time.monotonic() + 90,
+    app.ui['pairing'] = {'code': 'ABCD-1234', 'expires_in': 120, 'deadline': time.monotonic() + 89.5,
                          'scopes': ['observe', 'control', 'approve'],
                          'url': 'https://core.example/#pair=ABCD-1234'}
     doc = render(app)

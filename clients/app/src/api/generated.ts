@@ -1340,6 +1340,10 @@ export interface Session {
   launched_seq?: number;
   title?: string | null;
   archived_at?: string | null;
+  deleting_at?: string | null;
+  deleted_at?: string | null;
+  delete_error?: string | null;
+  version?: number;
   [field: string]: unknown;
 }
 
@@ -1489,6 +1493,22 @@ export interface Transition {
   to: string;
   trigger: string;
   seq: number;
+}
+
+export interface UpdateList {
+  tools: UpdateRow[];
+  checking: boolean;
+}
+
+export interface UpdateRow {
+  id: string;
+  name: string;
+  installed: string | null;
+  newest: string | null;
+  checked_at: string | null;
+  state: 'up_to_date' | 'update_available' | 'not_checked' | 'check_failed' | 'not_installed' | 'unknown' | 'no_check';
+  status: string;
+  command: string | null;
 }
 
 export interface Usage {
@@ -1723,6 +1743,9 @@ export interface DecideProviderTermsRequest {
   idempotency_key: string;
 }
 
+export interface CheckUpdatesRequest {
+}
+
 export interface RegisterAccountRequest {
   harness_id: string;
   label: string;
@@ -1869,6 +1892,11 @@ export interface RenameSessionRequest {
 
 export interface ArchiveSessionRequest {
   archived: boolean;
+  idempotency_key: string;
+}
+
+export interface DeleteSessionRequest {
+  expected_version: number;
   idempotency_key: string;
 }
 
@@ -2032,6 +2060,7 @@ export const paths = {
   listHarnesses: () => '/v1/harnesses',
   listAccounts: () => '/v1/accounts',
   listModels: () => '/v1/models',
+  listUpdates: () => '/v1/updates',
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   getProjectClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
@@ -2178,6 +2207,10 @@ export const api = {
     send<AccountList>('GET', paths.listAccounts()),
   listModels: (send: Send) =>
     send<ModelList>('GET', paths.listModels()),
+  listUpdates: (send: Send) =>
+    send<UpdateList>('GET', paths.listUpdates()),
+  checkUpdates: (send: Send, body: CheckUpdatesRequest) =>
+    send<UpdateList>('POST', '/v1/updates/check', body),
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>
@@ -2242,6 +2275,8 @@ export const api = {
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/rename', body),
   archiveSession: (send: Send, id: string, body: ArchiveSessionRequest) =>
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/archive', body),
+  deleteSession: (send: Send, id: string, body: DeleteSessionRequest) =>
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/delete', body),
   listCheckpoints: (send: Send, id: string) =>
     send<CheckpointList>('GET', paths.listCheckpoints(id)),
   handoffExecution: (send: Send, id: string, body: HandoffExecutionRequest) =>

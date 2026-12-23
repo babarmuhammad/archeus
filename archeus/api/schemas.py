@@ -784,6 +784,22 @@ TYPES = {
     'HarnessList': {'type': 'object', 'properties': {
         'harnesses': {'type': 'array', 'items': {'ref': 'Harness'}}},
         'required': ['harnesses']},
+    # P22-42: `installed`, `newest` and `command` are null when there is none to show
+    'UpdateRow': {'type': 'object', 'properties': {
+        'id': {'type': 'string'}, 'name': {'type': 'string'},
+        'installed': {'type': 'string', 'nullable': True},
+        'newest': {'type': 'string', 'nullable': True},
+        'checked_at': {'type': 'string', 'nullable': True},
+        'state': {'type': 'string', 'enum': ['up_to_date', 'update_available', 'not_checked',
+                                            'check_failed', 'not_installed', 'unknown',
+                                            'no_check']},
+        'status': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True}},
+        'required': ['id', 'name', 'installed', 'newest', 'checked_at', 'state', 'status',
+                     'command']},
+    'UpdateList': {'type': 'object', 'properties': {
+        'tools': {'type': 'array', 'items': {'ref': 'UpdateRow'}},
+        'checking': {'type': 'boolean'}},
+        'required': ['tools', 'checking']},
     # ADR-0036 §7: catalogue rows and offers, never mixed
     'ModelTool': {'type': 'object', 'properties': {
         'harness_id': {'type': 'string'}, 'name': {'type': 'string'},
@@ -882,7 +898,11 @@ TYPES = {
         'last_seen_seq': {'type': 'integer'}, 'launch_seq': {'type': 'integer'},
         'launched_seq': {'type': 'integer'},
         'title': {'type': 'string', 'nullable': True},
-        'archived_at': {'type': 'string', 'nullable': True}},
+        'archived_at': {'type': 'string', 'nullable': True},
+        'deleting_at': {'type': 'string', 'nullable': True},
+        'deleted_at': {'type': 'string', 'nullable': True},
+        'delete_error': {'type': 'string', 'nullable': True},
+        'version': {'type': 'integer'}},
         'required': ['id', 'harness_id', 'mode', 'state', 'workspace_id', 'cwd',
                      'last_seen_seq']},
     'SessionList': {'type': 'object', 'properties': {
@@ -1437,6 +1457,9 @@ RENAME_SESSION = {'type': 'object', 'properties': {
 ARCHIVE_SESSION = {'type': 'object', 'properties': {
     'archived': {'type': 'boolean'}, 'idempotency_key': KEY},
     'required': ['archived', 'idempotency_key']}
+DELETE_SESSION = {'type': 'object', 'properties': {
+    'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
+    'required': ['expected_version', 'idempotency_key']}
 CLOSE_SESSION = {'type': 'object', 'properties': {
     'reason': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 #: P15: pairing (p15-design-gate §6). Unknown fields are refused, so neither

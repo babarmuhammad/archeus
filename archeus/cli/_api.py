@@ -256,6 +256,14 @@ class endpoints:
         return _path('/v1/models')
 
     @staticmethod
+    def list_updates():
+        return _path('/v1/updates')
+
+    @staticmethod
+    def check_updates():
+        return _path('/v1/updates/check')
+
+    @staticmethod
     def register_account():
         return _path('/v1/accounts')
 
@@ -382,6 +390,10 @@ class endpoints:
     @staticmethod
     def archive_session(id_):
         return _path('/v1/sessions/{id}/archive', id_)
+
+    @staticmethod
+    def delete_session(id_):
+        return _path('/v1/sessions/{id}/delete', id_)
 
     @staticmethod
     def list_checkpoints(id_):

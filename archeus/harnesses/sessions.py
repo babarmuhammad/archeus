@@ -35,6 +35,48 @@ def _plain_ref(ref):
             and os.path.basename(ref) == ref and '..' not in ref)
 
 
+class NotRemovable(Exception):
+    """Why a conversation file may not be removed: plain words, never a path."""
+
+
+def _own_file(root, *parts):
+    """The plain file `<root>/<parts>`, reached through no link below *root*; None when
+    it is not there. What a delete removes, so anything unsure raises."""
+    if not os.path.isdir(root):
+        raise NotRemovable('its account folder is not there')
+    path = os.path.join(root, *parts)
+    # both sides resolve *root*, which may itself be a link; anything below it may not
+    if os.path.normcase(os.path.realpath(path)) != os.path.normcase(
+            os.path.join(os.path.realpath(root), *parts)):
+        raise NotRemovable('the way to its conversation file goes through a link')
+    try:
+        mode = os.lstat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if not stat.S_ISREG(mode):
+        raise NotRemovable('what is stored where its conversation file belongs is not a file')
+    return path
+
+
+def _not_under(projects, name):
+    """Raise when `<projects>/*/<name>` or `*/archived/<name>` exists: not where it was
+    computed is not gone."""
+    try:
+        try:
+            with os.scandir(projects) as entries:
+                folders = [e.path for e in entries]
+        except FileNotFoundError:
+            return
+        for folder in (f for d in folders for f in (d, os.path.join(d, 'archived'))):
+            try:
+                os.lstat(os.path.join(folder, name))
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            raise NotRemovable('its conversation is stored under another folder or account')
+    except OSError:
+        raise NotRemovable('an account folder could not be read') from None
+
+
 @dataclass(frozen=True)
 class SessionSpec:
     """What to launch: a new session (`resume_ref` None) or a resume, on one home."""
@@ -104,6 +146,11 @@ class FakeSessions:
     def locate(self, ref, home, cwd):
         p = self.path(ref) if _plain_ref(ref) else ''
         return Located(p) if p and os.path.isfile(p) else None
+
+    def own_file(self, ref, home, cwd, homes=()):
+        if not _plain_ref(ref) or ':' in ref:
+            raise NotRemovable('its stored reference does not name one file')
+        return _own_file(self._dir(), '%s.jsonl' % ref)
 
     def launch_argv(self, spec):
         ref = spec.resume_ref or str(uuid.uuid4())
@@ -175,6 +222,24 @@ class ClaudeCodeSessions:
         except (FileNotFoundError, NotADirectoryError):
             return None                 # not there; any other OSError means unknown
         return Located(p) if stat.S_ISREG(mode) else None
+
+    def own_file(self, ref, home, cwd, homes=()):
+        """*homes* are every account home Archeus knows, None for the default one."""
+        from claude_sessions import config, paths, store
+        enc = paths.encode_component(cwd)
+        if not (_plain_ref(ref) and store.is_encoded(ref) and store.is_encoded(enc)):
+            raise NotRemovable('its stored reference does not name one file')
+        name = '%s.jsonl' % ref
+        path = _own_file(self._home(home), 'projects', enc, name)
+        if path is None:
+            # the active folder too: a run without an account uses that one
+            for root in {self._home(h) for h in (home, *homes, config.config_dir)}:
+                if not os.path.lexists(root) and os.path.isdir(os.path.dirname(root)):
+                    continue        # never made or since removed; without its parent, unknown
+                if not os.path.isdir(root):
+                    raise NotRemovable('an account folder could not be read')
+                _not_under(os.path.join(root, 'projects'), name)
+        return path
 
     def launch_argv(self, spec):
         from claude_sessions import paths

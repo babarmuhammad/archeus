@@ -11,7 +11,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | # | Area | Feature | Where in the old app | V1 equivalent | Status | Size to port | Recommendation | Reason | Checked |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Sessions list and search | Session list across all accounts for a project (open, filter) | claude_sessions/web/app.js TABS 'sessions'; gui_api.py session_meta, sessions.py | GET /v1/sessions, GET /v1/sessions/{id} | partial | M | port | list and detail routes exist; the SPA list and filters are not built | - |
-| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | POST /v1/sessions/{id}/rename, POST /v1/sessions/{id}/archive (also restores); both screens | partial | S | port | deleting or archiving local transcripts is a data-retention call | Rename, archive and restore built (fyq1767). Delete is still missing: the owner wants it, with a confirmation (Q469). |
+| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | POST /v1/sessions/{id}/rename, POST /v1/sessions/{id}/archive (also restores), POST /v1/sessions/{id}/delete; both screens | covered | S | port | deleting or archiving local transcripts is a data-retention call | Rename, archive and restore built (fyq1767). Delete built (fyq1771), with a confirmation (Q469): it removes the one conversation file and keeps Archeus's record, hidden from the lists. A pi session cannot be deleted, only archived. |
 | 3 | Sessions list and search | Export a session transcript | gui_api.py session_export | Export in the session's Transcript tab of the app, built from the transcript read | covered | S | port | a file export; no data decision involved | Built (fyq1767): Markdown, secrets and home folders masked. App only. |
 | 4 | Sessions list and search | Session tags and changed files | gui_api.py tags_get, tags_set, changed_files | none | missing | S | leave | only the legacy list uses them; V1 history is the event log | - |
 | 5 | Sessions list and search | Transcript view | gui_api.py transcript; transcript.py, transcripts.py | GET /v1/sessions/{id}/transcript; Transcript tab in both screens | covered | M | port | live stream exists; reading a stored transcript is not a route | Built (fyq1767): 100 messages a page, the newest 5,000 kept. |
@@ -51,7 +51,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 39 | Claude Code managers | Statusline editor and render | statusline.py, statusline_cli.py; gui_api.py statusline, statusline_set | CLI statusline fast path only (archeus/cli/main.py) | partial | S | owner | rendering is cheap; keep or drop is the user's call | archeus/cli/main.py:5 names a statusline fast path; no statusline editor route. Status corrected missing to partial. |
 | 40 | Claude Code managers | Permission deny-rule scan and apply; automode config | denygen.py, automode.py; gui_api.py deny_scan, deny_apply, automode* | GET /v1/policies (V1 rules are a different model) | missing | M | owner | writes Claude Code permission files; needs a policy decision | - |
 | 41 | Claude Code managers | Claude Code settings editor | ccsettings.py; gui_api.py cc_settings_get, cc_settings_set | harnesses/sources.py reads settings sources; V1 never edits global settings | partial | M | leave | plan section 5: V1 does not write global settings | - |
-| 42 | Claude Code managers | Versions and update checks | versions.py; gui_api.py versions | GET /v1/version | partial | S | port | version read exists; update checks for archeus and Claude Code are not | - |
+| 42 | Claude Code managers | Versions and update checks | versions.py; gui_api.py versions | GET /v1/version, GET /v1/updates, POST /v1/updates/check | covered | S | port | versions and update checks are in Control > About and the terminal screen | Built (fyq1775): archeus and Claude Code are checked when a person asks; Codex and pi show the installed version and the update command only (no release feed). A notice outside Control is not built. Plugins are rows 33 to 35. |
 | 43 | Claude Code managers | Background agents, disk usage and disk GC | diskgc.py; gui_api.py background_agents, disk, disk_gc | none verified | missing | M | owner | deletes disk content; the user decides what may be removed | No disk or diskgc route or module in archeus/ (grep). Confirmed missing. |
 | 44 | Loops, logs and history | Loops: start, stop, loop.md | loops.py; gui_api.py loops, loop_start, loop_stop, loop_md_get, loop_md_set | GET /v1/automations, GET /v1/automations/{id}/simulate, state routes | partial | M | port | automations cover scheduled work; the loop.md file and /loop start are not mapped | routes.py:1364 is GET /v1/automations/{id}/simulate, not POST; V1 column corrected. Partial kept. |
 | 45 | Loops, logs and history | Worklog entries | worklog.py, worklog_hook.py; gui_api.py worklog_get, worklog_set | legacy.worklog import as history only | partial | S | leave | plan section 2: worklog is REPLACED by the V1 event log | - |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered, row 2 partial; fyq1773: row 25 covered; fyq1776: rows 33, 34 and 35 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 16 |
-| partial | 33 |
+| covered | 18 |
+| partial | 31 |
 | missing | 12 |
 | all rows | 61 |
 
@@ -99,7 +99,6 @@ Port rows by size: S 10, M 13, L 3.
 
 ## Decisions the owner has to make
 
-- Rename, archive, restore, delete a session: gui_api.py session_archive, session_restore, session_delete, archived. Deleting or archiving local transcripts is a data-retention call.
 - Prompt history: gui_api.py prompt_history. No V1 read of prompt history was found; keep or drop is the user's call.
 - Provider profiles and failover proxy (add, save, delete, serve, stop): failover.py. A separate proxy service; the user decides whether it stays a sidecar or moves into Core.
 - Codex and pi harness screens: codex.py. P23 owns Codex; pi has no V1 plan yet.

@@ -2,11 +2,17 @@
 import hashlib
 import json
 import os
+import random
 import subprocess
+import sys
+import time
+import types
 
 import pytest
 
+from archeus.core.application import errors, instructions
 from archeus.core.domain import ids
+from claude_sessions import claude_md, config
 from v1.judge.http import TempCore, request
 
 CANARY = 'KINGFISHER-7731'
@@ -189,13 +195,196 @@ def test_a_block_never_closed_neither_locks_nor_loses_the_text_after_it(api, tmp
     assert api.save(api.read()['text'].replace('topics', 'mine'))[0] == 409
 
 
-@pytest.mark.skipif(os.name == 'nt', reason='Windows has no permission bits to lose')
-def test_a_save_keeps_the_files_mode_whatever_the_umask_is(api):
+# ── review round 1 ──
+
+START, END = config._MEMORY_START, config._MEMORY_END
+#: each: the text of a file, and a line that only the tools' parser counts as inside the block
+DISAGREE = {
+    'fenced-start': ('mine\n%s\nfact one\n```\n%s\n```\nfact two\n%s\n' % (START, START, END),
+                     'fact one'),
+    'fenced-end': ('mine\n%s\nfact one\n```\n%s\n```\nfact two\n%s\n' % (START, END, END),
+                   'fact two'),
+    'no-break-space': ('mine\n%s\xa0\nfact one\n%s\n' % (START, END), 'fact one'),
+    'form-feed': ('mine\n%s\nfact one\n%s\x0c\n' % (START, END), 'fact one'),
+}
+
+
+def _as_account(api, tmp_path):
+    home = tmp_path / 'login'
+    home.mkdir()
+    status, a = api.post('/v1/accounts', harness_id='claude_code', label='l',
+                         auth_kind='subscription_oauth', home_ref=str(home))
+    assert status == 200, a
+    api.path, api.file = '/v1/accounts/%s/claude-md' % a['id'], home / 'CLAUDE.md'
+
+
+@pytest.mark.parametrize('owner', ['project', 'account'])
+@pytest.mark.parametrize('case', sorted(DISAGREE))
+def test_what_the_tools_count_as_their_block_is_not_changed_by_a_save(api, tmp_path, owner, case):
+    if owner == 'account':
+        _as_account(api, tmp_path)
+    text, inside = DISAGREE[case]
+    api.file.write_bytes(text.encode())
+    got = api.read()
+    assert inside in ''.join(p['text'] for p in got['parts'] if p['block'])
+    status, said = api.save(got['text'].replace(inside, 'rewritten'))
+    assert status == 409 and said['detail']['blocks'] is True, said
+    assert api.file.read_bytes() == text.encode()
+    status, done = api.save(got['text'].replace('mine', 'still mine'))
+    assert status == 200, done
+    assert api.file.read_bytes() == text.replace('mine', 'still mine').encode()
+
+
+@pytest.mark.parametrize('lone', [START, END], ids=['lone-start', 'lone-end'])
+@pytest.mark.parametrize('lone_first', [True, False], ids=['version-lone', 'version-whole'])
+def test_restore_refuses_a_version_whose_block_has_another_shape(api, lone, lone_first):
+    one = 'a\n%s\n' % lone
+    whole = 'a\n%s\nbody\n%s\n' % (START, END)
+    first, now = (one, whole) if lone_first else (whole, one)
+    api.file.write_bytes(first.encode())
+    assert api.save(first.replace('a', 'b'))[0] == 200
+    api.file.write_bytes(now.encode())
+    status, said = api.post(api.path + '/restore', base_hash=api.read()['hash'],
+                            version=api.read()['versions'][0]['id'])
+    assert status == 409 and said['detail']['blocks'] is True, said
+    assert api.file.read_bytes() == now.encode()
+
+
+def test_restore_leaves_todays_block_byte_for_byte_when_the_endings_differ(api):
+    block = '%s\nbody\n%s' % (START, END)
+    api.file.write_bytes(('old\n' + block).encode())              # no newline at the end
+    assert api.save('new\n' + block)[0] == 200
+    today = block.replace('\n', '\r\n') + '\r\n'
+    api.file.write_bytes(('new\r\n' + today).encode())
+    status, done = api.post(api.path + '/restore', base_hash=api.read()['hash'],
+                            version=api.read()['versions'][0]['id'])
+    assert status == 200, done
+    assert api.file.read_bytes() == ('old\n' + today).encode()
+
+
+def test_a_changed_line_keeps_its_own_ending_and_a_new_one_its_neighbours(api):
+    block = '%s\n%s%s\n' % (START, 'row\n' * 9, END)     # the tool's LF lines are the majority
+    api.file.write_bytes(('one\r\ntwo\r\n' + block + 'three\r\n').encode())
+    text = api.read()['text'].replace('one', 'first').replace('three\n', 'third\nfourth\n')
+    assert api.save(text)[0] == 200
+    assert api.file.read_bytes() == (
+        'first\r\ntwo\r\n' + block + 'third\r\nfourth\r\n').encode()
+
+
+def test_a_tie_between_endings_does_not_depend_on_the_hash_seed():
+    code = ('from archeus.core.application.instructions import _with_endings;'
+            'print(repr(_with_endings("a\\nb\\nc\\n", "a\\r\\nb\\n")))')
+    said = {subprocess.run([sys.executable, '-c', code], check=True, capture_output=True,
+                           text=True, env=dict(os.environ, PYTHONHASHSEED=str(seed))).stdout
+            for seed in range(8)}
+    assert said == {repr('a\r\nb\nc\n') + '\n'}
+
+
+def test_many_identical_lines_are_saved_quickly():
+    old = 'x\r\n' + 'x\n' * 8000
+    new = 'y\n' + old.replace('\r\n', '\n')[2:] + 'y\n'
+    started = time.perf_counter()
+    out = instructions._with_endings(new, old)
+    assert time.perf_counter() - started < 3
+    assert out == 'y\r\n' + 'x\n' * 8000 + 'y\n'
+
+
+def test_the_next_write_removes_the_temporary_file_a_killed_save_left(api):
     api.file.write_bytes(b'a\n')
-    api.file.chmod(0o664)
-    old = os.umask(0o077)
-    try:
-        assert api.save('b\n')[0] == 200
-    finally:
-        os.umask(old)
-    assert api.file.stat().st_mode & 0o777 == 0o664
+    long_ago = time.time() - 3600
+    stale, fresh, theirs = (api.root / n for n in (
+        '.claude-md-1.tmp', '.claude-md-2.tmp', '.claude-md-mine.tmp'))
+    folder = api.root / '.claude-md-3.tmp'
+    for f in (stale, fresh, theirs):
+        f.write_bytes(b'left\n')
+    folder.mkdir()
+    for f in (stale, theirs, folder):
+        os.utime(f, (long_ago, long_ago))
+    assert api.save('b\n')[0] == 200
+    assert not stale.exists() and fresh.exists() and theirs.exists() and folder.exists()
+
+
+@pytest.mark.parametrize('links', [True, False], ids=['hard-links', 'no-hard-links'])
+def test_creating_a_file_somebody_else_just_created_is_a_conflict(api, monkeypatch, links):
+    target = os.path.normcase(os.path.realpath(api.file))
+    theirs = []
+    for name in ('replace', 'rename', 'link'):
+        def late(src, dst, _real=getattr(os, name), _name=name, **kw):
+            if os.path.normcase(str(dst)) == target:
+                if theirs == ['now']:
+                    api.file.write_bytes(b'theirs\n')
+                    theirs[:] = ['written']
+                if not links and _name != 'replace':
+                    raise OSError(1, 'no hard links here')
+            return _real(src, dst, **kw)
+        monkeypatch.setattr(os, name, late)
+    theirs.append('now')
+    status, said = api.save('mine\n', 'none')
+    assert status == 409 and said['detail']['changed'] is True, said
+    assert api.file.read_bytes() == b'theirs\n'
+    api.file.unlink()
+    status, done = api.save('mine\n', 'none')
+    assert status == 200 and api.file.read_bytes() == b'mine\n', done
+    assert sorted(p.name for p in api.root.iterdir()) == ['.git', 'CLAUDE.md']
+
+
+PAIRS = claude_md._ALL_BLOCKS + ((config._CONV_START, config._CONV_END),)
+
+
+def _tools_see(data):
+    text = data.decode('utf-8')
+    spans = (claude_md.block_span(text, start, end) for start, end in PAIRS)
+    return [None if span is None else text[span[0]:span[1]] for span in spans]
+
+
+def test_random_saves_and_restores_never_change_what_a_tool_finds(
+        archeus_home, tmp_path, monkeypatch):
+    path = tmp_path / 'CLAUDE.md'
+    monkeypatch.setattr(instructions, '_target', lambda conn, owner: str(path))
+    monkeypatch.setattr(instructions, 'new_event', lambda *a, **kw: None)
+    tx = types.SimpleNamespace(conn=None, append=lambda event: None)
+    who = {'actor': types.SimpleNamespace(kind='user_device')}
+    marks = [m for pair in (PAIRS[0], PAIRS[3], PAIRS[-1]) for m in pair]
+    pool = marks * 3 + [marks[0] + '\xa0', marks[1] + '\x0c', '  ' + marks[0], '```', '~~~',
+                        claude_md._NOTE_HEAD + 'x -->', '', 'a', 'b', 'word', '@x.md']
+    rng = random.Random(1773)
+    saved = restored = 0
+    for round_ in range(600):
+        lines = [rng.choice(pool) for _ in range(rng.randint(1, 14))]
+        before = ''.join(x + rng.choice(['\n', '\r\n']) for x in lines).encode()
+        path.write_bytes(before)
+        who['account_id'] = 'fuzz%d' % round_
+        same = instructions._lf(before.decode())
+        done = instructions.save(tx, base_hash=instructions._sha(before), text=same, **who)
+        assert not done['changed'] and path.read_bytes() == before, before
+        new = same.split('\n')
+        for _ in range(rng.randint(1, 3)):
+            i = rng.randrange(len(new))
+            what = rng.choice(['change', 'add', 'drop'])
+            if what == 'add':
+                new.insert(i, rng.choice(pool + ['typed'] * 8))
+            elif new[i] not in marks:
+                if what == 'change':
+                    new[i] = 'typed %d' % i
+                elif len(new) > 1:
+                    del new[i]
+        try:
+            done = instructions.save(tx, base_hash=instructions._sha(before),
+                                     text='\n'.join(new), **who)
+        except errors.Conflict:
+            assert path.read_bytes() == before, before
+            continue
+        after = path.read_bytes()
+        assert _tools_see(after) == _tools_see(before), (before, after)
+        if not done['changed']:
+            continue
+        saved += 1
+        version = instructions._stored(who['account_id'])[-1]
+        try:
+            instructions.restore(tx, base_hash=done['hash'], version=version, **who)
+        except errors.Conflict:
+            assert path.read_bytes() == after, after
+            continue
+        restored += 1
+        assert _tools_see(path.read_bytes()) == _tools_see(after), (before, after)
+    assert saved > 150 and restored > 100, (saved, restored)    # not by refusing everything

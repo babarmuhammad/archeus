@@ -78,6 +78,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/harnesses` | observe | — | — | — | `HarnessList` |
 | GET | `/v1/accounts` | observe | — | — | — | `AccountList` |
 | GET | `/v1/models` | observe | — | — | — | `ModelList` |
+| GET | `/v1/updates` | observe | — | — | — | `UpdateList` |
+| POST | `/v1/updates/check` | control | — | — | `CheckUpdatesRequest` | `UpdateList` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
@@ -110,6 +112,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/sessions/{id}/close` | control | required | — | `CloseSessionRequest` | `Session` |
 | POST | `/v1/sessions/{id}/rename` | control | required | — | `RenameSessionRequest` | `Session` |
 | POST | `/v1/sessions/{id}/archive` | control | required | — | `ArchiveSessionRequest` | `Session` |
+| POST | `/v1/sessions/{id}/delete` | admin | required | — | `DeleteSessionRequest` | `Session` |
 | GET | `/v1/executions/{id}/checkpoints` | observe | — | — | — | `CheckpointList` |
 | POST | `/v1/executions/{id}/handoff` | control | required | — | `HandoffExecutionRequest` | `ExecutionStopped` |
 | GET | `/v1/conversations/{id}/messages` | observe | — | `after` | — | `MessageList` |
@@ -2062,6 +2065,10 @@ interface Session {
   launched_seq?: number;
   title?: string | null;
   archived_at?: string | null;
+  deleting_at?: string | null;
+  deleted_at?: string | null;
+  delete_error?: string | null;
+  version?: number;
   [field: string]: unknown;
 }
 ```
@@ -2279,6 +2286,30 @@ interface Transition {
   to: string;
   trigger: string;
   seq: number;
+}
+```
+
+### `UpdateList`
+
+```ts
+interface UpdateList {
+  tools: UpdateRow[];
+  checking: boolean;
+}
+```
+
+### `UpdateRow`
+
+```ts
+interface UpdateRow {
+  id: string;
+  name: string;
+  installed: string | null;
+  newest: string | null;
+  checked_at: string | null;
+  state: 'up_to_date' | 'update_available' | 'not_checked' | 'check_failed' | 'not_installed' | 'unknown' | 'no_check';
+  status: string;
+  command: string | null;
 }
 ```
 
@@ -2650,6 +2681,13 @@ interface DecideProviderTermsRequest {
 }
 ```
 
+### `CheckUpdatesRequest`
+
+```ts
+interface CheckUpdatesRequest {
+}
+```
+
 ### `RegisterAccountRequest`
 
 ```ts
@@ -2879,6 +2917,15 @@ interface RenameSessionRequest {
 ```ts
 interface ArchiveSessionRequest {
   archived: boolean;
+  idempotency_key: string;
+}
+```
+
+### `DeleteSessionRequest`
+
+```ts
+interface DeleteSessionRequest {
+  expected_version: number;
   idempotency_key: string;
 }
 ```
