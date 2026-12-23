@@ -699,6 +699,20 @@ TYPES = {
     'LedgerComplete': {'type': 'object', 'properties': {
         'tokens': {'type': 'boolean'}, 'cost': {'type': 'boolean'}},
         'required': ['tokens', 'cost']},
+    # an account's global CLAUDE.md: `hash` is what a write is based on, `none` with no file
+    'ClaudeMd': {'type': 'object', 'properties': {
+        'exists': {'type': 'boolean'}, 'hash': {'type': 'string'}, 'size': {'type': 'integer'},
+        'text': {'type': 'string'},
+        'versions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'at': {'type': 'string'}, 'size': {'type': 'integer'}},
+            'required': ['id', 'at', 'size']}},
+        'version': {'type': 'object', 'properties': {'id': {'type': 'string'},
+                                                     'text': {'type': 'string'}},
+                    'required': ['id', 'text']}},
+        'required': ['exists', 'hash', 'size', 'text', 'versions']},
+    'ClaudeMdSaved': {'type': 'object', 'properties': {
+        'hash': {'type': 'string'}, 'size': {'type': 'integer'}, 'changed': {'type': 'boolean'}},
+        'required': ['hash', 'size', 'changed']},
     'AccountList': {'type': 'object', 'properties': {
         'accounts': {'type': 'array', 'items': {'ref': 'Account'}}}, 'required': ['accounts']},
     # P20 D6 (ADR-0049): one opt-in row, its owner named; and an execution's inventory
@@ -1310,6 +1324,12 @@ RESOURCE_POLICY = {'type': 'object', 'properties': {
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['idempotency_key']}
 #: P20 D6: `owner_id` is an account or a project id; `opted_in` false opts out
+SAVE_CLAUDE_MD = {'type': 'object', 'properties': {
+    'base_hash': ID, 'text': {'type': 'string', 'maxLength': 256 * 1024},
+    'idempotency_key': KEY}, 'required': ['base_hash', 'text', 'idempotency_key']}
+RESTORE_CLAUDE_MD = {'type': 'object', 'properties': {
+    'base_hash': ID, 'version': ID, 'idempotency_key': KEY},
+    'required': ['base_hash', 'version', 'idempotency_key']}
 SET_OPT_IN = {'type': 'object', 'properties': {
     'owner_id': ID,
     'kind': {'type': 'string', 'enum': list(entities.OPT_IN_KINDS)},

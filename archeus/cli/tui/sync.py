@@ -124,6 +124,8 @@ def explain(r):
         return 'This client does not hold the “%s” scope.' % _s(d.get('scope'))
     if code == 'not_permitted':
         return 'Not permitted: %s' % _s(d.get('why'))
+    if code == 'conflict':
+        return _s(d.get('why')) or '409 conflict'
     if code == 'version_conflict':
         return 'This changed since you opened it. It has been read again — act on what is there now.'
     if code == 'guard_failed':

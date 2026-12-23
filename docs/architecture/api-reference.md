@@ -79,6 +79,9 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/accounts` | observe | — | — | — | `AccountList` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
+| GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
+| POST | `/v1/accounts/{id}/claude-md` | admin | required | — | `SaveClaudeMdRequest` | `ClaudeMdSaved` |
+| POST | `/v1/accounts/{id}/claude-md/restore` | admin | required | — | `RestoreClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/resource-policies/{id}` | admin | required | — | `SetResourcePolicyRequest` | `ResourcePolicy` |
 | POST | `/v1/missions/{id}/resources` | admin | required | — | `SetMissionResourcesRequest` | `Mission` |
 | GET | `/v1/opt-ins` | observe | — | — | — | `OptInList` |
@@ -364,6 +367,36 @@ interface Checkpoint {
 ```ts
 interface CheckpointList {
   checkpoints: Checkpoint[];
+}
+```
+
+### `ClaudeMd`
+
+```ts
+interface ClaudeMd {
+  exists: boolean;
+  hash: string;
+  size: number;
+  text: string;
+  versions: {
+    id: string;
+    at: string;
+    size: number;
+  }[];
+  version?: {
+    id: string;
+    text: string;
+  };
+}
+```
+
+### `ClaudeMdSaved`
+
+```ts
+interface ClaudeMdSaved {
+  hash: string;
+  size: number;
+  changed: boolean;
 }
 ```
 
@@ -2515,6 +2548,26 @@ interface RegisterAccountRequest {
 interface SetAccountStateRequest {
   enabled: boolean;
   expected_version?: number | null;
+  idempotency_key: string;
+}
+```
+
+### `SaveClaudeMdRequest`
+
+```ts
+interface SaveClaudeMdRequest {
+  base_hash: string;
+  text: string;
+  idempotency_key: string;
+}
+```
+
+### `RestoreClaudeMdRequest`
+
+```ts
+interface RestoreClaudeMdRequest {
+  base_hash: string;
+  version: string;
   idempotency_key: string;
 }
 ```

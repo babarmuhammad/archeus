@@ -39,6 +39,7 @@ import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type Policy
 import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
+import { Instructions } from './Instructions.tsx';
 import { Logs } from './Logs.tsx';
 import { Usage } from './Usage.tsx';
 import { Relations } from '../components/Relations.tsx';
@@ -61,6 +62,7 @@ export function ControlView({ section }: { section: string }) {
       {cur === 'resources' && <ResourcesSection />}
       {cur === 'sessions' && <Sessions />}
       {cur === 'devices' && <Devices />}
+      {cur === 'instructions' && <Instructions />}
       {cur === 'usage' && <Usage />}
       {cur === 'logs' && <Logs />}
       {cur === 'appearance' && <Appearance />}

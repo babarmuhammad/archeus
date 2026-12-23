@@ -995,6 +995,32 @@ h1:focus {
   overflow-wrap: anywhere;
 }
 
+.instructions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.instructions label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.instructions textarea,
+.instructions pre {
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.instructions pre {
+  max-height: 18rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .usage-name {
   font-weight: 600;
 }

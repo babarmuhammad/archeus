@@ -164,6 +164,28 @@ export interface CheckpointList {
   checkpoints: Checkpoint[];
 }
 
+export interface ClaudeMd {
+  exists: boolean;
+  hash: string;
+  size: number;
+  text: string;
+  versions: {
+    id: string;
+    at: string;
+    size: number;
+  }[];
+  version?: {
+    id: string;
+    text: string;
+  };
+}
+
+export interface ClaudeMdSaved {
+  hash: string;
+  size: number;
+  changed: boolean;
+}
+
 export interface Client {
   id: string;
   principal_id: string;
@@ -1631,6 +1653,18 @@ export interface SetAccountStateRequest {
   idempotency_key: string;
 }
 
+export interface SaveClaudeMdRequest {
+  base_hash: string;
+  text: string;
+  idempotency_key: string;
+}
+
+export interface RestoreClaudeMdRequest {
+  base_hash: string;
+  version: string;
+  idempotency_key: string;
+}
+
 export interface SetResourcePolicyRequest {
   priority?: number | null;
   allocation_pct?: number | null;
@@ -1890,6 +1924,7 @@ export const paths = {
   listProviderTerms: () => '/v1/provider-terms',
   listHarnesses: () => '/v1/harnesses',
   listAccounts: () => '/v1/accounts',
+  getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   getExecution: (id: string) => '/v1/executions/' + seg(id),
   listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
@@ -2034,6 +2069,12 @@ export const api = {
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>
     send<Account>('POST', '/v1/accounts/' + seg(id) + '/state', body),
+  getClaudeMd: (send: Send, id: string, query: { version?: string } = {}) =>
+    send<ClaudeMd>('GET', paths.getClaudeMd(id, query)),
+  saveClaudeMd: (send: Send, id: string, body: SaveClaudeMdRequest) =>
+    send<ClaudeMdSaved>('POST', '/v1/accounts/' + seg(id) + '/claude-md', body),
+  restoreClaudeMd: (send: Send, id: string, body: RestoreClaudeMdRequest) =>
+    send<ClaudeMdSaved>('POST', '/v1/accounts/' + seg(id) + '/claude-md/restore', body),
   setResourcePolicy: (send: Send, id: string, body: SetResourcePolicyRequest) =>
     send<ResourcePolicy>('POST', '/v1/resource-policies/' + seg(id), body),
   setMissionResources: (send: Send, id: string, body: SetMissionResourcesRequest) =>

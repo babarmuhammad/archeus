@@ -66,7 +66,7 @@ from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, live, optins, sessions
-from ..core.application import verification
+from ..core.application import instructions, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
@@ -649,6 +649,28 @@ def set_resource_policy(req):
         {k: b[k] for k in resources.POLICY_FIELDS if k in b},
         account_id=req.params['id'], expected_version=b.get('expected_version'),
         usage_measures=req.api.resources.usage_measures(a['harness_id'], a['home_ref'])))
+
+
+def get_claude_md(req):
+    """An account's global CLAUDE.md as it is now, its kept versions, and with
+    `version` one of those. Local only: the text goes to the person's screen."""
+    _loopback(req)
+    with req.api.db.read() as conn:
+        return 200, instructions.read(conn, req.params['id'], _one(req.query, 'version'))
+
+
+def save_claude_md(req):
+    _loopback(req)
+    b = req.body
+    return 200, req.run(instructions.save, {
+        'account_id': req.params['id'], 'base_hash': b['base_hash'], 'text': b['text']})
+
+
+def restore_claude_md(req):
+    _loopback(req)
+    b = req.body
+    return 200, req.run(instructions.restore, {
+        'account_id': req.params['id'], 'base_hash': b['base_hash'], 'version': b['version']})
 
 
 def list_opt_ins(req):
@@ -1373,6 +1395,11 @@ ROUTES = (
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
           schemas.ACCOUNT_STATE, 'Account'),
+    Route('GET', '/v1/accounts/{id}/claude-md', get_claude_md, 'admin', None, None, 'ClaudeMd'),
+    Route('POST', '/v1/accounts/{id}/claude-md', save_claude_md, 'admin', 'required',
+          schemas.SAVE_CLAUDE_MD, 'ClaudeMdSaved'),
+    Route('POST', '/v1/accounts/{id}/claude-md/restore', restore_claude_md, 'admin', 'required',
+          schemas.RESTORE_CLAUDE_MD, 'ClaudeMdSaved'),
     Route('POST', '/v1/resource-policies/{id}', set_resource_policy, 'admin', 'required',
           schemas.RESOURCE_POLICY, 'ResourcePolicy'),
     Route('POST', '/v1/missions/{id}/resources', set_mission_resources, 'admin', 'required',
@@ -1511,6 +1538,8 @@ _NAMED = {
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',
         'POST /v1/projects', 'POST /v1/provider-terms/{id}',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
+        'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
+        'POST /v1/accounts/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
         # unclear against §3.6, so privileged
@@ -1529,6 +1558,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions': ('project', 'mission', 'state'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
+         '/v1/accounts/{id}/claude-md': ('version',),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),
          '/v1/metrics': ('days',),
          '/v1/usage': ('by',),

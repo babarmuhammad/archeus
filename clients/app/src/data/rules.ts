@@ -121,6 +121,7 @@ export const RULES: Record<string, string[]> = {
   ],
   "account": [
     "/v1/accounts",
+    "/v1/accounts/{id}/claude-md",
     "/v1/attention"
   ],
   "resource_policy": [
