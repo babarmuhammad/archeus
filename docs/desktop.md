@@ -6,6 +6,10 @@ description: >-
 
 # Desktop app
 
+!!! note
+    This page is about the released Archeus app. Archeus V1, which is not released
+    yet, has its own window: see [The desktop app](v1/first-run.md#the-desktop-app).
+
 `archeus --gui`.
 
 Everything the terminal UI does, as a native desktop app — full feature parity, served
@@ -21,12 +25,13 @@ three.js and anime.js (both MIT, served from `/vendor/`, never a CDN).
 - **Projects & sessions** — sidebar with live filter and quick-resume; per-session resume / fork / rename / tag / archive / restore / delete / export markdown / transcript with session info / changed files.
 - **Launch modal** — effort, model, permission mode, account, thinking cap, subagent model, session name, worktree — as one-click chips, prefilled from your defaults. Sessions open in a real new console window.
 - **Sidebar** — five sections, each a set of sub-tabs across the top of the page:
-  **Context** (global CLAUDE.md, output styles, MCP servers), **Library** (agents, skills,
-  hooks, plugins), **Activity** (usage, loops, logs), **Harnesses** (every CLI archeus
-  drives, its accounts and Claude Code's own record of itself) and **Settings** (launch,
-  appearance, paths & limits, models, updates). Search is the box on the dashboard and
+  **Context** (global CLAUDE.md, MCP servers), **Library** (skills, plugins),
+  **Activity** (usage, loops, logs), **Harnesses** (every CLI archeus drives and its
+  accounts; under the Claude Code tab also its own record of itself, output styles,
+  agents and hooks) and **Settings** (launch, appearance, paths & limits, models,
+  updates). Search is the box on the dashboard and
   `Ctrl+K`; Help is the `?` at the foot of the sidebar. The same five names, in the same
-  order, are the terminal UI's five submenus and the five sections of this documentation.
+  order, are the terminal UI's five submenus.
 - **Project tabs** — four tabs, each grouping the pages that answer one question:
   **Session**, **Context** (memory, CLAUDE.md, audit), **Project** (tools, usage, repos)
   and **Actions** (plan → execute, code review). Each group opens on the tab it is opened
