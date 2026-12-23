@@ -152,8 +152,7 @@ def declare_constraint(tx, *, actor, project_id, statement, kind=None, spec=None
                                constraint=constraint)
     tx.insert(k, actor=actor)
     tx.append(new_event('knowledge_item.created', Ref('knowledge_item', k.id), actor,
-                        payload={'type': k.type, 'title': statement,
-                                 'kind': kind},
+                        payload={'type': k.type, 'kind': kind},
                         workspace=k.workspace_id, project=project_id))
     krow, _e = lifecycle.fire(tx, entities.KnowledgeItem, k.id, 'confirm', actor=actor,
                               reason='declared by the user (origin explicit)')

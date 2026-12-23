@@ -184,7 +184,9 @@ is deleted by supersession. "Remember that I don't want this architecture" becom
 
 **Forget:** one entry point `knowledge.forget(selector, mode, dry_run=True)` (Cognee's shape):
 `mode = retract` (keeps row, excluded from context) or `purge` (deletes body, keeps a tombstone
-with provenance for audit). Default is dry-run showing what would change.
+with provenance for audit). Default is dry-run showing what would change. Events never carry an
+item's title or text, because they are not rewritten; a purge also drops the kept answers of keyed
+commands that hold the item.
 
 **Consolidation:** the existing `memory._consolidate` logic (merge by normalised name, Jaccard
 conflict flag, cap by rank + hits) becomes a knowledge maintenance pass, run by an automation,
