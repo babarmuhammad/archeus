@@ -35,7 +35,7 @@ Read-only map of which independent security review exists for each V1 surface, a
 4. The Qt and HTML old GUI (`gui_qt.py`, `gui_html.py`, `gui.py`), except for the Qwen read of `gui_api.py`.
 5. Knowledge and memory code, apart from the Codex design item.
 6. Failover key handling in `claude_sessions/failover.py`. The DPAPI secrets review (P20 slice I) predates it.
-7. The threat model. `.collab/PV20-threat-model-draft.md` (2026-10-21) is a slice G draft for a phase that is paused. It is not tracked in git and predates the owner's AppContainer ruling. ADR-0051 §3 still asks for a threat model document. No current threat model exists in the repo; ADR-0054 records the AppContainer decision.
+7. The threat model, `pv20-threat-model.md` (committed and refreshed 2026-11-01), which ADR-0051 §3 asks for. It covers slice G, a phase that is paused, and has not been read against the code since then; ADR-0054 records the AppContainer decision.
 
 ## Status after the fyq979 triage (2026-12-07)
 
