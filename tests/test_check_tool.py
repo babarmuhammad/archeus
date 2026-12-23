@@ -33,7 +33,7 @@ def test_a_changed_test_is_selected_and_a_deleted_one_is_not():
 
 
 def test_a_known_failure_passes_and_any_other_one_does_not():
-    known = 'FAILED tests/v1/unit/test_mutation_suites_parse.py::test_x[mutate_mxc_broker] - x'
+    known = 'FAILED tests/v1/unit/test_gaps27_cs_brief_a.py::test_run_scan_persists_its_one_model_answer - x'
     assert check.verdict(1, known) == ([], True)
     assert check.verdict(1, known + '\nFAILED tests/test_a.py::test_b - boom') == (
         ['tests/test_a.py::test_b'], True)
@@ -67,3 +67,25 @@ def test_a_client_change_without_npm_is_no_verdict(monkeypatch):
     monkeypatch.setattr(check, 'run', lambda cmd, **kw: (0, 'ok'))
     monkeypatch.setattr(check.shutil, 'which', lambda name: None)
     assert check.main(['--base', 'x']) == 2
+
+
+def test_the_parts_together_run_each_group_and_each_fixed_check_once(monkeypatch, tmp_path):
+    (tmp_path / 'tests').mkdir()
+    for n in range(check.CHUNK * 4):
+        (tmp_path / 'tests' / ('test_%03d.py' % n)).write_text('', encoding='utf-8')
+    monkeypatch.setattr(check, 'ROOT', tmp_path)
+    monkeypatch.setattr(check, 'changed', lambda base: ['tests/' + p.name for p in
+                                                        (tmp_path / 'tests').iterdir()])
+    ran = []
+    monkeypatch.setattr(check, 'run', lambda cmd, **k: ran.append(tuple(cmd)) or (0, 'ok'))
+    assert check.main(['--base', 'x']) == 0
+    whole, ran[:] = sorted(ran), []
+    for k in ('1/3', '2/3', '3/3'):
+        assert check.main(['--base', 'x', '--part', k]) == 0
+    assert sorted(ran) == whole and len(whole) == 5 + 3
+
+
+@pytest.mark.parametrize('text', ['0/3', '4/3', '3', 'a/b'])
+def test_a_part_that_does_not_exist_is_refused(text):
+    with pytest.raises(SystemExit):
+        check.main(['--base', 'x', '--part', text])

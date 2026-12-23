@@ -2,6 +2,7 @@
 
 Runs the fixed gates, then every test file that names a module changed since the base
 (uncommitted and untracked files included), then the client's own tests when it changed.
+`--part 1/3` runs a third of it: three runs, one per part, are the whole gate.
 Exit 0: all passed. Exit 1: a check failed. Exit 2: a check could not run, which is no verdict.
 """
 
@@ -24,7 +25,6 @@ GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_s
 SLOW = ('tests/v1/integration/test_verification.py',)
 #: fail on the base too; the reason stands beside each
 KNOWN = (
-    r'test_mutation_suites_parse\.py::.*\[mutate_mxc_broker\]',       # ADR-0054 replaces the code
     r'test_gaps27_cs_brief_a\.py::test_run_scan_persists_its_one_model_answer',
 )
 CHUNK = 40
@@ -78,6 +78,14 @@ def run(cmd, cwd=ROOT, timeout=CHUNK_TIMEOUT_S, env=None):
     return r.returncode, r.stdout + r.stderr
 
 
+def part(text):
+    """(k, n) of `k/n`, 1 <= k <= n."""
+    m = re.fullmatch(r'(\d+)/(\d+)', text)
+    if not m or not 1 <= int(m[1]) <= int(m[2]):
+        raise argparse.ArgumentTypeError('%r is not K/N with 1 <= K <= N' % text)
+    return int(m[1]), int(m[2])
+
+
 def without_early_stop(addopts):
     """PYTEST_ADDOPTS without the options that stop at the first failures: a run that
     stops at a known failure says nothing about the rest."""
@@ -103,7 +111,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--base', required=True, help='the commit the change starts from')
     ap.add_argument('--list', action='store_true', help='name what would run, and stop')
+    ap.add_argument('--part', type=part, default=(1, 1), metavar='K/N',
+                    help='only the K-th of N shares of the work, to run them side by side')
     a = ap.parse_args(argv)
+    k, of = a.part
     try:
         files = changed(a.base)
     except (OSError, subprocess.CalledProcessError) as e:
@@ -121,6 +132,8 @@ def main(argv=None):
     failed, broken = [], []
     chunks = [list(GATES)] + [near[i:i + CHUNK] for i in range(0, len(near), CHUNK)]
     for n, chunk in enumerate(chunks):
+        if n % of != k - 1:
+            continue
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
             # the default homes are the user's own data
             env = dict(os.environ, ARCHEUS_HOME=os.path.join(home, 'a'),
@@ -143,7 +156,7 @@ def main(argv=None):
     if any(f.startswith('clients/app/') for f in files):
         app = ROOT / 'clients' / 'app'
         others += [('client types', 'npm run typecheck', app), ('client tests', 'npm test', app)]
-    for name, cmd, cwd in others:
+    for name, cmd, cwd in others if k == 1 else ():
         code, out = (run(cmd, cwd=cwd) if not isinstance(cmd, str) or shutil.which('npm')
                      else (None, 'npm is not installed'))
         if code is None or 'No module named ruff' in out:
@@ -155,7 +168,7 @@ def main(argv=None):
         print('FAILED', f)
     for b in broken:
         print('NO VERDICT', b)
-    print('check.py: %s' % ('no verdict' if broken else 'failed' if failed else 'passed'))
+    print('check.py%s: %s' % (' part %d/%d' % a.part if of > 1 else '', 'no verdict' if broken else 'failed' if failed else 'passed'))
     return 2 if broken else 1 if failed else 0
 
 
