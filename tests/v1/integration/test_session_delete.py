@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -39,7 +40,15 @@ def _closed(tc, tmp_path, **kw):
     return _get(tc, s['id'])
 
 
-def _delete(tc, s, token=None, **body):
+def _later(service):
+    service.clock = lambda: time.time() + 600       # the file was last written long ago
+
+
+def _delete(tc, s, token=None, later=True, **body):
+    if later:
+        _later(tc.core.sessions)
+    else:
+        tc.core.sessions.clock = time.time
     body.setdefault('expected_version', s['version'])
     return _post(tc, '/v1/sessions/%s/delete' % s['id'], body, token=token)
 
@@ -97,12 +106,111 @@ def test_delete_needs_admin(core, tmp_path):
     assert os.path.isfile(_file(s))
 
 
-def test_another_open_session_on_the_same_conversation_keeps_the_file(core, tmp_path):
+@pytest.mark.parametrize('closed', [False, True])
+def test_another_record_of_the_same_conversation_keeps_the_file(core, tmp_path, closed):
     s = _closed(core, tmp_path)
     again = _post(core, '/v1/sessions', {'harness_id': 'fake_a', 'cwd': str(tmp_path),
-                                         'provider_session_ref': s['provider_session_ref']})
+                                         'provider_session_ref': s['provider_session_ref'].upper()})
     assert again.status == 200, again.body
-    assert _delete(core, s).status == 409 and os.path.isfile(_file(s))
+    other = again.json()['id']
+    if closed:
+        assert _post(core, '/v1/sessions/%s/close' % other).status == 200
+    got = _delete(core, s)
+    assert got.status == 409 and other in got.json()['detail']['why'], got.body
+    assert os.path.isfile(_file(s))
+
+
+def test_a_file_written_a_moment_ago_is_kept_and_one_that_came_back_is_deleted_again(core,
+                                                                                    tmp_path):
+    s = _closed(core, tmp_path)
+    got = _delete(core, s, later=False)
+    assert got.status == 409 and 'terminal' in got.json()['detail']['why'], got.body
+    s = _get(core, s['id'])
+    assert os.path.isfile(_file(s)) and s['deleted_at'] is None
+    assert _delete(core, s).status == 200 and not os.path.exists(_file(s))
+    FakeSessions('fake_a').write(s['provider_session_ref'], [('user', 'still running')])
+    s = _get(core, s['id'])
+    assert _delete(core, s, later=False).status == 409 and os.path.isfile(_file(s))
+    s = _get(core, s['id'])
+    got = _delete(core, s)
+    assert got.status == 200 and got.json()['deleted_at'] and not os.path.exists(_file(s)), got.body
+
+
+@pytest.mark.parametrize('removed', [True, False])
+def test_a_result_that_was_not_written_does_not_lock_the_session(core, tmp_path, monkeypatch,
+                                                                 removed):
+    s = _closed(core, tmp_path)
+    svc = core.core.sessions
+    real = svc._do
+
+    def busy(command, actor, key=None, **kw):
+        if command is S.settle_delete:
+            raise RuntimeError('the writer is busy')
+        return real(command, actor, key, **kw)
+
+    with monkeypatch.context() as patched:      # not undo(): that drops the temporary homes too
+        patched.setattr(svc, '_do', busy)
+        if not removed:
+            patched.setattr(os, 'remove', lambda p: (_ for _ in ()).throw(OSError('in use')))
+        assert _delete(core, s).status >= 500
+    stuck = _get(core, s['id'])
+    assert stuck['deleting_at']
+    got = _delete(core, stuck)
+    assert got.status == 200 and got.json()['deleted_at'], got.body
+    assert not os.path.exists(_file(s))
+
+
+def test_a_delete_running_now_is_not_taken_over(core, tmp_path):
+    s = _closed(core, tmp_path)
+    core.core.db.writer.execute(S.request_delete, {
+        'actor': Ref('user_device', ids.new_id('principal')), 'session_id': s['id'],
+        'expected_version': s['version']})
+    core.core.sessions._deleting = {s['id']}
+    got = _delete(core, _get(core, s['id']))
+    assert got.status == 409 and os.path.isfile(_file(s)), got.body
+
+
+def test_a_deleted_session_does_not_reappear(core, tmp_path):
+    s = _register(core, tmp_path)
+    system = Ref('system', ids.new_id('principal'))
+    run = core.core.db.writer.execute
+    run(S.vanished, {'actor': system, 'session_id': s['id'], 'reason': 'gone'})
+    assert _delete(core, _get(core, s['id'])).status == 200
+    run(S.reappeared, {'actor': system, 'session_id': s['id']})
+    assert _get(core, s['id'])['state'] == 'LOST'
+
+
+def test_the_graph_leaves_a_deleted_session_out_unless_a_mission_refers_to_it(core, tmp_path):
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    pid = _post(core, '/v1/projects', {'name': 'P', 'root_paths': [str(tmp_path)]})
+    assert pid.status == 200, pid.body
+    pid = pid.json()['project']['id']
+    mid = _post(core, '/v1/missions', {'title': 'Uses it', 'objective': 'o',
+                                       'project_id': pid}).json()['id']
+    made = []
+    for _ in range(2):
+        ref = 'ref-' + ids.new_ulid()
+        FakeSessions('fake_a').write(ref, [('user', 'x')])
+        made.append(_post(core, '/v1/sessions', {
+            'harness_id': 'fake_a', 'cwd': str(tmp_path), 'project_id': pid,
+            'provider_session_ref': ref}).json()['id'])
+    lone, used = made
+    assert _post(core, '/v1/sessions/%s/link' % used, {'mission_id': mid}).status == 200
+    for sid in made:
+        assert _post(core, '/v1/sessions/%s/close' % sid).status == 200
+        assert _delete(core, _get(core, sid)).status == 200
+    nodes = {n['id']: n for n in core.http(
+        'GET', '/v1/world/graph?focus=project:%s&depth=2' % pid).json()['nodes']}
+    assert lone not in nodes and nodes[used]['label'].endswith('(deleted)'), nodes
+    (project,) = [n for n in core.http('GET', '/v1/world/graph').json()['nodes'] if n['id'] == pid]
+    assert project['counts']['sessions'] == 1
+    assert core.http('GET', '/v1/world/graph?focus=session:%s' % lone).status == 200
+
+
+def test_the_schema_declares_every_delete_field():
+    from archeus.api import schemas
+    have = schemas.TYPES['Session']['properties']
+    assert {'deleting_at', 'deleted_at', 'delete_error'} <= set(have)
 
 
 def test_a_file_already_gone_is_not_an_error_and_a_mission_still_opens(core, tmp_path):
@@ -160,7 +268,8 @@ def _seed(db, *rows):
     def seed(tx, **_):                          # a write names an event, any one here
         for r in rows:
             tx.insert(r, actor=USER)
-        tx.append(new_event('session.observed', Ref('session', rows[0].id), USER, payload={},
+        first = next(r for r in rows if isinstance(r, entities.Session))
+        tx.append(new_event('session.observed', Ref('session', first.id), USER, payload={},
                             workspace=ids.GLOBAL_WORKSPACE))
     db.writer.execute(seed, {})
 
@@ -171,11 +280,30 @@ def _row(cwd, ref, harness='claude_code', **kw):
                             provider_session_ref=ref, state='CLOSED', **kw)
 
 
-def _ask(db, row):
+def _service(db):
     service = SessionService(db, system=Ref('system', ids.new_id('principal')), node=None,
                              adapters=[ClaudeCodeSessions(), PiSessions(),
                                        FakeSessions('fake_a')])
-    return service.delete(USER, session_id=row.id, expected_version=1)
+    _later(service)
+    return service
+
+
+def _ask(db, row, service=None, version=1):
+    return (service or _service(db)).delete(USER, session_id=row.id, expected_version=version)
+
+
+def _stored(db, row):
+    from archeus.infra.db import rows
+    with db.read() as conn:
+        return rows.get(conn, entities.Session, row.id)
+
+
+def _account(tmp_path, name, make=True):
+    home = tmp_path / name
+    if make:
+        home.mkdir()
+    return entities.Account(id=ids.new_id('account'), harness_id='claude_code', label=name,
+                            auth_kind='subscription_oauth', home_ref=str(home), health='AVAILABLE')
 
 
 def _transcript(tmp_path, cwd, name):
@@ -247,6 +375,43 @@ def test_a_transcript_that_is_a_link_deletes_neither(db, tmp_path):
     assert target.is_file() and os.path.islink(target.parent / 'abc.jsonl')
 
 
+@pytest.mark.parametrize('where', ['another project folder', 'another account', 'the default',
+                                   'the archive'])
+def test_a_transcript_stored_elsewhere_is_not_taken_for_gone(db, tmp_path, where):
+    cwd = tmp_path / 'work'
+    default, mine, other = tmp_path / 'claude-config', _account(tmp_path, 'mine'), \
+        _account(tmp_path, 'other')
+    default.mkdir()
+    home = {'another project folder': tmp_path / 'mine', 'another account': tmp_path / 'other',
+            'the default': default, 'the archive': tmp_path / 'mine'}[where]
+    folder = home / 'projects' / 'some-other-folder'
+    if where == 'the archive':              # where the old app moves an archived session
+        folder = home / 'projects' / paths.encode_component(str(cwd)) / 'archived'
+    folder.mkdir(parents=True)
+    (folder / 'abc.jsonl').write_text('{}', encoding='utf-8')
+    row = _row(cwd, 'abc', account_id=mine.id)
+    _seed(db, mine, other, row)
+    with pytest.raises(Conflict, match='another folder or account'):
+        _ask(db, row)
+    assert (folder / 'abc.jsonl').is_file() and _stored(db, row).entity.deleted_at is None
+    db.writer.execute(S.request_delete, {'actor': USER, 'session_id': row.id,
+                                         'expected_version': _stored(db, row).version})
+    _service(db)._settle_interrupted()
+    got = _stored(db, row).entity
+    assert got.deleted_at is None and got.delete_error and (folder / 'abc.jsonl').is_file()
+
+
+def test_a_transcript_found_nowhere_is_gone_and_an_unreadable_home_is_not(db, tmp_path):
+    there, away = _account(tmp_path, 'there'), _account(tmp_path, 'away', make=False)
+    first = _row(tmp_path / 'work', 'abc', account_id=there.id)
+    _seed(db, there, first)
+    assert _ask(db, first)['deleted_at']            # no default home at all holds nothing
+    second = _row(tmp_path / 'work', 'def', account_id=there.id)
+    _seed(db, away, second)
+    with pytest.raises(Conflict, match='could not be read'):
+        _ask(db, second)
+
+
 def test_an_account_folder_that_is_not_there_is_not_taken_for_a_deleted_file(db, tmp_path):
     row = _row(tmp_path / 'work', 'abc')
     _seed(db, row)
@@ -263,7 +428,8 @@ def test_what_cannot_be_deleted_says_so_and_offers_archive(db, tmp_path, harness
         _ask(db, row)
 
 
-def test_a_live_execution_on_the_conversation_refuses(db, tmp_path):
+@pytest.mark.parametrize('held', ['abc', 'ABC'])
+def test_a_live_execution_on_the_conversation_refuses(db, tmp_path, held):
     fake = FakeSessions('fake_a')
     fake.write('abc', [('user', 'x')])
     row = _row(tmp_path, 'abc', harness='fake_a')
@@ -276,7 +442,7 @@ def test_a_live_execution_on_the_conversation_refuses(db, tmp_path):
                         kind='code_change', state='RUNNING', max_attempts=2),
           entities.Execution(id=ids.new_id('execution'), task_id=tid, mission_id=mid, plan_id=pid,
                              attempt=1, state='PAUSED', harness_id='fake_a',
-                             adapter_state={'session': 'abc'}))
+                             adapter_state={'session': held}))
     with pytest.raises(Conflict, match='execution'):
         _ask(db, row)
     assert os.path.isfile(fake.path('abc'))

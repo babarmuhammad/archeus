@@ -58,6 +58,25 @@ def _own_file(root, *parts):
     return path
 
 
+def _not_under(projects, name):
+    """Raise when `<projects>/*/<name>` or `*/archived/<name>` exists: not where it was
+    computed is not gone."""
+    try:
+        try:
+            with os.scandir(projects) as entries:
+                folders = [e.path for e in entries]
+        except FileNotFoundError:
+            return
+        for folder in (f for d in folders for f in (d, os.path.join(d, 'archived'))):
+            try:
+                os.lstat(os.path.join(folder, name))
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            raise NotRemovable('its conversation is stored under another folder or account')
+    except OSError:
+        raise NotRemovable('an account folder could not be read') from None
+
+
 @dataclass(frozen=True)
 class SessionSpec:
     """What to launch: a new session (`resume_ref` None) or a resume, on one home."""
@@ -128,7 +147,7 @@ class FakeSessions:
         p = self.path(ref) if _plain_ref(ref) else ''
         return Located(p) if p and os.path.isfile(p) else None
 
-    def own_file(self, ref, home, cwd):
+    def own_file(self, ref, home, cwd, homes=()):
         if not _plain_ref(ref) or ':' in ref:
             raise NotRemovable('its stored reference does not name one file')
         return _own_file(self._dir(), '%s.jsonl' % ref)
@@ -204,12 +223,23 @@ class ClaudeCodeSessions:
             return None                 # not there; any other OSError means unknown
         return Located(p) if stat.S_ISREG(mode) else None
 
-    def own_file(self, ref, home, cwd):
+    def own_file(self, ref, home, cwd, homes=()):
+        """*homes* are every account home Archeus knows, None for the default one."""
         from claude_sessions import paths, store
         enc = paths.encode_component(cwd)
         if not (_plain_ref(ref) and store.is_encoded(ref) and store.is_encoded(enc)):
             raise NotRemovable('its stored reference does not name one file')
-        return _own_file(self._home(home), 'projects', enc, '%s.jsonl' % ref)
+        name = '%s.jsonl' % ref
+        path = _own_file(self._home(home), 'projects', enc, name)
+        if path is None:
+            for other in (home, *homes):
+                root = self._home(other)
+                if other is None and not os.path.lexists(root):
+                    continue                    # a default home never made holds nothing
+                if not os.path.isdir(root):
+                    raise NotRemovable('an account folder could not be read')
+                _not_under(os.path.join(root, 'projects'), name)
+        return path
 
     def launch_argv(self, spec):
         from claude_sessions import paths

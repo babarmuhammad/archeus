@@ -1,6 +1,7 @@
 """P22 in a real browser: a session is deleted after a confirmation that names it,
 opens on the safe choice and works from the keyboard. Desktop and 400 px."""
 import os
+import time
 
 import pytest
 
@@ -17,6 +18,7 @@ def test_delete_a_session_from_the_record(browser, sessions_core, tmp_path, widt
     s = _register(sessions_core, tmp_path)
     other = _register(sessions_core, tmp_path)
     mine, kept = (FakeSessions('fake_a').path(x['provider_session_ref']) for x in (s, other))
+    sessions_core.core.sessions.clock = lambda: time.time() + 600     # written long ago
     check = Checks()
     context, page, errors = _open(browser, sessions_core,
                                   viewport={'width': width, 'height': 900},
@@ -36,7 +38,8 @@ def test_delete_a_session_from_the_record(browser, sessions_core, tmp_path, widt
     delete.press('Enter')
     dialog.wait_for()
     check(dialog.locator('p').inner_text() == (
-        'Delete “fake_a session” (%s)? Its conversation file on this computer is removed. '
+        'Delete “fake_a session” (%s)? Its conversation file on this computer is removed; '
+        'files of its subagents and tool results stay here. Close its terminal first. '
         'This cannot be undone. Missions and their history stay.' % s['id']),
         'the confirmation names the session and what goes')
     check(page.evaluate("() => document.activeElement?.textContent") == 'Cancel',

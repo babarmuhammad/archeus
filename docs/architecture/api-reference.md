@@ -2020,6 +2020,7 @@ interface Session {
   launched_seq?: number;
   title?: string | null;
   archived_at?: string | null;
+  deleting_at?: string | null;
   deleted_at?: string | null;
   delete_error?: string | null;
   version?: number;

@@ -859,6 +859,7 @@ TYPES = {
         'launched_seq': {'type': 'integer'},
         'title': {'type': 'string', 'nullable': True},
         'archived_at': {'type': 'string', 'nullable': True},
+        'deleting_at': {'type': 'string', 'nullable': True},
         'deleted_at': {'type': 'string', 'nullable': True},
         'delete_error': {'type': 'string', 'nullable': True},
         'version': {'type': 'integer'}},

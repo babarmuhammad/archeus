@@ -281,10 +281,21 @@ def _load(conn, kind, node_id):
     return rows.get(conn, KINDS[kind][0], node_id)
 
 
+def _left_out(conn, ref):
+    """A deleted session no mission refers to: as far as the graph shows, not there."""
+    if ref['kind'] != 'session':
+        return False
+    row = rows.get(conn, E.Session, ref['id'])
+    return row is not None and bool(row.entity.deleted_at) and not row.entity.mission_id
+
+
 def node_of(kind, row):
     e = row.entity
     machine = KINDS[kind][1]
-    n = {'kind': kind, 'id': e.id, 'label': clean_label(_label(kind, e)), 'parent': _parent(kind, e)}
+    label = clean_label(_label(kind, e))
+    if kind == 'session' and e.deleted_at:
+        label += ' (deleted)'
+    n = {'kind': kind, 'id': e.id, 'label': label, 'parent': _parent(kind, e)}
     if machine is not None:
         n['machine'] = machine
         n['state'] = getattr(e, states_field(kind))
@@ -349,12 +360,18 @@ def world_graph(conn, focus=None, depth=None, limit=LIMIT_DEFAULT):
             row = loaded[(k, i)][1]
             cand = held_edges(conn, k, row.entity)
             for hk, hrow in _holders(conn, k, i):
+                if (hk, hrow.entity.id) != (kind, fid) \
+                        and _left_out(conn, {'kind': hk, 'id': hrow.entity.id}):
+                    continue
                 mine = [x for x in held_edges(conn, hk, hrow.entity) if _key(x['to']) == (k, i)]
                 if mine:                   # a row that holds no edge here is not a neighbour
                     cand += mine
                     found.setdefault((hk, hrow.entity.id), hrow)
             cand += [relation_edge(r) for r in _relations(conn, k, i)]
             for x in cand:
+                if any(_key(end) != (kind, fid) and _left_out(conn, end)
+                       for end in (x['from'], x['to'])):
+                    continue
                 ek = _edge_key(x)
                 if ek not in edges or (edges[ek]['structural'] and not x['structural']):
                     edges[ek] = x            # the list's own edge wins over membership
@@ -452,7 +469,10 @@ def _counts(conn, project_id):
     return {'missions': sum(states_.values()), 'mission_states': states_,
             'repositories': n('SELECT COUNT(*) FROM repositories WHERE project_id = ?',
                               project_id),
-            'sessions': n('SELECT COUNT(*) FROM sessions WHERE project_id = ?', project_id),
+            # the body is matched as text (no json_extract: SQLite 3.31); a quote inside a
+            # stored string is escaped, so only the field itself matches
+            'sessions': n('SELECT COUNT(*) FROM sessions WHERE project_id = ? AND (mission_id '
+                          'IS NOT NULL OR body NOT LIKE \'%"deleted_at": "%\')', project_id),
             'knowledge_items': n('SELECT COUNT(*) FROM knowledge_items WHERE project_id = ?',
                                  project_id)}
 

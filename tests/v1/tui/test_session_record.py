@@ -1,6 +1,7 @@
 """P22: the TUI keeps archived sessions apart, offers to archive or restore one,
 and shows the first page of its transcript."""
 import os
+import time
 
 from archeus.cli._api import endpoints
 from archeus.core import engine, ports, runtime
@@ -79,8 +80,11 @@ def test_delete_through_the_confirmation_takes_the_session_off_the_list(archeus_
         said = spy(app)
         press(app, 'D')
         assert app.mode['kind'] == 'confirm' and s['id'] in app.mode['act']['confirm']
+        assert 'subagents and tool results stay' in app.mode['act']['confirm']
+        assert 'Close its terminal first.' in app.mode['act']['confirm']
         press(app, 'n')
         assert not said.posts and os.path.isfile(provider)
+        tc.core.sessions.clock = lambda: time.time() + 600
         press(app, 'D', 'y')
         assert not os.path.exists(provider) and 'was deleted' in plain(app)
         app.go({'view': 'control', 'section': 'sessions'})

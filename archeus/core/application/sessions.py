@@ -175,6 +175,8 @@ def vanished(tx, *, actor, session_id, reason):
 def reappeared(tx, *, actor, session_id, transcript_path=None):
     _core(actor)
     s = lifecycle.load(tx, entities.Session, session_id).entity
+    if s.deleted_at or s.deleting_at:
+        return view_of(s)
     return view_of(_fire(tx, s, 'reappeared', actor, 'the provider session is there again',
                          {'transcript_path': transcript_path or s.transcript_path}))
 
@@ -217,16 +219,18 @@ def archive(tx, *, actor, session_id, archived):
     return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
 
 
-def request_delete(tx, *, actor, session_id, expected_version):
+def request_delete(tx, *, actor, session_id, expected_version, again=False):
     """The intent, recorded before the file is touched. *expected_version* is the row
     the person saw: the confirmation of this session as it was. Refuses whatever
-    could still be using the conversation."""
+    could still be using the conversation. *again*: it was deleted and its file is
+    back."""
     _user(actor)
     row = lifecycle.load(tx, entities.Session, session_id)
     s = row.entity
-    if s.deleted_at:
+    if s.deleted_at and not again:
         return dict(view_of(s), already=True)
-    _kept(s)
+    if s.deleting_at:
+        raise Conflict('session %s is being deleted' % s.id)
     if expected_version is None:
         raise ValueError('a delete names the version of the session it saw')
     check_expected(s.id, expected_version, row.version)
@@ -238,13 +242,14 @@ def request_delete(tx, *, actor, session_id, expected_version):
     for e in (r.entity for r in tx.where(entities.Execution)):
         if e.state in LIVE and (e.id == s.execution_id or e.session_id == s.id or (
                 ref and e.harness_id == s.harness_id
-                and (e.adapter_state or {}).get('session') == ref)):
+                and str((e.adapter_state or {}).get('session')).casefold() == ref.casefold())):
             raise Conflict('an execution is still using this session')
-    if ref and any(o.id != s.id and o.harness_id == s.harness_id and o.state == 'OPEN'
-                   and (o.provider_session_ref or '').casefold() == ref.casefold()
-                   for o in (r.entity for r in tx.where(entities.Session))):
-        raise Conflict('another open session uses the same conversation')
-    tx.update(entities.Session, s.id, {'deleting_at': _now(), 'delete_error': None}, actor=actor)
+    for o in (r.entity for r in tx.where(entities.Session)):
+        if ref and o.id != s.id and not o.deleted_at and o.harness_id == s.harness_id \
+                and (o.provider_session_ref or '').casefold() == ref.casefold():
+            raise Conflict('session %s names the same conversation' % o.id)
+    tx.update(entities.Session, s.id, {'deleting_at': _now(), 'deleted_at': None,
+                                       'delete_error': None}, actor=actor)
     _event(tx, 'session.delete_requested', s, actor, {})
     return dict(view_of(lifecycle.load(tx, entities.Session, s.id).entity), already=False)
 

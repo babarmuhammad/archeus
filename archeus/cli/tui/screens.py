@@ -2239,8 +2239,9 @@ def session_insp(app, doc, kind, sid, tab):
         reread=reread, ident='rename:' + sid)
     doc.act('D', 'Delete', 'admin', lambda k, v: app.core.post(endpoints.delete_session(sid), {
         'expected_version': x.get('version'), 'idempotency_key': k}),
-        confirm='Delete the session “%s” (%s)? Its conversation file on this computer is '
-                'removed. This cannot be undone. Missions and their history stay.'
+        confirm='Delete “%s” (%s)? Its conversation file on this computer is removed; files '
+                'of its subagents and tool results stay here. Close its terminal first. This '
+                'cannot be undone. Missions and their history stay.'
                 % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id']),
         disabled='Close the session first.' if x['state'] == 'OPEN' else None,
         reread=reread, ident='delete:' + sid)
