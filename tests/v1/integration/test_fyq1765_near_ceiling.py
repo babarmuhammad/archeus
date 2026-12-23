@@ -49,20 +49,20 @@ def _stamp(delta_s):
 
 def test_usage_near_the_ceiling_routes_the_smaller_model_until_it_drops(r):
     acct = r.account('A')
-    r.feed.set(acct, '5h', 55)
+    r.feed.set(acct, '5h', 45)
     _manager(r)._ask_usage()
     assert _health(r, acct) == 'CONSTRAINED'
     mid = r.ready(task('t1', 'write_repo', min_model_tier='mid'))
     r.dispatch(mid)
     (rd,) = r.rds(mission_id=mid)
     assert (rd.selected, rd.model) == (acct, 'm-small')
-    r.feed.set(acct, '5h', 54.9)
+    r.feed.set(acct, '5h', 44.9)
     _manager(r)._ask_usage()
     assert _health(r, acct) == 'AVAILABLE'
     reasons = [e['payload']['reason'] for e in _account_moves(r)]
     assert reasons[-2:] == [
-        'usage 55% is near its 60% ceiling for tasks (near from 55%)',
-        'usage 54.9% is no longer near its 60% ceiling for tasks (near from 55%)']
+        'usage 45% is near its 60% ceiling for tasks (near from 45%)',
+        'usage 44.9% is no longer near its 60% ceiling for tasks (near from 45%)']
 
 
 def _account_moves(r):
@@ -119,7 +119,7 @@ def test_a_reset_window_leaves_the_one_still_running_to_count(r):
 def test_a_reading_that_only_went_stale_does_not_move_the_account(r):
     acct = r.account('A')
     feed = FakeUsageFeed(clock=lambda: time.time() - 200)
-    feed.set(acct, '5h', 54)
+    feed.set(acct, '5h', 44)
     m = _manager(r)
     m.usage = feed
     m._ask_usage()

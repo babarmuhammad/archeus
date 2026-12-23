@@ -251,8 +251,10 @@ would steal a mission mid-flight, which throws away the prompt cache and forces 
 no benefit. Affinity is ignored when the user reprioritises accounts explicitly ("use account A
 first") — that command clears affinity for the mission.
 
-**Tier fit** implements "model tier by blast radius" (migration kit): plan authoring, review,
-architecture decisions → `large`; implementation of a well-specified task → `mid`; mechanical
+**Tier fit** implements "model tier by blast radius" (migration kit): plan authoring,
+architecture decisions → `large`; a review of a mission's result asks for no tier (Q467): it runs
+on the account's default model, or on another one that is not the smallest when that model did the
+work; implementation of a well-specified task → `mid`; mechanical
 edits, classification, summaries → `small`. The task's `min_model_tier` is set by the planner;
 the router never goes *above* what is needed unless nothing smaller is eligible (and records it).
 

@@ -98,7 +98,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/sessions` | observe | — | `project`, `mission`, `state` | — | `SessionList` |
 | GET | `/v1/sessions/{id}` | observe | — | — | — | `Session` |
 | GET | `/v1/sessions/{id}/brief` | observe | — | — | — | `SessionBrief` |
-| GET | `/v1/sessions/{id}/transcript` | observe | — | `offset` | — | `SessionTranscript` |
+| GET | `/v1/sessions/{id}/transcript` | control | — | `offset` | — | `SessionTranscript` |
 | POST | `/v1/sessions` | control | required | — | `CreateSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/resume` | control | required | — | `ResumeSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/handoff` | control | required | — | `HandoffSessionRequest` | `SessionOutcome` |

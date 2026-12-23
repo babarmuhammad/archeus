@@ -6,7 +6,7 @@ import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { CoreError } from '../api/transport.ts';
 import { explain } from '../data/commands.ts';
-import { ActionButton, Empty, Loadable } from '../components/ui.tsx';
+import { ActionButton, Empty, Loadable, Skeleton, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
 import { readTranscript, transcriptMarkdown, transcriptNote } from '../state/transcript.ts';
 
@@ -55,6 +55,13 @@ export function SessionCuration({ x }: { x: Session }) {
 }
 
 export function Transcript({ x }: { x: Session }) {
+  const { me, can } = useMe();
+  if (!me) return <Skeleton what="this client" />;
+  if (!can('control')) return <Empty>This client does not hold the “control” scope, so it cannot read what was said.</Empty>;
+  return <Messages x={x} />;
+}
+
+function Messages({ x }: { x: Session }) {
   const [offset, setOffset] = useState(0);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);

@@ -62,8 +62,8 @@ ROUTABLE = ('AVAILABLE', 'CONSTRAINED')
 #: the conservative bump a task adds before it starts, by size (resource-router §4)
 PROJECTED = {'S': 1, 'M': 3, 'L': 8}
 STALE_S, STALE_PENALTY = 120, 5
-#: `near_ceiling` is `ceiling - 5` (state-machines §9)
-NEAR = 5
+#: `near_ceiling` is `ceiling - 15` (state-machines §9, Q471)
+NEAR = 15
 #: sandbox-expressible boundary keys (resource-router §3; p9-design-gate §14.1)
 SANDBOX_KEYS = ('paths',)
 _LAST = 10 ** 9                     # the priority of a harness's own account: after every

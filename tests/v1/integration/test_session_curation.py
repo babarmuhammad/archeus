@@ -48,6 +48,13 @@ def test_archive_and_restore_touch_only_archeus_records(core, tmp_path):
     assert types.count('session.archived') == 2
 
 
+def test_a_conversation_is_not_read_without_control(core, tmp_path):     # Q479
+    s = _register(core, tmp_path)
+    assert _get(core, s['id']).status == 200
+    got = _get(core, s['id'], token=_observe_token(core))
+    assert got.status == 403 and got.json()['detail']['scope'] == 'control'
+
+
 def test_rename_and_archive_need_control(core, tmp_path):
     s = _register(core, tmp_path)
     obs = _observe_token(core)
@@ -61,7 +68,7 @@ def test_the_transcript_is_paged_redacted_and_cut(core, tmp_path):
              ('assistant', 'y' * 30000)]
     turns += [('user', 'turn %d' % i) for i in range(2, 130)]
     s = _register(core, tmp_path, turns=turns)
-    first = _get(core, s['id'], token=_observe_token(core)).json()
+    first = _get(core, s['id']).json()
     assert first['status'] == 'ok' and first['total'] == 130 and first['omitted'] == 0
     assert len(first['messages']) == 100 and first['next_offset'] == 100
     said, long = first['messages'][0], first['messages'][1]

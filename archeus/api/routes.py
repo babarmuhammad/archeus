@@ -1454,7 +1454,7 @@ ROUTES = (
     Route('GET', '/v1/sessions/{id}', get_session, 'observe', None, None, 'Session'),
     Route('GET', '/v1/sessions/{id}/brief', session_brief, 'observe', None, None,
           'SessionBrief'),
-    Route('GET', '/v1/sessions/{id}/transcript', session_transcript, 'observe', None, None,
+    Route('GET', '/v1/sessions/{id}/transcript', session_transcript, 'control', None, None,
           'SessionTranscript'),
     Route('POST', '/v1/sessions', create_session, 'control', 'required',
           schemas.CREATE_SESSION, 'SessionOutcome'),

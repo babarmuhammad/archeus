@@ -162,12 +162,12 @@ def test_an_account_near_its_ceiling_loses_the_tie_to_one_under_it():
 
     Kills: inverting the ceiling term of `order_key` (the near-ceiling account
     would win, and the work would start where it is about to be stopped), and
-    reading `>=` as `>` for `constrained` (55.0 against a ceiling of 60 is exactly
+    reading `>=` as `>` for `constrained` (45.0 against a ceiling of 60 is exactly
     `cap - NEAR`, so it IS near). Both accounts are under the ceiling for the task,
     share priority, tier and harness, and the near one comes first by id, so only
     this key decides."""
-    s = snap([harness('h')], [acct('acc_a', 'h', usage=55.0),      # == ceiling - NEAR
-                              acct('acc_b', 'h', usage=54.9)])
+    s = snap([harness('h')], [acct('acc_a', 'h', usage=45.0),      # == ceiling - NEAR
+                              acct('acc_b', 'h', usage=44.9)])
     d = R.route(task(), s)
     assert d['selected'] == 'acc_b' and steps(d) == {'acc_b': None, 'acc_a': 'election'}
     assert (field(d, 'acc_a', 'constrained'), field(d, 'acc_b', 'constrained')) == (True, False)
