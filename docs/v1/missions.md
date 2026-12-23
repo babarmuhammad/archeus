@@ -155,14 +155,15 @@ It is not the same as the **Stop** button.
 
 ### A whole mission
 
-The mission screen has no cancel button. Write `/cancel <mission>` and press
-**Cancel mission** on the card. A cancelled mission does not come back. From a
-paired device this needs your PIN.
+On the mission screen press **Cancel mission…** (in the terminal client, **K**).
+Archeus asks in the mission's conversation on the **Now** tab; press **Cancel
+mission** on that card. Writing `/cancel <mission>` does the same. A cancelled
+mission does not come back. From a paired device this needs your PIN.
 
-You can cancel a mission that is Created, Planning, Blocked, Paused or Failed.
-While a plan waits for approval, **Reject** cancels the mission. A mission that
-is executing must be paused or stopped first. One that is Verifying or in
-Reviewing cannot be cancelled.
+You can cancel a mission that is Created, Planning, Waiting for approval,
+Blocked, Paused or Failed. While a plan waits for approval, **Reject** cancels
+the mission too. A mission that is executing must be paused or stopped first.
+One that is Verifying or in Reviewing cannot be cancelled.
 
 ### One task
 

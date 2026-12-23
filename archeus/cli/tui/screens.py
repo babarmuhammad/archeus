@@ -473,7 +473,8 @@ def card(app, doc, m, i, c, cid='primary'):
                  'cancel': 'Cancel mission'}[type_]
         key = {'pause': 'V', 'resume': 'Q', 'cancel': 'J'}[type_]   # the mission screen has P R S
         mi = app.read(endpoints.get_mission(id_))['data'] or {}
-        verbs = {'pause': ('pause',), 'resume': ('resume', 'unblock'), 'cancel': ('cancel',)}
+        verbs = {'pause': ('pause',), 'resume': ('resume', 'unblock'),
+                 'cancel': ('cancel', 'reject')}     # reject: the edge a waiting plan has
         if m['id'] in app.ui.get('confirmed_cards', ()):
             reason = 'Already confirmed.'
         elif not P.offers('mission', mi.get('state'), *verbs[type_]):
@@ -1551,6 +1552,13 @@ def mission_insp(app, doc, kind, mid, tab):
             endpoints.stop_mission(mid), {'idempotency_key': k}), reread=reread, ident='stop:' + mid,
             confirm='Stop every execution of this mission now. Their processes are killed; the '
                     'mission waits for you, blocked, and resuming it dispatches the work again.')
+    if P.offers('mission', m['state'], 'cancel', 'reject'):    # reject: a plan that waits
+        def asked(out, v):
+            app.route, app.cursor = dict(app.route, tab='now'), 0
+        doc.act('K', 'Cancel mission…', 'control', lambda k, _v: app.core.post(
+            endpoints.post_message(mid), {'text': '/cancel', 'idempotency_key': k}),
+            done=asked, reread=[endpoints.list_messages(mid)], ident='ask-cancel:' + mid,
+            sent='Asked — confirm on the card below when it appears.')
     {'outcome': outcome, 'plan': plan_tab, 'now': now_tab, 'evidence': evidence, 'why': why,
      'timeline': timeline, 'trace': trace,
      'relations': lambda app, doc, m, _mp: relations(app, doc, 'mission', m['id'])}[tab](

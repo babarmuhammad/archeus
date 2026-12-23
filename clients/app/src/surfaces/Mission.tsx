@@ -50,6 +50,7 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
               <Fresh snap={m} />
             </div>
             <MissionActions mission={mission} />
+            <AskCancel mission={mission} onAsked={() => onTab('now')} />
             {ended('mission', mission.state) ? null : <Priority mission={mission} />}
             <MissionDetails m={mission} />
           </header>
@@ -148,6 +149,26 @@ export function MissionActions({ mission }: { mission: Mission }) {
           reread={reread}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Cancelling has no route of its own: ask Core in the mission's thread; the card there
+ * says it does not come back, takes the PIN and confirms. `reject` is the edge a plan
+ * that waits for approval has. */
+function AskCancel({ mission, onAsked }: { mission: Mission; onAsked: () => void }) {
+  if (!offers('mission', mission.state, 'cancel', 'reject')) return null;
+  return (
+    <div className="row actions">
+      <ActionButton
+        label="Cancel mission…"
+        scope="control"
+        kind="danger"
+        run={(key) => api.postMessage(send(), mission.id, { text: '/cancel', idempotency_key: key })}
+        sig={String(mission.version)}
+        reread={[paths.listMessages(mission.id)]}
+        onDone={onAsked}
+      />
     </div>
   );
 }
