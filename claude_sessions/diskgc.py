@@ -39,16 +39,21 @@ MAX_DAYS = 36500
 PRUNABLE = ('file-history', 'paste-cache', 'shell-snapshots', 'session-env')
 
 
-def policy_days(cfgdir=None):
+def policy(cfgdir=None):
+    """(days, whether the person's settings.json says so)."""
     from . import hooks
     v = hooks._load(cfgdir).get('cleanupPeriodDays')
     if isinstance(v, bool):
-        return DEFAULT_DAYS
+        return DEFAULT_DAYS, False
     try:
         n = int(v)
     except (TypeError, ValueError, OverflowError):
-        return DEFAULT_DAYS
-    return DEFAULT_DAYS if n > MAX_DAYS else max(1, n)
+        return DEFAULT_DAYS, False
+    return (DEFAULT_DAYS, False) if n > MAX_DAYS else (max(1, n), True)
+
+
+def policy_days(cfgdir=None):
+    return policy(cfgdir)[0]
 
 
 def run(days=0, apply=False, cfgdir=None):
@@ -133,16 +138,18 @@ def _referenced_sessions(cfgdir):
     return ids
 
 
-def _sweep(cfgdir, cutoff, referenced, apply):
+def _sweep(cfgdir, cutoff, referenced, apply, found=None):
+    """*found*, a list, also receives (store, path, stat) of every file counted."""
     rows = []
     total = files = kept = 0
     for sub in PRUNABLE:
-        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir, referenced)
+        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir, referenced,
+                              found)
         if n:
             rows.append({'name': sub, 'bytes': size, 'files': n})
         total += size
         files += n
-    size, n, k = _prune_transcripts(cfgdir, cutoff, referenced, apply)
+    size, n, k = _prune_transcripts(cfgdir, cutoff, referenced, apply, found)
     if n:
         rows.append({'name': 'projects', 'bytes': size, 'files': n})
     return rows, total + size, files + n, kept + k
@@ -160,7 +167,7 @@ def _real_child(parent, n):
         == os.path.normcase(os.path.join(os.path.realpath(parent), n)))
 
 
-def _prune_tree(path, cutoff, apply, cfgdir, referenced):
+def _prune_tree(path, cutoff, apply, cfgdir, referenced, found=None):
     size = files = 0
     for root, dirs, names in os.walk(path):
         dirs[:] = [d for d in dirs if _real_child(root, d)]
@@ -181,12 +188,14 @@ def _prune_tree(path, cutoff, apply, cfgdir, referenced):
                 continue
             if apply and not _remove(p, cfgdir):
                 continue
+            if found is not None:
+                found.append((os.path.basename(path), p, st))
             size += st.st_size
             files += 1
     return size, files
 
 
-def _prune_transcripts(cfgdir, cutoff, referenced, apply):
+def _prune_transcripts(cfgdir, cutoff, referenced, apply, found=None):
     """`projects/` per FILE, never per directory: the same folders hold the
     sidecars archeus writes (names, tags, extra-paths, system prompts), and
     those are not size and are not disposable."""
@@ -216,6 +225,8 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 continue
             if apply and not _remove(p, cfgdir):
                 continue
+            if found is not None:
+                found.append(('projects', p, st))
             size += st.st_size
             files += 1
     return size, files, kept

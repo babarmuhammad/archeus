@@ -264,6 +264,14 @@ class endpoints:
         return _path('/v1/updates/check')
 
     @staticmethod
+    def preview_disk_cleanup():
+        return _path('/v1/disk-cleanup/preview')
+
+    @staticmethod
+    def apply_disk_cleanup():
+        return _path('/v1/disk-cleanup/apply')
+
+    @staticmethod
     def register_account():
         return _path('/v1/accounts')
 

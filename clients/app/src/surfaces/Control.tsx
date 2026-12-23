@@ -41,6 +41,7 @@ import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, cons
 import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
 import { byTool, catalogueNote, offerWords } from '../state/models.ts';
 import { LINK, MACHINE } from './Attention.tsx';
+import { DiskCleanup } from './DiskCleanup.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
 import { Instructions } from './Instructions.tsx';
@@ -1345,6 +1346,7 @@ function About() {
         </Loadable>
       </Section>
       <Versions />
+      <DiskCleanup />
       <HealthSection />
       <Section title="This client">
         <Loadable snap={s} what="this client">

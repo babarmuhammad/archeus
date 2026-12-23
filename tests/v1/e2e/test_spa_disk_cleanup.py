@@ -1,0 +1,62 @@
+"""P22-43 in a real browser against a real Core: Control > About looks, lists, and
+removes that list after one confirmation, at a desktop and a phone width. Every
+folder it walks is one this test made."""
+
+import os
+import time
+
+import pytest
+
+from claude_sessions import config
+
+from v1.integration.test_fyq1777_disk_cleanup import leftovers, put, talk
+
+from .conftest import wait
+from .test_spa_p16 import Checks, _go, _open
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    login = tmp_path / 'login'
+    login.mkdir()
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(login))
+    monkeypatch.setattr(config, 'config_dir', str(login))
+    monkeypatch.setattr(config, '_USERPROFILE', str(tmp_path / 'profile'))
+    return login
+
+
+def test_control_about_shows_the_list_and_removes_it_after_one_confirmation(home, browser, core):
+    check = Checks()
+    for width in (1280, 400):
+        files = leftovers(home)
+        chat = talk(home, 'old-%d' % width)
+        context, page, errors = _open(browser, core, viewport={'width': width, 'height': 900})
+        _go(page, '#/control/about')
+        section = page.locator('section').filter(has=page.get_by_role('heading', name='Disk clean-up'))
+        section.get_by_role('button', name='Look for leftovers').click()
+        wait(page, lambda section=section: 'garden' in section.inner_text(), what='the list is shown')
+        for words in ('default', 'Older than 30 days', 'paste-cache', 'file-history'):
+            check(words in section.inner_text(), '%s at %d' % (words, width))
+        check(all(f.is_file() for f in files), 'looking removes nothing')
+        old = section.get_by_role('checkbox', name='Old conversations')
+        check(not old.is_checked(), 'old conversations are not selected at first')
+        check(section.get_by_role('checkbox', name='Caches and snapshots').is_checked(), 'caches are')
+        if width == 400:
+            old.check()
+        label = 'Remove %s' % ('5 files' if width == 400 else '4 files')
+        section.get_by_role('button', name=label).click()
+        dialog = page.get_by_role('dialog')
+        said = dialog.inner_text()
+        check(label in said and 'cannot be undone' in said, said)
+        check(('cannot be brought back' in said) == (width == 400), said)
+        check(page.evaluate('() => document.documentElement.scrollWidth <= innerWidth'),
+              'no sideways scroll at %d' % width)
+        check(all(f.is_file() for f in files), 'nothing before the yes')
+        dialog.get_by_role('button', name=label).click()
+        wait(page, lambda section=section: 'Removed' in section.inner_text(), what='the outcome')
+        check(not any(f.exists() for f in files), 'the listed files are gone at %d' % width)
+        check(chat.exists() == (width == 1280), 'the conversation only when ticked')
+        check(not errors, errors)
+        context.close()
+        if chat.exists():
+            chat.unlink()

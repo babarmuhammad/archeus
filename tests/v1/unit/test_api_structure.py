@@ -250,6 +250,8 @@ P22 = {
     ('GET', '/v1/sessions/{id}/transcript', 'control', None),
     ('GET', '/v1/updates', 'observe', None),     # P22-42
     ('POST', '/v1/updates/check', 'control', None),
+    ('POST', '/v1/disk-cleanup/preview', 'control', None),     # P22-43
+    ('POST', '/v1/disk-cleanup/apply', 'admin', 'required'),
 }
 #: P13 (p13-design-gate §21): reads, the two human decisions, one abandon; no
 #: route takes checks, a revision or a verdict
