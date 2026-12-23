@@ -242,6 +242,7 @@ def env(monkeypatch):
     monkeypatch.setattr(verification.lifecycle, 'load', load)
     monkeypatch.setattr(verification, '_fire', fire)
     monkeypatch.setattr(verification, '_event', lambda *a, **k: None)
+    monkeypatch.setattr(verification, 'cancelled_tasks', lambda conn, plan_id: [])
     monkeypatch.setattr(verification, 'active_plan',
                         lambda conn, mission_id: NS(entity=NS(id=PLAN)))
     e.rows[(entities.Mission, MID)] = NS(id=MID, state='VERIFYING', held_from=None,
