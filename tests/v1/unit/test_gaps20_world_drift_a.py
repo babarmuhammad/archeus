@@ -23,14 +23,13 @@ def _payload(files=(), edges=(), dependencies=(), truncated=False):
 
 def test_pins_read_the_operator_so_a_range_pins_nothing():
     """fyq1696 replaced the earlier premise that the first digit run is the pin whatever
-    the operator: '<2' is not a pin on 2, and not a wrong version either."""
+    the operator: '<2' is not a pin on 2. Since Q450 a range that excludes 2 is violated."""
     assert drift._pins('<2', '2') is False
     assert drift._pins('>=2', '2') is False
     assert drift._pins('==2', '2') is True
     p = _payload(dependencies=[{'name': 'lib', 'spec': '<2', 'manifest': 'pyproject.toml'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned', {'package': 'lib', 'version': '2'})])
-    assert (f['status'], f['reason']) == (
-        'unchecked', "lib is declared as the range '<2', which pins no version")
+    assert (f['status'], f['reason']) == ('violated', "lib is declared as '<2', not 2")
 
 
 def test_edges_finding_precedence_bad_then_truncated():

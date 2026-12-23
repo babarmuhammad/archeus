@@ -114,7 +114,7 @@ def _finding(spec, version):
     return f
 
 
-@pytest.mark.parametrize('spec', ['<2', '<=2', '>2', '>=2', '!=2', '>=1,<3', '1.0.0 - 2.0.0',
+@pytest.mark.parametrize('spec', ['<=2', '>2', '>=2', '!=2', '>=1,<3', '1.0.0 - 2.0.0',
                                   '1.x || 2.x', '^1 || ^2'])
 def test_a_range_is_neither_a_pin_nor_a_wrong_version(spec):
     f = _finding(spec, '2')
