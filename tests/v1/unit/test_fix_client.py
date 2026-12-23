@@ -84,6 +84,9 @@ def test_an_error_body_that_is_not_an_object_is_still_a_core_error(servers, body
 
 def test_a_stream_that_breaks_in_the_http_layer_is_reported_as_lost():
     class Broken:
+        def get(self, path):
+            return None, 5
+
         def events(self, last):
             raise http.client.IncompleteRead(b'part')
             yield
@@ -99,6 +102,9 @@ def test_a_stream_that_breaks_in_the_http_layer_is_reported_as_lost():
 
 def test_a_stopped_stream_can_be_joined():
     class Quiet:
+        def get(self, path):
+            return None, 5
+
         def events(self, last):
             raise OSError
             yield

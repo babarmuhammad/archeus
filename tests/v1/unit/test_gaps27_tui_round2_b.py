@@ -55,6 +55,9 @@ class _Down:
     def rediscover(self):
         pass
 
+    def get(self, _path):
+        return None, 5
+
     def events(self, _last):
         raise OSError('core down')
         yield

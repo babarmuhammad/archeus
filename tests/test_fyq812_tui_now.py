@@ -29,6 +29,9 @@ class _Core:
     def rediscover(self):
         raise OSError('run dir is read-only')
 
+    def get(self, path):
+        return None, 5
+
     def events(self, last_id=None):
         yield from ()
 

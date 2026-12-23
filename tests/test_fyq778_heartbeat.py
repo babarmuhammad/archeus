@@ -13,6 +13,9 @@ class _Core:
     def rediscover(self):
         pass
 
+    def get(self, path):
+        return None, 5
+
     def events(self, last):
         yield from self.frames
         self.stream.stop()
@@ -35,10 +38,10 @@ def _run(*frames):
 
 
 def test_a_heartbeat_is_not_posted_as_a_frame_or_a_frame_signal():
-    assert _run({'event': 'heartbeat'}) == [('signal', 'stream_open')]
+    assert _run({'event': 'heartbeat'}) == [('signal', 'resync'), ('signal', 'stream_open')]
 
 
 def test_a_heartbeat_between_real_frames_leaves_them_and_the_cursor_alone():
     real = {'id': 7, 'event': 'x', 'data': {}}
     got = _run(real, {'event': 'heartbeat'})
-    assert got == [('signal', 'stream_open'), ('frame', real)]
+    assert got == [('signal', 'resync'), ('signal', 'stream_open'), ('frame', real)]

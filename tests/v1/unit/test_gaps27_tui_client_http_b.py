@@ -249,7 +249,8 @@ def test_a_utf8_bom_on_the_first_stream_line_is_not_part_of_the_field_name(serve
 
 
 def test_a_deeply_nested_frame_does_not_end_the_stream_thread(serve):
-    serve(_Resp(lines=[b'data: ' + b'[' * DEEP + b']' * DEEP + b'\n', b'\n']))
+    serve(_Resp(body=b'{}', headers={'X-Archeus-Seq': '5'}),
+          _Resp(lines=[b'data: ' + b'[' * DEEP + b']' * DEEP + b'\n', b'\n']))
     out = _Out()
     s = C.Stream(C.Core(PORT, TOKEN), out)
     s._halt = _Halt()

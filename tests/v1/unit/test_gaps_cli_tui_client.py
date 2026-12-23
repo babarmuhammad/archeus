@@ -183,13 +183,17 @@ QUIT = object()
 class _Stream:
     """The event stream `Stream` reads: each `events(last)` call replays what the
     test scripted (frames, an exception to raise mid-stream, a callable to run,
-    `QUIT` to stop) and records the cursor it was asked to resume from."""
+    `QUIT` to stop) and records the cursor it was asked to resume from. Core's head
+    is always 5, so a stream with no cursor starts there."""
 
     def __init__(self, *calls):
         self.calls, self.cursors, self.halt = list(calls), [], None
 
     def rediscover(self):
         pass
+
+    def get(self, path):
+        return None, 5
 
     def events(self, last):
         self.cursors.append(last)
@@ -505,9 +509,9 @@ def test_a_refusal_that_is_not_401_or_410_is_a_lost_stream_that_keeps_the_cursor
                     C.CoreError(503, 'http_503')],
                    [{'event': C.OPENED}, QUIT])
     out, s = _run(core, max_waits=4)
-    assert core.cursors == [None, 9]
+    assert core.cursors == ['5', 9]
     assert 'stream_lost' in _signals(out)
-    assert 'unauthorized' not in _signals(out) and 'resync' not in _signals(out)
+    assert 'unauthorized' not in _signals(out) and _signals(out).count('resync') == 1    # the first open's
     assert _frames(out) == [{'id': 9, 'event': 'mission.created', 'data': {}}]
 
 
@@ -518,8 +522,8 @@ def test_an_expired_cursor_exception_resyncs_and_rereads_from_the_head():
     core = _Stream([{'event': C.OPENED}, {'id': 9, 'event': 'x', 'data': {}},
                     C.CoreError(410, 'cursor_expired')], [{'event': C.OPENED}, QUIT])
     out, s = _run(core, max_waits=3)
-    assert _signals(out) == ['stream_open', 'resync', 'stream_lost', 'stream_open']
-    assert core.cursors == [None, None], 'the 410 must throw the cursor away, not resume on it'
+    assert _signals(out) == ['resync', 'stream_open', 'resync', 'stream_lost', 'resync', 'stream_open']
+    assert core.cursors == ['5', '5'], 'the 410 must throw the cursor away, not resume on 9'
 
 
 def test_a_cursor_expired_frame_is_a_resync_that_forgets_the_cursor():
@@ -528,9 +532,9 @@ def test_a_cursor_expired_frame_is_a_resync_that_forgets_the_cursor():
     core = _Stream([{'event': C.OPENED}, {'id': 5, 'event': 'cursor_expired',
                                           'data': {'reason': 'pruned'}}], [QUIT])
     out, s = _run(core, max_waits=2)
-    assert _signals(out) == ['stream_open', 'resync', 'stream_lost']
+    assert _signals(out) == ['resync', 'stream_open', 'resync', 'stream_lost']
     assert _frames(out) == []
-    assert core.cursors == [None, None]
+    assert core.cursors == ['5', '5']
 
 
 def test_a_shutdown_frame_is_dropped_without_a_frame_or_a_signal():
@@ -541,7 +545,7 @@ def test_a_shutdown_frame_is_dropped_without_a_frame_or_a_signal():
     out, s = _run(core, max_waits=2)
     assert _frames(out) == []
     assert 'frame' not in _signals(out)
-    assert core.cursors == [None, None]
+    assert core.cursors == ['5', '5']
 
 
 def test_the_open_marker_opens_the_connection_and_is_never_a_frame():
@@ -549,7 +553,7 @@ def test_the_open_marker_opens_the_connection_and_is_never_a_frame():
     the only thing that resets the backoff; it is never posted as a frame."""
     core = _Stream([{'event': C.OPENED}, {'event': 'mission.created', 'data': {}}], [QUIT])
     out, s = _run(core, max_waits=2)
-    assert _signals(out)[:1] == ['stream_open']
+    assert _signals(out)[:2] == ['resync', 'stream_open']
     assert _frames(out) == [{'event': 'mission.created', 'data': {}}]
     assert all(f['event'] != C.OPENED for f in _frames(out))
 
@@ -561,7 +565,7 @@ def test_a_frame_with_no_identity_is_handed_on_but_moves_nothing():
     core = _Stream([{'event': C.OPENED}, {'event': 'mission.created', 'data': {}}], [QUIT])
     out, s = _run(core, max_waits=2)
     assert _frames(out) == [{'event': 'mission.created', 'data': {}}]
-    assert core.cursors == [None, None]
+    assert core.cursors == ['5', '5']
 
 
 def test_a_frame_whose_id_is_zero_is_a_cursor():
@@ -569,7 +573,7 @@ def test_a_frame_whose_id_is_zero_is_a_cursor():
     not start the log over; the `is not None` here is what a truthiness test loses."""
     core = _Stream([{'event': C.OPENED}, {'id': 0, 'event': 'x', 'data': {}}], [QUIT])
     out, s = _run(core, max_waits=2)
-    assert core.cursors == [None, 0]
+    assert core.cursors == ['5', 0]
     assert _frames(out) == [{'id': 0, 'event': 'x', 'data': {}}]
 
 
@@ -597,9 +601,9 @@ def test_a_halt_while_frames_are_arriving_ends_without_a_lost_signal():
     s = C.Stream(core, out)
     s._halt = halt
     s.run()
-    assert out.got == [('signal', 'stream_open'),
+    assert out.got == [('signal', 'resync'), ('signal', 'stream_open'),
                        ('frame', {'id': 1, 'event': 'x', 'data': {}})]
-    assert core.cursors == [None]
+    assert core.cursors == ['5']
 
 
 def test_a_malformed_frame_is_dropped_with_its_id_and_the_stream_goes_on(opener):
@@ -608,10 +612,11 @@ def test_a_malformed_frame_is_dropped_with_its_id_and_the_stream_goes_on(opener)
     same bad frame on every reconnect and block every later event."""
     bad = [b'id: 3\n', b'event: x\n', b'data: {oops\n', b'\n']
     good = [b'id: 4\n', b'event: y\n', b'data: {"ok": 1}\n', b'\n']
-    o = opener(_Answer(lines=bad + good), _Answer(lines=[]))
+    head = _Answer(b'{}', headers={'X-Archeus-Seq': '2'})
+    o = opener(head, _Answer(lines=bad + good), _Answer(lines=[]))
     out, _s = _run(C.Core(PORT, TOKEN), max_waits=2)
     assert _frames(out) == [{'id': 4, 'event': 'y', 'data': {'ok': 1}}]
-    assert o.calls[1]['headers']['last-event-id'] == '4', 'the reconnect must resume past the bad frame'
+    assert [c['headers'].get('last-event-id') for c in o.calls] == [None, '2', '4'], 'the reconnect must resume past the bad frame'
 
 
 # ── the local Core, and who may read the token (client.py:63-76) ──
