@@ -1,38 +1,65 @@
+"""The journalled AppContainer launch (fyq1770). Every Win32 effect is a fake; the ledger
+is the real one under tmp_path."""
+import threading
+
 import pytest
 
 from archeus.node import appcontainer_launch as L
 from archeus.node import appcontainer_spec as spec
+from archeus.node import local, mxc_ledger
 
 LAUNCH = spec.launch_spec(['claude.exe', '-p'], 'C:/work', {'PATH': 'p', 'SECRET': 's'})
-FORBIDDEN = {'proxy_url', 'networkProxy', 'hostLoopback', 'capabilities'}
-FULL_OK = ['create_profile', 'create_job', 'create_suspended', 'assign', 'is_in_job',
-           'resume', 'wait', 'close_job', 'delete_profile']
+TAG = 'appcontainer-profile:archeus.exec.e1'
+JOURNAL = 'e1-p1'
+ORDER = ['create_profile', 'create_suspended', 'assign', 'is_in_job', 'watchdog',
+         'recheck', 'resume']
 
 
-class Recording:
-    def __init__(self, fail=None, in_job=True):
-        self.log, self.fail, self.in_job, self.created = [], fail, in_job, None
+class Crash(BaseException):
+    pass
+
+
+class Child:
+    pid, create_time = 4242, 7
+    stdin, stdout, stderr = 'in', 'out', 'err'
+
+
+class Fake:
+    """Bindings, watchdog and seed re-check in one: it holds what would exist on the host."""
+
+    def __init__(self, fail=None, at=None, in_job=True):
+        self.log, self.fail, self.at, self.in_job = [], fail, at or {}, in_job
+        self.profiles, self.created, self.running, self.in_job_members = set(), None, False, 0
+        self.jobs_terminated, self.closed = [], False
 
     def _hit(self, name):
         self.log.append(name)
+        if name in self.at:
+            self.at.pop(name)()
         if name == self.fail:
             raise OSError(name + ' failed')
 
     def create_profile(self, name):
         self._hit('create_profile')
+        self.profiles.add(name)
         return 'S-1-15-2-fake', 'root'
 
-    def create_job(self):
-        self._hit('create_job')
-        return 'job'
+    def delete_profile(self, name):
+        self._hit('delete_profile')
+        self.profiles.discard(name)
+
+    def profile_exists(self, name):
+        self._hit('profile_exists')
+        return name in self.profiles
 
     def create_suspended(self, argv, env, cwd, sid):
         self._hit('create_suspended')
-        self.created = (argv, env, cwd, sid)
-        return 'proc'
+        self.created, self.running = (argv, env, cwd, sid), True
+        return Child()
 
     def assign(self, job, proc):
         self._hit('assign')
+        self.in_job_members = 1
 
     def is_in_job(self, job, proc):
         self._hit('is_in_job')
@@ -41,78 +68,324 @@ class Recording:
     def resume(self, proc):
         self._hit('resume')
 
-    def wait(self, proc):
+    def wait(self, proc, timeout):
         self._hit('wait')
-        return 0
+        return None if self.running and timeout == 'expired' else 0
 
     def terminate(self, proc):
         self._hit('terminate')
+        self.running = False
+
+    def close_process(self, proc):
+        self._hit('close_process')
+        self.closed = True
+
+    def terminate_job(self, job):
+        self._hit('terminate_job')
+        self.jobs_terminated.append(job)
+        if self.in_job_members:
+            self.in_job_members, self.running = 0, False
+
+    def job_active_processes(self, job):
+        self._hit('job_count')
+        return self.in_job_members
+
+    def process_started(self, pid):
+        self._hit('process_started')
+        return Child.create_time if self.running else None
+
+    def create_job(self, *args):
+        raise AssertionError('the caller holds the Job')
 
     def close_job(self, job):
-        self._hit('close_job')
+        raise AssertionError('the launch never closes the Job it was handed')
 
-    def delete_profile(self, name):
-        self._hit('delete_profile')
+    # the watchdog seam
+    def record(self, job):
+        self._hit('watchdog')
+        self.watched = job
 
+    def report(self, execution_id=None):
+        return {'state': 'ARMED', 'reason': '', 'recorded': [JOURNAL]}
 
-def test_success_runs_create_assign_verify_resume_then_cleanup():
-    fb = Recording()
-    assert L.AppContainerLauncher(fb).run(LAUNCH, 'probe') == 0
-    assert fb.log == FULL_OK
-    assert fb.created == (('claude.exe', '-p'), {'PATH': 'p'}, 'C:/work', 'S-1-15-2-fake')
+    def stand_down(self, reason=''):
+        self._hit('stand_down')
 
-
-def test_failed_assign_terminates_and_never_resumes():
-    fb = Recording(fail='assign')
-    with pytest.raises(OSError):
-        L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
-    assert 'terminate' in fb.log
-    assert 'resume' not in fb.log
-    assert fb.log[-2:] == ['close_job', 'delete_profile']
+    def recheck(self):
+        self._hit('recheck')
 
 
-def test_child_not_in_job_terminates_and_never_resumes():
-    fb = Recording(in_job=False)
+class FailingLedger(mxc_ledger.Ledger):
+    def __init__(self, root, op):
+        super().__init__(root)
+        self.op = op
+
+    def append(self, execution_id, op, **facts):
+        if op == self.op:
+            raise OSError(op + ' write failed')
+        return super().append(execution_id, op, **facts)
+
+
+def make(tmp_path, fake, ledger=None, **kw):
+    ledger = ledger or mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    return L.AppContainerLaunch(fake, spec=LAUNCH, execution_id='e1', process_seq=1,
+                                ledger=ledger, watchdog=fake, seed_recheck=fake.recheck,
+                                pause=lambda s: None, quiescence_wait=0, **kw)
+
+
+def rows(launch_or_ledger):
+    ledger = getattr(launch_or_ledger, 'ledger', launch_or_ledger)
+    records, invalid = mxc_ledger.read_records(ledger.journal(JOURNAL) or b'', JOURNAL)
+    assert not invalid
+    return records
+
+
+def ops(launch):
+    return [r['op'] for r in rows(launch)]
+
+
+def test_start_returns_a_live_child_in_the_journalled_order(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake)
+    assert launch.start(job='job') is launch
+    assert [c for c in fake.log if c in ORDER] == ORDER
+    assert (launch.pid, launch.create_time) == (4242, 7)
+    assert (launch.stdin, launch.stdout, launch.stderr) == ('in', 'out', 'err')
+    assert fake.running and not fake.closed and launch.end_state is None
+    assert fake.created == (('claude.exe', '-p'), {'PATH': 'p'}, 'C:/work', 'S-1-15-2-fake')
+    assert 'internetClient' not in repr(fake.created)
+    intent, owner = rows(launch)
+    assert intent['planned'] == [TAG] and owner['owned'] == [TAG]
+    assert (owner['pid'], owner['create_time']) == (4242, 7)
+    assert fake.watched == {'execution_id': JOURNAL, 'pid': 4242, 'create_time': 7,
+                            'job_ref': 'job'}
+    launch.close()
+
+
+def test_a_verified_end_completes_and_deletes_the_profile(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    assert launch.wait() == 0
+    assert launch.end_state['state'] == mxc_ledger.DEAD_CLEAN
+    assert ops(launch) == ['intent', 'ownership', 'disposal', 'completion']
+    assert not fake.profiles and fake.closed and fake.jobs_terminated == ['job']
+
+
+@pytest.mark.parametrize('op', ['intent', 'ownership'])
+def test_a_failed_journal_write_never_resumes_and_ends_the_child(tmp_path, op):
+    fake = Fake()
+    launch = make(tmp_path, fake, FailingLedger(str(tmp_path / 'ledger'), op))
+    with pytest.raises(OSError, match=op + ' write failed'):
+        launch.start(job='job')
+    assert 'resume' not in fake.log and not fake.running and not fake.profiles
+    if op == 'ownership':
+        assert fake.closed and ops(launch) == ['intent', 'quarantine']
+
+
+def test_a_failed_watchdog_record_never_resumes_and_ends_the_child(tmp_path):
+    fake = Fake(fail='watchdog')
+    launch = make(tmp_path, fake)
+    with pytest.raises(OSError, match='watchdog failed'):
+        launch.start(job='job')
+    assert 'resume' not in fake.log and not fake.running and fake.closed
+    assert ops(launch) == ['intent', 'ownership', 'quarantine']
+
+
+@pytest.mark.parametrize('step', ['create_profile', 'create_suspended', 'assign', 'is_in_job',
+                                  'recheck', 'resume'])
+def test_a_fault_at_any_step_leaves_no_running_child(tmp_path, step):
+    fake = Fake(fail=step)
+    launch = make(tmp_path, fake)
+    with pytest.raises(OSError, match=step + ' failed'):
+        launch.start(job='job')
+    assert not fake.running and not fake.profiles
+    assert 'quarantine' in ops(launch)
+
+
+@pytest.mark.parametrize('answer', [False, 1])
+def test_only_a_true_membership_answer_resumes(tmp_path, answer):
+    fake = Fake(in_job=answer)
     with pytest.raises(L.LaunchError):
-        L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
-    assert 'terminate' in fb.log
-    assert 'resume' not in fb.log
-    assert fb.log[-2:] == ['close_job', 'delete_profile']
+        make(tmp_path, fake).start(job='job')
+    assert 'resume' not in fake.log and not fake.running
 
 
-def test_resume_failure_still_closes_job_and_profile():
-    fb = Recording(fail='resume')
-    with pytest.raises(OSError):
-        L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
-    assert 'terminate' in fb.log
-    assert fb.log[-2:] == ['close_job', 'delete_profile']
+@pytest.mark.parametrize('step', ORDER)
+def test_cancel_during_start_ends_it_and_nothing_is_left(tmp_path, step):
+    fake = Fake()
+    launch = make(tmp_path, fake)
+    fake.at[step] = lambda: launch.cancel()
+    with pytest.raises(L.LaunchError, match='cancelled'):
+        launch.start(job='job')
+    assert not fake.running and not fake.profiles
+    if step != 'resume':
+        assert 'resume' not in fake.log
 
 
-def test_create_suspended_failure_closes_job_without_terminate():
-    fb = Recording(fail='create_suspended')
-    with pytest.raises(OSError):
-        L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
-    assert fb.log == ['create_profile', 'create_job', 'create_suspended',
-                      'close_job', 'delete_profile']
+def test_cancel_from_another_thread_waits_for_the_start_and_stops_the_resume(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake)
+    other = threading.Thread(target=launch.cancel, daemon=True)
+
+    def cancel_elsewhere():
+        other.start()
+        other.join(0.5)
+    fake.at['create_suspended'] = cancel_elsewhere
+    with pytest.raises(L.LaunchError, match='cancelled'):
+        launch.start(job='job')
+    other.join(5)
+    assert not other.is_alive() and 'resume' not in fake.log and not fake.profiles
+
+
+def test_cancel_of_a_running_child_is_never_reported_as_an_outcome(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    state = launch.cancel(reason='stopped')
+    assert state['state'] == mxc_ledger.DEAD_UNVERIFIED
+    assert not fake.running and not fake.profiles
+    assert ops(launch) == ['intent', 'ownership', 'quarantine']
+    assert launch.cancel() is state and fake.log.count('terminate_job') == 1
+    with pytest.raises(L.LaunchError):
+        launch.wait()
+
+
+def test_the_same_execution_id_is_refused_while_starting_and_afterwards(tmp_path):
+    fake, other = Fake(), Fake()
+    ledger = mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    refused = []
+
+    def second():
+        with pytest.raises(Exception, match='already') as err:
+            make(tmp_path, other, ledger).start(job='job')
+        refused.append(err)
+    fake.at['create_profile'] = second
+    launch = make(tmp_path, fake, ledger).start(job='job')
+    duplicate = make(tmp_path, other, ledger)
+    with pytest.raises(L.LaunchError, match='journal'):
+        duplicate.start(job='job')
+    assert duplicate.cancel() is None
+    assert refused and other.log == [] and fake.running
+    assert ops(launch) == ['intent', 'ownership']
+    launch.close()
+
+
+def test_a_launch_is_consumed_once(tmp_path):
+    launch = make(tmp_path, Fake())
+    with pytest.raises(L.LaunchError, match='Job'):
+        launch.start(job=None)
+    launch.start(job='job')
+    with pytest.raises(L.LaunchError, match='consumed'):
+        launch.start(job='job')
+    launch.close()
+
+
+def _stays(fake, launch):
+    assert launch.end_state['state'] == mxc_ledger.DEAD_UNVERIFIED
+    records = rows(launch)
+    assert records[-1]['op'] == 'quarantine' and records[0]['planned'] == [TAG]
+
+
+@pytest.mark.parametrize('step', ['terminate_job', 'close_process', 'process_started',
+                                  'job_count', 'delete_profile', 'profile_exists'])
+def test_a_failed_cleanup_is_quarantined_with_the_profile_recorded(tmp_path, step):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    fake.fail = step
+    assert launch.wait() == 0
+    _stays(fake, launch)
+    if step != 'profile_exists':
+        assert fake.profiles, 'deleted a profile on an unverified end'
+
+
+@pytest.mark.parametrize('broken', [
+    ('delete_profile', lambda name: None),
+    ('profile_exists', lambda name: None),
+    ('job_active_processes', lambda job: 1),
+    ('process_started', lambda pid: Child.create_time)])
+def test_a_read_back_that_is_not_absence_is_never_clean(tmp_path, broken):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    setattr(fake, *broken)
+    launch.wait()
+    _stays(fake, launch)
+    if broken[0] in ('job_active_processes', 'process_started'):
+        assert 'delete_profile' not in fake.log
+
+
+def test_a_failed_revoke_keeps_the_profile(tmp_path):
+    class Broker:
+        def revoke(self, execution_id):
+            raise OSError('revoke failed')
+
+    fake = Fake()
+    launch = make(tmp_path, fake, broker=Broker()).start(job='job')
+    launch.wait()
+    _stays(fake, launch)
+    assert fake.profiles and not fake.running
+
+
+def test_a_wait_that_expires_ends_the_child(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    with pytest.raises(L.LaunchError, match='not exited'):
+        launch.wait('expired')
+    assert not fake.running and launch.end_state is not None
+
+
+def test_a_restart_sweep_leaves_a_live_launch_alone(tmp_path):
+    fake = Fake()
+    ledger = mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    seen = []
+    fake.at['create_suspended'] = lambda: seen.append(
+        local.mxc_reconcile(ledger, lambda pid: None, lambda *a: True))
+    launch = make(tmp_path, fake, ledger).start(job='job')
+    seen.append(local.mxc_reconcile(ledger, lambda pid: None, lambda *a: True))
+    assert seen == [{}, {}]
+    launch.close()
+
+
+@pytest.mark.parametrize('step', ORDER + ['after_resume'])
+def test_a_crash_after_each_step_leaves_a_journal_that_names_what_exists(tmp_path, step):
+    """A real crash runs no handler, so the journal is read as it was at that instant."""
+    fake = Fake()
+    ledger = mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    snapshot = tmp_path / 'snapshot'
+    seen = {}
+
+    def crash():
+        snapshot.mkdir()
+        for path in (tmp_path / 'ledger').iterdir():
+            (snapshot / path.name).write_bytes(path.read_bytes())
+        seen.update(profiles=set(fake.profiles), running=fake.running)
+        raise Crash
+    if step == 'after_resume':
+        resume = fake.resume
+
+        def resumed(proc):
+            resume(proc)
+            crash()
+        fake.resume = resumed
+    else:
+        fake.at[step] = crash
+    with pytest.raises(Crash):
+        make(tmp_path, fake, ledger).start(job='job')
+
+    after = mxc_ledger.Ledger(str(snapshot))
+    records = rows(after)
+    assert records[0]['planned'] == [TAG]
+    owned = ORDER.index('watchdog') <= ORDER.index(step) if step in ORDER else True
+    assert [r['op'] for r in records] == (['intent', 'ownership'] if owned else ['intent'])
+    state = after.reconcile(lambda pid: Child.create_time if seen['running'] else None,
+                            lambda execution_id, owner: not seen['profiles'])[JOURNAL]
+    if owned:
+        assert (records[1]['pid'], records[1]['create_time']) == (4242, 7)
+        assert state == mxc_ledger.STILL_RUNNING
+        state = mxc_ledger.reconcile(
+            {JOURNAL: after.journal(JOURNAL)}, lambda pid: None,
+            lambda execution_id, owner: not seen['profiles'])[JOURNAL]
+    assert state == mxc_ledger.DEAD_UNVERIFIED
 
 
 def test_launch_spec_carries_no_proxy_key_and_zero_capabilities():
     assert spec.CAPABILITIES == ()
-    assert FORBIDDEN.isdisjoint(LAUNCH)
-    fb = Recording()
-    L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
-    assert 'internetClient' not in repr(fb.created)
-
-
-def test_a_close_job_error_is_the_one_raised_when_delete_profile_fails_too():
-    class BothFail(Recording):
-        def close_job(self, job):
-            self._hit('close_job')
-            raise OSError('close_job failed')
-
-        def delete_profile(self, name):
-            self._hit('delete_profile')
-            raise OSError('delete_profile failed')
-
-    with pytest.raises(OSError, match='close_job failed'):
-        L.AppContainerLauncher(BothFail()).run(LAUNCH, 'probe')
+    assert {'proxy_url', 'networkProxy', 'hostLoopback', 'capabilities'}.isdisjoint(LAUNCH)
