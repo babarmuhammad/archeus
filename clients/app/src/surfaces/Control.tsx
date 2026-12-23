@@ -412,11 +412,6 @@ function ResourcesSection() {
   );
 }
 
-/** An account's resource policy as a form (rulebook §43; D-7, §46.1): the
- * fields Core's existing `POST /v1/resource-policies/{id}` takes — priority,
- * allocation ceiling, the two reserves, fallback, the three budgets and the
- * projects it may or may not serve. Admin scope. A ceiling, never a quota
- * Archeus must spend. P22 adds the rest of ADR-0041's fields. */
 /** An account whose login was not found: log in to its folder, then ask Core to look again. */
 function CheckLogin({ a }: { a: Account }) {
   const [still, setStill] = useState(false);
@@ -511,6 +506,11 @@ function AddAccount({ harnesses, first }: { harnesses: string[]; first: boolean 
   );
 }
 
+/** An account's resource policy as a form (rulebook §43; D-7, §46.1): the
+ * fields Core's existing `POST /v1/resource-policies/{id}` takes — priority,
+ * allocation ceiling, the two reserves, fallback, the three budgets and the
+ * projects it may or may not serve. Admin scope. A ceiling, never a quota
+ * Archeus must spend. P22 adds the rest of ADR-0041's fields. */
 function PolicyForm({ a }: { a: Account }) {
   const p = a.resource_policy as NonNullable<Account['resource_policy']> & { project_allow?: string[]; project_deny?: string[] };
   const budgets = (p.budgets ?? {}) as Record<string, number>;
