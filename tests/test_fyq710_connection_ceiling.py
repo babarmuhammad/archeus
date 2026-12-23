@@ -13,6 +13,30 @@ import time
 from archeus.api import server
 
 
+def test_a_connection_is_answered_when_a_place_frees_shortly_after(monkeypatch):
+    # an answered request keeps its place until its thread ends: a quick client met that
+    monkeypatch.setattr(server, 'MAX_CONNECTIONS', 1)
+    first = []
+
+    class Slow:
+        def __init__(self, request, client_address, srv):
+            request.sendall(b'ok')
+            if not first:
+                first.append(request)
+                time.sleep(0.2)
+
+    monkeypatch.setattr(server, 'Handler', Slow)
+    srv = server.Server(object(), 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        for _ in range(2):
+            with socket.create_connection(srv.server_address, timeout=5) as s:
+                assert s.recv(2) == b'ok'
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 def test_a_connection_past_the_ceiling_gets_no_handler_thread(monkeypatch):
     monkeypatch.setattr(server, 'MAX_CONNECTIONS', 4, raising=False)
     release = threading.Event()

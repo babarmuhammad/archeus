@@ -59,6 +59,9 @@ REQUEST_SLOTS = 32
 #: connections, not requests: a body is read before a request slot is taken, so
 #: each open connection holds a thread until its body arrives or it times out
 MAX_CONNECTIONS = 64
+#: how long a connection past the ceiling waits for a place: an answered request holds its
+#: own until its thread has ended, which a busy machine delays
+ACCEPT_WAIT_S = 1.0
 #: the one authority route a tunnel reaches without a credential: the phone
 #: pairs itself before it has one (the code is the credential)
 TUNNEL_BOOTSTRAP = ('POST', '/v1/devices/pair/redeem')
@@ -680,7 +683,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', port), Handler)
 
     def process_request(self, request, client_address):
-        if not self._connections.acquire(blocking=False):
+        if not self._connections.acquire(timeout=ACCEPT_WAIT_S):
             self.shutdown_request(request)
             return
         try:
