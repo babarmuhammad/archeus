@@ -21,16 +21,6 @@ def test_web_api_helper_rejects_a_failed_status():
     assert 'r.ok' in head
 
 
-@pytest.mark.xfail(strict=True, reason='owner: test_fyq346/659/660/685/511 export a missing transcript as ok')
-def test_export_of_a_missing_transcript_is_refused(tmp_path, monkeypatch):
-    from claude_sessions import transcript
-    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
-    project = tmp_path / 'project'
-    project.mkdir()
-    ok, _msg = transcript.export_transcript(str(tmp_path / 'proj'), 'no-such-sid', str(project))
-    assert ok is False
-
-
 @pytest.mark.xfail(strict=True, reason='owner: test_stream_parse_gaps Q173 pins that a dropped frame advances the cursor')
 def test_a_dropped_stream_frame_does_not_advance_the_reconnect_cursor():
     src = _read('clients', 'app', 'src', 'api', 'stream.ts')

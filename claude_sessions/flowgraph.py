@@ -34,7 +34,7 @@ import re
 import threading
 from itertools import islice
 
-from .transcripts import iter_json, iso_to_epoch
+from .transcripts import INJECTED, iter_json, iso_to_epoch
 
 _TAIL_MEMO = {}
 _TAIL_MEMO_LOCK = threading.Lock()
@@ -121,7 +121,7 @@ def _said(text):
     them one at a time.
     """
     t = (text or '').strip()
-    if not t or t.startswith('<') or t.startswith('Caveat:'):
+    if not t or INJECTED.match(t):
         return ''
     return t + ' '
 
