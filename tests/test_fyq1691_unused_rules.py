@@ -70,6 +70,18 @@ def test_a_rule_that_matched_but_was_covered_is_used_too(x):
     assert _retire(x, first, second)['retired'] == []
 
 
+def test_a_recorded_decision_without_matched_rules_still_counts_its_decider(x):
+    rid = _old_rule(x)
+    _use(x)
+
+    def strip(tx, actor):
+        (body,) = [row[0] for row in tx.conn.execute('SELECT body FROM policy_decisions')]
+        tx.execute('UPDATE policy_decisions SET body = ?',
+                   (json.dumps(dict(json.loads(body), matched_rules=[]), sort_keys=True),))
+    x.do(strip)
+    assert _rules(x)[rid]['unused'] is False
+
+
 def test_an_old_rule_nobody_used_is_unused_and_says_never(x):
     rid = _old_rule(x)
     got = _rules(x)[rid]
