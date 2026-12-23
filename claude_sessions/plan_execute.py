@@ -144,14 +144,31 @@ def _step_lines(plan):
     return indices, lines
 
 
+def _step_end(lines, starts, n):
+    """Where the lines of step *n* end: before the next step, a heading or a rule, and for
+    the last step also before a new paragraph. Blank lines at the end are not its own."""
+    last = n == len(starts) - 1
+    end, fenced = starts[n] + 1, False
+    for i in range(end, len(lines) if last else starts[n + 1]):
+        ln = lines[i]
+        if ln.lstrip().startswith('```'):
+            fenced = not fenced
+        elif not fenced and (re.match(r'#|---', ln) or (
+                last and not lines[i - 1].strip() and re.match(r'[^\s*+-]', ln))):
+            break
+        if ln.strip():
+            end = i + 1
+    return end
+
+
 def edit_plan(plan, action, index=None, text=''):
     """Return modified plan string. Pure function — no side effects.
 
     Actions:
       'edit'   — replace step at *index* with *text*
-      'delete' — drop step at *index*
+      'delete' — drop step at *index* with its own lines
       'insert' — add *text* as new step at *index* (before existing step)
-      'move'   — move step at *index* to *text* position (``int(text)``)
+      'move'   — move step at *index*, with its own lines, to *text* position (``int(text)``)
 
     Returns the renumbered plan, or raises ValueError on invalid index/empty
     text."""
@@ -172,16 +189,12 @@ def edit_plan(plan, action, index=None, text=''):
         lines[si[index]] = f'{index + 1}. {text}'
 
     elif action == 'delete':
-        del lines[si[index]]
-        si = [i if i < si[index] else i - 1 for i in si]
-        si.pop(index)
+        del lines[si[index]:_step_end(lines, si, index)]
 
     elif action == 'insert':
         if not text.strip():
             raise ValueError('Step text cannot be empty')
-        pos = si[index] if index < n else len(lines)
-        lines.insert(pos, f'{index + 1}. {text}')
-        si = [i if i < pos else i + 1 for i in si]
+        lines.insert(si[index] if index < n else _step_end(lines, si, n - 1), f'{index + 1}. {text}')
 
     elif action == 'move':
         dst = int(text)
@@ -189,16 +202,11 @@ def edit_plan(plan, action, index=None, text=''):
             raise ValueError(f'Target position {dst} out of range (0-{n - 1})')
         if dst == index:
             return plan
-        line = lines.pop(si[index])
-        new_idx = si[dst]
-        # si is stale after the pop: for a downward move si[dst] can land between
-        # the target step's numbered line and its own note lines, which would
-        # re-attach that note to the moved step. Walk forward over the target
-        # step's body; stop at (never past) the next numbered line.
-        while new_idx < len(lines) and not re.match(r'^\d+\.\s', lines[new_idx]):
-            new_idx += 1
-        lines.insert(new_idx, line)
-        si = [i if i < new_idx else i + 1 for i in si]
+        start, end = si[index], _step_end(lines, si, index)
+        to = si[dst] if dst < index else _step_end(lines, si, dst) - (end - start)
+        step = lines[start:end]
+        del lines[start:end]
+        lines[to:to] = step
 
     else:
         raise ValueError(f'Unknown action {action!r}')

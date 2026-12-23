@@ -26,12 +26,7 @@ tests/v1/unit/test_gaps27_cs_plan_execute_a.py:119, never imported):
    RED before the fix: the last step's note ends up below the moved step, the
    same stale-index fault seen from the other end.
 
-Known separate defect this card does NOT fix and does NOT assert on: a move
-leaves the MOVED step's OWN note lines behind — ``lines.pop(si[index])`` pops
-only the numbered line, the note lines under the moved step are never carried
-with it. That is why probe 4 asserts only that the steps the moved line was
-dropped among (Beta/Gamma) keep their own notes, and says nothing about the
-line left behind by the moved step.
+The moved step's own lines travel with it: tests/test_fyq1745_plan_steps.py.
 
 Pure string function: no fixture, no monkeypatch, no filesystem, no subprocess.
 """
@@ -92,9 +87,7 @@ def test_a_move_up_onto_a_step_that_owns_a_note_keeps_the_note_with_its_step():
 def test_a_move_down_to_the_last_position_keeps_every_owners_note_with_it():
     """plan_execute.py:175-184: move Alpha to the last position of a plan whose
     every step owns a note. Before the fix Gamma's note '   c' is dropped below
-    the moved Alpha line (stale ``si[dst]`` off by one after the pop). The moved
-    step's own note '   a' is left behind by the known separate defect and is
-    not asserted on here."""
+    the moved Alpha line (stale ``si[dst]`` off by one after the pop)."""
     plan = '1. Alpha\n   a\n2. Beta\n   b\n3. Gamma\n   c'
     result = plan_execute.edit_plan(plan, 'move', index=0, text='2')
     numbered = _numbered(result)
