@@ -7,6 +7,7 @@ of failure as the test run that once opened Notepad++ — which is why the block
 lives in conftest, on the spawn, and is asserted here.
 """
 
+import ntpath
 import os
 import re
 import sys
@@ -94,7 +95,7 @@ def test_the_suite_cannot_raise_a_real_notification(monkeypatch, tmp_path):
 def test_windows_uses_a_powershell_toast(monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', True)
     argv = notify.command('Memory updated', 'archeus')
-    assert os.path.isabs(argv[0]) and argv[0].lower().endswith(
+    assert ntpath.isabs(argv[0]) and argv[0].lower().endswith(
         os.path.join('v1.0', 'powershell.exe'))
     assert '-NoProfile' in argv
     script = argv[-1]

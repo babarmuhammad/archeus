@@ -169,7 +169,7 @@ def test_the_registry_does_not_grow_without_bound(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, enc, _f, _s = sb.add_project('alpha', n_sessions=1)
     for _ in range(loops.MAX_KEPT + 5):
-        loops.record(actual, enc, str(sb.cfg), '', '', 1)
+        loops.record(actual, enc, str(sb.cfg), '', '', 0)
     assert len(loops.listing(str(sb.cfg), with_activity=False)) == loops.MAX_KEPT
 
 

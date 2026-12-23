@@ -74,7 +74,7 @@ def test_single_account_no_label(monkeypatch):
 def test_targets_include_configured_accounts(monkeypatch, tmp_path):
     import claude_sessions.usage as u
     monkeypatch.setattr('claude_sessions.config.load_settings',
-                        lambda: {'accounts': [{'name': 'work', 'dir': r'C:\work'}]})
+                        lambda: {'accounts': [{'name': 'work', 'dir': str(tmp_path / 'work')}]})
     names = [n for n, _d in u._targets()]
     assert 'default' in names and 'work' in names
 

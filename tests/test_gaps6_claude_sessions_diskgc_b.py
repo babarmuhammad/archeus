@@ -242,8 +242,9 @@ def test_a_failed_removal_is_swallowed_and_the_report_counts_only_removed_files(
 
     monkeypatch.setattr(diskgc.os, 'remove', refuse_aaaa)
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
-    # aaaa is tried twice: once, then again after the read-only flag is cleared
-    assert sorted(attempts) == ['aaaa.jsonl', 'aaaa.jsonl', 'bbbb.jsonl']
+    # on Windows aaaa is tried twice: once, then again after the read-only flag is cleared
+    tries = 2 if os.name == 'nt' else 1
+    assert sorted(attempts) == ['aaaa.jsonl'] * tries + ['bbbb.jsonl']
     assert r['files'] == 1
 
 

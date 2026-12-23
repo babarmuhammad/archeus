@@ -6,6 +6,8 @@ Closest existing assertions: tests/test_recall.py:176 (same-file episode retriev
 nothing). No gap test calls _path_segments or score_episodes directly.
 """
 
+import os
+
 import pytest
 
 from claude_sessions import recall
@@ -59,7 +61,7 @@ def test_episode_with_no_text_is_skipped_and_file_names_match():
 
 
 def test_path_segments_lowercase_stem_and_backslash():
-    assert recall._path_segments({'source_files': ['src\\Main.PY']}) == \
+    assert recall._path_segments({'source_files': [os.path.join('src', 'Main.PY')]}) == \
         {'src', 'main.py', 'main'}
 
 

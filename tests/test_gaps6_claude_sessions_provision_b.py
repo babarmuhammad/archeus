@@ -63,7 +63,7 @@ def world(monkeypatch, tmp_path):
 
     def agent_source_open(path, mode='r', *args, **kwargs):
         # the agent copy reads its source through open(), into the temp file's own descriptor
-        if isinstance(path, str) and path.startswith('/'):
+        if isinstance(path, str) and path.startswith(('/src/', '/fresh/')):
             w.copies.append((path, None))
             if os.path.basename(path) in w.copy_fail:
                 raise OSError('synthetic-denied')

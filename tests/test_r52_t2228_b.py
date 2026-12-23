@@ -39,8 +39,10 @@ def test_run_capped_never_hands_a_bare_name_to_popen(monkeypatch, tmp_path):
     bin_dir.mkdir()
     cwd = tmp_path / 'checkout'
     cwd.mkdir()
-    (bin_dir / 'probe-tool.exe').write_bytes(b'')
-    (cwd / 'probe-tool.exe').write_bytes(b'')
+    exe = 'probe-tool.exe' if proc.WINDOWS else 'probe-tool'
+    for d in (bin_dir, cwd):
+        (d / exe).write_bytes(b'')
+        (d / exe).chmod(0o755)
     monkeypatch.setenv('PATH', str(bin_dir))
     seen = []
 

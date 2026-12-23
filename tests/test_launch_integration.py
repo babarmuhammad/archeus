@@ -234,7 +234,7 @@ def test_direct_launch_cwd_and_extra_paths(monkeypatch, tmp_path):
                            folder_files={'extra-paths.txt': extra})
     kw = call[1]
     assert kw['cwd'] == str(sb.root)
-    assert kw['env']['PATH'].startswith(extra + ';')
+    assert kw['env']['PATH'].startswith(extra + os.pathsep)
 
 
 def test_choice_line_matrix(monkeypatch, tmp_path):
