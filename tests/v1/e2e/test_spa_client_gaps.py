@@ -11,6 +11,7 @@ from v1.e2e.test_spa_command_close import PHONE, _open
 from v1.e2e.test_spa_p16 import _go, _mission, _settled, deploy, slow  # noqa: F401
 from v1.judge.http import TempCore
 
+expect = pytest.importorskip('playwright.sync_api').expect
 SHOTS = os.environ.get('ARCHEUS_SHOTS')
 WIDTHS = [('wide', {'viewport': {'width': 1280, 'height': 900}}), ('phone', PHONE)]
 
@@ -102,8 +103,12 @@ def test_a_mission_is_cancelled_from_its_screen(browser, deploy, name, view):  #
     card = page.locator('article[aria-label="cancel mission"]')
     card.wait_for()
     assert 'does not come back' in card.inner_text()
+    # a person lands on the card: its button is on screen without hunting for it
+    expect(card.get_by_role('button', name='Cancel mission', exact=True)).to_be_in_viewport()
     _fits(page)
     _shot(page, name + '-cancel')
+    if SHOTS:
+        page.screenshot(path=os.path.join(SHOTS, name + '-cancel-viewport.png'))
     card.get_by_role('button', name='Cancel mission', exact=True).click()
     _settled(deploy, mid, 'CANCELLED')
     assert not errors, errors

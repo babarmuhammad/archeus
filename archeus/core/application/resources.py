@@ -169,8 +169,8 @@ def register_account(tx, *, actor, harness_id, label, auth_kind, home_ref=None, 
         for r in rows.where(tx.conn, entities.Account, harness_id=harness_id):
             o = r.entity
             if o.node_id is None and not (o.home_key or o.home_ref):
-                raise ValueError('the default login is already registered as account %s: give '
-                                 'this account a login folder of its own (ADR-0048)' % o.id)
+                raise ValueError('the default login is already connected as "%s": give this '
+                                 'account a login folder of its own' % o.label)
     a = entities.Account(id=ids.new_id('account'), harness_id=harness_id, label=label,
                          auth_kind=auth_kind, home_ref=home_ref, home_key=key)
     tx.insert(a, actor=actor)

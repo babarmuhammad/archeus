@@ -17,8 +17,8 @@ def _register(r, label, home_ref=None):
 
 
 def test_a_second_account_on_the_default_login_is_refused(r):
-    first = _register(r, 'Main')
-    with pytest.raises(ValueError, match='already registered as account %s' % first):
+    _register(r, 'Main')
+    with pytest.raises(ValueError, match='already connected as "Main"'):
         _register(r, 'Again')
 
 

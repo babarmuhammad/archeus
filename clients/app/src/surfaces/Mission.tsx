@@ -30,7 +30,7 @@ import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
-import { Conversation } from './Now.tsx';
+import { Conversation, landOnCancelCard } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
 
 export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string; onTab: (t: string) => void }) {
@@ -168,7 +168,10 @@ function AskCancel({ mission, onAsked }: { mission: Mission; onAsked: () => void
       run={(key) => api.postMessage(send(), mission.id, { text: '/cancel', idempotency_key: key })}
       sig={String(mission.version)}
       reread={[paths.listMessages(mission.id)]}
-      onDone={onAsked}
+      onDone={() => {
+        landOnCancelCard(mission.id);
+        onAsked();
+      }}
     />
   );
 }
