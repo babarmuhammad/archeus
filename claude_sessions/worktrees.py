@@ -275,7 +275,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
         rows.append({
             'path': t['path'],
             'name': os.path.basename(t['path']) or t['path'],
-            'branch': t['branch'] or ('detached @ ' + t['head']),
+            'branch': t['branch'] or (t['head'] and 'detached @ ' + t['head']),
             'head': t['head'], 'main': t['main'],
             'dirty': n_dirty, 'ahead': ahead, 'behind': behind,
             'session': s,
@@ -327,13 +327,15 @@ def project_board(root, proj_folder=None):
     def one(path):
         if kinds.get(path) == 'submodule':
             st = _repos.state(path)
-            unread = st['stale'] and not st['head']      # git never answered: not clean, unknown
+            # git did not answer now (old cached numbers are not current) or never did
+            unread = st.get('failed') or (st['stale'] and not st['head'])
             return {'worktrees': [{
                 'path': path, 'name': os.path.basename(path) or path,
-                'branch': st['branch'] or ('detached @ ' + st['head']),
+                'branch': st['branch'] or (st['head'] and 'detached @ ' + st['head']),
                 'head': st['head'], 'main': True,
                 'dirty': None if unread else st['dirty'],
-                'ahead': None if unread else st['ahead'], 'behind': st['behind'],
+                'ahead': None if unread else st['ahead'],
+                'behind': None if unread else st['behind'],
                 'session': shared.get(_key(path)),
             }], 'repo': True}
         return board(path, proj_folder, by_cwd=shared)

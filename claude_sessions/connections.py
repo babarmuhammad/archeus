@@ -45,7 +45,7 @@ MODEL_VERSION = 'v3-repos'   # bump to invalidate caches when the model changes
 
 def _rel(root, path):
     try:
-        return os.path.relpath(path, root).replace('\\', '/')
+        return os.path.relpath(path, root).replace(os.sep, '/')
     except Exception:
         return os.path.basename(path)
 

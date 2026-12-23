@@ -760,9 +760,10 @@ def _evaluate(m, live):
         add('claude_md_fresh', 'stale', 'no generation baseline', applicable=initialized)
 
     # repo changed since last manifest write
-    if live['repo']['head_sha']:
-        changed = bool(gen and gen.get('head_at_gen') and
-                       gen['head_at_gen'] != live['repo']['head_sha'])
+    if live['repo']['head_sha'] and not (gen and gen.get('head_at_gen')):
+        add('repo', 'fresh', 'no generation baseline', applicable=False)
+    elif live['repo']['head_sha']:
+        changed = gen['head_at_gen'] != live['repo']['head_sha']
         add('repo', 'stale' if changed else 'fresh',
             'HEAD moved since generation' if changed else 'HEAD unchanged')
     elif live.get('repo_ready', True):

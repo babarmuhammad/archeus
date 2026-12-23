@@ -27,6 +27,7 @@ are unchanged across all three.
 """
 
 import os
+import stat
 
 from . import transcripts as _t
 
@@ -64,7 +65,8 @@ def _files(d):
             continue
         p = os.path.join(d, n)
         try:
-            out.append((os.path.getmtime(p), p))
+            if stat.S_ISREG(os.stat(p).st_mode):      # opening a FIFO would block for ever
+                out.append((os.path.getmtime(p), p))
         except OSError:
             continue
     out.sort(reverse=True)
@@ -86,12 +88,19 @@ def check_readable(home):
             continue
         d = os.path.join(root, n)
         try:
-            for f in os.listdir(d):
-                if f.endswith('.jsonl'):
-                    with open(os.path.join(d, f), 'rb'):
-                        pass
+            files = os.listdir(d)
         except (FileNotFoundError, NotADirectoryError):
             continue
+        for f in files:
+            if not f.endswith('.jsonl'):
+                continue
+            p = os.path.join(d, f)
+            try:
+                if stat.S_ISREG(os.stat(p).st_mode):
+                    with open(p, 'rb'):
+                        pass
+            except (FileNotFoundError, NotADirectoryError):
+                continue
 
 
 def header(path):

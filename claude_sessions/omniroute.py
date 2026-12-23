@@ -345,11 +345,15 @@ def classify_failure(detail):
     d = (detail or '').lower()
     if 'timed out' in d or 'timeout' in d:
         return 'timeout'
-    if re.search(r'\b410\b', d):
+    def code(pattern):
+        # not \b: "upstream_status_429" carries a code too
+        return re.search(r'(?<![^\W_])(?:%s)(?![^\W_])' % pattern, d)
+
+    if code('410'):
         return 'gone'            # provider retired the id -- permanent
-    if 'limit' in d or re.search(r'\b429\b', d) or 'quota' in d:
+    if 'limit' in d or code('429') or 'quota' in d:
         return 'limited'         # free-tier budget spent -- resets on a timer
-    if re.search(r'\b40[13]\b', d) or 'permission' in d:
+    if code('40[13]') or 'permission' in d:
         return 'auth'            # key not authorized for that provider
     return 'error'
 

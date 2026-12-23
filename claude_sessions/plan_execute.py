@@ -695,11 +695,15 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
 
     try:
         args, env = build_exec_launch(project_path, proj_folder, task, exec_model, prov_env, cfgdir)
-    except OSError as e:
+    except (OSError, RuntimeError) as e:
         flash(f"Cannot prepare the launch: {e}", ok=False, secs=3)
         return False
     if not args:
         flash("claude.exe not found", ok=False, secs=1.8)
+        return False
+    from .proc import _CMD_REFUSED, _cmd_unsafe
+    if _cmd_unsafe(args):
+        flash(_CMD_REFUSED, ok=False, secs=3)
         return False
 
     # Leave the alt screen before anything else owns the console (same as

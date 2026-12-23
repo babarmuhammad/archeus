@@ -317,7 +317,7 @@ def read(name, project_path=None, cfgdir=None):
     p = _find(name, project_path, cfgdir)
     s = _parse(p) if p else None
     if s:
-        return s['body']
+        return '(not shown: %s)' % s['reason'] if s.get('reason') else s['body']
     for s in STARTERS:
         if s['name'].lower() == (name or '').lower():
             return s['body']

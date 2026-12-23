@@ -3867,13 +3867,13 @@ def api_inject_launch(q, body):
             args += ['--model', _value('model', model)]
         if perm:
             args += ['--permission-mode', _value('permission mode', perm)]
+        add_dirs = project_add_dirs(target_folder)
     except RuntimeError as e:
         return {'ok': False, 'error': str(e)}
     sp = os.path.join(target_folder, 'system-prompt.txt')
     if os.path.isfile(sp) and '--append-system-prompt-file' not in args:
         args += ['--append-system-prompt-file', sp]
     args += project_settings_args(target_folder)
-    add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     title_arg = f'claude — {os.path.basename(path) or path}'
