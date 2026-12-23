@@ -1187,6 +1187,8 @@ class ExecutionManager:
             state, e = 'PAUSING', self._reload(e)
         if state not in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
             p['since'], p['flagged'] = None, False
+            if disarmed and state == 'AWAITING_APPROVAL':
+                self.node.kill(p['adapter'], p['handle'], reason='disarmed')
             return False
         if p['since'] is None:
             p['since'] = time.monotonic()
@@ -1217,15 +1219,10 @@ class ExecutionManager:
 
     def _collect(self, e, p, st, budget_left=True):
         adapter, handle = p['adapter'], p['handle']
-        if self._procs.get(e.id) is p:
-            if budget_left:
-                self._tail_budget(e, p)
-            if p.get('backlog'):
-                return                      # the rest is read on the next ticks, then collected
-        else:
+        if budget_left:
             self._tail_budget(e, p)
-            while p['backlog']:             # collected after a restart: no next tick reads it
-                self._tail_budget(e, p)
+        if p.get('backlog'):
+            return                          # the rest is read on the next ticks, then collected
         if p.get('no_output'):
             # fyq1633: the observed exit stands; its output and usage were never readable
             result = base.ExecutionResult(
@@ -1575,7 +1572,7 @@ class ExecutionManager:
         alive = handle is not None and self.node.alive(handle)
         if alive and disarmed:
             self.node.kill(adapter, handle, reason='disarmed')
-            alive = False
+            alive = self.node.alive(handle)     # not killed: watched, and killed each pass (Q122)
         iso = self._isolation_record(e.id)
         if iso is not None and iso.state == 'invalid' and handle is None:
             # an untrusted record with no process to watch is unreadable: the Q91 limit applies
@@ -1911,15 +1908,15 @@ class ExecutionManager:
                          reason='Core restarted; the process is gone and left no exit')
                 return True
             st = base.ProcStatus('exited', None)
+        # _watch goes on from here: it reads what is left one budget per pass, and ends an
+        # unreadable stream on its clock (Q358)
+        self._replaying(p, e.stream_offset)
+        p['context'] = e.context
+        self._procs[e.id] = p
         try:
             self._collect(e, p, st)
         except OSError as err:
-            # _watch retries it on its clock and then ends it without output (Q358); a new
-            # start here on every pass would never reach that limit
             log.warning('execution %s: exit output unreadable after a restart: %s', e.id, err)
-            self._replaying(p, e.stream_offset)
-            p['context'] = e.context
-            self._procs[e.id] = p
         return True
 
 

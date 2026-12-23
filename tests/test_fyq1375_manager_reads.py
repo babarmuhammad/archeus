@@ -104,9 +104,12 @@ def test_collect_reads_a_backlog_past_one_budget_before_the_process_is_dropped(t
     _write_stream(os.path.join(exec_dir, 'stream.jsonl'), lines)
     m = _manager()
     m._reload = lambda e: SimpleNamespace(id=e.id, state=sorted(M._ENDED)[0])
-    p = _pstate(_Adapter(), exec_dir)
-    m._collect(_exe_state(), p, SimpleNamespace(exit_code=0))
-    assert p['events'] == lines
+    p, e, passes = _pstate(_Adapter(), exec_dir), _exe_state(), 0
+    m._procs[e.id] = p
+    while e.id in m._procs:                     # one budget per pass, after a restart too
+        m._collect(e, p, SimpleNamespace(exit_code=0))
+        passes += 1
+    assert passes > 1 and p['events'] == lines
 
 
 def test_hooks_read_the_whole_backlog_before_answering_a_request(tmp_path, monkeypatch):

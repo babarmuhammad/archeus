@@ -1532,6 +1532,7 @@ def test_the_stop_kills_what_the_restart_found_alive(monkeypatch):
     m.node.answers['files'] = ({'process_seq': 1}, {'pid': 4242, 'create_time': 7.5,
                                                     'process_seq': 1}, False)
     m.registry = SimpleNamespace(get=lambda hid: 'the-adapter')
+    m.node.answers['alive'] = lambda handle: not m.node.kills
     assert m._reconcile_one(_e(state='RUNNING'), True) is True
     assert m.node.kills == [('the-adapter', m.node.kills[0][1])]
     assert _names(m) == ['collect_gone'], 'dead work is collected, not adopted'
