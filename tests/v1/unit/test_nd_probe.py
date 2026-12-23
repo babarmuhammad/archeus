@@ -15,6 +15,12 @@ GOOD = {'error': None, 'exit': 0, 'relay_stage': None, 'relay_fault': None, 'ans
         'deleted': True}
 
 
+@pytest.fixture(autouse=True)
+def _any_temp_folder(monkeypatch):
+    # no socket is bound here, and the test folders of macOS are longer than a socket path
+    monkeypatch.setattr(P, 'SOCKET_MAX', 4096)
+
+
 @pytest.mark.parametrize('change, label', [
     ({}, P.PASS),
     ({'exec_token_upstream': True}, P.FAIL),
