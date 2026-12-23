@@ -151,16 +151,16 @@ def test_r52_t2222_f3_passed_verdict_does_not_succeed_an_uncovered_task(r):
 def test_r52_t2222_f4_messages_read_scrubs_archeus_text(monkeypatch):
     cid = ids.new_id('conversation')
     body = {'id': ids.new_id('message'), 'conversation_id': cid, 'author': 'archeus',
-            'text': 'Routing: workdir /home/mab/work/app chosen', 'cards': [], 'links': []}
+            'text': 'Routing: workdir /home/dev/work/app chosen', 'cards': [], 'links': []}
     row = SimpleNamespace(entity=SimpleNamespace(to_dict=lambda: dict(body)), version=1,
                           created_at='2026-11-18T00:00:00.000Z',
                           updated_at='2026-11-18T00:00:00.000Z')
-    homes = SimpleNamespace(_key_rx=None, keys={}, patterns=[re.compile(r'/home/mab\S*')])
+    homes = SimpleNamespace(_key_rx=None, keys={}, patterns=[re.compile(r'/home/dev\S*')])
     monkeypatch.setattr(queries, '_conversation', lambda conn, c: c)
     monkeypatch.setattr(queries.rows, 'listed', lambda conn, cls, **eq: [row])
     monkeypatch.setattr(queries, '_homes', lambda conn, given: homes)
     got = queries.messages(None, cid)
-    assert '/home/mab' not in got[0]['text']
+    assert '/home/dev' not in got[0]['text']
 
 
 # ── F5: accounts_tick reads the executions table once per tick, not per account ──

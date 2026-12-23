@@ -16,6 +16,7 @@ process and no subprocess.
 
 import io
 import json
+import os
 import runpy
 import sys
 
@@ -25,7 +26,7 @@ from claude_sessions import hookrules, logbash_hook, store, testfilter_filter, t
 from claude_sessions import statusline
 
 BOM = b'\xef\xbb\xbf'
-CLI = 'D:/archeus-worktrees/archeus-fyi3/claude_sessions/statusline_cli.py'
+CLI = os.path.join(os.path.dirname(statusline.__file__), 'statusline_cli.py')
 
 
 @pytest.fixture(autouse=True)

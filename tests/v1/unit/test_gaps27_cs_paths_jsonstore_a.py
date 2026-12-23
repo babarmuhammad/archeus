@@ -80,7 +80,7 @@ def _tmp_files(folder):
 
 
 @pytest.mark.parametrize('name, encoded', [
-    ('C:\\Users\\mab\\proj', 'C--Users-mab-proj'),
+    ('C:\\Users\\dev\\proj', 'C--Users-dev-proj'),
     ('/home/u/p.x', '-home-u-p-x'),
     ('proj/', 'proj-'),
     ('a/b\\c', 'a-b-c'),

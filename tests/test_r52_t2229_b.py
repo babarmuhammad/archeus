@@ -86,7 +86,7 @@ def test_non_dict_provider_entry_does_not_break_the_picker(monkeypatch):
 
 def test_exe_found_under_a_profile_path_with_glob_characters(monkeypatch, tmp_path):
     from claude_sessions import proc
-    profile = tmp_path / 'mab[dev]'
+    profile = tmp_path / 'dev[one]'
     binary = profile / '.local' / 'bin' / 'codex.exe'
     binary.parent.mkdir(parents=True)
     binary.write_bytes(b'')
