@@ -46,6 +46,11 @@ TRANSCRIPT_BYTES = 256 * 1024 * 1024
 # only with a faster redaction
 DIFF_BYTES, DIFF_INPUT_LINES = 384 * 1024, 6000
 DIFF_SHOWN, DIFF_LINE_CHARS = 2000, 2000
+# the user's name where `scrub_shape` does not see one: Git Bash's `/c/Users/<name>`, a
+# share's `Users` folder, and a harness's folder for a project (`projects/C--Users-<name>-…`),
+# where the name's end cannot be told
+_HOME_NAME = re.compile(r'(?i)(^/[a-z]/users/|^[\\/]{2}(?:[^\\/]+[\\/]){1,2}users[\\/]'
+                        r'|[\\/]projects[\\/](?:[a-z]-)?-(?:users|home)-)[^\\/]+')
 _VERSION = re.compile(r'0|[1-9][0-9]{0,8}')
 _KIND = {'@': 'hunk', '+': 'add', '-': 'del', ' ': 'context', '\\': 'note'}
 #: a conversation written to this lately may still be open in a terminal
@@ -344,20 +349,26 @@ class SessionService:
         if not (_VERSION.fullmatch(old) and _VERSION.fullmatch(new)):
             raise ValueError('a version is a whole number')
         old, new = int(old), int(new)
-        _status, s, cfg, files, _h = self._saved(session_id)
+        out = {'status': 'ok', 'lines': [], 'omitted': 0, 'cut_lines': 0, 'masked_only': False,
+               'line_endings_changed': False}
+        status, s, cfg, files, _h = self._saved(session_id)
+        if status in ('gone', 'unreadable', 'too_large'):
+            return dict(out, status=status)
         f = files.get(file_id)
         sizes = {v['v']: v['size'] for v in f['versions']} if f else {}
         if old not in sizes or new not in sizes:
             from ..application.lifecycle import NotFound
             raise NotFound(file_id)
-        out = {'status': 'ok', 'lines': [], 'omitted': 0, 'cut_lines': 0, 'masked_only': False}
         if max(sizes[old], sizes[new]) > DIFF_BYTES:
             return dict(out, status='too_large')
-        raw = []
+        raw, endings = [], []
 
         def clean(text):
             if '\0' in text:       # UTF-16 and binaries: no redaction pattern would match
                 raise _NotShown('binary')
+            # `\r\n` against `\n` would show every line as changed, twice the same on a screen
+            endings.append(('\r\n' in text, '\r' in text.replace('\r\n', '')))
+            text = text.replace('\r\n', '\n').replace('\r', '\n')
             if text.count('\n') > DIFF_INPUT_LINES:
                 raise _NotShown('too_large')
             raw.append(text)
@@ -374,11 +385,14 @@ class SessionService:
         if len(raw) < 2:
             return dict(out, status='gone')
         lines = diff.split('\n')[2:-1]           # without the two file-name header lines
+        if not lines and raw[0] == raw[1] and '\ufffd' in raw[0]:
+            return dict(out, status='binary')    # bytes that are no UTF-8 all read the same
         out['masked_only'] = not lines and raw[0] != raw[1]
+        out['line_endings_changed'] = endings[0] != endings[1]
         out['omitted'] = max(0, len(lines) - DIFF_SHOWN)
         for line in lines[:DIFF_SHOWN]:
             kind = _KIND[line[0]]
-            text = line if kind in ('hunk', 'note') else line[1:].rstrip('\r')
+            text = line if kind in ('hunk', 'note') else line[1:]
             out['cut_lines'] += len(text) > DIFF_LINE_CHARS
             out['lines'].append({'kind': kind, 'text': text[:DIFF_LINE_CHARS]})
         return out
@@ -571,9 +585,13 @@ class SessionService:
 
 
 def _shown_path(path, cwd, homes):
-    """*path* relative to the session's folder when it is inside it; masked either way."""
-    if _within(path_key(path), [path_key(cwd)]):
-        path = os.path.relpath(path, cwd).replace(os.sep, '/')
+    """*path* relative to the session's folder when it is inside it; masked either way. The
+    transcript names the path, so it is compared as text: asking the file system would
+    contact any machine it names (`\\\\host\\share`), with the user's own logon."""
+    here, root = (os.path.normcase(os.path.normpath(p)) for p in (path, cwd))
+    if _within(here, [root]):
+        path = os.path.relpath(os.path.normpath(path), os.path.normpath(cwd)).replace(os.sep, '/')
+    path = _HOME_NAME.sub(r'\1…', path)
     return scrub_shape(scrub_text(redact(path), homes))
 
 

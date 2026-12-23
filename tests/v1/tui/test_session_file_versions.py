@@ -8,7 +8,8 @@ LIST = {'status': 'ok', 'recognised': True, 'orphans': 1, 'files': [
         {'v': 1, 'mtime': 1000, 'size': 2}, {'v': 2, 'mtime': 1001, 'size': 3},
         {'v': 3, 'mtime': 1002, 'size': 4}]},
     {'id': 'f2', 'name': 'one.txt', 'versions': [{'v': 1, 'mtime': 900, 'size': 1}]}]}
-DIFF = {'status': 'ok', 'omitted': 0, 'cut_lines': 0, 'masked_only': False, 'lines': [
+DIFF = {'status': 'ok', 'omitted': 0, 'cut_lines': 0, 'masked_only': False,
+        'line_endings_changed': True, 'lines': [
     {'kind': 'hunk', 'text': '@@ -1 +1 @@'}, {'kind': 'del', 'text': 'old'},
     {'kind': 'add', 'text': 'new\x1b[2J'}]}
 
@@ -32,7 +33,7 @@ def test_the_files_are_listed_and_choosing_one_shows_its_last_two_versions():
     app.frame()
     text = _text(app)
     assert '-old' in text and '+new' in text and '\x1b[2J' not in text
-    assert 'from v2 to v3' in text
+    assert 'from v2 to v3' in text and 'The line endings changed too' in text
     other = next(x['target'] for x in app._doc.lines if x['text'].strip() == 'Compare from v1')
     app.follow(other)
     app.frame()

@@ -70,7 +70,9 @@ It needs the **control** permission, like the transcript. Secrets and home
 folders are masked, so a change inside a masked value does not show. Masking
 works on known shapes of secrets, so do not treat a diff as safe to publish. A
 very large file is not compared, a long diff is cut with a line saying how much
-was left out, and a file that is not text is not shown.
+was left out, and a file that is not text is not shown. In a file where the same
+lines repeat thousands of times, a whole stretch may show as changed. When only
+the line endings changed, or changed too, the tab says it in a sentence.
 
 The tab says so when no version was saved, when saved versions cannot be matched
 to a file, when the tool of the session saves none (only Claude Code does

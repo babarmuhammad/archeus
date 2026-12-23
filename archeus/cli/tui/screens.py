@@ -2654,12 +2654,15 @@ def session_files(app, doc, sid):
     if x['status'] != 'ok':
         doc.empty({'binary': 'Not a text file: its contents are not shown.',
                    'too_large': 'These versions are too large to compare here.',
-                   'gone': 'A saved version is no longer there.'}.get(
+                   'gone': 'The transcript or one of the two versions is no longer there.'}.get(
                        x['status'], 'The two versions could not be compared.'))
         return
     if not x['lines']:
         doc.empty('The only changes are inside masked values.' if x['masked_only']
+                  else 'Only the line endings changed.' if x['line_endings_changed']
                   else 'No difference between these two versions.')
+    elif x['line_endings_changed']:
+        doc.hint('The line endings changed too. They are not marked below.')
     for line in x['lines']:
         sign, role = {'add': ('+', 'state.done'), 'del': ('-', 'state.blocked'),
                       'context': (' ', None), 'hunk': ('', 'text-2'),

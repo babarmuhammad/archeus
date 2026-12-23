@@ -3,6 +3,7 @@ the diff of one file between two of them. Read-only, `control`, redacted."""
 
 import json
 import os
+import time
 
 from archeus.core.sessions import service
 from archeus.harnesses.sessions import ClaudeCodeSessions
@@ -178,3 +179,65 @@ def test_a_secret_on_the_line_after_another_secret_does_not_leave_core(core, tmp
     whole = json.dumps([diff(core, sid, fid, 1, 2).json(), got.json()])
     for leaked in ('s3cr3tvalue99', 'b' * 8, SECRET[14:30]):
         assert leaked not in whole, leaked
+
+
+def test_a_file_of_repeated_lines_is_compared_in_bounded_time(core, tmp_path):
+    sid, _ = saved(core, tmp_path, {'x': ['x\n' * 3000, 'x\ny\n' * 1500]})
+    fid = listed(core, sid).json()['files'][0]['id']
+    start = time.process_time()
+    got = diff(core, sid, fid, 1, 2).json()
+    assert time.process_time() - start < 20 and got['status'] == 'ok'
+    # past the bound the diff is coarse and still whole: a line kept in both counts once
+    assert 3000 < len(got['lines']) + got['omitted'] <= 6001
+
+
+def test_a_path_the_transcript_names_is_never_looked_up(core, tmp_path, monkeypatch):
+    sid, store = saved(core, tmp_path, {'a.txt': ['x\n', 'y\n']})
+    named = ['\\\\no-such-host\\share\\Users\\bobby\\u.txt', '/c/Users/bobby/z.txt',
+             'D:\\x\\projects\\C--Users-bobby-work\\memory\\M.md', '/srv/projects/home-page/i.ts']
+    transcript = next((tmp_path / 'Claude-Home' / 'projects').glob('*/*.jsonl'))
+    with transcript.open('a', encoding='utf-8') as out:
+        for path in named:
+            (store / ('%s@v1' % checkpoints._key(path))).write_bytes(b'x\n')
+            out.write(json.dumps({'message': {'content': [{
+                'type': 'tool_use', 'name': 'Edit', 'input': {'file_path': path}}]}}) + '\n')
+
+    def refuse(real):
+        def look(path, *a, **kw):
+            assert os.fspath(path) not in named, path
+            return real(path, *a, **kw)
+        return look
+    for name in ('realpath', 'exists', 'isfile'):
+        monkeypatch.setattr(os.path, name, refuse(getattr(os.path, name)))
+    monkeypatch.setattr(os, 'stat', refuse(os.stat))
+    got = listed(core, sid)
+    assert got.status == 200 and len(got.json()['files']) == 5
+    names = [f['name'] for f in got.json()['files']]
+    assert 'a.txt' in names and '/srv/projects/home-page/i.ts' in names
+    assert 'bobby' not in json.dumps(got.json())
+
+
+def test_changed_line_endings_are_said_once(core, tmp_path):
+    sid, _ = saved(core, tmp_path, {'e': ['a\r\nb\r\n', 'a\nb\n', 'a\nc\n', 'a\rb\r']})
+    fid = listed(core, sid).json()['files'][0]['id']
+    only = diff(core, sid, fid, 1, 2).json()
+    assert only['lines'] == [] and only['line_endings_changed'] and not only['masked_only']
+    both = diff(core, sid, fid, 1, 3)
+    assert both.json()['line_endings_changed']
+    assert [x for x in texts(both) if x[0] in ('add', 'del')] == [('del', 'b'), ('add', 'c')]
+    assert not diff(core, sid, fid, 2, 3).json()['line_endings_changed']
+    assert diff(core, sid, fid, 2, 4).json()['line_endings_changed']
+
+
+def test_bytes_that_are_no_text_are_not_called_equal(core, tmp_path):
+    sid, _ = saved(core, tmp_path, {'latin': [b'caf\xe9\n', b'caf\xe8\n']})
+    fid = listed(core, sid).json()['files'][0]['id']
+    assert diff(core, sid, fid, 1, 2).json()['status'] == 'binary'
+
+
+def test_a_transcript_that_went_away_is_said(core, tmp_path):
+    sid, _ = saved(core, tmp_path, {'a.txt': ['x\n', 'y\n']})
+    fid = listed(core, sid).json()['files'][0]['id']
+    next((tmp_path / 'Claude-Home' / 'projects').glob('*/*.jsonl')).unlink()
+    got = diff(core, sid, fid, 1, 2)
+    assert got.status == 200 and got.json()['status'] == 'gone'

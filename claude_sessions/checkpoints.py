@@ -139,7 +139,7 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
     """One snapshot's contents, or None. Read-only: nothing here restores.
     limit=None reads the whole snapshot."""
     full = os.path.join(_sdir(sid, cfgdir), f'{_key(path)}@v{int(v)}')
-    if not os.path.isfile(full):
+    if os.path.islink(full) or not os.path.isfile(full):    # a link could name any file
         return None
     try:
         with open(full, encoding='utf-8', errors='replace', newline='') as fh:
@@ -148,24 +148,46 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
         return None
 
 
+#: line pairs one comparison may look at, about two seconds of work
+_DIFF_WORK = 5_000_000
+
+
+def _matcher(x, y):
+    """A SequenceMatcher with bounded work: its cost is lines times their repeats, and a
+    small file of one repeated line would take minutes. Past the bound a stretch counts as
+    changed whole, so the diff gets coarser and stays right."""
+    import difflib
+    left = _DIFF_WORK
+
+    class Bounded(difflib.SequenceMatcher):
+        def find_longest_match(self, alo=0, ahi=None, blo=0, bhi=None):
+            nonlocal left
+            ahi = len(self.a) if ahi is None else ahi
+            left -= ahi - alo + sum(len(self.b2j.get(l, ())) for l in self.a[alo:ahi])
+            if left < 0:
+                return difflib.Match(alo, blo, 0)
+            return super().find_longest_match(alo, ahi, blo, len(self.b) if bhi is None else bhi)
+
+    # autojunk=False: unified_diff() cannot turn it off, and with it on any line
+    # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
+    return Bounded(None, x, y, autojunk=False)
+
+
 def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
     """Unified diff between two snapshots, for the read-only viewer. Both are
     read whole: a cap would hide every change past it and show no diff. *clean* rewrites
     each whole text before they are compared, so a redaction sees across lines."""
-    import difflib
     ta, tb = (read_version(sid, path, a, cfgdir, limit=None),
               read_version(sid, path, b, cfgdir, limit=None))
     if ta is None or tb is None:
         return ''
     if clean is not None:
         ta, tb = clean(ta), clean(tb)
-    # autojunk=False: unified_diff() cannot turn it off, and with it on any line
-    # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
     import io
     # newline='\n' only: splitlines() also breaks on form feed and U+2028, which made a
     # content line look unterminated
     x, y = (list(io.StringIO(t, newline='\n')) for t in (ta, tb))
-    groups = list(difflib.SequenceMatcher(None, x, y, autojunk=False).get_grouped_opcodes(3))
+    groups = list(_matcher(x, y).get_grouped_opcodes(3))
     if not groups:
         return ''
     from . import render

@@ -1420,6 +1420,7 @@ export interface SessionFileDiff {
   omitted: number;
   cut_lines: number;
   masked_only: boolean;
+  line_endings_changed: boolean;
 }
 
 export interface SessionFileVersions {

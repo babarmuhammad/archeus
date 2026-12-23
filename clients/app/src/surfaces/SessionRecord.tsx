@@ -170,7 +170,7 @@ const NO_VERSIONS: Record<string, string> = {
 const NO_DIFF: Record<string, string> = {
   binary: 'Not a text file: its contents are not shown.',
   too_large: 'These versions are too large to compare here.',
-  gone: 'A saved version is no longer there.',
+  gone: 'The transcript or one of the two versions is no longer there.',
   unreadable: 'The two versions could not be compared.',
 };
 
@@ -254,9 +254,16 @@ function Diff({ sid, file, from, to }: { sid: string; file: string; from: number
         d.status !== 'ok' ? (
           <p className="unavailable" role="status">{NO_DIFF[d.status]}</p>
         ) : !d.lines.length ? (
-          <Empty>{d.masked_only ? 'The only changes are inside masked values.' : 'No difference between these two versions.'}</Empty>
+          <Empty>
+            {d.masked_only
+              ? 'The only changes are inside masked values.'
+              : d.line_endings_changed
+                ? 'Only the line endings changed.'
+                : 'No difference between these two versions.'}
+          </Empty>
         ) : (
           <>
+            {d.line_endings_changed ? <p className="hint">The line endings changed too. They are not marked below.</p> : null}
             <ol className="diff" aria-label={`Differences between v${from} and v${to}`}>
               {d.lines.map((l, i) => (
                 <li key={i} className={l.kind}>

@@ -974,8 +974,9 @@ TYPES = {
             'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
             'text': {'type': 'string'}}, 'required': ['kind', 'text']}},
         'omitted': {'type': 'integer'}, 'cut_lines': {'type': 'integer'},
-        'masked_only': {'type': 'boolean'}},
-        'required': ['status', 'lines', 'omitted', 'cut_lines', 'masked_only']},
+        'masked_only': {'type': 'boolean'}, 'line_endings_changed': {'type': 'boolean'}},
+        'required': ['status', 'lines', 'omitted', 'cut_lines', 'masked_only',
+                     'line_endings_changed']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
         'mission': {'type': 'object', 'nullable': True}, 'changes': {'type': 'object'},
