@@ -1102,7 +1102,10 @@ class Resources:
             by_id = {m['id']: m for m in listed}
             catalogue += [dict(m, harness_id=hid) for m in listed]
             mine = [a for a in accounts if a.harness_id == hid]
-            if not mine:
+            if not tool['served']:
+                notes.append('Archeus cannot run work with %s yet; its models are listed for '
+                             'reference.' % name)
+            elif not mine:
                 notes.append('No account is added for %s, so none of its models is listed as '
                              'runnable.' % name)
             for a in mine:

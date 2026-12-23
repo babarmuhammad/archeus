@@ -11,6 +11,7 @@ import urllib.request
 import pytest
 
 from archeus.core import engine, ports, runtime
+from archeus.harnesses.calls import tool_name
 from archeus.harnesses.fake import FakeCaller, FakeHarness
 from claude_sessions import config, pi, quota, usage
 from v1.judge.http import TempCore
@@ -58,6 +59,14 @@ def test_catalogue_and_offers_are_separate_and_no_account_offers_nothing(core):
     assert {'harness_id': 'fake', 'installed': True} == {
         k: v for k, v in next(t for t in got['tools'] if t['harness_id'] == 'fake').items()
         if k in ('harness_id', 'installed')}
+
+
+def test_a_tool_is_named_for_a_person_and_one_archeus_cannot_run_asks_for_no_account(core):
+    tools = {t['harness_id']: t for t in _models(core)['tools']}
+    assert tools['codex']['name'] == 'Codex'
+    assert tools['codex']['notes'] == [
+        'Archeus cannot run work with Codex yet; its models are listed for reference.']
+    assert tool_name('claude_code') == 'Claude Code'
 
 
 def test_an_account_that_can_run_is_available_and_unproven(core):

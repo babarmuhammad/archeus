@@ -310,7 +310,9 @@ class CodexCatalogue:
 
 def tool_name(harness_id):
     from claude_sessions import harnesses
-    return (harnesses.HARNESSES.get(harness_id) or {}).get('label') or harness_id
+    # the legacy table calls Claude Code `claude`; Core's id is the adapter's
+    legacy = harnesses.DEFAULT if harness_id == ClaudeCodeCaller.id else harness_id
+    return (harnesses.HARNESSES.get(legacy) or {}).get('label') or harness_id
 
 
 def _row(mid, name, family, provider, context, efforts, source, observed_at):
