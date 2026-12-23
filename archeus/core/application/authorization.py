@@ -1005,11 +1005,12 @@ def gate_start(tx, *, actor, policy, missions, mission_id, by_request=False):
     return {'started': False, 'waiting': 'approval_required'}
 
 
-def withdraw(tx, *, actor, mission_id, reason):
+def withdraw(tx, *, actor, mission_id, reason, task_id=None):
     """The pending approvals of a mission that stopped waiting (it was
-    cancelled) are rejected by the system — never left decidable (D15)."""
+    cancelled) are rejected by the system — never left decidable (D15). With
+    *task_id*, only that task's."""
     for r in rows.where(tx.conn, entities.Approval, mission_id=mission_id):
-        if r.entity.state == 'PENDING':
+        if r.entity.state == 'PENDING' and task_id in (None, r.entity.task_id):
             lifecycle.fire(tx, entities.Approval, r.entity.id, 'reject', actor=actor,
                            reason=reason, fields=_decided(tx, actor, 'reject', reason))
 

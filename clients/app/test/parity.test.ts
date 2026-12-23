@@ -14,7 +14,7 @@ import { stateSentence } from '../src/state/now.ts';
 type Fn = (...a: never[]) => unknown;
 const FN: Record<string, Fn> = {
   edgeRows: rel.edgeRows as Fn,
-  present: pr.present, badge: pr.badge, isDone: pr.isDone, offers: pr.offers, presenceLabel: pr.presenceLabel,
+  present: pr.present, badge: pr.badge, isDone: pr.isDone, offers: pr.offers, taskCancel: pr.taskCancel as Fn, presenceLabel: pr.presenceLabel,
   resourceLine: pr.resourceLine, statusLine: pr.statusLine, explainState: pr.explainState, ago: pr.ago,
   inventoryLines: pr.inventoryLines as Fn, consumptionText: pr.consumptionText, consumersText: pr.consumersText as Fn,
   usageText: pr.usageText as Fn,

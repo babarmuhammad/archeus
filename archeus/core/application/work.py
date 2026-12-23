@@ -52,6 +52,18 @@ _PLAN_LISTS = ('inputs', 'coverage', 'assumptions', 'questions', 'risks', 'refs'
 
 #: Task states after which its dependants may start.
 DONE = ('SUCCEEDED', 'SKIPPED')
+ENDED_MISSION = ('COMPLETED', 'CANCELLED', 'FAILED')
+#: why a task's state has no `cancel` edge (Q444), for the person
+_UNCANCELLABLE = {
+    'RUNNING': 'the task is running: stop its execution first',
+    'ROUTING': 'the task is being dispatched: try again in a moment',
+    'AWAITING_APPROVAL': 'the task waits for your approval: decide that first',
+    'VERIFYING': 'the task is being verified: wait for the verdict',
+    'SUCCEEDED': 'the task has already succeeded',
+    'FAILED': 'the task has already failed',
+    'SKIPPED': 'the task was already skipped',
+    'CANCELLED': 'the task is already cancelled',
+}
 #: What an end of an execution means for its process record.
 _VERDICT = {'PASSED': 'all_checks_pass', 'FAILED': 'a_check_fails'}
 _REVIEW = {'accept': 'verdict_accept', 'changes_requested': 'verdict_changes',
@@ -340,6 +352,35 @@ class Work:
             self._fire(tx, entities.Task, tid, 'unblock', actor,
                        'the mission was resumed: routing again')
         return {'ready': ready + blocked, 'cancelled': cancelled}
+
+    def cancel_task(self, tx, *, actor, task_id, reason=None, expected_version=None,
+                    step_up=None):
+        """Q444: the person drops one task of the plan in force. No process is ended
+        here, so a running task is refused. What depends on it is `ready_tasks`'s (Q438);
+        the result without it is theirs to accept. As the mission's cancel (Q139),
+        nothing brings the work back, so a paired client proves its PIN."""
+        if actor.kind != 'user_device':
+            raise authorization.NotPermitted('only a user device cancels a task')
+        t = lifecycle.load(tx, entities.Task, task_id).entity
+        m = lifecycle.load(tx, entities.Mission, t.mission_id).entity
+        plan = active_plan(tx.conn, m.id).entity
+        why = ('the mission has ended' if m.state in ENDED_MISSION else
+               'its plan is not in force' if t.plan_id != plan.id
+               or plan.state in ('REJECTED', 'SUPERSEDED') else
+               _UNCANCELLABLE.get(t.state))
+        if why is not None:
+            # a guard, not IllegalTrigger: only a guard's reason reaches a client
+            raise lifecycle.GuardFailed('task', t.state, 'CANCELLED', 'cancel',
+                                        guards.GuardResult('cancellable', False, why))
+        if not authorization._step_up_valid(tx, actor, step_up):
+            raise lifecycle.GuardFailed('task', t.state, 'CANCELLED', 'cancel', guards.GuardResult(
+                'step_up', False, 'cancelling a task needs a valid step-up proof'))
+        said = 'cancelled by the user' + (': %s' % reason if reason else '')
+        row, _e = lifecycle.fire(tx, entities.Task, task_id, 'cancel', actor=actor,
+                                 reason=said, expected_version=expected_version)
+        authorization.withdraw(tx, actor=actor, mission_id=m.id, task_id=task_id,
+                               reason='its task was %s' % said)
+        return {'task_id': task_id, 'state': row.entity.state}
 
     def dispatch_task(self, tx, *, actor, task_id, now=None):
         """READY -> ROUTING -> RUNNING and a new Execution in INTENT, committed

@@ -15,6 +15,46 @@ const entry = <T>(t: Record<string, Record<string, T>>, machine: string, state: 
 export const offers = (machine: string, state: string, ...trigger: string[]) =>
   trigger.some((t) => entry(TRIGGERS, machine, state)?.includes(t) ?? false);
 
+const UNCANCELLABLE: Record<string, string> = {
+  RUNNING: 'The task is running: stop its execution first.',
+  ROUTING: 'The task is being dispatched: try again in a moment.',
+  AWAITING_APPROVAL: 'The task waits for your approval: decide that first.',
+  VERIFYING: 'The task is being verified: wait for the verdict.',
+};
+type PlanTaskRow = { key: string; title: string; kind?: string; state: string; depends_on?: readonly string[] | null };
+
+/** Owner Q444: why the task *key* cannot be cancelled now (null when Core would take it) and
+ * what the confirmation says. Core decides; this only spares a refused press. */
+export function taskCancel(mission: string, inForce: boolean, tasks: readonly PlanTaskRow[], key: string): { why: string | null; confirm: string } {
+  const t = tasks.find((x) => x.key === key)!;
+  const why = ['COMPLETED', 'CANCELLED', 'FAILED'].includes(mission) ? 'The mission has ended.'
+    : !inForce ? 'This plan is not in force.'
+    : offers('task', t.state, 'cancel') ? null
+    : own(UNCANCELLABLE, t.state) ?? 'The task is already closed.';
+  // Core's cascade (Q438): every pending task that waits for a cancelled one, however far
+  const gone = new Set([key, ...tasks.filter((x) => x.state === 'CANCELLED').map((x) => x.key)]);
+  const after: PlanTaskRow[] = [];
+  for (let more = true; more; ) {
+    more = false;
+    for (const x of tasks) {
+      if (x.state === 'PENDING' && !gone.has(x.key) && (x.depends_on ?? []).some((d) => gone.has(d))) {
+        gone.add(x.key);
+        after.push(x);
+        more = true;
+      }
+    }
+  }
+  let confirm = `Cancel task ${t.key} · ${t.title}. A cancelled task does not come back. `
+    + (after.length
+      ? `These tasks depend on it and are cancelled too when the mission next runs: ${tasks.filter((x) => after.includes(x)).map((x) => `${x.key} · ${x.title}`).join(', ')}.`
+      : 'No other task depends on it.');
+  confirm += tasks.every((x) => x.kind === 'human' || gone.has(x.key))
+    ? ' That leaves no task to run, so there will be no result and the mission will be blocked.'
+    : ' You will have to accept the result without what was cancelled.';
+  if (mission === 'BLOCKED' || mission === 'PAUSED') confirm += ` The mission stays ${mission.toLowerCase()} until you resume it.`;
+  return { why, confirm };
+}
+
 /** Whether *state* ends its machine: no trigger leaves it (a mission's
  * COMPLETED and CANCELLED). Core still refuses whatever it refuses. */
 export const ended = (machine: string, state: string) => !entry(TRIGGERS, machine, state)?.length;
@@ -271,6 +311,7 @@ const REASON_LABEL: Record<string, string> = {
   'mission.no_resource': 'No resource can run this mission',
   'mission.cancelled_tasks': 'Accept the result without cancelled tasks?',
   'mission.all_cancelled': 'Every task was cancelled',
+  'mission.task_cancelled': 'Blocked after a task was cancelled',
   'mission.objections_unconfirmed': 'No objection confirmed: you decide',
 };
 
