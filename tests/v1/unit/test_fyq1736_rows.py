@@ -28,8 +28,17 @@ def test_a_halted_process_is_killed_on_every_pass_of_the_emergency_stop():
     m._control(e, None, p, True)
     m._control(e, None, p, True)
     assert m.node.kills == [('a', 'h')] * 2
-    m._control(e, None, p, False)
+    m._control(e, SimpleNamespace(state='EXECUTING'), p, False)
     assert len(m.node.kills) == 2
+
+
+@pytest.mark.parametrize('mission, killed', [('CANCELLED', 1), ('FAILED', 1), ('COMPLETED', 1),
+                                             ('EXECUTING', 0), ('PAUSED', 0)])
+def test_a_halted_process_goes_when_its_mission_has_ended(mission, killed):
+    m = _mgr()
+    p = {'adapter': 'a', 'handle': 'h', 'since': None, 'flagged': False}
+    m._control(_e(state='AWAITING_APPROVAL'), SimpleNamespace(state=mission), p, False)
+    assert len(m.node.kills) == killed
 
 
 def test_a_large_unread_stream_is_read_one_budget_per_pass_after_a_restart():

@@ -173,8 +173,8 @@ def _rel(path, root):
         r = os.path.normcase(os.path.realpath(root))
         path = os.path.realpath(path)
         if os.path.normcase(path).startswith(r.rstrip(os.sep) + os.sep):
-            return path[len(r.rstrip(os.sep)) + 1:].replace('\\', '/')
-    return path.replace('\\', '/').rsplit('/', 1)[-1]
+            return path[len(r.rstrip(os.sep)) + 1:].replace(os.sep, '/')
+    return path.replace(os.sep, '/').rsplit('/', 1)[-1]
 
 
 def _iter_json(transcript_path, **kw):

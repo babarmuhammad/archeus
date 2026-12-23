@@ -5,13 +5,13 @@ from archeus.core.verification import reviewer
 from claude_sessions import main, memory, notify, provision
 
 
-@pytest.mark.parametrize('lists', [{}, {'requirements_met': ['r1']}, {'risks': []}])
+@pytest.mark.parametrize('lists', [{}, {'requirements_met': ['r1']}, {'risks': []}, {'risks': ['slow']}])
 def test_a_review_that_sends_work_back_names_what_to_change(lists):
     assert reviewer.check({'verdict': 'changes_requested', 'summary': 's', **lists}) == [
         'a review that asks for changes names none']
 
 
-@pytest.mark.parametrize('name', ['requirements_missing', 'regressions', 'risks'])
+@pytest.mark.parametrize('name', ['requirements_missing', 'regressions'])
 def test_one_named_problem_is_enough(name):
     assert reviewer.check({'verdict': 'changes_requested', 'summary': 's', name: ['x']}) == []
 

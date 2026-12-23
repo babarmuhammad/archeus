@@ -99,7 +99,7 @@ def doctor(now=None):
             if conn is not None:
                 conn.close()
     try:
-        with open(manager.HOOK, encoding='utf-8') as f:
+        with open(manager.HOOK, encoding='utf-8-sig') as f:
             compile(f.read(), manager.HOOK, 'exec')
         print('hook: %s' % _plain(manager.HOOK))
     except (OSError, ValueError, SyntaxError) as e:

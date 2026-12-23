@@ -1176,12 +1176,11 @@ class ExecutionManager:
 
     def _control(self, e, m, p, disarmed):
         state = e.state
+        over = m is None or m.state in ('CANCELLED', 'FAILED', 'COMPLETED')
         if disarmed and state in ('STARTING', 'RUNNING', 'PAUSING', 'HANDING_OFF'):
             self._do(X.stop, execution_id=e.id, reason='emergency stop', stop_reason='estop')
             state, e = 'STOPPING', self._reload(e)
-        elif state in ('STARTING', 'RUNNING', 'PAUSING', 'HANDING_OFF') and (
-                m is None or m.state in (
-                'CANCELLED', 'FAILED', 'COMPLETED')):
+        elif over and state in ('STARTING', 'RUNNING', 'PAUSING', 'HANDING_OFF'):
             self._do(X.stop, execution_id=e.id, reason='the mission ended', stop_reason='cancel')
             state, e = 'STOPPING', self._reload(e)
         elif state == 'RUNNING' and m is not None and m.state == 'PAUSED':
@@ -1189,8 +1188,10 @@ class ExecutionManager:
             state, e = 'PAUSING', self._reload(e)
         if state not in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
             p['since'], p['flagged'] = None, False
-            if disarmed and state == 'AWAITING_APPROVAL':
-                self.node.kill(p['adapter'], p['handle'], reason='disarmed')
+            if (disarmed or over) and state == 'AWAITING_APPROVAL':
+                # halted, but its process has not gone: nothing will ever answer it
+                self.node.kill(p['adapter'], p['handle'],
+                               reason='disarmed' if disarmed else 'cancel')
             return False
         if p['since'] is None:
             p['since'] = time.monotonic()
