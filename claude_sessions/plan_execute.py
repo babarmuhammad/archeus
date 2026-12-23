@@ -212,6 +212,13 @@ def edit_plan(plan, action, index=None, text=''):
     return '\n'.join(lines)
 
 
+def _project_settings(env, cwd):
+    """The project's own settings, from the account the call runs under."""
+    from .launch import project_settings_args
+    from .paths import encode_component
+    return project_settings_args(store.project_folder(env['CLAUDE_CONFIG_DIR'], encode_component(cwd)))
+
+
 def _plan(task, plan_model, cwd, effort='', cfgdir=''):
     """Headless plan generation with the plan model. Returns plan text or ''.
     effort matters here more than almost anywhere else in archeus -- this
@@ -252,6 +259,7 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
     args += _budget_args()
 
     env = _c.account_env(cfgdir or None)
+    args += _project_settings(env, cwd)
 
     from .ui import run_with_progress_stdin
     out, _cancelled = run_with_progress_stdin(
@@ -296,6 +304,7 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=N
     from .memory import _budget_args
     args += _budget_args()
     env = _c.account_env(cfgdir or None)
+    args += _project_settings(env, cwd)
     if prov_env:
         env.update(prov_env)
         # Council voices bypass the failover proxy on purpose: they are short
