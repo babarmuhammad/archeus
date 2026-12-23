@@ -222,11 +222,8 @@ _RESIDUE = re.compile(
 _RUN = 200
 # The base64 and JWT alphabets too: a `+`, `/`, `=` or `.` is a token character where a
 # wrap cuts it, so a run of those is one token, not a break between two runs.
-def _is_token_char(c):
-    return c.isalnum() or c in '_-+/=.:'
-
-
 _JOIN = r'\w\-+/=.:'
+_TOKEN_RUN = re.compile('[%s]*' % _JOIN)
 # The fragment after a break starts with a token character, dashes allowed before it (a
 # base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
 # `- ` bullet on the next line is not a token's tail. A key's separator (`password=`,
@@ -237,17 +234,11 @@ _WRAP = re.compile(r'(?:(?<=[%s:])|(?<=[%s:][ \t])|(?<=[=:])[ \t]+)\r?\n[ \t]*'
 
 
 def _run_before(text, i):
-    j = i
-    while j > 0 and i - j < _RUN and _is_token_char(text[j - 1]):
-        j -= 1
-    return i - j
+    return _TOKEN_RUN.match(text[max(0, i - _RUN):i][::-1]).end()
 
 
 def _run_after(text, i):
-    j = i
-    while j < len(text) and j - i < _RUN and _is_token_char(text[j]):
-        j += 1
-    return j - i
+    return _TOKEN_RUN.match(text, i, i + _RUN).end() - i
 
 
 # A break is worth the joined copy only where a secret could be: a digit or `-` in its
@@ -352,6 +343,39 @@ def _wrapped_spans(text):
     breaks = [b for chain in _chains(text) if _may_join(text, chain) for b in chain]
     if not breaks:
         return []
+    spans = _joined_spans(text, breaks)
+    if not spans:
+        return spans
+    # A match over a break can take in the name that opens the next line (`secret:`), whose
+    # own value then matches nothing. So the lines that name a secret are also read unjoined
+    # from the line before: what either reading masks is masked.
+    raw = sorted(((m.start(), _end(text, m), m.lastgroup) for rx in (SECRET, _SCOPED)
+                  for m in rx.finditer(text)), key=lambda x: x[:2])
+    names = [start for start, _e, group in raw if group is not None]
+    apart = [b for b in breaks if not _named_on_line(text, b.end(), names)]
+    if 0 < len(apart) < len(breaks):
+        spans += _joined_spans(text, apart)
+    return _widened(text, sorted(spans), raw)
+
+
+def _named_on_line(text, at, names):
+    i = bisect.bisect_left(names, at)
+    return i < len(names) and '\n' not in text[at:names[i]]
+
+
+_MARKS = frozenset('"\'') | frozenset(_QUOTES)
+
+
+def _end(text, m):
+    """The end of *m*; of a scoped password that opened with a quote, its closing one."""
+    end = m.end()
+    if m.re is _SCOPED and not _MARKS.isdisjoint(text[m.start(m.lastgroup) - 1:][:2]):
+        while end < len(text) and text[end] not in _MARKS and text[end] != '\n':
+            end += 1
+    return end
+
+
+def _joined_spans(text, breaks):
     starts, ends, jpos, cum = [b.start() for b in breaks], [b.end() for b in breaks], [], [0]
     for b in breaks:
         jpos.append(b.start() - cum[-1])
@@ -363,37 +387,77 @@ def _wrapped_spans(text):
     joined = ''.join(text[a:b] for a, b in zip([0] + [b.end() for b in breaks],
                                                 [b.start() for b in breaks] + [len(text)]))
     spans = []
-    for m in SECRET.finditer(joined):
+
+    def add(m, base=0):
         g = m.lastgroup
-        kept = orig(m.start(g) if g is not None and g[0] == 'v'
-                    else m.end(g) if g == 'keep' else m.start())
-        end = orig(m.end() - 1) + 1
-        i = bisect.bisect_left(starts, orig(m.start()))
+        kept = orig(base + (m.start(g) if g is not None and g[0] == 'v'
+                            else m.end(g) if g == 'keep' else m.start()))
+        end = orig(base + m.end() - 1) + 1
+        i = bisect.bisect_left(starts, orig(base + m.start()))
         # a break right before the value is a line end, not a split, unless the value starts the next line
         while (i < len(starts) and starts[i] < end and ends[i] == kept
                and not _is_wrapped_value(text, kept)):
             i += 1
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
-    return _widened(text, spans)
+
+    for m in SECRET.finditer(joined):
+        add(m)
+    # a token may open any line, and glued to the line before it is not seen as one: each
+    # line is also read on its own (a slice, for what may not stand before a token)
+    for at in jpos:
+        m = SECRET.match(joined[at:at + _CHAIN_MAX])
+        if m is not None:
+            add(m, at)
+    return spans
 
 
-def _widened(text, spans):
-    """*spans*, each run on to the end of any secret that the lines as they stand hold across
-    its end. A joined match can take in the name that opens the next line (`secret:`, the
-    digits of a bot token, `redis-cli`), and the value after it would match nothing."""
-    if not spans:
-        return spans
-    whole = sorted((m.start(), m.end()) for rx in (SECRET, _SCOPED) for m in rx.finditer(text))
-    out, k = [], 0
-    for a, b in spans:
-        if out and a < out[-1][1]:
-            a, b = out[-1][0], max(b, out.pop()[1])
-        while k < len(whole) and whole[k][0] < b:
-            b = max(b, whole[k][1])
-            k += 1
+# How far around the end of a masked span the start of another secret is looked for: more
+# than the longest name or key header before the end, and the shortest token after it.
+_BEFORE_END, _AFTER_END = 64, 128
+_OVER_LINES = re.compile(r'(?i)bearer|-----BEGIN')
+# A last line that names nothing: the tail of a wrapped value, ending in a digit.
+_BARE_WORD = re.compile(r'[A-Za-z0-9]*[0-9]')
+
+
+def _widened(text, spans, raw):
+    """*spans* merged, each run on to the end of any secret that the lines as they stand
+    hold across its end: one of *raw* (start, end), or one whose name another match took
+    for its value (`--token pwd: x`)."""
+    out, i, k = [], 0, 0
+    while i < len(spans):
+        a, b = spans[i]
+        while True:
+            before = b
+            while i < len(spans) and spans[i][0] < b:
+                b = max(b, spans[i][1])
+                i += 1
+            while k < len(raw) and raw[k][0] < b:
+                b = max(b, raw[k][1])
+                k += 1
+            if b == before:
+                b = _past_names(text, a, b)
+                if b == before:
+                    break
         out.append((a, b))
     return out
+
+
+def _past_names(text, a, b):
+    at = max(a, b - _BEFORE_END)
+    # only a PEM block and `Bearer` run over a line end, so only the span's last line counts
+    if _OVER_LINES.search(text, at, b) is None:
+        at = max(at, text.rfind('\n', at, b) + 1)
+        after = text[b:b + 1]
+        if after in ('', '\r', '\n') or after.isspace() and _BARE_WORD.fullmatch(text, at, b):
+            return b
+    for rx in (SECRET, _SCOPED):
+        look = at
+        while (m := rx.search(text, look, b + _AFTER_END)) is not None and m.start() < b:
+            # the search saw a cut text: the match itself is read to its end
+            m = rx.match(text, m.start()) or m
+            b, look = max(b, _end(text, m)), m.start() + 1
+    return b
 
 
 def redact(text):
