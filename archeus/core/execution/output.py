@@ -52,7 +52,7 @@ def _window(path, offset):
     with f:
         size = os.fstat(f.fileno()).st_size
         start = max(offset, size - MAX_BYTES)
-        f.seek(start)
+        f.seek(min(start, size))    # POSIX refuses a huge offset with EINVAL
         tail = f.read(max(0, size - start))
     end = len(tail)
     for _ in range(MAX_EVENTS + 2):

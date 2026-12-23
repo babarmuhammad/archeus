@@ -62,7 +62,9 @@ def render(project, items, homes):
 
 
 def _write(path, text):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    # POSIX opens `missing/../x` only if `missing` exists: resolve the directory first
+    path = os.path.join(os.path.realpath(os.path.dirname(path) or '.'), os.path.basename(path))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = '%s.%s.tmp' % (path, secrets.token_hex(8))
     try:
         with open(tmp, 'x', encoding='utf-8', newline='\n') as f:

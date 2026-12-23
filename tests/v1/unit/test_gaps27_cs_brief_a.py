@@ -282,6 +282,7 @@ def test_run_scan_persists_its_one_model_answer(monkeypatch, tmp_path):
     """brief.py:309-320: one headless call (faked), parsed and saved through the real memory
     writer under tmp_path."""
     proj = str(tmp_path / 'p')
+    os.mkdir(proj)      # git cannot answer for a missing folder, and the graph then counts as shipped
     calls = []
 
     def fake_model(prompt, cwd, **kw):

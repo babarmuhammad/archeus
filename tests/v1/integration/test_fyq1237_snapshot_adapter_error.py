@@ -6,13 +6,16 @@ only, so a home path that is not in the `C:/Users/<name>` shape (here
 registry lane (`_probe_reason`) scrubs with the bound homes; the snapshot sites must too.
 """
 
+import os
+
 from archeus.core import ports
 from archeus.core.application import calls, resources
 from archeus.harnesses.fake import FakeCaller
 from v1.integration.test_routing import Rig
 from v1.integration.test_t144_leak_sweep import HomeCaller
 
-HOME = 'D:/srv/accounts/x'
+# absolute on this system: an account's home_ref is stored through abspath
+HOME = ('D:' if os.name == 'nt' else '') + '/srv/accounts/x'
 
 
 class Boom(FakeCaller):

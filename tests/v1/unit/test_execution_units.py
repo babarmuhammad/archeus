@@ -1679,6 +1679,15 @@ def _spawn_rig(monkeypatch, tmp_path, decide=False, authority='present', opt_ins
         return stage_dir
     monkeypatch.setattr(M.staging, 'stage', stage)
 
+    class Sys:
+        # these tests pin the manager's ordering, the same everywhere; off Windows it
+        # would refuse an isolated execution before any of it
+        platform = 'win32'
+
+        def __getattr__(self, name):
+            return getattr(sys, name)
+    monkeypatch.setattr(M, 'sys', Sys())
+
     class Authority:
         def requested(self, execution_id, adapter):
             log.append(('requested', execution_id, adapter))
@@ -1760,6 +1769,16 @@ def _spawn_rig(monkeypatch, tmp_path, decide=False, authority='present', opt_ins
     mission = SimpleNamespace(objective='o', id=MSN,
                               project_id=PRJ if project else None)
     return m, e, mission, adapter, log
+
+
+def test_off_windows_an_isolated_execution_is_refused_before_anything_is_made(
+        monkeypatch, tmp_path):
+    from archeus.core.execution import manager as M
+    m, e, mission, adapter, log = _spawn_rig(monkeypatch, tmp_path, True)
+    monkeypatch.setattr(M.sys, 'platform', 'linux')
+    assert m._spawn(e, mission) is True
+    assert _steps(log) == ['requested', 'refuse']
+    assert log[-1][1]['reason'] == 'isolation needs Windows; this host is linux'
 
 
 @pytest.mark.parametrize('field', [True, False, None])

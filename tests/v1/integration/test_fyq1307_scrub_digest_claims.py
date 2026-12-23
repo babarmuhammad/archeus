@@ -17,7 +17,8 @@ from claude_sessions import quota
 from v1.integration.test_routing import Rig
 from v1.integration.test_t144_leak_sweep import HomeCaller
 
-HOME = 'D:/srv/accounts/y'
+# absolute on this system: an account's home_ref is stored through abspath
+HOME = ('D:' if os.name == 'nt' else '') + '/srv/accounts/y'
 
 
 class CapsBoom(HomeCaller):

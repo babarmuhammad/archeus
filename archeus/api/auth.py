@@ -175,9 +175,11 @@ def remote_host(host):
 def loopback_peer(address):
     host = address[0] if isinstance(address, tuple) else address
     try:
-        return ipaddress.ip_address(host).is_loopback
+        ip = ipaddress.ip_address(host)
     except ValueError:
         return False
+    # some Python patch releases call ::ffff:127.0.0.1 loopback: refused on all of them
+    return ip.is_loopback and getattr(ip, 'ipv4_mapped', None) is None
 
 
 class LaunchCodes:

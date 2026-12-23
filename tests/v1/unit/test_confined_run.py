@@ -5,6 +5,7 @@ what Core asked the boundary and what it recorded."""
 
 import os
 import stat
+import sys
 import time
 from types import SimpleNamespace
 
@@ -282,7 +283,9 @@ def _aliased_lstat(monkeypatch, path, alias):
     real, target = os.lstat, os.path.normcase(os.path.abspath(path))
 
     def lstat(p, *a, **kw):
-        if os.path.normcase(os.path.abspath(p)) == target:
+        # POSIX realpath walks with os.lstat itself: only the code under test is lied to
+        if (sys._getframe(1).f_globals['__name__'] != 'posixpath'
+                and os.path.normcase(os.path.abspath(p)) == target):
             return alias
         return real(p, *a, **kw)
     monkeypatch.setattr(os, 'lstat', lstat)
