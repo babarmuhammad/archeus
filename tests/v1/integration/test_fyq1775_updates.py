@@ -11,8 +11,11 @@ import urllib.request
 
 import pytest
 
-from claude_sessions import config, harnesses, netsafe, pi, versions
+from archeus.core.application import updates
+from claude_sessions import config, harnesses, netsafe, pi, proc, versions
 from v1.judge.http import request
+
+FETCH = updates._fetch      # taken at import: tests/v1/conftest.py stubs it for every test
 
 NPM, PYPI = versions.NPM_URL, versions.PYPI_URL
 
@@ -46,6 +49,7 @@ def feeds(tmp_path, monkeypatch):
     monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(cfg))
     monkeypatch.setattr(config, 'config_dir', str(cfg))
     monkeypatch.setattr(netsafe, 'install', lambda: None)
+    monkeypatch.setattr(updates, '_fetch', FETCH)
     f = Feeds(urllib.request.urlopen)
     monkeypatch.setattr(urllib.request, 'urlopen', f)
     connect = socket.socket.connect
@@ -180,7 +184,6 @@ def test_two_checks_at_once_make_one_request(feeds, installed, tc):
 
 def test_a_check_past_its_deadline_answers_and_says_it_is_still_running(feeds, installed, tc,
                                                                         monkeypatch):
-    from archeus.core.application import updates
     monkeypatch.setattr(updates, 'DEADLINE_S', 0.2)
     feeds.gate = threading.Event()
     try:
@@ -217,3 +220,13 @@ def test_a_tool_that_is_not_installed_is_not_outdated(feeds, installed, tc):
     for name in ('claude_code', 'codex'):
         assert (got[name]['state'], got[name]['installed'], got[name]['command']) == (
             'not_installed', None, None), got[name]
+
+
+def test_the_codex_version_is_asked_once_per_binary(tmp_path, monkeypatch):
+    exe = tmp_path / 'codex'
+    exe.write_text('x')
+    ran = []
+    monkeypatch.setattr(proc, 'run', lambda argv, **kw: ran.append(argv) or type(
+        'R', (), {'stdout': 'codex-cli 0.48.0\n'}))
+    assert [updates._codex_version(str(exe)) for _ in range(2)] == ['0.48.0'] * 2
+    assert ran == [[str(exe), '--version']]

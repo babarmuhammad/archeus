@@ -242,7 +242,7 @@ def test_an_observe_row_never_reaches_a_writer_and_a_writing_row_is_a_command_ro
     assert observe & writing == set()
     assert routes.PRIVILEGED & observe == set()
     # the analysis is not vacuous: the commands really are found, and the whole
-    # privileged set agrees with it but the six rows named above, which are
+    # privileged set agrees with it but the seven rows named above, which are
     # alive through an Api collaborator and must still reach one
     assert len(writing) == 53      # an account's CLAUDE.md save and restore, fyq1768; a session's rename and archive, P22
     # and two reads of a person's own text: their instruction file (`admin`, fyq1768) and
