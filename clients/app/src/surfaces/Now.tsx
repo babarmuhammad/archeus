@@ -16,10 +16,10 @@ import { objectHref } from '../nav/destinations.ts';
 import { activeMissions, automationLine, mapSeeds, recentDecisions, scheduled, stateSentence, upcoming } from '../state/now.ts';
 import { attemptIds } from '../state/orbit.ts';
 import { seqOf } from '../api/stream.ts';
-import { ago, attentionLabel, headerLine, stepUpBlocked } from '../state/present.ts';
+import { ago, attentionLabel, headerLine, stepUpBlocked, type Asked } from '../state/present.ts';
 import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } from '../state/thread.ts';
 import { timeline } from '../state/timeline.ts';
-import { ActionButton, Changed, Empty, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui.tsx';
+import { ActionButton, Changed, Empty, Exactly, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui.tsx';
 import { AttentionView, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
 import { MissionRow } from './Work.tsx';
@@ -613,6 +613,12 @@ function ChatApproval({ id, conversation }: { id: string; conversation: string }
   return (
     <article className="card" aria-label="approval" data-approval={a.id} data-state={a.state}>
       <p>Approve {scope}?</p>
+      {a.kind === 'action' ? ((a.presented.what as Asked[] | undefined) ?? []).map((w, i) => (
+        <div key={i} className="mono">
+          {w.class} {w.target}
+          <Exactly of={w} />
+        </div>
+      )) : null}
       {decided || (approveClosed && refuseClosed) ? (
         <p className="hint">
           {decided ?? approveClosed} {pinLink}

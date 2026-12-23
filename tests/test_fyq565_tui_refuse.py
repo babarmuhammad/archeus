@@ -89,3 +89,18 @@ def test_an_approval_Core_will_not_refuse_is_disabled_for_refusing_too():
     doc = card(refuse_eligible=False)
     assert act(doc, 'R')['disabled'] == 'Not decidable now: expired.'
     assert act(doc, 'C')['disabled'] == 'Not decidable now.'
+
+
+def test_both_cards_show_the_whole_command_of_an_action():
+    # fyq1738: an approval names more than its class; a long command wraps, it is never cut
+    a = dict(expired_approval(True), kind='action')
+    a['presented'] = dict(a['presented'], what=[
+        {'task': 't1', 'class': 'git_push', 'target': 'git push', 'decision': 'ASK',
+         'command': 'Bash: git push origin %s end' % ('x' * 200), 'branch': 'main'}])
+    app = make_app({endpoints.get_approval('ap1'): a, endpoints.sync(): sync_view()})
+    for doc in (render(app, SC.approval_card, 'ap1'),
+                render(app, SC.chat_approval, 'ap1', 'i', 'c1')):
+        text = ''.join(ln['text'].strip() for ln in doc.lines)
+        assert 'Command: Bash: git push origin' in text and 'x' * 200 in text.replace(' ', '')
+        assert 'end' in text and 'Branch: main' in text
+        assert max(len(ln['text']) for ln in doc.lines if 'x' * 40 in ln['text']) <= 100

@@ -774,6 +774,10 @@ def approve_show(approval_id):
     from .tui.view import clean
     print('%s: %s (%s): %s' % (clean(a['id']), clean(a['kind']), clean(a['state']),
                                _approval_what(a)))
+    for w in (a.get('presented') or {}).get('what') or []:
+        for k in ('command', 'branch', 'environment', 'diff_hash'):
+            if w.get(k):
+                print('%s: %s' % (k.replace('_', ' '), clean(w[k])))
     print('mission: %s' % clean(a['mission_id']))
     print('action hash: %s' % clean(a['action_hash']))
     return 0

@@ -6,7 +6,7 @@ import { CoreError } from '../api/transport.ts';
 import { canCommand, freshness, type Freshness } from '../data/connection.ts';
 import { action, explain, keyAfter, retryable } from '../data/commands.ts';
 import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
-import { badge, inline, mentions, resourceLine, type Outcome } from '../state/present.ts';
+import { badge, exactly, inline, mentions, resourceLine, type Asked, type Outcome } from '../state/present.ts';
 import { objectHref } from '../nav/destinations.ts';
 import { paths, api, type AccountList, type Digest, type Sync } from '../api/generated.ts';
 import { send } from '../data/core.ts';
@@ -402,6 +402,19 @@ export function AccountName({ id }: { id: string }) {
   const s = useRead<AccountList>(paths.listAccounts());
   const a = s.data?.accounts.find((x) => x.id === id);
   return <>{a ? a.label : s.data ? 'an account not registered here' : '…'}</>;
+}
+
+/** What else an approval is bound to (p16-design-gate §6): the command is shown whole. */
+export function Exactly({ of }: { of: Asked }) {
+  return (
+    <>
+      {exactly(of).map(([name, value]) => (
+        <div key={name} className="exactly">
+          <span className="hint">{name}</span> <code>{value}</code>
+        </div>
+      ))}
+    </>
+  );
 }
 
 /** A sentence Core wrote, with every object it names by id shown as that

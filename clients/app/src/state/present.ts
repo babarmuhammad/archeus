@@ -560,6 +560,13 @@ export function inventoryLines(inv: InventoryLike | null | undefined): [string, 
   return rows;
 }
 
+/** One thing an approval covers: beside the class and target, all else its action hash is bound to. */
+export type Asked = { task?: string | null; title?: string | null; class: string | null; target?: string | null; paths?: string[] | null; decision: string; why?: string; command?: string | null; branch?: string | null; environment?: string | null; diff_hash?: string | null };
+
+export function exactly(w: Asked): [string, string][] {
+  return ([['Command', w.command], ['Branch', w.branch], ['Environment', w.environment], ['Diff hash', w.diff_hash], ['Paths', w.target && w.paths?.join(', ')]] as const).filter((x): x is [typeof x[0], string] => !!x[1]);
+}
+
 /** What a verification waiting for the user asks: why, and the criteria (index not null) still
  * undecided. Core gives a reason only when the task changed what decides its checks. */
 export function humanAsk(reason: unknown, criteria?: Record<string, unknown>[] | null) {

@@ -348,6 +348,21 @@ def _stored_command(cmd, tool):
     return (type(cmd).__name__, text, digest, name)
 
 
+def shown(argv):
+    """An action's argv for a person to read: `_stored_command` above keeps the text beside the
+    tool, the allowlist keeps the words. A character that would not show, or would reorder the
+    line, is written as its escape."""
+    argv = [str(a) for a in argv]
+    if len(argv) == 4 and re.fullmatch('[0-9a-f]{64}', argv[2]):
+        text = '%s: %s [cut here; the whole has SHA-256 %s]' % (argv[3], argv[1], argv[2])
+    elif len(argv) == 2 and (re.search(r'\s', argv[0]) or argv[1] in ('Bash', 'PowerShell')):
+        text = '%s: %s' % (argv[1], argv[0])
+    else:
+        text = shlex.join(argv)
+    return ''.join(c if c.isprintable() else c.encode('unicode_escape', 'surrogatepass').decode()
+                   for c in text)
+
+
 def _shell_words(cmd):
     """The words of a command the scanner held only for its quotes (`c"l"ean -fd`), quotes removed,
     or None when a character the scanner refuses or an operator outside the quotes is present."""

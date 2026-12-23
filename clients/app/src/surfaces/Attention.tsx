@@ -9,8 +9,8 @@ import { send } from '../data/core.ts';
 import { useRead, useRefresh } from '../data/cache.ts';
 import { href, objectHref } from '../nav/destinations.ts';
 import { own } from '../state/own.ts';
-import { ago, attentionLabel, humanAsk, resetText, stepUpBlocked } from '../state/present.ts';
-import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
+import { ago, attentionLabel, humanAsk, resetText, stepUpBlocked, type Asked } from '../state/present.ts';
+import { ActionButton, Changed, Details, Empty, Exactly, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
 
 export function AttentionView({ limit, heading = true }: { limit?: number; heading?: boolean }) {
   const snap = useRead<AttentionT>(paths.attentionItems());
@@ -108,7 +108,7 @@ export function ApprovalCard({ id }: { id: string }) {
     <Loadable snap={snap} what="the approval">
       {(a) => {
         const p = a.presented as {
-          what?: { task: string; title?: string; class: string; target?: string; paths?: string[]; decision: string; why?: string }[];
+          what?: Asked[];
           why?: string;
           scope?: string;
           against?: { mission?: { title: string }; plan?: { version: number; digest?: string; summary?: string; summary_by?: string } };
@@ -118,7 +118,7 @@ export function ApprovalCard({ id }: { id: string }) {
         const stepUp = !!a.step_up;
         const capability = sync.data?.client.capabilities.step_up;
         const needsPin = stepUp && capability === 'pin';
-        const destructive = stepUp || (p.what ?? []).some((w) => ['destructive', 'deploy'].includes(w.class));
+        const destructive = stepUp || (p.what ?? []).some((w) => ['destructive', 'deploy'].includes(w.class ?? ''));
         const notEligible = a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !a.eligible ? `Not decidable now: ${a.eligible_why ?? 'no reason given'}.` : null;
         const notRefusable = a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !(a.refuse_eligible ?? a.eligible) ? 'Not decidable now.' : null;
         const decided = a.decided_by ? `Decided ${ago(String(a.decided_at))}${a.decided_by === sync.data?.client.principal_id ? ' on this client' : ' on another client'}` : null;
@@ -177,7 +177,7 @@ export function ApprovalCard({ id }: { id: string }) {
                       {w.title ? ` · ${w.title}` : ''}
                     </td>
                     <td className="mono" data-label="Class">{w.class}</td>
-                    <td className="mono" data-label="Target">{w.target ?? (w.paths ?? []).join(', ') ?? '—'}</td>
+                    <td className="mono" data-label="Target">{w.target ?? ((w.paths ?? []).join(', ') || '—')}<Exactly of={w} /></td>
                     <td data-label="Policy">
                       {w.decision}
                       {w.why ? <> — <Prose text={w.why} /></> : ''}
