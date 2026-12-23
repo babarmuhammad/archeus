@@ -673,6 +673,28 @@ def restore_claude_md(req):
         'account_id': req.params['id'], 'base_hash': b['base_hash'], 'version': b['version']})
 
 
+def get_project_claude_md(req):
+    """A project's CLAUDE.md, the same answer as an account's."""
+    _loopback(req)
+    with req.api.db.read() as conn:
+        return 200, instructions.read(conn, version=_one(req.query, 'version'),
+                                      project_id=req.params['id'])
+
+
+def save_project_claude_md(req):
+    _loopback(req)
+    b = req.body
+    return 200, req.run(instructions.save, {
+        'project_id': req.params['id'], 'base_hash': b['base_hash'], 'text': b['text']})
+
+
+def restore_project_claude_md(req):
+    _loopback(req)
+    b = req.body
+    return 200, req.run(instructions.restore, {
+        'project_id': req.params['id'], 'base_hash': b['base_hash'], 'version': b['version']})
+
+
 def list_opt_ins(req):
     """P20 D6: every settings-source opt-in, in and out (read-only)."""
     with req.api.db.read() as conn:
@@ -1426,6 +1448,12 @@ ROUTES = (
           schemas.SAVE_CLAUDE_MD, 'ClaudeMdSaved'),
     Route('POST', '/v1/accounts/{id}/claude-md/restore', restore_claude_md, 'admin', 'required',
           schemas.RESTORE_CLAUDE_MD, 'ClaudeMdSaved'),
+    Route('GET', '/v1/projects/{id}/claude-md', get_project_claude_md, 'admin', None, None,
+          'ClaudeMd'),
+    Route('POST', '/v1/projects/{id}/claude-md', save_project_claude_md, 'admin', 'required',
+          schemas.SAVE_CLAUDE_MD, 'ClaudeMdSaved'),
+    Route('POST', '/v1/projects/{id}/claude-md/restore', restore_project_claude_md, 'admin',
+          'required', schemas.RESTORE_CLAUDE_MD, 'ClaudeMdSaved'),
     Route('POST', '/v1/resource-policies/{id}', set_resource_policy, 'admin', 'required',
           schemas.RESOURCE_POLICY, 'ResourcePolicy'),
     Route('POST', '/v1/missions/{id}/resources', set_mission_resources, 'admin', 'required',
@@ -1574,6 +1602,8 @@ _NAMED = {
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript',
         'POST /v1/accounts/{id}/claude-md/restore',
+        'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
+        'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
         # unclear against §3.6, so privileged
@@ -1594,6 +1624,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/accounts/{id}/claude-md': ('version',),
+         '/v1/projects/{id}/claude-md': ('version',),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),
          '/v1/metrics': ('days',),
          '/v1/usage': ('by',),

@@ -160,6 +160,8 @@ TYPES = (
      'an account moved along its health machine (payload: from, to, trigger, reason)'),
     ('account.instructions_saved', 'account', 'user', False,
      "the user wrote an account's global CLAUDE.md (payload: hash, size, restored)"),
+    ('project.instructions_saved', 'project', 'user', False,
+     "the user wrote a project's CLAUDE.md (payload: hash, size, restored)"),
     ('resource_policy.updated', 'resource_policy', 'user', False,
      "an account's priority, allocation, budgets or restrictions changed (payload: fields)"),
     ('opt_in.changed', 'opt_in', 'user', False,

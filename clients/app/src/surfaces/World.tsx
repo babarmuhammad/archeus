@@ -14,6 +14,7 @@ import { ago } from '../state/present.ts';
 import { GraphLink, Relations } from '../components/Relations.tsx';
 import { useWide } from '../graph/wide.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
+import { ProjectInstructions } from './Instructions.tsx';
 
 export function WorldView() {
   const p = useRead<ProjectList>(paths.listProjects());
@@ -164,6 +165,7 @@ export function ProjectPage({ id }: { id: string }) {
                 <Inspections repo={r.id} />
               </Section>
             ))}
+            <ProjectInstructions id={x.id} root={x.root_paths[0] ?? ''} />
             <DeclareConstraint project={x.id} />
           </>
         )}

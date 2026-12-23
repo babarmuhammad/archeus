@@ -34,7 +34,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 22 | Project memory and CLAUDE.md | Project memory graph and entity view | memory.py, memhub.py, memory_map; gui_api.py memory_map, memory_entity, memory_state, memory_progress; app.js Memory tab | GET /v1/knowledge, GET /v1/world/graph; components/Relations.tsx | partial | L | port | knowledge and graph exist; the memory map screen is a new build | routes.py:1225 GET /v1/world/graph, 1238 GET /v1/knowledge; clients/app/src/graph/relations.ts:29; components/Relations.tsx; surfaces/World.tsx:20, 26 (Projects and Knowledge tabs). Partial confirmed; memory map screen not built. |
 | 23 | Project memory and CLAUDE.md | Auto-memory schedule and scanner toggles | gui_api.py memory_toggles, memory_auto_get, memory_auto_set, memory_autoscan, memory_active | none | missing | M | owner | plan section 5 retires the legacy scheduler; the V1 scheduler is not designed | - |
 | 24 | Project memory and CLAUDE.md | Lessons: extract, review, confirm, reject, decay | lessons.py; gui_api.py lessons_get, lessons_post | POST /v1/knowledge/{id}/confirm, reject, retract, supersede; POST /v1/knowledge/consolidate | partial | M | port | lifecycle actions exist; a review queue screen is not verified | - |
-| 25 | Project memory and CLAUDE.md | CLAUDE.md view and blocks, with cost | claude_md.py; gui_api.py claude_md_get, claude_md_save, claude_md_scaffold; app.js CLAUDE.md tab | none as a route; harnesses/sources.py reads CLAUDE.md hashes | missing | M | port | plan section 5 says V1 writes these blocks through a refactored claude_md | archeus/harnesses/sources.py:17, 33-34 reads CLAUDE.md hashes only; no CLAUDE.md route in routes.py. Confirmed missing. |
+| 25 | Project memory and CLAUDE.md | CLAUDE.md view and blocks, with cost | claude_md.py; gui_api.py claude_md_get, claude_md_save, claude_md_scaffold; app.js CLAUDE.md tab | GET and POST /v1/projects/{id}/claude-md, restore; the project's page in the app; the TUI project page (read and restore) | covered | M | port | plan section 5 says V1 writes these blocks through a refactored claude_md | Built (fyq1773): parts with an estimated token cost, edit, 50 versions, tool blocks kept. First root folder only. AI scaffold, AGENTS.md, CLAUDE.local.md and imported files are not covered. |
 | 26 | Project memory and CLAUDE.md | CLAUDE.md version history and restore | gui_api.py history, history_diff, history_restore; ctxaudit.py | GET /v1/accounts/{id}/claude-md with `version`, POST /v1/accounts/{id}/claude-md/restore | covered | M | port | restoring a user's instruction file is a write to a user file; the rule needs a decision | Built (fyq1768) for the global file of an account: 50 versions, machine-written blocks stay as they are now. A project's CLAUDE.md is row 25. |
 | 27 | Project memory and CLAUDE.md | Context audit: prune, compact, protect | ctxaudit.py; gui_api.py ctxaudit, ctxaudit_prune_preview, ctxaudit_compact, ctxaudit_protect | POST /v1/context/preview, GET /v1/context/{id} (read only) | partial | M | owner | prune and compact write files; the policy for what may be removed is the user's | routes.py:1235 is POST /v1/context/preview, not GET; 1233 GET /v1/context/{id}. V1 column corrected. Partial kept. |
 | 28 | Project memory and CLAUDE.md | Recall preview and per-prompt context injection | recall.py, recall_hook.py, context_inject.py; gui_api.py recall_preview | POST /v1/context/preview; context package for hooks (planned at cutover) | covered | S | leave | preview route exists; hook injection is owned by the harness integration | routes.py:1235 POST /v1/context/preview (V1 column corrected). Covered kept. |
@@ -72,13 +72,13 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered, row 2 partial)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered, row 2 partial; fyq1773: row 25 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 12 |
+| covered | 13 |
 | partial | 36 |
-| missing | 13 |
+| missing | 12 |
 | all rows | 61 |
 
 ## Totals per recommendation

@@ -7,6 +7,7 @@ route, a session or a verdict.
 """
 
 import contextlib
+import functools
 import json
 import logging
 import math
@@ -718,6 +719,18 @@ def project_page(app, doc, pid):
                 doc.add('    ' + app.st.badge('repository_inspection', i['state']) + '  '
                         + T(app, str(i.get('revision') or '')[:10])
                         + (' — ' + T(app, i['failure']) if i.get('failure') else ''))
+    if app.can('admin') is False:
+        doc.h('CLAUDE.md')
+        doc.hint('This client does not hold the \u201cadmin\u201d scope, so it cannot read or '
+                 'change a CLAUDE.md.')
+    else:
+        claude_md_file(app, doc, 'CLAUDE.md', endpoints.get_project_claude_md(pid),
+                       functools.partial(endpoints.get_project_claude_md, pid),
+                       endpoints.restore_project_claude_md(pid),
+                       'This project has no CLAUDE.md yet.',
+                       note='Of the first root. Edit it in the app. It belongs to your repository: '
+                            'a restore is an uncommitted change of yours, and Archeus commits '
+                            'nothing.')
     doc.act('K', 'Declare constraint', 'control',
             lambda key, v: app.core.post(endpoints.declare_constraint(pid),
                                          {'statement': v['statement'], 'idempotency_key': key}),
@@ -979,38 +992,58 @@ def instructions(app, doc):
         doc.empty('No Claude Code account is registered.')
     for a in claude:
         aid = a['id']
-        path = endpoints.get_claude_md(aid)
-        doc.h(str(a.get('label')) + fresh(app, path))
-        got = doc.load(path, 'the file')
-        if got is None:
-            continue
-        if not got['exists']:
-            doc.empty('This account has no CLAUDE.md yet.')
-        for line in got['text'].split('\n'):
-            doc.add('  ' + T(app, line))
-        if got['versions']:
-            doc.add('  ' + T(app, 'Earlier versions', bold=True))
-        for v in got['versions']:
-            vid, shown = v['id'], app.ui.get('claude_md_version') == v['id']
+        claude_md_file(app, doc, str(a.get('label')), endpoints.get_claude_md(aid),
+                       functools.partial(endpoints.get_claude_md, aid),
+                       endpoints.restore_claude_md(aid), 'This account has no CLAUDE.md yet.')
 
-            def view(k, values, vid=None if shown else vid):
-                app.ui['claude_md_version'] = vid
 
-            def put_back(k, values, aid=aid, vid=vid, base=got['hash']):
-                return app.core.post(endpoints.restore_claude_md(aid), {
-                    'base_hash': base, 'version': vid, 'idempotency_key': k})
-            doc.add('    ' + T(app, 'replaced %s · %s bytes' % (ago(app, v['at']),
-                                                               '{:,}'.format(v['size']))),
-                    acts=[Act('V', 'Hide' if shown else 'View', 'admin', view,
-                              sent='Hidden.' if shown else 'Shown.', ident='claude-md-view:' + vid),
-                          Act('R', 'Restore', 'admin', put_back, reread=[path],
-                              confirm='Put this version back? The file as it is now is kept as '
-                                      'an earlier version, so you can undo it.',
-                              ident='claude-md-restore:' + vid)])
-            if shown:
-                old = doc.load(endpoints.get_claude_md(aid, version=vid), 'that version')
-                for line in ((old or {}).get('version') or {}).get('text', '').split('\n'):
-                    doc.add('      ' + T(app, line, 'text-2'))
+def claude_md_file(app, doc, title, path, at, restore, none, note=None):
+    """One CLAUDE.md, an account's or a project's: each part with its estimated cost,
+    then the kept versions."""
+    doc.h(title + fresh(app, path))
+    if note:
+        doc.hint(note)
+    got = doc.load(path, 'the file')
+    if got is None:
+        return
+    if not got['exists']:
+        doc.empty(none)
+    parts = got['parts']
+    if parts:
+        doc.hint('Cost in every session: about {:,} tokens, an estimate. A tool\u2019s block '
+                 'is never changed by a save.'.format(sum(x['tokens'] for x in parts)))
+    for x in parts:
+        who = '%s, written by a tool' % x['block'] if x['block'] else 'your text'
+        doc.add('  ' + T(app, '%s \u00b7 about %s tokens' % (who, '{:,}'.format(x['tokens'])),
+                         bold=True))
+        for line in x['text'].removesuffix('\n').split('\n'):
+            doc.add('  ' + T(app, line, 'text-2' if x['block'] else 'text'))
+    if got['imports']:
+        doc.add('  ' + T(app, 'Not counted, the files this one imports: '
+                         + ', '.join(got['imports']), 'text-2'))
+    if got['versions']:
+        doc.add('  ' + T(app, 'Earlier versions', bold=True))
+    for v in got['versions']:
+        vid, shown = v['id'], app.ui.get('claude_md_version') == v['id']
+
+        def view(k, values, vid=None if shown else vid):
+            app.ui['claude_md_version'] = vid
+
+        def put_back(k, values, vid=vid):
+            return app.core.post(restore, {
+                'base_hash': got['hash'], 'version': vid, 'idempotency_key': k})
+        doc.add('    ' + T(app, 'replaced %s \u00b7 %s bytes' % (ago(app, v['at']),
+                                                             '{:,}'.format(v['size']))),
+                acts=[Act('V', 'Hide' if shown else 'View', 'admin', view,
+                          sent='Hidden.' if shown else 'Shown.', ident='claude-md-view:' + vid),
+                      Act('R', 'Restore', 'admin', put_back, reread=[path],
+                          confirm='Put this version back? The file as it is now is kept as '
+                                  'an earlier version, so you can undo it.',
+                          ident='claude-md-restore:' + vid)])
+        if shown:
+            old = doc.load(at(version=vid), 'that version')
+            for line in ((old or {}).get('version') or {}).get('text', '').split('\n'):
+                doc.add('      ' + T(app, line, 'text-2'))
 
 
 def usage(app, doc):
