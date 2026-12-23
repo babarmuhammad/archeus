@@ -57,7 +57,7 @@ def _fallback_home(env, plat):
     win = plat.startswith('win')
     name = 'USERPROFILE' if win else 'HOME'
     home = env.get(name) or os.path.expanduser('~')
-    if not (is_absolute(home) if win else os.path.isabs(home)):   # as ARCHEUS_HOME: abspath would bind it to the cwd
+    if not (is_absolute(home) if win else home.startswith('/') or os.path.isabs(home)):   # as ARCHEUS_HOME: abspath would bind it to the cwd
         raise ValueError('%s must be an absolute path: %.80r' % (name, home))
     return home
 
@@ -90,7 +90,7 @@ def archeus_home(environ=None, platform=None):
         path = os.path.join(_fallback_home(env, plat), 'Library', 'Application Support', 'Archeus')
     else:
         xdg = env.get('XDG_DATA_HOME', '').strip()
-        base = xdg if xdg and os.path.isabs(xdg) \
+        base = xdg if xdg.startswith('/') or os.path.isabs(xdg) \
             else os.path.join(_fallback_home(env, plat), '.local', 'share')
         path = os.path.join(base, 'archeus')
     path = os.path.abspath(path)

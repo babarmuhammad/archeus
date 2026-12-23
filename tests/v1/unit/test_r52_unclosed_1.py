@@ -12,6 +12,7 @@ from archeus.infra.db import migrate
 
 
 def _listing_warnings(directory):
+    gc.collect()        # what earlier tests left open is not the listing's
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always', ResourceWarning)
         migrate.migrations(str(directory))

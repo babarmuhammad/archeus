@@ -149,7 +149,7 @@ def write(spec):
     path, content = spec.get('file_path'), spec.get('content', '')
     if not isinstance(path, str) or not isinstance(content, str):
         return
-    if os.path.isabs(path) or os.path.splitdrive(path)[0]:
+    if path[:1] in ('/', os.sep) or os.path.splitdrive(path)[0]:
         return
     # a relative path is the cwd's, `..` and all (owner decision 205): the fake confines
     # nothing, as a real agent's Write does not, which is why P13 reads the workspace

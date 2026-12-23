@@ -1120,7 +1120,8 @@ def _tree_not_inside(value, workdir):
     if _GIT_DRIVE.match(folded) and (not workdir or not re.match(r'[A-Za-z]:/', folded)):
         return True
     try:
-        return os.path.isabs(workspace_path(folded, workdir))
+        path = workspace_path(folded, workdir)      # ntpath.isabs('/x') is False from 3.13 on
+        return path.startswith('/') or os.path.isabs(path)
     except ValueError:
         return True
 
