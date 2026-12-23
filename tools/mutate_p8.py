@@ -36,10 +36,10 @@ MUTATIONS = [
      "        _end(tx, actor, called, 'ok', plan_id=out['plan_id'])\n",
      [I + '::test_i01_a_simple_mission_becomes_one_proposed_plan_version', U]),
     ('M03', 'router invoked directly', 'archeus/core/planning/worker.py',
-     "        c = self.calls.run(purpose='planner',",
+     "        ask = dict(purpose='planner',",
      "        from .. import ports\n"
      "        ports.FixedCandidateRouter('fake').route(None, 0)\n"
-     "        c = self.calls.run(purpose='planner',",
+     "        ask = dict(purpose='planner',",
      [U + '::test_u06_e1_the_plan_engine_imports_no_later_phase_provider_or_process',
       U + '::test_u06_e2_e3_it_never_authorises_routes_executes_verifies_or_reviews']),
     ('M04', 'task graph cycle accepted', 'archeus/core/planning/validate.py',
@@ -73,8 +73,8 @@ MUTATIONS = [
      "CREATE UNIQUE INDEX plans_by_round ON plans (mission_id, round_seq);\n", "",
      [I + '::test_i18_a_round_is_planned_once_whatever_is_replayed']),
     ('M09', 'invalid model output accepted', 'archeus/core/planning/worker.py',
-     "                           check=lambda p: planner.check(p, facts, criteria=m.success_criteria),",
-     "                           check=lambda p: [],",
+     "                   check=lambda p: planner.check(p, facts, criteria=m.success_criteria),",
+     "                   check=lambda p: [],",
      [I + '::test_i04_a_cycle_is_rejected_retried_and_never_recorded',
       I + '::test_i08_an_unknown_handle_is_invalid_and_nothing_is_created_from_it']),
     ('M10', 'malformed dependency accepted', 'archeus/core/planning/validate.py',

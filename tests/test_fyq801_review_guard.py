@@ -23,6 +23,7 @@ def test_a_mission_that_left_reviewing_supersedes_the_model_review(monkeypatch):
     monkeypatch.setattr(worker, '_asked', lambda m: 'asked')
     monkeypatch.setattr(worker.C, 'end_call', lambda tx, **kw: ended.append(kw))
     monkeypatch.setattr(worker.V, 'record_review', lambda tx, **kw: recorded.append(kw))
+    monkeypatch.setattr(worker.V, 'discarded_review', lambda tx, **kw: None)
     called = SimpleNamespace(route_decision_id='R1', attempts=1, account_ref=None, usage=None)
     out = worker._record_review(_Tx(), actor=None, missions=None, mission_id='M1', called=called,
                                 verdict='accept', summary='', independent=True, reviewer_resource={},
@@ -39,6 +40,7 @@ def test_a_review_whose_plan_is_gone_is_superseded_not_raised(monkeypatch):
     monkeypatch.setattr(worker, '_asked', lambda m: 'asked')
     monkeypatch.setattr(worker.C, 'end_call', lambda tx, **kw: ended.append(kw))
     monkeypatch.setattr(worker.V, 'record_review', lambda tx, **kw: recorded.append(kw))
+    monkeypatch.setattr(worker.V, 'discarded_review', lambda tx, **kw: None)
     called = SimpleNamespace(route_decision_id='R1', attempts=1, account_ref=None, usage=None)
     assert worker._record_review(_Tx(), actor=None, missions=None, mission_id='M1', called=called,
                                  verdict='accept', summary='', independent=True,

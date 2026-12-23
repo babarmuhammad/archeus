@@ -53,6 +53,7 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'mission.cancelled_tasks': 'Accept the result without cancelled tasks?',
                     'mission.all_cancelled': 'Every task was cancelled',
                     'mission.task_cancelled': 'Blocked after a task was cancelled',
+                    'mission.review_stopped': 'The model review stopped: you decide',
                     'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
 ENDED_MISSION = ('COMPLETED', 'CANCELLED', 'FAILED')
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',

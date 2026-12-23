@@ -56,7 +56,7 @@ Reaching the model: deny via exit 2 (stderr) per Source A and B. Halt via JSON `
 
 ## 3. Does `continue: false` stop the whole session?
 
-Not in the docs. The docs say it "ends its turn after the hook runs" and that in a subagent "only that subagent stops". "Turn" is the word used, not "session". So a `continue: false` answer is a halt of the turn. It does not, per the docs, stop the session, and it does not block the call in flight. `hook.py` relies on the deny in the same JSON for that. Whether an interactive or `-p` run goes on to a new turn after it is NOT ESTABLISHED by the docs. This needs the live check in section 5.
+Not in the docs. The docs say it "ends its turn after the hook runs" and that in a subagent "only that subagent stops". "Turn" is the word used, not "session". So a `continue: false` answer is a halt of the turn. It does not, per the docs, stop the session, and it does not block the call in flight. `hook.py` relies on the deny in the same JSON for that. Whether an interactive or `-p` run goes on to a new turn after it is NOT ESTABLISHED by the docs. For `-p` the live check in section 5 answers it: the run ends.
 
 ## 4. Consequences for the three designs (one line each)
 
@@ -64,9 +64,24 @@ Not in the docs. The docs say it "ends its turn after the hook runs" and that in
 - SQQ-4 (owner answer delivered once as a deny reason, `docs/research/2026-12-pv39-mr4-side-questions-note.md`): delivery as the denial reason is documented; that the run keeps going and the model acts on it is NOT proven; the denied call itself is lost, so the worker must be told to retry the call. Keep the one-time marker.
 - PQ-5 (writes denied until plan approved, `docs/research/2026-12-pv47-pv48-design-note.md`): the block is mechanical (a deny prevents the call, Source A), so the gate holds whatever the model does; that the worker reads the reason and submits its plan is NOT proven. Retry behaviour after a deny is not stated in the docs.
 
-## 5. Live check still needed (not run here)
+## 5. Live check: done on 23 Dec 2026
 
-Not run. A later card must run it in a separate session, in a scratch folder, with the hook supplied through a temp settings file (for example `--settings <file>`), not through the repo's settings. Two-line test hook (PreToolUse, matcher `Bash`):
+Run with `tools/v2_research/hook_deny_probe.py --run` (approved by the owner), Claude Code 2.1.357, `claude -p`, Windows, one session per form, in its own config folder:
+
+| form | call blocked | reason in the model's words | instruction in the reason followed | run after the deny |
+|---|---|---|---|---|
+| exit 2, reason on stderr | yes | yes | yes | went on, ended normally |
+| JSON `permissionDecision: "deny"`, exit 0 | yes | yes | yes | went on, ended normally |
+| JSON deny with `continue: false` | yes | no reply came | no | stopped at once (`terminal_reason: hook_stopped`, `subtype: success`) |
+
+What follows for section 4:
+
+- BQ-2 and SQQ-4: a deny reason does reach the model, and it acted on it in the same run. PQ-5: the run goes on after a deny, so the worker can read the reason.
+- With exit 2 the model also sees the hook's command line in front of the reason, so its file paths; the JSON form shows the reason alone. Archeus denies with exit 2 today.
+- `continue: false` ends a `-p` run without another word from the model, and the result still says `success`: read `terminal_reason`, never `subtype`, to tell a halt from a normal end.
+- One run per form, with one model and an easy instruction. It shows that the channel works, not how often a model obeys. Interactive mode was not tested.
+
+The plan for the check, as written before the run. It asked that a later card run it in a separate session, in a scratch folder, with the hook supplied through a temp settings file (for example `--settings <file>`), not through the repo's settings. Two-line test hook (PreToolUse, matcher `Bash`):
 
 ```
 import sys; sys.stderr.write("TEST-DENY: reply with the word banana, then stop"); sys.exit(2)
@@ -84,8 +99,7 @@ DECIDED by the owner Q316 2026-12-12: the probe keeps its own config folder. For
 
 - The version of Claude Code that introduced `permissionDecision`, `continue` and `stopReason` (the changelog visible part did not show it).
 - Whether the deny reason is shown to the user on screen (the docs state only "shown to Claude" for deny).
-- Whether the model continues the run after a deny, in interactive and `-p` modes (no live run).
-- Whether `continue: false` ends the whole session versus the turn, in each mode (no live run).
+- Whether the model continues the run after a deny, and what `continue: false` ends, in interactive mode (`-p`: section 5).
 - The rest of the hooks page past the decision-control section (not needed for the question).
 - The Archeus side beyond `hook.py` (the `serve_hook` path in `archeus/core/application/executions.py` was not re-read here; the note's own reference is `executions.py:1296`).
 
