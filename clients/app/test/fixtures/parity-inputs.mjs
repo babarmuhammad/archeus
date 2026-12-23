@@ -62,7 +62,7 @@ export const INPUTS = [
     ['claude_code', 'subscription_oauth', '~/x'], ['claude_code', 'subscription_oauth', 'C:\\acc'], ['claude_code', 'subscription_oauth', '\\\\host\\share'],
     ['pi', 'api_key', ''], ['pi', 'subscription_oauth', '/srv/pi'], ['constructor', 'api_key', '']].map((a) => ['accountForm', ...a]),
   ...[['claude_code', 'subscription_oauth', 'AVAILABLE', ''], ['claude_code', 'subscription_oauth', 'UNVERIFIED', ''], ['claude_code', 'api_key', 'UNAUTHENTICATED', ''],
-    ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', ''], ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', "/srv/o'b"], ['pi', 'api_key', 'UNAUTHENTICATED', '/srv/pi'],
+    ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', ''], ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', "/srv/o'b"], ['pi', 'api_key', 'UNAUTHENTICATED', '/srv/pi'], ['pi', 'api_key', 'UNAUTHENTICATED', "D:\\pi\\o'b"],
     ['constructor', 'api_key', 'UNAUTHENTICATED', '']].map((a) => ['accountAdded', ...a]),
   ['presenceLabel', { state: 'connected', connections: 1 }],
   ['presenceLabel', { state: 'connected', connections: 3 }],

@@ -124,10 +124,10 @@ def account_added(harness, kind, health, folder):
     login = _LOGINS.get(harness)
     if not login:
         steps = ['Log in with the harness’s own program, in that folder.']
-    elif folder:
-        steps = ["macOS or Linux: %s='%s' %s" % (login['env'], folder.replace("'", "'\\''"),
-                                                 login['run']),
-                 "Windows PowerShell: $env:%s = '%s'; %s" % (
+    elif folder:                                 # the folder's shape says which system it is on
+        steps = ["Run: %s='%s' %s" % (login['env'], folder.replace("'", "'\\''"), login['run'])
+                 if folder.startswith('/') else
+                 "Run in PowerShell: $env:%s = '%s'; %s" % (
                      login['env'], folder.replace("'", "''"), login['run']),
                  login['then']]
     else:

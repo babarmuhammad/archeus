@@ -92,10 +92,10 @@ export function accountAdded(harness: string, kind: string, health: string, fold
   const login = own(LOGINS, harness);
   const steps = !login ? ['Log in with the harness’s own program, in that folder.']
     : [
-      ...(folder
-        ? [`macOS or Linux: ${login.env}='${folder.replace(/'/g, "'\\''")}' ${login.run}`,
-          `Windows PowerShell: $env:${login.env} = '${folder.replace(/'/g, "''")}'; ${login.run}`]
-        : [`Run: ${login.run}`]),
+      // the folder's shape says which system it is on
+      !folder ? `Run: ${login.run}`
+        : folder.startsWith('/') ? `Run: ${login.env}='${folder.replace(/'/g, "'\\''")}' ${login.run}`
+        : `Run in PowerShell: $env:${login.env} = '${folder.replace(/'/g, "''")}'; ${login.run}`,
       login.then,
     ];
   return { text: 'Added, but no login was found. Log in as below, then press “Check login again” on this account.', steps };

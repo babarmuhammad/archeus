@@ -28,7 +28,8 @@ test('the folder is checked before it is sent, and pi needs one', () => {
 
 test('the login steps quote the folder for each shell', () => {
   const { steps } = accountAdded('claude_code', 'subscription_oauth', 'UNAUTHENTICATED', "/a/o'b");
-  assert.ok(steps.includes("macOS or Linux: CLAUDE_CONFIG_DIR='/a/o'\\''b' claude"));
-  assert.ok(steps.includes("Windows PowerShell: $env:CLAUDE_CONFIG_DIR = '/a/o''b'; claude"));
+  assert.equal(steps[0], "Run: CLAUDE_CONFIG_DIR='/a/o'\\''b' claude");
+  const windows = accountAdded('claude_code', 'subscription_oauth', 'UNAUTHENTICATED', "D:\\a\\o'b");
+  assert.equal(windows.steps[0], "Run in PowerShell: $env:CLAUDE_CONFIG_DIR = 'D:\\a\\o''b'; claude");
   assert.deepEqual(accountAdded('claude_code', 'api_key', 'UNAUTHENTICATED', '').steps, []);
 });
