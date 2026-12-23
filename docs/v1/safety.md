@@ -34,6 +34,7 @@ rules deny cannot be approved.
 | It covers | Meaning |
 |---|---|
 | single-use | This one action, once. |
+| this exact command, for this mission | A shell command Archeus cannot vet. See below. |
 | task-lifetime | This task of this plan version. |
 | plan-lifetime | This plan version. |
 
@@ -63,16 +64,31 @@ Approvals that need a PIN cannot be answered from the command line.
 
 Approving never creates a rule. It answers this one question.
 
-## Shell commands stop the agent unless you approved them
+## Shell commands Archeus cannot vet
 
 Archeus cannot yet tell which shell commands are safe to run on their own. So a
-shell command that your rules merely allow does not run: the agent is stopped,
-the attempt ends with an error and counts as one of the task's attempts.
+shell command that your rules allow is not run silently: you get an approval
+that shows the exact command, and the agent waits. Waiting does not count as
+one of the task's attempts.
 
-Only a command you have approved runs. With the **careful** profile you are
-asked for each command. With **standard** or **autonomous**, which allow
-commands inside the task's folder without asking, a task that needs the shell
-is likely to fail.
+For a plain command, such as a test run, the card says it covers **this exact
+command, for this mission**. After you approve it, the same command run from the
+same folder is not asked about again in this mission, in any of its tasks. It
+is asked again when anything differs: one character of the command, the folder,
+the shell, the mission, or your rules. A rejection is not remembered, and a yes
+never becomes a rule.
+
+Remembering is about the words of the command, not what they run. If a test
+script, a `package.json` entry or a Makefile changes after you approve, the same
+command still runs without a question. Read the card with that in mind.
+
+These are asked every time, and the card says **single-use**: commands that
+delete, push, commit, deploy, publish or install; commands for another machine,
+a cloud service or a database (such as `gh`, `docker` or `psql`); commands that
+only read or copy files; commands that chain or
+redirect, or pass code to a shell or an interpreter; commands one of your rules
+asks about by itself (with the **careful** profile, every command); and any call
+that changes how the command runs, such as running it in the background.
 
 ## Profiles
 
