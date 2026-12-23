@@ -461,12 +461,14 @@ def judging_files(changes, texts):
 
 
 def judging_note(found):
-    """What a person is asked about *found*: paths are data, so bounded and with no
-    control characters. None when there is nothing to ask."""
+    """What a person is asked about *found*: paths are data, so bounded and with every
+    unprintable character written as its escape. None when there is nothing to ask."""
     if not found:
         return None
-    listed = ', '.join('%s (%s)' % (''.join(c for c in _render_path(p) if c.isprintable()), what)
-                       for p, what in found[:_LISTED])
+    # escaped, not dropped: dropping one shows the name of another file
+    listed = ', '.join('%s (%s)' % (_render_path(''.join(
+        c if c.isprintable() else c.encode('unicode_escape').decode('ascii') for c in p)), what)
+        for p, what in found[:_LISTED])
     if len(found) > _LISTED:
         listed += ', and %d more' % (len(found) - _LISTED)
     return ('This task changed files that decide whether its checks pass; confirm the change is '

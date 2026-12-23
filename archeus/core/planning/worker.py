@@ -116,11 +116,17 @@ class Planner:
                 self._note_failed(e.subject.id, e.seq, why)
             elif e.type in RETRIES:
                 try:
-                    for mid in self._waiting(RETRIES[e.type]):
-                        if (mid, e.seq) not in self.done:
-                            self._do(self.planning.note_wait, mission_id=mid, detail=why)
+                    waiting = self._waiting(RETRIES[e.type])
                 except Exception:       # still unreadable: nothing to note, and no loop
                     log.exception('the missions waiting on event %d were not noted', e.seq)
+                    waiting = []
+                for mid in waiting:
+                    if (mid, e.seq) in self.done:
+                        continue
+                    try:
+                        self._do(self.planning.note_wait, mission_id=mid, detail=why)
+                    except Exception:   # this mission's note, not the others'
+                        log.exception('mission %s was not noted', mid)
             self._forget(e.seq)
             return 'quarantined: %s' % why
         self.failures.pop(e.seq, None)
@@ -199,7 +205,7 @@ class Planner:
             got, stale = self._plan(mission_id, round_seq, why)
             if stale is None:           # a skip now means the stale answer was the last word
                 return did if did and got.startswith('skip') else got
-            did = got
+            did = 'stale: %s' % stale   # *got* reads like a success, and nothing was recorded
         self._note_failed(mission_id, round_seq, 'the context changed during every one of '
                           '%d planning calls; last: %s' % (STALE_TRIES, stale))
         return did

@@ -37,7 +37,7 @@ def test_a_read_that_failed_with_503_is_asked_again_once_core_is_back():
     core = Core()
     core.down.add(SYNC)
     app = make(core, t)
-    assert app.can('control') is False
+    assert app.can('control') is None
     core.down.clear()
     t[0] += 60
     app.pump()

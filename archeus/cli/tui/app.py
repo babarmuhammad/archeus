@@ -122,7 +122,7 @@ class App:
 
     def can(self, scope):
         """Whether this client holds *scope*; None when Core's answer does not say readably."""
-        body = self.read(endpoints.sync())['data'] or {}
+        body = self.read(endpoints.sync())['data']
         me = (body.get('client') or {}) if isinstance(body, dict) else None
         scopes = (me.get('scopes') or []) if isinstance(me, dict) else None
         return scope in scopes if isinstance(scopes, list) else None
@@ -497,8 +497,11 @@ class App:
         Archeus: the text goes to the primary conversation unparsed (no client
         grammar, p16 §5)."""
         def loaded(path, key, name):
-            rows = SC._rows((self.cache.get(path) or {}).get('data'), key) or ()
-            return [r for r in rows if isinstance(r.get('id'), str) and isinstance(r.get(name), str)]
+            body = (self.cache.get(path) or {}).get('data')
+            rows = body.get(key) if isinstance(body, dict) else None
+            return [r for r in (rows if isinstance(rows, list) else ())     # one bad row, not all
+                    if isinstance(r, dict) and isinstance(r.get('id'), str)
+                    and isinstance(r.get(name), str)]
         missions = loaded(endpoints.list_missions(), 'missions', 'title')
         projects = loaded(endpoints.list_projects(), 'projects', 'name')
         hits = [('Go to ' + d['label'], ('go', {'view': d['id']})) for d in DESTINATIONS]

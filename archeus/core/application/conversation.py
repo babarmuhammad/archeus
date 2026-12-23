@@ -438,11 +438,6 @@ class Conversations:
         p = parse(text)
         if p is None or p.verb not in ('stop', 'cancel', 'pause', 'resume'):
             raise ValueError('a message confirming a card says stop, cancel, pause or resume')
-        if p.verb == 'cancel':
-            from . import authorization
-            if not authorization._step_up_valid(tx, actor, step_up):
-                raise lifecycle.GuardFailed('card', 'asked', 'confirmed', 'cancel', GuardResult(
-                    'step_up', False, 'this cancel needs a valid step-up proof'))
         row = tx.get(entities.Message, message_id)
         carried = [c for c in (row.entity.cards if row else ())
                    if c['type'] in ('stop', 'cancel', 'pause', 'resume')]
@@ -457,6 +452,12 @@ class Conversations:
         mrow = lifecycle.load(tx, entities.Mission, mid)
         if cards[0].get('based_on') != mrow.version:
             raise ValueError('mission %s changed since this card; ask again' % mid)
+        # after the card: a PIN tried on no cancel card is neither weighed nor counted
+        if p.verb == 'cancel':
+            from . import authorization
+            if not authorization._step_up_valid(tx, actor, step_up):
+                raise lifecycle.GuardFailed('card', 'asked', 'confirmed', 'cancel', GuardResult(
+                    'step_up', False, 'this cancel needs a valid step-up proof'))
         posted = post_message(tx, actor=actor, text=text, conversation_id=conversation_id)
         msg = tx.get(entities.Message, posted['message_id']).entity
         it = _intent(tx, actor, msg, kind='control_verb', via='grammar',

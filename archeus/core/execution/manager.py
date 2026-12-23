@@ -444,9 +444,13 @@ class ExecutionManager:
              and a['harness'] == e.harness_id and a.get('ref') == rd.entity.account_ref), None)
         from ..verification import evidence
         # asked before the read opens: git may take a minute, and a read holds its snapshot
-        checked_here = (not isolated and t.kind in evidence.CODE_KINDS
-                        and any(c['check'] == 'automatic' for c in t.acceptance)
-                        and self.node.git_head(workdir) is not None)
+        # one read for the brief and the start base, so they cannot disagree. A mission with no
+        # project has no repository to record a base of
+        judged = (t.kind in evidence.CODE_KINDS
+                  and any(c['check'] == 'automatic' for c in t.acceptance))
+        based = not e.process_seq and m.project_id is not None
+        head = self.node.git_head(workdir) if not isolated and (judged or based) else None
+        checked_here = judged and head is not None
         with self.db.read() as r:
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
@@ -506,12 +510,10 @@ class ExecutionManager:
                      reason='the settings sources could not be inventoried: %s'
                      % type(err).__name__)
             return True
-        # before the process exists: nothing it commits can move this base. A mission with no
-        # project has no repository to read
-        head = (None if isolated or e.process_seq or m.project_id is None
-                else self.node.git_head(workdir))
         out = self._do(X.prepare_process, execution_id=e.id, token_digest=X.token_hash(token),
-                       head=head, workdir=workdir, branch=branch, process_seq=seq, isolated=isolated,
+                       # read before the process exists: nothing it commits can move this base
+                       head=head if based else None, workdir=workdir, branch=branch,
+                       process_seq=seq, isolated=isolated,
                        seed_revision=seed, inventory_sha256=sha, inventory_size=size,
                        broker_digest=brk and brk[2])
         if out['refused']:
