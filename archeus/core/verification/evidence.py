@@ -383,9 +383,10 @@ _CHECK_FILES = re.compile(
     r'|(^|/)(Jenkinsfile|\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|noxfile\.py|Makefile'
     r'|\.?ruff\.toml|\.?mypy\.ini|\.flake8|\.pylintrc|\.coveragerc|pyrightconfig\.json|biome\.jsonc?'
     r'|\.pre-commit-config\.yaml|tsconfig(\.[\w-]+)*\.json|\.eslintrc(\.(json|ya?ml|[cm]?js))?'
-    r'|(jest|vitest|playwright|eslint)\.config\.(json|[cm]?[jt]s))$', re.I)
+    r'|\.mocharc\.(jsonc?|ya?ml|[cm]?js)|\.(nyc|c8)rc(\.(json|ya?ml))?'
+    r'|(jest|vitest|playwright|eslint|ava|nyc)\.config\.(json|[cm]?[jt]s))$', re.I)
 #: tests of the languages `_SHAPES` does not read
-_OTHER_TESTS = re.compile(r'(_test\.go|(^|/|[a-z0-9])Tests?\.(java|kt|cs)|_(test|spec)\.rb)$')
+_OTHER_TESTS = re.compile(r'(_test\.go|(^|/|[A-Za-z0-9])Tests?\.(java|kt|cs)|_(test|spec)\.rb)$')
 #: a TOML table header
 _KEY = r'(?:"[^"]*"|\'[^\']*\'|[A-Za-z0-9_-]+)'
 _TABLE = re.compile(r'^\[\[?\s*(%s(?:\s*\.\s*%s)*)\s*\]\]?\s*(?:#.*)?$' % (_KEY, _KEY))

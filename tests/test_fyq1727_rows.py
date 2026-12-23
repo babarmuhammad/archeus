@@ -60,13 +60,14 @@ def _judged(changes, texts=(None, None)):
 @pytest.mark.parametrize('path', [
     'ruff.toml', '.ruff.toml', 'mypy.ini', '.mypy.ini', '.flake8', '.pylintrc', '.coveragerc',
     '.eslintrc', '.eslintrc.json', 'web/eslint.config.mjs', 'web/tsconfig.json',
-    'tsconfig.build.json', 'biome.json', '.pre-commit-config.yaml', 'pyrightconfig.json'])
+    'tsconfig.build.json', 'biome.json', '.pre-commit-config.yaml', 'pyrightconfig.json',
+    '.mocharc.yml', '.mocharc.cjs', '.nycrc', '.nycrc.json', '.c8rc.json', 'ava.config.mjs'])
 def test_check_configuration_asks_even_when_new(path):
     assert _judged([('A', path)]) == [path]
 
 
 @pytest.mark.parametrize('path', ['pkg/a_test.go', 'src/test/java/FooTest.java', 'spec/a_spec.rb',
-                                  'FooTests.cs', 'test/a_test.rb'])
+                                  'FooTests.cs', 'test/a_test.rb', 'src/APITest.java', 'DTOTests.cs'])
 def test_a_changed_or_deleted_test_of_another_language_asks_and_a_new_one_does_not(path):
     assert _judged([('M', path)]) == [path] and _judged([('D', path)]) == [path]
     assert _judged([('A', path)]) == []

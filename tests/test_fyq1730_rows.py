@@ -269,3 +269,15 @@ def test_repo_changed_is_not_answered_without_a_baseline(monkeypatch, tmp_path):
             'file_hashes': {}, 'claude_md_files': [], 'sessions': {'analyzed_count': 0}, 'mcp_live': {}}
     checks = workspace._evaluate({'operations': {}}, live)[0]
     assert workspace._state_of(checks, 'repo') == 'n/a'
+
+
+def test_a_plan_runs_with_the_folder_of_the_account_it_runs_under(plan_run, monkeypatch, tmp_path):  # noqa: F811
+    from claude_sessions import store
+    seen = []
+    monkeypatch.setattr(config, 'active_provider', lambda s=None: {})
+    monkeypatch.setattr(plan_execute, 'build_exec_launch',
+                        lambda path, folder, *a, **k: seen.append(folder) or (['x'], {}))
+    monkeypatch.setattr('subprocess.call', lambda args, **k: 0)
+    proj = _project(tmp_path)
+    plan_execute.run(proj, str(tmp_path / 'another-account'), 'p')      # the menu shows that one
+    assert seen == [store.project_folder(config.config_dir, encode_component(proj))]

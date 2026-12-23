@@ -619,9 +619,11 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
         if picked is None:
             return False
         cfgdir = picked if picked != config_dir else ''
-        if cfgdir:
-            from .paths import encode_component
-            proj_folder = store.project_folder(cfgdir, encode_component(project_path))
+    # the folder of the account the plan runs under: the menu may be showing another one
+    account = cfgdir or config_dir
+    if os.path.normcase(os.path.dirname(proj_folder or '')) != os.path.normcase(store.projects_root(account)):
+        from .paths import encode_component
+        proj_folder = store.project_folder(account, encode_component(project_path))
 
     task = text_input(f"Task to plan ({plan_model} · {effort or 'default'} effort) "
                        f"then execute ({exec_model} via {exec_via}):")

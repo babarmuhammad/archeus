@@ -240,7 +240,7 @@ def test_plan_execute_with_unreadable_base_never_launches(tmp_path, monkeypatch)
     never call subprocess.call when build_exec_launch cannot read the base
     (the OSError guard at plan_execute.py:657-660)."""
     calls, flashes = _fake_exec_seams(monkeypatch, tmp_path)
-    proj = tmp_path / 'pf'
+    proj = tmp_path / 'cfg' / 'projects' / 'pf'
     base = _write(proj / 'system-prompt.txt', 'Base rules.')
     _deny_read(monkeypatch, base)
     result = plan_execute.run(str(tmp_path / 'proj'), str(proj), 'proj', plan='1. step')
@@ -254,7 +254,7 @@ def test_plan_execute_keeps_base_before_pointer_without_stacking_flags(tmp_path,
     of the plan pointer, the launch argv uses --append-system-prompt-file only, and the
     pointer ends with the task text the model is told to execute."""
     calls, _flashes = _fake_exec_seams(monkeypatch, tmp_path)
-    proj = tmp_path / 'pf'
+    proj = tmp_path / 'cfg' / 'projects' / 'pf'
     _write(proj / 'system-prompt.txt', 'Existing rules.')
     assert plan_execute.run(str(tmp_path / 'proj'), str(proj), 'proj', plan='1. step') is True
     (args,) = calls
