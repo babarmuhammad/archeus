@@ -1865,7 +1865,7 @@ export const seg = (v: string) => { if (/^\.+$/.test(v)) throw new Error('a dot-
 export const paths = {
   health: () => '/v1/health',
   metricsDays: (query: { days?: number } = {}) => '/v1/metrics' + qs(query),
-  usageBy: (query: { by?: 'account' | 'mission' | 'pass' } = {}) => '/v1/usage' + qs(query),
+  usageBy: (query: { by?: 'account' | 'mission' | 'pass' | 'project' | 'day' } = {}) => '/v1/usage' + qs(query),
   version: () => '/v1/version',
   listMissions: (query: { state?: Mission['state']; project?: string } = {}) => '/v1/missions' + qs(query),
   getMission: (id: string) => '/v1/missions/' + seg(id),
@@ -1926,7 +1926,7 @@ export const api = {
     send<Health>('GET', paths.health()),
   metricsDays: (send: Send, query: { days?: number } = {}) =>
     send<MetricsDaily>('GET', paths.metricsDays(query)),
-  usageBy: (send: Send, query: { by?: 'account' | 'mission' | 'pass' } = {}) =>
+  usageBy: (send: Send, query: { by?: 'account' | 'mission' | 'pass' | 'project' | 'day' } = {}) =>
     send<Usage>('GET', paths.usageBy(query)),
   version: (send: Send) =>
     send<Version>('GET', paths.version()),
