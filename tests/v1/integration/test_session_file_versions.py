@@ -191,6 +191,17 @@ def test_a_file_of_repeated_lines_is_compared_in_bounded_time(core, tmp_path):
     assert 3000 < len(got['lines']) + got['omitted'] <= 6001
 
 
+def test_a_long_ordinary_file_is_compared_line_by_line():
+    from claude_sessions import checkpoints
+    # repeated blank lines and braces make the work larger than the lines
+    old = [('' if i % 7 == 0 else '}' if i % 17 == 0 else '    return None' if i % 23 == 0
+            else 'line %d' % i) for i in range(6000)]
+    new = [x + ' changed' if i % 60 == 1 else x for i, x in enumerate(old)]
+    start = time.process_time()
+    got = [o for o in checkpoints._matcher(old, new).get_opcodes() if o[0] != 'equal']
+    assert sum(o[2] - o[1] for o in got) == 100 and time.process_time() - start < 20
+
+
 def test_a_path_the_transcript_names_is_never_looked_up(core, tmp_path, monkeypatch):
     sid, store = saved(core, tmp_path, {'a.txt': ['x\n', 'y\n']})
     named = ['\\\\no-such-host\\share\\Users\\bobby\\u.txt', '/c/Users/bobby/z.txt',

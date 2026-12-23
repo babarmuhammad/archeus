@@ -148,29 +148,34 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
         return None
 
 
-#: line pairs one comparison may look at, about two seconds of work
+#: line pairs one pass of a comparison may look at, about a second of work
 _DIFF_WORK = 5_000_000
 
 
 def _matcher(x, y):
     """A SequenceMatcher with bounded work: its cost is lines times their repeats, and a
-    small file of one repeated line would take minutes. Past the bound a stretch counts as
-    changed whole, so the diff gets coarser and stays right."""
+    small file of one repeated line would take minutes. An exact pass first; when it runs
+    out, one that starts no match at a very common line (blank, a lone brace), which only
+    then may show such a line as changed. Where that runs out too, a stretch counts as
+    changed whole: coarser and still right."""
     import difflib
-    left = _DIFF_WORK
 
     class Bounded(difflib.SequenceMatcher):
+        left = _DIFF_WORK
+
         def find_longest_match(self, alo=0, ahi=None, blo=0, bhi=None):
-            nonlocal left
             ahi = len(self.a) if ahi is None else ahi
-            left -= ahi - alo + sum(len(self.b2j.get(l, ())) for l in self.a[alo:ahi])
-            if left < 0:
+            self.left -= ahi - alo + sum(len(self.b2j.get(l, ())) for l in self.a[alo:ahi])
+            if self.left < 0:
                 return difflib.Match(alo, blo, 0)
             return super().find_longest_match(alo, ahi, blo, len(self.b) if bhi is None else bhi)
 
-    # autojunk=False: unified_diff() cannot turn it off, and with it on any line
-    # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
-    return Bounded(None, x, y, autojunk=False)
+    for common in (False, True):
+        m = Bounded(None, x, y, autojunk=common)
+        m.get_opcodes()                 # kept by the matcher, so the caller does not pay again
+        if m.left >= 0:
+            break
+    return m
 
 
 def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
