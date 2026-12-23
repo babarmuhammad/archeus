@@ -18,7 +18,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.sessions.service import SessionService
 from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions, PiSessions
 from archeus.infra.db import Database
-from claude_sessions import harnesses, paths
+from claude_sessions import config, harnesses, paths
 
 from v1.integration.test_execution_http import _observe_token, _post
 from v1.integration.test_sessions_http import _register, core  # noqa: F401
@@ -254,6 +254,7 @@ def db(tmp_path, monkeypatch):
     # the default home is read at import: without this a session with no account would
     # resolve into the real one
     monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: str(tmp_path / 'claude-config'))
+    monkeypatch.setattr(config, 'config_dir', str(tmp_path / 'active-config'))
     d = Database.open()
     try:
         yield d
@@ -376,14 +377,15 @@ def test_a_transcript_that_is_a_link_deletes_neither(db, tmp_path):
 
 
 @pytest.mark.parametrize('where', ['another project folder', 'another account', 'the default',
-                                   'the archive'])
+                                   'the archive', 'the active folder'])
 def test_a_transcript_stored_elsewhere_is_not_taken_for_gone(db, tmp_path, where):
     cwd = tmp_path / 'work'
     default, mine, other = tmp_path / 'claude-config', _account(tmp_path, 'mine'), \
         _account(tmp_path, 'other')
     default.mkdir()
     home = {'another project folder': tmp_path / 'mine', 'another account': tmp_path / 'other',
-            'the default': default, 'the archive': tmp_path / 'mine'}[where]
+            'the default': default, 'the archive': tmp_path / 'mine',
+            'the active folder': tmp_path / 'active-config'}[where]
     folder = home / 'projects' / 'some-other-folder'
     if where == 'the archive':              # where the old app moves an archived session
         folder = home / 'projects' / paths.encode_component(str(cwd)) / 'archived'
@@ -408,8 +410,20 @@ def test_a_transcript_found_nowhere_is_gone_and_an_unreadable_home_is_not(db, tm
     assert _ask(db, first)['deleted_at']            # no default home at all holds nothing
     second = _row(tmp_path / 'work', 'def', account_id=there.id)
     _seed(db, away, second)
+    assert _ask(db, second)['deleted_at']           # nor does an account folder since removed
+    third = _row(tmp_path / 'work', 'ghi', account_id=there.id)
+    _seed(db, _account(tmp_path / 'unplugged', 'drive', make=False), third)
     with pytest.raises(Conflict, match='could not be read'):
-        _ask(db, second)
+        _ask(db, third)
+
+
+def test_an_account_folder_that_is_a_file_could_not_be_read(db, tmp_path):
+    there, odd = _account(tmp_path, 'there'), _account(tmp_path, 'odd', make=False)
+    (tmp_path / 'odd').write_text('', encoding='utf-8')
+    row = _row(tmp_path / 'work', 'abc', account_id=there.id)
+    _seed(db, there, odd, row)
+    with pytest.raises(Conflict, match='could not be read'):
+        _ask(db, row)
 
 
 def test_an_account_folder_that_is_not_there_is_not_taken_for_a_deleted_file(db, tmp_path):

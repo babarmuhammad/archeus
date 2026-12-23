@@ -225,17 +225,17 @@ class ClaudeCodeSessions:
 
     def own_file(self, ref, home, cwd, homes=()):
         """*homes* are every account home Archeus knows, None for the default one."""
-        from claude_sessions import paths, store
+        from claude_sessions import config, paths, store
         enc = paths.encode_component(cwd)
         if not (_plain_ref(ref) and store.is_encoded(ref) and store.is_encoded(enc)):
             raise NotRemovable('its stored reference does not name one file')
         name = '%s.jsonl' % ref
         path = _own_file(self._home(home), 'projects', enc, name)
         if path is None:
-            for other in (home, *homes):
-                root = self._home(other)
-                if other is None and not os.path.lexists(root):
-                    continue                    # a default home never made holds nothing
+            # the active folder too: a run without an account uses that one
+            for root in {self._home(h) for h in (home, *homes, config.config_dir)}:
+                if not os.path.lexists(root) and os.path.isdir(os.path.dirname(root)):
+                    continue        # never made or since removed; without its parent, unknown
                 if not os.path.isdir(root):
                     raise NotRemovable('an account folder could not be read')
                 _not_under(os.path.join(root, 'projects'), name)
