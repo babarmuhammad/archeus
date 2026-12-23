@@ -16,7 +16,6 @@ import {
   type MetricsDaily,
   type MissionList,
   type ModelList,
-  type OptInList,
   type PairingCode,
   type ProjectList,
   type Policies,
@@ -45,6 +44,7 @@ import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
 import { Instructions } from './Instructions.tsx';
+import { Loadables } from './Loadables.tsx';
 import { Logs } from './Logs.tsx';
 import { Usage } from './Usage.tsx';
 import { Relations } from '../components/Relations.tsx';
@@ -464,7 +464,6 @@ function ResourcesSection() {
   const h = useRead<HarnessList>(paths.listHarnesses());
   const a = useRead<AccountList>(paths.listAccounts());
   const r = useRead<RouteDecisionList>(paths.listRouteDecisions());
-  const o = useRead<OptInList>(paths.listOptIns());
   const changed = useChanged();
   return (
     <>
@@ -540,44 +539,7 @@ function ResourcesSection() {
           )}
         </Loadable>
       </Section>
-      {/* P20 D6 (ADR-0049): read-only; `archeus executions opt-in|opt-out` sets them */}
-      <Section title="What executions may load from their settings sources" actions={<Fresh snap={o} />}>
-        <p className="hint">
-          Every execution excludes its account's, project's and local settings (hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in. An opt-in is a recorded owner decision; what an execution loads is decided when it runs. An isolated execution never admits an MCP server, and loads an account or plugin source only once it is materialised, whatever the opt-in says. Set with “archeus executions opt-in|opt-out”; read-only here.
-        </p>
-        <Loadable snap={o} what="the opt-ins">
-          {(l) =>
-            l.opt_ins.length ? (
-              <table className="grid" data-opt-ins="">
-                <thead>
-                  <tr>
-                    <th scope="col">Kind</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Belongs to</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Version</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {l.opt_ins.map((x) => (
-                    <tr key={x.id} data-opt-in={x.id}>
-                      <td>{x.kind}</td>
-                      <th scope="row" className="mono">{x.name}</th>
-                      <td>
-                        {x.owner} <span className="mono">{x.owner_id}</span>
-                      </td>
-                      <td>{x.opted_in ? 'opted in' : 'opted out'}</td>
-                      <td>{x.version}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <Empty>Nothing is opted in: every settings source is excluded.</Empty>
-            )
-          }
-        </Loadable>
-      </Section>
+      <Loadables />
       <Section title="Recent routing decisions">
         <Loadable snap={r} what="the route decisions">
           {(l) =>

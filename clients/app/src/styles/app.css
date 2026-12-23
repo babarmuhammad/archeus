@@ -2046,3 +2046,27 @@ html[data-contrast='high'] {
   display: flex;
   gap: var(--space-2);
 }
+
+/* what is installed for an account or a project: long plugin and server names wrap */
+.loadables li,
+.loadables .btn,
+.loadables .confirm h2 {
+  overflow-wrap: anywhere;
+}
+
+.loadables li {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.loadables li .hint {
+  margin: var(--space-1) 0;
+}
+
+.loadables li .row {
+  margin-top: var(--space-3);
+}
+
+.loadables .btn {
+  text-align: start;
+}

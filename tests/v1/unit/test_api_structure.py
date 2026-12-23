@@ -78,7 +78,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'knowledge.confirm', 'knowledge.forget',
                        'knowledge.import_meeting', 'knowledge.record_feedback',
                        'knowledge.reject', 'knowledge.request_consolidation', 'knowledge.retract',
-                       'knowledge.supersede',
+                       'knowledge.supersede', 'loadable.switch', 'loadable.switch_off',
                        'optins.set_opt_in', 'own_calls.decide_provider_terms',
                        'req.api.authorization.create_rule', 'req.api.authorization.decide',
                        'req.api.authorization.decide_by_message',
@@ -362,6 +362,12 @@ FYQ1773 = {
     ('POST', '/v1/projects/{id}/claude-md/restore', 'admin', 'required'),
 }
 
+#: rows 33-35 (Q469): what is installed for an account or a project; names and
+#: counts read from its settings files, so `control`; the switch is POST /v1/opt-ins
+FYQ1776 = {
+    ('GET', '/v1/opt-ins/available', 'control', None),
+}
+
 
 def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     """L2, and P9's E4 / P10's / P11's / P12's / P13's / P14's / P15's boundary:
@@ -371,7 +377,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1773)
+              | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

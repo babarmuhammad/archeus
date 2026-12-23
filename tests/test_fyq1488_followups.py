@@ -112,13 +112,9 @@ def test_shrink_snapshot_of_a_bom_graph_is_the_text_restore_compares(tmp_path, m
 
 
 def test_control_opt_in_sentences_match_the_tui_resources_text():
-    spa = (ROOT / 'clients/app/src/surfaces/Control.tsx').read_text(encoding='utf-8')
+    spa = (ROOT / 'clients/app/src/surfaces/Loadables.tsx').read_text(encoding='utf-8')
     tui = (ROOT / 'archeus/cli/tui/screens.py').read_text(encoding='utf-8')
-    recorded = ('An opt-in is a recorded owner decision; what an execution loads is decided '
-                'when it runs.')
-    isolated = ('An isolated execution never admits an MCP server, and loads an account or plugin '
-                'source only once it is materialised, whatever the opt-in says.')
-    assert recorded in spa
-    assert isolated in spa
-    assert 'An opt-in is a recorded owner decision' in tui
-    assert 'An isolated execution never admits an MCP server' in tui
+    for said in ('What runs started by Archeus may load',
+                 'A run Archeus starts loads none of these settings, plugins or MCP servers unless',
+                 'Switching changes nothing in Claude Code.'):
+        assert said in spa and said in tui.replace("'\n             '", ''), said

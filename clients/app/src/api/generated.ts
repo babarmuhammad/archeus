@@ -721,6 +721,35 @@ export interface LiveItem {
   [field: string]: unknown;
 }
 
+export interface Loadable {
+  owner: 'account' | 'project';
+  owner_id: string;
+  items: LoadableItem[];
+  notes: string[];
+  unreadable: {
+    file: string;
+    error: string;
+  }[];
+}
+
+export interface LoadableItem {
+  kind: 'source' | 'plugin' | 'mcp' | 'context' | 'verify';
+  name: string;
+  from: string;
+  on: boolean;
+  opted_in: boolean;
+  fixed: string | null;
+  note: string | null;
+  brings: string;
+  skills: string[];
+  confirm: string | null;
+  digest: string | null;
+  title: string;
+  state: string;
+  elsewhere: string | null;
+  opt_in_id: string | null;
+}
+
 export interface Meeting {
   id: string;
   name: string;
@@ -1791,6 +1820,8 @@ export interface SetOptInRequest {
   opted_in: boolean;
   expected_version?: number | null;
   digest?: string;
+  shown_digest?: string;
+  opt_in_id?: string;
   idempotency_key: string;
 }
 
@@ -2038,6 +2069,7 @@ export const paths = {
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   getProjectClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
+  listLoadable: (query: { owner?: string } = {}) => '/v1/opt-ins/available' + qs(query),
   getExecution: (id: string) => '/v1/executions/' + seg(id),
   listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
   executionStream: (id: string, query: { from?: number } = {}) => '/v1/executions/' + seg(id) + '/stream' + qs(query),
@@ -2206,6 +2238,8 @@ export const api = {
     send<Mission>('POST', '/v1/missions/' + seg(id) + '/resources', body),
   listOptIns: (send: Send) =>
     send<OptInList>('GET', paths.listOptIns()),
+  listLoadable: (send: Send, query: { owner?: string } = {}) =>
+    send<Loadable>('GET', paths.listLoadable(query)),
   setOptIn: (send: Send, body: SetOptInRequest) =>
     send<OptInChanged>('POST', '/v1/opt-ins', body),
   getExecution: (send: Send, id: string) =>

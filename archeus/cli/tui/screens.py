@@ -1453,25 +1453,7 @@ def resources_section(app, doc):
                      if x.get('usage') else app.st.paint('not observed')),
                     ('Running now', T(app, P.consumers_text(x['consumers']))),
                     ('Today (UTC)', T(app, P.consumption_text(x['ledger'])))], indent=4)
-    # P20 D6 (ADR-0049): read-only here; `archeus executions opt-in|opt-out` sets them
-    doc.h('What executions may load from their settings sources')
-    doc.hint('Every execution excludes its account\'s, project\'s and local settings '
-             '(hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in '
-             '(an isolated one admits no MCP server, opt-in or not). '
-             'An opt-in is a recorded owner decision; what an execution loads is decided '
-             'when it runs. Set with "archeus executions opt-in|opt-out"; read-only in this view.')
-    doc.hint('An isolated execution never admits an MCP server, and loads an account or plugin '
-             'source only once it is materialised, whatever the opt-in says. '
-             'Until then an account or plugin source is refused for it.')
-    ol = doc.load(endpoints.list_opt_ins(), 'the opt-ins')
-    if ol is not None:
-        if not ol['opt_ins']:
-            doc.empty('Nothing is opted in: every settings source is excluded.')
-        for o in ol['opt_ins']:
-            doc.add('  ' + T(app, o['kind'], bold=True) + '  ' + T(app, o['name'])
-                    + T(app, ' · %s %s · %s · version %s' % (
-                        o['owner'], o['owner_id'], 'opted in' if o['opted_in'] else 'opted out',
-                        o['version']), 'text-2'))
+    _loadable(app, doc, al)
     doc.h('Recent routing decisions')
     rl = doc.load(endpoints.list_route_decisions(), 'the route decisions')
     if rl is not None:
@@ -1481,6 +1463,83 @@ def resources_section(app, doc):
             doc.add('  ' + T(app, str(d.get('purpose') or 'task')) + app.st.paint(' · ')
                     + T(app, str(d.get('result') or '—')) + '  ' + resources(app, d),
                     target=open_('route_decision', d['id']))
+
+
+_KINDS = {'source': 'settings', 'plugin': 'plugin', 'mcp': 'MCP server',
+          'context': 'added to prompts', 'verify': 'added to verification'}
+
+
+def _capital(s):
+    return s[:1].upper() + s[1:] if s.startswith('this ') else s
+
+
+def _loadable(app, doc, al):
+    """Rows 33-35: what one account or project has, and each switch (ADR-0049)."""
+    doc.h('What runs started by Archeus may load')
+    doc.hint('A run Archeus starts loads none of these settings, plugins or MCP servers unless '
+             'they are switched on. Switching changes nothing in Claude Code.')
+    if app.can('control') is False:
+        doc.empty('This client does not hold the “control” scope, so it cannot list what is '
+                  'installed.')
+        return
+    pl = doc.load(endpoints.list_projects(), 'the projects')
+    if al is None or pl is None:
+        return
+    owners = [(a['id'], 'account %s' % a.get('label')) for a in al['accounts'] if a.get('id')]
+    owners += [(p['id'], 'project %s' % p.get('name')) for p in pl['projects']]
+    if not owners:
+        doc.empty('No account or project yet: there is nothing to list.')
+        return
+    ids_ = [i for i, _ in owners]
+    cur = app.ui.get('loadable_owner')
+    cur = cur if cur in ids_ else ids_[0]
+
+    def other(_key, _values):
+        app.ui['loadable_owner'] = ids_[(ids_.index(cur) + 1) % len(ids_)]
+
+    doc.add('  ' + T(app, 'Showing %s (%d of %d)' % (
+        dict(owners)[cur], ids_.index(cur) + 1, len(ids_)), bold=True))
+    doc.acts.append(Act('O', 'Next account or project', 'observe', other, sent='Shown.'))
+    got = doc.load(endpoints.list_loadable(owner=cur), 'what is installed')
+    if got is None:
+        return
+    for note in got['notes']:
+        doc.hint(note)
+    for u in got['unreadable']:
+        doc.hint('Could not read %s (%s): what it holds is not listed.'
+                 % (u['file'], u['error']))
+    if not got['items']:
+        doc.empty('Nothing to switch here.')
+    for x in got['items']:
+        doc.add('  ' + T(app, _capital(x['title']), bold=True)
+                + T(app, ' · %s · %s · %s' % (x['state'], _KINDS[x['kind']], x['from']), 'text-2'),
+                acts=_switches(app, cur, x))
+        for line in (x['brings'] and 'Brings ' + x['brings'],
+                     x['skills'] and 'Skills: ' + ', '.join(x['skills']), x['elsewhere'],
+                     x['note'], x['fixed']):
+            if line:
+                doc.hint(line, 4)
+
+
+def _switches(app, owner, x):
+    def act(key, on):
+        def run(k, _values):
+            body = {'owner_id': owner, 'kind': x['kind'], 'name': x['name'], 'opted_in': on,
+                    'idempotency_key': k}
+            if on and x['digest']:
+                body['shown_digest'] = x['digest']
+            if not on and x['opt_in_id']:
+                body['opt_in_id'] = x['opt_in_id']
+            return app.core.post(endpoints.set_opt_in(), body)
+        word = 'on' if on else 'off'
+        return Act(key, 'Switch ' + word, 'admin', run, reread=[endpoints.list_opt_ins()],
+                   confirm=x['confirm'] if on else None,
+                   ident='switch-%s:%s:%s:%s' % (word, owner, x['kind'], x['name']))
+    if x['fixed']:
+        return []
+    # an approval the file outgrew is on neither side: it can be renewed or removed
+    on = [act('S', True)] if not x['on'] and (not x['opted_in'] or x['digest']) else []
+    return on + ([act('F', False)] if x['opted_in'] else [])
 
 
 def _add_account(app, doc, hl):

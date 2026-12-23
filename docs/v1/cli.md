@@ -270,7 +270,15 @@ archeus automation list
 ## archeus executions
 
 By default, the work Archeus runs does not load the hooks, plugins, skills or MCP servers from
-your settings. These commands change that.
+your settings. You change that in the app under Control, then Resources, or on the same screen in
+the terminal (`archeus tui`): pick an account or a project and switch each MCP server, plugin or
+settings source on or off. A skill follows the plugin or the settings it comes with. A switch is
+for the runs Archeus starts and changes nothing in Claude Code. Switching on always asks you first,
+because settings and plugins can run commands that Archeus does not count; switching off never
+asks. A run uses one account and one project, so it loads what either of them has switched on,
+and the list says when the other one has.
+
+The commands below do the same by name.
 
 - `archeus executions opt-ins`: list what you allowed or removed.
 - `archeus executions opt-in|opt-out <account-or-project-id> <kind> <name> [--digest SHA256]`

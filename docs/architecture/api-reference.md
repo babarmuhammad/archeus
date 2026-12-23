@@ -91,6 +91,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/resource-policies/{id}` | admin | required | — | `SetResourcePolicyRequest` | `ResourcePolicy` |
 | POST | `/v1/missions/{id}/resources` | admin | required | — | `SetMissionResourcesRequest` | `Mission` |
 | GET | `/v1/opt-ins` | observe | — | — | — | `OptInList` |
+| GET | `/v1/opt-ins/available` | control | — | `owner` | — | `Loadable` |
 | POST | `/v1/opt-ins` | admin | required | — | `SetOptInRequest` | `OptInChanged` |
 | GET | `/v1/executions/{id}` | observe | — | — | — | `Execution` |
 | GET | `/v1/tasks/{id}/executions` | observe | — | — | — | `ExecutionList` |
@@ -1175,6 +1176,43 @@ interface LiveItem {
   handing_off?: string | null;
   context: ContextState | null;
   [field: string]: unknown;
+}
+```
+
+### `Loadable`
+
+```ts
+interface Loadable {
+  owner: 'account' | 'project';
+  owner_id: string;
+  items: LoadableItem[];
+  notes: string[];
+  unreadable: {
+    file: string;
+    error: string;
+  }[];
+}
+```
+
+### `LoadableItem`
+
+```ts
+interface LoadableItem {
+  kind: 'source' | 'plugin' | 'mcp' | 'context' | 'verify';
+  name: string;
+  from: string;
+  on: boolean;
+  opted_in: boolean;
+  fixed: string | null;
+  note: string | null;
+  brings: string;
+  skills: string[];
+  confirm: string | null;
+  digest: string | null;
+  title: string;
+  state: string;
+  elsewhere: string | null;
+  opt_in_id: string | null;
 }
 ```
 
@@ -2759,6 +2797,8 @@ interface SetOptInRequest {
   opted_in: boolean;
   expected_version?: number | null;
   digest?: string;
+  shown_digest?: string;
+  opt_in_id?: string;
   idempotency_key: string;
 }
 ```

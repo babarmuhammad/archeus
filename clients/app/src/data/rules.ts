@@ -130,7 +130,8 @@ export const RULES: Record<string, string[]> = {
     "/v1/models"
   ],
   "opt_in": [
-    "/v1/opt-ins"
+    "/v1/opt-ins",
+    "/v1/opt-ins/available"
   ],
   "harness": [
     "/v1/harnesses",

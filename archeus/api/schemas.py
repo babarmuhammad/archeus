@@ -735,6 +735,27 @@ TYPES = {
     'OptInChanged': {'type': 'object', 'properties': {
         'opt_in': {'ref': 'OptIn', 'nullable': True}, 'changed': {'type': 'boolean'}},
         'required': ['opt_in', 'changed']},
+    'LoadableItem': {'type': 'object', 'properties': {
+        'kind': {'type': 'string', 'enum': list(entities.OPT_IN_KINDS)},
+        'name': {'type': 'string'}, 'from': {'type': 'string'}, 'on': {'type': 'boolean'},
+        'opted_in': {'type': 'boolean'}, 'fixed': {'type': 'string', 'nullable': True},
+        'note': {'type': 'string', 'nullable': True}, 'brings': {'type': 'string'},
+        'skills': {'type': 'array', 'items': {'type': 'string'}},
+        'confirm': {'type': 'string', 'nullable': True},
+        'digest': {'type': 'string', 'nullable': True}, 'title': {'type': 'string'},
+        'state': {'type': 'string'}, 'elsewhere': {'type': 'string', 'nullable': True},
+        'opt_in_id': {'type': 'string', 'nullable': True}},
+        'required': ['kind', 'name', 'from', 'on', 'opted_in', 'fixed', 'note', 'brings',
+                     'skills', 'confirm', 'digest', 'title', 'state', 'elsewhere', 'opt_in_id']},
+    'Loadable': {'type': 'object', 'properties': {
+        'owner': {'type': 'string', 'enum': ['account', 'project']},
+        'owner_id': {'type': 'string'},
+        'items': {'type': 'array', 'items': {'ref': 'LoadableItem'}},
+        'notes': {'type': 'array', 'items': {'type': 'string'}},
+        'unreadable': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'file': {'type': 'string'}, 'error': {'type': 'string'}},
+            'required': ['file', 'error']}}},
+        'required': ['owner', 'owner_id', 'items', 'notes', 'unreadable']},
     'InventoryItem': {'type': 'object', 'open': True, 'properties': {
         'source': {'type': 'string'}, 'type': {'type': 'string'}, 'name': {'type': 'string'},
         'status': {'type': 'string'}}, 'required': ['source', 'type', 'name', 'status']},
@@ -1403,7 +1424,8 @@ SET_OPT_IN = {'type': 'object', 'properties': {
     'owner_id': ID,
     'kind': {'type': 'string', 'enum': list(entities.OPT_IN_KINDS)},
     'name': {'type': 'string', 'maxLength': TITLE_MAX}, 'opted_in': {'type': 'boolean'},
-    'expected_version': _INT, 'digest': {'type': 'string'}, 'idempotency_key': KEY},
+    'expected_version': _INT, 'digest': {'type': 'string'}, 'shown_digest': {'type': 'string'},
+    'opt_in_id': ID, 'idempotency_key': KEY},
     'required': ['owner_id', 'kind', 'name', 'opted_in', 'idempotency_key']}
 MISSION_RESOURCES = {'type': 'object', 'properties': {
     'preferred_accounts': _IDS, 'preferred_harnesses': _IDS, 'forbidden_accounts': _IDS,

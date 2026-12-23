@@ -42,9 +42,9 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 30 | Project memory and CLAUDE.md | Conventions: pin and sync | conventions.py; gui_api.py conventions, conventions_pin, conventions_sync | none | missing | S | owner | promotes project notes into the global file; keep or drop | - |
 | 31 | Project memory and CLAUDE.md | Extra paths and add-dirs per project | gui_api.py extra_paths_*, add_dirs_*; ui.py paths_menu | POST /v1/projects/{id}/constraints (declare; no GET route) | partial | S | port | declare route exists; edit route is not | routes.py:1222 is POST /v1/projects/{id}/constraints (declare); no GET constraints route. V1 column corrected. Partial kept. |
 | 32 | Project memory and CLAUDE.md | Project hide, open by path, path completion | gui_api.py project_hide, open_path, path_complete; app.js open-project dialog | GET /v1/projects, POST /v1/projects, GET /v1/projects/{id} | partial | S | port | create and list exist; hide and path completion are not | - |
-| 33 | Claude Code managers | MCP servers manager (list, detail, add, remove) | mcp.py; gui_api.py mcp_get, mcp_detail, mcp_add, mcp_remove | POST /v1/opt-ins (MCP server opt-in per account or project) | partial | L | owner | V1 uses opt-in policy; a manager screen is new scope | routes.py:1278-1279 GET and POST /v1/opt-ins; generated.ts:1840, 1989. Partial confirmed; no MCP manager route. |
-| 34 | Claude Code managers | Plugins and marketplaces manager | plugins.py; gui_api.py plugins, plugin_install, plugin_remove, plugin_marketplace_add, plugin_marketplace_remove, provenance | POST /v1/opt-ins (plugin opt-in) | partial | L | owner | installing plugins from marketplaces is a supply-chain decision | Same opt-in routes (routes.py:1278-1279); no plugin or marketplace route. Partial confirmed. |
-| 35 | Claude Code managers | Skills manager (library, create, install, remove) | skills.py, skillscan.py; gui_api.py skills_* | POST /v1/opt-ins (skill opt-in); harnesses/claude_code/tools.py | partial | M | owner | V1 gates skills by opt-in; install and create UI is undecided | - |
+| 33 | Claude Code managers | MCP servers manager (list, detail, add, remove) | mcp.py; gui_api.py mcp_get, mcp_detail, mcp_add, mcp_remove | GET /v1/opt-ins/available and POST /v1/opt-ins; Control > Resources; TUI | covered | L | port | owner Q469: switch on and off, no adding or removing | Built (fyq1776): the servers of an account or a project listed with their state and a switch. |
+| 34 | Claude Code managers | Plugins and marketplaces manager | plugins.py; gui_api.py plugins, plugin_install, plugin_remove, plugin_marketplace_add, plugin_marketplace_remove, provenance | GET /v1/opt-ins/available and POST /v1/opt-ins; Control > Resources; TUI | covered | L | port | owner Q469: switch on and off, no installing and no marketplaces | Built (fyq1776): installed plugins listed with what they bring and a switch. |
+| 35 | Claude Code managers | Skills manager (library, create, install, remove) | skills.py, skillscan.py; gui_api.py skills_* | GET /v1/opt-ins/available; Control > Resources; TUI | covered | M | port | owner Q469: switch on and off, no create or install | Built (fyq1776): skills shown under the plugin or settings that bring them, switched with it; a switch per skill is not built. |
 | 36 | Claude Code managers | Subagents library and editor | agents.py; gui_api.py agents_library, agent_read, agent_create, agent_delete, agents_session | none | missing | M | owner | no V1 surface; scope call | No subagent library route. Subagent hits only in archeus/harnesses/claude_code/adapter.py and surfaces/Mission.tsx (run context). Confirmed missing. |
 | 37 | Claude Code managers | Hooks manager (templates, toggle, label, remove, purge) | hooks.py, hookrules.py; gui_api.py hooks_* | archeus/harnesses/hook.py installs per-execution hooks; no manager route | partial | M | port | plan section 5: V1 owns hook installation; the manager screen moves with it | V1 hook installer is archeus/harnesses/hook.py; claude_code/hook.py does not exist (V1 column corrected). No hook manager route. Partial kept. |
 | 38 | Claude Code managers | Output styles manager | outputstyles.py; gui_api.py output_style_* | none | missing | S | owner | small; keep only if the user uses output styles | No output-style hit in archeus/ or clients/app/src. Confirmed missing. |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1778: row 60 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1778: row 60 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 16 |
-| partial | 33 |
+| covered | 19 |
+| partial | 30 |
 | missing | 12 |
 | all rows | 61 |
 
@@ -85,9 +85,9 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 
 | Recommendation | Rows |
 |---|---|
-| port | 29 |
+| port | 32 |
 | leave | 13 |
-| owner | 19 |
+| owner | 16 |
 
 ## Estimate for the port rows (fyq949, uncalibrated: superseded by fyq956 below)
 
@@ -106,9 +106,6 @@ Port rows by size: S 10, M 13, L 3.
 - CLAUDE.md version history and restore: gui_api.py history, history_diff, history_restore. Restoring a user's instruction file is a write to a user file; the rule needs a decision.
 - Context audit: prune, compact, protect: ctxaudit.py. Prune and compact write files; the policy for what may be removed is the user's.
 - Conventions: pin and sync: conventions.py. Promotes project notes into the global file; keep or drop.
-- MCP servers manager (list, detail, add, remove): mcp.py. V1 uses opt-in policy; a manager screen is new scope.
-- Plugins and marketplaces manager: plugins.py. Installing plugins from marketplaces is a supply-chain decision.
-- Skills manager (library, create, install, remove): skills.py, skillscan.py. V1 gates skills by opt-in; install and create UI is undecided.
 - Subagents library and editor: agents.py. No V1 surface; scope call.
 - Output styles manager: outputstyles.py. Small; keep only if the user uses output styles.
 - Statusline editor and render: statusline.py, statusline_cli.py. Rendering is cheap; keep or drop is the user's call.
