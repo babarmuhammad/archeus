@@ -27,3 +27,14 @@ def test_a_cut_change_says_so(cut):
     patch = CutText('+a')
     patch.cut = cut
     assert ('longer than what is shown' in reviewer._patch_lines(patch, HOMES)[-1]) is cut
+
+
+def test_the_prompt_says_what_check_refuses():
+    # a cut change asked for its doubts under risks, and a request for changes on that basis
+    # was refused as invalid; twice, and the plan got no further review
+    only_risks = {'verdict': 'changes_requested', 'summary': 's', 'risks': ['not shown']}
+    assert reviewer.check(only_risks)
+    assert 'naming at least one missing requirement or regression' in reviewer.PREFIX
+    patch = CutText('+a')
+    patch.cut = True
+    assert 'no reason to ask for changes' in reviewer._patch_lines(patch, HOMES)[-1]
