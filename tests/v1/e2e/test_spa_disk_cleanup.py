@@ -3,10 +3,12 @@ removes that list after one confirmation, at a desktop and a phone width. Every
 folder it walks is one this test made."""
 
 import os
+import threading
 import time
 
 import pytest
 
+from archeus.core.application import cleanup
 from claude_sessions import config, diskgc
 
 from v1.integration.test_fyq1777_disk_cleanup import leftovers, link_folder, put, talk
@@ -87,5 +89,42 @@ def test_the_app_names_a_linked_store_and_a_removal_that_stopped(home, browser, 
     page.get_by_role('dialog').get_by_role('button', name='Remove 2 files').click()
     wait(page, lambda: 'Removed 1 file' in section.inner_text(), what='the outcome')
     check('stopped before the end' in section.inner_text(), section.inner_text())
+    check(not errors, errors)
+    context.close()
+
+
+def test_looking_during_a_removal_keeps_the_list_and_then_tells_the_outcome(home, browser, core,
+                                                                            monkeypatch):
+    check = Checks()
+    put(home / 'paste-cache' / 'a')
+    put(home / 'paste-cache' / 'b')
+    gate, real, usual = threading.Event(), diskgc._remove, cleanup.DEADLINE_S
+
+    def held(path, cfg):
+        assert gate.wait(30)
+        return real(path, cfg)
+    monkeypatch.setattr(diskgc, '_remove', held)
+    context, page, errors = _open(browser, core, viewport={'width': 1280, 'height': 900})
+    _go(page, '#/control/about')
+    section = page.locator('section').filter(has=page.get_by_role('heading', name='Disk clean-up'))
+    look = section.get_by_role('button', name='Look for leftovers')
+    look.click()
+    wait(page, lambda: 'paste-cache' in section.inner_text(), what='the list is shown')
+    monkeypatch.setattr(cleanup, 'DEADLINE_S', 0.2)
+    try:
+        section.get_by_role('button', name='Remove 2 files').click()
+        page.get_by_role('dialog').get_by_role('button', name='Remove 2 files').click()
+        wait(page, lambda: page.get_by_role('dialog').count() == 0, what='the removal is asked')
+        look.click()
+        wait(page, lambda: 'A removal is running' in section.inner_text(), what='it is said')
+        check('paste-cache' in section.inner_text(), section.inner_text())
+    finally:
+        monkeypatch.setattr(cleanup, 'DEADLINE_S', usual)
+        gate.set()
+    wait(page, lambda: not (home / 'paste-cache' / 'b').exists()
+         and not (home / 'paste-cache' / 'a').exists(), what='the removal ends')
+    look.click()
+    wait(page, lambda: 'Removed 2 files' in section.inner_text(), what='the outcome')
+    check('A removal is running' not in section.inner_text(), section.inner_text())
     check(not errors, errors)
     context.close()

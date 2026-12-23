@@ -504,9 +504,16 @@ def held_removal(tc, monkeypatch):
         assert gate.wait(10)
         return real(path, cfg)
     monkeypatch.setattr(diskgc, '_remove', slow)
+    usual = cleanup.DEADLINE_S
     monkeypatch.setattr(cleanup, 'DEADLINE_S', 0.2)
     assert remove(tc, got).json()['state'] == 'running'
+    monkeypatch.setattr(cleanup, 'DEADLINE_S', usual)
     return got, gate
+
+
+def release(tc, gate):
+    gate.set()
+    tc.core.api.cleanup._worker.join(10)
 
 
 def test_a_list_does_not_expire_during_its_own_removal(tc, home, monkeypatch):
@@ -517,8 +524,7 @@ def test_a_list_does_not_expire_during_its_own_removal(tc, home, monkeypatch):
         r = remove(tc, got)
         assert r.status == 200 and r.json()['state'] == 'running', r.body
     finally:
-        gate.set()
-    time.sleep(0.5)
+        release(tc, gate)
     r = remove(tc, got)
     assert r.status == 200 and r.json()['removed'] == 4, r.body
 
@@ -529,8 +535,7 @@ def test_looking_during_a_removal_says_so_and_the_outcome_is_not_lost(tc, home, 
     try:
         assert look(tc)['state'] == 'removing'
     finally:
-        gate.set()
-    time.sleep(0.5)
+        release(tc, gate)
     after = look(tc)
     assert after['state'] == 'ready' and after['removal']['removed'] == 4, after
     assert look(tc)['removal'] is None          # told once
