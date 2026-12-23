@@ -15,6 +15,7 @@ PARTIAL = 'Type a whole path, from the drive or the root.'
 MISSING = 'There is no such folder on that computer.'
 UNREADABLE = 'That folder cannot be read.'
 
+_LOCAL = re.compile(r'(?:\\\\\?|\\\?\?)\\(?:([A-Za-z]:.*)|Volume\{)', re.S)
 _DEVICE = re.compile(r'(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00b9\u00b2\u00b3])'
                      r' *([.:].*)?$', re.I)
 
@@ -53,11 +54,11 @@ def _away(path):
 
 
 def _target(link):
-    """What a link or junction points at; a local `\\\\?\\` prefix is taken off."""
+    """What a link or junction points at: a drive without its `\\\\?\\` prefix, None for a
+    mounted local volume, anything else as it is written."""
     t = os.readlink(link)
-    if t.startswith(('\\\\?\\', '\\??\\')) and not t[4:].upper().startswith('UNC\\'):
-        return t[4:]                    # a drive, or a mounted local volume
-    return t
+    local = _LOCAL.match(t)
+    return local.group(1) if local else t
 
 
 def _leads_away(path, hops=32):
@@ -74,7 +75,7 @@ def _leads_away(path, hops=32):
             target = _target(at)
         except OSError:
             continue                    # absent, unreadable, or a reparse point that is no link
-        if target.startswith('Volume{'):
+        if target is None:
             continue
         why = _away(target)
         if why is None:

@@ -181,6 +181,28 @@ def test_a_link_to_a_network_address_is_not_followed(tree, monkeypatch):
         assert got['dirs'] == [] and got['reason'] == folders.NETWORK
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows spellings')
+@pytest.mark.parametrize('target,why', [
+    ('\\\\?\\UNC\\h\\s', 'NETWORK'), ('\\\\?\\Global\\UNC\\h\\s', 'NETWORK'),
+    ('\\\\?\\GLOBALROOT\\Device\\Mup\\h\\s', 'NETWORK'), ('\\\\?\\pipe\\x', 'NETWORK'),
+    ('\\??\\GLOBALROOT\\Device\\Mup\\h\\s', 'NETWORK'), ('\\\\.\\pipe\\x', 'NETWORK'),
+    ('Volume{x\\..\\..\\far', 'NETWORK'),
+    ('\\\\?\\C:\\there', None), ('\\??\\C:\\there', None),
+    ('\\\\?\\Volume{01234567-89ab-cdef-0123-456789abcdef}\\', None)])
+def test_only_a_local_target_has_its_prefix_taken_off(monkeypatch, target, why):
+    # nothing here touches a disk or a network: the two calls that would are replaced
+    import types
+    from archeus.infra import folders
+    links = {'C:\\a\\link': target, 'C:\\far': '\\\\h\\s'}
+
+    def lstat(p):
+        return types.SimpleNamespace(st_mode=0, st_file_attributes=0x400 if str(p) in links else 0)
+    monkeypatch.setattr(folders, '_remote', lambda drive: False)
+    monkeypatch.setattr(folders.os, 'lstat', lstat)
+    monkeypatch.setattr(folders.os, 'readlink', lambda p: links[str(p)])
+    assert folders._leads_away('C:\\a\\link\\x') == (why and getattr(folders, why))
+
+
 def test_an_unreadable_folder_says_so(core, tree, monkeypatch):
     from archeus.infra import folders
 
