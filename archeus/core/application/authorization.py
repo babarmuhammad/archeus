@@ -367,8 +367,7 @@ def _presented_start(conn, mission, items, why):
 
 def _exactly(action):
     """The rest of what the action hash covers, for a person to read (p16-design-gate §6)."""
-    from ..execution.canonical import shown
-    return {'command': shown(action['argv']) if action.get('argv') else None,
+    return {'command': actions.shown(action['argv']) if action.get('argv') else None,
             'branch': action.get('branch'), 'environment': action.get('environment'),
             'diff_hash': action.get('diff_hash')}
 

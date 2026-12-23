@@ -10,6 +10,8 @@ use re-evaluates the current policy instead (§8.4).
 
 import hashlib
 import json
+import re
+import shlex
 from dataclasses import dataclass
 
 ACTION_CLASSES = (
@@ -125,3 +127,18 @@ def action_hash(kind, bind, items):
     body = {'v': 1, 'kind': kind, 'binding': dict(bind),
             'items': sorted((dict(i) for i in items), key=_json)}
     return hashlib.sha256(_json(body).encode('utf-8')).hexdigest()
+
+
+def shown(argv):
+    """An action's argv for a person to read: `canonical._stored_command` keeps the text beside
+    the tool, the allowlist keeps the words. A character that would not show, or would reorder the
+    line, is written as its escape."""
+    argv = [str(a) for a in argv]
+    if len(argv) == 4 and re.fullmatch('[0-9a-f]{64}', argv[2]):
+        text = '%s: %s [cut here; the whole has SHA-256 %s]' % (argv[3], argv[1], argv[2])
+    elif len(argv) == 2 and (re.search(r'\s', argv[0]) or argv[1] in ('Bash', 'PowerShell')):
+        text = '%s: %s' % (argv[1], argv[0])
+    else:
+        text = shlex.join(argv)
+    return ''.join(c if c.isprintable() else c.encode('unicode_escape', 'surrogatepass').decode()
+                   for c in text)

@@ -21,6 +21,7 @@ import pytest
 from archeus.core import engine, ports
 from archeus.core.application import authorization, executions as X, lifecycle, queries
 from archeus.core.domain import entities, ids
+from archeus.core.domain import actions
 from archeus.core.execution import canonical, manager as M
 from archeus.core.execution.manager import ExecutionManager
 from archeus.harnesses import base
@@ -1362,9 +1363,9 @@ def test_an_approval_shows_the_whole_command_it_is_bound_to(x):
     (('make', 'Bash'), 'Bash: make'),
     (('rm x\u202ey\nz', 'other'), 'other: rm x\\u202ey\\nz')])
 def test_a_command_is_read_as_it_was_written(argv, said):
-    assert canonical.shown(argv) == said
+    assert actions.shown(argv) == said
 
 
 def test_a_command_too_long_to_keep_says_it_was_cut():
-    got = canonical.shown(canonical._stored_command('x' * 10 ** 6, 'Bash'))
+    got = actions.shown(canonical._stored_command('x' * 10 ** 6, 'Bash'))
     assert got.startswith('Bash: xxx') and '[cut here; the whole has SHA-256 ' in got
