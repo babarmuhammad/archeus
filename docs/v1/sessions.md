@@ -45,10 +45,14 @@ alone is the tool's own default. Only installed tools are offered, and the butto
 needs the `control` scope. A project with no folder cannot start a session.
 
 If the window could not be opened, the session shows **Launch failed** with the
-reason and a **Resume** button. A tool that never started has no conversation yet:
-with Claude Code, Resume then says the session is gone and marks it Lost, so start a
-new session instead. On a Linux computer with no terminal program the tool is
-started without a window, and Archeus cannot tell.
+reason and a **Resume** button. While no window ever opened for the session, Resume
+starts it as new, with the same tool, account, model, effort and folder. A hand-off
+target also gets its handed-over context then. On a Linux computer with no terminal
+program nothing is started, and the reason says so.
+
+If Archeus restarted while it was opening the window, it cannot tell whether one
+opened. Resume then continues the conversation when it can find it, and otherwise
+refuses: start a new session instead.
 
 In the terminal client the key is **N**, on a project and in the sessions list.
 

@@ -344,6 +344,15 @@ def _live_homes(tx):
 
 # ── resume (§9) ─────────────────────────────────────────────────────────────
 
+def never_opened(s):
+    """Core's records say no window ever opened for *s*: it launched *s* itself, that
+    launch is settled as failed, and no ref is held (a new one is recorded only when its
+    window opened). A launch that expired after it was claimed may have opened."""
+    return (s.mode == 'interactive_attached' and not s.provider_session_ref
+            and s.launch_seq == s.launched_seq and bool(s.launch_error)
+            and (s.launch_error != 'launch_expired' or s.launch_claimed_seq < s.launch_seq))
+
+
 def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=None,
            effort=None):
     """Resume a user's session: reopen it if closed, read the world now, the
@@ -362,6 +371,12 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
     if s.state == 'LOST':
         raise lifecycle.IllegalTrigger('session', s.state, 'resume',
                                        'its provider session is gone')
+    # no ref yet and a launch in flight: a second one would open a second new session
+    if (s.mode == 'interactive_attached' and not s.provider_session_ref
+            and s.launch_seq > s.launched_seq):
+        raise Conflict('session %s is being opened in a terminal' % s.id)
+    # nothing ran yet, so the session starts now: pi's own session is looked for since then
+    started = {'started_at': _now()} if never_opened(s) else {}
     _account_of(tx, s.account_id, s.harness_id)
     if s.state == 'CLOSED':
         s = _fire(tx, s, 'reopen', actor, 'resumed by the user', {'closed_reason': None})
@@ -374,7 +389,7 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
     tx.update(entities.Session, s.id, {
         'last_seen_seq': head, 'context_package_id': ctx['package_id'],
         'last_active_at': _now(), 'model': model, 'effort': effort,
-        'launch_seq': s.launch_seq + 1, 'last_request': request_id}, actor=actor)
+        'launch_seq': s.launch_seq + 1, 'last_request': request_id, **started}, actor=actor)
     _event(tx, 'session.resumed', s, actor, {
         'request': request_id, 'model': model, 'effort': effort,
         'package': ctx['package_id'], 'rebuilt': ctx['rebuilt'],

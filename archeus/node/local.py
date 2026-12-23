@@ -1258,7 +1258,7 @@ class LocalNode:
     def open_terminal(argv, *, cwd, env, title=''):
         """Open a user's session in a new terminal window: (process | None,
         error). Launched, never supervised — the user drives it (§14.3)."""
-        return proc.spawn_terminal(argv, cwd=cwd, env=env, title=title)
+        return proc.spawn_terminal(argv, cwd=cwd, env=env, title=title, detach=False)
 
     @staticmethod
     def diff_stat(workdir):

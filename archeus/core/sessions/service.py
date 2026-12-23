@@ -193,7 +193,8 @@ class SessionService:
         s, home = self._session(session_id)
         a, models, efforts = self.adapter(s.harness_id, need=('interactive', 'resume'),
                                           home=home)
-        if s.mode != 'headless' and s.last_request != request_id:
+        unopened = S.never_opened(s)      # nothing to look for: it is launched as new
+        if s.mode != 'headless' and s.last_request != request_id and not unopened:
             got = self._locate(s, home, a)
             if got is None:
                 if not s.provider_session_ref:   # '' is no ref, as the sweep and adapters read it
@@ -209,8 +210,11 @@ class SessionService:
         if out['duplicate']:
             return out
         sha = out['artifact_sha'] if deliver_brief else None
-        return dict(out, launch=self._launch(session_id, sha, 'the brief of what changed '
-                                             'since this session was last used'))
+        what = 'the brief of what changed since this session was last used'
+        if unopened and s.handoff_artifact_sha:     # it never received its hand-over
+            sha = s.handoff_artifact_sha
+            what = 'the context handed over from session %s' % s.handoff_from_session_id
+        return dict(out, launch=self._launch(session_id, sha, what))
 
     def handoff(self, actor, *, source_session_id, request_id, harness_id, account_id=None,
                 model=None, effort=None, reason='', key=None):
@@ -312,7 +316,7 @@ class SessionService:
         elif not deletable:
             raise Refused('Archeus cannot delete a %s conversation; archive the session '
                           'instead' % s.harness_id)
-        elif not s.provider_session_ref:
+        elif not s.provider_session_ref and not S.never_opened(s):
             raise Refused('Archeus does not know which file holds this conversation; '
                           'archive the session instead')
         out = self._do(S.request_delete, actor, session_id=session_id,
@@ -356,6 +360,8 @@ class SessionService:
     def _own_files(self, s):
         """(the conversation file of *s*, or None when no account home holds it; what is
         kept beside it)."""
+        if S.never_opened(s):
+            return None, []
         with self.db.read() as r:
             accounts = [x.entity for x in rows.where(r, entities.Account)]
         home = None
@@ -413,8 +419,8 @@ class SessionService:
                 if not os.path.exists(path):
                     _deliver(s.cwd, path, artifacts.get(artifact_sha))
                 first = opening(s.id, path, what)
-            # a session is launched new exactly once, when it is created; every later
-            # launch follows a resume, which is what `last_request` records
+            # new when created, and again while no window ever opened (no ref then);
+            # any other launch follows a resume, which is what `last_request` records
             spec = SA.SessionSpec(session_id=s.id, cwd=s.cwd, home=home, model=s.model,
                                   effort=s.effort, resume_ref=s.provider_session_ref
                                   if s.last_request else None, opening=first)
@@ -426,7 +432,9 @@ class SessionService:
             # the row and the UI show this text: scrub launcher argv, env and home paths
             got, err = None, scrub_shape(redact('%s: %s' % (type(e).__name__, e)))
         settled = self._do(S.launched, self.system, session_id=s.id, launch_seq=s.launch_seq,
-                           provider_session_ref=got.ref if got else None, error=err or None)
+                           # a new ref whose window never opened names no conversation
+                           provider_session_ref=got.ref if got and (
+                               not err or s.provider_session_ref) else None, error=err or None)
         if err:
             err = settled.get('launch_error') or err
         return {'launched': not err, 'error': err or None, 'launch_seq': s.launch_seq}
