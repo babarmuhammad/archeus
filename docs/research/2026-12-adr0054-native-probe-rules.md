@@ -130,6 +130,8 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 > **Run 1, 2026-12-23: INCONCLUSIVE, no fact about loopback.** `CreateProcessW` failed with 203 (a variable was not found) before curl started. The environment lacked the three home folders (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`) that the runs of N-d0 and N-d had. They are added now, pointing into the profile folder, here, in N-b, in N-c and in the launch spec of the product, which had the same gap. No rule changed. A second run needs the owner's word (section 8.2).
 
+> **Run 2, 2026-12-23: PASS.** One run, approved by the owner (Q477), under these rules, at commit `126b77b9f`, on Windows build 26300. curl in the container ended with 28 (timed out) against the host's listener; the trace holds its connect request and no completed connect, holds the host's control connect, and lost no event. The listener received nothing from the container. The loopback exemption list was read before and after and did not change, the profile was deleted and the snapshot was equal. This binds the probe, not product code (section 2), and enables no switch. N-b, N-c and N-e have not run.
+
 **Purpose.** Settles ADR-0054 open point 6 (`ADR-0054.md:91`): an execution cannot reach a TCP port Archeus opens. This is the no-loopback rule of ADR-0054 Decision 3 (`:31`). It is a re-run of T-064 (`BOARD.md:842`) on a fresh profile.
 
 **Preconditions.** Section 2. No slice needed. No owner item beyond A-ADR54-1206.
