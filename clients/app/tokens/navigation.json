@@ -108,6 +108,7 @@
     "session": [
       "brief",
       "transcript",
+      "versions",
       "lineage",
       "relations"
     ],
@@ -194,6 +195,10 @@
     "transcript": {
       "label": "Transcript",
       "key": "s"
+    },
+    "versions": {
+      "label": "Versions",
+      "key": "v"
     },
     "lineage": {
       "label": "Lineage",

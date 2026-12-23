@@ -162,6 +162,7 @@ QUERY_TYPES = {'state': "Mission['state']", 'after': 'number', 'limit': 'number'
                'mission': 'string', 'stage': 'string', 'days': 'number',
                'from': 'number', 'offset': 'number', 'before': 'number', 'depth': 'number', 'focus': 'string',
                'version': 'string', 'owner': 'string',
+               'file': 'string', 'from_v': 'number', 'to_v': 'number',
                'by': "'account' | 'mission' | 'pass' | 'project' | 'day'",
                ('/v1/knowledge', 'state'): "KnowledgeItem['state']",
                ('/v1/approvals', 'state'): "Approval['state']",

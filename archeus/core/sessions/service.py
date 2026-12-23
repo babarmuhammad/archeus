@@ -13,8 +13,10 @@ are settled as expired, never replayed (D21), and every OPEN session's
 provider session is looked for.
 """
 
+import hashlib
 import logging
 import os
+import re
 import shutil
 import sys
 import threading
@@ -38,12 +40,24 @@ log = logging.getLogger('archeus.sessions')
 #: the newest messages kept, and the largest file read at all
 TRANSCRIPT_PAGE, TRANSCRIPT_CHARS, TRANSCRIPT_TURNS = 100, 20000, 5000
 TRANSCRIPT_BYTES = 256 * 1024 * 1024
+#: saved file versions: the largest version compared (bytes, lines), and the most of a
+#: diff sent (lines, characters a line)
+# ponytail: a request redacts both whole versions, about 4 s at these bounds; raise them
+# only with a faster redaction
+DIFF_BYTES, DIFF_INPUT_LINES = 384 * 1024, 6000
+DIFF_SHOWN, DIFF_LINE_CHARS = 2000, 2000
+_VERSION = re.compile(r'0|[1-9][0-9]{0,8}')
+_KIND = {'@': 'hunk', '+': 'add', '-': 'del', ' ': 'context', '\\': 'note'}
 #: a conversation written to this lately may still be open in a terminal
 RECENT_S = 120
 
 
 class Refused(Conflict):
     """A session operation the world does not allow now (409): the reason says why."""
+
+
+class _NotShown(Exception):
+    """A saved version whose contents are not compared; the argument is the status."""
 
 
 def delivery_path(cwd, session_id, artifact_sha):
@@ -283,6 +297,92 @@ class SessionService:
         return dict(out, messages=page, offset=start, total=len(turns), omitted=omitted,
                     next_offset=end if end < len(turns) else None)
 
+    # ── saved file versions: read-only, like the transcript ──
+
+    def _saved(self, session_id):
+        """(status, the session, its account folder, {file id: entry of `history`},
+        `history`'s answer). The ids are this session's own: no path comes from a caller."""
+        from claude_sessions import checkpoints
+        s, home = self._session(session_id)
+        a = self.adapters.get(s.harness_id)
+        none = (s, None, {}, {'recognised': True, 'orphans': 0})
+        if not hasattr(a, 'versions_home'):
+            return ('unsupported', *none)
+        if not s.provider_session_ref:
+            return ('none', *none)
+        try:
+            cfg = a.versions_home(home)
+            if not os.path.isdir(cfg):
+                return ('no_folder', *none)
+            got = a.locate(s.provider_session_ref, home, s.cwd)
+            if got is None:
+                return ('gone', *none)
+            if os.path.getsize(got.transcript_path) > TRANSCRIPT_BYTES:
+                return ('too_large', *none)
+            with open(got.transcript_path, 'rb'):    # `history` reads unreadable as empty
+                pass
+            # ponytail: every list and every diff reads the whole transcript; cache the
+            # list if long sessions diff slowly
+            h = checkpoints.history(s.provider_session_ref, got.transcript_path, cfg)
+        except Exception:
+            log.exception('session %s: its saved file versions could not be read', s.id)
+            return ('unreadable', *none)
+        files = {hashlib.sha256(('%s\0%s' % (s.id, f['path'])).encode(
+            'utf-8', 'surrogatepass')).hexdigest()[:24]: f for f in h['files']}
+        return 'ok', s, cfg, files, h
+
+    def file_versions(self, session_id, homes):
+        status, s, _cfg, files, h = self._saved(session_id)
+        return {'status': status, 'recognised': h['recognised'], 'orphans': h['orphans'],
+                'files': [{'id': i, 'name': _shown_path(f['path'], s.cwd, homes),
+                           'versions': f['versions']} for i, f in files.items()]}
+
+    def file_diff(self, session_id, file_id, old, new, homes):
+        """The lines between two saved versions of one listed file, each whole version
+        redacted before they are compared."""
+        from claude_sessions import checkpoints
+        if not (_VERSION.fullmatch(old) and _VERSION.fullmatch(new)):
+            raise ValueError('a version is a whole number')
+        old, new = int(old), int(new)
+        _status, s, cfg, files, _h = self._saved(session_id)
+        f = files.get(file_id)
+        sizes = {v['v']: v['size'] for v in f['versions']} if f else {}
+        if old not in sizes or new not in sizes:
+            from ..application.lifecycle import NotFound
+            raise NotFound(file_id)
+        out = {'status': 'ok', 'lines': [], 'omitted': 0, 'cut_lines': 0, 'masked_only': False}
+        if max(sizes[old], sizes[new]) > DIFF_BYTES:
+            return dict(out, status='too_large')
+        raw = []
+
+        def clean(text):
+            if '\0' in text:       # UTF-16 and binaries: no redaction pattern would match
+                raise _NotShown('binary')
+            if text.count('\n') > DIFF_INPUT_LINES:
+                raise _NotShown('too_large')
+            raw.append(text)
+            return scrub_shape(scrub_text(redact(text), homes))
+
+        try:
+            diff = checkpoints.diff_versions(s.provider_session_ref, f['path'], old, new, cfg,
+                                             clean=clean)
+        except _NotShown as e:
+            return dict(out, status=str(e))
+        except Exception:
+            log.exception('session %s: two saved versions could not be compared', s.id)
+            return dict(out, status='unreadable')
+        if len(raw) < 2:
+            return dict(out, status='gone')
+        lines = diff.split('\n')[2:-1]           # without the two file-name header lines
+        out['masked_only'] = not lines and raw[0] != raw[1]
+        out['omitted'] = max(0, len(lines) - DIFF_SHOWN)
+        for line in lines[:DIFF_SHOWN]:
+            kind = _KIND[line[0]]
+            text = line if kind in ('hunk', 'note') else line[1:].rstrip('\r')
+            out['cut_lines'] += len(text) > DIFF_LINE_CHARS
+            out['lines'].append({'kind': kind, 'text': text[:DIFF_LINE_CHARS]})
+        return out
+
     def delete(self, actor, *, session_id, expected_version):
         """Remove the harness's one conversation file and mark the record deleted:
         intent, then the file, then the result. A replayed request is judged again,
@@ -468,6 +568,13 @@ class SessionService:
             except Exception as err:        # one session that cannot be asked ends nothing
                 log.warning('session %s: %s', s.id, err)
         return {'expired': expired, 'moved': moved}
+
+
+def _shown_path(path, cwd, homes):
+    """*path* relative to the session's folder when it is inside it; masked either way."""
+    if _within(path_key(path), [path_key(cwd)]):
+        path = os.path.relpath(path, cwd).replace(os.sep, '/')
+    return scrub_shape(scrub_text(redact(path), homes))
 
 
 def _deliver(cwd, path, data):

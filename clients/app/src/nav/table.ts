@@ -124,6 +124,7 @@ export const INSPECTOR_TABS: Record<string, string[]> = {
   "session": [
     "brief",
     "transcript",
+    "versions",
     "lineage",
     "relations"
   ],
@@ -176,6 +177,7 @@ export const TAB_LABEL: Record<string, string> = {
   "checkpoints": "Checkpoints",
   "brief": "Brief",
   "transcript": "Transcript",
+  "versions": "Versions",
   "lineage": "Lineage",
   "detail": "Detail",
   "explanation": "Explanation"

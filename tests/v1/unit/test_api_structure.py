@@ -248,6 +248,8 @@ P22 = {
     ('POST', '/v1/sessions/{id}/archive', 'control', 'required'),
     ('POST', '/v1/sessions/{id}/delete', 'admin', 'required'),
     ('GET', '/v1/sessions/{id}/transcript', 'control', None),
+    ('GET', '/v1/sessions/{id}/file-versions', 'control', None),
+    ('GET', '/v1/sessions/{id}/file-versions/diff', 'control', None),
     ('GET', '/v1/updates', 'observe', None),     # P22-42
     ('POST', '/v1/updates/check', 'control', None),
     ('POST', '/v1/disk-cleanup/preview', 'control', None),     # P22-43

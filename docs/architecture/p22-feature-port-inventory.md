@@ -21,7 +21,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 9 | Resume and hand-off | Resume, continue, attach an existing session | session_menu.py sessions_menu; main.py; gui_api.py launch | POST /v1/sessions/{id}/resume, POST /v1/sessions/{id}/link | partial | M | port | resume and link routes exist; the operator flow is not built | routes.py:1301 POST resume, 1305 POST link; generated.ts:2013, 2017. V1 column corrected (no GET resume route). Partial kept. |
 | 10 | Resume and hand-off | Hand a session off to another installed harness | gui_api.py handoff path; session_menu.py | POST /v1/sessions/{id}/handoff, POST /v1/executions/{id}/handoff | covered | S | leave | routes exist; the source session is left intact per ADR-0023 | - |
 | 11 | Resume and hand-off | Session brief (summary, dismiss) | gui_api.py brief, brief_dismiss; brief.py | GET /v1/sessions/{id}/brief | partial | S | port | brief route exists; dismiss and the UI card are not verified | routes.py:1297 is GET /v1/sessions/{id}/brief, not POST; V1 column corrected. generated.ts:1846 sessionBrief. Partial kept. |
-| 12 | Resume and hand-off | Checkpoints and checkpoint diff | gui_api.py checkpoints, checkpoint_diff; checkpoints.py | GET /v1/executions/{id}/checkpoints; no diff route | partial | M | port | list exists; diff between checkpoints is missing | - |
+| 12 | Resume and hand-off | Checkpoints and checkpoint diff | gui_api.py checkpoints, checkpoint_diff; checkpoints.py | GET /v1/sessions/{id}/file-versions and /diff; Versions tab (Saved file versions) in both screens | covered | M | port | reads the file versions Claude Code saved; restores nothing | Built (fyq1780): control only, secrets and home folders masked, bounded. The execution’s Checkpoints are a different thing. |
 | 13 | Accounts and usage | Accounts list, state and health | gui_api.py accounts_get; accounts.py; app.js Accounts page | GET /v1/accounts, POST /v1/accounts/{id}/state; Control > Accounts | covered | S | leave | already in V1 Control | routes.py:1268 GET /v1/accounts; routes.py:1271 is POST /v1/accounts/{id}/state, not GET; V1 column corrected. Covered kept. |
 | 14 | Accounts and usage | Add account, account sync, terminal login | gui_api.py accounts_post, accounts_sync, accounts_terminal | POST /v1/accounts (register_account) exists; sync and terminal login are not routes | partial | M | port | registration exists; the provisioning sync and login flow are not | - |
 | 15 | Accounts and usage | Usage per account, window, project and day | usage.py; gui_api.py usage_daily, usage_plan, usage_projects, usage_project; app.js Usage & cost | GET /v1/usage | partial | M | port | one usage route exists; per-day and per-project views are not verified | - |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 19 |
-| partial | 31 |
+| covered | 20 |
+| partial | 30 |
 | missing | 11 |
 | all rows | 61 |
 

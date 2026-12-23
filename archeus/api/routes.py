@@ -937,6 +937,20 @@ def session_transcript(req):
     return 200, req.api.sessions.transcript(req.params['id'], offset, shown)
 
 
+def session_file_versions(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+    return 200, req.api.sessions.file_versions(req.params['id'], shown)
+
+
+def session_file_diff(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+    return 200, req.api.sessions.file_diff(
+        req.params['id'], _one(req.query, 'file') or '', _one(req.query, 'from_v') or '',
+        _one(req.query, 'to_v') or '', shown)
+
+
 def create_session(req):
     b = dict(req.body)
     key, launch = b.pop('idempotency_key'), b.pop('launch', None)
@@ -1536,6 +1550,10 @@ ROUTES = (
           'SessionBrief'),
     Route('GET', '/v1/sessions/{id}/transcript', session_transcript, 'control', None, None,
           'SessionTranscript'),
+    Route('GET', '/v1/sessions/{id}/file-versions', session_file_versions, 'control', None,
+          None, 'SessionFileVersions'),
+    Route('GET', '/v1/sessions/{id}/file-versions/diff', session_file_diff, 'control', None,
+          None, 'SessionFileDiff'),
     Route('POST', '/v1/sessions', create_session, 'control', 'required',
           schemas.CREATE_SESSION, 'SessionOutcome'),
     Route('POST', '/v1/sessions/{id}/resume', resume_session, 'control', 'required',
@@ -1655,6 +1673,7 @@ _NAMED = {
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript',
+        'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
@@ -1678,6 +1697,7 @@ PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'autho
 QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions': ('project', 'mission', 'state'),
          '/v1/sessions/{id}/transcript': ('offset',),
+         '/v1/sessions/{id}/file-versions/diff': ('file', 'from_v', 'to_v'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/opt-ins/available': ('owner',),

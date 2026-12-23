@@ -1411,6 +1411,32 @@ export interface SessionBrief {
   [field: string]: unknown;
 }
 
+export interface SessionFileDiff {
+  status: 'ok' | 'binary' | 'gone' | 'unreadable' | 'too_large';
+  lines: Array<{
+    kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
+    text: string;
+  }>;
+  omitted: number;
+  cut_lines: number;
+  masked_only: boolean;
+}
+
+export interface SessionFileVersions {
+  status: 'ok' | 'unsupported' | 'none' | 'no_folder' | 'gone' | 'unreadable' | 'too_large';
+  recognised: boolean;
+  orphans: number;
+  files: {
+    id: string;
+    name: string;
+    versions: {
+      v: number;
+      mtime: number;
+      size: number;
+    }[];
+  }[];
+}
+
 export interface SessionList {
   sessions: Session[];
 }
@@ -2137,6 +2163,8 @@ export const paths = {
   getSession: (id: string) => '/v1/sessions/' + seg(id),
   sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
   sessionTranscript: (id: string, query: { offset?: number } = {}) => '/v1/sessions/' + seg(id) + '/transcript' + qs(query),
+  sessionFileVersions: (id: string) => '/v1/sessions/' + seg(id) + '/file-versions',
+  sessionFileDiff: (id: string, query: { file?: string; from_v?: number; to_v?: number } = {}) => '/v1/sessions/' + seg(id) + '/file-versions/diff' + qs(query),
   listCheckpoints: (id: string) => '/v1/executions/' + seg(id) + '/checkpoints',
   listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + seg(id) + '/messages' + qs(query),
   listCommands: () => '/v1/chat/commands',
@@ -2330,6 +2358,10 @@ export const api = {
     send<SessionBrief>('GET', paths.sessionBrief(id)),
   sessionTranscript: (send: Send, id: string, query: { offset?: number } = {}) =>
     send<SessionTranscript>('GET', paths.sessionTranscript(id, query)),
+  sessionFileVersions: (send: Send, id: string) =>
+    send<SessionFileVersions>('GET', paths.sessionFileVersions(id)),
+  sessionFileDiff: (send: Send, id: string, query: { file?: string; from_v?: number; to_v?: number } = {}) =>
+    send<SessionFileDiff>('GET', paths.sessionFileDiff(id, query)),
   createSession: (send: Send, body: CreateSessionRequest) =>
     send<SessionOutcome>('POST', '/v1/sessions', body),
   resumeSession: (send: Send, id: string, body: ResumeSessionRequest) =>

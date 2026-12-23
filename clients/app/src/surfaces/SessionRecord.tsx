@@ -1,7 +1,7 @@
 // P22: what a user does with a session's record: name it, take it out of the
 // list, delete it, read what was said, and save that to a file.
 import { useRef, useState } from 'react';
-import { api, paths, type Session, type SessionTranscript } from '../api/generated.ts';
+import { api, paths, type Session, type SessionFileDiff, type SessionFileVersions, type SessionTranscript } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { CoreError } from '../api/transport.ts';
@@ -142,5 +142,134 @@ function Messages({ x }: { x: Session }) {
       </Loadable>
       {note ? <p className="unavailable" role="alert">{note}</p> : null}
     </>
+  );
+}
+
+// The file versions the harness saved before its edits. Read only: nothing is restored here.
+export function SavedFiles({ x }: { x: Session }) {
+  const { me, can } = useMe();
+  if (!me) return <Skeleton what="this client" />;
+  if (!can('control')) return <Empty>This client does not hold the “control” scope, so it cannot read saved file versions.</Empty>;
+  return (
+    <>
+      <h2>Saved file versions</h2>
+      <Files x={x} />
+    </>
+  );
+}
+
+const NO_VERSIONS: Record<string, string> = {
+  unsupported: 'This tool saves no file versions.',
+  none: 'Core does not know which conversation this session is, so it has no saved versions to show.',
+  no_folder: 'The account folder of this session is not on this computer.',
+  gone: 'The session’s transcript is gone, so its saved versions cannot be named.',
+  too_large: 'The session’s transcript is too large to read here.',
+  unreadable: 'The saved versions could not be read.',
+};
+
+const NO_DIFF: Record<string, string> = {
+  binary: 'Not a text file: its contents are not shown.',
+  too_large: 'These versions are too large to compare here.',
+  gone: 'A saved version is no longer there.',
+  unreadable: 'The two versions could not be compared.',
+};
+
+type SavedFile = SessionFileVersions['files'][number];
+const stamp = (v: SavedFile['versions'][number]) => `v${v.v}, ${new Date(v.mtime * 1000).toLocaleString()}`;
+
+function Files({ x }: { x: Session }) {
+  const s = useRead<SessionFileVersions>(paths.sessionFileVersions(x.id));
+  const [open, setOpen] = useState('');
+  return (
+    <Loadable snap={s} what="the saved file versions">
+      {(d) =>
+        d.status !== 'ok' ? (
+          <p className="unavailable" role="status">{NO_VERSIONS[d.status]}</p>
+        ) : !d.recognised ? (
+          <p className="unavailable" role="status">
+            {d.orphans} files have saved versions, but Archeus cannot tell which files they are, so nothing is shown.
+          </p>
+        ) : !d.files.length ? (
+          <Empty>No versions saved for this session.</Empty>
+        ) : (
+          <>
+            <p className="hint">
+              Read only: nothing is restored here. Secrets and home folders are masked.
+              {d.orphans ? ` ${d.orphans} more saved files cannot be named and are not listed.` : ''}
+            </p>
+            <ul className="saved-files">
+              {d.files.map((f) => (
+                <li key={f.id}>
+                  <button type="button" className="btn secondary mono" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? '' : f.id)}>
+                    {f.name}
+                  </button>
+                  <p className="hint">{f.versions.map(stamp).join(' · ')}</p>
+                  {open === f.id ? <Versions sid={x.id} file={f} /> : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      }
+    </Loadable>
+  );
+}
+
+function Versions({ sid, file }: { sid: string; file: SavedFile }) {
+  const held = file.versions.map((v) => v.v);
+  const [from, setFrom] = useState<number | null>(null);
+  const [to, setTo] = useState<number | null>(null);
+  if (held.length < 2) return <Empty>Only one version is saved, so there is nothing to compare.</Empty>;
+  // until a choice is made, the last two: a session still running adds versions
+  const a = from ?? held[held.length - 2];
+  const b = to ?? held[held.length - 1];
+  const pick = (label: string, value: number, set: (v: number) => void) => (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => set(Number(e.target.value))}>
+        {file.versions.map((v) => (
+          <option key={v.v} value={v.v}>{stamp(v)}</option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <div className="pick">
+        {pick('From version', a, setFrom)}
+        {pick('To version', b, setTo)}
+      </div>
+      <Diff sid={sid} file={file.id} from={a} to={b} />
+    </>
+  );
+}
+
+const SIGN = { add: '+', del: '-', context: ' ', hunk: '', note: '' };
+
+function Diff({ sid, file, from, to }: { sid: string; file: string; from: number; to: number }) {
+  const s = useRead<SessionFileDiff>(paths.sessionFileDiff(sid, { file, from_v: from, to_v: to }));
+  return (
+    <Loadable snap={s} what="the changes">
+      {(d) =>
+        d.status !== 'ok' ? (
+          <p className="unavailable" role="status">{NO_DIFF[d.status]}</p>
+        ) : !d.lines.length ? (
+          <Empty>{d.masked_only ? 'The only changes are inside masked values.' : 'No difference between these two versions.'}</Empty>
+        ) : (
+          <>
+            <ol className="diff" aria-label={`Differences between v${from} and v${to}`}>
+              {d.lines.map((l, i) => (
+                <li key={i} className={l.kind}>
+                  <span>{SIGN[l.kind]}</span>
+                  <span>{l.text}</span>
+                </li>
+              ))}
+            </ol>
+            {d.cut_lines ? <p className="hint">{d.cut_lines} long lines were cut.</p> : null}
+            {d.omitted ? <p className="hint">{d.omitted} more lines of this diff are not shown.</p> : null}
+          </>
+        )
+      }
+    </Loadable>
   );
 }

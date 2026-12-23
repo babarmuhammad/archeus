@@ -249,10 +249,11 @@ def test_an_observe_row_never_reaches_a_writer_and_a_writing_row_is_a_command_ro
     # alive through an Api collaborator and must still reach one
     assert len(writing) == 55      # a project's CLAUDE.md, fyq1773; an account's CLAUDE.md save and restore, fyq1768; a session's rename and archive, P22
     # and reads of a person's own files and text: their instruction file (`admin`, fyq1768),
-    # their conversations (`control`, Q479) and what their settings hold (`control`, Q469)
+    # their conversations and the file versions saved in them (`control`, Q479) and what their settings hold (`control`, Q469)
     assert routes.PRIVILEGED - writing == set(COLLABORATOR_ROWS) | {
         ('GET', '/v1/accounts/{id}/claude-md'), ('GET', '/v1/sessions/{id}/transcript'),
-        ('GET', '/v1/projects/{id}/claude-md'),
+        ('GET', '/v1/projects/{id}/claude-md'), ('GET', '/v1/sessions/{id}/file-versions'),
+        ('GET', '/v1/sessions/{id}/file-versions/diff'),
         ('GET', '/v1/opt-ins/available')}      # what is in their own settings files (Q469)
     assert writing - routes.PRIVILEGED == {('POST', '/v1/digest/ack')}   # the monotone ack
     for key, verbs in COLLABORATOR_ROWS.items():

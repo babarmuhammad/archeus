@@ -372,6 +372,14 @@ class endpoints:
         return _path('/v1/sessions/{id}/transcript', id_) + _q((('offset', offset),))
 
     @staticmethod
+    def session_file_versions(id_):
+        return _path('/v1/sessions/{id}/file-versions', id_)
+
+    @staticmethod
+    def session_file_diff(id_, *, file=None, from_v=None, to_v=None):
+        return _path('/v1/sessions/{id}/file-versions/diff', id_) + _q((('file', file), ('from_v', from_v), ('to_v', to_v),))
+
+    @staticmethod
     def create_session():
         return _path('/v1/sessions')
 

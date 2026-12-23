@@ -2565,6 +2565,8 @@ def session_insp(app, doc, kind, sid, tab):
         session_brief(app, doc, sid)
     elif tab == 'transcript':
         session_transcript(app, doc, sid)
+    elif tab == 'versions':
+        session_files(app, doc, sid)
     elif tab == 'lineage':
         for y in (x.get('lineage') or []) + [x] + (x.get('targets') or []):
             me = y['id'] == x['id']
@@ -2595,6 +2597,79 @@ def session_transcript(app, doc, sid):
     if t['next_offset'] is not None:
         doc.hint('Messages %d to %d of %d. The web app shows the rest and exports them.'
                  % (t['offset'] + 1, t['next_offset'], t['total']))
+
+
+def session_files(app, doc, sid):
+    """Saved file versions: the files, and the diff of the one chosen (the route keeps the choice)."""
+    from .view import clean_lines, wrap_exact
+    d = doc.load(endpoints.session_file_versions(sid), 'the saved file versions')
+    if d is None:
+        return
+    doc.h('Saved file versions')
+    if d['status'] != 'ok':
+        doc.empty({'unsupported': 'This tool saves no file versions.',
+                   'none': 'Core does not know which conversation this session is, so it has no '
+                           'saved versions to show.',
+                   'no_folder': 'The account folder of this session is not on this computer.',
+                   'gone': 'The session’s transcript is gone, so its saved versions cannot be named.',
+                   'too_large': 'The session’s transcript is too large to read here.'}.get(
+                       d['status'], 'The saved versions could not be read.'))
+        return
+    if not d['recognised']:
+        doc.empty('%d files have saved versions, but Archeus cannot tell which files they are, so '
+                  'nothing is shown.' % d['orphans'])
+        return
+    if not d['files']:
+        doc.empty('No versions saved for this session.')
+        return
+    doc.hint('Read-only. Secrets and home folders are masked. Enter shows what changed.')
+    if d['orphans']:
+        doc.hint('%d more saved files cannot be named and are not listed.' % d['orphans'])
+    stamp = lambda v: 'v%d %s' % (v['v'], time.strftime('%Y-%m-%d %H:%M', time.localtime(v['mtime'])))
+    chosen = app.route.get('file')
+    for f in d['files']:
+        doc.add('  ' + T(app, f['name'], bold=f['id'] == chosen),
+                target=go(**dict(app.route, file=f['id'], from_v=None, to_v=None)))
+        doc.hint(', '.join(map(stamp, f['versions'])), indent=4)
+    f = next((f for f in d['files'] if f['id'] == chosen), None)
+    if f is None:
+        return
+    doc.h(clean_title(f['name']))
+    held = [v['v'] for v in f['versions']]
+    if len(held) < 2:
+        doc.empty('Only one version is saved, so there is nothing to compare.')
+        return
+    old, new = app.route.get('from_v'), app.route.get('to_v')
+    old = old if old in held else held[-2]
+    new = new if new in held else held[-1]
+    doc.hint('Changes from v%d to v%d.' % (old, new))
+    for v in held:
+        for side, key in (('from', 'from_v'), ('to', 'to_v')):
+            if v != (old if side == 'from' else new):
+                doc.add('    Compare %s v%d' % (side, v), target=go(**dict(
+                    app.route, **{'from_v': old, 'to_v': new, key: v})))
+    x = doc.load(endpoints.session_file_diff(sid, file=chosen, from_v=old, to_v=new), 'the changes')
+    if x is None:
+        return
+    if x['status'] != 'ok':
+        doc.empty({'binary': 'Not a text file: its contents are not shown.',
+                   'too_large': 'These versions are too large to compare here.',
+                   'gone': 'A saved version is no longer there.'}.get(
+                       x['status'], 'The two versions could not be compared.'))
+        return
+    if not x['lines']:
+        doc.empty('The only changes are inside masked values.' if x['masked_only']
+                  else 'No difference between these two versions.')
+    for line in x['lines']:
+        sign, role = {'add': ('+', 'state.done'), 'del': ('-', 'state.blocked'),
+                      'context': (' ', None), 'hunk': ('', 'text-2'),
+                      'note': ('', 'text-2')}[line['kind']]
+        for part in wrap_exact(sign + ''.join(clean_lines(line['text'])), doc.width - 4):
+            doc.add('  ' + app.st.paint(part, role))
+    if x['cut_lines']:
+        doc.hint('%d long lines were cut.' % x['cut_lines'])
+    if x['omitted']:
+        doc.hint('%d more lines of this diff are not shown.' % x['omitted'])
 
 
 def session_brief(app, doc, sid):

@@ -148,14 +148,17 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
         return None
 
 
-def diff_versions(sid, path, a, b, cfgdir=None):
+def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
     """Unified diff between two snapshots, for the read-only viewer. Both are
-    read whole: a cap would hide every change past it and show no diff."""
+    read whole: a cap would hide every change past it and show no diff. *clean* rewrites
+    each whole text before they are compared, so a redaction sees across lines."""
     import difflib
     ta, tb = (read_version(sid, path, a, cfgdir, limit=None),
               read_version(sid, path, b, cfgdir, limit=None))
     if ta is None or tb is None:
         return ''
+    if clean is not None:
+        ta, tb = clean(ta), clean(tb)
     # autojunk=False: unified_diff() cannot turn it off, and with it on any line
     # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
     import io
