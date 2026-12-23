@@ -1,5 +1,7 @@
 // Helper for probe N-c2: one program, three roles. It is told a handle NUMBER, writes one marker to
 // it first of all, and reports what Windows said in <dir>\<tag>.<role>.txt as "name=value" lines.
+// Under strict handle checks Windows raises 0xC0000008 where it returns error 6 elsewhere: the code
+// of a raised exception is reported in the same field.
 //   nc2_helper <chosen|bystander|grandchild> <handle> <dir> <tag> [grandchild]
 // chosen: with "grandchild", then removes inheritance, starts the grandchild with inheritance on,
 // and ends; without it (the control), just ends.
@@ -29,11 +31,13 @@ static class Helper {
       // the handle is never wrapped or closed: only the end of this process may close it
       var h = new IntPtr(long.Parse(a[1]));
       var marker = Encoding.ASCII.GetBytes(("NC2-" + tag + "-" + role + "\n").ToUpperInvariant());
-      int written;
-      bool ok = WriteFile(h, marker, marker.Length, out written, IntPtr.Zero);
-      int err = ok ? 0 : Marshal.GetLastWin32Error();
+      int written; bool ok = false; uint err;
+      try { ok = WriteFile(h, marker, marker.Length, out written, IntPtr.Zero); err = ok ? 0 : (uint)Marshal.GetLastWin32Error(); }
+      catch (SEHException) { err = (uint)Marshal.GetExceptionCode(); }
       Say("write_ok", ok ? 1 : 0); Say("write_err", err);
-      Say("file_type", GetFileType(h));
+      uint type;
+      try { type = GetFileType(h); } catch (SEHException) { type = (uint)Marshal.GetExceptionCode(); }
+      Say("file_type", type);
       if (role != "chosen") { Save(result); Thread.Sleep(120000); return 0; }
       int code = ok ? 0 : 103;
       if (a.Length < 5 || a[4] != "grandchild") { Save(result); return code; }

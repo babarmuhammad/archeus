@@ -46,6 +46,13 @@ def test_the_good_facts_pass():
     assert P.verdict(good()) == (PASS, [])
 
 
+@pytest.mark.parametrize('role', ['bystander', 'grandchild'])
+def test_an_invalid_handle_that_windows_raises_counts_as_one_that_it_returns(role):
+    # Q486: under strict handle checks the call raises 0xC0000008 where another process gets 6
+    report = P.parse_report('write_ok=0\nwrite_err=%d\nfile_type=%d\n' % (0xC0000008, 0xC0000008))
+    assert P.verdict(changed('main', role + '_write', P.write_of(report))) == (PASS, [])
+
+
 @pytest.mark.parametrize('where, key, value', [
     # one row or more per PASS condition of section 5.0
     ('main', 'received', ''),                                       # read the chosen marker
@@ -56,6 +63,10 @@ def test_the_good_facts_pass():
     ('main', 'bystander_write', (1, 0)),                            # its write failed
     ('main', 'bystander_write', (0, 0)),                            # with a recorded error
     ('main', 'bystander_write', None),
+    ('main', 'bystander_write', (0, 5)),                            # and only "invalid handle"
+    ('main', 'bystander_write', (0, 0xC0000005)),
+    ('main', 'bystander_write', (1, 0xC0000008)),
+    ('main', 'grandchild_write', (0, 233)),
     ('main', 'grandchild_write', (1, 0)),
     ('main', 'grandchild_write', None),
     ('main', 'chosen_identity', False),

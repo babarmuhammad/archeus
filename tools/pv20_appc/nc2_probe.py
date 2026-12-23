@@ -26,6 +26,8 @@ PROFILE_PREFIX = 'archeus.probe.nc2.'
 OWNER_ENV = 'ARCHEUS_NC2_OWNER_OK'
 SID_REDACTED = 'S-1-15-2-<per-run>'
 ALIVE = 259                 # STILL_ACTIVE
+# "invalid handle", returned or, under strict handle checks, raised (Q486)
+INVALID_HANDLE = (6, 0xC0000008)
 BROKEN = 109                # ERROR_BROKEN_PIPE
 CHOSEN_END_S = 30           # for the chosen program to end; the 10 s below start after it
 BREAK_S = 10
@@ -89,7 +91,7 @@ def write_of(report):
 
 
 def refused_write(write):
-    return write is not None and write[0] == 0 and write[1] != 0
+    return write is not None and write[0] == 0 and write[1] in INVALID_HANDLE
 
 
 def dead_child(code):
@@ -146,7 +148,7 @@ def verdict(o):
             unknown.append('%s: %s, exit %s' % (dead_child(code), role, code))
         if not refused_write(m.get(role + '_write')):
             unknown.append('an API error outside the ones expected: the write of the %s did not '
-                           'fail with a recorded error (%s)' % (role, m.get(role + '_write')))
+                           'fail with "invalid handle" (%s)' % (role, m.get(role + '_write')))
     if m.get('read_end') != 'broken':
         unknown.append('an API error outside the ones expected: the read ended with %s'
                        % m.get('read_end'))

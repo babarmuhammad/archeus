@@ -255,7 +255,7 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 7. Control, in the same run and on a second pipe: the same steps, with two differences. The bystander's handle list does hold the client end, and no grandchild is started: the chosen program writes its marker and ends. This is because a grandchild that really was given the handle would keep the control pipe open too, and the result would be INCONCLUSIVE where it must be FAIL. The server must see no broken pipe for 10 s while the bystander lives, and must see a broken pipe within 10 s once the bystander is ended.
 8. Cleanup and snapshot.
 
-**PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with a recorded error; both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
+**PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with "invalid handle", which is the returned error 6 or the raised exception 0xC0000008 and nothing else (Q486, changed after run 1 and before run 2); both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
 
 **FAIL, any one:** a marker of the bystander or of the grandchild arrived; the pipe did not break within 10 s although the chosen program had ended and the host's copy was closed. Both FAIL lines count only when the control behaved as step 7 says. When it did not, what was seen is recorded and the result is INCONCLUSIVE.
 
@@ -275,6 +275,8 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 > - Why it is not a PASS: the rules ask that the bystander's and the grandchild's writes *fail with a recorded error*, and that the bystander is still alive. In both programs the use of the handle number raised an exception instead (`SEHException`, code not recorded). The helper reported it and ended, the bystander with exit 110.
 > - Likely cause, not shown by the run: Windows checks handles strictly in these processes and raises `STATUS_INVALID_HANDLE` (0xC0000008) where another process gets error 6. Outside a container the same call gives error 6 without that policy and the exception 0xC0000008 with it. The control does not show this, because there every program held a valid handle.
 > - Nothing is settled and nothing is switched on. A changed helper, a changed rule and a second run need the owner's word.
+>
+> **Before run 2 (Q486, 2026-12-23).** The owner allowed three things: the helper records the code of a raised exception; the PASS line above accepts only "invalid handle", where it accepted any recorded error before; one more run. The FAIL lines and the control are unchanged. Any other error or exception stays INCONCLUSIVE.
 
 ### 5.1 The older N-c
 
