@@ -184,6 +184,10 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ## 4. N-b: the pipe DACL admits only the execution's AppContainer SID
 
+> **Do not run as written (2026-12-23, before any run).** Microsoft's page "Implementing an AppContainer" says that access needs both portions of the token: the user (or a group of the user) and the package SID, and that the permitted access is what both are granted. The DACL below grants the package SID alone, so helper A would be refused too, and the rules would call that a FAIL of the pipe approach. Granting the user as well makes A work and lets every ordinary program of that user open the pipe by name.
+>
+> The transport has changed since these rules were written: Core opens both ends and hands the client end to one program (N-d, N-c2, both PASS), so no program in a container needs to open the pipe by name. What is left to show is the reverse: no container can. The owner decides on the new question (Q487); until then N-b stays required and has not run.
+
 **Purpose.** Settles ADR-0054 open point 2 (`ADR-0054.md:87`) and risk R2 (build plan `:196`). It replaces the contradictory T-064 pipe record with a fixed pass rule. It tests both halves: the granted SID can use the pipe, and a different AppContainer cannot.
 
 **Preconditions.** Section 2, plus:
