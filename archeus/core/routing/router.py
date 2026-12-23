@@ -30,7 +30,8 @@ command that recorded it asks P9's approval machinery.
     models       {harness_id: model}: the preferred model, in THAT harness's
                  vocabulary; `model_required` makes it a constraint
     effort / effort_required
-    preferred / forbidden / required     {harnesses: [], accounts: []}
+    preferred / forbidden / required     {harnesses: [], accounts: []}; forbidden also
+                 {models: []}: the call then names a model, never a default nobody knows
     project_id, size (S | M | L: the projected bump), policy (task: the P9
     decision's id, outcome and per-item decision and boundary)
 
@@ -185,6 +186,13 @@ def _lowered(c, req, need):
     return TIERS[_rank(need) - 1]
 
 
+def _same(a, b):
+    """Whether two names may mean one model: without the provider some harnesses put first,
+    and with a family alias (`opus`) counted as every model of its family."""
+    a, b = a.rsplit('/', 1)[-1], b.rsplit('/', 1)[-1]
+    return a in b or b in a
+
+
 def _model(c, req, snap):
     h = c['_h']
     if c['_a'].get('models') == []:
@@ -192,7 +200,8 @@ def _model(c, req, snap):
         # capability is never an available one (C-22)
         note = c['_a'].get('models_note')
         return 'offers no model it can run%s' % (' (%s)' % note if note else '')
-    offers = {m['id']: m for m in _offers(c)}
+    barred = _ids(req.get('forbidden'), 'models')
+    offers = {m['id']: m for m in _offers(c) if not any(_same(m['id'], b) for b in barred)}
     need, ctx = req.get('min_model_tier'), req.get('min_context_window')
     if need and need not in TIERS:
         return 'requirement tier %s is not a known tier' % need
@@ -208,13 +217,16 @@ def _model(c, req, snap):
         c['model'] = want
     elif want and req.get('model_required'):
         return 'model %s is not an offer of this account that meets the requirement' % want
-    elif need or ctx:
+    elif need or ctx or barred:
         # smallest tier first; within a tier the adapter's own order (it lists
         # its offers cheapest first), which a stable sort keeps
-        ok = sorted((m for m in offers.values() if fits(m)), key=lambda m: _rank(m.get('tier')))
+        # (standing in for a barred model with no floor asked, the smallest tier comes last)
+        ok = sorted((m for m in offers.values() if fits(m)), key=lambda m: (
+            bool(barred) and not need and _rank(m.get('tier')) == 0, _rank(m.get('tier'))))
         if not ok:
-            return 'offers no model of tier %s%s' % (
-                need or 'any', ' with a %d-token context' % ctx if ctx else '')
+            return 'offers no%s model of tier %s%s' % (
+                ' other' if barred else '', need or 'any',
+                ' with a %d-token context' % ctx if ctx else '')
         c['model'] = ok[0]['id']
     effort = req.get('effort')
     if effort and effort in EFFORTS and effort in (h.get('efforts') or ()):

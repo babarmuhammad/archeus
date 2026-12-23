@@ -212,9 +212,9 @@ A verified mission is reviewed by a model, once per plan version. Archeus uses a
 different account from the one that did the work when one is free. If none is,
 the review still runs and is marked "Not an independent review".
 
-If the model asks for changes, a second call on another account checks each
+If the model asks for changes, a second call on another model checks each
 objection against the changes made. Objections that are not confirmed are
-dropped, and listed with the reason. If there is no other account free, or the
+dropped, and listed with the reason. If there is no other model to ask, or the
 changes are too large to show in full, all objections are kept.
 
 | Result of the review | What happens |

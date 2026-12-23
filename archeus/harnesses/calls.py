@@ -58,6 +58,17 @@ def _usage(envelope):
     return {ours: u[theirs] for theirs, ours in names.items() if is_count(u.get(theirs))}
 
 
+def _answered(envelope):
+    """The model that wrote the answer: `modelUsage` also lists small helper calls, so the
+    one with the most output. None when the envelope does not say."""
+    used = envelope.get('modelUsage') if isinstance(envelope, dict) else None
+    if not isinstance(used, dict):
+        return None
+    out = {m: u['outputTokens'] for m, u in used.items()
+           if m and isinstance(u, dict) and is_count(u.get('outputTokens'))}
+    return max(out, key=out.get) if out else None
+
+
 def _failed(r):
     """A CallResult for a run that did not succeed."""
     if r.timed_out:
@@ -143,7 +154,7 @@ class ClaudeCodeCaller:
         cost = envelope.get('total_cost_usd') if isinstance(envelope, dict) else None
         if is_cost(cost):
             usage['cost_usd'] = float(cost)
-        return base.CallResult(text=r.stdout, parsed=parsed, usage=usage)
+        return base.CallResult(text=r.stdout, parsed=parsed, usage=usage, model=_answered(envelope))
 
 
 class PiCaller:

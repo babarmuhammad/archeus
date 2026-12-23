@@ -49,7 +49,15 @@ def teardown_module(module):
 def _exchange(path, method='GET', headers=(), body=b''):
     conn = http.client.HTTPConnection('127.0.0.1', _port, timeout=10)
     try:
-        conn.connect()
+        for left in (2, 1, 0):
+            try:
+                conn.connect()
+                break
+            except TimeoutError:
+                # Windows drops about one loopback connect in a thousand, whatever listens;
+                # no request was sent. A server that stopped accepting fails all three
+                if not left:
+                    raise
         conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         names = {n.lower() for n, _ in headers}
         if 'host' not in names:

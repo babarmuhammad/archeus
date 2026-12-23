@@ -11,6 +11,7 @@ from archeus.core import engine
 from archeus.core.application import attention, queries, resources
 from archeus.core.domain import entities, guards
 from archeus.core.verification import worker
+from archeus.harnesses import base
 from archeus.harnesses.fake import FakeCaller
 from v1.conftest import archeus_home  # noqa: F401 (fixture)
 from v1.integration import test_verification as TV
@@ -62,8 +63,8 @@ def reviewed(archeus_home, monkeypatch):
                     during(c, mid)
             return real(spec)
         monkeypatch.setattr(brain, 'call', call)
-        # Q449: the check needs a resource that neither did the work nor reviewed it
-        other = FakeCaller('other')
+        # Q449: the check needs a model other than the reviewer's
+        other = FakeCaller('other', models=(base.ModelInfo('fake-2', 'large', 200_000),))
         other.call = call
         c = InProcessClient(archeus_home, callers=[brain, other], real_verification=True)
         cores.append(c)
