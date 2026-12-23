@@ -14,6 +14,7 @@ only the lines mentioning `"Bash"` or `file_path`) never pays for a
 
 import json
 import os
+import re
 
 from archeus.core.domain.instants import instant
 
@@ -22,6 +23,16 @@ __all__ = ['iter_json', 'iso_to_epoch', 'session_files']
 # ponytail: a character cap per physical line; a line past it is dropped whole,
 # so one huge line cannot be read into memory. Raise it if real lines ever exceed it.
 MAX_LINE = 8 * 1024 * 1024
+
+
+#: a text block the CLI put into a turn, not the person. `<pasted_content>` is not here: it
+#: wraps what the person pasted
+INJECTED = re.compile(
+    r'Caveat:|<(?:system-reminder|task-notification|artifact-content-authored-by-others'
+    r'|command-(?:name|message|args|contents)|local-command-(?:stdout|stderr|caveat)'
+    r'|bash-(?:input|stdout|stderr)|user-prompt-submit-hook|session-start-hook|new-diagnostics'
+    r'|ide_opened_file|ide_selection|ide_diagnostics|agent-message|teammate-message'
+    r'|permissions instructions|environment_context|user_instructions|turn_aborted)\b')
 
 
 def capped_lines(fh):

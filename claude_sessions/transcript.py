@@ -17,13 +17,12 @@ from . import transcripts as _t
 # ── extraction ───────────────────────────────────────────────
 
 def _read_error(jsonl_path):
-    """Why the transcript cannot be opened, or None. A missing file is not an
-    error here: it reads as an empty session, as it always has."""
+    """Why the transcript cannot be opened, or None."""
     try:
         with open(jsonl_path, 'rb'):
             return None
     except FileNotFoundError:
-        return None
+        return 'the transcript no longer exists'
     except OSError as e:
         return str(e)
 
@@ -68,7 +67,7 @@ def _message(obj):
     elif isinstance(content, str) and content.strip():
         texts.append(content.strip())
     # light noise filter per block: a leading reminder must not take the prompt down with it
-    texts = [t for t in texts if not t.startswith(('<', 'Caveat:'))]
+    texts = [t for t in texts if not _t.INJECTED.match(t)]
     text = '\n'.join(texts)
     if not text:
         return None

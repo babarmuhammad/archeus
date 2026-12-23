@@ -77,6 +77,7 @@ def _seed(monkeypatch, tmp_path, *, msgs=(), name=None, stats=None):
     work = tmp_path / 'work'
     work.mkdir(exist_ok=True)
     editor = []
+    (tmp_path / 'x.jsonl').touch()
     monkeypatch.setattr(transcript.store, 'transcript_path',
                         lambda folder, sid: str(tmp_path / 'x.jsonl'))
     monkeypatch.setattr(transcript, 'iter_transcript',
