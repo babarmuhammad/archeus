@@ -158,7 +158,7 @@ function AddRule({ classes, version }: { classes: string[]; version: string }) {
   const today = new Date().toISOString().slice(0, 10);
   const draft = { ...d, cls: selectedClass(classes, d.cls) };
   const form = ruleForm(draft, today, missions);
-  const key = JSON.stringify([form.rule, form.action, form.mission_id, version]);
+  const key = [...Object.values(draft), form.mission_id, version].join('\n');
   const set = (patch: Partial<RuleDraft>) => setD({ ...d, ...patch });
   const got = tried?.key === key ? tried.got : null;
   const rows = d.where === 'project' ? projects.map((x) => [x.id, x.name]) : missions.map((x) => [x.id, x.title]);
@@ -238,7 +238,7 @@ function AddRule({ classes, version }: { classes: string[]; version: string }) {
         </label>
         {form.warning ? <p className="warn">{form.warning}</p> : null}
         <ActionButton
-          label="Try it"
+          label="Simulate"
           scope="observe"
           disabled={form.why ?? form.untried}
           sig={key}

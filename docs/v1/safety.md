@@ -122,7 +122,7 @@ To add one, use **Add a rule** in the same place (in the terminal client, **N**
 and then **V**). Choose what it applies to (everything you run, one project or
 one mission), the action class and the decision: ask, deny, allow, or allow
 within a limit on branches, files, hosts or environments. It can have an expiry
-date. Press **Try it** to see what the policy would answer with the rule, then
+date. Press **Simulate** to see what the policy would answer with the rule, then
 **Save rule**. A deny is locked: a more specific rule cannot undo it. An allow
 lets agents act without asking you. A rule for a project that has no mission yet
 cannot be tried; the screen says so before you save it. A rule for a single task

@@ -79,7 +79,7 @@ def test_a_rule_is_tried_and_saved_from_autonomy(browser, core, name, view):
     form.get_by_label('Action class').select_option('deploy')
     form.get_by_label('Decision').select_option('DENY')
     form.get_by_text('locked', exact=False).wait_for()
-    form.get_by_role('button', name='Try it').click()
+    form.get_by_role('button', name='Simulate').click()
     form.get_by_text('nothing was saved', exact=False).wait_for()
     _shot(page, name + '-rule-tried')
     form.get_by_role('button', name='Save rule').click()
