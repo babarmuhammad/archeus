@@ -16,7 +16,7 @@ with open(CASES, encoding='utf-8') as _f:
 
 FN = {
     'edgeRows': P.edge_rows,
-    'present': P.present, 'badge': P.badge, 'isDone': P.is_done, 'offers': P.offers,
+    'present': P.present, 'badge': P.badge, 'isDone': P.is_done, 'offers': P.offers, 'taskCancel': P.task_cancel,
     'presenceLabel': P.presence_label, 'resourceLine': P.resource_line,
     'statusLine': P.status_line, 'explainState': P.explain_state, 'ago': P.ago,
     'stateSentence': P.state_sentence, 'inventoryLines': P.inventory_lines,

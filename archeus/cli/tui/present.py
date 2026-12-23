@@ -41,6 +41,45 @@ def badge(machine, state):
             'cls': look['cls']}
 
 
+_UNCANCELLABLE = {
+    'RUNNING': 'The task is running: stop its execution first.',
+    'ROUTING': 'The task is being dispatched: try again in a moment.',
+    'AWAITING_APPROVAL': 'The task waits for your approval: decide that first.',
+    'VERIFYING': 'The task is being verified: wait for the verdict.',
+}
+
+
+def task_cancel(mission, in_force, tasks, key):
+    """Owner Q444: why the task *key* cannot be cancelled now (None when Core would take
+    it) and what the confirmation says. Core decides; this spares a refused press."""
+    t = next(x for x in tasks if x['key'] == key)
+    why = ('The mission has ended.' if mission in ('COMPLETED', 'CANCELLED', 'FAILED') else
+           'This plan is not in force.' if not in_force else
+           None if offers('task', t['state'], 'cancel') else
+           _UNCANCELLABLE.get(t['state'], 'The task is already closed.'))
+    # Core's cascade (Q438): every pending task that waits for a cancelled one, however far
+    gone = {key} | {x['key'] for x in tasks if x['state'] == 'CANCELLED'}
+    after, more = set(), True
+    while more:
+        more = False
+        for x in tasks:
+            if (x['state'] == 'PENDING' and x['key'] not in gone
+                    and gone.intersection(x.get('depends_on') or ())):
+                gone.add(x['key'])
+                after.add(x['key'])
+                more = True
+    confirm = 'Cancel task %s · %s. A cancelled task does not come back. ' % (t['key'], t['title'])
+    confirm += ('These tasks depend on it and are cancelled too when the mission next runs: %s.'
+                % ', '.join('%s · %s' % (x['key'], x['title']) for x in tasks if x['key'] in after)
+                if after else 'No other task depends on it.')
+    confirm += (' That leaves no task to run, so there will be no result and the mission will '
+                'be blocked.' if all(x.get('kind') == 'human' or x['key'] in gone for x in tasks)
+                else ' You will have to accept the result without what was cancelled.')
+    if mission in ('BLOCKED', 'PAUSED'):
+        confirm += ' The mission stays %s until you resume it.' % mission.lower()
+    return {'why': why, 'confirm': confirm}
+
+
 def is_done(machine, state):
     """A mission is Done only when COMPLETED — verified and reviewed (P13)."""
     return present(machine, state)['cls'] == 'done'

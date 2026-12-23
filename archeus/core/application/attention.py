@@ -163,6 +163,14 @@ def attention(conn, now=None, *, homes=None):
                                    system_value(said, homes) if said else None, m.id,
                                    m.project_id,
                                    unblock_at=route.get('unblock_at')))
+            elif (cancelled_tasks(conn, active_plan(conn, m.id).entity.id)
+                  and not any(a.entity.state == 'PENDING' for a in rows.where(
+                      conn, entities.Approval, mission_id=m.id))):
+                # Q444: cancelling the task it waited on leaves nothing else to say so
+                items.append(_item('mission', 'mission', r, m.state, 'task_cancelled',
+                                   'A task was cancelled and the mission is still blocked. '
+                                   'Resume it to go on without that task, or cancel the '
+                                   'mission.', m.id, m.project_id))
         elif m.state == 'PAUSED':
             said = _denial_pause(conn, m.id)
             if said:                     # resume after changing a rule, or cancel

@@ -42,6 +42,21 @@ export const INPUTS = [
   ['offers', 'mission', 'EXECUTING', 'pause'],
   ['offers', 'mission', 'PAUSED', 'resume'],
   ['offers', 'mission', 'COMPLETED', 'pause', 'cancel'],
+  // taskCancel (Q444): dependents are followed to the end; every refusal has its words
+  ...[['EXECUTING', true, 't1'], ['EXECUTING', true, 't2'], ['EXECUTING', true, 't5'], ['EXECUTING', false, 't4'], ['COMPLETED', true, 't4'],
+    ['PAUSED', true, 't4'], ['BLOCKED', true, 't6'], ['EXECUTING', true, 't7'], ['EXECUTING', true, 't8'], ['EXECUTING', true, 't9']]
+    .map(([mission, inForce, key]) => ['taskCancel', mission, inForce, [
+      { key: 't1', title: 'Read', state: 'READY' },
+      { key: 't2', title: 'Change', state: 'RUNNING', depends_on: [] },
+      { key: 't3', title: 'Test', state: 'PENDING', depends_on: ['t1'] },
+      { key: 't4', title: 'Docs', state: 'PENDING', depends_on: ['t3'] },
+      { key: 't5', title: 'Old', state: 'SUCCEEDED' },
+      { key: 't6', title: 'Ship', state: 'BLOCKED' },
+      { key: 't7', title: 'Ask', state: 'AWAITING_APPROVAL' },
+      { key: 't8', title: 'Check', state: 'VERIFYING' },
+      { key: 't9', title: 'Send', state: 'ROUTING' },
+    ], key]),
+  ['taskCancel', 'EXECUTING', true, [{ key: 't1', title: 'Only', state: 'READY' }, { key: 't2', title: 'Sign off', kind: 'human', state: 'PENDING' }], 't1'],
   ['presenceLabel', { state: 'connected', connections: 1 }],
   ['presenceLabel', { state: 'connected', connections: 3 }],
   ['presenceLabel', { state: 'recent', connections: 0 }],

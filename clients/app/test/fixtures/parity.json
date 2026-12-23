@@ -2256,6 +2256,691 @@
     "/v1/missions"
    ],
    "out": false
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t1"
+   ],
+   "out": {
+    "why": null,
+    "confirm": "Cancel task t1 · Read. A cancelled task does not come back. These tasks depend on it and are cancelled too when the mission next runs: t3 · Test, t4 · Docs. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t2"
+   ],
+   "out": {
+    "why": "The task is running: stop its execution first.",
+    "confirm": "Cancel task t2 · Change. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t5"
+   ],
+   "out": {
+    "why": "The task is already closed.",
+    "confirm": "Cancel task t5 · Old. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    false,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t4"
+   ],
+   "out": {
+    "why": "This plan is not in force.",
+    "confirm": "Cancel task t4 · Docs. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "COMPLETED",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t4"
+   ],
+   "out": {
+    "why": "The mission has ended.",
+    "confirm": "Cancel task t4 · Docs. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "PAUSED",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t4"
+   ],
+   "out": {
+    "why": null,
+    "confirm": "Cancel task t4 · Docs. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled. The mission stays paused until you resume it."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "BLOCKED",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t6"
+   ],
+   "out": {
+    "why": null,
+    "confirm": "Cancel task t6 · Ship. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled. The mission stays blocked until you resume it."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t7"
+   ],
+   "out": {
+    "why": "The task waits for your approval: decide that first.",
+    "confirm": "Cancel task t7 · Ask. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t8"
+   ],
+   "out": {
+    "why": "The task is being verified: wait for the verdict.",
+    "confirm": "Cancel task t8 · Check. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Read",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Change",
+      "state": "RUNNING",
+      "depends_on": []
+     },
+     {
+      "key": "t3",
+      "title": "Test",
+      "state": "PENDING",
+      "depends_on": [
+       "t1"
+      ]
+     },
+     {
+      "key": "t4",
+      "title": "Docs",
+      "state": "PENDING",
+      "depends_on": [
+       "t3"
+      ]
+     },
+     {
+      "key": "t5",
+      "title": "Old",
+      "state": "SUCCEEDED"
+     },
+     {
+      "key": "t6",
+      "title": "Ship",
+      "state": "BLOCKED"
+     },
+     {
+      "key": "t7",
+      "title": "Ask",
+      "state": "AWAITING_APPROVAL"
+     },
+     {
+      "key": "t8",
+      "title": "Check",
+      "state": "VERIFYING"
+     },
+     {
+      "key": "t9",
+      "title": "Send",
+      "state": "ROUTING"
+     }
+    ],
+    "t9"
+   ],
+   "out": {
+    "why": "The task is being dispatched: try again in a moment.",
+    "confirm": "Cancel task t9 · Send. A cancelled task does not come back. No other task depends on it. You will have to accept the result without what was cancelled."
+   }
+  },
+  {
+   "fn": "taskCancel",
+   "args": [
+    "EXECUTING",
+    true,
+    [
+     {
+      "key": "t1",
+      "title": "Only",
+      "state": "READY"
+     },
+     {
+      "key": "t2",
+      "title": "Sign off",
+      "kind": "human",
+      "state": "PENDING"
+     }
+    ],
+    "t1"
+   ],
+   "out": {
+    "why": null,
+    "confirm": "Cancel task t1 · Only. A cancelled task does not come back. No other task depends on it. That leaves no task to run, so there will be no result and the mission will be blocked."
+   }
   }
  ]
 }

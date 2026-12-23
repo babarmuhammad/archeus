@@ -17,6 +17,7 @@ import {
   type PolicyDecisionList,
   type ReviewList,
   type RouteDecisionList,
+  type Sync,
 
   type Task,
   type Timeline as TimelineT,
@@ -27,7 +28,7 @@ import {
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, technical } from '../state/present.ts';
+import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, stepUpBlocked, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
 import { Conversation } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
@@ -298,6 +299,10 @@ function ResourcePreferences({ m }: { m: Mission }) {
 /** Plan versions as a lineage; tasks by wave. Proposed, approved and running
  * are three facts, never one badge. */
 function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPlan>>; mission: Mission }) {
+  const [pin, setPin] = useState('');
+  // a task's cancel needs the step-up PIN from a paired client, as the mission's (Q139)
+  const capability = useRead<Sync>(paths.sync()).data?.client.capabilities.step_up;
+  const needsPin = capability === 'pin';
   return (
     <Loadable snap={snap} what="the plan">
       {(mp) => {
@@ -315,14 +320,36 @@ function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPla
                 {!p.current ? <span className="tag stale">planned from context that has changed: <Prose text={p.current_why} /></span> : null}
               </div>
               {typeof p.summary === 'string' ? <p className="provenance">Summary (planner, model-written): {p.summary}</p> : null}
+              {needsPin ? (
+                <label className="pin">
+                  This client’s PIN (cancelling a task from a paired client needs it)
+                  <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
+                </label>
+              ) : null}
               <ol className="waves">
                 {p.waves.map((wave, i) => (
                   <li key={i}>
                     <span className="wave-label">Step {i + 1}{wave.length > 1 ? ` · ${wave.length} in parallel` : ''}</span>
                     <ul>
-                      {wave.map((k) => (
-                        <TaskRow key={k} t={byKey[k]} byKey={byKey} />
-                      ))}
+                      {wave.map((k) => {
+                        const t = byKey[k];
+                        if (!t) return null;
+                        const said = taskCancel(mission.state, p.in_force === true, p.tasks, k);
+                        return (
+                          <TaskRow key={k} t={t} byKey={byKey}>
+                            <ActionButton
+                              label="Cancel task"
+                              scope="control"
+                              kind="danger"
+                              confirm={said.confirm}
+                              disabled={said.why ?? stepUpBlocked(capability, pin)}
+                              sig={`${t.version}:${needsPin ? pin : ''}`}
+                              run={(key) => api.cancelTask(send(), t.id, { idempotency_key: key, expected_version: t.version, step_up: needsPin ? pin : undefined })}
+                              reread={[paths.getMissionPlan(mission.id), paths.getMission(mission.id), paths.listMissions(), paths.listApprovals({ mission: mission.id }), paths.attentionItems()]}
+                            />
+                          </TaskRow>
+                        );
+                      })}
                     </ul>
                   </li>
                 ))}
@@ -478,14 +505,14 @@ function PlanEditor({ p, mission }: { p: NonNullable<MissionPlan['plan']>; missi
   );
 }
 
-function TaskRow({ t, byKey }: { t: Task | undefined; byKey: Record<string, Task> }) {
-  if (!t) return null;
+function TaskRow({ t, byKey, children }: { t: Task; byKey: Record<string, Task>; children?: ReactNode }) {
   return (
     <li className="task" data-task={t.key}>
       <StateBadge machine="task" state={t.state} />
       <span className="mono">{t.key}</span> <span>{t.title}</span> <span className="tag">{t.kind}</span>
       {(t.depends_on ?? []).some((k) => byKey[k]) ? <span className="hint"> after {(t.depends_on ?? []).join(', ')}</span> : null}
       {t.integration_state ? <span className="tag">merge: {t.integration_state.toLowerCase()}</span> : null}
+      {children ? <> {children}</> : null}
     </li>
   );
 }

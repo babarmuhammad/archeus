@@ -881,6 +881,7 @@ TYPES = {
         'state': {'type': 'string', 'enum': sorted(states.states('task'))},
         'depends_on': {'type': 'array', 'items': {'type': 'string'}},
         'acceptance': {'type': 'array', 'items': {'type': 'object'}},
+        'version': {'type': 'integer'},
         'integration_state': {'type': 'string', 'nullable': True,
                               'enum': sorted(states.states('integration'))}},
         'required': ['id', 'key', 'title', 'kind', 'state', 'depends_on', 'acceptance']},
@@ -973,6 +974,9 @@ TYPES = {
     'HandbackWaived': {'type': 'object', 'open': True, 'properties': {
         'execution_id': {'type': 'string'}, 'report_status': {'type': 'string'}},
         'required': ['execution_id', 'report_status']},
+    'TaskCancelled': {'type': 'object', 'properties': {
+        'task_id': {'type': 'string'}, 'state': {'type': 'string'}},
+        'required': ['task_id', 'state']},
     'IntegrationAbandoned': {'type': 'object', 'properties': {
         'task_id': {'type': 'string'}, 'integration_state': {'type': 'string'}},
         'required': ['task_id', 'integration_state']},
@@ -1273,6 +1277,13 @@ USER_REVIEW = {'type': 'object', 'properties': {
     'required': ['verdict', 'idempotency_key']}
 ABANDON_INTEGRATION = {'type': 'object', 'properties': {
     'reason': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
+    'idempotency_key': KEY},
+    'required': ['idempotency_key']}
+#: owner Q444: one task's cancel, with the step-up PIN of a paired client (Q139)
+CANCEL_TASK = {'type': 'object', 'properties': {
+    'reason': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
+    'expected_version': {'type': 'integer', 'nullable': True},
+    'step_up': {'type': 'string', 'nullable': True},
     'idempotency_key': KEY},
     'required': ['idempotency_key']}
 #: fyq1594 (Q321 waiver): a coordinator's waiver of an incomplete hand-back, with its reason

@@ -284,6 +284,10 @@ class endpoints:
         return _path('/v1/tasks/{id}/executions', id_)
 
     @staticmethod
+    def cancel_task(id_):
+        return _path('/v1/tasks/{id}/cancel', id_)
+
+    @staticmethod
     def execution_stream(id_, *, from_=None):
         return _path('/v1/executions/{id}/stream', id_) + _q((('from', from_),))
 

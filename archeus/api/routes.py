@@ -32,8 +32,9 @@ a user device's decision on what waits on a human, a user's review of a
 REVIEWING mission, and abandoning a conflicting merge. No route accepts checks,
 a revision or a verdict: only the verification worker records those.
 
-Deliberately absent (a test pins the table): cancel, accept, request-changes,
-approvals (P9), executions and routing (P10, P11), `/v1/now` and the execution
+Deliberately absent (a test pins the table): a mission's cancel (it is a card
+confirmed through the conversation; one task's is a route, owner Q444), accept,
+request-changes, approvals (P9), executions and routing (P10, P11), `/v1/now` and the execution
 stream (P16), hooks (P11), a manual
 re-inspect (the world worker covers it), `/v1/world/graph` (P18) and the rest
 of knowledge (P6). A user accepts a result by reviewing it (P13).
@@ -176,6 +177,16 @@ def pause_mission(req):
 def resume_mission(req):
     return 200, req.run(req.api.missions.resume, {
         'mission_id': req.params['id'], 'expected_version': req.body.get('expected_version')})
+
+
+def cancel_task(req):
+    """Owner Q444: one task of the plan in force. The step-up as the mission's cancel
+    (Q139): nothing brings the dropped work back."""
+    b = req.body
+    return 200, _with_step_up(req, b.get('step_up'), lambda verdict: req.run(
+        req.api.work.cancel_task, {
+            'task_id': req.params['id'], 'reason': b.get('reason'),
+            'expected_version': b.get('expected_version'), 'step_up': verdict}))
 
 
 def start_mission(req):
@@ -1374,6 +1385,8 @@ ROUTES = (
     Route('GET', '/v1/executions/{id}', get_execution, 'observe', None, None, 'Execution'),
     Route('GET', '/v1/tasks/{id}/executions', list_task_executions, 'observe', None, None,
           'ExecutionList'),
+    Route('POST', '/v1/tasks/{id}/cancel', cancel_task, 'control', 'required',
+          schemas.CANCEL_TASK, 'TaskCancelled'),
     # P16 (p16-design-gate D4): an execution's output tail, read-only and redacted
     Route('GET', '/v1/executions/{id}/stream', execution_stream, 'observe', None, None,
           'ExecutionOutput'),
@@ -1492,6 +1505,7 @@ _NAMED = {
         'POST /v1/plans/{id}/edit', 'POST /v1/approvals/{id}/decide',
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
         'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',
+        'POST /v1/tasks/{id}/cancel',
         'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
         'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',

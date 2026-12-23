@@ -52,6 +52,7 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'mission.no_resource': 'No resource can run this mission',
                     'mission.cancelled_tasks': 'Accept the result without cancelled tasks?',
                     'mission.all_cancelled': 'Every task was cancelled',
+                    'mission.task_cancelled': 'Blocked after a task was cancelled',
                     'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
@@ -1440,6 +1441,15 @@ def outcome(app, doc, m, mp):
             reread=[endpoints.get_mission(m['id'])], ident='prefs:' + m['id'])
 
 
+def _cancel_task(app, t):
+    def run(key, v):
+        body = {'idempotency_key': key, 'expected_version': t.get('version')}
+        if v.get('step_up'):
+            body['step_up'] = v['step_up']
+        return app.core.post(endpoints.cancel_task(t['id']), body)
+    return run
+
+
 def plan_tab(app, doc, m, mp):
     if mp is None:
         doc.load(endpoints.get_mission_plan(m['id']), 'the plan')
@@ -1449,6 +1459,14 @@ def plan_tab(app, doc, m, mp):
         doc.empty('No plan yet: the mission is still being understood or planned.')
         return
     by_key = {t['key']: t for t in p['tasks']}
+    # a task's cancel needs the step-up PIN from a paired client, as the mission's (Q139)
+    sync = app.read(endpoints.sync())['data'] or {}
+    capability = ((sync.get('client') or {}).get('capabilities') or {}).get('step_up')
+    pin = [('step_up', 'This client’s PIN (step-up)', True)] if capability == 'pin' else []
+    cannot = (None if capability in ('local', 'pin')
+              else 'This client has no PIN: it cannot satisfy a step-up.')
+    reread = [endpoints.get_mission_plan(m['id']), endpoints.list_approvals(),
+              endpoints.attention_items()] + reread_mission(m['id'])
     doc.h('Plan v%s' % p['plan_version'])
     facts = [app.st.badge('plan', p['state'])]
     if p.get('estimated_cost'):
@@ -1471,13 +1489,17 @@ def plan_tab(app, doc, m, mp):
             if t is None:
                 continue
             after = [d for d in t.get('depends_on') or () if d in by_key]
+            said = P.task_cancel(m.get('state'), p.get('in_force'), p['tasks'], k)
+            act = Act('X', 'Cancel task', 'control', _cancel_task(app, t),
+                      reread=reread, disabled=said['why'] or cannot, fields=pin,
+                      confirm=clean_title(said['confirm']), ident='cancel:' + t['id'])
             doc.add('    ' + app.st.badge('task', t['state']) + '  ' + T(app, t['key'])
                     + '  ' + T(app, t['title']) + '  ' + T(app, t['kind'], 'text-2')
                     + (app.st.paint('  after ', 'text-2') + T(app, ', '.join(after), 'text-2')
                        if after else '')
                     + (app.st.paint('  merge: ', 'text-2')
                        + T(app, t['integration_state'].lower(), 'text-2')
-                       if t.get('integration_state') else ''))
+                       if t.get('integration_state') else ''), acts=[act])
     ser = p.get('serialised') or []
     if ser:
         doc.hint('Added by Core so tasks that may touch the same files run one after the '
