@@ -1,0 +1,132 @@
+---
+description: >-
+  Sessions and executions in Archeus V1: resume, hand off, read an agent's
+  output, and what happens when an account reaches its limit.
+---
+
+# Sessions and executions
+
+This guide is for Archeus V1, which is separate from the released Archeus app.
+
+A **session** is one conversation with a provider on one harness and account. A
+**mission** may continue across several sessions. An **execution** is one run of
+an agent on one task. Today Archeus Core runs agents on Claude Code only.
+
+## The sessions list
+
+**Control → Sessions** shows each session's state, harness, mode, model and
+account. When there is none it says "No session is known to Archeus yet."
+
+| State | Meaning |
+|---|---|
+| Open | The session can be continued. |
+| Closed | It was closed or its run ended. |
+| Lost — provider session not found | The provider's own session is gone. |
+
+| Mode | Meaning |
+|---|---|
+| `manual`, `interactive_attached` | A session you work in yourself. |
+| `headless` | A session that belongs to an execution. It closes when the run ends. |
+
+A session page has three tabs. **Brief** shows what mattered, what changed since
+the session last looked, what is unresolved and what to see next. It is rebuilt
+from Archeus's records; the transcript is not replayed. **Lineage** shows the
+earlier and later sessions. **Relations** shows what the session is linked to.
+
+## Resuming
+
+**Resume** reopens the session, prepares a brief of what changed and opens a
+terminal. A lost session cannot be resumed, and neither can a headless one: hand
+it off instead. **Close** closes an open session.
+
+```
+archeus sessions [--project <p>] [--mission <m>]
+archeus resume <session> [--model <m>] [--effort <e>]
+```
+
+In the terminal client the keys are **R** (resume), **C** (close) and **H**
+(hand off).
+
+## Handing off
+
+A hand-off starts a new session that carries the work on. The old session is not
+changed. It needs a mission or a readable transcript; otherwise there is nothing
+to hand over.
+
+On the session page use **Hand off to another harness…**: choose the target
+harness, and if you want an account, a model (by that harness's own name) and a
+reason, then press **Hand off**.
+
+```
+archeus handoff <session> --to <harness> [--account <a>] [--model <m>] [--effort <e>]
+```
+
+A resume or hand-off that had not started when Core was restarted is dropped.
+Ask again.
+
+## Executions and their output
+
+Open a mission, go to the **Now** tab and follow the "attempt" link of a task.
+The list shows the state, harness, model, account and why the attempt ended.
+
+| State | Meaning |
+|---|---|
+| Starting, Running | The agent is starting or working. |
+| Awaiting approval | It waits for your answer. |
+| Pausing, Paused | It is stopping at the next tool call, or stopped. |
+| Handing off, Handed off | The work is moving to a new attempt. |
+| Stopping, Killed | It is being stopped, or was. |
+| Exited ok — not verified | It finished. Its result has not been checked yet. |
+| Ended error | It ended with an error. |
+| Ended: approval rejected | You rejected what it asked for. |
+| Lost — Core is reconciling | Core lost track of the process and is checking. |
+| Abandoned | It was given up. |
+
+The **Output** tab shows the last 200 events. It is updated when Archeus records
+a change to the execution, so it can be behind what the agent is doing. The
+**Checkpoints** tab holds the summary Archeus makes when a run that started
+ends.
+
+**Stop** kills the agent's process; the mission then waits for you. **Hand off**,
+on a running execution, moves the work to a new attempt. Archeus also hands off
+on its own when the agent's context is nearly full.
+
+`archeus executions` does not list executions. It manages what an execution is
+allowed to inherit from your own setup.
+
+## When an account reaches its limit
+
+| What happens | What Archeus does |
+|---|---|
+| The provider refuses because of a limit | The account shows **Limited** until the reset time. If no time is given, one hour. |
+| Usage reaches the account's allocation ceiling | No more work runs past it. |
+
+In both cases running work on that account is handed off and continues in a new
+attempt, on whichever account can take it. These stops do not use up the task's
+attempts. If the account has no settings for use in Archeus, the work is stopped
+instead.
+
+If no other account can take it, what happens depends on the account's
+**Fallback** setting:
+
+| Fallback | Meaning |
+|---|---|
+| yes | Work may run there past the ceiling. |
+| ask me first | You get an approval. The mission waits. |
+| never | It does not run there. |
+
+An account at 100 % of its limit is not used as a fallback. When nothing can run
+a task, the mission is Blocked and Attention says "No resource can run this
+mission", with the reset time when it is known. After the limit resets, press
+**Resume**.
+
+Set this under **Control → Resources → Change this account's policy…**: priority
+(lower is tried first), allocation ceiling, reserves, fallback, budgets for
+tokens per day, cost per day and attempts at once, and which projects may use
+the account. Press **Save policy**.
+
+To see usage:
+
+```
+archeus top --once [--by account|mission|pass]
+```
