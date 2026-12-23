@@ -1144,6 +1144,12 @@ board note 9, 2026-10-21). The host bug is a separate card, T-143 (board note 9:
   through closed exact program/subcommand tables after strict scan, with no policy host. This path
   remains; it cannot open automatic allow. Offline proof imports baseline versions only in child
   processes. No new live legacy fallback or intersection guard is introduced.
+  **Changed 23 Dec 2026 (owner decision Q466):** the cap no longer halts. A capped call that policy
+  allows asks (an ordinary action approval, uncharged wait). For a plain `exec` command the yes is
+  remembered for that exact command and folder for the rest of the mission (p9-design-gate §8.3).
+  Table membership and `command_context` are unchanged: nothing became automatically allowed.
+  The first-build classifier (`canonical.command`) is now also read live, by `plain_command`, to
+  decide only whether a yes may be remembered; it never makes a call eligible to run unasked.
 - **No URL or remote rows.** No curl/wget/ssh/scp/sftp/rsync or git remote forms. Later rows must
   await T-143 (curl/wget) or T-155 (ssh/scp/sftp/rsync/git remote forms), derive
   policy host from exact validated destination operands, and define redirects/proxies/multiple

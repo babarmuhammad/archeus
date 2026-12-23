@@ -47,6 +47,9 @@ LIVE = ('PENDING', 'APPROVED')
 #: decided for good: an expiry sweep never decodes these (the worker's discovery and expire_due share it)
 SETTLED = states.terminal('approval')
 PLANNING_STATES = ('REASONING', 'PLANNING', 'REPLANNING')
+#: what an action approval says it covers when a yes is remembered (Q466), and why it asks
+REMEMBERED = 'this exact command, for this mission'
+UNVETTED = 'Archeus cannot vet this command, so it asks although the rules allow it'
 #: the pre-P15 reading of "paired", for clients registered before P15 recorded
 #: an `origin`; a local client satisfies step-up (D16, p15-design-gate §6.6)
 PAIRED_PLATFORMS = ('ios', 'android')
@@ -426,7 +429,7 @@ def live_or_supersede(tx, actor, h, policy_version, step_up):
 
 
 def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, task=None,
-            execution_id=None, approval_id=None, undeclared=()):
+            execution_id=None, approval_id=None, undeclared=(), remember=None):
     """The live approval of identity *h*, or a new PENDING one (§19: the
     same thing asked twice finds the same row). The action hash covers neither
     step-up nor the policy version (D7), so a live row asked under an older policy
@@ -435,6 +438,12 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
     got = live_or_supersede(tx, actor, h, ctx.get('policy_version'), step_up)
     if got is not None:
         return got.entity, False
+    presented = dict(_presented(tx, kind, mission, plan, task, items, why, step_up, undeclared),
+                     unclassified=bool(ctx.get('unclassified')))
+    if remember is not None:
+        presented.update(scope=REMEMBERED, reusable=REMEMBERED, remember=remember)
+        presented['consequences']['approve'] = ('the command runs, and runs again without asking '
+                                                'for the rest of this mission')
     a = entities.Approval(
         id=approval_id or ids.new_id('approval'), kind=kind,
         subject=Ref({'action': 'execution', 'start': 'mission'}.get(kind, kind),
@@ -444,8 +453,7 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
         plan_id=plan and plan.id, plan_version=plan and plan.plan_version,
         plan_digest=plan and plan.digest,
         task_id=None if task is None else task.id, execution_id=execution_id,
-        presented=dict(_presented(tx, kind, mission, plan, task, items, why, step_up, undeclared),
-                       unclassified=bool(ctx.get('unclassified'))),
+        presented=presented,
         items=tuple({'task': i['task'], 'action': i['action']} for i in items),
         expires_at=_plus(tx.now, TTL[kind]), policy_decision_id=decision_id,
         policy_version=ctx.get('policy_version'))
@@ -896,7 +904,8 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
         new, _new = request(tx, actor=actor, kind=a.kind, mission=mission, plan=plan, task=task,
                             items=items, h=a.action_hash, decision_id=d.id,
                             why=[i['reason'] for i in items], ctx=ctx,
-                            execution_id=a.execution_id, approval_id=new_id)
+                            execution_id=a.execution_id, approval_id=new_id,
+                            remember=a.presented.get('remember'))
         return new
     stale = _superseded_if_stale(tx, actor, row, ctx['policy_version'],
                                  any(i.get('step_up') for i in items), ask)
@@ -1044,11 +1053,46 @@ def next_expiry(conn):
 
 # ── the action stage (its caller is P11's hook) ─────────────────────────────
 
-def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=False):
+def _vetted_would_pass(policy, action, ctx, branch):
+    """Would the rules allow this command if Archeus could vet it: plain `exec` in the task's
+    folder, still judged as every class the task holds? A restrictive rule about a path, host or
+    environment cannot be ruled out for an unvetted command, so it counts as asking."""
+    if any(r['decision'] in R.RESTRICTIVE
+           and set(r.get('match') or ()) - {'command_glob', 'branch_glob'} for r in ctx['rules']):
+        return False
+    vetted = Action(action_class='exec', target=action.target, argv=action.argv, paths=('.',),
+                    branch=branch)
+    return judge(policy, vetted, dict(ctx, unclassified=True))['decision'] in (
+        'ALLOW', 'ALLOW_WITHIN_BOUNDARY')
+
+
+def _remembered(conn, mission_id, action, cwd, policy_version, now):
+    """The user's yes of this mission to exactly this action from this folder, or None. Their
+    latest answer counts: two runs may have asked at once, and a no after the yes ends it."""
+    asked = [r.entity for r in rows.where(conn, entities.Approval, mission_id=mission_id)
+             if r.entity.kind == 'action' and r.entity.decision
+             and r.entity.presented.get('remember') == cwd
+             and [x['action'] for x in r.entity.items] == [action]]
+    a = max(asked, key=lambda a: a.decided_at or '', default=None)
+    if (a is not None and a.decision == 'approve'
+            and (a.state == 'CONSUMED' or a.state == 'APPROVED' and a.expires_at
+                 and a.expires_at > now)
+            and not _stale(a, policy_version, False)):
+        return a
+    return None
+
+
+def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=False,
+                    capped=False, remember=None):
     """May this execution perform this exact action now? ALLOW / DENY, or ASK
     with the approval to wait for; an APPROVED action approval of exactly
     this identity allows it ONCE and is CONSUMED (single-use, X09). Records
-    the decision; moves no execution or task — halting and resuming is P11's."""
+    the decision; moves no execution or task — halting and resuming is P11's.
+
+    *capped*: a command Archeus cannot vet, which asks even where the rules allow
+    it. *remember*: the folder (relative to the workspace) of a command whose yes
+    may be remembered; the same action from there is then allowed for the rest of
+    the mission."""
     from .commands import active_plan
     if not isinstance(action, Action):
         action = Action(**action)
@@ -1071,6 +1115,11 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
         d = record(tx, decision='DENY', outcome='deny', items=[item],
                    reason='plan v%d is not in force or not intact' % plan.plan_version, **kw)
         return {'decision': 'DENY', 'policy_decision_id': d.id}
+    once = (remember is not None and item['decision'] != 'DENY'
+            and (capped or item['decision'] == 'ASK')
+            and _vetted_would_pass(policy, action, ctx, e.branch))
+    if item['decision'] != 'DENY' and (once or capped and item['decision'] != 'ASK'):
+        item.update(decision='ASK', reason=UNVETTED)
     if item['decision'] == 'ASK':
         a = _usable(tx.conn, h, tx.now, ctx['policy_version'], bool(item.get('step_up')))
         if a is not None and a.presented.get('unclassified') and not unclassified:
@@ -1082,6 +1131,13 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
             d = record(tx, decision='ALLOW', outcome='allow', items=[item], approval_id=a.id,
                        reason='allowed once by approval %s' % a.id, **kw)
             return {'decision': 'ALLOW', 'policy_decision_id': d.id, 'approval_id': a.id}
+        yes = once and _remembered(tx.conn, mission.id, item['action'], remember,
+                                   ctx['policy_version'], tx.now)
+        if yes:
+            item['covered_by'] = yes.id
+            d = record(tx, decision='ALLOW', outcome='allow', items=[item], approval_id=yes.id,
+                       reason='allowed by approval %s for the rest of this mission' % yes.id, **kw)
+            return {'decision': 'ALLOW', 'policy_decision_id': d.id, 'approval_id': yes.id}
         d = record(tx, decision='ASK', outcome='ask', items=[item], reason=item['reason'], **kw)
         live = live_approval(tx.conn, h)
         if live is not None and live.entity.state == 'APPROVED' and (
@@ -1090,7 +1146,8 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
                            reason=_lapsed(live.entity.expires_at))
         a, _new = request(tx, actor=actor, kind='action', mission=mission, plan=plan,
                           task=task, execution_id=execution_id, items=[item], h=h,
-                          decision_id=d.id, why=[item['reason']], ctx=ctx)
+                          decision_id=d.id, why=[item['reason']], ctx=ctx,
+                          remember=remember if once else None)
         return {'decision': 'ASK', 'policy_decision_id': d.id, 'approval_id': a.id}
     allowed = item['decision'] != 'DENY'
     d = record(tx, decision=item['decision'], outcome='allow' if allowed else 'deny',

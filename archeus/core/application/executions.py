@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -36,7 +37,8 @@ from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
-from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
+from ..execution.canonical import (COMMAND_FIELDS, _stored_command, needs_command_cap,
+                                  plain_command)
 from . import authorization, lifecycle, peer_hold
 from .attention import DENIAL_PAUSE
 from .commands import Missions, active_plan
@@ -1532,10 +1534,19 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     worst, reasons, asked = 'allow', [], None
     approved = bool(actions)
     denier = asker = None          # the action that decided the answer; the chip names it
+    tool, tool_input = (request or {}).get('tool'), (request or {}).get('input')
+    capped = needs_command_cap(tool, tool_input, unclassified) and not (
+        isinstance(command_eligibility, Allowed) and command_eligibility.row_id)
+    remember = None
+    if len(actions) == 1 and destructive is None and plain_command(tool, tool_input):
+        # the folder is part of what was approved: the same words elsewhere run something else
+        remember = os.path.normcase(os.path.relpath(os.path.realpath(
+            request.get('cwd') or e.workdir), os.path.realpath(e.workdir)))
     for a in actions:
         got = authorization.evaluate_action(tx, actor=actor, policy=policy,
                                             execution_id=e.id, action=a,
-                                            unclassified=unclassified and a is not destructive)
+                                            unclassified=unclassified and a is not destructive,
+                                            capped=capped, remember=remember)
         approved = approved and got['decision'] == 'ALLOW' and bool(got.get('approval_id'))
         if got['decision'] == 'DENY':
             worst = 'deny'
@@ -1551,9 +1562,8 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
         _fire(tx, e.id, 'hook_asked', actor, 'waiting for approval %s' % asked['approval_id'])
         return _hook_answer(tx, actor, e, seq, 'halt', 'waiting for your approval (%s)'
                             % asked['approval_id'], _current(asker))
-    if needs_command_cap(request.get('tool'), request.get('input'), unclassified) and not (
-            isinstance(command_eligibility, Allowed) and command_eligibility.row_id
-            or approved):
+    # evaluate_action asks for every capped action: this holds a call that gave none
+    if capped and not approved:
         return _hook_answer(tx, actor, e, seq, 'halt', 'command form needs review',
                             {'action_class': 'exec', 'label': 'command'})
     return _hook_answer(tx, actor, e, seq, 'allow', '', act)

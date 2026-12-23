@@ -426,6 +426,14 @@ never CONSUMED: it is a standing authorisation of an immutable version, not a on
 
 ### 8.3 Remembered approvals [new]
 
+**Changed 23 Dec 2026 (owner decision Q466).** One case is now remembered. A shell command that
+the rules allow and Archeus cannot vet asks, and the user's yes covers the same action (tool, whole
+command text by digest, folder) for the rest of the mission, across its tasks, executions and plan
+versions. It is shown on the card before it is given ("this exact command, for this mission"), is
+never a rule, never crosses missions, and ends with a policy change. It never applies to another
+action class, to a command a rule asks or denies by itself, or to a command that may delete, push,
+deploy or install.
+
 **Never implicit.** "Always allow this" is a **rule**, created by an `admin` device through
 `POST /v1/policies/rules` — a separate command the approval card may prefill (P16), never a side
 effect of approving. So an approval cannot widen its own scope, and a scope is only ever widened by
@@ -867,12 +875,12 @@ no tokens in query strings. P9 adds the application-layer principal check (§8.5
 | X01 | replay of an old approval on a new version | hash binds plan id + version + digest; same-transaction supersession | I-A07, M09 |
 | X02 | action-hash mismatch / forged decide body | the client echoes the row's hash; the server computes every hash; guard compares | I-A05, M10 |
 | X03 | plan-version substitution (approval for v1 used for v2; v2 of another mission) | `plan_id`, `mission_id` in the binding (P1's `plan_version`-only hash collided across missions) | U-H2, M16 |
-| X04 | scope escalation (a plan/task approval covering more) | coverage is per exact item; no "remember"; rules only by admin | I-A09, M13 |
+| X04 | scope escalation (a plan/task approval covering more) | coverage is per exact item; no "remember"; rules only by admin. Q466 (23 Dec 2026): one remembered case, an unvetted plain shell command (§8.3) | I-A09, M13 |
 | X05 | policy inheritance abuse (a deeper rule or a profile loosening a locked rule) | locked rules always in `effective`; profiles unlocked | U-R4, M04, M23 |
 | X06 | stale approval (context changed) | currency at approve, with the retention floor fail-closed | I-A10, M08 |
 | X07 | superseded approval | SUPERSEDED in the supersession transaction; binding re-checked | I-A08 |
 | X08 | duplicate approval rows | partial unique index | I-A12, M25 |
-| X09 | approval replay of a single-use action approval | CONSUMED on first covered use | I-A14, M12 |
+| X09 | approval replay of a single-use action approval | CONSUMED on first covered use. Q466 (23 Dec 2026): a remembered command is allowed again by its CONSUMED approval (§8.3) | I-A14, M12 |
 | X10 | concurrent approvals from two devices | single writer; idempotent same decision | I-A13 |
 | X11 | conflicting policies | deterministic strictest + recorded conflicts | U-R6 |
 | X12 | forged client requests (another principal, missing scope, cross-site) | route scope (P3.5b) + application principal check; brain / execution principals can never approve | judge G6, I-A15, M22 |
@@ -1115,7 +1123,7 @@ The table below is the decision pass as proposed:
 | D5 | Profiles as rule bundles (§5.2 table), GLOBAL baseline `careful`, USER default `standard`, MISSION optional, two-rule locked floor; set by `admin` only; mission auto-start unchanged (P16) | spec + new encodings | accept |
 | D6 | Plan items = declared ∪ implied-by-capabilities; `Action.paths` (additive); implicit locked-ASK TASK contract rule at dispatch/action | new | accept |
 | D7 | **`action_hash` = sha256(kind, binding {mission, plan id, version, digest, task, execution}, items) and EXCLUDES the policy version**, which is recorded on decisions/approvals and re-evaluated at every use. Replaces P1's `action_hash(action, policy_version, plan_version)`. *Alternative:* keep the policy version in the hash as domain-model §9.3 / plan §27 say — then every rule edit invalidates every pending approval and P9 needs a new approval edge (PENDING → SUPERSEDED on `policy_changed`) plus a re-ask path | new, **changes P1** | accept (the alternative is coherent but costs a machine change) |
-| D8 | Approval subjects `plan` / `task` (new) / `action`; plan and task approvals reusable for their version's / task's lifetime, never CONSUMED, expire only while PENDING (24 h); action approvals single-use, 2 h | new | accept |
+| D8 | Approval subjects `plan` / `task` (new) / `action`; plan and task approvals reusable for their version's / task's lifetime, never CONSUMED, expire only while PENDING (24 h); action approvals single-use, 2 h. Q466 (23 Dec 2026): except an unvetted plain shell command, remembered per mission (§8.3) | new | accept |
 | D9 | Eligibility = in force + intact + (approve only) current, with the retention floor fail-closed; **dispatch does not re-judge context currency** (it would deadlock on the mission's own commits); `current` keeps P8's meaning, the view gains `in_force` / `eligible` | clar, **narrows the request's wording** | accept |
 | D10 | Mission `approve` becomes a guarded edge (an APPROVED plan approval with the recomputed hash) | new, **P3 table** | accept |
 | D11 | New edge **`REASONING → BLOCKED: plan_denied`** (guarded); PLANNING / REPLANNING wait in place; `PLANNING_BLOCKS += policy`. *Alternative:* reuse `challenge_raised` (no table change, but it conflates "not authorised" with "challenged") | new, **P3 table** | accept |

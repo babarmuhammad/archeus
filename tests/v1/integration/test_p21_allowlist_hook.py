@@ -27,6 +27,13 @@ NEAR_MISSES = (
 )
 
 
+def _asked(x, e, answer):
+    """The call halted for one approval of this execution, which now waits for it."""
+    (a,) = [a for a in x.all(entities.Approval) if a.execution_id == e.id]
+    assert x.state(e.id).state == 'AWAITING_APPROVAL'
+    return answer == {'decision': 'halt', 'reason': 'waiting for your approval (%s)' % a.id}
+
+
 @pytest.fixture
 def hook(x, monkeypatch, request):
     for cls in ACTION_CLASSES:
@@ -77,13 +84,10 @@ def test_each_row_allows_through_manager_and_records_chip(hook, row_id, command)
 def test_each_near_miss_holds_with_allow_all_classes_policy(hook, command):
     x, e, serve, evidence = hook
     assert isinstance(classify(command, evidence[0]), Held)
-    assert serve(command) == {'decision': 'halt', 'reason': 'command form needs review'}
-    assert _current(x, e.id) == {
-        'action_class': 'exec', 'label': 'command', 'decision': 'halt', 'seq': 1}
-    assert x.state(e.id).state == 'RUNNING'
-    assert not [a for a in x.all(entities.Approval) if a.execution_id == e.id]
+    assert _asked(x, e, serve(command))
+    assert _current(x, e.id)['decision'] == 'halt'
     decisions = [d for d in x.all(entities.PolicyDecision) if d.execution_id == e.id]
-    assert any(d.stage == 'action' and d.decision == 'ALLOW' for d in decisions)
+    assert [d.decision for d in decisions if d.stage == 'action'] == ['ASK']
 
 
 @pytest.mark.parametrize('command', (
@@ -119,7 +123,7 @@ def test_each_matched_row_still_obeys_policy_deny(hook, row_id, command):
 def test_missing_profile_holds_every_row(hook, command):
     x, e, serve, evidence = hook
     evidence[0] = None
-    assert serve(command) == {'decision': 'halt', 'reason': 'command form needs review'}
+    assert _asked(x, e, serve(command))
 
 
 @pytest.mark.parametrize('command', (
@@ -163,7 +167,7 @@ def test_missing_trusted_evidence_holds(hook, context, command):
 def test_operand_free_discovery_without_directory_evidence_holds(hook, command, paths):
     x, e, serve, evidence = hook
     evidence[0] = replace(CONTEXT, paths=paths)
-    assert serve(command) == {'decision': 'halt', 'reason': 'command form needs review'}
+    assert _asked(x, e, serve(command))
     assert isinstance(classify(command, evidence[0]), Held)
 
 
@@ -293,8 +297,7 @@ def test_destructive_held_command_denies_before_hold(x, allow_all):
 ))
 def test_every_executor_miss_halts(hook, tool, command):
     x, e, serve, evidence = hook
-    assert serve(command, tool=tool) == {
-        'decision': 'halt', 'reason': 'command form needs review'}
+    assert _asked(x, e, serve(command, tool=tool))
 
 
 @pytest.mark.parametrize('tool,tool_input', (
@@ -342,8 +345,7 @@ def test_command_shaped_input_of_a_non_executor_is_held(hook, tool, field):
 @pytest.mark.parametrize('tool', ('Bash', 'PowerShell', 'pwsh.exe', 'CMD'))
 def test_an_executor_name_is_held_without_a_command_field(hook, tool):
     x, e, serve, evidence = hook
-    assert serve(None, tool=tool, input={}) == {
-        'decision': 'halt', 'reason': 'command form needs review'}
+    assert _asked(x, e, serve(None, tool=tool, input={}))
 
 
 @pytest.mark.parametrize('tool,command', (('pwsh', 'Remove-Item -Recurse x'), ('cmd', 'del /s x'),

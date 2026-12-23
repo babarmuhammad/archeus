@@ -154,8 +154,8 @@ MUTATIONS = [
      "    missions.router.route(None, 0) if hasattr(missions, 'router') else None\n",
      [B + '::test_E2_policy_never_routes_spawns_executes_verifies_or_reviews']),
     ('M19', 'P11 execution invoked from authorisation', AUTH,
-     "def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=False):\n",
-     "def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=False):\n"
+     "                    capped=False, remember=None):\n",
+     "                    capped=False, remember=None):\n"
      "    import archeus.harnesses.fake as _f\n"
      "    _f.FakeHarness().start if False else None\n",
      [B + '::test_E1_policy_imports_no_later_phase_resource_or_process_module']),
