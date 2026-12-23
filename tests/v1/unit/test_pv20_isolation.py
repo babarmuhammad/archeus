@@ -2210,7 +2210,7 @@ class TestPhaseAContainment:
                  "    subprocess.run(['icacls', path])\n")
         out = _boundary_violations(ast.parse(probe), 'tools/pv20_appc/na_probe.py')
         assert [v[2] for v in out] == ['icacls']
-        assert _boundary_violations(ast.parse(probe), 'tools/pv20_appc/nb_probe.py')
+        assert _boundary_violations(ast.parse(probe), 'tools/pv20_appc/nb2_probe.py')
 
     def test_no_acl_mutation_primitive_exists_in_production_code(self):
         found, scanned = [], 0

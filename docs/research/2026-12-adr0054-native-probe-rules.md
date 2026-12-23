@@ -184,9 +184,36 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ## 4. N-b: the pipe DACL admits only the execution's AppContainer SID
 
-> **Do not run as written (2026-12-23, before any run).** Microsoft's page "Implementing an AppContainer" says that access needs both portions of the token: the user (or a group of the user) and the package SID, and that the permitted access is what both are granted. The DACL below grants the package SID alone, so helper A would be refused too, and the rules would call that a FAIL of the pipe approach. Granting the user as well makes A work and lets every ordinary program of that user open the pipe by name.
->
-> The transport has changed since these rules were written: Core opens both ends and hands the client end to one program (N-d, N-c2, both PASS), so no program in a container needs to open the pipe by name. What is left to show is the reverse: no container can. The owner decides on the new question (Q487); until then N-b stays required and has not run.
+### 4.0 Replaced by N-b2 (Q487, 2026-12-23)
+
+**Why replaced, before any run.** Microsoft's page "Implementing an AppContainer" says that access needs both portions of the token: the user (or a group of the user) and the package SID, and that the permitted access is what both are granted. The older rules grant the package SID alone, so helper A would be refused too and the run would be called a FAIL of the pipe approach. Granting the user as well makes A work and lets every ordinary program of that user open the pipe by name.
+
+The transport has changed since those rules were written: Core opens both ends and hands the client end to one program (N-d, N-c2, both PASS), so no program in a container needs to open the pipe by name. What is left to show is the reverse.
+
+**Claim.** A program in an AppContainer that knows the name of Core's pipe cannot open it in the moment between Core creating the pipe and Core opening the client end.
+
+**Preconditions.** Section 2, and the owner's word for one run, naming the helper: `tools/pv20_appc/nb2_helper.cs`, compiled on the test machine as in Q475. No file ACL is changed; the DACLs are those of the probe's own two pipes.
+
+**Steps**, by `tools/pv20_appc/nb2_probe.py`:
+
+1. One new profile with zero capability SIDs, one kill-on-close Job, the helper staged into the profile folder.
+2. Main pipe: created as N-d creates it (duplex, first instance only, no remote client, one instance), with a DACL that holds one entry, read and write for this user. The DACL is read back. Nobody has opened the client end.
+3. The helper, in the container, asks for read and write, then for write, then for read, and reports the Windows error of each. It then ends.
+4. The probe opens the client end by the same name, as Core does.
+5. Control, on a second pipe: the DACL also grants the profile's SID, and the pipe has a low label. The helper asks for read and write and writes a marker. The probe reads it and the client's PID.
+6. Cleanup and snapshot, as in section 5.0.
+
+**PASS, all of these:** all three attempts on the main pipe ended with 5 (access denied); the DACL read back is the one entry; the helper ended with 0; the probe then opened the pipe itself, which shows that the name was right and the instance free; the helper's token was an AppContainer token with this profile's SID, both times; in the control the helper opened the pipe, its marker arrived and the client's PID was the helper's; profile deleted, snapshots equal, source unchanged.
+
+**FAIL:** any of the three attempts opened the main pipe, by a program whose token carried this profile's SID. The control does not matter for this: it only shows that a refusal means something.
+
+**INCONCLUSIVE:** everything else, by name. Error 2 (not found) or 231 (busy) in place of 5 is no refusal by the DACL.
+
+**After the run.** One run; a result that is not PASS is not repeated without the owner's word. A PASS binds this Windows build and this DACL: product code must create its pipe with the same single entry and needs its own test of it. An ordinary program of the same user outside any container is not covered: it can open the pipe by name in that moment, and Core notices, because its own open then fails with 231.
+
+**Checked before these rules were committed, without a container:** the DACL is written and read back as meant; the helper reports 5 three times on a pipe that does not admit this user, and opens one that does; a second open of a taken pipe gives 231. This is no run of N-b2.
+
+### 4.0a The older N-b (not run, not to be run)
 
 **Purpose.** Settles ADR-0054 open point 2 (`ADR-0054.md:87`) and risk R2 (build plan `:196`). It replaces the contradictory T-064 pipe record with a fixed pass rule. It tests both halves: the granted SID can use the pipe, and a different AppContainer cannot.
 
@@ -267,7 +294,7 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 
 **What each outcome changes.** PASS: the claim holds for this way of launching on this Windows build. It binds the probe; product code needs its own test of the same property. FAIL: the handle is not handed over this way, and the owner decides. Neither result switches anything on.
 
-**Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b, which stays required: N-b shows that another container cannot *open* the pipe, N-c2 that no other program is *given* it.
+**Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b (now N-b2), which stays required: it shows that a container cannot *open* the pipe, N-c2 that no other program is *given* it.
 
 **Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes; both runs are below. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
 
@@ -534,7 +561,7 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 
 0. **N-d0** (CLI starts in a new AppContainer, launch only). First, per A-ND0-1206 (the owner's written order change). Supervised, about 30 min, after the coordinator has reviewed the fyq889 script. It does not replace N-d and its PASS is not a pass for N-d.
 1. **N-a** (loopback). Because N-d's question depends on whether the container can reach loopback.
-2. **N-b** (pipe DACL). Gives the pipe that N-c and N-d use.
+2. **N-b2** (Q487; it replaces N-b, section 4.0). A program in a container cannot open Core's pipe by name. Nothing else depends on it.
 3. **N-c** (pipe origin). Needs N-b PASS.
 4. **N-d** (CLI hop, relay-in-container per A-Q1-1206). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
@@ -552,7 +579,7 @@ Build plan Q1 recommended N-d first (`:179`). The owner has not adopted that ord
   - any unexpected write outside the probe temp root;
   - any change to a file in the repo, or to `NATIVE_RUN_ENABLED`, `A4_ENFORCED`, the pins or the activation switches.
 - **N-a FAIL or INCONCLUSIVE** stops N-b to N-d too. The reach question is unanswered, and the rest assumes it. N-e may run only with the owner's word.
-- **N-b FAIL or INCONCLUSIVE** stops N-c and N-d. N-e may run.
+- **N-b2 FAIL or INCONCLUSIVE** stops nothing else: N-c2 and N-d have run. The result goes to the owner.
 - **N-c FAIL or INCONCLUSIVE** stops N-d. N-e may run.
 - **N-d FAIL or INCONCLUSIVE** stops slice 7 only. N-e may run.
 - **One run per probe.** An INCONCLUSIVE or FAIL result is not rerun in the session. A rerun needs the owner's written word, recorded in the run record.

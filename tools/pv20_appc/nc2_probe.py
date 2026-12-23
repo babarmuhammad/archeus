@@ -121,6 +121,12 @@ def control_faults(c):
     return [why for ok, why in checks if not ok]
 
 
+def cleanup_faults(o):
+    return ['cleanup difference: ' + why for key, why in (
+        ('deleted', 'the profile was not deleted'), ('snapshot_same', 'the snapshot differs'),
+        ('source_unchanged', 'the helper changed')) if o.get(key) is not True]
+
+
 def verdict(o):
     """(label, reasons) by section 5.0. A control that misbehaved proves nothing either way."""
     m, fails, unknown = o.get('main') or {}, [], []
@@ -157,10 +163,7 @@ def verdict(o):
     for role in ('chosen', 'bystander'):
         if m.get(role + '_identity') is not True:
             unknown.append('the token of the %s was not this AppContainer' % role)
-    for key, why in (('deleted', 'the profile was not deleted'), ('snapshot_same', 'the snapshot differs'),
-                     ('source_unchanged', 'the helper changed')):
-        if o.get(key) is not True:
-            unknown.append('cleanup difference: ' + why)
+    unknown += cleanup_faults(o)
 
     if control:     # never PASS, never FAIL; what was seen stays in the reasons
         return INCONCLUSIVE, unknown + ['seen but not counted: ' + f for f in fails]
@@ -169,8 +172,9 @@ def verdict(o):
     return (INCONCLUSIVE, unknown) if unknown else (PASS, [])
 
 
-def run_pipe(b, job, sid, root, helper, pipe, tag, bystander_holds, procs, ends, facts):
-    """Steps 2 to 6 of section 5.0 on one pipe; step 7 when *bystander_holds*."""
+def run_pipe(b, job, sid, root, helper, pipe, tag, procs, ends, facts):
+    """Steps 2 to 6 of section 5.0 on the main pipe; step 7 on the control."""
+    bystander_holds = tag == 'control'
     out_dir = root / 'tmp'
     server, client = b.open_pipe(pipe)
     ends.update(server=server, client=client)
@@ -243,8 +247,15 @@ def run_pipe(b, job, sid, root, helper, pipe, tag, bystander_holds, procs, ends,
 
 
 def run_nc2(b, helper, helper_sha256, record):
-    name = PROFILE_PREFIX + secrets.token_hex(6)
-    record.update(probe='N-c2', profile=name, sid=SID_REDACTED)
+    return run_contained(b, helper, helper_sha256, record, probe='N-c2', prefix=PROFILE_PREFIX,
+                         body=run_pipe, judge=verdict)
+
+
+def run_contained(b, helper, helper_sha256, record, *, probe, prefix, body, judge):
+    """One run of *body* on a main and a control pipe, inside one new profile and one Job, with
+    the snapshots around it and the cleanup after it. N-b2 uses it too."""
+    name = prefix + secrets.token_hex(6)
+    record.update(probe=probe, profile=name, sid=SID_REDACTED)
     o = {'error': None, 'main': {}, 'control': {}, 'deleted': False, 'snapshot_same': False,
          'source_unchanged': False}
     record['checks'] = o
@@ -272,11 +283,10 @@ def run_nc2(b, helper, helper_sha256, record):
             raise ProbeStepError('staged helper differs', staged['sha256'])
         (root / 'tmp').mkdir(parents=True, exist_ok=True)
         job = b.create_job()
-        for tag, holds in (('main', False), ('control', True)):
+        for tag in ('main', 'control'):
             ends = {}
             pipes.append(ends)
-            run_pipe(b, job, sid, root, staged['path'], '%s.%s' % (name, tag), tag, holds,
-                     procs, ends, o[tag])
+            body(b, job, sid, root, staged['path'], '%s.%s' % (name, tag), tag, procs, ends, o[tag])
     except Exception as exc:
         failed('run', exc)
     finally:
@@ -315,7 +325,7 @@ def run_nc2(b, helper, helper_sha256, record):
     after = attempt('snapshot', b.snapshot)
     o['snapshot_same'] = after == before
     record['snapshot_read'] = {k: bool(str(v).strip()) for k, v in before.items()}
-    record['verdict'], record['reasons'] = verdict(o)
+    record['verdict'], record['reasons'] = judge(o)
     return record
 
 
@@ -372,9 +382,14 @@ def now():
 
 
 def main(argv=None, *, bindings_factory=None, owner=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    return command(argv, doc=__doc__, plan=plan, env=OWNER_ENV, name='nc2', run=run_nc2,
+                   bindings_factory=bindings_factory or native_bindings, owner=owner)
+
+
+def command(argv, *, doc, plan, env, name, run, bindings_factory, owner):
+    ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument('--run', action='store_true')
-    ap.add_argument('--helper', default=None, help='the compiled nc2_helper.cs')
+    ap.add_argument('--helper', default=None, help='the compiled %s_helper.cs' % name)
     ap.add_argument('--helper-sha256', default='')
     ap.add_argument('--out', default=None, help='JSON record path, outside the probe root')
     args = ap.parse_args(argv)
@@ -383,24 +398,24 @@ def main(argv=None, *, bindings_factory=None, owner=None):
         for step in plan(args.helper):
             print(step)
         return 0
-    supplied = os.environ.get(OWNER_ENV)
+    supplied = os.environ.get(env)
     if not supplied or supplied != (owner or owner_commit)():
-        print('refused: %s is not the commit of %s' % (OWNER_ENV, DOC))
+        print('refused: %s is not the commit of %s' % (env, DOC))
         return 2
     if not args.helper or not args.helper.lower().endswith('.exe') or not Path(args.helper).is_file():
-        print('refused: --helper must be the compiled nc2_helper.cs')
+        print('refused: --helper must be the compiled %s_helper.cs' % name)
         return 2
     wanted = args.helper_sha256.lower()
     if sha256_of(args.helper) != wanted:
         print('refused: the helper does not match --helper-sha256')
         return 2
 
-    out = args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nc2-record.json')
+    out = args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-%s-record.json' % name)
     record = {'commit': supplied, 'helper_sha256': wanted, 'windows_build': platform.version(),
               'started': now(), 'verdict': INCONCLUSIVE, 'reasons': ['the run did not finish']}
     write_record(out, record)           # a path that cannot be written must not cost the one run
     try:
-        run_nc2((bindings_factory or native_bindings)(), args.helper, wanted, record)
+        run(bindings_factory(), args.helper, wanted, record)
     except Exception as exc:  # recorded as INCONCLUSIVE, never hidden
         record.update(verdict=INCONCLUSIVE, exception='%s code=%s' % (
             type(exc).__name__, getattr(exc, 'winerror', getattr(exc, 'code', None))))
