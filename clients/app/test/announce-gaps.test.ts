@@ -154,18 +154,25 @@ test('untrusted text is written as text only, never as markup', () => {
   assert.deepEqual(assertive.html, []);
 });
 
-// OWNER: the polite region keeps only the latest held offer (pinned above), so an
-// arrival held behind a thread update in the same 5 s window is never written.
-test(
-  'OWNER: a polite offer held behind a newer one is still said, not dropped',
-  { todo: 'OWNER: latest-wins polite policy (p16 §17) drops the arrival; recommend a FIFO queue, 5 s apart' },
-  () => {
-    const polite = regions['live-polite'];
-    announce('0 things need you');
-    at(30);
-    at(1000, () => announce('1 thing needs you'));
-    at(2000, () => announce('Archeus updated mission Alpha'));
-    at(10000);
-    assert.ok(polite.texts.includes('1 thing needs you'), polite.texts.join(' | '));
-  },
-);
+// Owner answer Q478: what needs the person has its own slot, said first; the other
+// lines stay latest-wins and follow in the next window.
+test('a later line cannot replace what needs you: it is said first, the line after it', () => {
+  const said = () => regions['live-polite'].texts.filter(Boolean);
+  announce('Connected');
+  at(1000, () => announce('1 thing needs you', true));
+  at(2000, () => announce('Archeus updated mission Alpha'));
+  at(3000, () => announce('Archeus updated mission Beta'));
+  at(20000);
+  assert.deepEqual(said(), ['Connected', '1 thing needs you', 'Archeus updated mission Beta']);
+});
+
+test('a newer count replaces the held one, and steady updates do not hold it back', () => {
+  const said = () => regions['live-polite'].texts.filter(Boolean);
+  announce('Connected');
+  at(1000, () => announce('1 thing needs you', true));
+  at(1500, () => announce('2 things need you', true));
+  for (let t = 2000; t <= 9000; t += 1000) at(t, () => announce(`update ${t}`));
+  at(9500);
+  assert.deepEqual(said().slice(0, 2), ['Connected', '2 things need you']);
+  assert.ok(!said().includes('1 thing needs you'));
+});

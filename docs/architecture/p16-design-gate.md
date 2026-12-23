@@ -859,7 +859,7 @@ horizontal scroll (audited, §24).
 | keyboard | Tab order follows reading order; Ctrl/⌘+1…4, Ctrl/⌘+J, Ctrl/⌘+K, `Esc`; tablists with roving tabindex (←/→/Home/End); lists: ↑/↓ moves between rows, Enter opens | e2e (keyboard-only journey) |
 | focus management | on route change focus moves to the view's `h1` (`tabindex=-1`); opening an inspector/dialog moves focus into it and traps it (dialogs); closing restores the opener | e2e |
 | screen readers | state glyphs are `aria-hidden` with the label as text; cards are `article` with `aria-label`; Archeus messages carry `aria-roledescription`; counts in badges have text ("2 need you") | unit + axe |
-| live updates | one polite live region, rate-limited to one announcement per 5 s ("Mission *X* is now verifying"); one assertive announcement per new approval; nothing announces per execution progress frame | unit (rate limiter) |
+| live updates | one polite live region, rate-limited to one announcement per 5 s ("Mission *X* is now verifying"), where "N things need you" is said first and cannot be replaced by a later line; one assertive announcement per new approval; nothing announces per execution progress frame | unit (rate limiter) |
 | dialogs | `role=dialog`, `aria-modal`, labelled, `Esc` closes, focus trapped and restored | e2e |
 | approval flows | the canonical action is text, not an image; buttons say what they do ("Approve push", "Reject"); step-up PIN input has a label and `inputmode=numeric` | e2e |
 | colour independence | every state has glyph + label; relation tiers have line style + word | unit (presentation table has glyph and label for every class) |

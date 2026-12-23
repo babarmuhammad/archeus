@@ -509,7 +509,7 @@ function ToastRegion() {
 }
 
 // the page's one attention arrival (A-08): whatever page is open
-const arrival = new Arrival(timeline, { now: () => performance.now(), reduced: reducedMotion, announce });
+const arrival = new Arrival(timeline, { now: () => performance.now(), reduced: reducedMotion, announce: (text) => announce(text, true) });
 
 // T-1076: the same read, as a browser notification while the tab is hidden
 const notifier = new Notifier({
