@@ -53,3 +53,8 @@ def prune(tx, *, now=None, keep_days=EVENT_DAYS):
     keys = tx.execute('DELETE FROM idempotency_keys WHERE created_at < ?',
                       (iso(now - IDEMPOTENCY_TTL),)).rowcount
     return {'events': events, 'through': through, 'idempotency_keys': keys}
+
+
+def drop_answers(tx, object_id):
+    """Drop the kept answers of keyed commands that hold *object_id*, before their 24 hours end."""
+    tx.execute('DELETE FROM idempotency_keys WHERE instr(response, ?)', (object_id,))

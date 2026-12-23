@@ -10,6 +10,7 @@ distinct missions. Nothing is deleted: supersession keeps the old item as
 history, retraction keeps the row, and purge keeps a tombstone.
 """
 
+from ...infra.eventlog import retention
 from ..domain import entities, ids, instants
 from ..domain.events import new_event
 from ..domain.values import Ref
@@ -213,7 +214,7 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
                       {'title': '[purged]', 'text': '', 'anchors': (), 'constraint': None,
                        'purged': True}, actor=actor)
             # the kept answers of keyed commands (confirm, declare ...) hold the item too
-            tx.execute('DELETE FROM idempotency_keys WHERE instr(response, ?)', (e.id,))
+            retention.drop_answers(tx, e.id)
             tx.append(new_event('knowledge_item.purged', Ref('knowledge_item', e.id), actor,
                                 payload={'provenance': {'source_kind': e.source_kind,
                                                         'route_decision_id':
