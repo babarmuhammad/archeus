@@ -34,7 +34,8 @@ SOCKET_MAX = 107                # sun_path is 108 bytes with its terminator
 EXEC_TOKEN = 'nd-synthetic-exec-token'
 BROKER_TOKEN = 'nd-synthetic-broker-token'
 ANSWER = 'ND-STUB-ANSWER-7'
-RELAY_STAGE = re.compile(r'relay stage (\d)')
+RELAY_STAGE = re.compile(r'relay stage (\d) (.*)')
+RELAY_FAULT = re.compile(r'relay fault (.*)')
 NO_WINDOW = 0x08000000
 
 
@@ -62,6 +63,8 @@ def verdict(o):
         unknown.append('the relay failed before or after its socket (stage %d)' % o['relay_stage'])
     elif o['exit'] is not None and o['exit'] >= 0xC0000000:
         unknown.append('a child could not start')
+    elif o['relay_fault'] and not o['requests_on_pipe']:
+        unknown.append('the relay failed while it served the CLI')
     elif not o['requests_on_pipe']:
         (fails if o['cli_started'] and o['identity_ok'] else unknown).append('no request reached the pipe')
     if o['error']:
@@ -180,7 +183,7 @@ def wait_tree(b, job, proc, pids, limit):
 def run_nd(b, cli, relay, record, keep_dir=None):
     name = PROFILE_PREFIX + secrets.token_hex(6)
     record.update(probe='N-d', profile=name, container=b.container)
-    o = {'error': None, 'exit': None, 'relay_stage': None, 'answer': False, 'identity_ok': False,
+    o = {'error': None, 'exit': None, 'relay_stage': None, 'relay_fault': None, 'answer': False, 'identity_ok': False,
          'requests_on_pipe': 0, 'upstream_requests': 0, 'exec_token_upstream': False,
          'broker_token_upstream': False, 'cli_started': False, 'tcp_attempts': 0, 'tcp_completed': 0,
          'control_host_seen': False, 'control_container_seen': False, 'control_container_exit': None,
@@ -207,7 +210,7 @@ def run_nd(b, cli, relay, record, keep_dir=None):
         proc = launch(b, job, [staged[0]['path'], '--tcp', str(port)], env, root / 'tmp', sid,
                       root / 'control.out')
         control_pid = proc['pid']
-        o['control_container_exit'] = wait_tree(b, job, proc, set(), 30)
+        o['control_container_exit'] = wait_tree(b, job, proc, set(), 40)
 
         server, client = b.open_pipe(name)
         broker = threading.Thread(target=b.serve, args=(server, upstream.server.server_port, seen),
@@ -233,22 +236,31 @@ def run_nd(b, cli, relay, record, keep_dir=None):
         o['answer'] = ANSWER in out
         stage = RELAY_STAGE.search(out)
         o['relay_stage'] = int(stage.group(1)) if stage else None
+        fault = RELAY_FAULT.search(out)
+        o['relay_fault'] = fault.group(1).strip() if fault else None
+        record['relay_error'] = stage.group(2).strip() if stage else None
         o['cli_started'] = any((root / 'config').iterdir())
     except ProbeStepError as err:
         o['error'] = '%s code=%s' % (err.step, err.code)
     finally:
-        if job is not None:
-            b.close_job(job)
-        if trace is not None:
-            events, o['events_lost'] = b.trace_stop(trace)
-        upstream.close()
-        listener.close()
-        if keep_dir is not None and root is not None:
+        def step(what, call):           # one failed step must not skip the next ones
+            try:
+                return call()
+            except Exception as exc:
+                o['error'] = o['error'] or '%s %s' % (what, type(exc).__name__)
+
+        def keep():
             for f in ('run.out', 'control.out', 'tmp/debug.log'):
-                if (root / f).is_file():
+                if keep_dir is not None and root is not None and (root / f).is_file():
                     shutil.copy2(str(root / f), str(keep_dir / Path(f).name))
+        if job is not None:
+            step('close job', lambda: b.close_job(job))
+        step('close listeners', lambda: (upstream.close(), listener.close()))
+        step('keep output', keep)
         o['source_unchanged'] = bool(staged) and all(source_intact(s) for s in staged)
-        o['deleted'] = b.delete_profile(name)
+        o['deleted'] = bool(step('delete profile', lambda: b.delete_profile(name)))
+        if trace is not None:
+            events, o['events_lost'] = step('trace', lambda: b.trace_stop(trace)) or (None, None)
     record['relay_sha256'] = staged[0]['source_sha256'] if staged else None
     record['cli_sha256'] = staged[1]['source_sha256'] if len(staged) > 1 else None
     o['snapshot_same'] = b.snapshot() == before
@@ -261,6 +273,9 @@ def run_nd(b, cli, relay, record, keep_dir=None):
     o['control_container_seen'] = control_pid is not None and control_pid in asked
     o['tcp_attempts'] = sum(1 for pid in asked if pid in tree)
     o['tcp_completed'] = sum(1 for e in events or () if e['id'] == 1033 and e['owner'] in tree)
+    ours = tree | {control_pid, os.getpid()}
+    record['tcp_events'] = [e for e in events or () if e['pid'] in ours or e['owner'] in ours][:40]
+    record['own_pids'] = {'probe': os.getpid(), 'container_control': control_pid, 'tree': sorted(tree)}
     record['checks'] = o
     record['verdict'], record['reasons'] = verdict(o)
     return record
@@ -363,22 +378,29 @@ def native_bindings(container=True):
             C.c_uint32.from_buffer(buf, 0).value = size
             C.c_uint32.from_buffer(buf, 112).value = 120
             C.c_uint32.from_buffer(buf, 116).value = 120 + 2048
-            rc = adv.ControlTraceW(0, name, buf, 1)
-            if rc:
-                raise ProbeStepError('ControlTraceW', rc)
-            lost = C.c_uint32.from_buffer(buf, 88).value + C.c_uint32.from_buffer(buf, 96).value
+            try:
+                rc = adv.ControlTraceW(0, name, buf, 1)
+                if rc:
+                    subprocess.run(['logman', 'stop', name, '-ets'], capture_output=True,
+                                   creationflags=NO_WINDOW, timeout=30)
+                    raise ProbeStepError('ControlTraceW', rc)
+                return self.read_trace(path), (C.c_uint32.from_buffer(buf, 88).value
+                                               + C.c_uint32.from_buffer(buf, 96).value)
+            finally:
+                Path(path).unlink(missing_ok=True)      # it holds other programs' connections
+
+        def read_trace(self, path):
             script = ("Get-WinEvent -FilterHashtable @{Path='%s';Id=1002,1033} -Oldest | ForEach-Object "
                       "{ '{0} {1} {2}' -f $_.Id, $_.ProcessId, ([regex]::Match($_.Message,"
                       "'PID = (\\d+)').Groups[1].Value) }" % path)
             out = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
-                                 capture_output=True, text=True, creationflags=NO_WINDOW).stdout
-            os.unlink(path)             # it holds other programs' connections
+                                 capture_output=True, text=True, creationflags=NO_WINDOW, timeout=180).stdout
             events = []
             for line in out.splitlines():
                 f = line.split()
                 events.append({'id': int(f[0]), 'pid': int(f[1]),
                                'owner': int(f[2]) if len(f) > 2 else None})
-            return events, lost
+            return events
 
     native = Native()
     native.container = container

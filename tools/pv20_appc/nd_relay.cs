@@ -24,7 +24,7 @@ static class Relay {
       stage = 1; var core = new FileStream(new SafeFileHandle(h, true), FileAccess.ReadWrite, 1, false);
       stage = 2; var l = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
       stage = 3; l.Bind(new UnixEndPoint(a[1])); stage = 4; l.Listen(4);
-      var t = new Thread(() => { try { Serve(l, core); } catch (Exception e) { Console.Error.WriteLine("relay " + e.GetType().Name + " " + Marshal.GetHRForException(e)); } }); t.IsBackground = true; t.Start();
+      var t = new Thread(() => { try { Serve(l, core); } catch (Exception e) { Console.Error.WriteLine("relay fault " + Code(e)); } }); t.IsBackground = true; t.Start();
       stage = 5; var p = new ProcessStartInfo(a[2], string.Join(" ", a, 3, a.Length - 3)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
       p.EnvironmentVariables["ANTHROPIC_UNIX_SOCKET"] = a[1];
       using (var c = Process.Start(p)) {   // a detached relay has no console to share: it copies the output
@@ -32,9 +32,15 @@ static class Relay {
         c.OutputDataReceived += (o, d) => { if (d.Data != null) Console.Out.WriteLine(d.Data); };
         c.ErrorDataReceived += (o, d) => { if (d.Data != null) Console.Error.WriteLine(d.Data); };
         c.BeginOutputReadLine(); c.BeginErrorReadLine(); c.WaitForExit(); return c.ExitCode; }
-    } catch (Exception e) { Console.Error.WriteLine("relay stage " + stage + " " + e.GetType().Name + " " + Marshal.GetHRForException(e)); return 200 + stage; }
+    } catch (Exception e) { Console.Error.WriteLine("relay stage " + stage + " " + Code(e)); return 200 + stage; }
   }
-  static void Serve(Socket l, FileStream core) {
+  static string Code(Exception e) {
+    var s = e as SocketException;
+    return e.GetType().Name + " " + (s != null ? s.ErrorCode : Marshal.GetHRForException(e));
+  }
+  static void Serve(Socket l, FileStream core) { while (!Turn(l, core)) { } }
+  // one connection; false when it closed without a byte, so an early probe does not use up the turn
+  static bool Turn(Socket l, FileStream core) {
     using (var s = l.Accept()) using (var n = new NetworkStream(s)) {
       var buf = new byte[65536]; var m = new MemoryStream(); int need = -1, r;
       while ((need < 0 || m.Length < need) && (r = n.Read(buf, 0, buf.Length)) > 0) {
@@ -42,8 +48,10 @@ static class Relay {
         if (need < 0) { var head = Encoding.ASCII.GetString(m.GetBuffer(), 0, (int)m.Length); int i = head.IndexOf("\r\n\r\n");
           if (i >= 0) { need = i + 4; foreach (var x in head.Substring(0, i).Split('\n')) if (x.StartsWith("content-length:", StringComparison.OrdinalIgnoreCase)) need += int.Parse(x.Substring(15).Trim()); } }
       }
+      if (m.Length == 0) return false;
       core.Write(m.GetBuffer(), 0, (int)m.Length); core.Flush();
       try { while ((r = core.Read(buf, 0, buf.Length)) > 0) n.Write(buf, 0, r); } catch (IOException) { }  // broken pipe = end of answer
+      return true;
     }
   }
 }

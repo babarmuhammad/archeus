@@ -7,7 +7,7 @@ import pytest
 from tools.pv20_appc import nd_probe as P
 
 OWNER = 'c' * 40
-GOOD = {'error': None, 'exit': 0, 'relay_stage': None, 'answer': True, 'identity_ok': True,
+GOOD = {'error': None, 'exit': 0, 'relay_stage': None, 'relay_fault': None, 'answer': True, 'identity_ok': True,
         'requests_on_pipe': 1, 'upstream_requests': 1, 'exec_token_upstream': False,
         'broker_token_upstream': True, 'cli_started': True, 'tcp_attempts': 0, 'tcp_completed': 0,
         'control_host_seen': True, 'control_container_seen': True, 'control_container_exit': 100,
@@ -26,6 +26,7 @@ GOOD = {'error': None, 'exit': 0, 'relay_stage': None, 'answer': True, 'identity
     ({'requests_on_pipe': 0, 'exit': 1, 'identity_ok': False}, P.INCONCLUSIVE),
     ({'requests_on_pipe': 0, 'exit': 0xC0000022}, P.INCONCLUSIVE),
     ({'relay_stage': 5, 'exit': 205, 'requests_on_pipe': 0}, P.INCONCLUSIVE),
+    ({'relay_fault': 'IOException 5', 'requests_on_pipe': 0, 'exit': 1}, P.INCONCLUSIVE),
     ({'tcp_attempts': 1}, P.INCONCLUSIVE),
     ({'control_host_seen': False}, P.INCONCLUSIVE),
     ({'control_container_seen': False}, P.INCONCLUSIVE),
@@ -148,7 +149,7 @@ def test_a_whole_turn_passes_and_hands_the_pipe_to_the_relay_only(programs):
     assert control[3] == () and main[3] == (77,)
     assert main[1]['ANTHROPIC_AUTH_TOKEN'] == P.EXEC_TOKEN and main[1]['CLAUDE_CONFIG_DIR'].startswith(str(root))
     assert b.log.index('trace_start') < b.log.index('launch')
-    assert b.log[-4:] == ['close_client', 'close_job', 'trace_stop', 'delete_profile']
+    assert b.log[-4:] == ['close_client', 'close_job', 'delete_profile', 'trace_stop']
     assert P.EXEC_TOKEN not in json.dumps(record)
 
 
@@ -174,7 +175,21 @@ def test_a_failed_launch_still_cleans_up(programs):
     b.assign = refuse
     record = P.run_nd(b, cli, relay, {})
     assert record['verdict'] == P.INCONCLUSIVE and 'terminate' in b.log
-    assert b.log[-3:] == ['close_job', 'trace_stop', 'delete_profile']
+    assert b.log[-3:] == ['close_job', 'delete_profile', 'trace_stop']
+
+
+@pytest.mark.parametrize('broken', ['close_job', 'trace_stop', 'delete_profile'])
+def test_a_cleanup_step_that_fails_does_not_skip_the_others(programs, broken):
+    cli, relay, root = programs
+    b = Fake(root)
+
+    def fail(*_a):
+        b.log.append(broken)
+        raise OSError(5)
+    setattr(b, broken, fail)
+    record = P.run_nd(b, cli, relay, {})
+    assert record['verdict'] == P.INCONCLUSIVE
+    assert b.log[-3:] == ['close_job', 'delete_profile', 'trace_stop']
 
 
 def test_the_broker_stub_never_forwards_the_execution_token():
