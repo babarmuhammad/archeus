@@ -9,14 +9,17 @@ fails, nothing is written. The text never enters an event, a log or an
 error: only its hash and size do.
 
 Ceiling: Claude Code can write the file between the last hash check and the
-rename; no portable lock stops that.
+rename; no portable lock stops that. Archeus's own block writers
+(`claude_md.upsert_block`) are racing writers too.
 """
 
+import collections
 import difflib
 import hashlib
 import os
 import re
 import stat
+import threading
 import time
 
 from claude_sessions.lexical import tokens_estimate
@@ -35,6 +38,15 @@ KEEP = 50
 #: the hash of "there is no file"
 NO_FILE = 'none'
 BOM = b'\xef\xbb\xbf'
+#: the name `_replace` gives its temporary file; one older than STALE_S is a killed save's
+_TMP = re.compile(r'\.claude-md-[0-9]+\.tmp')
+STALE_S = 60
+_WRITING = threading.Lock()
+#: ponytail: difflib is quadratic or worse on many or repeated lines. Past either
+#: bound the lines are paired by position, so in a file with mixed endings an ending
+#: can move (a tool's block is guarded regardless: the save is refused instead)
+MATCH_LINES = 6_000
+MATCH_BUDGET = 100_000
 VERSION = re.compile(r'[0-9]{20}-[0-9a-f]{64}')
 #: a marker on a line of its own. Every block a program rewrites; the person's
 #: own ARCHEUS:KEEP fence is not one
@@ -127,50 +139,115 @@ def _lf(text):
     return re.sub(r'\r\n?', '\n', text)
 
 
+def _own_neighbours(lines, ends, old):
+    """(before, after): for each line index of *old*, the ending of the nearest line of
+    the person's own text before it, and at or after it; None where there is none."""
+    blocks, k, at, own = _blocks(old), 0, 0, []
+    for line, end in zip(lines, ends):
+        while k < len(blocks) and blocks[k][2] <= at:
+            k += 1
+        own.append(None if k < len(blocks) and blocks[k][1] <= at else end or None)
+        at += len(line) + len(end)
+    before, after = [None], [None]
+    for e in own:
+        before.append(e or before[-1])
+    for e in reversed(own):
+        after.append(e or after[-1])
+    return before, after[::-1]
+
+
+def _pairing(lines, new_lines):
+    """difflib opcodes from the old lines to the new ones."""
+    n, m = len(lines), len(new_lines)
+    head = 0
+    while head < min(n, m) and lines[head] == new_lines[head]:
+        head += 1
+    tail = 0
+    while tail < min(n, m) - head and lines[n - 1 - tail] == new_lines[m - 1 - tail]:
+        tail += 1
+    a, b = lines[head:n - tail], new_lines[head:m - tail]
+    count = collections.Counter(a)
+    if len(a) + len(b) > MATCH_LINES or sum(count[x] for x in b) > MATCH_BUDGET:
+        middle = [('replace', 0, len(a), 0, len(b))]
+    else:
+        middle = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    return ([('equal', 0, head, 0, head)]
+            + [(t, i1 + head, i2 + head, j1 + head, j2 + head) for t, i1, i2, j1, j2 in middle]
+            + [('equal', n - tail, n, m - tail, m)])
+
+
 def _with_endings(new, old):
     """*new* (LF only, as a text box gives it) with the endings *old* has: an
-    unchanged line keeps its own, a new one takes the file's commonest."""
+    unchanged line keeps its own, a changed one that of the line it replaces, and
+    an added one that of its neighbour in the person's own text."""
     parts = re.split(r'(\r\n|\r|\n)', old)
     lines, ends = parts[::2], parts[1::2] + ['']
-    common = max(set(ends[:-1]), key=ends.count) if len(ends) > 1 else '\n'
-    if set(ends[:-1]) <= {common}:
-        return new.replace('\n', common)
+    kinds = list(dict.fromkeys(ends[:-1]))       # in file order: a tie has one answer
+    if len(kinds) <= 1:
+        return new.replace('\n', kinds[0] if kinds else '\n')
+    fallback = max(kinds, key=ends.count)
+    before, after = _own_neighbours(lines, ends, old)
     new_lines = new.split('\n')
-    out = [common] * len(new_lines)
-    same = difflib.SequenceMatcher(None, lines, new_lines, autojunk=False)
-    for i, j, n in same.get_matching_blocks():
-        for k in range(n):
-            out[j + k] = ends[i + k] or common
+    out = [fallback] * len(new_lines)
+    for _tag, i1, i2, j1, j2 in _pairing(lines, new_lines):
+        for k in range(j2 - j1):
+            i = min(i1 + k, i2)
+            out[j1 + k] = (ends[i] if i < i2 and ends[i] else
+                           before[i] or after[i] or fallback)
     out[-1] = ''
     return ''.join(x + e for x, e in zip(new_lines, out))
 
 
+def _tool_spans(text):
+    """[(name, start, end)] of what Archeus's own block writers take as their blocks:
+    the guard must hold for their reading, not only for this module's."""
+    from claude_sessions import claude_md, config    # config reads the Claude home on import
+    named = [(config._GMCP_START.format(name=n), config._GMCP_END.format(name=n))
+             for n in sorted({m[1][4:] for m in _MARKER.finditer(text) if m[1].startswith('MCP:')})]
+    pairs = claude_md._ALL_BLOCKS + ((config._CONV_START, config._CONV_END), *named)
+    return [(start[5:-len(':START -->')], a, b)
+            for start, end in pairs for a, b in claude_md.block_spans(text, start, end)]
+
+
 def _blocks(text):
-    """[(name, start, end)] of the machine-written blocks. A marker without its
-    partner (no END before the next START of its name, or a lone END) owns its own
-    line only, so the person's text after it stays theirs."""
-    marks, out, i = list(_MARKER.finditer(text)), [], 0
+    """[(name, start, end, shape)] of the machine-written blocks, in file order: this
+    module's reading widened by the writers'. A marker without its partner (no END
+    before the next START of its name, or a lone END) owns its own line only, so
+    the person's text after it stays theirs; its shape says which marker it is.
+    A CRLF's carriage return belongs to the block it closes."""
+    marks, found, i = list(_MARKER.finditer(text)), [], 0
     while i < len(marks):
         m = marks[i]
         j = next((k for k in range(i + 1, len(marks)) if marks[k][1] == m[1]), None)
         if m[2] == 'END' or j is None or marks[j][2] == 'START':
-            out.append((m[1], m.start(), m.end()))
+            found.append((m[1], m.start(), m.end(), m[2]))
             i += 1
             continue
-        out.append((m[1], m.start(), marks[j].end()))
+        found.append((m[1], m.start(), marks[j].end(), 'whole'))
         i = j + 1
+    found += [(name, a, b, 'whole') for name, a, b in _tool_spans(text)]
+    out = []
+    for name, a, b, shape in sorted(found, key=lambda x: (x[1], -x[2])):
+        b += text[b - 1:b] != '\r' and text[b:b + 1] == '\r'
+        if out and a < out[-1][2]:
+            out[-1] = (out[-1][0], out[-1][1], max(out[-1][2], b), out[-1][3])
+        else:
+            out.append((name, a, b, shape))
     return out
 
 
-def _spans(text):
-    return [text[s:e] for _n, s, e in _blocks(text)]
+def _kept(text):
+    """What a write must leave byte for byte: the blocks as shown, and each block as
+    its writer finds it."""
+    return ([text[a:b] for _n, a, b, _s in _blocks(text)],
+            [(name, text[a:b]) for name, a, b in _tool_spans(text)])
 
 
 def _parts(text):
     """The text cut into the person's own and each tool block, in file order; the
     parts joined are the text. Blank space between blocks goes with its neighbour."""
     cuts, pos = [], 0
-    for name, start, end in _blocks(text) + [(None, len(text), len(text))]:
+    for name, start, end, _shape in _blocks(text) + [(None, len(text), len(text), None)]:
         gap = text[pos:start]
         if gap.strip():
             cuts.append([None, pos])
@@ -215,26 +292,75 @@ def _stored_bytes(owner_id, version):
     return data
 
 
-def _replace(path, data, mode, expected=None, new_mode=0o600):
-    """*data* at *path*, whole or not at all; with *expected*, only while the
-    file still has that hash."""
-    tmp = os.path.join(os.path.dirname(path), '.claude-md-%d.tmp' % time.time_ns())
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
-                 new_mode if mode is None else mode)
+def _sweep(folder):
+    """Remove the temporary files that a killed save left in *folder*. A young one may
+    be another process's save in progress."""
     try:
-        if mode is not None:
-            os.chmod(tmp, mode)     # the umask took bits: Archeus changes no file's mode
+        with os.scandir(folder) as found:
+            names = [e for e in found if _TMP.fullmatch(e.name)]
+    except OSError:
+        return
+    for e in names:
+        try:
+            if (e.is_file(follow_symlinks=False)
+                    and time.time() - e.stat(follow_symlinks=False).st_mtime > STALE_S):
+                os.remove(e.path)
+        except OSError:
+            pass                                # tried again at the next write
+
+
+def _create(tmp, path, data, mode):
+    """*tmp* at *path* only while nothing is there: FileExistsError otherwise."""
+    try:
+        if os.name == 'nt':
+            os.rename(tmp, path)                # on Windows it never replaces
+        else:
+            os.link(tmp, path)
+        return
+    except FileExistsError:
+        raise
+    except OSError:
+        pass                                    # a file system without hard links
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), mode)
+    try:
         with os.fdopen(fd, 'wb') as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        if expected is not None and _sha(_read(path)) != expected:
-            _refuse('CLAUDE.md changed while it was being saved; nothing was written',
-                    changed=True)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    except BaseException:
+        os.remove(path)
+        raise
+
+
+def _replace(path, data, mode, expected=None, new_mode=0o600):
+    """*data* at *path*, whole or not at all; with *expected*, only while the
+    file still has that hash."""
+    folder = os.path.dirname(path)
+    # made with the mode it will have (less the umask): Archeus changes no file's mode
+    mode = new_mode if mode is None else mode
+    with _WRITING:
+        _sweep(folder)
+        tmp = os.path.join(folder, '.claude-md-%d.tmp' % time.time_ns())
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), mode)
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            if expected is not None and _sha(_read(path)) != expected:
+                _refuse('CLAUDE.md changed while it was being saved; nothing was written',
+                        changed=True)
+            if expected == NO_FILE:
+                try:
+                    _create(tmp, path, data, mode)
+                except FileExistsError:
+                    _refuse('CLAUDE.md changed while it was being saved; nothing was written',
+                            changed=True)
+            else:
+                os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
 
 def _keep(owner_id, data):
@@ -293,7 +419,7 @@ def save(tx, *, actor, base_hash, text, account_id=None, project_id=None):
         raise ValueError('the text is not plain text')
     bom, old = (False, '') if current is None else _text(current)
     new = _with_endings(_lf(text), old)
-    if _spans(new) != _spans(old):
+    if _kept(new) != _kept(old):
         _refuse('the edit touches a machine-written block (between its START and END markers): '
                 'those are kept exactly, so nothing was written', blocks=True)
     try:
@@ -313,11 +439,17 @@ def restore(tx, *, actor, base_hash, version, account_id=None, project_id=None):
         bom, old = _text(data)
         now = _text(current)[1]
         then, kept = _blocks(old), _blocks(now)
-        if [b[0] for b in then] != [b[0] for b in kept]:
+        if [(b[0], b[3]) for b in then] != [(b[0], b[3]) for b in kept]:
             _refuse('that version has different machine-written blocks than the file has now, so '
                     'restoring it would change them; copy the text you need instead', blocks=True)
-        for (_n, s, e), (_m, s2, e2) in reversed(list(zip(then, kept))):
-            old = old[:s] + now[s2:e2] + old[e:]
+        for (_n, s, e, _s), (_m, s2, e2, _t) in reversed(list(zip(then, kept))):
+            piece, rest = now[s2:e2], old[e:]
+            if piece.endswith('\r') and not rest.startswith('\n'):
+                rest = '\n' + rest                # the version ended where today's line goes on
+            old = old[:s] + piece + rest
+        if _kept(old) != _kept(now):
+            _refuse('restoring that version would change a machine-written block; copy the text '
+                    'you need instead', blocks=True)
         data = (BOM if bom else b'') + old.encode('utf-8')
     return _write(tx, actor, owner, path, current, data, True)
 

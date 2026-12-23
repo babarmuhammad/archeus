@@ -96,17 +96,24 @@ def _markers_fenced(text, start, end, noted):
     return sorted(out + held)
 
 
-def block_span(text, start, end):
-    """(begin, stop) of the first well-formed block: a START whose next marker is
-    its END. A START followed by another START, or an END with no open START, is
-    stray text and never a block. None when there is no such block."""
+def block_spans(text, start, end):
+    """(begin, stop) of each well-formed block: a START whose next marker is its
+    END. A START followed by another START, or an END with no open START, is
+    stray text and never a block."""
+    if start not in text:
+        return
     open_at = None
     for begin, stop, is_start in _markers(text, start, end):
         if is_start:
             open_at = begin
         elif open_at is not None:
-            return open_at, stop
-    return None
+            yield open_at, stop
+            open_at = None
+
+
+def block_span(text, start, end):
+    """The first of `block_spans`, or None when there is no block."""
+    return next(block_spans(text, start, end), None)
 
 
 def well_formed(text, start, end):
