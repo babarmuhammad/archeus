@@ -4,7 +4,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CoreError } from '../api/transport.ts';
 import { canCommand, freshness, type Freshness } from '../data/connection.ts';
-import { action, explain, keyAfter, retryable } from '../data/commands.ts';
+import { action, explain, keyAfter, once, retryable } from '../data/commands.ts';
 import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
 import { badge, exactly, inline, mentions, resourceLine, type Asked, type Outcome } from '../state/present.ts';
 import { objectHref } from '../nav/destinations.ts';
@@ -224,6 +224,7 @@ export function ActionButton({
   const conn = useConn();
   const { can } = useMe();
   const [busy, setBusy] = useState(false);
+  const running = useRef(false); // `busy` is drawn late: a second press can come before it
   const [err, setErr] = useState<string | null>(null);
   // one key per payload: a retry of an earlier payload reuses its own key even after another payload ran
   const keys = useRef(new Map<string | undefined, string>());
@@ -286,7 +287,7 @@ export function ActionButton({
         aria-disabled={!!why || busy}
         title={why ?? undefined}
         aria-describedby={err ? errId : undefined}
-        onClick={() => (confirm ? dialog.current?.showModal() : void go())}
+        onClick={() => (confirm ? dialog.current?.showModal() : void once(running, go))}
       >
         {busy ? `${label}…` : label}
       </button>
@@ -310,7 +311,7 @@ export function ActionButton({
               disabled={!!why || busy}
               onClick={() => {
                 dialog.current?.close();
-                void go();
+                void once(running, go);
               }}
             >
               {label}

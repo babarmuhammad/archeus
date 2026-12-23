@@ -85,7 +85,8 @@ def test_a_new_session_from_the_project_and_from_the_list(browser, rig, tmp_path
     start = form.get_by_role('button', name='Start session')
     check(_fits(form), 'the form fits')
     _shot(page, 'new-session-%d' % width)
-    start.dblclick()
+    # both presses before the page can redraw the button as busy
+    start.evaluate('b => { b.click(); b.click(); }')
     started = form.locator('[data-session]')
     started.wait_for()
     launched = rig.terminal.launches()
