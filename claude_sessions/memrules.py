@@ -171,8 +171,10 @@ def sync_rules(project_path, proj_folder, mem):
     files. Returns list of written filenames. Best-effort."""
     from .config import load_settings
     rules_dir = os.path.join(project_path, '.claude', 'rules')
-    if load_settings().get('memory_rules', True) is not True:
-        _prune_owned(rules_dir)
+    on = load_settings().get('memory_rules', True)
+    if on is not True:
+        if on is False:     # only a real "off" deletes; a hand-edited 1 or "true" just writes nothing
+            _prune_owned(rules_dir)
         return []
     by_unit = {}
     for e in mem.get('entities') or []:

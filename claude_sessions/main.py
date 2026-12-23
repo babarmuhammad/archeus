@@ -846,6 +846,8 @@ def run():
                             routed=bool(opts.get('provider')))
         # Remember per-project launch choices
         if encoded_name:
+            # the pickers can stay open for minutes: save over what is on disk now
+            settings = load_settings()
             _remember_project_launch(settings, encoded_name, opts)
             save_settings(settings)
         # ── which backend this session runs on ───────────────────

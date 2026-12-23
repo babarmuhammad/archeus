@@ -140,7 +140,7 @@ def loop_prompt(interval='', prompt=''):
 
 def record(path, encoded, cfgdir, interval, prompt, pid, name='',
            kind='session', perm='auto', ttl=DEFAULT_TTL):
-    """Note a loop archeus just started. Returns the row."""
+    """Note a loop archeus just started. Returns the row, or None when it could not be saved."""
     row = {'id': uuid.uuid4().hex[:8], 'kind': kind,
            'path': path, 'encoded': encoded, 'cfgdir': cfgdir or '',
            'name': name or os.path.basename(path.rstrip('\\/')) or path,
@@ -154,8 +154,7 @@ def record(path, encoded, cfgdir, interval, prompt, pid, name='',
            'stopped': 0.0}
     rows = _load(cfgdir)
     rows.append(row)
-    _save(rows, cfgdir)
-    return row
+    return row if _save(rows, cfgdir) else None
 
 
 def _newest_transcript(row):
@@ -583,12 +582,16 @@ def run_once(loop_id, cfgdir=None):
              'secs': int(time.time() - started),
              'text': (row['last_error'] or row['last_result'] or '(no output)')[:300]}
     row['journal'] = ([entry] + list(row.get('journal') or []))[:MAX_JOURNAL]
-    _save(rows, cfgdir)
+    saved = _save(rows, cfgdir)
 
     try:
-        write_journal_block(row)
+        write_journal_block(row)    # also when unsaved: then it is the only record of the run
     except Exception:
         pass
+    if not saved:
+        _c.log.warning('loops: %s ran but its result could not be saved', loop_id)
+        row['last_error'] = row['last_error'] or 'the run could not be saved to the loop registry'
+        code = code or 1
     if code != 0:
         try:
             from . import notify

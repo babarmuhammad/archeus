@@ -3611,6 +3611,8 @@ def api_loop_start(q, body):
         row = loops.record(path, enc, b.get('cfgdir') or '', b.get('interval', ''),
                            b.get('prompt', ''), 0, b.get('project_name', ''),
                            kind='schedule', perm=perm)
+        if row is None:
+            return {'ok': False, 'error': 'could not save the loop registry: nothing was scheduled'}
         ok, msg = loops.schedule(row['id'], b.get('interval', ''), b.get('cfgdir') or '')
         if not ok:
             loops.forget(row['id'], _cfg(b))
@@ -3628,7 +3630,11 @@ def api_loop_start(q, body):
     row = loops.record(path, enc, b.get('cfgdir') or '', b.get('interval', ''),
                        b.get('prompt', ''), pid, b.get('project_name', ''),
                        kind='session', perm=perm)
-    return {'ok': True, 'loop': row, 'text': text}
+    out = {'ok': True, 'loop': row, 'text': text}
+    if row is None:
+        out['message'] = ('The loop is running in its new session but could not be recorded: it is '
+                          'not on this board, so close that session to stop it')
+    return out
 
 
 def api_loop_stop(q, body):
