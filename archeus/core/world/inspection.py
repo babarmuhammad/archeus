@@ -63,9 +63,9 @@ def portable_key(path):
 
 
 def _read(path, encoding='utf-8', limit=None):
-    if limit is not None and os.path.getsize(path) > limit:
-        raise OSError('larger than %d bytes' % limit)
     try:
+        if limit is not None and os.path.getsize(path) > limit:
+            raise OSError('larger than %d bytes' % limit)
         with open(path, encoding=encoding, errors='replace') as f:
             text = f.read() if limit is None else f.read(limit + 1)
     except ValueError as e:

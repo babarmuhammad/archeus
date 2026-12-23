@@ -54,11 +54,11 @@ def test_a_drive_letter_in_a_ref_never_reads_outside_the_gitdir(tmp_path, monkey
     real_read = inspection._read
     reads = []
 
-    def fake_read(path):
+    def fake_read(path, **kw):
         reads.append(path)
         if not os.path.normcase(path).startswith(prefix):
             raise FileNotFoundError(path)
-        return real_read(path)
+        return real_read(path, **kw)
 
     monkeypatch.setattr(inspection, '_read', fake_read)
     monkeypatch.setattr(inspection.repos, '_gitdir', lambda p: str(gd))
