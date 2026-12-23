@@ -91,12 +91,11 @@ function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }
   };
   const e = editor(disk, drafts.get(id));
 
-  async function save(key: string) {
-    const out = await api.saveClaudeMd(send(), id, { base_hash: e.base, text: e.text, idempotency_key: key });
+  // what was typed while it saved stays, now based on what was saved
+  async function saved(hash: string) {
     await store.fetch(path);
-    // what was typed while it saved stays, now based on what was saved
     const now = drafts.get(id);
-    put(!now || now.text === e.text ? null : { text: now.text, base: out.hash });
+    put(!now || now.text === e.text ? null : { text: now.text, base: hash });
   }
 
   return (
@@ -130,7 +129,7 @@ function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }
           kind="primary"
           disabled={e.changedElsewhere ? 'The file changed on disk: choose what to keep above.' : !e.dirty ? 'Nothing to save.' : null}
           sig={`${e.base}\n${e.text}`}
-          run={save}
+          run={(key) => api.saveClaudeMd(send(), id, { base_hash: e.base, text: e.text, idempotency_key: key }).then((out) => saved(out.hash))}
           reread={[path]}
         />
         {e.dirty && !e.changedElsewhere ? (
