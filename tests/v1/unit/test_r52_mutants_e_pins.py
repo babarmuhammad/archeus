@@ -48,7 +48,7 @@ def test_fake_write_refuses_a_drive_relative_path_without_opening_it(monkeypatch
     monkeypatch.setitem(fake_agent.__dict__, 'open', _refused_open(opened))
     # drive letters are Windows': ntpath reads one on every system
     monkeypatch.setattr(fake_agent, 'os', SimpleNamespace(
-        path=ntpath, getcwd=os.getcwd, makedirs=lambda *a, **k: None))
+        path=ntpath, sep='\\', getcwd=os.getcwd, makedirs=lambda *a, **k: None))
     fake_agent.write({'file_path': 'C:outside.txt', 'content': 'x'})
     assert opened == []
 
