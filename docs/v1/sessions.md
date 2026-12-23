@@ -33,6 +33,25 @@ the session last looked, what is unresolved and what to see next. It is rebuilt
 from Archeus's records; the transcript is not replayed. **Lineage** shows the
 earlier and later sessions. **Relations** shows what the session is linked to.
 
+## Starting a session
+
+**New session** is on a project's page (**World**) and in **Control → Sessions**,
+where you also choose the project. It opens a terminal window on the computer
+that runs Archeus, in the project's folder, and the session joins the list.
+Pressed from a paired phone, the window still opens on that computer.
+
+Choose a tool and, if you want, an account, a model and an effort. What you leave
+alone is the tool's own default. Only installed tools are offered, and the button
+needs the `control` scope. A project with no folder cannot start a session.
+
+If the window could not be opened, the session shows **Launch failed** with the
+reason and a **Resume** button. A tool that never started has no conversation yet:
+with Claude Code, Resume then says the session is gone and marks it Lost, so start a
+new session instead. On a Linux computer with no terminal program the tool is
+started without a window, and Archeus cannot tell.
+
+In the terminal client the key is **N**, on a project and in the sessions list.
+
 ## Resuming
 
 **Resume** reopens the session, prepares a brief of what changed and opens a

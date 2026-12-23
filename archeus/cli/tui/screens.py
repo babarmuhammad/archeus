@@ -699,6 +699,7 @@ def project_page(app, doc, pid):
     doc.add('  ' + app.st.paint('Its missions in Work', 'text'), target=go(view='work',
                                                                              project=pid))
     doc.hint('roots ' + ', '.join(x['root_paths']))
+    new_session(app, doc, x)
     for r in x.get('repositories') or []:
         doc.h(r['kind'] + ' · ' + r['path'])
         doc.add('  ' + app.st.badge('architecture', r['architecture_state'])
@@ -1546,17 +1547,95 @@ def _check_again(app, x):
                 endpoints.attention_items()])]
 
 
+def launch_problem(error):
+    if not error:
+        return ''
+    return 'Launch failed: ' + ('Core restarted before the window was opened.'
+                                if error == 'launch_expired' else str(error))
+
+
+def session_badge(app, x):
+    """A session whose window never opened is not shown as open (NewSession.tsx)."""
+    if x['state'] == 'OPEN' and x.get('launch_error'):
+        return app.st.paint('Launch failed', 'state.blocked')
+    return app.st.badge('session', x['state'])
+
+
+def new_session(app, doc, project=None):
+    """Start a session in a terminal window on the computer that runs Archeus. An
+    empty choice is sent as not chosen, so Core takes its own default."""
+    if not app.can('control'):
+        return
+
+    def listed(path, key):
+        return _rows(app.read(path)['data'], key) or []     # a bad answer offers nothing
+
+    tools = [h for h in listed(endpoints.list_harnesses(), 'harnesses')
+             if h.get('installed') and 'interactive' in (h.get('capabilities') or ())]
+    accounts = [a for a in listed(endpoints.list_accounts(), 'accounts')
+                if a.get('health') != 'DISABLED']
+    projects = [] if project else [p for p in listed(endpoints.list_projects(), 'projects')
+                                   if p.get('state') != 'ARCHIVED']
+    roots = (project.get('root_paths') or []) if project else []
+    disabled = ('This project has no folder, so a session has nowhere to start.'
+                if project and not roots else
+                None if tools else 'No coding tool that Archeus can start is installed.')
+    doc.hint('New session opens a terminal window on the computer that runs Archeus, in the '
+             'project’s folder. It does not open on a phone or another device you use to reach '
+             'it.')
+    for h in tools:
+        doc.hint(clean_title('%s · models: %s · effort: %s · accounts: %s' % (
+            h.get('id'),
+            ', '.join(str(m.get('id')) for m in _rows(h, 'models') or []) or '—',
+            ', '.join(map(str, h.get('efforts') or [])) or '—',
+            ', '.join(str(a.get('label')) for a in accounts
+                      if a.get('harness_id') == h.get('id')) or '—')))
+    fields = [] if project else [('project', 'Project (%s)'
+                                  % ', '.join(str(p.get('name')) for p in projects), True)]
+    if len(roots) > 1:
+        fields.append(('folder', 'Folder (empty: %s)' % roots[0], False))
+    fields += [('tool', 'Tool (empty: %s)' % (tools[0].get('id') if tools else '—'), False),
+               ('account', 'Account (empty: the tool’s own)', False),
+               ('model', 'Model (empty: the tool’s default)', False),
+               ('effort', 'Effort (empty: the tool’s default)', False)]
+
+    def run(key, v):
+        typed = {k: (x or '').strip() for k, x in v.items()}
+        p = project or next((p for p in projects
+                             if typed.get('project') in (p.get('id'), p.get('name'))), None)
+        if p is None or not p.get('root_paths'):
+            why = ('No project of that name.' if p is None else
+                   'This project has no folder, so a session has nowhere to start.')
+            raise CoreError(400, 'invalid_request', {'why': why})
+        tool = typed.get('tool') or tools[0]['id']
+        account = typed.get('account')
+        account = next((a['id'] for a in accounts
+                        if a.get('harness_id') == tool and a.get('label') == account), account)
+        return app.core.post(endpoints.create_session(), {
+            'harness_id': tool, 'cwd': typed.get('folder') or p['root_paths'][0], 'launch': True,
+            'project_id': p['id'], 'account_id': account or None,
+            'model': typed.get('model') or None, 'effort': typed.get('effort') or None,
+            'idempotency_key': key})
+
+    doc.act('N', 'New session', 'control', run, fields=fields, disabled=disabled,
+            done=lambda out, _v: app.open('session', out['id']),
+            reread=[endpoints.list_sessions()],
+            ident='newsession:%s' % (project or {}).get('id', ''),
+            sent='Asked — the session shows how its launch went.')
+
+
 def sessions(app, doc):
     doc.h('Sessions' + fresh(app, endpoints.list_sessions()))
     doc.hint('A session is one provider conversation on one harness and account. It is not a '
              'mission: a mission may continue across several sessions and harnesses.')
+    new_session(app, doc)
     sl = doc.load(endpoints.list_sessions(), 'the sessions')
     if sl is None:
         return
     if not sl['sessions']:
         doc.empty('No session is known to Archeus yet.')
     def row(x):
-        doc.add('  ' + app.st.badge('session', x['state']) + '  '
+        doc.add('  ' + session_badge(app, x) + '  '
                 + T(app, x.get('title') or x['id']) + '  '
                 + T(app, x['mode'], 'text-2') + '  ' + resources(app, x),
                 target=open_('session', x['id']))
@@ -1759,9 +1838,9 @@ def inspector(app, doc, kind, id_, tab):
             'target': None, 'acts': []})
 
 
-def _header(app, doc, title, machine, state, path, extra=''):
+def _header(app, doc, title, machine, state, path, extra='', badge=None):
     doc.title = clean_title(title)
-    doc.add('  ' + app.st.badge(machine, state) + ('  ' + extra if extra else '')
+    doc.add('  ' + (badge or app.st.badge(machine, state)) + ('  ' + extra if extra else '')
             + fresh(app, path))
 
 
@@ -2267,8 +2346,11 @@ def session_insp(app, doc, kind, sid, tab):
     if x is None:
         return
     _header(app, doc, x.get('title') or 'Session', 'session', x['state'], path,
-            T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']))
+            T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']),
+            badge=session_badge(app, x) if x.get('launch_error') else None)
     doc.add('  ' + resources(app, x))
+    if x.get('launch_error'):
+        doc.para(clean_title(launch_problem(x['launch_error'])), role='state.blocked')
     if x.get('deleted_at'):
         doc.hint('This session was deleted. Archeus keeps this record of it for the missions '
                  'that used it.')
