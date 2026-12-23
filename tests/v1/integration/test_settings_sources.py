@@ -318,7 +318,7 @@ def test_T099_a_process_that_died_while_core_was_down_leaves_no_mcp_config(x):
 
 
 def test_T099_the_boot_sweep_removes_leftovers_and_only_them(x):
-    mid, e = _mcp_running(x, sleep=1.5)
+    mid, e = _mcp_running(x, sleep=6)
     # a crash leftover: an ended execution's config the end never removed
     left = ids.new_id('execution')
     paths = ExecPaths(left)
@@ -359,7 +359,7 @@ def test_T102_an_end_removes_the_configs_temp_copy_too(x):
 
 
 def test_T102_the_boot_sweep_removes_a_temp_copy_and_only_that(x):
-    mid, e = _mcp_running(x, sleep=1.5)
+    mid, e = _mcp_running(x, sleep=6)
     live_tmp = _tmp_of(ExecPaths(e.id).mcp)
     _write(live_tmp, {'x': 1})
     # a Core that died between write_atomic's temp and os.replace: no mcp.json at all
@@ -552,7 +552,7 @@ def test_T105_a_process_already_gone_is_not_taken_in_and_its_config_is_swept(x):
 
 
 def test_T105_a_live_execution_is_never_taken_in_as_an_orphan(x):
-    mid, e = _mcp_running(x, sleep=1.5)
+    mid, e = _mcp_running(x, sleep=6)
     x.manager._procs.clear()
     fresh = Rig(x.db, adapters=[FakeHarness(sources=True)])
     fresh.scenarios.update(x.scenarios)
