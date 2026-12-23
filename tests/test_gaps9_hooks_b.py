@@ -87,11 +87,11 @@ def rig(monkeypatch):
     def flash(msg, ok=True, secs=0.8):
         r.log.append(('flash', msg, ok))
 
-    def set_hook_enabled(event, index, enabled, cfgdir=None):
+    def set_hook_enabled(event, index, enabled, cfgdir=None, problems=None):
         r.log.append(('enable', event, index, enabled, cfgdir))
         return r.enabled_ok
 
-    def remove_hook(event, index, enabled=True, cfgdir=None):
+    def remove_hook(event, index, enabled=True, cfgdir=None, problems=None):
         r.log.append(('remove', event, index, enabled, cfgdir))
         return r.removed_ok
 

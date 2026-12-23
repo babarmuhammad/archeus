@@ -1994,8 +1994,11 @@ def api_hooks_template(q, body):
 def api_hooks_toggle(q, body):
     """Enable or disable one hook, without deleting it."""
     from . import hooks
+    problems = []
     ok = hooks.set_hook_enabled(body['event'], body['index'],
-                                bool(body.get('enabled')), body.get('cfgdir'))
+                                bool(body.get('enabled')), body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 
@@ -2031,9 +2034,12 @@ def api_hooks_label(q, body):
 
 def api_hooks_remove(q, body):
     from . import hooks
+    problems = []
     ok = hooks.remove_hook(body['event'], body['index'],
                            body.get('enabled', True) is not False,
-                           body.get('cfgdir'))
+                           body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 

@@ -1107,7 +1107,7 @@ def _add_template(cfgdir=None):
         return
     tpl = TEMPLATES[pick]
     targets = [(None, cfgdir)] if cfgdir else _pick_targets(f"INSTALL {pick} INTO")
-    done = []
+    done, failed = [], []
     with _c.SETTINGS_EDIT:
         for name, d in targets:
             s = _load(d)
@@ -1119,7 +1119,12 @@ def _add_template(cfgdir=None):
                 continue
             if _save(s, d):
                 done.append(name or 'this account')
+            else:
+                failed.append(name or 'this account')
     if not targets:
+        return
+    if failed:
+        flash(_partial(done, failed), ok=False, secs=4)
         return
     flash(f"Added {pick} to {', '.join(done)}" if done
           else f"{pick} was already installed", ok=bool(done), secs=1.6)
@@ -1338,8 +1343,13 @@ def _move(s, event, idx, src_key, dst_key):
     return entry
 
 
+def _partial(worked, failed):
+    return 'settings.json save failed for %s; saved for %s' % (
+        ', '.join(failed), ', '.join(worked) or 'no account')
+
+
 @_c.edits_settings
-def _move_across(event, index, src_key, dst_key, cfgdir=None):
+def _move_across(event, index, src_key, dst_key, cfgdir=None, problems=None):
     """Move one hook out of `src_key` in every account that has it.
 
     Installing already fans out (`_hook_targets`, and the GUI says so on the
@@ -1355,6 +1365,9 @@ def _move_across(event, index, src_key, dst_key, cfgdir=None):
     what the hook actually IS (`_cmd_keys`, interpreter-independent). Passing an
     explicit `cfgdir` still means that account alone, which is what the GUI's
     account picker sends.
+
+    True when any account moved; a fan-out with a refused save also appends the
+    sentence naming the accounts to *problems*.
     """
     if type(index) is not int:
         return False
@@ -1368,25 +1381,31 @@ def _move_across(event, index, src_key, dst_key, cfgdir=None):
             return False
         return _save(ref, cfgdir)
     keys = _cmd_keys(entries[idx])
-    moved = False
-    for _name, d in account_dirs():
+    worked, failed = [], []
+    for name, d in account_dirs():
         s = _load(d)
+        # an unreadable file loads as {}: the hook may well still be in it
+        if _unreadable(d):
+            failed.append(name)
+            continue
         if not _holds(s, event, src_key, dst_key):
             continue
         for i, e in enumerate(_obj(s, src_key).get(event) or []):
             if _cmd_keys(e) == keys and (keys or e == entries[idx]):
                 _move(s, event, i, src_key, dst_key)
-                moved = _save(s, d) or moved
+                (worked if _save(s, d) else failed).append(name)
                 break
-    return moved
+    if failed and problems is not None:
+        problems.append(_partial(worked, failed))
+    return bool(worked)
 
 
-def set_hook_enabled(event, index, enabled, cfgdir=None):
+def set_hook_enabled(event, index, enabled, cfgdir=None, problems=None):
     """Move one hook between `hooks` and `hooks_disabled`. Returns True when it
     moved. The pure half of the TUI's toggle, so the GUI does not need a second
     implementation of the move."""
     src, dst = ('hooks_disabled', 'hooks') if enabled else ('hooks', 'hooks_disabled')
-    return _move_across(event, index, src, dst, cfgdir)
+    return _move_across(event, index, src, dst, cfgdir, problems)
 
 
 @_c.edits_settings
@@ -1415,8 +1434,9 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         entry['matcher'] = matcher.strip()
     want = _cmd_keys(entry)
     targets = [(None, cfgdir)] if cfgdir else account_dirs()
-    wrote = malformed = failed = False
-    for _n, d in targets:
+    worked, failed = [], []
+    malformed = False
+    for account, d in targets:
         s = _load(d)
         if not _holds(s, event, *HOOK_STATE_KEYS):
             malformed = True
@@ -1427,11 +1447,8 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
                for e in (_obj(s, k).get(event) or [])):
             continue
         s.setdefault('hooks', {}).setdefault(event, []).append(dict(entry))
-        if _save(s, d):
-            wrote = True
-        else:
-            failed = True
-    if not wrote:
+        (worked if _save(s, d) else failed).append(account or 'this account')
+    if not worked:
         if any(_unreadable(d) for _n, d in targets):
             return False, 'settings.json could not be read; nothing was written'
         if failed:
@@ -1440,16 +1457,16 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
             return False, 'settings.json has a %s block that is not a list; nothing was written' % event
         return False, 'that hook is already installed'
     if failed:
-        return False, 'settings.json could not be written for one account; the hook is only on the others'
+        return False, _partial(worked, failed)
     if name or cat:
         set_label(event, want, name=name or None, cat=cat or None)
     return True, ''
 
 
-def remove_hook(event, index, enabled=True, cfgdir=None):
+def remove_hook(event, index, enabled=True, cfgdir=None, problems=None):
     """Delete one hook outright, from either state block."""
     return _move_across(event, index, 'hooks' if enabled else 'hooks_disabled',
-                        None, cfgdir)
+                        None, cfgdir, problems)
 
 
 def _new_hook(cfgdir=None):
@@ -1479,9 +1496,13 @@ def _toggle_or_remove(sel, cfgdir=None):
                 ('Remove', 'remove'), ('Cancel', 'cancel')], "HOOK")
     if act not in ('toggle', 'label', 'remove'):
         return
+    problems = []
     if act == 'toggle':
-        ok = set_hook_enabled(event, idx, state == 'off', cfgdir)
-        flash("Toggled" if ok else "Write failed", ok=ok)
+        ok = set_hook_enabled(event, idx, state == 'off', cfgdir, problems)
+        if problems:
+            flash(problems[0], ok=False, secs=4)
+        else:
+            flash("Toggled" if ok else "Write failed", ok=ok)
         return
     if act == 'label':
         d = _load(cfgdir)
@@ -1505,5 +1526,8 @@ def _toggle_or_remove(sel, cfgdir=None):
         return
     if not confirm("Remove this hook?", danger=True):
         return
-    ok = remove_hook(event, idx, state == 'on', cfgdir)
-    flash("Hook removed" if ok else "Write failed", ok=ok)
+    ok = remove_hook(event, idx, state == 'on', cfgdir, problems)
+    if problems:
+        flash(problems[0], ok=False, secs=4)
+    else:
+        flash("Hook removed" if ok else "Write failed", ok=ok)

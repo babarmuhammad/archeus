@@ -6123,11 +6123,11 @@ async function hookAdd(key){const r=await post('/api/hooks/template',{key});
     :`Installed into ${(r.accounts||['this account']).join(', ')}`,'ok');drawPage('hooks');}
 async function hookToggle(event,index,enabled){
   const r=await post('/api/hooks/toggle',{event,index,enabled,cfgdir:HKACCT||undefined});
-  toast(r.ok?(enabled?'Enabled':'Disabled'):'Not found','ok');drawPage('hooks');}
+  toast(r.ok?(enabled?'Enabled':'Disabled'):(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
 async function hookRm(event,index,enabled){
   if(!await confirmBox('Remove this hook?'))return;
-  await post('/api/hooks/remove',{event,index,enabled,cfgdir:HKACCT||undefined});
-  toast('Removed','ok');drawPage('hooks');}
+  const r=await post('/api/hooks/remove',{event,index,enabled,cfgdir:HKACCT||undefined});
+  toast(r.ok?'Removed':(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
 async function hookPurge(){if(!await confirmBox('Remove the broken hooks?','Removes from settings.json, for every account: hooks whose command starts with ruff, pytest, prettier, eslint or gofmt with no "command -v" guard, and old PowerShell hooks. Only hooks archeus wrote are removed; a hook of yours is left alone.'))return;
   const r=await post('/api/hooks/purge',{});
   toast(`Purged ${r.removed} broken hook(s)`,'ok');drawPage('hooks');}
