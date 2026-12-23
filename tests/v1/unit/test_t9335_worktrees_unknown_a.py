@@ -114,7 +114,7 @@ def test_the_board_survives_an_unknown_dirty_count(monkeypatch, tmp_path):
     the known one first instead of raising
     `TypeError: bad operand type for unary -: 'NoneType'` from its sort key,
     and project_board() — the same shape one level up — keeps the None in its
-    entry and in what it hands to the shared repos cache."""
+    entry and hands nothing about that repo to the shared repos cache."""
     repo = str(tmp_path / 'repo')
     known = os.path.join(repo, 'wt-known')
     _install_git(monkeypatch, {repo: [(repo, 'main'), (known, 'feat')]},
@@ -139,7 +139,7 @@ def test_the_board_survives_an_unknown_dirty_count(monkeypatch, tmp_path):
     assert proj['repos'][1]['worktrees'][0]['dirty'] is None
     # what reaches the cache is what board() reported — no second fold
     assert captured[known_repo]['dirty'] == 3
-    assert captured[unknown_repo]['dirty'] is None
+    assert unknown_repo not in captured     # git did not answer: nothing was measured to keep
 
 
 def test_no_upstream_and_a_failed_read_are_not_the_same_number(monkeypatch):
