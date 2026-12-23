@@ -101,8 +101,11 @@ def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
     if os.path.exists(sp_path):
         try:
             existing = _read_prompt(sp_path)
-        except Exception:
-            pass
+        except Exception as e:
+            _cls()
+            print(f"\n  ✘ Cannot read {sp_path}: {e}\n  Nothing was generated or changed.\n")
+            pause("  Press Enter...")
+            return
 
     # Both blocks are repo content, and the output is written to a file injected
     # before every session in this project — so fence them as data. See the note

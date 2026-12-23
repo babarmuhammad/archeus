@@ -1,7 +1,8 @@
 """fyq1737: a failed or refused write, read or delete must be told apart from success."""
 import pytest
 
-from claude_sessions import (config, gui_api, loops, memory, memrules, skills, skillscan)
+from claude_sessions import (config, gui_api, loops, memory, memrules, skills, skillscan,
+                             system_prompt)
 
 
 @pytest.fixture
@@ -39,6 +40,26 @@ def test_a_run_whose_result_cannot_be_saved_exits_with_a_failure(tmp_path, monke
     monkeypatch.setattr(loops, '_save', lambda rows, cfgdir=None: False)
     assert loops.run_once(row['id'], cfg) == 1
     assert 'could not be saved' in sent[0][1]
+
+
+def test_an_unreadable_system_prompt_is_not_regenerated_over(tmp_path, monkeypatch):
+    sp = tmp_path / 'system-prompt.txt'
+    sp.write_text('keep me', encoding='utf-8')
+    said, asked = [], []
+
+    def denied(path):
+        raise PermissionError('denied')
+
+    monkeypatch.setattr(system_prompt, '_read_prompt', denied)
+    monkeypatch.setattr(system_prompt, 'get_claude_exe', lambda: 'claude')
+    monkeypatch.setattr(system_prompt, 'text_input', lambda *a, **k: '')
+    monkeypatch.setattr(system_prompt, '_cls', lambda: None)
+    monkeypatch.setattr(system_prompt, 'pause', lambda *a, **k: said.append('pause'))
+    monkeypatch.setattr(memory, '_claude_stdin', lambda *a, **k: asked.append(a) or '')
+    monkeypatch.setattr(memory, 'last_call_cancelled', False)
+    system_prompt.ai_generate_system_prompt(str(sp), 'p', str(tmp_path), str(tmp_path))
+    assert asked == [] and said == ['pause']
+    assert sp.read_text(encoding='utf-8') == 'keep me'
 
 
 @pytest.mark.parametrize('value', [1, 'true', None])

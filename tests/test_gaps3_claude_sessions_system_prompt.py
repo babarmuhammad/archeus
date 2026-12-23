@@ -778,24 +778,16 @@ def test_edit_manual_never_rewrites_an_existing_prompt(rig):
     assert rig.editor.calls[0][0][0] == rig.sp
 
 
-def test_generate_keeps_working_when_the_prior_prompt_is_unreadable(rig):
-    """:56-59 error path. The PRIOR prompt is optional context for the diff: an
-    unreadable one must not abort generation, must not be guessed at (a fabricated
-    'old' side of the diff is how a user approves the wrong change), and the file
-    must still end up holding what the model proposed, not stale bytes."""
+def test_generate_stops_when_the_prior_prompt_is_unreadable(rig):
+    """A prior prompt that cannot be read is not an absent one: generating would
+    put the model's text over it after a diff against nothing."""
     rig.write_sp(PRIOR)
     rig.fail_read(rig.sp)
     rig.claude_stdin.ret = 'Fresh persona after the unreadable prior.'
 
     rig.call(system_prompt.ai_generate_system_prompt, rig.sp, 'alpha', rig.proj, rig.folder)
 
-    assert rig.confirm.called
-    old, new, _title = rig.confirm.calls[0][0]
-    assert old == '' and new == 'Fresh persona after the unreadable prior.'
-    assert 'KEEP ME' not in rig.prompt_sent()          # nothing fabricated from it
-    assert rig.read_sp() == 'Fresh persona after the unreadable prior.'
-    assert rig.side_effects() == ['text_input', 'claude_stdin', 'confirm',
-                                  'write_atomic', 'record', 'editor']
+    assert rig.side_effects() == ['text_input']
 
 
 def test_edit_manual_stops_when_the_template_write_fails(rig):

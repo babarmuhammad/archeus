@@ -101,13 +101,11 @@ def _generate(monkeypatch, tmp_path, claude_md=None, extra='', existing=None):
     return captured.get('prompt', '')
 
 
-def test_generate_existing_prompt_that_is_a_directory_adds_no_existing_block(monkeypatch, tmp_path):
+def test_generate_existing_prompt_that_is_a_directory_sends_nothing(monkeypatch, tmp_path):
     def as_directory(sp):
         sp.mkdir()
 
-    prompt = _generate(monkeypatch, tmp_path, existing=as_directory)
-    assert 'Compose the text of a system prompt' in prompt
-    assert 'EXISTING SYSTEM PROMPT' not in prompt
+    assert _generate(monkeypatch, tmp_path, existing=as_directory) == ''
 
 
 def test_generate_empty_claude_md_adds_no_context_block(monkeypatch, tmp_path):
