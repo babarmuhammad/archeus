@@ -370,8 +370,10 @@ def test_T130_a_refused_paused_start_that_opens_the_breaker_is_caused_by_the_end
     execution.ended that tripped it, so for an execution that had a state to leave
     (not INTENT, which writes no end) the notice's cause is that end."""
     for key in ('t1', 't2', 't3'):
-        x.scenarios[key] = [{'emit': {'type': 'working'}}, {'sleep': 0.6},
-                            TOOL('Read', {'file_path': 'a.txt'}), {'sleep': 30}]
+        # a worker pauses at a tool call, so one that starts before the pause is asked for
+        # needs a later call to pause at
+        x.scenarios[key] = [{'emit': {'type': 'working'}}] + 20 * [
+            {'sleep': 0.6}, TOOL('Read', {'file_path': 'a.txt'})] + [{'sleep': 30}]
     mid = x.ready(*(task(key, 'read') for key in ('t1', 't2', 't3')))
     x.drive(mid, lambda: sum(e.state == 'RUNNING' for e in x.all(entities.Execution)) == 3)
     x.do(x.missions.pause, who=x.user, mission_id=mid)
