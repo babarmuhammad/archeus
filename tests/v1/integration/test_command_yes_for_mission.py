@@ -116,6 +116,12 @@ def test_a_yes_lasts_over_another_attempt_and_a_replan(profile):
 @pytest.mark.parametrize('tool,tool_input', (
     ('Bash', {'command': 'npm install'}),
     ('Bash', {'command': 'npm run deploy'}),
+    ('Bash', {'command': 'shred -u notes.txt'}),
+    ('Bash', {'command': 'truncate -s 0 app.py'}),
+    ('Bash', {'command': 'unlink notes.txt'}),
+    ('Bash', {'command': 'dd if=a.img of=b.img'}),
+    ('Bash', {'command': 'pkill -f worker'}),
+    ('Bash', {'command': 'shutdown now'}),
     ('Bash', {'command': 'pip3.11 install thing'}),
     ('Bash', {'command': 'make release'}),
     ('Bash', {'command': 'gh pr create'}),

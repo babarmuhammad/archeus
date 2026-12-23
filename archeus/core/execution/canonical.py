@@ -313,7 +313,10 @@ _ASKS_AGAIN = frozenset((
     'add', 'apply', 'ci', 'clean', 'clear', 'del', 'delete', 'deploy', 'destroy', 'drop', 'erase',
     'install', 'prod', 'production', 'prune', 'publish', 'purge', 'push', 'rd', 'release',
     'remove', 'reset', 'restore', 'ri', 'rm', 'rmdir', 'sync', 'uninstall', 'update', 'upgrade',
-    'upload', 'merge', 'send', 'terminate'))
+    'upload', 'merge', 'send', 'terminate',
+    # they empty, overwrite or end something without one of the words above
+    'dd', 'halt', 'kill', 'killall', 'mkfs', 'pkill', 'poweroff', 'reboot', 'shred', 'shutdown',
+    'taskkill', 'tee', 'truncate', 'unlink', 'wipe'))
 #: an argument that names somewhere outside the folder, or a URL: absolute, `~`, a drive,
 #: `..`, also glued to its option (`-C/tmp`, `--out=/x`)
 _ELSEWHERE = re.compile(r'\.\.|://|(?:^|=|^-\w+)["\']?(?:[/\\~]|[A-Za-z]:)')
