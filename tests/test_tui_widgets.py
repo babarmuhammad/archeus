@@ -1,6 +1,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Sandbox, run_flow, typed, UP, DOWN, LEFT, RIGHT, ENTER, ESC
@@ -34,6 +36,7 @@ def test_path_completions_filter_and_dirs_only(monkeypatch, tmp_path):
     assert names == ['foo', 'foobar']                    # prefix filter, sorted
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='drive roots exist only on Windows')
 def test_path_completions_empty_lists_drives():
     _b, _p, names = ui.path_completions('')
     assert all(n.endswith(':\\') for n in names)

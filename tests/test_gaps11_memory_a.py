@@ -32,8 +32,9 @@ def _stamp(days_ago):
 
 
 @pytest.fixture
-def graph(monkeypatch):
+def graph(monkeypatch, tmp_path):
     state = {'graph': {'entities': []}, 'saves': []}
+    monkeypatch.setattr(memory, '_scan_lock_path', lambda p: str(tmp_path / 'scan.lock'))
     monkeypatch.setattr(memory.time, 'time', lambda: NOW)
     monkeypatch.setattr(memory, 'load_memory',
                         lambda p, f=None: copy.deepcopy(state['graph']))

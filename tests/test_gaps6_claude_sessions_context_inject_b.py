@@ -237,7 +237,7 @@ def test_extra_path_and_add_dirs_come_from_the_target_folder(monkeypatch, tmp_pa
     tgt_folder = store.project_folder(w.cfg['tgt'], w.enc)
     assert seen == {'extra': [tgt_folder], 'dirs': [tgt_folder]}
     (args, kw), = w.spawned
-    assert kw['env']['PATH'].startswith('EXTRA-BIN;')
+    assert kw['env']['PATH'].startswith('EXTRA-BIN' + os.pathsep)
 
 
 def test_system_prompt_merge_failure_refuses_the_launch(monkeypatch, tmp_path):
@@ -480,7 +480,7 @@ def test_extra_path_the_base_prompt_and_add_dirs_come_from_the_target_folder(
     assert w.merged[0][0] == os.path.join(target_folder, 'system-prompt.txt')
     (args, kw), = w.spawned
     assert kw['env']['PATH'].startswith(extra_a)
-    assert extra_b in kw['env']['PATH'].split(';')
+    assert extra_b in kw['env']['PATH'].split(os.pathsep)
     assert kw['env']['PATH'].endswith(AMBIENT_PATH)
     assert args[args.index('--add-dir') + 1:] == [os.path.abspath(grants)]
 

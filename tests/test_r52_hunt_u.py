@@ -82,6 +82,7 @@ def test_git_install_refuses_a_non_utf8_agent_without_raising(monkeypatch, tmp_p
     assert not (acct / 'agents' / 'rev.md').exists()
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='only Windows refuses to rename a folder holding an open file')
 def test_failed_replace_leaves_the_installed_skill_whole(tmp_path):
     src = tmp_path / 'incoming' / 'demo'
     src.mkdir(parents=True)

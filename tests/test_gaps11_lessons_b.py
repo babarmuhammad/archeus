@@ -36,9 +36,10 @@ class _Log:
 
 
 @pytest.fixture
-def graph(monkeypatch):
+def graph(monkeypatch, tmp_path):
     state = {'graph': {'entities': [], 'session_counter': 0, 'lessons_scanned': {}},
              'saves': [], 'charges': []}
+    monkeypatch.setattr(memory, '_scan_lock_path', lambda p: str(tmp_path / 'scan.lock'))
     monkeypatch.setattr(memory, 'load_memory',
                         lambda p, f=None: copy.deepcopy(state['graph']))
 

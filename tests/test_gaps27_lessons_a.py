@@ -35,7 +35,8 @@ BIG = '{"message": {"role": "user", "content": "' + 'x' * 600 + '"}}\n'
 
 
 @pytest.fixture(autouse=True)
-def _no_home_no_model(monkeypatch):
+def _no_home_no_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(memory, '_scan_lock_path', lambda p: str(tmp_path / 'scan.lock'))
     def no_model(*a, **k):
         raise RuntimeError('model call not expected')
     monkeypatch.setattr(memory, '_claude_json', no_model)

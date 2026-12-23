@@ -38,6 +38,8 @@ Real directories live under tmp_path; no drive, home, subprocess or network.
 """
 import os
 
+import pytest
+
 from claude_sessions import render, ui
 
 def _type(text):
@@ -91,7 +93,7 @@ def test_esc_cancels_with_selection_active_returns_none(monkeypatch, tmp_path):
     script = _type(os.path.join(str(tmp_path), 'p')) + [('down',), ('esc',)]
     result, frames, _ = _drive(monkeypatch, script, ui.path_input, 'Folder?', '')
     assert result is None
-    assert _ends_with_line(frames[-1], '▸ pa' + '\\')
+    assert _ends_with_line(frames[-1], '▸ pa' + os.sep)
 
 
 def test_enter_returns_absolute_expanded_dir(monkeypatch, tmp_path):
@@ -151,6 +153,7 @@ def test_completions_relative_bare_name_uses_dot_base(monkeypatch, tmp_path):
     assert ui.path_completions('alpha' + os.sep) == ('alpha' + os.sep, '', ['child'])
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='drive roots exist only on Windows')
 def test_empty_text_lists_only_existing_drive_roots(monkeypatch):
     """Branch: ui.py:457-460 — empty text lists the drive roots that exist and
     nothing when none does."""
