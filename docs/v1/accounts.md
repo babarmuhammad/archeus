@@ -31,11 +31,6 @@ You can add an account only on the computer running Core.
 Code, leave it empty to use the login Claude Code already has. A second account
 needs its own folder. pi always needs its folder.
 
-A Claude Code account added with an empty folder has no usage figure, so it is
-used only as a fallback: with **ask me first**, you are asked before each task,
-and Archeus's own AI calls do not run. To avoid this, give the full path of the
-folder, even for your usual login (normally `.claude` in your user folder).
-
 For Claude Code, Archeus can only check a subscription sign-in.
 
 Mission work runs on Claude Code. A pi account is used only for Archeus's own
@@ -132,7 +127,9 @@ adds 5 points when the reading is more than 2 minutes old.
 Claude Code accounts report tokens, not cost, so **Cost per day** cannot be set
 on them.
 
-An account with no readable usage figure is used only as a fallback.
+An account with no readable usage figure is used only as a fallback: with **ask
+me first** you are asked before each task, and Archeus's own calls do not run on
+it. A new Claude Code account usually has its first figure within a minute.
 
 Press **Save policy** to keep your changes.
 
