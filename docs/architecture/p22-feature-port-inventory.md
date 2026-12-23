@@ -69,15 +69,15 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 57 | Settings and surfaces | Terminal UI: main menus, session menu, launch menus | ui.py, main.py run, session_menu.py, render.py, term.py | archeus/cli/tui (V1 TUI) | partial | L | owner | retirement gate needs keyboard parity for every destination; scope call | archeus/cli/tui/ (app.py, screens.py) exists. Partial confirmed; keyboard parity not run. |
 | 58 | Settings and surfaces | Open in editor, open V1, quit | gui_api.py open_editor, open_v1, quit; open_path | none | missing | S | leave | local shell actions; V1 has no equivalent need | No open-editor hit in archeus/ or clients/app/src. Confirmed missing. |
 | 59 | Settings and surfaces | Health checks and allowlist | health.py; gui_api.py health, health_allowlist | GET /v1/health; archeus doctor (core/doctor.py) | partial | S | port | doctor exists; the allowlist is not | - |
-| 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
+| 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1778: row 60 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 15 |
-| partial | 34 |
+| covered | 16 |
+| partial | 33 |
 | missing | 12 |
 | all rows | 61 |
 
@@ -85,9 +85,9 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 
 | Recommendation | Rows |
 |---|---|
-| port | 28 |
+| port | 29 |
 | leave | 13 |
-| owner | 20 |
+| owner | 19 |
 
 ## Estimate for the port rows (fyq949, uncalibrated: superseded by fyq956 below)
 
@@ -117,7 +117,6 @@ Port rows by size: S 10, M 13, L 3.
 - Appearance: palette, skin, world, motion, transparency: themes.py. V1 design system decides the look; keep the user-facing switch or not.
 - Paths and limits (config folder, call spend, memory size): paths.py. Budgets are a P22 policy item; the folder setting belongs to the legacy install.
 - Terminal UI: main menus, session menu, launch menus: ui.py, main.py run, session_menu.py, render.py, term.py. Retirement gate needs keyboard parity for every destination; scope call.
-- Open a session in a terminal window: launch.py. Spawn path exists; whether a terminal window is still wanted is the user's call.
 - Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline: claude_sessions/main.py dispatch (lines 330-360). Some have V1 verbs; the rest retire with the legacy app.
 
 ## Calibrated estimate (fyq956)
