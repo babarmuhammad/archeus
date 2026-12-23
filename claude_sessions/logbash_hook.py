@@ -2,7 +2,8 @@
 
 Two bindings, two logs, and the split matters:
 
-- **PostToolUse** appends the Bash command to `.archeus/bash-log.txt`. That
+- **PostToolUse** appends the Bash command to `.archeus/bash-log.txt`; a failed tool, a
+  failed turn (StopFailure) and a loaded instruction file add a line that says so. That
   feeds `health.frequent_bash_commands`, whose question is "what does this
   project run a lot" — an allowlist candidate list.
 - **PermissionDenied** appends a structured record to `.archeus/denied.jsonl`.
@@ -62,6 +63,27 @@ def _plain_command(data):
     return cmd.strip() if isinstance(cmd, str) and cmd.strip() else ''
 
 
+def _event_line(data):
+    """The log line of one event, or '' when it holds nothing to record."""
+    def text(key):
+        v = data.get(key)
+        return v.strip() if isinstance(v, str) else ''
+
+    event = data.get('hook_event_name')
+    if event == 'StopFailure':
+        why = text('error_details') or text('last_assistant_message')
+        return f"[turn failed {text('error') or 'unknown'}] {why[:_WHY_CHARS]}".strip()
+    if event == 'InstructionsLoaded':
+        path = text('file_path')
+        return path and f"[loaded {text('load_reason') or 'unknown'}] {path}"
+    if event == 'PostToolUseFailure':
+        # its line must say it failed, and a failed non-Bash tool has no command, so it is
+        # named by its target instead
+        target = _command_of(data)
+        return target and f"[failed {data.get('tool_name') or 'tool'}] {target}"
+    return _plain_command(data)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     denied = '--denied' in argv
@@ -83,12 +105,7 @@ def main(argv=None):
                str(data.get('permission_decision_reason')
                    or data.get('reason') or ''))
         return 0
-    # PostToolUseFailure is bound here too: its line must say it failed, and a
-    # failed non-Bash tool has no command, so it is named by its target instead
-    failed = data.get('hook_event_name') == 'PostToolUseFailure'
-    cmd = _command_of(data) if failed else _plain_command(data)
-    if failed and cmd:
-        cmd = f"[failed {data.get('tool_name') or 'tool'}] {cmd}"
+    cmd = _event_line(data)
     if not cmd or not os.path.isdir(cwd):    # store.workdir would create the folder
         return 0
     try:
@@ -112,6 +129,8 @@ def main(argv=None):
 #: actually was.
 _MAX_BYTES = 64 * 1024
 _KEEP_BYTES = _MAX_BYTES // 2
+#: how much of an API error a failed turn's line keeps
+_WHY_CHARS = 300
 _CTRL = {c: ' ' if c in (10, 13) else None for c in (*range(32), 127) if c != 9}
 
 

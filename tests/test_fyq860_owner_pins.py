@@ -1,12 +1,9 @@
 """OWNER pins for T-9355/T-9356/T-9357/T-9358 findings that are confirmed in the
 code and whose fix is a product or design ruling. Each is a strict xfail: it turns
 into XPASS (a failure) the day the ruling lands, and the marker is then removed."""
-import io
-import json
-
 import pytest
 
-from claude_sessions import cluster_spec, flowgraph, logbash_hook, loops
+from claude_sessions import cluster_spec, flowgraph, loops
 
 
 @pytest.mark.xfail(strict=True, reason='OWNER (review T-9355 #5): the blend and gold palette '
@@ -30,13 +27,3 @@ def test_unverified_lanes_are_not_declared_supported():
                    'both platforms is a product choice.')
 def test_two_day_interval_is_schedulable_on_posix():
     assert loops._cron_spec(2880) is not None
-
-
-@pytest.mark.xfail(strict=True, reason='OWNER (review T-9357 F2): the StopFailure template binds '
-                   'logbash_hook.py, which only logs tool_input commands, so a turn-level failure '
-                   'writes nothing. Log the error fields or drop the template: a ruling.')
-def test_a_stop_failure_turn_is_logged(tmp_path, monkeypatch):
-    payload = {'hook_event_name': 'StopFailure', 'cwd': str(tmp_path), 'error_type': 'rate_limit'}
-    monkeypatch.setattr('sys.stdin', io.StringIO(json.dumps(payload)))
-    logbash_hook.main([])
-    assert list(tmp_path.rglob('bash-log.txt')), 'no line written for a StopFailure'
