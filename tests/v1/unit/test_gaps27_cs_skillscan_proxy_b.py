@@ -87,14 +87,14 @@ def test_roaming_profile_and_env_home_paths_are_flagged(text):
     assert 'writes outside the project' in _labels(text)
 
 
-def test_a_symlink_loop_in_the_plan_is_skipped_without_raising(tmp_path):
+def test_a_symlink_loop_in_the_plan_is_reported_without_raising(tmp_path):
     root = tmp_path / 'clone'
     d = root / 'skills' / 'loop'
     d.mkdir(parents=True)
     _symlink_or_skip('SKILL.md', str(d / 'SKILL.md'), is_dir=False)
     plan = [('skills/loop/SKILL.md', 'X/SKILL.md', 'skill')]
     findings, stats = S.scan_bundle(str(root), plan)
-    assert findings == []
+    assert [(f[1], f[2]) for f in findings] == [('skills/loop/SKILL.md', 'not a regular file')]
     assert stats == {'files': 0, 'scanned': 0}
 
 

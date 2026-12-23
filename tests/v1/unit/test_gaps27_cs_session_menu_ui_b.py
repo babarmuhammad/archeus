@@ -19,6 +19,7 @@ store.py has no JSON reads (it only builds paths and validates names); the malfo
 reads belong to sessions.load_tags and stats, covered by the existing session-menu probes.
 """
 
+from types import SimpleNamespace
 import os
 
 import pytest
@@ -109,8 +110,13 @@ def test_status_mark_for_an_unknown_or_missing_state_is_empty():
 # ── ui.path_completions ──────────────────────────────────────────
 
 def test_path_completions_of_an_empty_text_offers_only_existing_drives(monkeypatch):
-    monkeypatch.setattr(ui.os.path, 'isdir', lambda p: p == 'C:\\')
+    # drive roots are Windows'; the shim runs that branch on every system
+    path = SimpleNamespace(expandvars=os.path.expandvars, expanduser=os.path.expanduser,
+                           isdir=lambda p: p == 'C:\\')
+    monkeypatch.setattr(ui, 'os', SimpleNamespace(name='nt', path=path))
     assert ui.path_completions('   ') == ('', '', ['C:\\'])
+    monkeypatch.setattr(ui, 'os', SimpleNamespace(name='posix', path=path))
+    assert ui.path_completions('   ') == ('', '', ['/'])
 
 
 def test_path_completions_lists_child_directories_only_and_matches_case_insensitively(tmp_path):

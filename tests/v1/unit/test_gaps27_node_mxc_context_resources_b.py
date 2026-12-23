@@ -25,12 +25,13 @@ pattern fails at match time, not at build (mxc_schema.py:134); annotation-only k
 readOnly or deprecated refuse the whole schema (mxc_schema.py:13-14).
 """
 
+import ntpath
 from types import SimpleNamespace
 
 import pytest
 
 from archeus.harnesses import base
-from archeus.node import mxc_native
+from archeus.node import mxc_native, mxc_resources
 from archeus.node.mxc_context import MxcIsolationContext, STREAM_BYTES
 from archeus.node.mxc_resources import ResourceRecordError, build_record
 from archeus.node.mxc_schema import validator
@@ -142,7 +143,9 @@ def test_an_empty_enum_refuses_every_value():
 
 # ── mxc_resources.py: one Windows path spelled two ways is one grant ──
 
-def test_case_variants_of_one_windows_path_are_a_duplicate_grant():
+def test_case_variants_of_one_windows_path_are_a_duplicate_grant(monkeypatch):
+    # MXC is Windows only: its grants are judged by Windows path rules
+    monkeypatch.setattr(mxc_resources, 'os', SimpleNamespace(path=ntpath))
     planned = {'backend': 'mxc', 'tier': 'standard',
                'grants': [{'resource': 'C:\\Work', 'access': 'rw'},
                           {'resource': 'c:\\work', 'access': 'ro'}]}

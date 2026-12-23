@@ -8,7 +8,7 @@ sidecars, string retention) and tests/test_clientstate.py.
 
 Probes here, safety first:
 
- 1. :155-162  a file symlink inside an account, pointing outside, is refused on apply
+ 1. :155-162  a file symlink inside an account, pointing outside: only the link goes
  2. :118-122  an old symlink to an outside file is reported as reclaimable (defect)
  3. :113      a symlinked folder under file-history/ is not walked
  4. :118      a dangling link is skipped without an error
@@ -94,14 +94,15 @@ def link(target, path, directory=False):
     return path
 
 
-def test_a_file_symlink_pointing_outside_is_refused_on_apply(tmp_path, acct):
-    """Leans on diskgc.py:155-162 (_remove realpath containment) and :144-149
-    (_prune_transcripts follows the link via _stat, so the candidate reaches _remove)."""
+def test_a_file_symlink_pointing_outside_loses_the_link_and_keeps_the_target(tmp_path, acct):
+    """_remove judges the link's own folder, not its target: the link inside the account
+    goes, the file it points at stays."""
     outside = put(tmp_path / 'outside' / 'secret.jsonl', days=40)
-    link(str(outside), acct / 'projects' / 'D--x' / 'aaaa.jsonl')
+    inside = link(str(outside), acct / 'projects' / 'D--x' / 'aaaa.jsonl')
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
-    assert outside.exists()
-    assert any('refusing to delete outside' in e for e in diskgc._c.log.errors)
+    assert outside.read_bytes() == b'x' * 10
+    assert not os.path.lexists(inside)
+    assert diskgc._c.log.errors == []
     assert r['applied'] is True
 
 

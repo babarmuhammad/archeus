@@ -1,3 +1,4 @@
+import sys
 import logging
 from types import SimpleNamespace
 
@@ -9,6 +10,9 @@ from .test_pins_core_execution_manager import (_binding, _e, _grant_rows, _kw, _
 
 def _broker_rig(monkeypatch):
     m = _spawn_rig(monkeypatch, disarms=(False, False))
+    # an isolated spawn is refused off Windows, before anything these tests are about
+    monkeypatch.setattr(M, 'sys', SimpleNamespace(
+        platform='win32', executable=sys.executable, base_prefix=sys.base_prefix))
     m.switches = SimpleNamespace(broker_dispatch=True)
     m.broker = object()
     m.node.isolation = SimpleNamespace(requested=lambda execution_id, adapter: True)

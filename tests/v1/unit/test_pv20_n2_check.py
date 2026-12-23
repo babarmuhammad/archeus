@@ -1500,7 +1500,7 @@ def _fake_kernel(monkeypatch, open_ok, last_error):
             self.CloseHandle = lambda h: 1
 
     monkeypatch.setattr(ctypes, 'WinDLL', FakeKernel, raising=False)
-    monkeypatch.setattr(ctypes, 'get_last_error', lambda: last_error)
+    monkeypatch.setattr(ctypes, 'get_last_error', lambda: last_error, raising=False)
 
 
 def test_open_failure_that_is_not_a_missing_pid_is_unknown_and_never_gone(monkeypatch):

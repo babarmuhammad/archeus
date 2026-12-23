@@ -1,3 +1,4 @@
+import sys
 import contextlib
 import io
 import os
@@ -58,6 +59,9 @@ def test_a_harness_unregistered_since_the_grant_denies_without_raising(monkeypat
 def test_an_unreadable_stream_after_the_broker_grant_revokes_the_grant(monkeypatch):
     from .test_pins_core_execution_manager import _mission, _spawn_rig
     m = _spawn_rig(monkeypatch, disarms=(False, False))
+    # an isolated spawn is refused off Windows, before the broker grant this test is about
+    monkeypatch.setattr(M, 'sys', SimpleNamespace(
+        platform='win32', executable=sys.executable, base_prefix=sys.base_prefix))
     m.switches = SimpleNamespace(broker_dispatch=True)
     m.broker = object()
     m.node.isolation = SimpleNamespace(requested=lambda execution_id, adapter: True)

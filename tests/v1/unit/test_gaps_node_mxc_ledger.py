@@ -6,6 +6,7 @@ ledger.os.fsync); no real processes, no network, no sleeps.
 Style and fixtures follow tests/v1/unit/test_mxc_ledger_gaps.py.
 """
 
+import stat
 import hashlib
 import os
 import sys
@@ -307,15 +308,16 @@ def test_first_append_fsyncs_the_directory(journal, monkeypatch):
 
     def spy(fd):
         real_fsync(fd)
-        synced.append(fd)
+        synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
 
     monkeypatch.setattr(ledger.os, 'fsync', spy)
     journal.append('e1', 'intent', requested_policy_digest=DIGEST, planned=[],
                    applied=[], observed={})
-    assert len(synced) == 2
+    # the empty journal, the record, the directory entry, the anchor
+    assert synced == [False, False, True, False]
     synced.clear()
     journal.append('e1', 'quarantine', reason='halt')
-    assert len(synced) == 1
+    assert synced == [False, False]          # the record and the anchor
 
 
 # --- error paths ----------------------------------------------------------------

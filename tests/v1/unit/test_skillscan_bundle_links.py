@@ -127,10 +127,9 @@ def test_a_dangling_link_is_not_invented_as_unreadable(tmp_path):
     findings, stats = S.scan_bundle(
         str(root), [('skills/d/SKILL.md', 'X/SKILL.md', 'skill')])
 
-    # os.path.isfile says False (not an error), so the entry is dropped before
-    # the guard; it must not resurface as a containment or unreadable finding
-    # (the med 'unreadable' at skillscan.py:567-569 is the path it must not reach)
-    assert findings == []
+    # os.path.isfile says False (not an error); the install would still copy the link, so it
+    # is named for what it is, never as a containment or unreadable finding
+    assert [(f[0], f[2]) for f in findings] == [('med', 'not a regular file')]
     assert stats == {'files': 0, 'scanned': 0}
 
 

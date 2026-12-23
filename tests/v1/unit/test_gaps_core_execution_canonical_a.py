@@ -113,7 +113,8 @@ def test_a_path_without_a_workspace_is_normalised_without_touching_the_os(monkey
     Windows drive letter in it, one that answers differently)."""
     monkeypatch.setattr(os.path, 'realpath', explode)
     assert C.workspace_path('sub/../x', '') == 'x'
-    assert C.workspace_path('a\\b', '') == 'a/b'
+    # a backslash separates on Windows and is an ordinary name character elsewhere
+    assert C.workspace_path('a\\b', '') == ('a/b' if os.name == 'nt' else 'a\\b')
     assert C.workspace_path('a//b/./c', None) == 'a/b/c'
 
 
