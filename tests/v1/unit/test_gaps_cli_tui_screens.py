@@ -375,7 +375,7 @@ def test_autonomy_the_profile_in_force_cannot_be_set_and_a_retired_rule_has_no_c
 
 def test_autonomy_simulation_is_shown_only_after_one_ran_and_promises_nothing():
     # screens.py:789-805: with no stored simulation the screen only hints (805);
-    # the Simulate run sends target None for an empty target (793-794) and the
+    # the Simulate run sends '(any)' for an empty target (Core refuses a null one) and the
     # answer reaches the screen only through the stored view state (791 keep).
     app, core = make_app({endpoints.get_policies(): copy.deepcopy(POLICIES)})
     doc = render(app, SC.autonomy)
@@ -384,7 +384,7 @@ def test_autonomy_simulation_is_shown_only_after_one_ran_and_promises_nothing():
     sim = act(doc, 'W')
     sim['run']('key-1', {'class': 'deploy', 'target': ''})
     assert core.posts[-1] == (endpoints.simulate_policy(),
-                              {'action': {'class': 'deploy', 'target': None}})
+                              {'action': {'class': 'deploy', 'target': '(any)'}})
     sim['done']({'decision': 'DENY', 'reason': 'deploy needs you'}, {})
     doc2 = render(app, SC.autonomy)
     t = said(doc2)
@@ -617,12 +617,13 @@ def test_inspector_falls_back_to_the_first_tab():
 
 
 @pytest.mark.parametrize('state,want', [
-    ('EXECUTING', ['F', 'P', 'S']), ('BLOCKED', ['F', 'R']),
-    ('COMPLETED', ['F']), ('APPROVAL_REQUIRED', ['F']),
+    ('EXECUTING', ['F', 'P', 'S']), ('BLOCKED', ['F', 'K', 'R']),
+    ('COMPLETED', ['F']), ('APPROVAL_REQUIRED', ['F', 'K']),
 ], ids=('executing', 'blocked', 'completed', 'awaiting-plan'))
 def test_mission_inspector_commands_follow_the_machine(state, want):
     # screens.py:1109-1120: Pause only where 'pause' is a trigger, Resume only
-    # for 'resume'/'unblock', Stop only EXECUTING/PAUSED; the routing-preferences
+    # for 'resume'/'unblock', Stop only EXECUTING/PAUSED, Cancel where Core allows it;
+    # the routing-preferences
     # act always exists on Outcome.
     app, core = make_app({endpoints.get_mission('m1'): mission_row(state=state),
                           endpoints.get_mission_plan('m1'): None})

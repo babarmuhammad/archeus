@@ -135,7 +135,8 @@ class RouteRig(Rig):
 
     def account(self, label, harness_id='fake', auth=True, home_ref=None, **policy):
         a = self.do(resources.register_account, who=self.user, harness_id=harness_id,
-                    label=label, auth_kind='api_key', home_ref=home_ref,
+                    label=label, auth_kind='api_key',
+                    home_ref='/logins/' + ids.new_ulid() if home_ref is None else home_ref,
                     auth=None if auth is None else {'ok': auth, 'detail': 'probe'})
         if policy:
             self.do(resources.set_resource_policy, who=self.user, account_id=a['id'], **policy)

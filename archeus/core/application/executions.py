@@ -40,7 +40,7 @@ from ..execution.command_allowlist import Allowed
 from ..execution.canonical import (COMMAND_FIELDS, _stored_command, needs_command_cap,
                                   plain_command)
 from . import authorization, lifecycle, peer_hold
-from .attention import DENIAL_PAUSE
+from .attention import DENIAL_PAUSE, ESTOPPED, STOPPED_BY_USER
 from .commands import Missions, active_plan
 from .public import PATH_KEYS, system_value
 from .queries import _homes
@@ -906,7 +906,7 @@ def stop_mission(tx, *, actor, missions, mission_id):
     lifecycle.load(tx, entities.Mission, mission_id)
     done = [stop(tx, actor=actor, execution_id=e.id, reason='mission stopped by the user')
             for e in _live(tx, mission_id=mission_id)]
-    _block(tx, actor, missions, mission_id, 'stopped by the user')
+    _block(tx, actor, missions, mission_id, STOPPED_BY_USER)
     return {'mission_id': mission_id, 'stopped': [d['execution_id'] for d in done]}
 
 
@@ -933,7 +933,7 @@ def estop(tx, *, actor, missions):
         killed.append(e.id)
         missions_hit.add(e.mission_id)
     for mid in sorted(missions_hit):
-        _block(tx, actor, missions, mid, 'emergency stop')
+        _block(tx, actor, missions, mid, ESTOPPED)
     tx.append(new_event('core.estopped', Ref('principal', actor.id), actor,
                         payload={'killed': killed}))
     return {'stopped': killed}

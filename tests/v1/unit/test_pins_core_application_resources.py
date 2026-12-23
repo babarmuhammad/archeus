@@ -60,7 +60,8 @@ def read(db, fn, *a, **kw):
 def account(db, actors, label='A', auth=True):
     probe = {'ok': True, 'detail': 'the probe said so'} if auth else None
     return do(db, resources.register_account, actor=actors.user, harness_id=HARNESS,
-              label=label, auth_kind='api_key', auth=probe)['id']
+              label=label, auth_kind='api_key', auth=probe,
+              home_ref='/logins/' + ids.new_ulid())['id']
 
 
 def _world(db, actors):

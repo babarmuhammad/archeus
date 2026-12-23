@@ -55,7 +55,11 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'mission.all_cancelled': 'Every task was cancelled',
                     'mission.task_cancelled': 'Blocked after a task was cancelled',
                     'mission.review_stopped': 'The model review stopped: you decide',
-                    'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
+                    'mission.objections_unconfirmed': 'No objection confirmed: you decide',
+                    'mission.review_rejected': 'The review rejected the result: you decide',
+                    'mission.stopped': 'Stopped: resume or cancel',
+                    'mission.estopped': 'Stopped by the emergency stop',
+                    'mission.replans_spent': 'No replan left: resume or cancel'}
 ENDED_MISSION = ('COMPLETED', 'CANCELLED', 'FAILED')
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
@@ -473,7 +477,8 @@ def card(app, doc, m, i, c, cid='primary'):
                  'cancel': 'Cancel mission'}[type_]
         key = {'pause': 'V', 'resume': 'Q', 'cancel': 'J'}[type_]   # the mission screen has P R S
         mi = app.read(endpoints.get_mission(id_))['data'] or {}
-        verbs = {'pause': ('pause',), 'resume': ('resume', 'unblock'), 'cancel': ('cancel',)}
+        verbs = {'pause': ('pause',), 'resume': ('resume', 'unblock'),
+                 'cancel': ('cancel', 'reject')}     # reject: the edge a waiting plan has
         if m['id'] in app.ui.get('confirmed_cards', ()):
             reason = 'Already confirmed.'
         elif not P.offers('mission', mi.get('state'), *verbs[type_]):
@@ -896,18 +901,18 @@ def verification_decision(app, doc, item, head):
     unread = ('Not decidable now: what it asks was not read.'
               if why and app.read(vpath)['data'] is None else None)
     if human:
-        acts = [Act('A', 'Accept result', 'approve',
+        acts = [Act('A', 'Mark passed', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'accept',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
                     fields=note, reread=reread, ident='accept:' + vid, disabled=unread,
-                    confirm='Accept this result as verified by you. It cannot be undone.'),
-                Act('R', 'Reject result', 'approve',
+                    confirm='Mark this verification passed? It cannot be undone.'),
+                Act('R', 'Mark failed', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'reject',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
                     fields=note, reread=reread, ident='rejectv:' + vid,
-                    confirm='Reject this result. It cannot be undone.')]
+                    confirm='Mark this verification failed? It cannot be undone.')]
     doc.add(head, target=open_('verification', vid), acts=acts)
     if why:
         doc.para(why, indent=4)
@@ -993,11 +998,16 @@ def autonomy(app, doc):
                                                         {'idempotency_key': k}),
                 reread=[endpoints.get_policies()], ident='retire:' + r['id'],
                 confirm='Retire this rule: the policy stops applying it.')]
-        doc.add('  ' + T(app, '%s · %s → ' % (r['scope_level'], r['action_class']))
-                + T(app, r['decision'], bold=True)
+        limits = P.rule_limits(r)
+        on = r.get('scope_ref') if r['scope_level'] in ('PROJECT', 'MISSION') else None
+        name = on and ref_label(app, r['scope_level'].lower(), on)
+        doc.add('  ' + T(app, r['scope_level']) + (' ' + name if name else '')
+                + T(app, ' · %s → ' % r['action_class']) + T(app, r['decision'], bold=True)
+                + (T(app, ' · ' + limits, 'text-2') if limits else '')
                 + ('  ' + app.st.paint('locked', 'text-2') if r.get('locked') else '')
                 + ('  ' + app.st.paint('retired', 'state.paused') if r.get('retired_at') else ''),
                 acts=acts)
+    add_rule(app, doc, classes)
     unused_rules(app, doc, p['rules'])
     doc.h('What would happen if…')
     got = app.ui.get('simulation')
@@ -1007,7 +1017,7 @@ def autonomy(app, doc):
     doc.act('W', 'Simulate', 'observe',
             lambda k, v: app.core.post(endpoints.simulate_policy(),
                                        {'action': {'class': v['class'],
-                                                   'target': v.get('target') or None}}),
+                                                   'target': v.get('target') or '(any)'}}),
             fields=[('class', 'Action class (%s)' % ', '.join(classes), True),
                     ('target', 'Target (optional)', False)],
             done=keep, sent='Simulated — nothing was done.')
@@ -1018,6 +1028,98 @@ def autonomy(app, doc):
                 + app.st.paint(' (nothing was done)', 'text-2'))
     else:
         doc.empty('[W] asks the policy about one action; nothing is done.')
+
+
+_DECISION_WORDS = {'allow': 'ALLOW', 'ask': 'ASK', 'deny': 'DENY',
+                   'limit': 'LIMIT'}
+
+
+def add_rule(app, doc, classes):
+    """`N` tries a rule of the person's own with the route's extra rule; `V` saves that
+    same rule. A new try replaces the draft."""
+    doc.h('Add a rule')
+    tried = app.ui.get('rule_tried')
+
+    def listed(path, key):
+        return (app.read(path)['data'] or {}).get(key) or []
+
+    def run(key, v):
+        def text(k, empty=''):
+            return (v.get(k) or '').strip() or empty
+        where, said = text('where', 'all').lower(), text('decision').lower()
+        cls, limit = text('cls'), text('limit', 'branches').lower()
+        outside = text('outside', 'ask').upper()
+        missions = listed(endpoints.list_missions(), 'missions')
+        ref = text('ref')
+        why = None
+        if where not in ('all', 'project', 'mission'):
+            why = 'Applies to all, project or mission.'
+        elif said not in _DECISION_WORDS:
+            why = 'The decision is allow, ask, deny or limit.'
+        elif cls not in classes:
+            why = 'The action class is one of: %s.' % ', '.join(classes)
+        elif limit not in ('branches', 'paths', 'hosts', 'environments'):
+            why = 'A limit is on branches, paths, hosts or environments.'
+        elif outside not in ('ASK', 'DENY'):
+            why = 'Outside the limit it asks or denies.'
+        elif where != 'all' and ref:
+            rows, name = ((listed(endpoints.list_projects(), 'projects'), 'name')
+                          if where == 'project' else (missions, 'title'))
+            found = [x['id'] for x in rows if ref in (x['id'], x.get(name))]
+            if len(found) != 1:
+                why = 'Name exactly one %s, or give its id.' % where
+            else:
+                ref = found[0]
+        if why is None:
+            form = P.rule_form({'where': where, 'ref': '' if where == 'all' else ref, 'cls': cls,
+                                'decision': _DECISION_WORDS[said], 'limit': limit,
+                                'patterns': text('patterns'), 'outside': outside,
+                                'expires': text('expires'), 'example': text('example')},
+                               time.strftime('%Y-%m-%d', time.gmtime()), missions)
+            why = form['why']
+        if why:
+            raise CoreError(400, 'invalid_request', {'why': why})
+        got = None
+        if not form['untried']:
+            got = app.core.post(endpoints.simulate_policy(), {
+                'action': form['action'], 'mission_id': form['mission_id'],
+                'extra_rules': [form['rule']]})
+        return dict(form, got=got)
+
+    def keep(out, values):
+        app.ui['rule_tried'] = out
+    doc.act('N', 'Try a new rule', 'admin', run, done=keep, sent='Tried — nothing was saved.',
+            fields=[('where', 'Applies to: all (default), project or mission', False),
+                    ('ref', 'Which project or mission (name or id; empty for all)', False),
+                    ('cls', 'Action class (%s)' % ', '.join(classes), True),
+                    ('decision', 'Decision: allow, ask, deny or limit (allow within a limit)',
+                     True),
+                    ('limit', 'For limit: branches (default), paths, hosts or environments',
+                     False),
+                    ('patterns', 'For limit: allowed values, comma-separated (archeus/*, src/**)',
+                     False),
+                    ('outside', 'For limit: outside it ask (default) or deny', False),
+                    ('example', 'For limit: one value to try it on', False),
+                    ('expires', 'Expires at the end of (YYYY-MM-DD, UTC; empty: never)', False)])
+    if not tried:
+        doc.empty('[N] tries a rule first; nothing is saved until you save it.')
+        return
+    rule = tried['rule']
+    doc.add('  ' + T(app, '%s · %s → ' % (rule['scope_level'], rule['action_class']))
+            + T(app, rule['decision'], bold=True)
+            + T(app, ' · ' + P.rule_limits(rule) if P.rule_limits(rule) else '', 'text-2'))
+    if tried['warning']:
+        doc.hint(tried['warning'])
+    got = tried['got']
+    doc.para(tried['untried'] if got is None else 'With this rule the policy would decide %s: %s'
+             % (got['decision'], got['reason']))
+
+    def saved(out, values):
+        app.ui.pop('rule_tried', None)
+    doc.act('V', 'Save the rule', 'admin',
+            lambda k, v: app.core.post(endpoints.create_rule(), dict(rule, idempotency_key=k)),
+            done=saved, reread=[endpoints.get_policies()], ident='rule:' + json.dumps(rule),
+            confirm='Save this rule? It applies from now on.')
 
 
 def unused_rules(app, doc, rules):
@@ -1452,8 +1554,14 @@ def mission_insp(app, doc, kind, mid, tab):
     if m['state'] in ('EXECUTING', 'PAUSED'):
         doc.act('S', 'Stop', 'control', lambda k, _v: app.core.post(
             endpoints.stop_mission(mid), {'idempotency_key': k}), reread=reread, ident='stop:' + mid,
-            confirm='Stop every execution of this mission now. Their processes are killed; the '
-                    'mission waits for you, blocked, and resuming it dispatches the work again.')
+            confirm=P.stop_confirm(m['state']))
+    if P.offers('mission', m['state'], 'cancel', 'reject'):    # reject: a plan that waits
+        def asked(out, v):
+            app.route, app.cursor = dict(app.route, tab='now'), 0
+        doc.act('K', 'Cancel mission…', 'control', lambda k, _v: app.core.post(
+            endpoints.post_message(mid), {'text': '/cancel', 'idempotency_key': k}),
+            done=asked, reread=[endpoints.list_messages(mid)], ident='ask-cancel:' + mid,
+            sent='Asked — confirm on the card below when it appears.')
     {'outcome': outcome, 'plan': plan_tab, 'now': now_tab, 'evidence': evidence, 'why': why,
      'timeline': timeline, 'trace': trace,
      'relations': lambda app, doc, m, _mp: relations(app, doc, 'mission', m['id'])}[tab](
@@ -1486,7 +1594,7 @@ def outcome(app, doc, m, mp):
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
             ('Resource preferences', T(app, json.dumps(prefs)) if prefs else
              app.st.paint('none'))])
-    doc.hint('Preferences are for the router (P10). It still checks capability, policy, health '
+    doc.hint('These are preferences. Archeus still checks capability, policy, health '
              'and allocation, and records why it chose what it chose.')
 
     def lst(s):
@@ -1676,8 +1784,9 @@ def evidence(app, doc, m, mp):
             doc.add('  ' + app.st.paint('Cancelled and not done: ') + T(app, '; '.join(
                 '%s · %s' % (t['key'], clean_title(t['title'])) for t in gone) + '.'))
             doc.hint('Accept the result without them, request changes, or reject.')
+        handbacks(app, doc, m, mp)
         doc.hint('Your review is recorded as a review of its own; accepting completes the '
-                 'mission (P13).')
+                 'mission.')
         reread, path = reread_mission(m['id']), endpoints.review_mission(m['id'])
         note = [('note', 'Note (optional)', False)]
         for key, label, verdict in (('A', 'Accept result', 'accept'),
@@ -1690,6 +1799,27 @@ def evidence(app, doc, m, mp):
                     confirm={'accept': 'Accept the result: the mission completes. It cannot be '
                                        'undone.',
                              'reject': 'Reject the result. It cannot be undone.'}.get(verdict))
+
+
+def handbacks(app, doc, m, mp):
+    """Q321: an incomplete hand-back holds the accept; here it is waived with a reason."""
+    for t in ((mp or {}).get('plan') or {}).get('tasks') or ():
+        if not t.get('id'):
+            continue
+        xl = doc.load(endpoints.list_task_executions(t['id']), 'the executions')
+        for e in (xl or {}).get('executions') or ():
+            said = P.handback_said(e, '%s · %s' % (t['key'], clean_title(t['title'])))
+            if not said:
+                continue
+            doc.hint(said)
+            doc.add('    ' + T(app, 'attempt %s' % e['attempt']), acts=[Act(
+                'W', 'Waive the report', 'approve',
+                lambda k, v, eid=e['id']: app.core.post(
+                    endpoints.waive_execution_handback(eid),
+                    {'reason': v['reason'], 'idempotency_key': k}),
+                fields=[('reason', 'Why you accept it without the report (recorded)', True)],
+                reread=[endpoints.list_task_executions(t['id']), endpoints.list_reviews(m['id'])]
+                + reread_mission(m['id']), ident='waive:' + e['id'])])
 
 
 def why(app, doc, m, mp):
@@ -1864,7 +1994,7 @@ def execution_insp(app, doc, kind, eid, tab):
         doc.act('S', 'Stop', 'control', lambda k, v: app.core.post(
             endpoints.stop_execution(eid), {'idempotency_key': k}), reread=[path], ident='stopx:' + eid,
             confirm='Stop this execution now: its process is killed. The task and mission '
-                    'respond as Core decides (P11).')
+                    'then wait or move on, as Archeus decides.')
     if x['state'] == 'RUNNING':
         doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(
             endpoints.handoff_execution(eid), {'idempotency_key': k}), reread=[path], ident='handoffx:' + eid)
@@ -1908,7 +2038,7 @@ def session_insp(app, doc, kind, sid, tab):
     doc.add('  ' + resources(app, x))
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
-    if x['state'] != 'LOST':
+    if x['state'] != 'LOST' and x['mode'] != 'headless':
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
             'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
             reread=reread, ident='resumes:' + sid)

@@ -108,10 +108,6 @@ timeline print the name in capitals.
 **Work** groups missions as: Needs you, Active, Planning, Blocked, Paused, Done,
 Failed or cancelled, and Other states.
 
-A mission can be blocked for reasons that do not appear under Attention: you
-pressed Stop, you used the emergency stop, or it has no replan left. Look at the
-Blocked group on **Work** too.
-
 ## Task states
 
 | On screen | Name | What it means |
@@ -155,14 +151,15 @@ It is not the same as the **Stop** button.
 
 ### A whole mission
 
-The mission screen has no cancel button. Write `/cancel <mission>` and press
-**Cancel mission** on the card. A cancelled mission does not come back. From a
-paired device this needs your PIN.
+On the mission screen press **Cancel mission…** (in the terminal client, **K**).
+Archeus asks in the mission's conversation on the **Now** tab; press **Cancel
+mission** on that card. Writing `/cancel <mission>` does the same. A cancelled
+mission does not come back. From a paired device this needs your PIN.
 
-You can cancel a mission that is Created, Planning, Blocked, Paused or Failed.
-While a plan waits for approval, **Reject** cancels the mission. A mission that
-is executing must be paused or stopped first. One that is Verifying or in
-Reviewing cannot be cancelled.
+You can cancel a mission that is Created, Planning, Waiting for approval,
+Blocked, Paused or Failed. While a plan waits for approval, **Reject** cancels
+the mission too. A mission that is executing must be paused or stopped first.
+One that is Verifying or in Reviewing cannot be cancelled.
 
 ### One task
 
@@ -195,7 +192,7 @@ mission waits for you ("Waiting for your acceptance").
 | Waiting for your acceptance | You decide. |
 
 Under **Attention** you get **Mark passed** and **Mark failed**, with an optional
-note. The terminal client calls these **Accept result** and **Reject result**.
+note.
 From the command line:
 
 ```
@@ -222,12 +219,14 @@ changes are too large to show in full, all objections are kept.
 | Accept | The mission is Done. If a task was cancelled, it waits for you instead. |
 | Request changes, confirmed | Archeus writes a new plan. |
 | Request changes, nothing confirmed | Attention says "No objection confirmed: you decide". |
-| Reject | The mission stays in Reviewing for you to decide. Nothing appears under Attention, so check **Work**. |
+| Reject | The mission stays in Reviewing and Attention says "The review rejected the result: you decide". |
 
 An agent is asked to end its work with a short report (goal, decisions taken,
 next steps). If that report is missing or incomplete, the mission is not marked
-Done, even after an accept, until the report is waived. There is no button for
-the waiver yet.
+Done, even after an accept, until you waive the report. On the **Evidence** tab
+the mission names the attempt: write why and press **Waive the report** (in the
+terminal client, **W**). If the result was already accepted, the mission is then
+Done.
 
 If the review cannot be completed, the mission also waits for you. Attention
 says "The model review stopped: you decide".
@@ -269,6 +268,10 @@ three under "Needs you". When nothing is open it says "Nothing waits on you."
 | Planning asks you | Answer in the conversation. |
 | Accept the result without cancelled tasks? / Every task was cancelled / Blocked after a task was cancelled | Open the mission and decide. |
 | No objection confirmed: you decide / The model review stopped: you decide | Decide on the Evidence tab. |
+| The review rejected the result: you decide | Accept it anyway or request changes, on the Evidence tab. |
+| Stopped: resume or cancel | **Resume** gives the work out again, or cancel the mission. |
+| Stopped by the emergency stop | Re-arm, then **Resume** or cancel. |
+| No replan left: resume or cancel | **Resume** starts over from understanding, or cancel. |
 | No resource can run this mission | Fix the account or wait for its limit to reset, then **Resume**. |
 | Paused after repeated refusals | The rules refused the agent too many times. Check the rules, then **Resume**. |
 | Knowledge proposal, Architecture drift, Automation suspended | Open the item. |

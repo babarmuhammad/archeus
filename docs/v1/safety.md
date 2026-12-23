@@ -138,8 +138,15 @@ mission is paused and shows under Attention.
 **Control → Autonomy** lists your rules with their level, action class and
 decision, and **Retire** removes one. A rule is never edited.
 
-There is no screen or command for adding a rule yet. A rule can only be added
-through Core's programming interface by an administrator client.
+To add one, use **Add a rule** in the same place (in the terminal client, **N**
+and then **V**). Choose what it applies to (everything you run, one project or
+one mission), the action class and the decision: ask, deny, allow, or allow
+within a limit on branches, files, hosts or environments. It can have an expiry
+date. Press **Simulate** to see what the policy would answer with the rule, then
+**Save rule**. A deny is locked: a more specific rule cannot undo it. An allow
+lets agents act without asking you. A rule for a project that has no mission yet
+cannot be tried; the screen says so before you save it. A rule for a single task
+cannot be added from the screen. There is no command line command.
 
 ### Trying a question before you rely on a rule
 
@@ -147,9 +154,8 @@ Under **What would happen if…** pick an **Action class**, type a **Target** if
 you want, and press **Simulate**. You see "The policy would decide …" with the
 reason. Nothing is done.
 
-This tests the rules you have now. Testing a rule that is not saved yet is
-possible only through the programming interface, not on the screen. In the
-terminal client, **W** is Simulate.
+This tests the rules you have now; **Add a rule** tests one before it is saved.
+In the terminal client, **W** is Simulate.
 
 ### Rules not used for 30 days
 
@@ -174,8 +180,8 @@ re-arm.
 `archeus estop` also works when Core is not running: it kills the agents Core
 had recorded and does not start Core. Core then starts disarmed.
 
-Missions that had running work become Blocked. They are not listed under
-Attention.
+Missions that had running work become Blocked, and each is listed under
+**Attention** as "Stopped by the emergency stop".
 
 To go on:
 

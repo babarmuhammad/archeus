@@ -28,9 +28,9 @@ import {
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, stepUpBlocked, taskCancel, technical } from '../state/present.ts';
+import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
-import { Conversation } from './Now.tsx';
+import { Conversation, landOnCancelCard } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
 
 export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string; onTab: (t: string) => void }) {
@@ -49,7 +49,9 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
               {mission.project_id ? <a href={href({ view: 'world', project: mission.project_id })}>project</a> : null}
               <Fresh snap={m} />
             </div>
-            <MissionActions mission={mission} />
+            <MissionActions mission={mission}>
+              <AskCancel mission={mission} onAsked={() => onTab('now')} />
+            </MissionActions>
             {ended('mission', mission.state) ? null : <Priority mission={mission} />}
             <MissionDetails m={mission} />
           </header>
@@ -127,7 +129,7 @@ function PrefsText({ p }: { p: Prefs }) {
   );
 }
 
-export function MissionActions({ mission }: { mission: Mission }) {
+export function MissionActions({ mission, children }: { mission: Mission; children?: ReactNode }) {
   const reread = [paths.getMission(mission.id), paths.listMissions(), paths.attentionItems()];
   const v = { expected_version: mission.version };
   return (
@@ -143,12 +145,34 @@ export function MissionActions({ mission }: { mission: Mission }) {
           label="Stop"
           scope="control"
           kind="danger"
-          confirm="Stop every execution of this mission now. Their processes are killed; the mission waits for you, blocked, and resuming it dispatches the work again."
+          confirm={stopConfirm(mission.state)}
           run={(key) => api.stopMission(send(), mission.id, { idempotency_key: key })}
           reread={reread}
         />
       ) : null}
+      {children}
     </div>
+  );
+}
+
+/** Cancelling has no route of its own: ask Core in the mission's thread; the card there
+ * says it does not come back, takes the PIN and confirms. `reject` is the edge a plan
+ * that waits for approval has. */
+function AskCancel({ mission, onAsked }: { mission: Mission; onAsked: () => void }) {
+  if (!offers('mission', mission.state, 'cancel', 'reject')) return null;
+  return (
+    <ActionButton
+      label="Cancel mission…"
+      scope="control"
+      kind="danger"
+      run={(key) => api.postMessage(send(), mission.id, { text: '/cancel', idempotency_key: key })}
+      sig={String(mission.version)}
+      reread={[paths.listMessages(mission.id)]}
+      onDone={() => {
+        landOnCancelCard(mission.id);
+        onAsked();
+      }}
+    />
   );
 }
 
@@ -254,7 +278,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
     );
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
-      <p className="hint">These are preferences for the router (P10). It still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
+      <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
       {(['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const).map((k) => (
         <label key={k}>
           {k.replace('_', ' ')} (comma-separated ids)
@@ -673,9 +697,45 @@ function Evidence({ id, m, plan }: { id: string; m: Mission; plan?: MissionPlan 
           }
         </Loadable>
         {m.state === 'REVIEWING' && gone.length ? <p>Cancelled and not done: {gone.map((t) => `${t.key} · ${t.title}`).join('; ')}. Accept the result without them, request changes, or reject.</p> : null}
+        {m.state === 'REVIEWING' ? plan?.plan?.tasks.map((t) => <Handbacks key={t.id} mission={id} task={t} />) : null}
         {m.state === 'REVIEWING' ? <UserReview id={id} /> : null}
       </Section>
     </>
+  );
+}
+
+/** Q321: an incomplete hand-back holds the accept; this is where it is waived. Core
+ * completes a mission whose result was already accepted once the last one is waived. */
+function Handbacks({ mission, task }: { mission: string; task: Task }) {
+  const ex = useRead<ExecutionList>(paths.listTaskExecutions(task.id));
+  return (
+    <>
+      {ex.data?.executions.map((e) => {
+        const said = handbackSaid(e, `${task.key} · ${task.title}`);
+        return said ? <Waiver key={e.id} mission={mission} task={task.id} id={e.id} said={said} /> : null;
+      })}
+    </>
+  );
+}
+
+function Waiver({ mission, task, id, said }: { mission: string; task: string; id: string; said: string }) {
+  const [reason, setReason] = useState('');
+  return (
+    <div className="form" data-handback={id}>
+      <p className="warn">{said}</p>
+      <label>
+        Why you accept it without the report (recorded)
+        <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <ActionButton
+        label="Waive the report"
+        scope="approve"
+        disabled={reason.trim() ? null : 'Say why first.'}
+        sig={reason}
+        run={(key) => api.waiveExecutionHandback(send(), id, { reason, idempotency_key: key })}
+        reread={[paths.listTaskExecutions(task), paths.getMission(mission), paths.listReviews(mission), paths.listMissions(), paths.attentionItems()]}
+      />
+    </div>
   );
 }
 
@@ -684,7 +744,7 @@ function UserReview({ id }: { id: string }) {
   const reread = [paths.getMission(id), paths.listMissions(), paths.attentionItems()];
   return (
     <div className="form">
-      <p className="hint">Your review is recorded as a review of its own; accepting completes the mission (P13).</p>
+      <p className="hint">Your review is recorded as a review of its own; accepting completes the mission.</p>
       <label>
         Note
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -1032,7 +1092,7 @@ export function ExecutionInspector({ id, tab, onTab }: { id: string; tab?: strin
             <InventoryBlock x={x} />
             <div className="row actions">
               {['STARTING', 'RUNNING', 'PAUSING', 'HANDING_OFF'].includes(x.state) ? (
-                <ActionButton label="Stop" scope="control" kind="danger" confirm="Stop this execution now: its process is killed. The task and mission respond as Core decides (P11)." run={(key) => api.stopExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />
+                <ActionButton label="Stop" scope="control" kind="danger" confirm="Stop this execution now: its process is killed. The task and mission then wait or move on, as Archeus decides." run={(key) => api.stopExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />
               ) : null}
               {x.state === 'RUNNING' ? (
                 <ActionButton label="Hand off" scope="control" run={(key) => api.handoffExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />

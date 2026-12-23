@@ -686,6 +686,18 @@ function ChatStop({ id, conversation, message }: { id: string; conversation: str
 
 /** A `cancel`, `pause` or `resume` ask (T-151 G6, A-PAUSE-1206): Core said what it would do and changed nothing.
  * Its own word confirms it, through the same chat confirm the `stop` card uses. */
+/** The mission whose cancel card a button just asked for: the card scrolls itself into
+ * view once, so the person lands on it. */
+let landOn: string | null = null;
+export const landOnCancelCard = (mission: string) => {
+  landOn = mission;
+};
+const land = (id: string) => (el: HTMLElement | null) => {
+  if (!el || landOn !== id) return;
+  landOn = null;
+  el.scrollIntoView({ block: 'center' });
+};
+
 function ChatAsk({ type, id, conversation, message, says }: { type: 'cancel' | 'pause' | 'resume'; id: string; conversation: string; message: string; says: string }) {
   const [pin, setPin] = useState('');
   const capability = useRead<Sync>(paths.sync()).data?.client.capabilities.step_up;
@@ -693,7 +705,7 @@ function ChatAsk({ type, id, conversation, message, says }: { type: 'cancel' | '
   const needsPin = type === 'cancel' && capability === 'pin';
   const cancelClosed = type === 'cancel' ? stepUpBlocked(capability, pin) : null;
   return (
-    <article className="card" aria-label={`${type} mission`} data-ref={`mission:${id}`}>
+    <article className="card" aria-label={`${type} mission`} data-ref={`mission:${id}`} ref={type === 'cancel' ? land(id) : undefined}>
       <p>{says}</p>
       <div className="row">
         {needsPin ? (

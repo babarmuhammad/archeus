@@ -120,7 +120,7 @@ def test_inventory_lines_plugin_and_observed():
     assert rows[4] == ['Observed on a real run', 'yes']
     predicted = P.inventory_lines({'items': [], 'flags': {}})
     assert predicted[4] == ['Observed on a real run',
-                            'no: predicted before the spawn, by the rule PV-19 observed']
+                            'no: predicted before the spawn']
 
 
 def test_inventory_lines_item_fallbacks_and_truncation():

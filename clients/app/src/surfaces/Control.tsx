@@ -9,10 +9,12 @@ import {
   type AccountList,
   type Attention,
   type AutomationList,
+  type CreateRuleRequest,
   type DeviceList,
   type Health,
   type HarnessList,
   type MetricsDaily,
+  type MissionList,
   type OptInList,
   type PairingCode,
   type ProjectList,
@@ -32,7 +34,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
-import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
+import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
@@ -124,7 +126,9 @@ function Autonomy() {
                 {p.rules.map((r) => (
                   <li key={r.id} data-rule={r.id} data-inactive={r.retired_at ? '' : undefined} {...thread(changed('policy_rule', r.id))}>
                     <Changed on={changed('policy_rule', r.id)} />
-                    <span className="mono">{r.scope_level}</span> · {r.action_class} → <strong>{r.decision}</strong> {r.locked ? <span className="tag">locked</span> : null} {r.retired_at ? <span className="tag">retired</span> : null}
+                    <span className="mono">{r.scope_level}</span>
+                    {r.scope_level === 'PROJECT' || r.scope_level === 'MISSION' ? <> <RefLabel kind={r.scope_level.toLowerCase()} id={String(r.scope_ref)} /></> : null}
+                    {' '}· {r.action_class} → <strong>{r.decision}</strong> {ruleLimits(r) ? <span className="hint">{ruleLimits(r)}</span> : null} {r.locked ? <span className="tag">locked</span> : null} {r.retired_at ? <span className="tag">retired</span> : null}
                     {!r.retired_at ? <ActionButton label="Retire" scope="admin" run={(key) => api.retireRule(send(), r.id, { idempotency_key: key })} reread={[paths.getPolicies()]} /> : null}
                   </li>
                 ))}
@@ -133,11 +137,132 @@ function Autonomy() {
               <Empty>No rule of your own: the profile decides.</Empty>
             )}
           </Section>
+          <AddRule classes={classesOf(p)} version={p.policy_version} />
           <UnusedRules rules={p.rules} />
           <Simulate />
         </>
       )}
     </Loadable>
+  );
+}
+
+const DECISION_WORDS = [['ASK', 'Ask me'], ['DENY', 'Deny'], ['ALLOW', 'Allow'], ['LIMIT', 'Allow within a limit']] as const;
+
+/** A rule of the person's own (p16 Autonomy): tried with the route's extra rule, and saved
+ * only for the draft that was tried. */
+function AddRule({ classes, version }: { classes: string[]; version: string }) {
+  const projects = useRead<ProjectList>(paths.listProjects()).data?.projects ?? [];
+  const missions = useRead<MissionList>(paths.listMissions()).data?.missions ?? [];
+  const [d, setD] = useState<RuleDraft>({ where: 'all', ref: '', cls: 'git_push', decision: 'ASK', limit: 'branches', patterns: '', outside: 'ASK', expires: '', example: '' });
+  const [tried, setTried] = useState<{ key: string; got: Simulation } | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+  const draft = { ...d, cls: selectedClass(classes, d.cls) };
+  const form = ruleForm(draft, today, missions);
+  const key = [...Object.values(draft), form.mission_id, version].join('\n');
+  const set = (patch: Partial<RuleDraft>) => setD({ ...d, ...patch });
+  const got = tried?.key === key ? tried.got : null;
+  const rows = d.where === 'project' ? projects.map((x) => [x.id, x.name]) : missions.map((x) => [x.id, x.title]);
+  return (
+    <Section title="Add a rule">
+      <form className="form" data-add-rule="" onSubmit={(e) => e.preventDefault()}>
+        <label>
+          Applies to
+          <select value={d.where} onChange={(e) => set({ where: e.target.value as RuleDraft['where'], ref: '' })}>
+            <option value="all">Everything you run</option>
+            <option value="project">One project</option>
+            <option value="mission">One mission</option>
+          </select>
+        </label>
+        {d.where !== 'all' ? (
+          <label>
+            {d.where === 'project' ? 'Project' : 'Mission'}
+            <select value={d.ref} onChange={(e) => set({ ref: e.target.value })}>
+              <option value="">Choose…</option>
+              {rows.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label>
+          Action class
+          <select value={draft.cls} onChange={(e) => set({ cls: e.target.value })}>
+            {classes.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Decision
+          <select value={d.decision} onChange={(e) => set({ decision: e.target.value as RuleDraft['decision'] })}>
+            {DECISION_WORDS.map(([v, word]) => (
+              <option key={v} value={v}>
+                {word}
+              </option>
+            ))}
+          </select>
+        </label>
+        {d.decision === 'LIMIT' ? (
+          <>
+            <label>
+              Limit on
+              <select value={d.limit} onChange={(e) => set({ limit: e.target.value as RuleDraft['limit'], patterns: '', example: '' })}>
+                <option value="branches">git branches</option>
+                <option value="paths">files in the project</option>
+                <option value="hosts">web hosts</option>
+                <option value="environments">environments</option>
+              </select>
+            </label>
+            <label>
+              Allowed, comma-separated (such as archeus/* or src/**)
+              <input className="mono" value={d.patterns} onChange={(e) => set({ patterns: e.target.value })} />
+            </label>
+            <label>
+              Outside the limit
+              <select value={d.outside} onChange={(e) => set({ outside: e.target.value as RuleDraft['outside'] })}>
+                <option value="ASK">Ask me</option>
+                <option value="DENY">Deny</option>
+              </select>
+            </label>
+            <label>
+              One value to try it on
+              <input className="mono" value={d.example} onChange={(e) => set({ example: e.target.value })} />
+            </label>
+          </>
+        ) : null}
+        <label>
+          Expires at the end of (optional, UTC)
+          <input type="date" min={today} value={d.expires} onChange={(e) => set({ expires: e.target.value })} />
+        </label>
+        {form.warning ? <p className="warn">{form.warning}</p> : null}
+        <ActionButton
+          label="Simulate"
+          scope="observe"
+          disabled={form.why ?? form.untried}
+          sig={key}
+          run={() => api.simulatePolicy(send(), { action: form.action, mission_id: form.mission_id, extra_rules: [form.rule] })}
+          onDone={(out) => setTried({ key, got: out as Simulation })}
+        />
+        {got ? (
+          <p role="status">
+            With this rule the policy would decide <strong>{got.decision}</strong>: <Prose text={got.reason} /> (nothing was saved)
+          </p>
+        ) : null}
+        {got || (form.untried && !form.why) ? (
+          <ActionButton
+            label="Save rule"
+            scope="admin"
+            kind="primary"
+            sig={key}
+            run={(k) => api.createRule(send(), { ...form.rule, idempotency_key: k } as CreateRuleRequest)}
+            reread={[paths.getPolicies()]}
+            onDone={() => setTried(null)}
+          />
+        ) : null}
+      </form>
+    </Section>
   );
 }
 
@@ -197,7 +322,7 @@ function Simulate() {
           scope="observe"
           run={() => {
             asked.current = now.current;
-            return api.simulatePolicy(send(), { action: { class: sel, target: target || null } });
+            return api.simulatePolicy(send(), { action: { class: sel, target: target || '(any)' } });
           }}
           onDone={(out) => {
             if (asked.current === now.current) setGot(out as Simulation);

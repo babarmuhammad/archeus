@@ -55,6 +55,84 @@ export function taskCancel(mission: string, inForce: boolean, tasks: readonly Pl
   return { why, confirm };
 }
 
+/** Q321: what an attempt's incomplete end-of-work report holds, in words; null when it holds
+ * nothing. Core counts every attempt of the plan in force, not only the last. */
+export function handbackSaid(e: { attempt: number; report_status?: unknown; handback_waiver?: unknown }, task: string): string | null {
+  if (!e.report_status || e.handback_waiver) return null;
+  return `Attempt ${e.attempt} of ${task} ended ${e.report_status === 'report_missing' ? 'without its report' : 'with an incomplete report'} (goal, decisions taken, next steps). The mission cannot be marked Done, your Accept included, until you waive the report with a reason.`;
+}
+
+// ── a policy rule of the person's own ──
+
+export interface RuleDraft {
+  where: 'all' | 'project' | 'mission';
+  ref: string;
+  cls: string;
+  decision: 'ALLOW' | 'ASK' | 'DENY' | 'LIMIT';
+  limit: 'branches' | 'paths' | 'hosts' | 'environments';
+  patterns: string;
+  outside: 'ASK' | 'DENY';
+  expires: string;
+  example: string;
+}
+
+const ONE_OF = { branches: 'branch', paths: 'path', hosts: 'host', environments: 'environment' };
+
+/** The rule a draft stands for, the action it is tried on, and why it cannot be sent yet.
+ * A project rule is tried inside that project's newest mission: the simulation has no other
+ * way to say which project it is in. Core judges both. */
+export function ruleForm(d: RuleDraft, today: string, missions: readonly { id: string; project_id?: string | null }[]) {
+  const patterns = d.patterns.split(',').map((x) => x.trim()).filter(Boolean);
+  const example = d.example.trim();
+  const limited = d.decision === 'LIMIT';
+  const why = d.where !== 'all' && !d.ref ? `Choose the ${d.where}.`
+    : limited && !patterns.length ? `Say which ${d.limit} are allowed.`
+    : limited && !example ? `Give one ${ONE_OF[d.limit]} to try the rule on.`
+    : d.expires && !(/^\d{4}-\d{2}-\d{2}$/.test(d.expires) && d.expires >= today) ? 'The expiry is today or later, written YYYY-MM-DD.'
+    : null;
+  const mission = d.where === 'mission' ? d.ref || null
+    : d.where === 'project' ? (missions.filter((m) => m.project_id === d.ref).at(-1)?.id ?? null) : null;
+  return {
+    why,
+    untried: d.where === 'project' && !mission ? 'This project has no mission yet, so the rule cannot be tried on it.' : null,
+    warning: d.decision === 'DENY' ? 'A deny is locked: a more specific rule cannot undo it.'
+      : d.decision === 'ALLOW' ? 'An allow lets agents act without asking you.'
+      : limited ? 'Inside these limits an allow lets agents act without asking you.' : null,
+    rule: {
+      scope_level: ({ all: 'USER', project: 'PROJECT', mission: 'MISSION' } as const)[d.where],
+      scope_ref: d.where === 'all' ? null : d.ref,
+      action_class: d.cls,
+      decision: d.decision === 'LIMIT' ? ('ALLOW_WITHIN_BOUNDARY' as const) : d.decision,
+      boundary: limited ? { [d.limit]: patterns } : null,
+      outside: limited ? d.outside : ('ASK' as const),
+      expires_at: d.expires ? `${d.expires}T23:59:59Z` : null,
+    },
+    action: {
+      class: d.cls,
+      target: '(any)',
+      ...(!limited || !example ? {} : d.limit === 'paths' ? { paths: [example] } : { [ONE_OF[d.limit]]: example }),
+    },
+    mission_id: mission,
+  };
+}
+
+/** A rule's limits and expiry in words, '' when it has none. */
+export function ruleLimits(r: Record<string, unknown>): string {
+  const out: string[] = [];
+  const b = (r.boundary ?? null) as Record<string, string[] | string> | null;
+  if (b) {
+    for (const [k, v] of Object.entries(b)) out.push(`only on ${k.replace(/_/g, ' ')} ${Array.isArray(v) ? v.join(', ') : v}`);
+    if (r.outside === 'DENY') out.push('denied elsewhere');
+  }
+  if (typeof r.expires_at === 'string') out.push(`until ${r.expires_at.slice(0, 10)}`);
+  return out.join(' · ');
+}
+
+/** What Stop says before it is sent: an executing mission becomes blocked, a paused one
+ * stays paused. */
+export const stopConfirm = (mission: string) =>
+  `Stop every execution of this mission now. Their processes are killed; ${mission === 'PAUSED' ? 'the mission stays paused' : 'the mission waits for you, blocked'}, and resuming it dispatches the work again.`;
+
 // ── connecting an account ──
 
 /** Where each harness keeps a login: its home variable, its program, how it asks, and
@@ -360,6 +438,10 @@ const REASON_LABEL: Record<string, string> = {
   'mission.task_cancelled': 'Blocked after a task was cancelled',
   'mission.review_stopped': 'The model review stopped: you decide',
   'mission.objections_unconfirmed': 'No objection confirmed: you decide',
+  'mission.review_rejected': 'The review rejected the result: you decide',
+  'mission.stopped': 'Stopped: resume or cancel',
+  'mission.estopped': 'Stopped by the emergency stop',
+  'mission.replans_spent': 'No replan left: resume or cancel',
 };
 
 export const attentionLabel = (i: { kind: string; reason_code: string }) =>
@@ -640,7 +722,7 @@ export function inventoryLines(inv: InventoryLike | null | undefined): [string, 
     ['MCP servers', 'only the opted in: ' + names((f.mcp_servers ?? []).map((s) => s.name))],
     ['Skills', f.disable_slash_commands ? 'disabled' : 'enabled: a skill is opted in'],
     ['Plugins for this session', names((f.plugin_dirs ?? []).filter((d) => d.path).map((d) => d.name))],
-    ['Observed on a real run', inv.observed ? 'yes' : 'no: predicted before the spawn, by the rule PV-19 observed'],
+    ['Observed on a real run', inv.observed ? 'yes' : 'no: predicted before the spawn'],
   ];
   for (const i of inv.items ?? [])
     rows.push([`${own(INVENTORY_TYPE, i.type) ?? i.type} (${i.source})`, `${i.name}: ${own(INVENTORY_STATUS, i.status) ?? i.status}`]);

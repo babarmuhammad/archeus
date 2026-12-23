@@ -123,7 +123,7 @@ def test_execution_insp_stop_gate(seams, state, stop):
     if stop:
         assert stops[0][0] == 'S'
         assert stops[0][1]['confirm'] == ('Stop this execution now: its process is killed. '
-                                          'The task and mission respond as Core decides (P11).')
+                                          'The task and mission then wait or move on, as Archeus decides.')
         assert stops[0][1]['ident'] == 'stopx:x1'
 
 
