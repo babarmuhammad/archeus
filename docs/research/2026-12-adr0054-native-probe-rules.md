@@ -213,6 +213,8 @@ The transport has changed since those rules were written: Core opens both ends a
 
 **Checked before these rules were committed, without a container:** the DACL is written and read back as meant; the helper reports 5 three times on a pipe that does not admit this user, and opens one that does; a second open of a taken pipe gives 231. This is no run of N-b2.
 
+**Run 1 (2026-12-23, Q488): PASS.** Windows build 10.0.26300, rules commit 4df4f6d6b, helper SHA-256 f8cdb85dd8e016877200224be1eb84845c3562566b608b4ddccb919a90bca8d3. All three attempts on the main pipe gave 5, the probe then opened it with 0, and in the control the helper opened the pipe and its marker and PID arrived. The profile was deleted and the snapshots were equal. No switch follows from it.
+
 ### 4.0a The older N-b (not run, not to be run)
 
 **Purpose.** Settles ADR-0054 open point 2 (`ADR-0054.md:87`) and risk R2 (build plan `:196`). It replaces the contradictory T-064 pipe record with a fixed pass rule. It tests both halves: the granted SID can use the pipe, and a different AppContainer cannot.
