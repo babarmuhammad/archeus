@@ -45,7 +45,8 @@ def test_version_rejects_suffix_before_open_and_normalizes_integer(monkeypatch, 
     monkeypatch.setattr(c, 'store_dir', lambda cfg=None: str(root))
     checks, opened = [], []
     monkeypatch.setattr(c, 'os', SimpleNamespace(path=SimpleNamespace(
-        join=os.path.join, isfile=lambda p: checks.append(p) or True)))
+        join=os.path.join, islink=lambda p: False,
+        isfile=lambda p: checks.append(p) or True)))
     monkeypatch.setattr(c, 'open', lambda p, **kw: opened.append(p) or io.StringIO('text'),
                         raising=False)
     with pytest.raises(ValueError):
@@ -220,7 +221,8 @@ def test_non_numeric_version_refuses_before_open_and_normalizes(monkeypatch, tmp
     monkeypatch.setattr(c, 'store_dir', lambda cfg=None: root)
     checked, opened = [], []
     monkeypatch.setattr(c, 'os', SimpleNamespace(path=SimpleNamespace(
-        join=os.path.join, isfile=lambda p: checked.append(p) or True)))
+        join=os.path.join, islink=lambda p: False,
+        isfile=lambda p: checked.append(p) or True)))
     monkeypatch.setattr(c, 'open',
                         lambda p, *a, **k: opened.append(p) or io.StringIO('body'),
                         raising=False)
