@@ -152,3 +152,34 @@ def test_a_core_whose_chosen_port_is_taken_binds_another(archeus_home, monkeypat
         with pytest.raises(OSError):
             http.TempCore(archeus_home, port=taken).start()
         squat.close()
+
+
+@pytest.mark.parametrize('drops', [1, 2])
+def test_one_dropped_connect_is_made_again_and_a_second_is_reported(monkeypatch, drops):
+    tried = []
+
+    class _Answer:
+        status, headers = 200, {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{}'
+
+    def urlopen(req, timeout):
+        tried.append(1)
+        if len(tried) <= drops:
+            raise urllib.error.URLError(TimeoutError('timed out'))
+        return _Answer()
+    monkeypatch.setattr(http.urllib.request, 'urlopen', urlopen)
+    monkeypatch.setattr(http, '_RETRY_S', (0,))
+    if drops == 1:
+        assert http.request('http://127.0.0.1:1', 'GET', '/').status == 200
+    else:
+        with pytest.raises(TimeoutError):
+            http.request('http://127.0.0.1:1', 'GET', '/')
+    assert len(tried) == 2

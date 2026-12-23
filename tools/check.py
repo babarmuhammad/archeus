@@ -150,6 +150,9 @@ def main(argv=None):
               flush=True)
         for f in bad:               # now, not an hour later with the verdict
             print('  FAILED', f, flush=True)
+        if bad:                     # pytest cuts the reason off a long test name
+            for line in re.findall(r'^E   .*', out, re.M)[:20]:
+                print('   ', line[:300], flush=True)
     others = [('API docs', [sys.executable, 'tools/gen_api_docs.py', '--check'], ROOT),
               ('generated UI', [sys.executable, 'tools/gen_ui.py', '--check'], ROOT),
               ('ruff', [sys.executable, '-m', 'ruff', 'check', '.'], ROOT)]

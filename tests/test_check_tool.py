@@ -105,3 +105,11 @@ def test_a_failure_the_console_cannot_print_still_ends_with_the_verdict(monkeypa
     assert check.main(['--base', 'x']) == 1
     out.flush()
     assert b'check.py: failed' in out.buffer.getvalue()
+
+
+def test_a_failure_is_printed_with_its_reason(monkeypatch, capsys):
+    monkeypatch.setattr(check, 'changed', lambda base: [])
+    monkeypatch.setattr(check, 'run', lambda cmd, **kw: (1, 'E   TimeoutError: no answer\nFAILED tests/x.py::a')
+                        if 'pytest' in cmd else (0, 'ok'))
+    assert check.main(['--base', 'x']) == 1
+    assert 'E   TimeoutError: no answer' in capsys.readouterr().out

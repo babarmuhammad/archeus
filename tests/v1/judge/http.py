@@ -123,12 +123,19 @@ def request(base, method, path, *, token=None, body=None, headers=None, raw=None
         h.setdefault('Content-Type', 'application/json')
     req = urllib.request.Request(base + path, data=data, method=method, headers=h)
     start = time.monotonic()
+    hung = False
     try:
         for pause in _RETRY_S + (None,):
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     return Response(r.status, r.headers, r.read())
             except urllib.error.URLError as e:
+                # Windows drops about one loopback connect in a thousand, whatever listens, and
+                # no request was sent (a read timeout is not a URLError). Once: a server that
+                # stopped accepting still fails
+                if isinstance(e.reason, TimeoutError) and not hung:
+                    hung = True
+                    continue
                 if pause is None or isinstance(e, urllib.error.HTTPError) or not _busy(e):
                     raise
                 time.sleep(pause)
