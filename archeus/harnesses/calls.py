@@ -96,6 +96,23 @@ class ClaudeCodeCaller:
                        'shell', 'no_tools'}), 'hook', claude_models(), structured_output='native',
             usage_measures=frozenset({'tokens'}))
 
+    def model_catalogue(self):
+        """The models that exist, from the cached catalogue else the bundled table
+        (both on disk: nothing is fetched)."""
+        from claude_sessions import models
+        held = models.catalogue()
+        rows = [r for r in held.get('models') or () if isinstance(r.get('id'), str) and r['id']]
+        if rows:
+            at = _stamp_iso(held.get('fetched'))
+            return [_row(r['id'], r.get('display') or r['id'], r.get('family'), 'anthropic',
+                         r.get('context'), r.get('efforts'), 'cache', at) for r in rows]
+        return [_row(i, label, models.family(i), 'anthropic', None, (), 'bundled', None)
+                for i, label in zip(config.MODELS, config.MODEL_LABELS) if i]
+
+    def known_models(self, home_ref=None):
+        """(model ids this account is offered, why the answer is missing)."""
+        return [m.id for m in claude_models()], None
+
     def authenticate(self, account):
         """Cheap, no inference: the home holds a Claude login."""
         from claude_sessions import usage
@@ -172,6 +189,32 @@ class PiCaller:
                                  'none', models, structured_output='prompted',
                                  models_note=note)
 
+    def model_catalogue(self):
+        """pi's shipped provider files, read from its package: nothing runs."""
+        import os
+
+        from claude_sessions import pi
+        rows = pi.catalogue()
+        if not rows:
+            return []
+        data = pi._data_dir()
+        at = _stamp_iso(max((os.path.getmtime(os.path.join(data, f)) for f in os.listdir(data)
+                             if f.endswith('.json')), default=None)) if data else None
+        return [_row(r['id'], r['label'], None, r['provider'], r.get('context'),
+                     r.get('thinking'), 'pi_package', at) for r in rows]
+
+    def known_models(self, home_ref=None):
+        """Only what `pi --list-models` already answered for this home (ADR-0036
+        §2): a read never runs it."""
+        held = _pi_held(home_ref)
+        if held is None:
+            return [], ('pi has not yet asked which models this account can run. Archeus asks '
+                        'it when it next chooses where to run work.')
+        if not held['ok']:
+            return [], held['why']
+        ids = [m['id'] for m in held['models']]
+        return ids, None if ids else 'pi lists no model this account can run.'
+
     def authenticate(self, account):
         import os
         ok = bool(account.home_ref) and os.path.isdir(account.home_ref)
@@ -244,6 +287,62 @@ def pi_offers(account=None):
         return (), got['why']
     offers = tuple(base.ModelInfo(m['id'], None, m['context']) for m in got['models'])
     return offers, None if offers else 'pi lists no model this home can run'
+
+
+class CodexCatalogue:
+    """Codex has a catalogue and no adapter: listed, never run by Archeus."""
+    id = 'codex'
+    runs = False
+
+    def discover(self):
+        from claude_sessions import harnesses
+        exe = None if 'codex' in harnesses.disabled() else harnesses.exe('codex')
+        return base.HarnessInfo(self.id, bool(exe), None, exe)
+
+    def model_catalogue(self):
+        from claude_sessions import codex
+        return [_row(r['id'], r['label'], None, r['provider'], r.get('context'),
+                     r.get('thinking'), 'pi_package', None) for r in codex.catalogue()]
+
+    def known_models(self, home_ref=None):
+        return [r['id'] for r in self.model_catalogue()], None
+
+
+def tool_name(harness_id):
+    from claude_sessions import harnesses
+    return (harnesses.HARNESSES.get(harness_id) or {}).get('label') or harness_id
+
+
+def _row(mid, name, family, provider, context, efforts, source, observed_at):
+    return {'id': str(mid), 'name': str(name), 'family': str(family) if family else None,
+            'provider': str(provider) if provider else None,
+            'context_window': context if is_count(context) and context else None,
+            'efforts': [str(e) for e in efforts or ()], 'source': source,
+            'observed_at': observed_at}
+
+
+def _stamp_iso(epoch):
+    from datetime import datetime, timezone
+    try:
+        return datetime.fromtimestamp(float(epoch), timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _pi_held(home):
+    """pi's configured answer for *home* if this process already holds a current one,
+    else None. The key is `pi.configured`'s own, made of stats only."""
+    import os
+
+    from claude_sessions import harnesses, pi
+    home = home or harnesses.home_dir('pi')
+    exe = harnesses.exe('pi')
+    if not exe or not home:
+        return None
+    held = pi._CONFIGURED.get(os.path.normcase(os.path.abspath(home)))
+    key = (exe, pi._version(exe), pi._stamp(exe)) + tuple(
+        pi._stamp(os.path.join(home, f)) for f in pi._CONFIG_FILES)
+    return held[1] if held is not None and held[0] == key else None
 
 
 def real_callers():

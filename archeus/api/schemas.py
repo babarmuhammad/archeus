@@ -746,6 +746,39 @@ TYPES = {
     'HarnessList': {'type': 'object', 'properties': {
         'harnesses': {'type': 'array', 'items': {'ref': 'Harness'}}},
         'required': ['harnesses']},
+    # ADR-0036 §7: catalogue rows and offers, never mixed
+    'ModelTool': {'type': 'object', 'properties': {
+        'harness_id': {'type': 'string'}, 'name': {'type': 'string'},
+        'installed': {'type': 'boolean'},
+        'notes': {'type': 'array', 'items': {'type': 'string'}}},
+        'required': ['harness_id', 'name', 'installed', 'notes']},
+    'CatalogueModel': {'type': 'object', 'properties': {
+        'harness_id': {'type': 'string'}, 'id': {'type': 'string'}, 'name': {'type': 'string'},
+        'family': {'type': 'string', 'nullable': True},
+        'provider': {'type': 'string', 'nullable': True},
+        'context_window': {'type': 'integer', 'nullable': True},
+        'efforts': {'type': 'array', 'items': {'type': 'string'}},
+        'source': {'type': 'string', 'enum': ['bundled', 'cache', 'pi_package']},
+        'observed_at': {'type': 'string', 'nullable': True}},
+        'required': ['harness_id', 'id', 'name', 'family', 'provider', 'context_window',
+                     'efforts', 'source', 'observed_at']},
+    'ModelOffer': {'type': 'object', 'properties': {
+        'harness_id': {'type': 'string'}, 'account_id': {'type': 'string'},
+        'account_label': {'type': 'string'}, 'model_id': {'type': 'string'},
+        'name': {'type': 'string'}, 'context_window': {'type': 'integer', 'nullable': True},
+        'state': {'type': 'string', 'enum': ['AVAILABLE', 'NOT_CONFIGURED', 'DISABLED',
+                                            'HARNESS_UNSUPPORTED', 'AUTH_REQUIRED',
+                                            'HEALTH_CHECK_FAILED', 'UNAVAILABLE']},
+        'reason': {'type': 'string', 'nullable': True},
+        'until': {'type': 'string', 'nullable': True},
+        'served_at': {'type': 'string', 'nullable': True}},
+        'required': ['harness_id', 'account_id', 'account_label', 'model_id', 'name',
+                     'context_window', 'state', 'reason', 'until', 'served_at']},
+    'ModelList': {'type': 'object', 'properties': {
+        'tools': {'type': 'array', 'items': {'ref': 'ModelTool'}},
+        'catalogue': {'type': 'array', 'items': {'ref': 'CatalogueModel'}},
+        'offers': {'type': 'array', 'items': {'ref': 'ModelOffer'}}},
+        'required': ['tools', 'catalogue', 'offers']},
     # ── executions (P11, p11-design-gate §21) ──
     'Execution': {'type': 'object', 'open': True, 'properties': {
         'id': {'type': 'string'}, 'task_id': {'type': 'string'},

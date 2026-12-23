@@ -51,6 +51,16 @@ def _this_process(events, pid=None):
     return events[last:]
 
 
+def _fake_catalogue(models):
+    out = []
+    for m in models:
+        mid, window = (m, None) if isinstance(m, str) else (m.id, m.context_window)
+        out.append({'id': mid, 'name': mid, 'family': None, 'provider': None,
+                    'context_window': window, 'efforts': [], 'source': 'bundled',
+                    'observed_at': None})
+    return out
+
+
 class FakeHarness:
     """`id`, `capabilities`, `models`, `enforcement` and `efforts` are
     constructor arguments, so a second fake harness for routing is an instance,
@@ -85,6 +95,12 @@ class FakeHarness:
     def capabilities(self, account):
         return base.Capabilities(self._caps, self._enforcement, self._models,
                                  efforts=self._efforts, usage_measures=self._measures)
+
+    def model_catalogue(self):
+        return _fake_catalogue(self._models)
+
+    def known_models(self, home_ref=None):
+        return [r['id'] for r in self.model_catalogue()], None
 
     def default_account(self):
         return base.AccountRef('fake:%s' % self.id)
@@ -260,6 +276,12 @@ class FakeCaller:
         return base.Capabilities(frozenset(caps), 'none', self.models,
                                  structured_output=self.structured if self.headless else None,
                                  efforts=self.efforts, usage_measures=self.usage_measures)
+
+    def model_catalogue(self):
+        return _fake_catalogue(self.models)
+
+    def known_models(self, home_ref=None):
+        return [r['id'] for r in self.model_catalogue()], None
 
     def default_account(self):
         return base.AccountRef('fake:%s' % self.id)

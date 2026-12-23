@@ -675,6 +675,11 @@ def list_harnesses(req):
                                    for h in hs]}
 
 
+def list_models(req):
+    with req.api.db.read() as conn:
+        return 200, req.api.resources.models(conn, _read_homes(req, conn))
+
+
 def set_mission_resources(req):
     b = req.body
     kw = {'mission_id': req.params['id'],
@@ -1369,6 +1374,7 @@ ROUTES = (
     # P10: resources and routing (p10-design-gate §10)
     Route('GET', '/v1/harnesses', list_harnesses, 'observe', None, None, 'HarnessList'),
     Route('GET', '/v1/accounts', list_accounts, 'observe', None, None, 'AccountList'),
+    Route('GET', '/v1/models', list_models, 'observe', None, None, 'ModelList'),
     Route('POST', '/v1/accounts', register_account, 'admin', 'required',
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
