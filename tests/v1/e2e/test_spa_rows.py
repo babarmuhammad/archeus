@@ -105,7 +105,8 @@ def _quiet(tc):
 def _world(tc, archeus_home, tag):
     """One object of every kind the lists show, named by *tag*."""
     out = {}
-    out['account'] = _post(tc, '/v1/accounts', {'harness_id': 'fake', 'label': '%s laptop' % tag, 'auth_kind': 'api_key'})['id']
+    out['account'] = _post(tc, '/v1/accounts', {'harness_id': 'fake', 'label': '%s laptop' % tag, 'auth_kind': 'api_key',
+                                          'home_ref': '/logins/' + tag})['id']
     # an account with no readable usage runs only as a fallback the user allowed (AP-1)
     _post(tc, '/v1/resource-policies/%s' % out['account'], {'fallback': 'allow'})
     repo = FixtureRepo.create('layered-python', str(archeus_home.parent))

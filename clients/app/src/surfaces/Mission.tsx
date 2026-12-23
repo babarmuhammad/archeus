@@ -49,8 +49,9 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
               {mission.project_id ? <a href={href({ view: 'world', project: mission.project_id })}>project</a> : null}
               <Fresh snap={m} />
             </div>
-            <MissionActions mission={mission} />
-            <AskCancel mission={mission} onAsked={() => onTab('now')} />
+            <MissionActions mission={mission}>
+              <AskCancel mission={mission} onAsked={() => onTab('now')} />
+            </MissionActions>
             {ended('mission', mission.state) ? null : <Priority mission={mission} />}
             <MissionDetails m={mission} />
           </header>
@@ -128,7 +129,7 @@ function PrefsText({ p }: { p: Prefs }) {
   );
 }
 
-export function MissionActions({ mission }: { mission: Mission }) {
+export function MissionActions({ mission, children }: { mission: Mission; children?: ReactNode }) {
   const reread = [paths.getMission(mission.id), paths.listMissions(), paths.attentionItems()];
   const v = { expected_version: mission.version };
   return (
@@ -149,6 +150,7 @@ export function MissionActions({ mission }: { mission: Mission }) {
           reread={reread}
         />
       ) : null}
+      {children}
     </div>
   );
 }
@@ -159,17 +161,15 @@ export function MissionActions({ mission }: { mission: Mission }) {
 function AskCancel({ mission, onAsked }: { mission: Mission; onAsked: () => void }) {
   if (!offers('mission', mission.state, 'cancel', 'reject')) return null;
   return (
-    <div className="row actions">
-      <ActionButton
-        label="Cancel mission…"
-        scope="control"
-        kind="danger"
-        run={(key) => api.postMessage(send(), mission.id, { text: '/cancel', idempotency_key: key })}
-        sig={String(mission.version)}
-        reread={[paths.listMessages(mission.id)]}
-        onDone={onAsked}
-      />
-    </div>
+    <ActionButton
+      label="Cancel mission…"
+      scope="control"
+      kind="danger"
+      run={(key) => api.postMessage(send(), mission.id, { text: '/cancel', idempotency_key: key })}
+      sig={String(mission.version)}
+      reread={[paths.listMessages(mission.id)]}
+      onDone={onAsked}
+    />
   );
 }
 
