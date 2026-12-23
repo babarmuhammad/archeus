@@ -1386,7 +1386,7 @@ export interface Transition {
 }
 
 export interface Usage {
-  by: 'account' | 'mission' | 'pass';
+  by: 'account' | 'mission' | 'pass' | 'project' | 'day';
   rows: Array<{
     calls: number;
     tokens_in: number | null;

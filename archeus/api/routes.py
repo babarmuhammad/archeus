@@ -725,7 +725,7 @@ def metrics_days(req):
 
 
 def usage_by(req):
-    """T-1098: what the usage ledger came to, by account, mission or learning pass. An
+    """T-1098: what the usage ledger came to, by account, mission, project, day or learning pass. An
     account is shown as its public id, as everywhere else."""
     from ..core.application import outcomes
     by = _one(req.query, 'by') or 'account'

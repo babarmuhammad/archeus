@@ -18,13 +18,14 @@ def db(archeus_home):
     d.close()
 
 
-def row(db, *, mission=None, task_id=None, source=None, basis='reported_total', **fields):
+def row(db, *, mission=None, task_id=None, source=None, project=None, basis='reported_total', **fields):
     """One ledger row: of an execution of *task_id* (a mission's), or of an own call about
     *source* (a mission id), or of neither."""
     rd = ids.new_id('route_decision')
     made = [entities.RouteDecision(
         id=rd, subject=Ref('task' if task_id else 'archeus_call', task_id or 'x'),
-        purpose='planner', source=Ref('mission', source) if source else None)]
+        purpose='planner', project_id=project,
+        source=Ref('mission', source) if source else None)]
     x = None
     if task_id:
         x = ids.new_id('execution')
@@ -110,3 +111,29 @@ def test_accounts_shown_alike_are_one_row(db):
     with db.read() as conn:
         got = outcomes.usage(conn, 'account', lambda k: None if k and k.startswith('C:') else k)
     assert [(r['account'], r['calls'], r['tokens_in']) for r in got] == [('B', 1, 4), (None, 2, 3)]
+
+
+def test_a_project_sums_its_missions_and_the_own_calls_about_it(db):
+    p, mid, tid = ids.new_id('project'), ids.new_id('mission'), ids.new_id('task')
+    pid = ids.new_id('plan')
+    put(db, entities.Project(id=p, workspace_id=ids.GLOBAL_WORKSPACE, name='P'),
+        entities.Mission(id=mid, workspace_id=ids.GLOBAL_WORKSPACE, project_id=p, title='M',
+                         objective='o', state='EXECUTING'),
+        entities.Plan(id=pid, mission_id=mid, plan_version=1, state='APPROVED'))
+    put(db, entities.Task(id=tid, plan_id=pid, mission_id=mid, key=tid, title='T',
+                          kind='code_change'))
+    row(db, mission=mid, task_id=tid, tokens_in=10)
+    row(db, source=mid, tokens_in=5)                      # an own call about its mission
+    row(db, project=p, tokens_in=2)                       # an own call about the project
+    row(db, tokens_in=1)                                  # about nothing: kept under None
+    got = read(db, 'project')
+    assert [(r['project'], r['calls'], r['tokens_in']) for r in got] == [(p, 3, 17), (None, 1, 1)]
+
+
+def test_a_day_is_the_utc_date_the_row_was_written(db, monkeypatch):
+    for day, n in (('2026-01-02', 1), ('2026-01-02', 2), ('2026-01-03', 4)):
+        monkeypatch.setattr('archeus.core.domain.events.now_iso',
+                            lambda day=day: day + 'T23:59:59.000000Z')
+        row(db, tokens_in=n)
+    assert [(r['day'], r['calls'], r['tokens_in']) for r in read(db, 'day')] == [
+        ('2026-01-02', 2, 3), ('2026-01-03', 1, 4)]
