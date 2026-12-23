@@ -15,6 +15,7 @@ Standard library only at import: a deferred verb must cost nothing.
 import json
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -36,23 +37,23 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 required
        archeus pair [--name N] [--host-label H] [--scopes observe,control,approve]
                                 pair a phone or another browser: a one-time code for
-                                120 s, and the link to open on it (P15)
+                                120 s, and the link to open on it
        archeus devices          the clients paired or signed in, and which are connected
        archeus devices revoke <id>
                                 revoke one: its token stops working, its streams close
        archeus tui [--open KIND/ID] [--once] [--light]
-                                the terminal client of a running Core (P17); it never
+                                the terminal client of a running Core; it never
                                 starts Core
        archeus gui              the desktop app: the Archeus window and its tray (Open,
                                 Pause all, Emergency stop, Quit); starts Core if it is
-                                not running (P19)
+                                not running
        archeus status           is Core running? (exit 0 yes, 1 no, 2 discovery failed,
                                 3 its engine failed)
        archeus doctor           read-only health checks: database integrity, consumer
-                                lag, stuck executions, the execution hook (P21); exit 0
+                                lag, stuck executions, the execution hook; exit 0
                                 when nothing is found, else the sum of the findings' codes
        archeus status <mission-id>
-                                a mission's state, as Core reports it (P19)
+                                a mission's state, as Core reports it
        archeus wait <mission-id> [--until STATE[,STATE]] [--timeout SECONDS]
                                 block until the mission reaches a state, polling Core every
                                 2 s; prints the `archeus status` line. Default --until:
@@ -71,13 +72,13 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus memory export --project P --out FILE
                                 write the project's confirmed knowledge as one markdown
                                 file (read-only on the database; redacted; byte-identical
-                                on a rerun, T-1072)
-       archeus terms            the provider-terms answers (ADR-0021)
+                                on a rerun)
+       archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
                                 this harness's accounts (and rotate across several)?
        archeus route why <id>   why a resource was chosen: a route decision, or the latest
-                                one about a task, mission or other subject (P10)
+                                one about a task, mission or other subject
        archeus approve          the approvals waiting on you: id, kind, what it would do,
                                 mission
        archeus approve <approval-id>
@@ -93,7 +94,7 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 a user device re-arms it; with Core down it kills the
                                 recorded processes itself and never starts Core
        archeus sessions [--project P] [--mission M]
-                                the sessions Core knows, newest activity first (P12)
+                                the sessions Core knows, newest activity first
        archeus resume <session> [--model M] [--effort E]
                                 reopen a session on its own harness, with what changed
                                 since it was last used
@@ -101,13 +102,13 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 continue a session in a new one on another harness or
                                 account, from what Archeus hands over
        archeus verify <mission> how a mission's work was verified and reviewed: every
-                                check, its evidence, and what waits on you (P13)
+                                check, its evidence, and what waits on you
        archeus decide <verification> accept|reject [--note N]
                                 decide a verification that waits on you
        archeus decide <mission> accept|changes|reject [--note N]
                                 review a mission's result yourself (your review is the
                                 latest, so it overrides the model's)
-       archeus automation list  the automations and any quarantined event (P14)
+       archeus automation list  the automations and any quarantined event
        archeus automation show|simulate <id>
                                 one automation and its latest runs; or which events of
                                 the last 30 days it would have fired on
@@ -119,14 +120,14 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 why an automated action happened: the event, the rule,
                                 and what the mission it asked for then did
        archeus executions opt-ins
-                                what executions may load from their settings sources
-                                (ADR-0049): every opt-in, in and out
+                                what executions may load from their settings sources:
+                                every opt-in, in and out
        archeus executions opt-in|opt-out <account|project> <source|plugin|mcp|context|verify> <name> [--digest <sha256>]
-                                a project's mcp opt-in pins the sha256 of its .mcp.json:
-                                approve a changed file again with its new digest
                                 let an account's or a project's executions load a
                                 settings source (an account: user; a project: project,
                                 local), a plugin or an MCP server again, or stop it;
+                                a project's mcp opt-in pins the sha256 of its .mcp.json:
+                                approve a changed file again with its new digest;
                                 a project's context injection puts its mission's
                                 context package in each execution's prompt, and its
                                 context review_rules puts REVIEW.md (read at the
@@ -134,6 +135,15 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 a project's verify baseline runs a failed test again
                                 at the revision the work started from, one more
                                 checkout per verification (off unless opted in)"""
+
+
+def _usage(verb):
+    """The usage of one verb, cut from USAGE; all of it for a verb it does not know."""
+    blocks = re.split(r'^(?:usage:|      ) (?=archeus )', USAGE, flags=re.M)
+    own = [b for b in blocks if b.split()[:2] == ['archeus', verb]]
+    return 'usage: ' + '       '.join(own).rstrip() if own else USAGE
+
+
 _TERMS = {'permit': 'permitted', 'refuse': 'refused'}
 
 
@@ -179,6 +189,9 @@ def _main(argv):
         if hasattr(s, 'reconfigure'):
             s.reconfigure(encoding='utf-8', errors='replace')
     verb, args = (argv[0] if argv else ''), list(argv[1:])
+    if verb in VERBS and args in (['--help'], ['-h']):
+        print(_usage(verb))
+        return 0
     if verb in DEFERRED:
         print('archeus %s is not available yet (arrives with %s); nothing was done'
               % (verb, DEFERRED[verb]), file=sys.stderr)
@@ -254,7 +267,7 @@ def _main(argv):
     if (verb == 'handoff' and args and opts is not None and opts.get('to')
             and set(opts) <= {'to', 'account', 'model', 'effort'}):
         return handoff(args[0], opts)
-    print(USAGE, file=sys.stderr)
+    print(_usage(verb), file=sys.stderr)
     return 2
 
 
@@ -564,7 +577,7 @@ def mission_status(mission_id):
     """A mission's state as Core reports it: the CLI is one more client of the
     one model (G3; p19-design-gate B11)."""
     if not mission_id:
-        print(USAGE, file=sys.stderr)
+        print(_usage('status'), file=sys.stderr)
         return 2
     info = _running()
     if info is None:
@@ -678,7 +691,7 @@ def verify(mission_id):
         return 1
     m = mission_id
     vs = _get(info, 'GET', endpoints.list_verifications(m))
-    rs = _get(info, 'GET', endpoints.list_reviews(m))
+    rs = None if vs is None else _get(info, 'GET', endpoints.list_reviews(m))
     if vs is None or rs is None:
         print('Core does not know mission %s' % mission_id, file=sys.stderr)
         return 2
@@ -722,7 +735,7 @@ def decide(target, verdict, note=''):
         out = _get(info, 'POST', endpoints.review_mission(t),
                    dict(key, verdict=_REVIEW_VERDICTS[verdict]))
     else:
-        print(USAGE, file=sys.stderr)
+        print(_usage('decide'), file=sys.stderr)
         return 2
     if out is None:
         print('Core refused: %s is not waiting for that decision' % target, file=sys.stderr)
@@ -829,10 +842,10 @@ def automation(what, arg):
     """The automations (P14 §17): read, write, switch, explain."""
     import os
     if what not in ('list', 'show', 'simulate', 'create', 'why') + _AUTOMATION_ACTIONS:
-        print(USAGE, file=sys.stderr)
+        print(_usage('automation'), file=sys.stderr)
         return 2
     if what in ('show', 'simulate', 'why') + _AUTOMATION_ACTIONS and arg == '':
-        print(USAGE, file=sys.stderr)
+        print(_usage('automation'), file=sys.stderr)
         return 2
     body = None
     if what == 'create':

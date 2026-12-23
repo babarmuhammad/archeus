@@ -48,7 +48,7 @@ export function WorldView() {
                     ))}
                   </ul>
                 ) : (
-                  <Empty>No project yet. Create one below or with the CLI.</Empty>
+                  <Empty>No project yet. Create one below.</Empty>
                 )
               }
             </Loadable>
