@@ -152,6 +152,14 @@ class endpoints:
         return _path('/v1/projects')
 
     @staticmethod
+    def hide_project(id_):
+        return _path('/v1/projects/{id}/hide', id_)
+
+    @staticmethod
+    def folder_suggestions(*, text=None):
+        return _path('/v1/folders') + _q((('text', text),))
+
+    @staticmethod
     def declare_constraint(id_):
         return _path('/v1/projects/{id}/constraints', id_)
 

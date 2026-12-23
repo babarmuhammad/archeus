@@ -349,8 +349,11 @@ class App:
             typed = '•' * len(m['buf']) if name in SECRET_FIELDS else clean(m['buf'])
             box = [self.st.paint(m['act']['label'], 'text', bold=True),
                    self.st.t(label + ('' if required else ' (optional)'), 'text-2'),
-                   '> ' + typed,
-                   self.st.paint('⏎ next  Esc cancel', 'text-2')]
+                   '> ' + typed]
+            if name in m['act'].get('suggest', ()):
+                box += self.suggestion_lines(m, height)
+            else:
+                box.append(self.st.paint('⏎ next  Esc cancel', 'text-2'))
         elif m['kind'] == 'confirm':
             from .view import wrap
             box = [self.st.paint(m['act']['label'], 'text', bold=True)]
@@ -424,6 +427,8 @@ class App:
             act = next((a for a in self.actions() if a['key'] == c), None)
             if act:
                 self.press(act)
+        elif c == 'h' and self.route == {'view': 'world'}:
+            self.ui['show_hidden'] = not self.ui.get('show_hidden')
         elif c == 'f' and self.route == {'view': 'world'} and \
                 self.ui.get('world') == 'knowledge':
             states = SC.KNOWLEDGE_STATES
@@ -508,7 +513,7 @@ class App:
         hits += [('Mission: ' + clean(m['title']), ('open', 'mission', m['id'], None))
                  for m in missions]
         hits += [('Project: ' + clean(p['name']), ('go', {'view': 'world', 'project': p['id']}))
-                 for p in projects]
+                 for p in projects if not p.get('hidden_at')]
         needle = q.strip().lower()
         hits = [h for h in hits if not needle or needle in h[0].lower()]
         if needle:
@@ -533,15 +538,63 @@ class App:
         elif m['kind'] == 'picker':
             self.picker_key(m, ev)
 
+    def suggest(self, m):
+        """Read the folders for what is typed now; held for this field only, never cached."""
+        m['sug'], m['si'] = {}, -1
+        fn = m['act'].get('suggest', {}).get(m['act']['fields'][m['i']][0])
+        if fn is None:
+            return
+        try:
+            got = fn(m['buf'])
+        except (C.CoreError, OSError):
+            return              # no suggestion; the field is typed as before
+        m['sug'] = got if isinstance(got, dict) else {}
+
+    def suggestion_lines(self, m, height):
+        sug = m['sug']
+        dirs = sug.get('dirs') or []
+        room = max(1, height - 10)
+        first = max(0, m['si'] - room + 1)
+        out = [(self.st.paint('› ', 'focus') if i == m['si'] else '  ') + self.st.paint(clean(d))
+               for i, d in enumerate(dirs) if first <= i < first + room]
+        if sug.get('more') or sug.get('cut'):
+            out.append(self.st.paint('  and %d more%s; type more of the name' % (
+                sug.get('more') or 0, ' or so' if sug.get('cut') else ''), 'text-2'))
+        if sug.get('reason'):
+            out.append(self.st.paint(clean(sug['reason']), 'state.attention'))
+        elif m['buf'].strip() and sug and not sug.get('exists'):
+            out.append(self.st.paint('Not a folder on that computer (yet).', 'state.attention'))
+        out.append(self.st.paint('↑↓ choose  Tab complete  ⏎ take / next  Esc cancel', 'text-2'))
+        return out
+
+    def take(self, m, path):
+        sep = '\\' if '\\' in path else '/'
+        m['buf'] = path if path.endswith(('/', '\\')) else path + sep
+        self.suggest(m)
+
     def prompt_key(self, m, ev):
         k = ev[0]
+        dirs = (m.get('sug') or {}).get('dirs') or []
+        if k in ('up', 'down') and dirs:
+            step = 1 if k == 'down' else -1
+            m['si'] = (len(dirs) - 1 if m['si'] < 0 and step < 0 else m['si'] + step) % len(dirs)
+            return None
+        if k == 'tab' and dirs:
+            return self.take(m, dirs[max(0, m['si'])])
+        if k == 'enter' and dirs and m['si'] >= 0:
+            return self.take(m, dirs[m['si']])
+        if k == 'esc' and m.get('si', -1) >= 0:
+            m['si'] = -1
+            return None
         if k == 'esc':
             self.mode = None
             return self.say('Cancelled — nothing was sent.')
         if k == 'back':
             m['buf'] = m['buf'][:-1]
+            self.suggest(m)
         elif k == 'char' and ev[1] >= ' ':
             m['buf'] += ev[1]
+            self.suggest(m)
         elif k == 'enter':
             name, label, required = m['act']['fields'][m['i']]
             if required and not m['buf'].strip():
@@ -551,6 +604,8 @@ class App:
             if m['i'] == len(m['act']['fields']):
                 self.mode = None
                 self.confirm_or_run(m['act'], m['values'])
+            else:
+                self.suggest(m)
 
     def picker_key(self, m, ev):
         k = ev[0]
@@ -598,6 +653,7 @@ class App:
             return self.say(why, error=True)
         if act['fields']:
             self.mode = {'kind': 'prompt', 'act': act, 'values': {}, 'i': 0, 'buf': ''}
+            self.suggest(self.mode)
             return None
         return self.confirm_or_run(act, {})
 

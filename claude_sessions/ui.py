@@ -3,6 +3,7 @@ import os
 import sys
 import time
 
+from archeus.infra.folders import drive_roots, split_typed
 from .config import W, EFFORTS, EFFORT_LABELS
 # MODELS/MODEL_LABELS are deliberately NOT imported here. They are the
 # bundled floor; the two screens that need a model list bind the live one
@@ -534,13 +535,8 @@ def path_completions(text):
     if not raw:
         if os.name != 'nt':
             return '', '', ['/']
-        drives = [f"{d}:\\" for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-                  if os.path.isdir(f"{d}:\\")]
-        return '', '', drives
-    if raw.endswith(('\\', '/')) or os.path.isdir(raw):
-        base, partial = raw, ''
-    else:
-        base, partial = os.path.dirname(raw) or '.', os.path.basename(raw)
+        return '', '', drive_roots(os.path.isdir)
+    base, partial = split_typed(raw, os.path.isdir)
     try:
         names = [d for d in os.listdir(base)
                  if os.path.isdir(os.path.join(base, d))]

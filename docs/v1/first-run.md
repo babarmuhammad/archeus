@@ -90,6 +90,19 @@ A project is a folder on the computer running Core.
   `C:\Users\you\projects\demo`), then press **Create project**.
 - **In the terminal app:** press `3`, then `N`.
 
+While you type the path, Archeus suggests the folders on that computer: arrows choose, **Enter**
+or **Tab** takes one, **Escape** closes the list. It lists folder names only, does not look into
+network addresses or mapped network drives, and needs the `admin` scope. The folder must contain a
+git repository.
+
+## Hide a project
+
+A project you do not want to see every day can be hidden: **Hide project** on its page (in the
+terminal app, `H`). It leaves the project list and the pickers. Nothing else changes: its
+missions, sessions, files and rules go on, anything that needs you is still shown, and the
+World graph still draws it. To see it again, tick **Show hidden projects** on **World** (`h` in
+the terminal app) and press **Show again**.
+
 ## Connect an account
 
 Archeus needs an AI account before it can run a mission. It uses a login that Claude Code (or pi)

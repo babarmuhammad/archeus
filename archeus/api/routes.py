@@ -70,6 +70,7 @@ from ..core.application import instructions, updates, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
+from ..infra import folders
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
@@ -404,6 +405,16 @@ def create_project(req):
     _loopback(req)
     return 200, req.run(world.create_project, {'name': req.body['name'],
                                                'root_paths': req.body['root_paths']})
+
+
+def hide_project(req):
+    return 200, req.run(world.set_hidden, {'project_id': req.params['id'],
+                                           'hidden': req.body['hidden']})
+
+
+def folder_suggestions(req):
+    _loopback(req)                      # as adding a project
+    return 200, folders.suggest(_one(req.query, 'text') or '')
 
 
 def declare_constraint(req):
@@ -1434,6 +1445,9 @@ ROUTES = (
     Route('GET', '/v1/projects/{id}', get_project, 'observe', None, None, 'Project'),
     Route('POST', '/v1/projects', create_project, 'admin', 'required', schemas.CREATE_PROJECT,
           'ProjectCreated'),
+    Route('POST', '/v1/projects/{id}/hide', hide_project, 'control', 'required',
+          schemas.HIDE_PROJECT, 'Project'),
+    Route('GET', '/v1/folders', folder_suggestions, 'admin', None, None, 'FolderSuggestions'),
     Route('POST', '/v1/projects/{id}/constraints', declare_constraint, 'control', 'required',
           schemas.DECLARE_CONSTRAINT, 'ConstraintDeclared'),
     # P18 (p18-design-gate A5, A6): the graph reads — GET, observe, read-only
@@ -1652,6 +1666,7 @@ _NAMED = {
         'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',
         'POST /v1/projects', 'POST /v1/provider-terms/{id}',
+        'POST /v1/projects/{id}/hide', 'GET /v1/folders',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript',
@@ -1686,6 +1701,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),
          '/v1/metrics': ('days',),
          '/v1/usage': ('by',),
+         '/v1/folders': ('text',),
          '/v1/route-decisions': ('source', 'purpose', 'latest'),
          '/v1/conversations/{id}/messages': ('after',), '/v1/ideas': ('state',),
          '/v1/policy-decisions': ('mission', 'stage'), '/v1/approvals': ('state', 'mission'),

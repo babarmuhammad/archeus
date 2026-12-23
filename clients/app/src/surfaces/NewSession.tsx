@@ -37,7 +37,7 @@ function Form({ fixed }: { fixed?: Project }) {
   const [chosen, setChosen] = useState('');
   const [pick, setPick] = useState(NONE);
   const [sent, setSent] = useState<SessionOutcome | null>(null);
-  const projects = (ps.data?.projects ?? []).filter((p) => p.state !== 'ARCHIVED');
+  const projects = (ps.data?.projects ?? []).filter((p) => p.state !== 'ARCHIVED' && !p.hidden_at);
   const project = fixed ?? projects.find((p) => p.id === chosen) ?? (projects.length === 1 ? projects[0] : undefined);
   const tools = startable(hs.data?.harnesses ?? []);
   const tool = tools.find((h) => h.id === pick.harness) ?? tools[0];

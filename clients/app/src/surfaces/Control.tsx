@@ -163,7 +163,7 @@ const DECISION_WORDS = [['ASK', 'Ask me'], ['DENY', 'Deny'], ['ALLOW', 'Allow'],
 /** A rule of the person's own (p16 Autonomy): tried with the route's extra rule, and saved
  * only for the draft that was tried. */
 function AddRule({ classes, version }: { classes: string[]; version: string }) {
-  const projects = useRead<ProjectList>(paths.listProjects()).data?.projects ?? [];
+  const projects = (useRead<ProjectList>(paths.listProjects()).data?.projects ?? []).filter((x) => !x.hidden_at);
   const missions = useRead<MissionList>(paths.listMissions()).data?.missions ?? [];
   const [d, setD] = useState<RuleDraft>({ where: 'all', ref: '', cls: 'git_push', decision: 'ASK', limit: 'branches', patterns: '', outside: 'ASK', expires: '', example: '' });
   const [tried, setTried] = useState<{ key: string; got: Simulation } | null>(null);
@@ -705,6 +705,8 @@ function PolicyForm({ a }: { a: Account }) {
       <input type="number" inputMode="numeric" min={k === 'priority' ? undefined : 0} value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} />
     </label>
   );
+  // a hidden project the policy already names stays: what is saved must be on screen
+  const choices = (projects.data?.projects ?? []).filter((x) => !x.hidden_at || allow.includes(x.id) || deny.includes(x.id));
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   return (
     <details className="form policy" data-policy-form={a.id} data-version={p.version}>
@@ -732,11 +734,11 @@ function PolicyForm({ a }: { a: Account }) {
           <span key={k}>{num(k, label)}</span>
         ))}
       </fieldset>
-      {(projects.data?.projects ?? []).length ? (
+      {choices.length ? (
         <>
           <fieldset>
             <legend>Only these projects — none ticked: any project</legend>
-            {(projects.data?.projects ?? []).map((x) => (
+            {choices.map((x) => (
               <label key={x.id} className="check">
                 <input type="checkbox" checked={allow.includes(x.id)} onChange={() => toggle(allow, setAllow, x.id)} /> {x.name}
               </label>
@@ -744,7 +746,7 @@ function PolicyForm({ a }: { a: Account }) {
           </fieldset>
           <fieldset>
             <legend>Never these projects</legend>
-            {(projects.data?.projects ?? []).map((x) => (
+            {choices.map((x) => (
               <label key={x.id} className="check">
                 <input type="checkbox" checked={deny.includes(x.id)} onChange={() => toggle(deny, setDeny, x.id)} /> {x.name}
               </label>

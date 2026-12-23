@@ -14,6 +14,7 @@ import { ago } from '../state/present.ts';
 import { GraphLink, Relations } from '../components/Relations.tsx';
 import { useWide } from '../graph/wide.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
+import { FolderField } from '../components/FolderField.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
 import { NewSession } from './NewSession.tsx';
 
@@ -21,6 +22,7 @@ export function WorldView() {
   const p = useRead<ProjectList>(paths.listProjects());
   const [kind, setKind] = useState<'projects' | 'knowledge'>('projects');
   const changed = useChanged();
+  const [showHidden, setShowHidden] = useState(false);
   return (
     <div className="view">
       <h1 tabIndex={-1}>World</h1>
@@ -31,28 +33,41 @@ export function WorldView() {
           <>
             <Fresh snap={p} />
             <Loadable snap={p} what="the projects">
-              {(l) =>
-                l.projects.length ? (
-                  <ul className="rows">
-                    {l.projects.map((x) => (
-                      <li key={x.id} className="row-item" data-project={x.id} {...thread(changed('project', x.id))}>
-                        <a className="row-link" href={href({ view: 'world', project: x.id })}>
-                          <span className="title">{x.name}</span>
-                          <Changed on={changed('project', x.id)} />
-                          <span className="status">
-                            {(x.repositories ?? []).length} {(x.repositories ?? []).length === 1 ? 'repository' : 'repositories'}
-                          </span>
-                          {(x.repositories ?? []).map((r) => (
-                            <StateBadge key={r.id} machine="architecture" state={r.architecture_state} />
-                          ))}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Empty>No project yet. Create one below.</Empty>
-                )
-              }
+              {(l) => {
+                const hidden = l.projects.filter((x) => x.hidden_at).length;
+                const shown = l.projects.filter((x) => showHidden || !x.hidden_at);
+                return (
+                  <>
+                    {shown.length ? (
+                      <ul className="rows">
+                        {shown.map((x) => (
+                          <li key={x.id} className="row-item" data-project={x.id} {...thread(changed('project', x.id))}>
+                            <a className="row-link" href={href({ view: 'world', project: x.id })}>
+                              <span className="title">{x.name}</span>
+                              <Changed on={changed('project', x.id)} />
+                              {x.hidden_at ? <span className="status">Hidden</span> : null}
+                              <span className="status">
+                                {(x.repositories ?? []).length} {(x.repositories ?? []).length === 1 ? 'repository' : 'repositories'}
+                              </span>
+                              {(x.repositories ?? []).map((r) => (
+                                <StateBadge key={r.id} machine="architecture" state={r.architecture_state} />
+                              ))}
+                            </a>
+                            {x.hidden_at ? <HideProject project={x} /> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <Empty>{hidden ? 'Every project is hidden.' : 'No project yet. Create one below.'}</Empty>
+                    )}
+                    {hidden ? (
+                      <label className="check">
+                        <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden projects ({hidden})
+                      </label>
+                    ) : null}
+                  </>
+                );
+              }}
             </Loadable>
             <NewProject />
           </>
@@ -94,10 +109,7 @@ function NewProject() {
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <label>
-        Root path on the computer running Archeus
-        <input value={path} onChange={(e) => setPath(e.target.value)} className="mono" />
-      </label>
+      <FolderField label="Root path on the computer running Archeus" value={path} onChange={setPath} />
       <ActionButton
         label="Create project"
         scope="admin"
@@ -107,6 +119,22 @@ function NewProject() {
         reread={[paths.listProjects()]}
       />
     </details>
+  );
+}
+
+const HIDE_SAYS = 'It leaves the lists and pickers only. Its missions, sessions, files and rules go on, and anything that needs you is still shown.';
+
+function HideProject({ project }: { project: Project }) {
+  const hidden = !!project.hidden_at;
+  return (
+    <ActionButton
+      key={String(hidden)}
+      label={hidden ? 'Show again' : 'Hide project'}
+      scope="control"
+      confirm={hidden ? undefined : HIDE_SAYS}
+      run={(key) => api.hideProject(send(), project.id, { hidden: !hidden, idempotency_key: key })}
+      reread={[paths.listProjects(), paths.getProject(project.id)]}
+    />
   );
 }
 
@@ -124,6 +152,8 @@ export function ProjectPage({ id }: { id: string }) {
             <p>
               <a href={href({ view: 'work', project: x.id })}>Its missions in Work</a> · <GraphLink kind="project" id={x.id} /> · roots <span className="mono">{x.root_paths.join(', ')}</span>
             </p>
+            {x.hidden_at ? <p className="hint">Hidden: it is left out of the lists and pickers. Nothing else changed.</p> : null}
+            <HideProject project={x} />
             <NewSession key={x.id} project={x} />
             {(x.repositories ?? []).map((r) => (
               <Section key={r.id} title={`${r.kind} · ${r.path}`} changed={changed('repository', r.id)}>

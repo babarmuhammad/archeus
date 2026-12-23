@@ -175,12 +175,13 @@ def guarded(app, doc, what):
 
 
 def Act(key, label, scope, run, *, reread=(), confirm=None, disabled=None, fields=(),
-        done=None, ident=None, sent=None):
+        done=None, ident=None, sent=None, suggest=None):
     """One Core command offered on screen (the SPA's ActionButton): *run* gets
-    the action's idempotency key and the values of its *fields*."""
+    the action's idempotency key and the values of its *fields*. *suggest*: a field's
+    name to the function answering folder suggestions for what is typed in it."""
     return {'key': key, 'label': label, 'scope': scope, 'run': run, 'reread': list(reread),
             'confirm': confirm, 'disabled': disabled, 'fields': list(fields), 'done': done,
-            'ident': ident or label, 'sent': sent}
+            'ident': ident or label, 'sent': sent, 'suggest': suggest or {}}
 
 
 # ── shared pieces ────────────────────────────────────────────────────────────
@@ -671,23 +672,51 @@ def world(app, doc):
     doc.fresh(endpoints.list_projects())
     pl = doc.load(endpoints.list_projects(), 'the projects')
     if pl is not None:
+        show = app.ui.get('show_hidden')
+        hidden = sum(1 for x in pl['projects'] if x.get('hidden_at'))
         if not pl['projects']:
             doc.empty('No project yet. Create one: [N] New project.')
+        elif hidden == len(pl['projects']) and not show:
+            doc.empty('Every project is hidden.')
         for x in pl['projects']:
+            if x.get('hidden_at') and not show:
+                continue
             repos = x.get('repositories') or []
             doc.add('  ' + T(app, x['name'], 'text') + '  '
                     + app.st.paint('%d %s' % (len(repos), 'repository' if len(repos) == 1
                                               else 'repositories'), 'text-2') + '  '
                     + '  '.join(app.st.badge('architecture', r['architecture_state'])
-                                for r in repos),
-                    target=go(view='world', project=x['id']))
+                                for r in repos)
+                    + (app.st.paint('  (hidden)', 'text-2') if x.get('hidden_at') else ''),
+                    target=go(view='world', project=x['id']),
+                    acts=[hide_act(app, x, x['id'])] if x.get('hidden_at') else [])
+        if hidden:
+            doc.add('  ' + app.st.paint('[h] %s hidden projects (%d)'
+                                        % ('Leave out' if show else 'Show', hidden), 'text-2'))
+
+    def folders(text):
+        return app.core.get(endpoints.folder_suggestions(text=text))[0]
+
     doc.act('N', 'New project', 'admin',
             lambda key, v: app.core.post(endpoints.create_project(), {'name': v['name'],
                                                          'root_paths': [os.path.expanduser(v['path'])],
                                                          'idempotency_key': key}),
             fields=[('name', 'Name', True),
                     ('path', 'Root path on the computer running Archeus', True)],
-            reread=[endpoints.list_projects()])
+            reread=[endpoints.list_projects()], suggest={'path': folders})
+
+
+HIDE_SAYS = ('It leaves the lists and pickers only. Its missions, sessions, files and rules go '
+             'on, and anything that needs you is still shown.')
+
+
+def hide_act(app, x, pid):
+    hidden = bool(x.get('hidden_at'))
+    return Act('H', 'Show again' if hidden else 'Hide project', 'control',
+               lambda key, v: app.core.post(endpoints.hide_project(pid), {
+                   'hidden': not hidden, 'idempotency_key': key}),
+               reread=[endpoints.list_projects(), endpoints.get_project(pid)],
+               confirm=None if hidden else HIDE_SAYS, ident='hide:%s:%s' % (hidden, pid))
 
 
 def project_page(app, doc, pid):
@@ -699,6 +728,9 @@ def project_page(app, doc, pid):
     doc.add('  ' + app.st.paint('Its missions in Work', 'text'), target=go(view='work',
                                                                              project=pid))
     doc.hint('roots ' + ', '.join(x['root_paths']))
+    if x.get('hidden_at'):
+        doc.hint('Hidden: it is left out of the lists and pickers. Nothing else changed.')
+    doc.act(**hide_act(app, x, pid))
     new_session(app, doc, x)
     for r in x.get('repositories') or []:
         doc.h(r['kind'] + ' · ' + r['path'])
@@ -1486,7 +1518,8 @@ def _loadable(app, doc, al):
     if al is None or pl is None:
         return
     owners = [(a['id'], 'account %s' % a.get('label')) for a in al['accounts'] if a.get('id')]
-    owners += [(p['id'], 'project %s' % p.get('name')) for p in pl['projects']]
+    owners += [(p['id'], 'project %s' % p.get('name')) for p in pl['projects']
+               if not p.get('hidden_at')]
     if not owners:
         doc.empty('No account or project yet: there is nothing to list.')
         return
@@ -1634,7 +1667,7 @@ def new_session(app, doc, project=None):
     accounts = [a for a in listed(endpoints.list_accounts(), 'accounts')
                 if a.get('health') != 'DISABLED']
     projects = [] if project else [p for p in listed(endpoints.list_projects(), 'projects')
-                                   if p.get('state') != 'ARCHIVED']
+                                   if p.get('state') != 'ARCHIVED' and not p.get('hidden_at')]
     roots = (project.get('root_paths') or []) if project else []
     disabled = ('This project has no folder, so a session has nowhere to start.'
                 if project and not roots else
