@@ -2276,8 +2276,8 @@ def session_transcript(app, doc, sid):
         for line in m['text'].split('\n'):
             doc.add('    ' + T(app, line))
     if t['next_offset'] is not None:
-        doc.hint('The first %d of %d messages. The web app shows the rest and exports them.'
-                 % (len(t['messages']), t['total']))
+        doc.hint('Messages %d to %d of %d. The web app shows the rest and exports them.'
+                 % (t['offset'] + 1, t['next_offset'], t['total']))
 
 
 def session_brief(app, doc, sid):

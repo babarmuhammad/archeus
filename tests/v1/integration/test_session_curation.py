@@ -5,6 +5,7 @@ harness's files are only ever read."""
 import json
 import os
 
+from archeus.core.sessions import service
 from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions
 
 from v1.integration.test_execution_http import _observe_token, _post
@@ -76,6 +77,19 @@ def test_the_transcript_is_paged_redacted_and_cut(core, tmp_path):
     assert long['cut'] and len(long['text']) == 20000
     last = _get(core, s['id'], offset=100).json()
     assert [m['text'] for m in last['messages']][-1] == 'turn 129' and last['next_offset'] is None
+
+
+def test_a_session_that_grows_while_it_is_read_skips_no_message(core, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, 'TRANSCRIPT_TURNS', 120)
+    turns = [('user', 'turn %d' % i) for i in range(150)]
+    s = _register(core, tmp_path, turns=turns)
+    first = _get(core, s['id'], offset=0).json()
+    assert (first['offset'], first['omitted'], first['total']) == (30, 30, 150)
+    FakeSessions('fake_a').write(s['provider_session_ref'],
+                                 turns + [('user', 'turn %d' % i) for i in range(150, 160)])
+    then = _get(core, s['id'], offset=first['next_offset']).json()
+    said = [m['text'] for m in first['messages'] + then['messages']]
+    assert said == ['turn %d' % i for i in range(30, 160)]
 
 
 def test_a_registered_account_home_is_masked_wherever_it_is(core, tmp_path):

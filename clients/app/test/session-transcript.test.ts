@@ -21,6 +21,12 @@ test('every page is read, in order', async () => {
   assert.equal(got.status, 'ok');
 });
 
+test('the export says what was missing when it began, not what was dropped after', async () => {
+  const got = await readTranscript(async (_m, path) =>
+    (path.includes('offset=1') ? { ...page(1, null, 'second'), omitted: 9 } : { ...page(0, 1, 'first'), omitted: 4 }) as never, 's1');
+  assert.equal(got.omitted, 4);
+});
+
 test('a transcript that goes while it is read is gone, not half a file', async () => {
   const got = await readTranscript(async (_m, path) =>
     (path.includes('offset=1') ? page(1, null, '', 'gone') : page(0, 1, 'first')) as never, 's1');

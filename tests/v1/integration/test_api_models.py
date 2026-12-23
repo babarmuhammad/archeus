@@ -157,5 +157,7 @@ def test_the_read_starts_nothing_reads_no_login_and_names_no_home(archeus_home, 
         pi.configured(str(home))
         got = tc.http('GET', '/v1/models').json()
         assert [o['model_id'] for o in got['offers'] if o['harness_id'] == 'pi'] == ['self/qwen']
+        assert any('no mission runs on it' in n for t in got['tools'] if t['harness_id'] == 'pi'
+                   for n in t['notes'])
     finally:
         tc.stop(kill=True)

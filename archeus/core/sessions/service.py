@@ -253,23 +253,24 @@ class SessionService:
         except Exception:
             log.exception('session %s: its transcript could not be read', s.id)
             return dict(out, status='unreadable')
+        # offsets count from the session's first turn: a session that grows between two
+        # pages moves what is kept, and must not move where the next page starts
         omitted = max(0, len(turns) - TRANSCRIPT_TURNS)
+        start = max(offset, omitted)
         state, page = None, []
         for i, (role, text) in enumerate(turns):
-            n = i - omitted
-            if n >= offset + TRANSCRIPT_PAGE:
+            if i >= start + TRANSCRIPT_PAGE:
                 break
-            if n < offset:                  # a key opened earlier stays masked here
+            if i < start:                   # a key opened earlier stays masked here
                 state = after(state, 'json', last_mark(text), text)
                 continue
             clean, state = scrub(text, state, 'json')
             clean = scrub_shape(scrub_text(clean, homes))
             page.append({'role': role, 'text': clean[:TRANSCRIPT_CHARS],
                          'cut': len(clean) > TRANSCRIPT_CHARS})
-        total = len(turns) - omitted
-        end = offset + len(page)
-        return dict(out, messages=page, total=total, omitted=omitted,
-                    next_offset=end if end < total else None)
+        end = start + len(page)
+        return dict(out, messages=page, offset=start, total=len(turns), omitted=omitted,
+                    next_offset=end if end < len(turns) else None)
 
     def _vanish(self, s, why):
         try:

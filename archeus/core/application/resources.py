@@ -1108,6 +1108,8 @@ class Resources:
             elif not mine:
                 notes.append('No account is added for %s, so none of its models is listed as '
                              'runnable.' % name)
+            if tool['served'] and hid not in ids_:
+                notes.append("%s is used only for Archeus's own calls; no mission runs on it." % name)
             for a in mine:
                 try:
                     known, note = ad.known_models(a.home_ref)

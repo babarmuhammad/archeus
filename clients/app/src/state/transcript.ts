@@ -19,15 +19,15 @@ export const transcriptNote = (status: Exclude<TranscriptStatus, 'ok'>): string 
 export async function readTranscript(send: Send, id: string): Promise<{ status: TranscriptStatus; omitted: number; messages: TranscriptMessage[] }> {
   const messages: TranscriptMessage[] = [];
   let offset: number | null = 0;
-  let omitted = 0;
+  let omitted: number | null = null;
   while (offset !== null) {
     const p: SessionTranscript = await api.sessionTranscript(send, id, { offset });
     if (p.status !== 'ok') return { status: p.status, omitted: 0, messages: [] };
     messages.push(...p.messages);
-    omitted = p.omitted;
+    omitted ??= p.omitted;
     offset = p.next_offset;
   }
-  return { status: 'ok', omitted, messages };
+  return { status: 'ok', omitted: omitted ?? 0, messages };
 }
 
 export function transcriptMarkdown(title: string, t: { omitted: number; messages: TranscriptMessage[] }): string {

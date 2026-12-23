@@ -102,7 +102,7 @@ function Messages({ x }: { x: Session }) {
             <>
               <p className="hint">
                 Messages {p.offset + 1}–{p.offset + p.messages.length} of {p.total}. Tool calls and their output are not shown; secrets and home folders are masked.
-                {p.omitted ? ` ${p.omitted} earlier messages are not kept here.` : ''}
+                {p.omitted ? ` The first ${p.omitted} are not kept here.` : ''}
               </p>
               <button type="button" className="btn secondary" disabled={busy} onClick={() => void save()}>
                 {busy ? 'Exporting…' : 'Export as Markdown'}
@@ -116,9 +116,9 @@ function Messages({ x }: { x: Session }) {
                   </li>
                 ))}
               </ol>
-              {p.offset > 0 || p.next_offset !== null ? (
+              {p.offset > p.omitted || p.next_offset !== null ? (
                 <div className="pager">
-                  <button type="button" className="btn secondary" disabled={p.offset === 0} onClick={() => turn(Math.max(0, p.offset - 100))}>
+                  <button type="button" className="btn secondary" disabled={p.offset <= p.omitted} onClick={() => turn(Math.max(0, p.offset - 100))}>
                     Earlier
                   </button>
                   <button type="button" className="btn secondary" disabled={p.next_offset === null} onClick={() => turn(p.next_offset ?? 0)}>
