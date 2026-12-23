@@ -181,6 +181,12 @@ export interface ClaudeMd {
   hash: string;
   size: number;
   text: string;
+  parts: Array<{
+    block: string | null;
+    text: string;
+    tokens: number;
+  }>;
+  imports: string[];
   versions: {
     id: string;
     at: string;
@@ -1718,6 +1724,18 @@ export interface RestoreClaudeMdRequest {
   idempotency_key: string;
 }
 
+export interface SaveProjectClaudeMdRequest {
+  base_hash: string;
+  text: string;
+  idempotency_key: string;
+}
+
+export interface RestoreProjectClaudeMdRequest {
+  base_hash: string;
+  version: string;
+  idempotency_key: string;
+}
+
 export interface SetResourcePolicyRequest {
   priority?: number | null;
   allocation_pct?: number | null;
@@ -1989,6 +2007,7 @@ export const paths = {
   listAccounts: () => '/v1/accounts',
   listModels: () => '/v1/models',
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
+  getProjectClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   getExecution: (id: string) => '/v1/executions/' + seg(id),
   listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
@@ -2142,6 +2161,12 @@ export const api = {
     send<ClaudeMdSaved>('POST', '/v1/accounts/' + seg(id) + '/claude-md', body),
   restoreClaudeMd: (send: Send, id: string, body: RestoreClaudeMdRequest) =>
     send<ClaudeMdSaved>('POST', '/v1/accounts/' + seg(id) + '/claude-md/restore', body),
+  getProjectClaudeMd: (send: Send, id: string, query: { version?: string } = {}) =>
+    send<ClaudeMd>('GET', paths.getProjectClaudeMd(id, query)),
+  saveProjectClaudeMd: (send: Send, id: string, body: SaveProjectClaudeMdRequest) =>
+    send<ClaudeMdSaved>('POST', '/v1/projects/' + seg(id) + '/claude-md', body),
+  restoreProjectClaudeMd: (send: Send, id: string, body: RestoreProjectClaudeMdRequest) =>
+    send<ClaudeMdSaved>('POST', '/v1/projects/' + seg(id) + '/claude-md/restore', body),
   setResourcePolicy: (send: Send, id: string, body: SetResourcePolicyRequest) =>
     send<ResourcePolicy>('POST', '/v1/resource-policies/' + seg(id), body),
   setMissionResources: (send: Send, id: string, body: SetMissionResourcesRequest) =>

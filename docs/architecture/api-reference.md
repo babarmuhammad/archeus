@@ -83,6 +83,9 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
 | POST | `/v1/accounts/{id}/claude-md` | admin | required | — | `SaveClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/accounts/{id}/claude-md/restore` | admin | required | — | `RestoreClaudeMdRequest` | `ClaudeMdSaved` |
+| GET | `/v1/projects/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
+| POST | `/v1/projects/{id}/claude-md` | admin | required | — | `SaveProjectClaudeMdRequest` | `ClaudeMdSaved` |
+| POST | `/v1/projects/{id}/claude-md/restore` | admin | required | — | `RestoreProjectClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/resource-policies/{id}` | admin | required | — | `SetResourcePolicyRequest` | `ResourcePolicy` |
 | POST | `/v1/missions/{id}/resources` | admin | required | — | `SetMissionResourcesRequest` | `Mission` |
 | GET | `/v1/opt-ins` | observe | — | — | — | `OptInList` |
@@ -398,6 +401,12 @@ interface ClaudeMd {
   hash: string;
   size: number;
   text: string;
+  parts: Array<{
+    block: string | null;
+    text: string;
+    tokens: number;
+  }>;
+  imports: string[];
   versions: {
     id: string;
     at: string;
@@ -2643,6 +2652,26 @@ interface SaveClaudeMdRequest {
 
 ```ts
 interface RestoreClaudeMdRequest {
+  base_hash: string;
+  version: string;
+  idempotency_key: string;
+}
+```
+
+### `SaveProjectClaudeMdRequest`
+
+```ts
+interface SaveProjectClaudeMdRequest {
+  base_hash: string;
+  text: string;
+  idempotency_key: string;
+}
+```
+
+### `RestoreProjectClaudeMdRequest`
+
+```ts
+interface RestoreProjectClaudeMdRequest {
   base_hash: string;
   version: string;
   idempotency_key: string;

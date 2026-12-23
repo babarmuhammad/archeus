@@ -1001,6 +1001,13 @@ h1:focus {
   gap: var(--space-3);
 }
 
+/* paths, imports and block names are long unbroken words on a phone */
+.instructions p,
+.instructions summary,
+.instructions-note {
+  overflow-wrap: anywhere;
+}
+
 .instructions label {
   display: grid;
   gap: var(--space-2);

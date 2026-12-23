@@ -1,6 +1,7 @@
-// An account's global CLAUDE.md (fyq1768): read it, edit it, bring an earlier
-// version back. The text stays in memory on this screen. Unsaved edits outlive
-// leaving the section, and closing the page asks first.
+// An account's global CLAUDE.md (fyq1768) and a project's (fyq1773): read it by
+// part with its cost, edit it, bring an earlier version back. The text stays in
+// memory on this screen. Unsaved edits outlive leaving the section, and closing
+// the page asks first.
 import { useEffect, useReducer, useState } from 'react';
 import { paths, api, type AccountList, type ClaudeMd } from '../api/generated.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -10,7 +11,32 @@ import { editor, typed, type Draft } from '../state/instructions.ts';
 import { ago } from '../state/present.ts';
 import { ActionButton, Empty, Fresh, Loadable, Section, Skeleton, useMe } from '../components/ui.tsx';
 
-const drafts = new Map<string, Draft>(); // by account id
+/** Whose file: an account's or a project's. The two answer with the same shapes. */
+interface Owner {
+  id: string;
+  path: string;
+  version: (v: string) => string;
+  project: boolean;
+  none: string;
+}
+
+const account = (id: string): Owner => ({
+  id,
+  path: paths.getClaudeMd(id),
+  version: (version) => paths.getClaudeMd(id, { version }),
+  project: false,
+  none: 'This account has no CLAUDE.md yet. Saving creates it.',
+});
+
+const project = (id: string): Owner => ({
+  id,
+  path: paths.getProjectClaudeMd(id),
+  version: (version) => paths.getProjectClaudeMd(id, { version }),
+  project: true,
+  none: 'This project has no CLAUDE.md yet. Write your own text and save to create it.',
+});
+
+const drafts = new Map<string, Draft>(); // by account or project id
 addEventListener('beforeunload', (e) => {
   if (drafts.size) e.preventDefault();
 });
@@ -23,6 +49,26 @@ export function Instructions() {
   if (!me) return <Skeleton what="this client" />;
   if (!can('admin')) return <Empty>This client does not hold the “admin” scope, so it cannot read or change a CLAUDE.md.</Empty>;
   return <Accounts />;
+}
+
+/** The section on a project's page. `root` is the folder whose file it is. */
+export function ProjectInstructions({ id, root }: { id: string; root: string }) {
+  const { me, can } = useMe();
+  if (!me) return <Skeleton what="this client" />;
+  return (
+    <Section title="CLAUDE.md">
+      {can('admin') ? (
+        <>
+          <p className="hint instructions-note">
+            Claude Code loads <span className="mono">CLAUDE.md</span> from <span className="mono">{root}</span> in every session of this project. It belongs to your repository: a save or a restore is an uncommitted change of yours, and Archeus commits nothing.
+          </p>
+          <File key={id} owner={project(id)} />
+        </>
+      ) : (
+        <Empty>This client does not hold the “admin” scope, so it cannot read or change a CLAUDE.md.</Empty>
+      )}
+    </Section>
+  );
 }
 
 function Accounts() {
@@ -49,7 +95,10 @@ function Accounts() {
                 </select>
               </label>
             </div>
-            <File key={id} id={id} />
+            <Section title="Global CLAUDE.md">
+              <p className="hint">Claude Code reads this file in every session of this account. Saving keeps what was there as an earlier version.</p>
+              <File key={id} owner={account(id)} />
+            </Section>
           </>
         );
       }}
@@ -57,8 +106,8 @@ function Accounts() {
   );
 }
 
-function File({ id }: { id: string }) {
-  const path = paths.getClaudeMd(id);
+function File({ owner }: { owner: Owner }) {
+  const path = owner.path;
   const s = useRead<ClaudeMd>(path);
   // the file is edited outside Archeus too: read it again on opening and on coming back
   useEffect(() => {
@@ -68,21 +117,78 @@ function File({ id }: { id: string }) {
     return () => removeEventListener('focus', again);
   }, [path]);
   return (
-    <Section title="Global CLAUDE.md" actions={<Fresh snap={s} />}>
-      <p className="hint">Claude Code reads this file in every session of this account. Saving keeps what was there as an earlier version.</p>
+    <>
+      <Fresh snap={s} />
       {s.data && s.error ? (
         <p className="unavailable" role="alert">
           the file cannot be read now: {explain(s.error)}
         </p>
       ) : null}
       <Loadable snap={s} what="the file">
-        {(d) => <Editor id={id} path={path} disk={d} />}
+        {(d) => <Editor owner={owner} disk={d} />}
       </Loadable>
-    </Section>
+    </>
   );
 }
 
-function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }) {
+// One button per command, each naming its own call: the design gate reads the command from here.
+function SaveButton({ owner, disabled, body, saved }: { owner: Owner; disabled: string | null; body: { base_hash: string; text: string }; saved: (hash: string) => Promise<void> }) {
+  const shared = { scope: 'admin' as const, kind: 'primary' as const, disabled, sig: `${body.base_hash}\n${body.text}`, reread: [owner.path] };
+  const done = (out: { hash: string }) => saved(out.hash);
+  return owner.project ? (
+    <ActionButton label="Save" {...shared} run={(key) => api.saveProjectClaudeMd(send(), owner.id, { ...body, idempotency_key: key }).then(done)} />
+  ) : (
+    <ActionButton label="Save" {...shared} run={(key) => api.saveClaudeMd(send(), owner.id, { ...body, idempotency_key: key }).then(done)} />
+  );
+}
+
+function RestoreButton({ owner, disabled, body }: { owner: Owner; disabled: string | null; body: { base_hash: string; version: string } }) {
+  const shared = {
+    scope: 'admin' as const,
+    disabled,
+    confirm: 'Put this version back? The file as it is now is kept as an earlier version, so you can undo it. Machine-written blocks stay as they are now.',
+    sig: `${body.base_hash} ${body.version}`,
+    reread: [owner.path],
+  };
+  return owner.project ? (
+    <ActionButton label="Restore" {...shared} run={(key) => api.restoreProjectClaudeMd(send(), owner.id, { ...body, idempotency_key: key })} />
+  ) : (
+    <ActionButton label="Restore" {...shared} run={(key) => api.restoreClaudeMd(send(), owner.id, { ...body, idempotency_key: key })} />
+  );
+}
+
+const tokens = (n: number) => `about ${n.toLocaleString('en-US')} token${n === 1 ? '' : 's'}`;
+
+/** What each part costs, and the tool blocks as they are: read-only. */
+function Parts({ disk }: { disk: ClaudeMd }) {
+  if (!disk.parts.length) return null;
+  return (
+    <>
+      <h3>Cost in every session: {tokens(disk.parts.reduce((n, p) => n + p.tokens, 0))}</h3>
+      <p className="hint">An estimate.{disk.parts.some((p) => p.block) ? ' A tool’s block is shown here as it is, and a save never changes it: edit only your own text below.' : null}</p>
+      <ul className="list">
+        {disk.parts.map((p, i) => (
+          <li key={i} data-part={p.block ?? 'own'}>
+            {p.block ? (
+              <details>
+                <summary>
+                  {p.block}, written by a tool · {tokens(p.tokens)}
+                </summary>
+                <pre tabIndex={0}>{p.text}</pre>
+              </details>
+            ) : (
+              <>Your own text · {tokens(p.tokens)}</>
+            )}
+          </li>
+        ))}
+      </ul>
+      {disk.imports.length ? <p className="hint">Not counted, the files this one imports: {disk.imports.join(', ')}</p> : null}
+    </>
+  );
+}
+
+function Editor({ owner, disk }: { owner: Owner; disk: ClaudeMd }) {
+  const { id, path } = owner;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const put = (d: Draft | null) => {
     if (d) drafts.set(id, d);
@@ -100,7 +206,8 @@ function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }
 
   return (
     <div className="instructions">
-      {!disk.exists ? <Empty>This account has no CLAUDE.md yet. Saving creates it.</Empty> : null}
+      {!disk.exists ? <Empty>{owner.none}</Empty> : null}
+      <Parts disk={disk} />
       {e.changedElsewhere ? (
         <div className="unavailable" role="alert">
           <p>The file changed on disk after you started editing. Your edits are kept here and nothing has been written.</p>
@@ -123,14 +230,11 @@ function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }
         <textarea rows={18} spellCheck={false} value={e.text} onChange={(x) => put(typed(disk, drafts.get(id), x.target.value))} />
       </label>
       <div className="row">
-        <ActionButton
-          label="Save"
-          scope="admin"
-          kind="primary"
+        <SaveButton
+          owner={owner}
           disabled={e.changedElsewhere ? 'The file changed on disk: choose what to keep above.' : !e.dirty ? 'Nothing to save.' : null}
-          sig={`${e.base}\n${e.text}`}
-          run={(key) => api.saveClaudeMd(send(), id, { base_hash: e.base, text: e.text, idempotency_key: key }).then((out) => saved(out.hash))}
-          reread={[path]}
+          body={{ base_hash: e.base, text: e.text }}
+          saved={saved}
         />
         {e.dirty && !e.changedElsewhere ? (
           <>
@@ -143,12 +247,12 @@ function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }
           </>
         ) : null}
       </div>
-      <Versions id={id} path={path} disk={disk} dirty={e.dirty} />
+      <Versions owner={owner} disk={disk} dirty={e.dirty} />
     </div>
   );
 }
 
-function Versions({ id, path, disk, dirty }: { id: string; path: string; disk: ClaudeMd; dirty: boolean }) {
+function Versions({ owner, disk, dirty }: { owner: Owner; disk: ClaudeMd; dirty: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
@@ -165,17 +269,9 @@ function Versions({ id, path, disk, dirty }: { id: string; path: string; disk: C
                 <button type="button" className="btn secondary" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
                   {open === v.id ? 'Hide' : 'View'}
                 </button>
-                <ActionButton
-                  label="Restore"
-                  scope="admin"
-                  disabled={dirty ? 'Save or discard your edits first.' : null}
-                  confirm="Put this version back? The file as it is now is kept as an earlier version, so you can undo it. Machine-written blocks stay as they are now."
-                  sig={`${disk.hash} ${v.id}`}
-                  run={(key) => api.restoreClaudeMd(send(), id, { base_hash: disk.hash, version: v.id, idempotency_key: key })}
-                  reread={[path]}
-                />
+                <RestoreButton owner={owner} disabled={dirty ? 'Save or discard your edits first.' : null} body={{ base_hash: disk.hash, version: v.id }} />
               </div>
-              {open === v.id ? <Version id={id} version={v.id} /> : null}
+              {open === v.id ? <Version path={owner.version(v.id)} /> : null}
             </li>
           ))}
         </ul>
@@ -186,8 +282,8 @@ function Versions({ id, path, disk, dirty }: { id: string; path: string; disk: C
   );
 }
 
-function Version({ id, version }: { id: string; version: string }) {
-  const s = useRead<ClaudeMd>(paths.getClaudeMd(id, { version }));
+function Version({ path }: { path: string }) {
+  const s = useRead<ClaudeMd>(path);
   return (
     <Loadable snap={s} what="that version">
       {(d) => <pre tabIndex={0}>{d.version?.text}</pre>}

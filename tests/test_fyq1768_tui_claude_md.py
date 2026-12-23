@@ -10,6 +10,8 @@ class _Core:
     def __init__(self):
         self.sent = []
         got = {'exists': True, 'hash': 'h1', 'size': 9, 'text': '# mine\nkeep it\x1b[2J',
+               'parts': [{'block': None, 'text': '# mine\nkeep it\x1b[2J', 'tokens': 4}],
+               'imports': [],
                'versions': [{'id': VID, 'at': '2026-01-02T00:00:00Z', 'size': 1234}]}
         self.answers = {endpoints.sync(): {'client': {'scopes': ['observe', 'admin']},
                                            'head_seq': 1, 'floor_seq': 1},

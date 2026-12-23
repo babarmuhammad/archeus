@@ -699,17 +699,22 @@ TYPES = {
     'LedgerComplete': {'type': 'object', 'properties': {
         'tokens': {'type': 'boolean'}, 'cost': {'type': 'boolean'}},
         'required': ['tokens', 'cost']},
-    # an account's global CLAUDE.md: `hash` is what a write is based on, `none` with no file
+    # an account's global CLAUDE.md or a project's: `hash` is what a write is based on,
+    # `none` with no file
     'ClaudeMd': {'type': 'object', 'properties': {
         'exists': {'type': 'boolean'}, 'hash': {'type': 'string'}, 'size': {'type': 'integer'},
         'text': {'type': 'string'},
+        'parts': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'block': {'type': 'string', 'nullable': True}, 'text': {'type': 'string'},
+            'tokens': {'type': 'integer'}}, 'required': ['block', 'text', 'tokens']}},
+        'imports': {'type': 'array', 'items': {'type': 'string'}},
         'versions': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'id': {'type': 'string'}, 'at': {'type': 'string'}, 'size': {'type': 'integer'}},
             'required': ['id', 'at', 'size']}},
         'version': {'type': 'object', 'properties': {'id': {'type': 'string'},
                                                      'text': {'type': 'string'}},
                     'required': ['id', 'text']}},
-        'required': ['exists', 'hash', 'size', 'text', 'versions']},
+        'required': ['exists', 'hash', 'size', 'text', 'parts', 'imports', 'versions']},
     'ClaudeMdSaved': {'type': 'object', 'properties': {
         'hash': {'type': 'string'}, 'size': {'type': 'integer'}, 'changed': {'type': 'boolean'}},
         'required': ['hash', 'size', 'changed']},

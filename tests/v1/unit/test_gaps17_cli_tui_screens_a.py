@@ -45,6 +45,9 @@ class FakeApp:
         self.reads.append(path)
         return {'data': self.answers.get(path), 'error': None}
 
+    def can(self, scope):
+        return True
+
 
 class FakeDoc:
     def __init__(self, app):
@@ -128,7 +131,7 @@ def test_project_page_without_repositories_key_shows_no_repository(ep):
     app = FakeApp({ep.get_project(PID): {'name': 'Demo', 'root_paths': []}})
     doc = FakeDoc(app)
     SC.project_page(app, doc, PID)
-    assert [e[1] for e in doc.log if e[0] == 'h'] == []
+    assert [e[1] for e in doc.log if e[0] == 'h'] == ['CLAUDE.md']     # no repository heading
     assert doc.title == 'Demo'
 
 
