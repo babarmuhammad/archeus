@@ -241,7 +241,9 @@ def test_u06_e4_importing_the_plan_engine_loads_no_harness_runner_or_process():
     code = ('import sys; import archeus.core.planning.worker, archeus.core.application.planning; '
             "bad=[m for m in sys.modules if m.split('.')[-1] in ('llmcall','rotate','quota',"
             "'gui_api','engine','runtime','subprocess') or m.startswith('archeus.harnesses.calls')"
-            " or m.startswith('archeus.api')]; print(bad); sys.exit(1 if bad else 0)")
+            " or m.startswith('archeus.api')]; "
+            # the policy engine only shares the name: pure rules, and what it imports is checked too
+            "bad=[m for m in bad if m != 'archeus.core.policy.engine']; print(bad); sys.exit(1 if bad else 0)")
     r = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 

@@ -19,7 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 #: run whatever changed: each has caught a regression the tests beside the change did not
 GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_schema.py',
-         'tests/v1/unit/test_mutation_suites_parse.py', 'tests/v1/unit/test_gaps_api_schemas.py',
+         'tests/v1/unit/test_mutation_suites_parse.py', 'tests/v1/unit/test_planning_units.py',
+         'tests/v1/unit/test_gaps_api_schemas.py',
          'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py')
 #: too slow for a gate that runs after every card; CI runs it
 SLOW = ('tests/v1/integration/test_verification.py',)

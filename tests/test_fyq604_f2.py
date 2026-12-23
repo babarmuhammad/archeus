@@ -30,7 +30,9 @@ from archeus.node.isolation import IsolationClosed  # noqa: E402
 
 
 @pytest.fixture
-def db():
+def db(tmp_path, monkeypatch):
+    # the module-level home belongs to whichever test module was imported last
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path))
     d = Database.open()
     yield d
     d.close()
