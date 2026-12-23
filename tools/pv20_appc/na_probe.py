@@ -252,9 +252,10 @@ def native_bindings():
                 s.bind(('127.0.0.1', 0))
                 return s.getsockname()[1]
 
-        def create_suspended(self, argv, env, cwd, sid, stdout_path):
+        def create_suspended(self, argv, env, cwd, sid, stdout_path, extra=()):
+            # sid None: no container (N-d's control run); extra: more handles the child inherits
             psid = C.c_void_p()
-            if not ConvertStringSidToSidW(sid, C.byref(psid)):
+            if sid is not None and not ConvertStringSidToSidW(sid, C.byref(psid)):
                 raise last_error('ConvertStringSidToSidW')
             fh = open(str(stdout_path), 'wb')
             attrs = None
@@ -268,10 +269,11 @@ def native_bindings():
                 attrs = (C.c_byte * size.value)()
                 if not api.InitializeProcThreadAttributeList(attrs, 2, 0, C.byref(size)):
                     raise last_error('InitializeProcThreadAttributeList')
-                if not api.UpdateProcThreadAttribute(attrs, 0, W32.ATTR_SECURITY_CAPABILITIES,
-                                                     C.byref(caps), C.sizeof(caps), None, None):
+                if sid is not None and not api.UpdateProcThreadAttribute(
+                        attrs, 0, W32.ATTR_SECURITY_CAPABILITIES,
+                        C.byref(caps), C.sizeof(caps), None, None):
                     raise last_error('UpdateProcThreadAttribute(capabilities)')
-                handles = (W.HANDLE * 1)(hout)
+                handles = (W.HANDLE * (1 + len(extra)))(hout, *extra)
                 if not api.UpdateProcThreadAttribute(attrs, 0, W32.ATTR_HANDLE_LIST, handles,
                                                      C.sizeof(handles), None, None):
                     raise last_error('UpdateProcThreadAttribute(handles)')

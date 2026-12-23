@@ -4,6 +4,8 @@
 **Card:** fyq787 (phase P20, kind docs).
 **Owner answer:** A-ADR54-1206 (main checkout `.collab/runs/owner-answers-r52.md:424`, section "Owner answers 2026-12-06 18:00"). Text: "ADR-0054 native probes N-a..N-e run in one supervised session, one run per probe, with pass and fail rules committed to the repo before any run; nothing admitted to production dispatch."
 **Commit rule:** every run record must cite the commit hash of this file. A run made under a later edit of these rules is not valid under them.
+**Revision 2026-12-23:** section 6 has a new part, 6.0, written before N-d ran. It fixes the path, the origin rule, the helper, the collector and the verdicts after owner answers Q472 to Q475. Where 6.0 and the older text of section 6 or 8 differ, 6.0 wins.
+
 **Revision 2026-12-07:** section 6 now follows A-Q1-1206 (relay inside the container); section 8.1 now runs N-d0 first per A-ND0-1206; section 4.1 lists four open points (OPEN, not decided). No verdict rule changed.
 
 > **Revision 2026-12-07 (fyq992, Codex design review adr54-1).** Changed: the N-a PASS rule (section 3), now PASS only on curl exit 7, and the N-d zero-TCP rule (section 6), now continuous connect-attempt observation with a control, not socket-table snapshots. The old text is kept and marked superseded. Section 6 waits for owner questions Q1 and Q2 (`.collab/runs/owner-questions-r55.md`, heading fyq992). The code verdict of N-a (`tools/pv20_appc/na_probe.py`, `verdict()`) still uses the old rule; the difference is a strict xfail in `tests/v1/unit/test_na_probe.py` until the owner confirms the new rule. Any run made before this revision is not valid under it.
@@ -271,6 +273,30 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 
 **Purpose.** Settles build plan section 1c and owner question Q1 (`:43`, `:179`). The CLI reads a loopback base URL (`archeus/harnesses/base.py:142`). A loopback-free AppContainer cannot use that. N-d asks whether the CLI can complete one request over a non-TCP path. P6 plan (`docs/research/2026-12-pv20-probe-p6-plan.md`) is the same question under another name. N-d is that plan's R3-B test.
 
+### 6.0 Rules for the run of 2026-12-23 (they win over the older text below)
+
+**Owner answers.** Q472: one run of N-d is approved. Q473: N-d runs first; N-a, N-b and N-c have not run, stay required before release, and the record says so. Q474: the path below, which answers fyq992-Q1 and fyq992-Q2. Q475: the helper is the probe's own relay, `tools/pv20_appc/nd_relay.cs`, compiled on the test machine with the .NET Framework compiler that ships with Windows; its SHA-256 is checked before the run.
+
+**Path.** The CLI gets `ANTHROPIC_UNIX_SOCKET`, an AF_UNIX socket file in the profile folder, and a base URL on a closed port. The relay runs in the same container, binds that file before it starts the CLI, and copies one request to a named-pipe handle. The probe opened both ends of that pipe, puts the client end in the handle list of exactly one process, the relay, and closes its own copy after the launch. The relay removes inheritance from the handle before it starts the CLI.
+
+**Origin rule.** `GetNamedPipeClientProcessId` names the process that opened the handle, which is the probe, so no rule uses the relay's or the CLI's PID on the pipe. What is claimed is: the probe opened the handle and gave it to one process it launched itself, whose token carried this profile's SID.
+
+**Collector.** An ETW session on `Microsoft-Windows-TCPIP`, started with `logman` before any child and stopped after the last one. Event 1002 is a connect request (the header holds the caller's PID), 1033 a completed connect. It runs without elevation when the account is in Performance Log Users. Two control connects are required: one by the probe, one by the relay program inside the container (`--tcp`). The second shows that a connect the container is refused would still be seen. It is not a run of N-a and is not reported as one.
+
+**Process list.** The Job's process list is polled, and the number found must equal the Job's `TotalProcesses`, which counts every process it ever held.
+
+**What was known before these rules were written.** Outside a container the same script (`--control`) passed three times out of three with CLI 2.1.357: exit 0, the answer, no TCP attempt by any process of the tree. An earlier control run lost the CLI's output because of a fault in the relay, which was fixed. A named pipe as the value of `ANTHROPIC_UNIX_SOCKET` does not work with this CLI. N-d0 passed on the same day.
+
+**PASS, all of these:** the CLI's exit code is 0 and its output holds the fixed answer; the broker stub read one request from the pipe; the upstream stub got exactly one request, with the broker's synthetic token and without the execution's; no 1002 event of the CLI's process tree; both control connects recorded; no event lost; the process list complete; the relay's token is an AppContainer token with this profile's SID; sources unchanged, profile deleted, snapshot equal.
+
+**FAIL, any one:** the relay cannot create, bind or listen on the socket file (relay stages 2 to 4); the CLI started, writing its config folder, and no request reached the pipe before it ended or 120 s passed; a process of the tree completed a TCP connect; the upstream got the execution's token.
+
+**INCONCLUSIVE:** everything else, by name: a child that could not start (NTSTATUS exit), the relay failing at another stage, a control connect not recorded, lost events, an incomplete process list, a TCP attempt that did not complete, a cleanup difference, or a request that reached the pipe while the turn did not finish as specified.
+
+**After the run.** A result that is not PASS keeps the CLI's output and debug log on the test machine; they hold synthetic values only. No rerun without the owner's word. A PASS is bound to this CLI version: the variable is not documented, so another version is checked again before use.
+
+### 6.1 Earlier text of this section
+
 **Keep apart from N-a.** N-a tests the container reaching the host (host to container, the host listener). N-d tests whether the CLI can talk to the broker at all without TCP. Do not reuse N-a's result as a pass for N-d.
 
 **Preconditions.** Section 2, plus:
@@ -435,6 +461,8 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 ## 8. Session order and stop rules
 
 ### 8.1 Order
+
+> Order changed 2026-12-23 (Q473): N-d0 has run (PASS); N-d runs next, before N-a, N-b and N-c. See 6.0.
 
 0. **N-d0** (CLI starts in a new AppContainer, launch only). First, per A-ND0-1206 (the owner's written order change). Supervised, about 30 min, after the coordinator has reviewed the fyq889 script. It does not replace N-d and its PASS is not a pass for N-d.
 1. **N-a** (loopback). Because N-d's question depends on whether the container can reach loopback.
