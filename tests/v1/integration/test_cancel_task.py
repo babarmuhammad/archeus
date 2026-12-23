@@ -110,6 +110,9 @@ def test_only_the_cancelled_tasks_approval_is_withdrawn_and_attention_still_says
     with x.db.read() as r:
         said = [i for i in attention(r)['items'] if i['mission_id'] == mid]
     assert [i['reason_code'] for i in said] == ['task_cancelled'], said
+    x.do(x.missions.resume, who=x.user, mission_id=mid)     # what the item tells them to do
+    assert x.do(x.work.ready_tasks, mission_id=mid)['ready'] == []
+    assert (x.m(mid).state, x.task_of(mid, 't2').state) == ('EXECUTING', 'READY')
 
 
 def test_a_paused_execution_of_a_cancelled_task_never_resumes(x):
