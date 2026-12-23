@@ -607,7 +607,8 @@ stateDiagram-v2
 ```
 
 - `near_ceiling`: observed utilisation ≥ `ceiling(account, task) − 15`, i.e.
-  `allocation_pct − reserve_pct − brain_reserve_pct − 15` (router §4; it was 5 until Q471).
+  `allocation_pct − reserve_pct − brain_reserve_pct − 15` (router §4; it was 5 until Q471). Below a
+  ceiling of 30 it is half the ceiling, so that a small ceiling is not "near" at 0 %.
 - `window_exhausted`: provider says so (`quota.is_limit_error` / `is_window_limit` on a failure,
   or usage ≥ 100%). `limited_until = resets_at`.
 - DEGRADED/OPEN is a circuit breaker adapted from Munder Difflin's `breaker.ts`: move **at most

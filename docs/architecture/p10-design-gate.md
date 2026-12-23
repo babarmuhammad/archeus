@@ -80,7 +80,7 @@ device, or render an approval card. The execution-time halts resource-router §4
    P9 decision's per-item record, for enforcement (§6.2) [clar].
 3. **`CONSTRAINED` as an ordering key.** P10 did not fire `near_ceiling` (the usage pass does
    now, fyq1765); the ordering computes
-   the same condition (`worst ≥ ceiling − 5`, state-machines §9) from the decision's own
+   the same condition (`near_ceiling`, state-machines §9) from the decision's own
    snapshot, so the key is replayable [clar]. The usage-driven health moves are not fired by P10.
 4. **Cost and latency ordering keys.** No V1 adapter reports either; they are not keys rather
    than keys that are always equal [clar].

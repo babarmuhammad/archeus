@@ -1414,7 +1414,8 @@ def resources_section(app, doc):
                 doc.add('    ' + app.st.paint('cannot start ', 'text-2') + T(app, '%s · %s' % (
                     'next try at %s' % b['until'] if b['state'] == 'open'
                     else 'one task may try now', b.get('error') or 'no reason recorded')))
-    _models_part(app, doc)
+    with guarded(app, doc, 'the models'):
+        _models_part(app, doc)
     doc.h('Accounts')
     _add_account(app, doc, hl)
     al = doc.load(endpoints.list_accounts(), 'the accounts')
