@@ -573,7 +573,8 @@ def scan_bundle(root, plan):
     """
     findings = []
     n_files = n_scanned = 0
-    for src, _dest, _kind in plan:
+    # the plan has one row per destination; a file is inspected and counted once
+    for src in dict.fromkeys(p[0] for p in plan):
         full = os.path.join(root, src)
         if not os.path.isfile(full):
             if os.path.lexists(full):      # a directory, dangling link or FIFO the install would copy

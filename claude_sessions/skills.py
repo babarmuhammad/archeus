@@ -840,8 +840,8 @@ def _skill_detail(skill_dir, scope, project_path):
               + _stranded_note(left), ok=bool(got), secs=1.4)
     elif sel == 'delete':
         if confirm(f"Delete skill '{cmd}' from {scope} skills?", danger=True):
-            flash("Deleted" if delete_skill(skill_dir) else "Delete failed",
-                  ok=True, secs=1.2)
+            gone = delete_skill(skill_dir)
+            flash("Deleted" if gone else "Delete failed", ok=gone, secs=1.2)
 
 
 def _dest_dir(project_path):
