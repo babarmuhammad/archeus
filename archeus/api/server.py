@@ -261,6 +261,8 @@ class Api:
         self.executions = executions
         # P12: the session service (the launcher and the adapters around each command)
         self.sessions = sessions
+        from ..core.application.cleanup import Cleaner       # P22-43
+        self.cleanup = Cleaner(db)
         # P13: the user's decisions on verifications and reviews
         from ..core.application.verification import Decisions
         self.decisions = Decisions(missions)

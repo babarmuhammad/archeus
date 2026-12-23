@@ -52,7 +52,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 40 | Claude Code managers | Permission deny-rule scan and apply; automode config | denygen.py, automode.py; gui_api.py deny_scan, deny_apply, automode* | GET /v1/policies (V1 rules are a different model) | missing | M | owner | writes Claude Code permission files; needs a policy decision | - |
 | 41 | Claude Code managers | Claude Code settings editor | ccsettings.py; gui_api.py cc_settings_get, cc_settings_set | harnesses/sources.py reads settings sources; V1 never edits global settings | partial | M | leave | plan section 5: V1 does not write global settings | - |
 | 42 | Claude Code managers | Versions and update checks | versions.py; gui_api.py versions | GET /v1/version, GET /v1/updates, POST /v1/updates/check | covered | S | port | versions and update checks are in Control > About and the terminal screen | Built (fyq1775): archeus and Claude Code are checked when a person asks; Codex and pi show the installed version and the update command only (no release feed). A notice outside Control is not built. Plugins are rows 33 to 35. |
-| 43 | Claude Code managers | Background agents, disk usage and disk GC | diskgc.py; gui_api.py background_agents, disk, disk_gc | none verified | missing | M | owner | deletes disk content; the user decides what may be removed | No disk or diskgc route or module in archeus/ (grep). Confirmed missing. |
+| 43 | Claude Code managers | Background agents, disk usage and disk GC | diskgc.py; gui_api.py background_agents, disk, disk_gc | POST /v1/disk-cleanup/preview and /apply; Control > About in the app and the terminal | partial | M | owner | deletes disk content; the user decides what may be removed | Disk usage and clean-up built (fyq1777, Q469): the list first, then removal of exactly that list; caches selected, old conversations not (core/application/cleanup.py over diskgc.py). Background agents are not ported. |
 | 44 | Loops, logs and history | Loops: start, stop, loop.md | loops.py; gui_api.py loops, loop_start, loop_stop, loop_md_get, loop_md_set | GET /v1/automations, GET /v1/automations/{id}/simulate, state routes | partial | M | port | automations cover scheduled work; the loop.md file and /loop start are not mapped | routes.py:1364 is GET /v1/automations/{id}/simulate, not POST; V1 column corrected. Partial kept. |
 | 45 | Loops, logs and history | Worklog entries | worklog.py, worklog_hook.py; gui_api.py worklog_get, worklog_set | legacy.worklog import as history only | partial | S | leave | plan section 2: worklog is REPLACED by the V1 event log | - |
 | 46 | Loops, logs and history | Logs: own calls, background jobs, scheduler, proxy | gui_api.py logs; app.js Logs page | GET /v1/events, GET /v1/events/stream | partial | S | port | event feed exists; a logs view is not built | - |
@@ -72,13 +72,13 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1778: row 60 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered)
 
 | Status | Rows |
 |---|---|
 | covered | 19 |
-| partial | 30 |
-| missing | 12 |
+| partial | 31 |
+| missing | 11 |
 | all rows | 61 |
 
 ## Totals per recommendation
@@ -110,7 +110,7 @@ Port rows by size: S 10, M 13, L 3.
 - Output styles manager: outputstyles.py. Small; keep only if the user uses output styles.
 - Statusline editor and render: statusline.py, statusline_cli.py. Rendering is cheap; keep or drop is the user's call.
 - Permission deny-rule scan and apply; automode config: denygen.py, automode.py. Writes Claude Code permission files; needs a policy decision.
-- Background agents, disk usage and disk GC: diskgc.py. Deletes disk content; the user decides what may be removed.
+- Background agents: clientstate.py daemon_roster and teams; keep or drop is the user's call. Disk usage and clean-up were decided (Q469) and built (fyq1777).
 - Appearance: palette, skin, world, motion, transparency: themes.py. V1 design system decides the look; keep the user-facing switch or not.
 - Paths and limits (config folder, call spend, memory size): paths.py. Budgets are a P22 policy item; the folder setting belongs to the legacy install.
 - Terminal UI: main menus, session menu, launch menus: ui.py, main.py run, session_menu.py, render.py, term.py. Retirement gate needs keyboard parity for every destination; scope call.

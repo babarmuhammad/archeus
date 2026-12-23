@@ -80,6 +80,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/models` | observe | — | — | — | `ModelList` |
 | GET | `/v1/updates` | observe | — | — | — | `UpdateList` |
 | POST | `/v1/updates/check` | control | — | — | `CheckUpdatesRequest` | `UpdateList` |
+| POST | `/v1/disk-cleanup/preview` | control | — | — | `PreviewDiskCleanupRequest` | `DiskPreview` |
+| POST | `/v1/disk-cleanup/apply` | admin | required | — | `ApplyDiskCleanupRequest` | `DiskResult` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
@@ -729,6 +731,85 @@ interface DigestGroup {
   last_seq: number;
   project_id: string | null;
   types: string[];
+}
+```
+
+### `DiskAccount`
+
+```ts
+interface DiskAccount {
+  account: string;
+  days: number;
+  days_from: 'settings' | 'default';
+  skipped: string | null;
+  linked: string[];
+  caches: DiskStore[];
+  conversations: DiskConversation[];
+}
+```
+
+### `DiskConversation`
+
+```ts
+interface DiskConversation {
+  project: string;
+  date: string;
+  bytes: number;
+}
+```
+
+### `DiskPreview`
+
+```ts
+interface DiskPreview {
+  state: 'ready' | 'running' | 'removing';
+  preview_id: string | null;
+  accounts: DiskAccount[];
+  caches: DiskTotal;
+  conversations: DiskTotal;
+  removal: DiskResult | null;
+}
+```
+
+### `DiskResult`
+
+```ts
+interface DiskResult {
+  state: 'done' | 'running';
+  removed: number;
+  bytes: number;
+  kept: number;
+  failed: number;
+  stopped: boolean;
+  skipped: DiskSkipped[];
+}
+```
+
+### `DiskSkipped`
+
+```ts
+interface DiskSkipped {
+  account: string;
+  why: string;
+}
+```
+
+### `DiskStore`
+
+```ts
+interface DiskStore {
+  store: string;
+  files: number;
+  bytes: number;
+}
+```
+
+### `DiskTotal`
+
+```ts
+interface DiskTotal {
+  files: number;
+  bytes: number;
 }
 ```
 
@@ -2689,6 +2770,23 @@ interface DecideProviderTermsRequest {
 
 ```ts
 interface CheckUpdatesRequest {
+}
+```
+
+### `PreviewDiskCleanupRequest`
+
+```ts
+interface PreviewDiskCleanupRequest {
+}
+```
+
+### `ApplyDiskCleanupRequest`
+
+```ts
+interface ApplyDiskCleanupRequest {
+  preview_id: string | null;
+  groups: Array<'caches' | 'conversations'>;
+  idempotency_key: string;
 }
 ```
 

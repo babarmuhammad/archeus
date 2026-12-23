@@ -414,6 +414,57 @@ export interface DigestGroup {
   types: string[];
 }
 
+export interface DiskAccount {
+  account: string;
+  days: number;
+  days_from: 'settings' | 'default';
+  skipped: string | null;
+  linked: string[];
+  caches: DiskStore[];
+  conversations: DiskConversation[];
+}
+
+export interface DiskConversation {
+  project: string;
+  date: string;
+  bytes: number;
+}
+
+export interface DiskPreview {
+  state: 'ready' | 'running' | 'removing';
+  preview_id: string | null;
+  accounts: DiskAccount[];
+  caches: DiskTotal;
+  conversations: DiskTotal;
+  removal: DiskResult | null;
+}
+
+export interface DiskResult {
+  state: 'done' | 'running';
+  removed: number;
+  bytes: number;
+  kept: number;
+  failed: number;
+  stopped: boolean;
+  skipped: DiskSkipped[];
+}
+
+export interface DiskSkipped {
+  account: string;
+  why: string;
+}
+
+export interface DiskStore {
+  store: string;
+  files: number;
+  bytes: number;
+}
+
+export interface DiskTotal {
+  files: number;
+  bytes: number;
+}
+
 export interface Estopped {
   stopped: string[];
   armed: boolean;
@@ -1750,6 +1801,15 @@ export interface DecideProviderTermsRequest {
 export interface CheckUpdatesRequest {
 }
 
+export interface PreviewDiskCleanupRequest {
+}
+
+export interface ApplyDiskCleanupRequest {
+  preview_id: string | null;
+  groups: Array<'caches' | 'conversations'>;
+  idempotency_key: string;
+}
+
 export interface RegisterAccountRequest {
   harness_id: string;
   label: string;
@@ -2216,6 +2276,10 @@ export const api = {
     send<UpdateList>('GET', paths.listUpdates()),
   checkUpdates: (send: Send, body: CheckUpdatesRequest) =>
     send<UpdateList>('POST', '/v1/updates/check', body),
+  previewDiskCleanup: (send: Send, body: PreviewDiskCleanupRequest) =>
+    send<DiskPreview>('POST', '/v1/disk-cleanup/preview', body),
+  applyDiskCleanup: (send: Send, body: ApplyDiskCleanupRequest) =>
+    send<DiskResult>('POST', '/v1/disk-cleanup/apply', body),
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>

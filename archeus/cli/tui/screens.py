@@ -1832,6 +1832,7 @@ def about(app, doc):
                     h['world']['state'], h['knowledge']['state'], h['intent']['state'],
                     h['plan']['state'], h['policy']['state'])))])
     _versions(app, doc)
+    _disk(app, doc)
     doc.h('This client')
     s = doc.load(endpoints.sync(), 'this client')
     if s is not None:
@@ -1871,6 +1872,111 @@ def _versions(app, doc):
     doc.act('U', 'Check for updates', 'control',
             lambda k, v: app.core.post(endpoints.check_updates(), {}),
             reread=[endpoints.list_updates()])
+
+
+def _size(n):
+    for unit in ('B', 'KB', 'MB'):
+        if n < 1024:
+            return '%d %s' % (n, unit) if unit == 'B' else '%.1f %s' % (n, unit)
+        n /= 1024
+    return '%.1f GB' % n
+
+
+def _files(n):
+    return '%d %s' % (n, 'file' if n == 1 else 'files')
+
+
+def _disk(app, doc):
+    """P22-43: nothing is looked at or removed until asked; old conversations are
+    left out of a removal until they are included."""
+    doc.h('Disk clean-up')
+    p, done = app.ui.get('disk'), app.ui.get('disk_done')
+    chats = app.ui.get('disk_conversations', False)
+    dim = lambda s: app.st.paint(s, 'text-2')
+    if done:
+        doc.add('  Removed %s (%s). %d kept because they changed or are in use, %d could '
+                'not be removed.' % (_files(done['removed']), _size(done['bytes']), done['kept'],
+                                     done['failed']))
+        if done['stopped']:
+            doc.add('  The removal stopped before the end. Look again for what is left.')
+        for x in done['skipped']:
+            doc.add('  ' + T(app, x['account'], bold=True) + ' skipped: ' + T(app, x['why']))
+    ready, wait = p is not None, app.ui.get('disk_wait')
+    if wait:
+        doc.add('  ' + dim('A removal is running: [L] again in a moment says what it did.'
+                           if wait == 'removing' else 'Still looking: [L] again in a moment.'))
+    elif p is None and not done:
+        doc.hint('[L] looks for what Claude Code leaves behind. Looking removes nothing.')
+    if ready:
+        for a in p['accounts']:
+            if a['skipped']:
+                doc.add('  ' + T(app, a['account'], bold=True))
+                doc.add('    Skipped: ' + T(app, a['skipped']))
+                continue
+            doc.add('  ' + T(app, a['account'], bold=True) + dim(
+                '  older than %d days (%s)' % (a['days'], 'your Claude Code setting'
+                                               if a['days_from'] == 'settings'
+                                               else 'the Claude Code default')))
+            for s in a['linked']:
+                doc.add('    ' + T(app, s) + ' skipped: linked folder')
+            for s in a['caches']:
+                doc.add('    ' + T(app, s['store'])
+                        + dim('  %s, %s' % (_files(s['files']), _size(s['bytes']))))
+            if not (a['caches'] or a['conversations'] or a['linked']):
+                doc.add('    ' + dim('Nothing to remove.'))
+            if a['conversations']:
+                doc.add('    Old conversations (%s):' % ('selected' if chats else 'not selected'))
+                for c in a['conversations']:
+                    doc.add('      %s  ' % c['date'] + T(app, c['project'])
+                            + dim('  ' + _size(c['bytes'])))
+
+    if app.ui.get('disk_removing') and ready:
+        doc.add('  ' + dim('Still removing: [X] again in a moment says what happened.'))
+
+    def looked(out, _values):
+        # a list and an outcome on screen stay until there is a new list to show
+        app.ui['disk_wait'] = None if out['state'] == 'ready' else out['state']
+        if out['state'] != 'ready':
+            return
+        app.ui.pop('disk_removing', None)
+        app.ui.pop('disk_conversations', None)
+        app.ui['disk'], app.ui['disk_done'] = out, out['removal']
+
+    doc.act('L', 'Look for leftovers', 'control',
+            lambda k, v: app.core.post(endpoints.preview_disk_cleanup(), {}), done=looked,
+            sent='Asked. Looking removes nothing.')
+    if not ready:
+        return
+    old = p['conversations']
+    if old['files']:
+        doc.act('O', 'Leave old conversations out' if chats else
+                'Include old conversations (%d, %s)' % (old['files'], _size(old['bytes'])),
+                'control', lambda k, v: None,
+                done=lambda _o, _v: app.ui.update(disk_conversations=not chats),
+                sent='Selection changed.', ident='disk-select')
+    groups = ['caches'] + (['conversations'] if chats and old['files'] else [])
+    files = sum(p[g]['files'] for g in groups)
+    if not files:
+        return
+    total = '%s (%s)' % (_files(files), _size(sum(p[g]['bytes'] for g in groups)))
+    pid = p['preview_id']
+
+    def removed(out, _values):
+        if out['state'] == 'done':
+            app.ui['disk_done'] = out
+            app.ui.pop('disk_removing', None)
+            app.ui.pop('disk_wait', None)
+            app.ui.pop('disk', None)
+        else:
+            app.ui['disk_removing'] = True
+
+    doc.act('X', 'Remove ' + total, 'admin', lambda k, v: app.core.post(
+        endpoints.apply_disk_cleanup(),
+        {'preview_id': pid, 'groups': groups, 'idempotency_key': k}), done=removed,
+        confirm='Remove the %s listed here? %sThis cannot be undone.' % (
+            total, 'Old conversations among them: %d. They cannot be brought back. '
+            % old['files'] if 'conversations' in groups else ''),
+        ident='disk:' + pid)
 
 
 # ── inspectors ───────────────────────────────────────────────────────────────

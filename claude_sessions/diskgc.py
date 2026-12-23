@@ -133,19 +133,26 @@ def _referenced_sessions(cfgdir):
     return ids
 
 
-def _sweep(cfgdir, cutoff, referenced, apply):
+def _sweep(cfgdir, cutoff, referenced, apply, found=None):
+    """*found*, a list, also receives (store, path, stat) of every file counted."""
     rows = []
     total = files = kept = 0
     for sub in PRUNABLE:
-        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir, referenced)
+        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir, referenced,
+                              found)
         if n:
             rows.append({'name': sub, 'bytes': size, 'files': n})
         total += size
         files += n
-    size, n, k = _prune_transcripts(cfgdir, cutoff, referenced, apply)
+    size, n, k = _prune_transcripts(cfgdir, cutoff, referenced, apply, found)
     if n:
         rows.append({'name': 'projects', 'bytes': size, 'files': n})
     return rows, total + size, files + n, kept + k
+
+
+def _unlistable(err):
+    if not isinstance(err, FileNotFoundError):
+        raise err
 
 
 def _real_child(parent, n):
@@ -160,9 +167,10 @@ def _real_child(parent, n):
         == os.path.normcase(os.path.join(os.path.realpath(parent), n)))
 
 
-def _prune_tree(path, cutoff, apply, cfgdir, referenced):
+def _prune_tree(path, cutoff, apply, cfgdir, referenced, found=None):
     size = files = 0
-    for root, dirs, names in os.walk(path):
+    # whoever takes the list must hear that a folder was not read; the sweep alone goes on
+    for root, dirs, names in os.walk(path, onerror=None if found is None else _unlistable):
         dirs[:] = [d for d in dirs if _real_child(root, d)]
         if root == path:   # file-history/<session id>/: a referenced session keeps its snapshots
             dirs[:] = [d for d in dirs if d not in referenced]
@@ -181,12 +189,14 @@ def _prune_tree(path, cutoff, apply, cfgdir, referenced):
                 continue
             if apply and not _remove(p, cfgdir):
                 continue
+            if found is not None:
+                found.append((os.path.basename(path), p, st))
             size += st.st_size
             files += 1
     return size, files
 
 
-def _prune_transcripts(cfgdir, cutoff, referenced, apply):
+def _prune_transcripts(cfgdir, cutoff, referenced, apply, found=None):
     """`projects/` per FILE, never per directory: the same folders hold the
     sidecars archeus writes (names, tags, extra-paths, system prompts), and
     those are not size and are not disposable."""
@@ -216,6 +226,8 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 continue
             if apply and not _remove(p, cfgdir):
                 continue
+            if found is not None:
+                found.append(('projects', p, st))
             size += st.st_size
             files += 1
     return size, files, kept

@@ -802,6 +802,44 @@ TYPES = {
         'tools': {'type': 'array', 'items': {'ref': 'UpdateRow'}},
         'checking': {'type': 'boolean'}},
         'required': ['tools', 'checking']},
+    # P22-43: counts and bytes per account and group; a conversation is named by its date and
+    # the last folder name of its project, never by a path
+    'DiskTotal': {'type': 'object', 'properties': {
+        'files': {'type': 'integer'}, 'bytes': {'type': 'integer'}},
+        'required': ['files', 'bytes']},
+    'DiskStore': {'type': 'object', 'properties': {
+        'store': {'type': 'string'}, 'files': {'type': 'integer'}, 'bytes': {'type': 'integer'}},
+        'required': ['store', 'files', 'bytes']},
+    'DiskConversation': {'type': 'object', 'properties': {
+        'project': {'type': 'string'}, 'date': {'type': 'string'}, 'bytes': {'type': 'integer'}},
+        'required': ['project', 'date', 'bytes']},
+    'DiskAccount': {'type': 'object', 'properties': {
+        'account': {'type': 'string'}, 'days': {'type': 'integer'},
+        'days_from': {'type': 'string', 'enum': ['settings', 'default']},
+        'skipped': {'type': 'string', 'nullable': True},
+        'linked': {'type': 'array', 'items': {'type': 'string'}},
+        'caches': {'type': 'array', 'items': {'ref': 'DiskStore'}},
+        'conversations': {'type': 'array', 'items': {'ref': 'DiskConversation'}}},
+        'required': ['account', 'days', 'days_from', 'skipped', 'linked', 'caches',
+                     'conversations']},
+    'DiskPreview': {'type': 'object', 'properties': {
+        'state': {'type': 'string', 'enum': ['ready', 'running', 'removing']},
+        'preview_id': {'type': 'string', 'nullable': True},
+        'accounts': {'type': 'array', 'items': {'ref': 'DiskAccount'}},
+        'caches': {'ref': 'DiskTotal'}, 'conversations': {'ref': 'DiskTotal'},
+        # the outcome of a removal nobody was given yet
+        'removal': {'ref': 'DiskResult', 'nullable': True}},
+        'required': ['state', 'preview_id', 'accounts', 'caches', 'conversations', 'removal']},
+    'DiskSkipped': {'type': 'object', 'properties': {
+        'account': {'type': 'string'}, 'why': {'type': 'string'}},
+        'required': ['account', 'why']},
+    'DiskResult': {'type': 'object', 'properties': {
+        'state': {'type': 'string', 'enum': ['done', 'running']},
+        'removed': {'type': 'integer'}, 'bytes': {'type': 'integer'},
+        'kept': {'type': 'integer'}, 'failed': {'type': 'integer'},
+        'stopped': {'type': 'boolean'},
+        'skipped': {'type': 'array', 'items': {'ref': 'DiskSkipped'}}},
+        'required': ['state', 'removed', 'bytes', 'kept', 'failed', 'stopped', 'skipped']},
     # ADR-0036 §7: catalogue rows and offers, never mixed
     'ModelTool': {'type': 'object', 'properties': {
         'harness_id': {'type': 'string'}, 'name': {'type': 'string'},
@@ -1462,6 +1500,11 @@ ARCHIVE_SESSION = {'type': 'object', 'properties': {
 DELETE_SESSION = {'type': 'object', 'properties': {
     'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
+APPLY_DISK_CLEANUP = {'type': 'object', 'properties': {
+    'preview_id': _S,
+    'groups': {'type': 'array', 'maxItems': 2,
+               'items': {'type': 'string', 'enum': ['caches', 'conversations']}},
+    'idempotency_key': KEY}, 'required': ['preview_id', 'groups', 'idempotency_key']}
 CLOSE_SESSION = {'type': 'object', 'properties': {
     'reason': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 #: P15: pairing (p15-design-gate §6). Unknown fields are refused, so neither

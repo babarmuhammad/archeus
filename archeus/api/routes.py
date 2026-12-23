@@ -747,6 +747,16 @@ def check_updates(req):
     return 200, updates.report()
 
 
+def preview_disk_cleanup(req):
+    """P22-43: what a clean-up would remove. A POST because the person starts it: no screen or
+    sweep of the reads walks a disk on its own."""
+    return 200, req.api.cleanup.preview()
+
+
+def apply_disk_cleanup(req):
+    return 200, req.api.cleanup.remove(_device(req), req.body['preview_id'], req.body['groups'])
+
+
 def list_models(req):
     with req.api.db.read() as conn:
         return 200, req.api.resources.models(conn, _read_homes(req, conn))
@@ -1475,6 +1485,10 @@ ROUTES = (
     Route('GET', '/v1/updates', list_updates, 'observe', None, None, 'UpdateList'),
     Route('POST', '/v1/updates/check', check_updates, 'control', None, schemas.EMPTY,
           'UpdateList'),
+    Route('POST', '/v1/disk-cleanup/preview', preview_disk_cleanup, 'control', None, schemas.EMPTY,
+          'DiskPreview'),
+    Route('POST', '/v1/disk-cleanup/apply', apply_disk_cleanup, 'admin', 'required',
+          schemas.APPLY_DISK_CLEANUP, 'DiskResult'),
     Route('POST', '/v1/accounts', register_account, 'admin', 'required',
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
@@ -1647,6 +1661,7 @@ _NAMED = {
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/updates/check',
+        'POST /v1/disk-cleanup/preview', 'POST /v1/disk-cleanup/apply',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
         # unclear against §3.6, so privileged
         'POST /v1/projects/{id}/constraints', 'POST /v1/conversations/{id}/messages',
