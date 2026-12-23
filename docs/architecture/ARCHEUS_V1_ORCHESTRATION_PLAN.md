@@ -162,7 +162,7 @@ enforcement) and `ClaudeCodeCaller` (own calls). Availability is the account-hea
 event, `executions.py:603-612`); DEGRADED → OPEN by the breaker (5 resource/auth failures in
 600 s, `executions.py:615-648`); DISABLED. As built, `auth_ok`/`auth_failed` fire only at
 registration and enable (`resources.py:74,88`) — there is no periodic probe — and `near_ceiling`
-is computed by the router from the snapshot rather than fired (`router.py:256`). Provider terms
+and `usage_dropped` are fired by the manager's usage pass (`resources.follow_usage`). Provider terms
 (ADR-0021, OPEN) gate every real headless call. Remote models through other providers exist only
 in legacy (OmniRoute, A8).
 

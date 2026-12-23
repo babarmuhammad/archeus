@@ -78,7 +78,8 @@ device, or render an approval card. The execution-time halts resource-router §4
    engine. Resource restrictions are the account's `ResourcePolicy` (`project_allow`,
    `project_deny`) and the mission's `forbidden_*`; the policy input the router does read is the
    P9 decision's per-item record, for enforcement (§6.2) [clar].
-3. **`CONSTRAINED` as an ordering key.** Nothing fires `near_ceiling` yet; the ordering computes
+3. **`CONSTRAINED` as an ordering key.** P10 did not fire `near_ceiling` (the usage pass does
+   now, fyq1765); the ordering computes
    the same condition (`worst ≥ ceiling − 5`, state-machines §9) from the decision's own
    snapshot, so the key is replayable [clar]. The usage-driven health moves are not fired by P10.
 4. **Cost and latency ordering keys.** No V1 adapter reports either; they are not keys rather
@@ -382,9 +383,10 @@ Commits (on `archeus-v1-rearchitecture`):
    `reset_time_passed` are computed by the router from the snapshot; the machine moves only on
    the probe (`auth_ok`/`auth_failed`) and the user (`user_disables`/`user_enables`). The breaker
    and limit-error moves are P11's, with execution failures.
+   *Since:* `near_ceiling` / `usage_dropped` are fired by the usage pass (fyq1765).
 4. **The `policy` step of resource-router §5 is not a policy-engine call** (§4 item 2).
 5. **The router does not lower effort on a CONSTRAINED account** (resource-router §6): no
-   planner sets effort yet.
+   planner sets effort yet. *Since:* it lowers the model tier instead (owner 118).
 6. **`retry_of` is not recorded**: a retry is a new decision linked by its task.
 7. **`/v1/accounts/{id}/usage`, `/v1/models` and `/v1/route/preview`** (api-and-realtime §2) are
    not built: accounts carry their latest usage and the adapters' offers are in

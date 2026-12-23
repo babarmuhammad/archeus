@@ -425,6 +425,7 @@ export const TRIGGERS: Record<string, Record<string, string[]>> = {
     "CONSTRAINED": [
       "error_storm",
       "usage_dropped",
+      "user_disables",
       "window_exhausted"
     ],
     "DEGRADED": [

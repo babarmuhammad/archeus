@@ -55,6 +55,7 @@ shows only on an account that is **Unauthenticated**.
 | Unverified | Archeus could not check the login. | No |
 | Unauthenticated | No login was found. | No |
 | Available | Ready. | Yes |
+| Near its ceiling | Usage is within 5 points of the ceiling for tasks, or above it. It becomes Available again when usage drops or the window resets. | Yes, while it is under the ceiling |
 | Limited | The provider refused for a usage limit. It becomes Available again at the reset time, or after an hour if the provider gave none. | No |
 | Degraded | 5 runs failed for login or resource reasons within 10 minutes. A run that succeeds makes it Available again. | Only as a fallback |
 | Circuit open | It kept failing while Degraded. After 5 minutes it goes back to Degraded. | No |
@@ -62,6 +63,8 @@ shows only on an account that is **Unauthenticated**.
 
 **Attention** tells you when an account needs signing in, is at its usage limit,
 is failing, or was stopped after repeated errors.
+
+On an account that is near its ceiling, a task runs on a model one size smaller.
 
 ## Allow automated calls
 

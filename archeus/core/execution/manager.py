@@ -285,7 +285,7 @@ class ExecutionManager:
             did += bool(self._do(X.accounts_tick)['moved'])
         if self.usage is not None and now - self._clock['usage'] >= USAGE_S:
             self._clock['usage'] = now
-            self._ask_usage()
+            did += self._ask_usage() or 0
             did += self._ceilings(live)
         if now - self._clock['isolation'] >= ISOLATION_SWEEP_S:
             # not counted as work done: it is the safety net under the end paths, so
@@ -1406,12 +1406,28 @@ class ExecutionManager:
 
     def _ask_usage(self):
         """Reads every account in use: the first read is what starts its polling, and without
-        a figure a new account's first task would ask to run as a fallback."""
+        a figure a new account's first task would ask to run as a fallback. The same reading
+        moves an account into and out of "near its ceiling"; returns how many moved."""
         with self.db.read() as r:
             accounts = [x.entity for x in rows.listed(r, entities.Account)]
+        moved = 0
         for a in accounts:
-            if a.health != 'DISABLED':
-                self._read_usage(a)
+            if a.health == 'DISABLED':
+                continue
+            got = self._read_usage(a)
+            if a.health not in ('AVAILABLE', 'CONSTRAINED'):
+                continue
+            try:
+                now = time.time()
+                with self.db.read() as r:      # the writer only for an account that moves
+                    if resources.usage_move(r, a.id, got, now) is None:
+                        continue
+                moved += self._do(resources.follow_usage, account_id=a.id, fed=got, now=now)
+            except errors.LOST_RACE:
+                pass                # the next pass reads it again
+            except Exception as err:        # one account's bad row must not stop the pass
+                log.warning('account %s: usage check failed: %s', a.id, type(err).__name__)
+        return moved
 
     def _ceilings(self, live):
         """§12.2: every account with a live execution, against `allocation_pct`."""

@@ -96,7 +96,8 @@ def test_B4_p10_never_authorises_approves_or_changes_policy():
     fired = [ast.unparse(n.args[3]) for n in ast.walk(tree) if isinstance(n, ast.Call)
              and ast.unparse(n.func) == 'lifecycle.fire' and len(n.args) > 3]
     assert set(fired) <= {"'auth_ok' if auth['ok'] else 'auth_failed'",
-                          "'relogin' if again else 'user_enables' if enabled else 'user_disables'"}, fired
+                          "'relogin' if again else 'user_enables' if enabled else 'user_disables'",
+                          "'near_ceiling' if move[0] == 'near_ceiling' else 'usage_dropped'"}, fired
 
 
 def test_B5_the_router_names_no_harness():
