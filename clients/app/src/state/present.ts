@@ -560,9 +560,10 @@ export function inventoryLines(inv: InventoryLike | null | undefined): [string, 
   return rows;
 }
 
-/** What a verification waiting for the user asks. Core gives it a reason only when the task
- * changed what decides its checks; its other criteria (index not null) are asked with it. */
-export function humanAsk(reason: unknown, criteria: Record<string, unknown>[] = []) {
-  if (typeof reason !== 'string' || !reason) return { why: 'Nothing deterministic could check this: it waits for you to say whether it passed.', also: [] as string[] };
-  return { why: reason, also: criteria.filter((c) => c.index != null).map((c) => String(c.text)) };
+/** What a verification waiting for the user asks: why, and the criteria (index not null) still
+ * undecided. Core gives a reason only when the task changed what decides its checks. */
+export function humanAsk(reason: unknown, criteria?: Record<string, unknown>[] | null) {
+  const open = (criteria ?? []).filter((c) => c.index != null && c.result === 'unknown').map((c) => String(c.text));
+  if (typeof reason !== 'string' || !reason) return { why: 'Nothing deterministic could check this: it waits for you to say whether it passed.', lead: 'It asks you to judge:', open };
+  return { why: reason, lead: 'It also asks you to judge:', open };
 }
