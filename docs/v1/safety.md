@@ -76,8 +76,8 @@ For a plain command, such as a test run, the card says it covers **this exact
 command, for this mission**. After you approve it, the same command run from the
 same folder is not asked about again in this mission, in any of its tasks. It
 is asked again when anything differs: one character of the command, the folder,
-the shell, the mission, or your rules. A rejection is not remembered, and a yes
-never becomes a rule.
+the shell, the mission, or your rules. If you later reject the same command, the
+yes ends. A yes never becomes a rule.
 
 Remembering is about the words of the command, not what they run. If a test
 script, a `package.json` entry or a Makefile changes after you approve, the same

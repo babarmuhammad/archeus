@@ -3,8 +3,10 @@ same exact command for the rest of its mission (owner decision Q466)."""
 import pytest
 
 from archeus.core.application import executions as X
-from archeus.core.domain import entities
+from archeus.core.domain import entities, ids
 from archeus.core.domain.actions import ACTION_CLASSES
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
 from archeus.core.execution import canonical
 from v1.integration.test_execution import DONE, TOOL, ended, x  # noqa: F401
 from v1.integration.test_policy import task
@@ -246,3 +248,18 @@ def test_after_the_rules_change_it_asks_again(remembered):
     x.rule('MISSION', 'web', 'DENY', scope_ref=mid)
     assert serve() == 'halt'
     assert len(_actions(x, mid)) == 2
+
+
+def test_a_later_no_to_the_same_command_ends_the_yes(remembered):
+    """Two runs can wait for the same command at once: one yes, then one no."""
+    x, mid, serve = remembered
+    (yes,) = _actions(x, mid)
+
+    def refuse(tx, actor):
+        no = entities.Approval(**dict(yes.to_dict(), id=ids.new_id('approval'), subject=yes.subject,
+                                      execution_id=None, state='REJECTED', decision='reject',
+                                      decided_at='2999-01-01T00:00:00.000Z'))
+        tx.insert(no, actor=actor)
+        tx.append(new_event('approval.requested', Ref('approval', no.id), actor, payload={}))
+    x.do(refuse)
+    assert serve() == 'halt'

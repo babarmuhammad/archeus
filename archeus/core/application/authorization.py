@@ -1067,16 +1067,18 @@ def _vetted_would_pass(policy, action, ctx, branch):
 
 
 def _remembered(conn, mission_id, action, cwd, policy_version, now):
-    """The user's yes of this mission to exactly this action from this folder, or None."""
-    for r in rows.where(conn, entities.Approval, mission_id=mission_id):
-        a = r.entity
-        if (a.kind == 'action' and a.decision == 'approve'
-                and a.presented.get('remember') == cwd
-                and [x['action'] for x in a.items] == [action]
-                and (a.state == 'CONSUMED' or a.state == 'APPROVED' and a.expires_at
-                     and a.expires_at > now)
-                and not _stale(a, policy_version, False)):
-            return a
+    """The user's yes of this mission to exactly this action from this folder, or None. Their
+    latest answer counts: two runs may have asked at once, and a no after the yes ends it."""
+    asked = [r.entity for r in rows.where(conn, entities.Approval, mission_id=mission_id)
+             if r.entity.kind == 'action' and r.entity.decision
+             and r.entity.presented.get('remember') == cwd
+             and [x['action'] for x in r.entity.items] == [action]]
+    a = max(asked, key=lambda a: a.decided_at or '', default=None)
+    if (a is not None and a.decision == 'approve'
+            and (a.state == 'CONSUMED' or a.state == 'APPROVED' and a.expires_at
+                 and a.expires_at > now)
+            and not _stale(a, policy_version, False)):
+        return a
     return None
 
 
