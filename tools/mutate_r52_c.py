@@ -45,10 +45,10 @@ GEN_CLOSED = 'tests/v1/unit/test_r52_unclosed_2.py::test_checking_a_generated_fi
 MUTATIONS = [
     # ── d9361f8d: a malformed percent escape in the hash is the Now route, not a throw ──
     ('K01', 'nav: the hash decode unguarded again, a bad escape throws', [(NAV,
-     "  let parts: string[];\n  try {\n    parts = h.slice(1).split('/').map(decodeURIComponent);\n"
+     "  let parts: string[];\n  try {\n    parts = h.slice(1, at < 0 ? undefined : at).split('/').map(decodeURIComponent);\n"
      "  } catch {\n    return { view: 'now' }; // a lone % is not a route; the render must not throw on it\n  }\n"
      "  const [a, b, c, d, e, f] = parts;",
-     "  const [a, b, c, d, e, f] = h.slice(1).split('/').map(decodeURIComponent);")],
+     "  const [a, b, c, d, e, f] = h.slice(1, at < 0 ? undefined : at).split('/').map(decodeURIComponent);")],
      [SHELL]),
     # ── 99d5ce2a: the transport store resolves on the transaction's commit ──
     ('K02', 'transport store resolves on request success, before the commit', [(TRANSPORT,
