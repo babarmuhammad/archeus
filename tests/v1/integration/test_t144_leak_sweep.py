@@ -37,6 +37,7 @@ WALKED = {
     '/v1/executions/{id}': 'execution', '/v1/tasks/{id}/executions': 'task',
     '/v1/executions/{id}/stream': 'execution', '/v1/sessions': None,
     '/v1/sessions/{id}': 'session', '/v1/sessions/{id}/brief': 'session',
+    '/v1/sessions/{id}/transcript': 'session',
     '/v1/executions/{id}/checkpoints': 'execution',
     '/v1/conversations/{id}/messages': 'conversation', '/v1/intents/{id}': 'intent',
     '/v1/ideas': None, '/v1/policies': None, '/v1/policy-decisions': None,

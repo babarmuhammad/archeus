@@ -71,6 +71,14 @@ def test_the_transcript_is_paged_redacted_and_cut(core, tmp_path):
     assert [m['text'] for m in last['messages']][-1] == 'turn 129' and last['next_offset'] is None
 
 
+def test_a_registered_account_home_is_masked_wherever_it_is(core, tmp_path):
+    home = str(tmp_path / 'Work-Home')
+    assert _post(core, '/v1/accounts', {'harness_id': 'fake_a', 'label': 'Work',
+                                        'auth_kind': 'api_key', 'home_ref': home}).status == 200
+    s = _register(core, tmp_path, turns=[('assistant', 'read ' + home + ' now')])
+    assert _get(core, s['id']).json()['messages'][0]['text'] == 'read its home now'
+
+
 def test_a_private_key_begun_on_an_earlier_page_stays_masked(core, tmp_path):
     turns = [('user', 'hello')] * 99
     turns += [('user', '-----BEGIN PRIVATE KEY-----'), ('user', 'QUJD' * 16)]

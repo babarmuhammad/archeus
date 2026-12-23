@@ -1364,7 +1364,7 @@ class Session(Entity):
     _TEXT = ('harness_id', 'cwd')
     _ONE_LINE = ('cwd', 'transcript_path', 'title')
     _MAX_LEN = {'cwd': 4096, 'transcript_path': 4096, 'title': 200}
-    _WRITE_CAP = ('cwd', 'transcript_path')
+    _WRITE_CAP = ('cwd', 'transcript_path', 'title')
     _REFS = {'workspace_id': 'workspace', 'account_id': 'account', 'project_id': 'project',
              'mission_id': 'mission',
              'handoff_from_session_id': 'session', 'execution_id': 'execution',
