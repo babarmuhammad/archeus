@@ -44,9 +44,7 @@ recovers.
   The launcher refuses to start without a build, and warns when the build is older than
   `clients/app/src` (you would be testing yesterday's UI).
 - Optional, recommended: `py -m pip install -e .` in the checkout, so `archeus` on your PATH is
-  this checkout. Without it, spell a verb as
-  `py -c "from claude_sessions.cli import run; run()" status`. (`py -m claude_sessions` does
-  **not** route the V1 verbs; the console-script entry does.)
+  this checkout. Without it, spell a verb as `py -m claude_sessions status`.
 
 ## First-time setup: the desktop shortcut (Windows)
 
