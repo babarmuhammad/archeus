@@ -36,6 +36,7 @@ HOSTILE_INT = {'-1': '-1', '2**63': str(2 ** 63), 'NaN': 'NaN', 'bool': 'true'}
 QUERIES = ('limit=-1', 'limit=' + str(2 ** 63), 'limit=NaN', 'after=-1',
            'after=' + str(2 ** 63), 'state=%00', 'cursor=%E2%80%AE', 'limit=1e3')
 STATIC = ('/', '/assets/*', '/sw.js', '/manifest.webmanifest')
+PATH_FIELDS = {'SessionList': ('sessions', 'cwd'), 'EventPage': ('events', 'payload', 'workdir')}
 
 
 def _default(prop):
@@ -109,9 +110,25 @@ def core(tmp_path_factory):
     mp.undo()
 
 
+def _without_path_fields(route, status, text):
+    """*text* without the path an answer is documented to carry: an execution's work folder,
+    which is below Archeus's own home. A refusal carries none."""
+    where = PATH_FIELDS.get(route.response_schema)
+    if where is None or status >= 400:
+        return text
+    body = json.loads(text)
+    rows, *keys, last = where
+    for row in body[rows]:
+        for key in keys:
+            row = row.get(key) or {}
+        row.pop(last, None)
+    return json.dumps(body)
+
+
 def _leaks(text, core):
-    return ('Traceback' in text or core.home in text
-            or core.home.replace('\\', '/') in text or core.token in text
+    plain = text.replace('\\\\', '/')       # JSON doubles a Windows separator
+    return ('Traceback' in text or core.home.replace('\\', '/') in plain
+            or core.home in text or core.token in text
             or KEY_SHAPE.search(text) is not None)
 
 
@@ -126,7 +143,7 @@ def test_a_hostile_request_is_refused_typed_and_the_server_still_answers(core, r
     assert r.status < 500, '%d on %s %s (%s)' % (r.status, route.method, path, case)
     # twice: `request` connects again when Windows drops the first connect for the whole limit
     assert elapsed < 2 * LIMIT_S, '%.1fs on %s %s' % (elapsed, route.method, path)
-    assert not _leaks(text, core), 'leak in the answer to %s %s (%s)' % (route.method, path, case)
+    assert not _leaks(_without_path_fields(route, r.status, text), core), 'leak in the answer to %s %s (%s)' % (route.method, path, case)
     if r.status >= 400 and route.path not in STATIC:
         body = json.loads(text)
         assert isinstance(body, dict) and isinstance(body.get('error'), str)
