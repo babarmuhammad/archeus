@@ -76,6 +76,8 @@ def _read(path, encoding='utf-8', limit=None):
 
 
 def _manifest(path, encoding='utf-8'):
+    if not _within(os.path.realpath(path), os.path.realpath(os.path.dirname(path))):
+        raise OSError('a link that leaves the repository')
     return _read(path, encoding, MANIFEST_MAX_BYTES)
 
 
@@ -108,7 +110,7 @@ def head_revision(path):
     if not gd:
         raise Unreadable('head_unresolvable', 'no .git')
     try:
-        head = _read(os.path.join(gd, 'HEAD')).strip()
+        head = _read(os.path.join(gd, 'HEAD'), limit=MANIFEST_MAX_BYTES).strip()
     except OSError:
         head = ''
     if _SHA.fullmatch(head):
@@ -118,20 +120,22 @@ def head_revision(path):
             {'', '..'} & set(ref.split('/')[1:])):
         common = gd
         try:
-            common = os.path.realpath(os.path.join(gd, _read(os.path.join(gd, 'commondir')).strip()))
+            common = os.path.realpath(os.path.join(
+                gd, _read(os.path.join(gd, 'commondir'), limit=MANIFEST_MAX_BYTES).strip()))
         except OSError:
             pass
         if not _within(common, _git_store(gd)):
             common = gd
         for base in dict.fromkeys((gd, common)):
             try:
-                sha = _read(os.path.join(base, *ref.split('/'))).strip()
+                sha = _read(os.path.join(base, *ref.split('/')), limit=MANIFEST_MAX_BYTES).strip()
             except OSError:
                 continue
             if _SHA.fullmatch(sha):
                 return sha
         try:
-            for line in _read(os.path.join(common, 'packed-refs')).splitlines():
+            for line in _read(os.path.join(common, 'packed-refs'),
+                              limit=MANIFEST_MAX_BYTES).splitlines():
                 parts = line.split()
                 if len(parts) == 2 and parts[1] == ref and _SHA.fullmatch(parts[0]):
                     return parts[0]

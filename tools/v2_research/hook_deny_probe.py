@@ -2,8 +2,8 @@
 
 Three hook forms, one temp folder each (outside the repo): exit2 (reason on stderr, exit 2),
 json_deny (permissionDecision deny + reason, exit 0), halt (continue false + deny, exit 0).
-Each form folder holds work/ (the session's working folder), config/ (the probe's own CLAUDE_CONFIG_DIR)
-and hook.fired, which the hook writes when it runs: no marker means the hook never ran.
+Each form folder holds work/ (the session's working folder) and hook.fired, which the hook writes when
+it runs: no marker means the hook never ran. config/ beside them is the probe's own CLAUDE_CONFIG_DIR.
 Default: prepare the folders and print the `claude -p` command lines. Nothing is run.
 --run: runs the three sessions, one after another, and classifies each stream-json transcript.
 Stdlib only. Note: docs/research/2026-12-hook-deny-feedback.md (section 5).
@@ -56,12 +56,12 @@ def _hook_source(form, fired):
 
 
 def prepare(root):
-    """Write per form a work/ and config/ folder, a hook script and a settings file. Returns the plan per form."""
+    """Write per form a work/ folder, a hook script and a settings file, and one config/ for all. Returns the plan per form."""
     root = pathlib.Path(root)
     plans = {}
     for form in FORMS:
         folder = root / form
-        work, config = folder / "work", folder / "config"
+        work, config = folder / "work", root / "config"      # one config: one login for all three
         work.mkdir(parents=True, exist_ok=True)
         config.mkdir(parents=True, exist_ok=True)
         hook = folder / "hook.py"

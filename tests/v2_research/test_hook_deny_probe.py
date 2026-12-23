@@ -87,6 +87,7 @@ def test_each_form_has_its_own_work_folder(tmp_path):
     for form, plan in plans.items():
         assert pathlib.Path(plan["cwd"]) == tmp_path / form / "work"
     assert len({plan["cwd"] for plan in plans.values()}) == len(probe.FORMS)
+    assert {plan["config_dir"] for plan in plans.values()} == {str(tmp_path / "config")}    # one login
 
 
 def test_argv_is_claude_p_with_settings_and_stream_json(tmp_path):

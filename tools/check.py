@@ -128,11 +128,12 @@ def main(argv=None):
     if a.list:
         print('\n'.join([*GATES, *near]))
         return 0
-    failed, broken = [], []
+    failed, broken, ran = [], [], 0
     chunks = [list(GATES)] + [near[i:i + CHUNK] for i in range(0, len(near), CHUNK)]
     for n, chunk in enumerate(chunks):
         if n % of != k - 1:
             continue
+        ran += 1
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
             # the default homes are the user's own data
             env = dict(os.environ, ARCHEUS_HOME=os.path.join(home, 'a'),
@@ -167,7 +168,10 @@ def main(argv=None):
         print('FAILED', f)
     for b in broken:
         print('NO VERDICT', b)
-    print('check.py%s: %s' % (' part %d/%d' % a.part if of > 1 else '', 'no verdict' if broken else 'failed' if failed else 'passed'))
+    print('check.py%s: %s%s' % (
+        ' part %d/%d' % a.part if of > 1 else '',
+        'no verdict' if broken else 'failed' if failed else 'passed',
+        '' if ran else ' (no test group fell to this part)'))
     return 2 if broken else 1 if failed else 0
 
 
