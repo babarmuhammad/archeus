@@ -1,6 +1,6 @@
 // P22: what a user does with a session's record: name it, take it out of the
 // list, read what was said, and save that to a file.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, paths, type Session, type SessionTranscript } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
@@ -59,6 +59,14 @@ export function Transcript({ x }: { x: Session }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const t = useRead<SessionTranscript>(paths.sessionTranscript(x.id, { offset }));
+  // the page shown stays until the next one is read, so focus has somewhere to go
+  const last = useRef<SessionTranscript | undefined>(undefined);
+  if (t.data) last.current = t.data;
+  const list = useRef<HTMLOListElement>(null);
+  const turn = (to: number) => {
+    setOffset(to);
+    list.current?.focus();
+  };
   async function save() {
     setBusy(true);
     setNote('');
@@ -74,7 +82,7 @@ export function Transcript({ x }: { x: Session }) {
   }
   return (
     <>
-      <Loadable snap={t} what="the transcript">
+      <Loadable snap={{ ...t, data: t.data ?? last.current }} what="the transcript">
         {(p) =>
           p.status !== 'ok' ? (
             <p className="unavailable" role="status">
@@ -92,7 +100,7 @@ export function Transcript({ x }: { x: Session }) {
               <button type="button" className="btn secondary" disabled={busy} onClick={() => void save()}>
                 {busy ? 'Exporting…' : 'Export as Markdown'}
               </button>
-              <ol className="transcript">
+              <ol className="transcript" ref={list} tabIndex={-1} aria-label="Messages">
                 {p.messages.map((m, i) => (
                   <li key={p.offset + i}>
                     <h3>{m.role === 'user' ? 'You' : 'Assistant'}</h3>
@@ -103,10 +111,10 @@ export function Transcript({ x }: { x: Session }) {
               </ol>
               {p.offset > 0 || p.next_offset !== null ? (
                 <div className="pager">
-                  <button type="button" className="btn secondary" disabled={p.offset === 0} onClick={() => setOffset(Math.max(0, p.offset - 100))}>
+                  <button type="button" className="btn secondary" disabled={p.offset === 0} onClick={() => turn(Math.max(0, p.offset - 100))}>
                     Earlier
                   </button>
-                  <button type="button" className="btn secondary" disabled={p.next_offset === null} onClick={() => setOffset(p.next_offset ?? 0)}>
+                  <button type="button" className="btn secondary" disabled={p.next_offset === null} onClick={() => turn(p.next_offset ?? 0)}>
                     Later
                   </button>
                 </div>

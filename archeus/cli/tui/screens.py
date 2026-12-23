@@ -1913,7 +1913,7 @@ def session_insp(app, doc, kind, sid, tab):
     x = doc.load(path, 'the session')
     if x is None:
         return
-    _header(app, doc, 'Session', 'session', x['state'], path,
+    _header(app, doc, x.get('title') or 'Session', 'session', x['state'], path,
             T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']))
     doc.add('  ' + resources(app, x))
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
@@ -1930,6 +1930,10 @@ def session_insp(app, doc, kind, sid, tab):
             lambda k, v: app.core.post(endpoints.archive_session(sid), {
                 'archived': not archived, 'idempotency_key': k}),
             reread=reread, ident='archive:%s:%s' % (archived, sid))
+    doc.act('N', 'Rename', 'control', lambda k, v: app.core.post(endpoints.rename_session(sid), {
+        'title': v.get('title') or None, 'idempotency_key': k}),
+        fields=[('title', 'Name (empty goes back to none)', False)],
+        reread=reread, ident='rename:' + sid)
     harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
     doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
         'request_id': k, 'harness_id': v['harness'],

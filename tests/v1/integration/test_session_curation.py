@@ -2,10 +2,10 @@
 its stored transcript. Archive and rename are Archeus's own records; the
 harness's files are only ever read."""
 
+import json
 import os
 
-from archeus.harnesses.fake import FakeHarness  # noqa: F401  (the fixture's ports)
-from archeus.harnesses.sessions import FakeSessions
+from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions
 
 from v1.integration.test_execution_http import _observe_token, _post
 from v1.integration.test_sessions_http import _register, core  # noqa: F401
@@ -26,7 +26,7 @@ def test_rename_sets_clears_and_bounds_the_title(core, tmp_path):
     assert _post(core, path, {'title': ''}).json()['title'] is None
     assert _post(core, path, {'title': 'x' * 201}).status == 400
     assert _post(core, path, {'title': 'a\nb'}).status in (400, 409)
-    home = os.path.expanduser('~')
+    home = '/home/someone'
     got = _post(core, path, {'title': 'in %s sk-ant-api03-%s' % (home, 'A' * 40)}).json()['title']
     assert home not in got and 'A' * 40 not in got
 
@@ -56,8 +56,8 @@ def test_rename_and_archive_need_control(core, tmp_path):
 
 
 def test_the_transcript_is_paged_redacted_and_cut(core, tmp_path):
-    home = os.path.expanduser('~')
-    turns = [('user', 'see %s and sk-ant-api03-%s' % (os.path.join(home, 'x.txt'), 'B' * 40)),
+    home = '/home/someone'
+    turns = [('user', 'see %s/x.txt and sk-ant-api03-%s' % (home, 'B' * 40)),
              ('assistant', 'y' * 30000)]
     turns += [('user', 'turn %d' % i) for i in range(2, 130)]
     s = _register(core, tmp_path, turns=turns)
@@ -77,6 +77,29 @@ def test_a_registered_account_home_is_masked_wherever_it_is(core, tmp_path):
                                         'auth_kind': 'api_key', 'home_ref': home}).status == 200
     s = _register(core, tmp_path, turns=[('assistant', 'read ' + home + ' now')])
     assert _get(core, s['id']).json()['messages'][0]['text'] == 'read its home now'
+
+
+def test_a_claude_code_transcript_is_found_from_the_session_and_read(core, tmp_path):
+    from claude_sessions import paths
+    home = tmp_path / 'Claude-Home'
+    account = _post(core, '/v1/accounts', {'harness_id': 'fake_a', 'label': 'Cc',
+                                           'auth_kind': 'api_key', 'home_ref': str(home)})
+    r = _post(core, '/v1/sessions', {'harness_id': 'fake_a', 'cwd': str(tmp_path),
+                                     'account_id': account.json()['id'],
+                                     'provider_session_ref': 'abc-123'})
+    folder = home / 'projects' / paths.encode_component(str(tmp_path))
+    folder.mkdir(parents=True)
+    lines = [{'type': 'user', 'message': {'role': 'user', 'content': 'question'}},
+             {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
+                 {'type': 'tool_use', 'name': 'Bash', 'input': {}},
+                 {'type': 'text', 'text': 'answer'}]}}]
+    (folder / 'abc-123.jsonl').write_text(''.join(json.dumps(x) + '\n' for x in lines),
+                                          encoding='utf-8')
+    core.core.api.sessions.adapters['fake_a'] = ClaudeCodeSessions()
+    got = _get(core, r.json()['id']).json()
+    assert got['status'] == 'ok', got
+    assert [(m['role'], m['text']) for m in got['messages']] == [('user', 'question'),
+                                                                ('assistant', 'answer')]
 
 
 def test_a_private_key_begun_on_an_earlier_page_stays_masked(core, tmp_path):

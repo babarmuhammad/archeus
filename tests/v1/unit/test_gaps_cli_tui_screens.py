@@ -687,11 +687,11 @@ def test_execution_output_not_available_says_so():
     assert 'No output yet' in said(doc)
 
 
-@pytest.mark.parametrize('state,want', [('OPEN', ['A', 'C', 'H', 'R']), ('CLOSED', ['A', 'H', 'R']),
-                                        ('LOST', ['A', 'H'])], ids=('open', 'closed', 'lost'))
+@pytest.mark.parametrize('state,want', [('OPEN', ['A', 'C', 'H', 'N', 'R']), ('CLOSED', ['A', 'H', 'N', 'R']),
+                                        ('LOST', ['A', 'H', 'N'])], ids=('open', 'closed', 'lost'))
 def test_session_inspector_commands_follow_the_machine(state, want):
     # screens.py:1512-1519: Resume in every state but LOST (a closed session
-    # reopens), Close only while OPEN, Hand off and Archive (P22) always.
+    # reopens), Close only while OPEN, Hand off, Archive and Rename (P22) always.
     s = {'id': 's1', 'state': state, 'mode': 'chat', 'harness_id': 'h1',
          'account_id': 'ac1', 'lineage': [], 'targets': []}
     app, core = make_app({endpoints.get_session('s1'): s})

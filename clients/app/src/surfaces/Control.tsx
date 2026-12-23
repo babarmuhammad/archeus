@@ -640,7 +640,7 @@ function Sessions() {
             <StateBadge machine="session" state={x.state} />
             <span className="title">{sessionTitle(x)}</span>
             <Changed on={changed('session', x.id)} />
-            <span className="status">{x.title ? `${x.harness_id} · ${x.mode}` : x.mode}</span>
+            <span className="status">{x.mode}</span>
             <Resources r={x} />
           </a>
         </li>

@@ -46,7 +46,8 @@ def test_name_archive_read_export_and_gone(browser, sessions_core, tmp_path, wid
     s = _register(sessions_core, tmp_path, turns=turns)
     check = Checks()
     context, page, errors = _open(browser, sessions_core,
-                                  viewport={'width': width, 'height': 900})
+                                  viewport={'width': width, 'height': 900},
+                                  reduced_motion='reduce')
     row = page.locator('[data-session="%s"]' % s['id'])
 
     _go(page, '#/control/sessions')
@@ -67,8 +68,10 @@ def test_name_archive_read_export_and_gone(browser, sessions_core, tmp_path, wid
     check('<img src=x' in said.first.inner_text(), 'the text is there')
     check(not _overflows(page), 'nothing is wider than the window')
     _shot(page, 'transcript-%d' % width)
-    page.get_by_role('button', name='Later').click()
+    page.get_by_role('button', name='Later').press('Enter')
     wait(page, lambda: said.count() == 30, what='the second page')
+    check(page.evaluate("() => document.activeElement?.classList.contains('transcript')"),
+          'focus stays with the messages after a page turn')
     with page.expect_download() as got:
         page.get_by_role('button', name='Export as Markdown').click()
     md = open(got.value.path(), encoding='utf-8').read()

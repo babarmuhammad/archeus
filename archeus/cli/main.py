@@ -976,11 +976,12 @@ def sessions(opts):
         print('Core did not answer', file=sys.stderr)
         return 2
     for s in out['sessions']:
-        print('%s  %-7s %-20s %-12s %s%s' % (
+        print('%s  %-7s %-20s %-12s %s%s%s' % (
             clean(s['id']), clean(s['state']), clean(s['harness_id']),
             clean(s.get('model') or '-'), clean(s['cwd']),
             '  (from %s)' % clean(s['handoff_from_session_id'])
-            if s.get('handoff_from_session_id') else ''))
+            if s.get('handoff_from_session_id') else '',
+            '  [archived]' if s.get('archived_at') else ''))
     if not out['sessions']:
         print('no sessions')
     return 0
