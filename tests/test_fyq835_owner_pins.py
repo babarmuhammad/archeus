@@ -53,10 +53,6 @@ def test_the_stats_cache_follows_the_active_account(monkeypatch, tmp_path):
     assert os.path.exists(os.path.join(str(other), 'archeus-stats-cache.json'))
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: ai_generate_system_prompt treats an unreadable prior prompt '
-                   'as absent and overwrites it; tests/test_gaps3_claude_sessions_system_prompt.py:'
-                   'keeps-working pin and tests/test_gaps27_system_prompt_a.py directory pin assert '
-                   'generation continues past an unreadable prior prompt')
 def test_an_unreadable_system_prompt_is_not_overwritten(monkeypatch, tmp_path):
     from claude_sessions import memory, diffview, system_prompt
     sp = tmp_path / 'system-prompt.md'
