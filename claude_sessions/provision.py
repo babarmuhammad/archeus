@@ -398,6 +398,8 @@ def main(argv=None):
         print('\n  Re-run with --yes to copy the missing items into every account.')
         return 0
     print()
+    failed = False
     for name, kind, detail, ok in apply(d, progress=lambda *a: None):
+        failed = failed or not ok
         print('  %s %-12s %-12s %s' % ('OK ' if ok else 'ERR', name, kind, detail))
-    return 0
+    return int(failed)
