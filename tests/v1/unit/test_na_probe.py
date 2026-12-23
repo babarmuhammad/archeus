@@ -194,7 +194,7 @@ def test_the_trace_decides_end_to_end(tmp_path, events, expect):
 def test_a_trace_that_fails_is_inconclusive_and_cleanup_goes_on(tmp_path):
     fake = FakeBindings(tmp_path, raise_at='trace_stop')
     record = run(fake)
-    assert record['verdict'] == INCONCLUSIVE and record['trace_error'] == 'RuntimeError'
+    assert record['verdict'] == INCONCLUSIVE and record['trace_error'] == 'RuntimeError: trace_stop'
     assert 'close_job' in fake.log and 'delete_profile' in fake.log
 
 

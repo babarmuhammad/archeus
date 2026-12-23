@@ -135,22 +135,28 @@ def run_na(b, curl, record):
             if trace is not None:
                 events, obs['events_lost'] = b.trace_stop(trace)
         except Exception as exc:        # no trace: INCONCLUSIVE, and the cleanup goes on
-            record['trace_error'] = type(exc).__name__
+            record['trace_error'] = '%s: %s' % (type(exc).__name__, exc)
         if job is not None:
             b.close_job(job)
         if listener is not None:
             b.close_listener(listener)
+        for f in ('listener.out', 'closed.out'):    # the profile folder goes with the profile
+            if root is not None and (root / f).is_file():
+                record[f] = (root / f).read_text(errors='replace')[:300]
         record['deleted'] = b.delete_profile(name)
     pid = child['pid'] if child else None
     obs['attempt_seen'] = any(e['id'] == 1002 and e['pid'] == pid for e in events)
     obs['control_seen'] = any(e['id'] == 1002 and e['pid'] == os.getpid() for e in events)
     obs['completed'] = sum(1 for e in events if e['id'] == 1033 and e['owner'] == pid)
+    record['trace'] = [e for e in events if {e['pid'], e['owner']} & {pid, os.getpid()}][:40]
+    record['pids'] = {'probe': os.getpid(), 'curl': pid}
     after = b.snapshot()
+    record['exemption_list_read'] = bool(before['loopback'].strip())
     obs['exemptions_same'] = before['loopback'] == after['loopback']
     record['snapshot_same'] = before == after
     record['checks'] = obs
     record['verdict'] = verdict(obs)
-    record['root_kept'] = True
+    record['root_kept'] = root is not None and root.exists()
     if record['verdict'] == PASS and root is not None:
         b.remove_root(root)
         record['root_kept'] = False
