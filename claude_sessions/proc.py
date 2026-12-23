@@ -975,7 +975,8 @@ def which(name, path=None, avoid=()):
     return None
 
 
-def spawn_terminal(argv=None, *, cwd=None, env=None, title='', keep_open=False):
+def spawn_terminal(argv=None, *, cwd=None, env=None, title='', keep_open=False,
+                   detach=True):
     """Open a NEW terminal window running *argv* (a plain shell when None).
 
     Returns (Popen|None, error). *keep_open* leaves the window up after the
@@ -987,10 +988,13 @@ def spawn_terminal(argv=None, *, cwd=None, env=None, title='', keep_open=False):
     *title* names the window only where cmd opens it (a bare shell or *keep_open*
     on Windows): a command started directly has no cmd to set one, and Popen
     cannot set a console title.
+
+    *detach*: with no terminal program on Linux, start the command without a
+    window (the caller shows it, to be run by hand). False makes that an error.
     """
     if WINDOWS:
         return _spawn_windows(argv, cwd, env, title, keep_open)
-    return _spawn_posix(argv, cwd, env, title, keep_open)
+    return _spawn_posix(argv, cwd, env, title, keep_open, detach)
 
 
 #: cmd.exe does not honour list2cmdline's backslash-quote, so any of these in a
@@ -1037,7 +1041,7 @@ def _spawn_windows(argv, cwd, env, title, keep_open):
         return None, str(e)
 
 
-def _spawn_posix(argv, cwd, env, title, keep_open):
+def _spawn_posix(argv, cwd, env, title, keep_open, detach=True):
     import shutil
 
     inner = list(argv) if argv else [os.environ.get('SHELL') or '/bin/sh']
@@ -1066,6 +1070,8 @@ def _spawn_posix(argv, cwd, env, title, keep_open):
     # No terminal emulator at all (a headless box, or a container). Detaching is
     # still better than refusing: the caller reports the command so the user can
     # run it in their own window.
+    if not detach:
+        return None, 'no terminal program was found on this computer'
     try:
         return subprocess.Popen(inner, cwd=cwd, env=env, start_new_session=True), ''
     except Exception as e:

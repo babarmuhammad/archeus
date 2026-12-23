@@ -604,14 +604,14 @@ class TestBoundaryReads:
         opens: a dropped `cwd`, `env` or `title` here quietly changes whose shell it is."""
         seen = []
 
-        def terminal(argv, *, cwd, env, title):
-            seen.append((list(argv), cwd, env, title))
+        def terminal(argv, *, cwd, env, title, detach):
+            seen.append((list(argv), cwd, env, title, detach))
             return object(), ''
         monkeypatch.setattr(local.proc, 'spawn_terminal', terminal)
         made, error = LocalNode.open_terminal(['cmd', '/c', 'dir'], cwd='the-cwd',
                                               env={'PATH': 'x'}, title='the title')
         assert made is not None and error == ''
-        assert seen == [(['cmd', '/c', 'dir'], 'the-cwd', {'PATH': 'x'}, 'the title')]
+        assert seen == [(['cmd', '/c', 'dir'], 'the-cwd', {'PATH': 'x'}, 'the title', False)]
 
 
 # ── 10: the check that has to be killable ────────────────────────────────────
