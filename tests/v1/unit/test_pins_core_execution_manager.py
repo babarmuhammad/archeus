@@ -1173,6 +1173,8 @@ def test_the_pass_clocks_run_one_in_its_own_time(monkeypatch):
     swept, ceil = [], []
     monkeypatch.setattr(m.node, 'reclaim_isolation', lambda live: swept.append(live))
     m._ceilings = lambda live: ceil.append(live) or 0
+    asked = []
+    m._ask_usage = lambda: asked.append(1)
     assert m.tick() == 0, 'an idle pass stays an idle pass'
     assert _names(m) == ['accounts_tick'] and ceil == [] and swept == [set()]
     now = time.monotonic()
@@ -1183,7 +1185,7 @@ def test_the_pass_clocks_run_one_in_its_own_time(monkeypatch):
     m._clock = dict.fromkeys(('accounts', 'usage', 'isolation'), -1e6)
     m.usage = SimpleNamespace(read=lambda q: {})
     m.tick()
-    assert len(ceil) == 1, 'the ceilings run once the reader is held'
+    assert len(ceil) == len(asked) == 1, 'the ceilings run once the reader is held'
     assert len(swept) == 2 and _names(m) == ['accounts_tick']
 
 

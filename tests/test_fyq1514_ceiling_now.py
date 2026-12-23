@@ -51,6 +51,7 @@ def world(monkeypatch):
     m.pause_timeout, m.grace_s = M.PAUSE_TIMEOUT_S, 10.0
     m.db = SimpleNamespace(read=lambda: contextlib.nullcontext(object()))
     m.usage = SimpleNamespace(read=lambda account: {'windows': {'5h': 95.0}})
+    m._ask_usage = lambda: None
     m._procs = {'x': {'adapter': object(), 'handle': object(), 'since': None, 'flagged': False}}
     m._clock = {'accounts': 1000.0, 'usage': 0.0, 'isolation': 1000.0}
 

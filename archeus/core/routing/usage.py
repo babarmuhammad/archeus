@@ -57,11 +57,13 @@ class LegacyUsageFeed:
     source = 'usage_api'
 
     def read(self, account):
-        if account['harness_id'] != 'claude_code' or not account.get('home_ref'):
+        if account['harness_id'] != 'claude_code':
             return None
         from claude_sessions import usage
+        # no folder is Claude Code's own login, which such an account runs on
+        home = account.get('home_ref')
         windows, observed_at, status = usage.windows_snapshot(
-            os.path.expanduser(account['home_ref']), poll=True)
+            os.path.expanduser(home) if home else None, poll=True)
         got = {LEGACY_WINDOWS[label]: (pct, reset) for label, pct, reset in windows
                if label in LEGACY_WINDOWS and isinstance(pct, (int, float))
                and not isinstance(pct, bool) and pct == pct}      # NaN is the one value not equal to itself

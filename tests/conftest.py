@@ -85,6 +85,14 @@ def _headless_flag_per_test():
 
 
 @pytest.fixture(autouse=True)
+def _usage_homes_per_test():
+    yield
+    usage = sys.modules.get('claude_sessions.usage')
+    if usage is not None:
+        usage._asked.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_ambient_claude_env(monkeypatch):
     for var in _AMBIENT:
         monkeypatch.delenv(var, raising=False)

@@ -143,22 +143,16 @@ def test_a_foreign_harness_never_reaches_the_claude_poller(monkeypatch, other):
 
 
 @pytest.mark.parametrize('home', ['', None, 'missing'], ids=['empty', 'none', 'missing'])
-def test_a_claude_account_with_no_home_tells_nothing_without_reading_the_poller(
-        monkeypatch, home):
-    """usage.py:60, the right leg `not account.get('home_ref')`.
-
-    Kills: (a) dropping the leg — a home-less account would be polled at the
-    poller's DEFAULT config dir, reading whoever-the-machine-is-signed-in's
-    credentials as that account's usage; (b) reading the leg as
-    `account['home_ref']` — the `missing` case (no key at all, the shape a
-    snapshot from before home_ref carried) would raise KeyError instead of
-    reporting nothing."""
+def test_a_claude_account_with_no_home_reads_the_default_login(monkeypatch, home):
+    """An account added without a folder runs on Claude Code's own login, so that login's
+    windows are its own; `None` is how the poller is asked for it. A read of
+    `account['home_ref']` would raise KeyError in the `missing` case."""
     calls = poller_answers(monkeypatch, [('session', 20.0, 'in 5m')], 1000.0, 'ok')
     a = {'id': 'acc_a', 'harness_id': 'claude_code'}
     if home != 'missing':
-        a['home_ref'] = home or None
-    assert LegacyUsageFeed().read(a) is None
-    assert calls == []
+        a['home_ref'] = home
+    assert LegacyUsageFeed().read(a)['windows'] == {'5h': 20.0}
+    assert calls == [(None, True)]
 
 
 # ── 2. the boundaries: empty against unknown, last word, freshest reading ───

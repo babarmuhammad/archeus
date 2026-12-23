@@ -285,6 +285,7 @@ class ExecutionManager:
             did += bool(self._do(X.accounts_tick)['moved'])
         if self.usage is not None and now - self._clock['usage'] >= USAGE_S:
             self._clock['usage'] = now
+            self._ask_usage()
             did += self._ceilings(live)
         if now - self._clock['isolation'] >= ISOLATION_SWEEP_S:
             # not counted as work done: it is the safety net under the end paths, so
@@ -1400,6 +1401,18 @@ class ExecutionManager:
                 except errors.LOST_RACE:
                     pass
 
+    def _read_usage(self, a):
+        return self.usage.read({'id': a.id, 'harness_id': a.harness_id, 'home_ref': a.home_ref})
+
+    def _ask_usage(self):
+        """Reads every account in use: the first read is what starts its polling, and without
+        a figure a new account's first task would ask to run as a fallback."""
+        with self.db.read() as r:
+            accounts = [x.entity for x in rows.listed(r, entities.Account)]
+        for a in accounts:
+            if a.health != 'DISABLED':
+                self._read_usage(a)
+
     def _ceilings(self, live):
         """§12.2: every account with a live execution, against `allocation_pct`."""
         accounts = sorted({x.account_id for x in live if x.account_id is not None
@@ -1419,8 +1432,7 @@ class ExecutionManager:
         if not pols:
             self._stop_account(aid, 'policy_missing', 'no resource policy to check the usage by')
             return 1
-        got = self.usage.read({'id': a.id, 'harness_id': a.harness_id,
-                               'home_ref': a.home_ref})
+        got = self._read_usage(a)
         # NaN compares false, so a NaN window would hide a breached one; inf is a breach
         windows = [v for v in ((got or {}).get('windows') or {}).values()
                    if isinstance(v, (int, float)) and not isinstance(v, bool)

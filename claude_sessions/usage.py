@@ -49,6 +49,9 @@ _gen = 0          # bumped per start: a poller of an older generation exits
 _ready      = False
 _data       = None   # active account's usage (back-compat: single-account + stats)
 _acct_state = {}     # cfgdir -> {'name','email','data','status',...} per account
+#: Claude homes `windows_snapshot` was asked to poll: an account registered only with
+#: Archeus V1 is in no settings roster
+_asked      = set()
 
 
 def _creds(cfgdir=None):
@@ -134,7 +137,33 @@ def _targets():
     Anthropic request against a directory that has no Anthropic login, and a
     window nothing can refill.
     """
-    return _c.all_config_dirs()
+    roster = _c.all_config_dirs()
+    if not roster:          # a failed settings read, which _forget_departed must still see
+        return roster
+    seen = {_home_key(d) for _, d in roster}
+    with _lock:
+        more = [d for d in sorted(_asked) if _home_key(d) not in seen]
+    return roster + [(os.path.basename(d), d) for d in more]
+
+
+def _home_key(d):
+    return os.path.normcase(os.path.abspath(d))
+
+
+def _ask_for(d):
+    """Poll *d* from now on. A poller already between two passes reads it at once, on a
+    thread of its own, so a new account does not wait minutes for its first reading."""
+    with _lock:
+        if _home_key(d) in {_home_key(x) for x in _asked}:
+            return
+        _asked.add(d)
+        late = _started and _home_key(d) not in {_home_key(k) for k in _acct_state}
+
+    def first():
+        with _refresh_lock:
+            _poll_account(os.path.basename(d), d, _home_key(_c.config_dir))
+    if late:
+        threading.Thread(target=first, daemon=True).start()
 
 
 def fetch_usage(cfgdir=None):
@@ -307,13 +336,15 @@ def windows_snapshot(cfgdir=None, *, poll=False):
     poller's last answer ('unknown' before it polled this account). Unlike
     `quota.worst_window`, nothing unknown is reported as 0%: the V1 router
     must tell an empty window from one nobody read (archeus P10 seam).
-    `poll=True` starts the background poller if it is not running yet."""
+    `poll=True` starts the background poller if it is not running yet, and has it read
+    this account too when no settings roster names it."""
     if poll:
         try:
+            _ask_for(cfgdir or _c.config_dir)
             _ensure_started()
         except RuntimeError:
             pass    # no poller thread: answer from the cache as it stands
-    want = os.path.normcase(os.path.abspath(cfgdir or _c.config_dir))
+    want = _home_key(cfgdir or _c.config_dir)
     with _lock:
         st = next((dict(v) for k, v in _acct_state.items()
                    if os.path.normcase(os.path.abspath(k)) == want), None)
