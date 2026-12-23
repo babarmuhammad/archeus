@@ -842,6 +842,10 @@ def _cmd_keys(entry):
 _GUARD_RULE = re.compile(r'"[^"]*guard_hook\.py" (?:command|file_path|path|glob) "[^"]*" "([^"]*)"')
 
 
+#: a whole guard command: the interpreter, the rule, the exit suffix
+_OUR_GUARD = re.compile(r'(?:"[^"]*" )?%s(?: \|\| exit \d+)?' % _GUARD_RULE.pattern)
+
+
 def _rule_of(entry):
     return frozenset(m for c in _entry_commands(entry) for m in _GUARD_RULE.findall(c))
 
@@ -1161,7 +1165,7 @@ def _archeus_wrote(h):
     way older versions wrote it, or guarded), or one of its script hooks. A broken
     hook the user wrote is not archeus's to remove."""
     cmd = str(h.get('command', '')).strip() if isinstance(h, dict) else ''
-    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or _GUARD_RULE.match(cmd) or 'ConvertFrom-Json' in cmd:
+    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or _OUR_GUARD.fullmatch(cmd) or 'ConvertFrom-Json' in cmd:
         return True
     return False
 
