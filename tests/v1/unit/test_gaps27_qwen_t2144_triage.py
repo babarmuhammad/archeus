@@ -263,7 +263,8 @@ def test_f13_an_adapter_probe_detail_with_a_home_path_is_scrubbed_before_the_eve
     actor = SimpleNamespace(kind='user_device', id='dev1')
     homes = H.Homes(['/home/dev/profile-a'], shorts=lambda p: None)
     monkeypatch.setattr(resources.lifecycle, 'fire', fire)
-    monkeypatch.setattr(resources.lifecycle, 'load', lambda *a: None)
+    monkeypatch.setattr(resources.lifecycle, 'load',
+                        lambda *a: SimpleNamespace(entity=SimpleNamespace(health='DISABLED')))
     monkeypatch.setattr(resources, 'account_view', lambda *a, **k: None)
     monkeypatch.setattr(resources, 'bound_homes', lambda conn, live: homes)
     detail = 'FileNotFoundError: /home/dev/profile-a/config missing'

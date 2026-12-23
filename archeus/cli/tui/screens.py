@@ -16,6 +16,7 @@ import time
 from .._api import endpoints
 from . import present as P
 from . import sync as S
+from .client import CoreError
 from ._tables import CONTROL_SECTIONS, DESTINATIONS, INSPECTOR_TABS, TABS
 
 # what a digest headline means in words (Now.tsx HEADLINE)
@@ -1113,10 +1114,12 @@ def resources_section(app, doc):
                     'next try at %s' % b['until'] if b['state'] == 'open'
                     else 'one task may try now', b.get('error') or 'no reason recorded')))
     doc.h('Accounts')
+    _add_account(app, doc, hl)
     al = doc.load(endpoints.list_accounts(), 'the accounts')
     if al is not None:
         if not al['accounts']:
             doc.empty('No account registered.')
+            doc.hint('Press A to add one: Archeus needs an account to run a mission.')
         # a row Core's schema marks required, missing, is skipped and counted, not drawn
         shown = [x for x in al['accounts'] if _account_shaped(x)]
         if len(shown) < len(al['accounts']):
@@ -1127,7 +1130,12 @@ def resources_section(app, doc):
             rp = x['resource_policy']
             doc.add('  ' + app.st.badge('account_health', x['health']) + '  '
                     + T(app, x['label'], bold=True) + app.st.paint(' · harness ')
-                    + T(app, x['harness_id']) + app.st.paint(' · ') + T(app, x['auth_kind']))
+                    + T(app, x['harness_id']) + app.st.paint(' · ') + T(app, x['auth_kind']),
+                    acts=_check_again(app, x))
+            if x['health'] == 'UNAUTHENTICATED':
+                doc.hint('%s. Log in to this account’s folder, then press C on its line.' % (
+                    'Checked again: still no login found'
+                    if x['id'] in app.ui.get('account_still', ()) else 'No login was found'), 4)
             if rp is None:            # no policy row: Core keeps it out of routing
                 doc.kv([('Policy', T(app, 'none set, so not routed (%s)'
                                      % x.get('why_not', 'policy_missing')))], indent=4)
@@ -1169,6 +1177,70 @@ def resources_section(app, doc):
             doc.add('  ' + T(app, str(d.get('purpose') or 'task')) + app.st.paint(' · ')
                     + T(app, str(d.get('result') or '—')) + '  ' + resources(app, d),
                     target=open_('route_decision', d['id']))
+
+
+def _add_account(app, doc, hl):
+    """`A` registers an account (POST /v1/accounts, this computer only), then says what
+    Core's login check found."""
+    known = [x['id'] for x in hl['harnesses']] if hl is not None else []
+    said = app.ui.get('account_added')
+    if said:
+        doc.para(said['text'])
+        for step in said['steps']:
+            doc.para(step, 4)
+    if not known:
+        return
+    doc.hint('Add an account with A. %s' % ' '.join(P.account_form(h, '', '')['hint']
+                                                    for h in known if h in ('claude_code', 'pi')))
+    me = (app.read(endpoints.sync())['data'] or {}).get('client') or {}
+
+    def fields(v):
+        return ((v.get('harness_id') or '').strip(), (v.get('auth_kind') or '').strip()
+                or 'subscription_oauth', (v.get('folder') or '').strip())
+
+    def add(key, v):
+        harness, kind, folder = fields(v)
+        why = ('harness is one of: %s' % ', '.join(known) if harness not in known
+               else P.account_form(harness, kind, folder)['why'])
+        if why:
+            raise CoreError(400, 'invalid_request', {'why': why})
+        return app.core.post(endpoints.register_account(), {
+            'harness_id': harness, 'label': v['label'].strip(), 'auth_kind': kind,
+            'home_ref': folder or None, 'idempotency_key': key})
+
+    def done(out, v):
+        harness, kind, folder = fields(v)
+        app.ui['account_added'] = P.account_added(harness, kind, out.get('health'), folder)
+
+    doc.act('A', 'Add account', 'admin', add, done=done,
+            disabled=None if me.get('origin') == 'local'
+            else 'An account can only be added on the computer running Archeus.',
+            reread=[endpoints.list_accounts(), endpoints.list_route_decisions(),
+                    endpoints.attention_items()],
+            fields=[('harness_id', 'Harness (%s)' % ', '.join(known), True),
+                    ('label', 'Name for this account', True),
+                    ('auth_kind', 'Login: subscription_oauth if empty, api_key, provider_proxy',
+                     False),
+                    ('folder', 'Login folder, full path (empty: the default)', False)])
+
+
+def _check_again(app, x):
+    if not P.offers('account_health', x['health'], 'relogin'):
+        return []
+
+    def done(out, _v):
+        if out.get('health') == 'UNAUTHENTICATED':   # the steps on screen are still the way
+            app.ui.setdefault('account_still', set()).add(x['id'])
+            return
+        app.ui['account_added'] = P.account_added(
+            x['harness_id'], x['auth_kind'], out.get('health'), '')
+
+    return [Act('C', 'Check login again', 'admin', lambda key, _v: app.core.post(
+        endpoints.set_account_state(x['id']), {
+            'enabled': True, 'expected_version': x.get('version'), 'idempotency_key': key}),
+        done=done, ident='check:' + x['id'], sent='Checked.',
+        reread=[endpoints.list_accounts(), endpoints.list_route_decisions(),
+                endpoints.attention_items()])]
 
 
 def sessions(app, doc):

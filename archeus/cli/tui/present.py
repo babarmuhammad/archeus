@@ -7,6 +7,7 @@ cases in `clients/app/test/fixtures/parity.json` run against both sides.
 
 import datetime
 import math
+import re
 
 from ...core.domain.instants import instant
 from ._tables import CLASSES, EDGE_WORDS, LABELS, PRESENTATION, TRIGGERS
@@ -78,6 +79,61 @@ def task_cancel(mission, in_force, tasks, key):
     if mission in ('BLOCKED', 'PAUSED'):
         confirm += ' The mission stays %s until you resume it.' % mission.lower()
     return {'why': why, 'confirm': confirm}
+
+
+# ── connecting an account ──
+
+_LOGINS = {
+    'claude_code': {
+        'env': 'CLAUDE_CONFIG_DIR', 'run': 'claude',
+        'then': 'Type /login in it, sign in, then exit.',
+        'blank': 'Leave the folder empty to use the login Claude Code already has on the '
+                 'computer running Archeus (normally the .claude folder in your user folder). '
+                 'A second account needs its own folder.'},
+    'pi': {
+        'env': 'PI_CODING_AGENT_DIR', 'run': 'pi', 'then': 'Sign in when pi asks, then exit.',
+        'blank': 'pi needs its folder, as a full path (normally .pi/agent in your user '
+                 'folder).'},
+}
+_NO_LOGIN_KIND = 'For Claude Code, Archeus can only check a subscription sign-in.'
+
+
+def account_form(harness, kind, folder):
+    """What the add-account form says for this harness, login kind and folder: why it
+    cannot be sent (None when Core would take it), what a blank folder means, a warning."""
+    why = ('Give the full path of the folder, not a shortened one.'
+           if folder and not re.match(r'([A-Za-z]:[\\/]|\\\\|/)', folder) else
+           'pi needs the full path of its folder.' if not folder and harness == 'pi' else None)
+    return {'why': why,
+            'hint': _LOGINS.get(harness, {}).get(
+                'blank', 'Leave the folder empty for this harness’s default login.'),
+            'note': (_NO_LOGIN_KIND if harness == 'claude_code' and kind != 'subscription_oauth'
+                     else None)}
+
+
+def account_added(harness, kind, health, folder):
+    """What the login check found for a new account, and how to log in when it found none.
+    *folder* is what the person typed: Core does not send an account's folder back."""
+    if health == 'AVAILABLE':
+        return {'text': 'Login found. Archeus can use this account.', 'steps': []}
+    if health != 'UNAUTHENTICATED':
+        return {'text': 'Added. Archeus could not check the login, so no work is sent to this '
+                        'account.', 'steps': []}
+    if harness == 'claude_code' and kind != 'subscription_oauth':
+        return {'text': 'Added, but no login was found. ' + _NO_LOGIN_KIND, 'steps': []}
+    login = _LOGINS.get(harness)
+    if not login:
+        steps = ['Log in with the harness’s own program, in that folder.']
+    elif folder:                                 # the folder's shape says which system it is on
+        steps = ["Run: %s='%s' %s" % (login['env'], folder.replace("'", "'\\''"), login['run'])
+                 if folder.startswith('/') else
+                 "Run in PowerShell: $env:%s = '%s'; %s" % (
+                     login['env'], folder.replace("'", "''"), login['run']),
+                 login['then']]
+    else:
+        steps = ['Run: %s' % login['run'], login['then']]
+    return {'text': 'Added, but no login was found. Log in as below, then press “Check login '
+                    'again” on this account.', 'steps': steps}
 
 
 def is_done(machine, state):

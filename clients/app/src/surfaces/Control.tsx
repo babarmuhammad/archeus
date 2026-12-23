@@ -32,7 +32,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
-import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
+import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { own } from '../state/own.ts';
@@ -316,36 +316,40 @@ function ResourcesSection() {
       </Section>
       <Section title="Accounts">
         <Loadable snap={a} what="the accounts">
-          {(l) =>
-            l.accounts.length ? (
-              <ul className="list">
-                {l.accounts.map((x) => (
-                  <li key={x.id} data-account={x.id} {...thread(changed('account', x.id))}>
-                    <Changed on={changed('account', x.id)} />
-                    <StateBadge machine="account_health" state={x.health} /> <strong>{x.label}</strong> · harness <span className="mono">{x.harness_id}</span> · {x.auth_kind}
-                    {x.resource_policy ? (
-                      <KV
-                        rows={[
-                          ['Priority', String(x.resource_policy.priority)],
-                          ['Allocation ceiling', `${x.resource_policy.allocation_pct}% (reserve ${x.resource_policy.reserve_pct}%, own-call reserve ${x.resource_policy.brain_reserve_pct}%)`],
-                          ['Fallback to it', x.resource_policy.fallback],
-                          ['Latest usage', usageText(x.usage as Parameters<typeof usageText>[0])],
-                          ['Running now', consumersText(x.consumers)],
-                          ['Today (UTC)', consumptionText(x.ledger)],
-                        ]}
-                      />
-                    ) : (
-                      <p className="muted">No resource policy: this account stays out of routing until one is written (why_not: policy_missing).</p>
-                    )}
-                    <Details rows={[['Account id', x.id]]} />
-                    {x.resource_policy ? <PolicyForm a={x} /> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>No account registered.</Empty>
-            )
-          }
+          {(l) => (
+            <>
+              {l.accounts.length ? (
+                <ul className="list">
+                  {l.accounts.map((x) => (
+                    <li key={x.id} data-account={x.id} {...thread(changed('account', x.id))}>
+                      <Changed on={changed('account', x.id)} />
+                      <StateBadge machine="account_health" state={x.health} /> <strong>{x.label}</strong> · harness <span className="mono">{x.harness_id}</span> · {x.auth_kind}
+                      {x.resource_policy ? (
+                        <KV
+                          rows={[
+                            ['Priority', String(x.resource_policy.priority)],
+                            ['Allocation ceiling', `${x.resource_policy.allocation_pct}% (reserve ${x.resource_policy.reserve_pct}%, own-call reserve ${x.resource_policy.brain_reserve_pct}%)`],
+                            ['Fallback to it', x.resource_policy.fallback],
+                            ['Latest usage', usageText(x.usage as Parameters<typeof usageText>[0])],
+                            ['Running now', consumersText(x.consumers)],
+                            ['Today (UTC)', consumptionText(x.ledger)],
+                          ]}
+                        />
+                      ) : (
+                        <p className="muted">No resource policy: this account stays out of routing until one is written (why_not: policy_missing).</p>
+                      )}
+                      {offers('account_health', x.health, 'relogin') ? <CheckLogin a={x} /> : null}
+                      <Details rows={[['Account id', x.id]]} />
+                      {x.resource_policy ? <PolicyForm a={x} /> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>No account registered. Archeus needs one to run a mission: add it below.</Empty>
+              )}
+              <AddAccount harnesses={(h.data?.harnesses ?? []).map((x) => x.id)} first={!l.accounts.length} />
+            </>
+          )}
         </Loadable>
       </Section>
       {/* P20 D6 (ADR-0049): read-only; `archeus executions opt-in|opt-out` sets them */}
@@ -404,6 +408,100 @@ function ResourcesSection() {
           }
         </Loadable>
       </Section>
+    </>
+  );
+}
+
+/** An account whose login was not found: log in to its folder, then ask Core to look again. */
+function CheckLogin({ a }: { a: Account }) {
+  const [still, setStill] = useState(false);
+  return (
+    <>
+      <p className="hint">No login was found. Log in to this account’s folder, then check again.</p>
+      <ActionButton
+        label="Check login again"
+        scope="admin"
+        run={(key) => api.setAccountState(send(), a.id, { enabled: true, expected_version: a.version, idempotency_key: key })}
+        onDone={(out) => setStill((out as Account).health === 'UNAUTHENTICATED')}
+        reread={[paths.listAccounts(), paths.listRouteDecisions(), paths.attentionItems()]}
+      />
+      {still ? <p role="status">Checked again: still no login found.</p> : null}
+    </>
+  );
+}
+
+/** Register an account (POST /v1/accounts, this computer only) and say what Core's login
+ * check found. Open while there is none, since no mission runs without one. */
+function AddAccount({ harnesses, first }: { harnesses: string[]; first: boolean }) {
+  const { local } = useMe();
+  const [chosen, setHarness] = useState('');
+  const [label, setLabel] = useState('');
+  const [kind, setKind] = useState<Account['auth_kind']>('subscription_oauth');
+  const [folder, setFolder] = useState('');
+  const [added, setAdded] = useState<{ text: string; steps: string[] } | null>(null);
+  const harness = chosen || harnesses[0] || '';
+  const said = accountForm(harness, kind, folder.trim());
+  const form = (
+    <form className="form" onSubmit={(e) => e.preventDefault()}>
+      <label>
+        Harness — the CLI this account belongs to
+        <select value={harness} onChange={(e) => setHarness(e.target.value)}>
+          {harnesses.map((x) => (
+            <option key={x} value={x}>{x}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Name for this account
+        <input value={label} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      <label>
+        How it logs in
+        <select value={kind} onChange={(e) => setKind(e.target.value as Account['auth_kind'])}>
+          <option value="subscription_oauth">Subscription sign-in</option>
+          <option value="api_key">API key</option>
+          <option value="provider_proxy">Provider proxy</option>
+        </select>
+      </label>
+      {said.note ? <p className="hint">{said.note}</p> : null}
+      <label>
+        Login folder
+        <input value={folder} spellCheck={false} autoCapitalize="off" onChange={(e) => setFolder(e.target.value)} />
+      </label>
+      <p className="hint">{said.hint}</p>
+      <ActionButton
+        label="Add account"
+        scope="admin"
+        kind="primary"
+        disabled={!local ? 'An account can only be added on the computer running Archeus.' : !harness ? 'Core has not listed its harnesses yet.' : !label.trim() ? 'Give the account a name.' : said.why}
+        sig={[harness, label, kind, folder].join('\n')}
+        run={(key) => api.registerAccount(send(), { harness_id: harness, label: label.trim(), auth_kind: kind, home_ref: folder.trim() || null, idempotency_key: key })}
+        onDone={(out) => {
+          setAdded(accountAdded(harness, kind, (out as Account).health, folder.trim()));
+          setLabel('');
+          setFolder('');
+        }}
+        reread={[paths.listAccounts(), paths.listRouteDecisions(), paths.attentionItems()]}
+      />
+    </form>
+  );
+  return (
+    <>
+      {first ? form : (
+        <details data-add-account="">
+          <summary>Add another account…</summary>
+          {form}
+        </details>
+      )}
+      {added ? (
+        <div role="status">
+          <p>{added.text}</p>
+          {added.steps.map((s, i) => (
+            // the last step is prose; the ones before it are commands
+            <p key={s} className={i < added.steps.length - 1 ? 'mono break' : undefined}>{s}</p>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

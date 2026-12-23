@@ -55,6 +55,52 @@ export function taskCancel(mission: string, inForce: boolean, tasks: readonly Pl
   return { why, confirm };
 }
 
+// ── connecting an account ──
+
+/** Where each harness keeps a login: its home variable, its program, how it asks, and
+ * what a blank folder means. */
+const LOGINS: Record<string, { env: string; run: string; then: string; blank: string }> = {
+  claude_code: {
+    env: 'CLAUDE_CONFIG_DIR', run: 'claude', then: 'Type /login in it, sign in, then exit.',
+    blank: 'Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.',
+  },
+  pi: {
+    env: 'PI_CODING_AGENT_DIR', run: 'pi', then: 'Sign in when pi asks, then exit.',
+    blank: 'pi needs its folder, as a full path (normally .pi/agent in your user folder).',
+  },
+};
+const NO_LOGIN_KIND = 'For Claude Code, Archeus can only check a subscription sign-in.';
+
+/** What the add-account form says for this harness, login kind and folder: why it cannot
+ * be sent (null when Core would take it), what a blank folder means, and a warning. */
+export function accountForm(harness: string, kind: string, folder: string): { why: string | null; hint: string; note: string | null } {
+  return {
+    why: folder && !/^([A-Za-z]:[\\/]|\\\\|\/)/.test(folder) ? 'Give the full path of the folder, not a shortened one.'
+      : !folder && harness === 'pi' ? 'pi needs the full path of its folder.'
+      : null,
+    hint: own(LOGINS, harness)?.blank ?? 'Leave the folder empty for this harness’s default login.',
+    note: harness === 'claude_code' && kind !== 'subscription_oauth' ? NO_LOGIN_KIND : null,
+  };
+}
+
+/** What the login check found for a new account, and how to log in when it found none.
+ * *folder* is what the person typed: Core does not send an account's folder back. */
+export function accountAdded(harness: string, kind: string, health: string, folder: string): { text: string; steps: string[] } {
+  if (health === 'AVAILABLE') return { text: 'Login found. Archeus can use this account.', steps: [] };
+  if (health !== 'UNAUTHENTICATED') return { text: 'Added. Archeus could not check the login, so no work is sent to this account.', steps: [] };
+  if (harness === 'claude_code' && kind !== 'subscription_oauth') return { text: `Added, but no login was found. ${NO_LOGIN_KIND}`, steps: [] };
+  const login = own(LOGINS, harness);
+  const steps = !login ? ['Log in with the harness’s own program, in that folder.']
+    : [
+      // the folder's shape says which system it is on
+      !folder ? `Run: ${login.run}`
+        : folder.startsWith('/') ? `Run: ${login.env}='${folder.replace(/'/g, "'\\''")}' ${login.run}`
+        : `Run in PowerShell: $env:${login.env} = '${folder.replace(/'/g, "''")}'; ${login.run}`,
+      login.then,
+    ];
+  return { text: 'Added, but no login was found. Log in as below, then press “Check login again” on this account.', steps };
+}
+
 /** Whether *state* ends its machine: no trigger leaves it (a mission's
  * COMPLETED and CANCELLED). Core still refuses whatever it refuses. */
 export const ended = (machine: string, state: string) => !entry(TRIGGERS, machine, state)?.length;

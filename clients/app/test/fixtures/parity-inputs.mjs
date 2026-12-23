@@ -57,6 +57,13 @@ export const INPUTS = [
       { key: 't9', title: 'Send', state: 'ROUTING' },
     ], key]),
   ['taskCancel', 'EXECUTING', true, [{ key: 't1', title: 'Only', state: 'READY' }, { key: 't2', title: 'Sign off', kind: 'human', state: 'PENDING' }], 't1'],
+  // accountForm, accountAdded: connecting an account
+  ...[['claude_code', 'subscription_oauth', ''], ['claude_code', 'api_key', '/srv/work'], ['claude_code', 'subscription_oauth', 'relative/dir'],
+    ['claude_code', 'subscription_oauth', '~/x'], ['claude_code', 'subscription_oauth', 'C:\\acc'], ['claude_code', 'subscription_oauth', '\\\\host\\share'],
+    ['pi', 'api_key', ''], ['pi', 'subscription_oauth', '/srv/pi'], ['constructor', 'api_key', '']].map((a) => ['accountForm', ...a]),
+  ...[['claude_code', 'subscription_oauth', 'AVAILABLE', ''], ['claude_code', 'subscription_oauth', 'UNVERIFIED', ''], ['claude_code', 'api_key', 'UNAUTHENTICATED', ''],
+    ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', ''], ['claude_code', 'subscription_oauth', 'UNAUTHENTICATED', "/srv/o'b"], ['pi', 'api_key', 'UNAUTHENTICATED', '/srv/pi'], ['pi', 'api_key', 'UNAUTHENTICATED', "D:\\pi\\o'b"],
+    ['constructor', 'api_key', 'UNAUTHENTICATED', '']].map((a) => ['accountAdded', ...a]),
   ['presenceLabel', { state: 'connected', connections: 1 }],
   ['presenceLabel', { state: 'connected', connections: 3 }],
   ['presenceLabel', { state: 'recent', connections: 0 }],
