@@ -139,6 +139,13 @@ nav:
       - Model providers: providers.md
       - Plan → Execute & OmniRoute: plan-execute.md
       - Status line, failover & checkpoints: statusline.md
+  - Archeus V1 (not released):
+      - First run: v1/first-run.md
+      - Missions: v1/missions.md
+      - Approvals and safety rules: v1/safety.md
+      - Sessions and executions: v1/sessions.md
+      - Phones and other computers: v1/devices.md
+      - Commands: v1/cli.md
   - Reference:
       - API reference: api.md
       - Files, layout & encoding: reference.md

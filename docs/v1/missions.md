@@ -229,8 +229,8 @@ next steps). If that report is missing or incomplete, the mission is not marked
 Done, even after an accept, until the report is waived. There is no button for
 the waiver yet.
 
-If the review cannot be completed, the mission also waits for you. Attention may
-show this as "Planning asks you".
+If the review cannot be completed, the mission also waits for you. Attention
+says "The model review stopped: you decide".
 
 ## Your decision
 
@@ -268,7 +268,7 @@ three under "Needs you". When nothing is open it says "Nothing waits on you."
 | Waiting for your acceptance | Mark the check passed or failed. |
 | Planning asks you | Answer in the conversation. |
 | Accept the result without cancelled tasks? / Every task was cancelled / Blocked after a task was cancelled | Open the mission and decide. |
-| No objection confirmed: you decide | Decide on the Evidence tab. |
+| No objection confirmed: you decide / The model review stopped: you decide | Decide on the Evidence tab. |
 | No resource can run this mission | Fix the account or wait for its limit to reset, then **Resume**. |
 | Paused after repeated refusals | The rules refused the agent too many times. Check the rules, then **Resume**. |
 | Knowledge proposal, Architecture drift, Automation suspended | Open the item. |

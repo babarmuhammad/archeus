@@ -11,7 +11,8 @@ These commands are Archeus V1, which is not released yet. To install them, see
 
 **Exit codes used by most commands:** `0` done; `1` Core is not running; `2` wrong arguments,
 an unknown item, or Core refused or gave no readable answer. Differences are listed under each
-command. Wrong arguments print the list of commands.
+command. Wrong arguments print how that command is used, and so does
+`archeus <command> --help`.
 
 Except for `core`, `gui`, `estop`, `doctor` and `memory export`, commands need Core running.
 
