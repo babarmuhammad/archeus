@@ -192,11 +192,7 @@ class VerifyWorker:
     def _review_due(self, conn, m, plan):
         if _rows(conn, entities.Review, plan_id=plan.entity.id):
             return False
-        failed = [r for r in rows.where(conn, entities.RouteDecision, purpose='review')
-                  if r.entity.source is not None and r.entity.source.id == m.id
-                  and r.created_at >= plan.created_at
-                  and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok']
-        return len(failed) < V.REVIEW_CALL_ATTEMPTS
+        return V.review_stopped(conn, m.id, plan) is None
 
     def _accept(self, mission_id):
         return self._do(_accept_waived, missions=self.missions, mission_id=mission_id)
@@ -817,6 +813,7 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
         _end_answered(tx, actor=actor, answered=answered,
                       reason='superseded: the mission, its plan or its reviews changed '
                              'during the call')
+        V.discarded_review(tx, actor=actor, mission=mission, plan_id=plan_id)
         return None
     _end_answered(tx, actor=actor, answered=answered)
     return V.record_review(tx, actor=actor, missions=missions, mission_id=mission_id,

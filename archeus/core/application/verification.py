@@ -41,6 +41,9 @@ CONFINED_VERIFICATION_ENABLED = False
 ERROR_ATTEMPTS = 2
 #: failed `review` calls per plan version before the worker waits for the user (§7)
 REVIEW_CALL_ATTEMPTS = 2
+#: reviews in a row discarded because the mission changed under them, before the person is
+#: asked (Q445; as the planning worker's STALE_TRIES)
+REVIEW_STALE_TRIES = 3
 _REVIEW = {'accept': 'verdict_accept', 'changes_requested': 'verdict_changes',
            'reject': 'verdict_reject'}
 #: why a command check of a guarded mission waits on a person (A6, T-041)
@@ -621,6 +624,30 @@ def note_integration_head(tx, *, actor, mission_id, head, base=None):
 
 
 # ── review (§7, §14) ────────────────────────────────────────────────────────
+
+def review_stopped(conn, mission_id, plan):
+    """Why no further model review of *plan* (its row) is bought, or None. Counted from
+    stored rows, so a restart forgets nothing. A recorded review ends the question first."""
+    failed = [r for r in _where(conn, entities.RouteDecision, purpose='review')
+              if r.entity.source is not None and r.entity.source.id == mission_id
+              and r.created_at >= plan.created_at
+              and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok']
+    if len(failed) >= REVIEW_CALL_ATTEMPTS:
+        return 'The model review failed %d times.' % len(failed)
+    said = conn.execute("SELECT payload FROM events WHERE subject_kind = 'mission' AND "
+                        "subject_id = ? AND type = 'mission.updated'", (mission_id,))
+    if sum((json.loads(p) or {}).get('review_discarded') == plan.entity.id
+           for p, in said) >= REVIEW_STALE_TRIES:
+        return ('The mission changed during %d model reviews in a row, so none was kept.'
+                % REVIEW_STALE_TRIES)
+    return None
+
+
+def discarded_review(tx, *, actor, mission, plan_id):
+    """One model review of *plan_id* was bought and not kept (`review_stopped` counts it)."""
+    _event(tx, 'mission.updated', Ref('mission', mission.id), actor, mission,
+           {'fields': [], 'review_discarded': plan_id})
+
 
 def record_review(tx, *, actor, missions, mission_id, verdict, reviewer, independent=False,
                   user=False, route_decision_id=None, reviewer_resource=None, summary='',

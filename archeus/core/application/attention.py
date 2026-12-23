@@ -76,7 +76,8 @@ def _denial_pause(conn, mission_id):
 
 def _review_wait(conn, mission_id):
     """(reason code, reason) of a REVIEWING mission that waits on the person for more than
-    the verdict: cancelled tasks (Q438), or objections none of which was confirmed (Q433)."""
+    the verdict: cancelled tasks (Q438), objections none of which was confirmed (Q433), or
+    a model review that is no longer bought (Q445)."""
     plan = active_plan(conn, mission_id)
     if plan is None:
         return None
@@ -89,6 +90,11 @@ def _review_wait(conn, mission_id):
         return 'cancelled_tasks', ('Cancelled and not done: %s. Accept the result without them, '
                                    'request changes, or reject.'
                                    % ', '.join('%s (%s)' % (t.title, t.key) for t in gone))
+    if last is None:
+        from .verification import review_stopped    # verification imports this, via executions
+        why = review_stopped(conn, mission_id, plan)
+        if why:
+            return 'review_stopped', why + ' Accept the result, request changes, or reject.'
     if last is not None and last.state == 'CHANGES_REQUESTED' and last.dropped:
         return 'objections_unconfirmed', ('None of the reviewer\'s objections was confirmed. '
                                           'Accept the result, request changes, or reject.')
