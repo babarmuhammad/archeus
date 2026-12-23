@@ -65,7 +65,7 @@ from datetime import datetime, timedelta, timezone
 from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
-from ..core.application import automations, live, optins, sessions
+from ..core.application import automations, live, loadable, optins, sessions
 from ..core.application import instructions, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
@@ -705,10 +705,21 @@ def set_opt_in(req):
     """P20 D6 (ADR-0049): opt a source, plugin or MCP server in or out for an
     account's or a project's executions. `admin`, and a user device."""
     b = req.body
-    return 200, req.run(optins.set_opt_in, {
-        'owner_id': b['owner_id'], 'kind': b['kind'], 'name': b['name'],
-        'opted_in': b['opted_in'], 'expected_version': b.get('expected_version'),
-        **({'digest': b['digest']} if 'digest' in b else {})})
+    if 'shown_digest' in b and 'digest' in b:
+        raise Invalid('shown_digest', 'is not sent with digest')
+    extra = {k: b[k] for k in ('digest', 'shown_digest') if k in b}
+    args = {'owner_id': b['owner_id'], 'kind': b['kind'], 'name': b['name'],
+            'opted_in': b['opted_in'], 'expected_version': b.get('expected_version'), **extra}
+    if 'shown_digest' in extra:
+        return 200, req.run(loadable.switch, args)
+    return 200, req.run(optins.set_opt_in, args)
+
+
+def list_loadable(req):
+    """What is installed for an account or a project and whether runs load it."""
+    with req.api.db.read() as conn:
+        facts = loadable.facts(conn, _one(req.query, 'owner') or '')
+    return 200, loadable.available(facts)
 
 
 def list_harnesses(req):
@@ -1460,6 +1471,8 @@ ROUTES = (
           schemas.MISSION_RESOURCES, 'Mission'),
     # P20 D6 (ADR-0049): what an execution may load from its settings sources
     Route('GET', '/v1/opt-ins', list_opt_ins, 'observe', None, None, 'OptInList'),
+    Route('GET', '/v1/opt-ins/available', list_loadable, 'control', None, None,
+          'Loadable'),
     Route('POST', '/v1/opt-ins', set_opt_in, 'admin', 'required', schemas.SET_OPT_IN,
           'OptInChanged'),
     # P11: executions (p11-design-gate §21)
@@ -1602,6 +1615,7 @@ _NAMED = {
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript',
         'POST /v1/accounts/{id}/claude-md/restore',
+        'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
@@ -1623,6 +1637,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions/{id}/transcript': ('offset',),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
+         '/v1/opt-ins/available': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),
          '/v1/projects/{id}/claude-md': ('version',),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),

@@ -1,13 +1,19 @@
 """P20 slice E in a real browser against a real Core (p20-design-gate D6,
 ADR-0049): what an execution may load from its settings sources.
 
-Control → Resources lists every opt-in read-only (no form: the CLI sets them)
-and follows Core when one changes; an execution's
+Control → Resources lists what an account or a project has and switches it
+(rows 33-35); an execution's
 inspector shows, beside its Why, the inventory Core recorded at its spawn — the
 flags it was given and what became of each item. Every word is Core's record.
 Check floors keep a test that silently checks nothing from passing."""
 
+import json
+import os
 import time
+
+import pytest
+
+from archeus.harnesses import sources
 
 from .conftest import wait
 from .test_spa_p16 import Checks, _go, _mission, _open
@@ -18,37 +24,58 @@ def _section(page):
         'heading', name='What executions may load from their settings sources', exact=True))
 
 
-def _opt(tc, owner, kind, name, on):
-    r = tc.http('POST', '/v1/opt-ins', body={'owner_id': owner, 'kind': kind, 'name': name,
-                                             'opted_in': on,
-                                             'idempotency_key': 'k-%f' % time.time()})
-    assert r.status == 200, r.body
-    return r.json()
+def _write(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(obj, f)
 
 
-def test_the_opt_ins_are_listed_read_only_and_follow_core(browser, core):
+def _on(core, name):
+    return [o['name'] for o in core.http('GET', '/v1/opt-ins').json()['opt_ins']
+            if o['opted_in']] == [name]
+
+
+@pytest.mark.parametrize('width', [1280, 400])
+def test_what_is_installed_is_listed_and_switched_from_the_list(browser, core, tmp_path,
+                                                                monkeypatch, width):
+    monkeypatch.setattr(sources, 'MANAGED', str(tmp_path / 'no-managed.json'))
+    home = str(tmp_path / 'home')
+    name = 'a-server-with-a-long-name-that-must-wrap-on-a-narrow-screen'
+    _write(os.path.join(home, '.claude.json'), {'mcpServers': {name: {'command': 'secret-cmd'}}})
+    core.http('POST', '/v1/accounts', body={
+        'harness_id': 'fake', 'label': 'Work', 'auth_kind': 'api_key', 'home_ref': home,
+        'idempotency_key': 'acc-%f' % time.time()})
     check = Checks()
-    acc = core.http('POST', '/v1/accounts', body={
-        'harness_id': 'fake', 'label': 'Work', 'auth_kind': 'api_key',
-        'idempotency_key': 'acc-%f' % time.time()}).json()['id']
-    context, page, errors = _open(browser, core)
+    context, page, errors = _open(browser, core, viewport={'width': width, 'height': 900})
     _go(page, '#/control/resources')
-    _section(page).wait_for()
-    check('Nothing is opted in: every settings source is excluded.' in _section(page).inner_text(),
-          'nothing opted in, said')
-    check(_section(page).locator('input, select, textarea, button, form').count() == 0,
-          'read-only: no form, no button')
-    _opt(core, acc, 'mcp', 'gh', True)
-    row = _section(page).locator('[data-opt-in]')
-    wait(page, lambda: row.count() == 1, what='the new opt-in appears without a reload')
-    check(row.locator('td').first.inner_text() == 'mcp', 'the row names the kind')
-    check(row.locator('th').inner_text() == 'gh', 'the row names the server')
-    check('opted in' in row.inner_text() and acc in row.inner_text(), 'its state and owner')
-    _opt(core, acc, 'mcp', 'gh', False)
-    wait(page, lambda: 'opted out' in row.inner_text(), what='the opt-out follows Core')
-    check(row.locator('td').last.inner_text() == '2', 'its version counts the change')
+    row = _section(page).locator('[data-loadable="mcp:%s"]' % name)
+    row.wait_for()
+    check('Off' in row.inner_text(), 'off until switched on')
+    check('runs Archeus starts' in _section(page).inner_text(), 'what the switch means')
+    check('secret-cmd' not in page.content(), 'no command line in the page')
+    row.get_by_role('button', name='Switch on %s' % name).click()
+    dialog = row.get_by_role('dialog')
+    dialog.wait_for()
+    check(name in dialog.inner_text(), 'the confirmation names it')
+    check(core.http('GET', '/v1/opt-ins').json()['opt_ins'] == [], 'nothing before the yes')
+    dialog.get_by_role('button', name='Switch on %s' % name).click()
+    wait(page, lambda: _on(core, name), what='Core records the opt-in')
+    off = row.get_by_role('button', name='Switch off %s' % name)
+    off.wait_for()
+    off.click()
+    row.get_by_role('button', name='Switch on %s' % name).wait_for()
+    check(core.http('GET', '/v1/opt-ins').json()['opt_ins'][0]['opted_in'] is False,
+          'off without a dialog')
+    r = core.http('POST', '/v1/opt-ins', body={
+        'owner_id': core.http('GET', '/v1/accounts').json()['accounts'][0]['id'], 'kind': 'mcp',
+        'name': name, 'opted_in': True, 'idempotency_key': 'k-%f' % time.time()})
+    assert r.status == 200, r.body
+    wait(page, lambda: row.locator('strong').inner_text() == 'On',
+         what='a switch made elsewhere reaches the open list')
+    check(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),
+          'nothing wider than the screen')
     check(not errors, 'no console error: %s' % errors)
-    assert check.n == 7
+    assert check.n == 8
     context.close()
 
 

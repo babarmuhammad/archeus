@@ -300,6 +300,10 @@ class endpoints:
         return _path('/v1/opt-ins')
 
     @staticmethod
+    def list_loadable(*, owner=None):
+        return _path('/v1/opt-ins/available') + _q((('owner', owner),))
+
+    @staticmethod
     def set_opt_in():
         return _path('/v1/opt-ins')
 

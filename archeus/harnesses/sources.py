@@ -215,22 +215,59 @@ def _mcp_names(path):
             if isinstance(servers, dict) else []), err
 
 
+def installed_plugins(home):
+    """({name: entries}, error) of the account *home*'s plugin index
+    (`plugins/installed_plugins.json`, format 2). An absent index is no plugin
+    and no error."""
+    if not home:
+        return {}, None
+    d, err = _json(os.path.join(home, 'plugins', 'installed_plugins.json'))
+    if d is not None and (d.get('version') != 2 or not isinstance(d.get('plugins'), dict)):
+        err = 'not a version 2 plugin list'
+    return ({} if err or d is None else d['plugins']), err
+
+
 def plugin_dir(home, name):
     """The installed directory of plugin *name* in the account *home*, or None.
-    Read from `plugins/installed_plugins.json` (format 2); a path outside the
-    home's plugins directory is not a plugin of this account."""
+    A path outside the home's plugins directory is not a plugin of this account."""
     if not home:
         return None
     root = os.path.join(home, 'plugins')
-    d, _err = _json(os.path.join(root, 'installed_plugins.json'))
-    if not d or d.get('version') != 2 or not isinstance(d.get('plugins'), dict):
-        return None
-    entries = d['plugins'].get(name)
+    entries = installed_plugins(home)[0].get(name)
     for entry in entries if isinstance(entries, list) else ():
         p = entry.get('installPath') if isinstance(entry, dict) else None
         if isinstance(p, str) and os.path.isdir(p) and _inside(p, root):
             return os.path.realpath(p)
     return None
+
+
+def plugin_contents(home, name):
+    """What installed plugin *name* brings: its directory (None when absent),
+    manifest, skill names, hooks, MCP server names, and the (file, error) of
+    each of its files that could not be read."""
+    p = plugin_dir(home, name)
+    out = {'dir': p, 'manifest': {}, 'skills': [], 'hooks': [], 'mcp': [], 'errors': []}
+    if not p:
+        return out
+
+    def read(rel):
+        d, err = _json(os.path.join(p, rel))
+        if err:
+            out['errors'].append((rel.replace(os.sep, '/'), err))
+        return d or {}
+
+    man = out['manifest'] = read(os.path.join('.claude-plugin', 'plugin.json'))
+    out['skills'] = _plugin_skills(p, man.get('skills'))
+    hooks = [read(os.path.join('hooks', 'hooks.json'))]
+    if isinstance(man.get('hooks'), dict):
+        hooks.append({'hooks': man['hooks']})
+    out['hooks'] = [n for hd in hooks for type_, n in _settings_items(hd) if type_ == 'hook']
+    servers = read('.mcp.json').get('mcpServers')
+    out['mcp'] = sorted(n for n, v in servers.items() if isinstance(v, dict)) \
+        if isinstance(servers, dict) else []
+    if isinstance(man.get('mcpServers'), dict):
+        out['mcp'] += sorted(man['mcpServers'])
+    return out
 
 
 _MDS = (('CLAUDE.md', 'project'), (os.path.join('.claude', 'CLAUDE.md'), 'project'),
@@ -266,13 +303,14 @@ def _isolated_why(source, type_):
 
 
 def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=False,
-         pins=()):
+         pins=(), bounded=True):
     """The inventory of one execution: *home* is the account's config dir
     (None: none), *workdir* where it runs, *opt_ins* the (owner, kind, name)
     that apply to it — exactly its account's and its project's. *pins* the
     (owner, kind, name, digest) of those that pin a file: a project's MCP server
     loads only while its .mcp.json is the file approved. *isolated* is Core's
-    isolation decision for it, never the execution's."""
+    isolation decision for it, never the execution's. *bounded* False keeps every
+    item: a list for a person, never a record."""
     recorded_only = tuple(RECORDED_ONLY if recorded_only is None else recorded_only)
     if managed is None:
         managed = managed_path() if MANAGED is None else MANAGED
@@ -310,30 +348,21 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
         --strict-mcp-config keeps out whatever *st* is (PV-19). `loads_as` is
         the name the CLI reports it under (its manifest's). Returns its
         directory (None when absent) and whether it brings a skill."""
-        p = plugin_dir(home, name)
-        man = (_json(os.path.join(p, '.claude-plugin', 'plugin.json'))[0] or {}) if p else {}
+        got = plugin_contents(home, name)
+        p, man = got['dir'], got['manifest']
         add(src, 'plugin', name, st if p or src != 'plugin' else 'not_found', **dict(
             extra, **({'loads_as': str(man['name'])[:NAME_MAX]} if isinstance(
                 man.get('name'), str) else {})))
         if not p:
             return None, False
         tag = 'plugin:' + name
-        skills = _plugin_skills(p, man.get('skills'))
-        for s in skills:
-            add(tag, 'skill', s, st)
-        hooks = [_json(os.path.join(p, 'hooks', 'hooks.json'))[0] or {}]
-        if isinstance(man.get('hooks'), dict):
-            hooks.append({'hooks': man['hooks']})
-        for hd in hooks:
-            for type_, hname in _settings_items(hd):
-                if type_ == 'hook':
-                    add(tag, 'hook', hname, st)
-        mcp = _mcp_names(os.path.join(p, '.mcp.json'))[0]
-        if isinstance(man.get('mcpServers'), dict):
-            mcp += sorted(man['mcpServers'])
-        for m in mcp:
+        for n in got['skills']:
+            add(tag, 'skill', n, st)
+        for hname in got['hooks']:
+            add(tag, 'hook', hname, st)
+        for m in got['mcp']:
             add(tag, 'mcp_server', m, 'excluded')
-        return p, bool(skills)
+        return p, bool(got['skills'])
 
     # the three sources' settings files: hooks, enabled plugins, permissions
     for src in SOURCES:
@@ -429,12 +458,13 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     # a cut drops what the spawn is not handed first; kept items keep their order
     rank = sorted(range(len(items)), key=lambda i: (items[i]['status'] not in LOADED,
                                                     items[i]['status'] != 'not_excludable'))
-    kept = sorted(rank[:MAX_ITEMS])
-    cut = Counter(items[i]['status'] for i in rank[MAX_ITEMS:])
+    most = MAX_ITEMS if bounded else len(items)
+    kept = sorted(rank[:most])
+    cut = Counter(items[i]['status'] for i in rank[most:])
     return {'inventory_version': 2, 'observed': False,
             'opt_ins': [{'owner': o, 'kind': k, 'name': n} for o, k, n in opt_ins],
             'recorded_only': list(recorded_only),
-            'flags': flags, 'items': [items[i] for i in kept], 'truncated': len(items) > MAX_ITEMS,
+            'flags': flags, 'items': [items[i] for i in kept], 'truncated': len(items) > most,
             'cut': dict(cut)}
 
 

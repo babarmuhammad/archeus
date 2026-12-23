@@ -112,7 +112,7 @@ def test_shrink_snapshot_of_a_bom_graph_is_the_text_restore_compares(tmp_path, m
 
 
 def test_control_opt_in_sentences_match_the_tui_resources_text():
-    spa = (ROOT / 'clients/app/src/surfaces/Control.tsx').read_text(encoding='utf-8')
+    spa = (ROOT / 'clients/app/src/surfaces/Loadables.tsx').read_text(encoding='utf-8')
     tui = (ROOT / 'archeus/cli/tui/screens.py').read_text(encoding='utf-8')
     recorded = ('An opt-in is a recorded owner decision; what an execution loads is decided '
                 'when it runs.')

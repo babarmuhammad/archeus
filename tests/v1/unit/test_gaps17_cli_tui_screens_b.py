@@ -37,6 +37,9 @@ class FakeApp:
         self.st, self.core = _St(), _Core()
         self.answers, self.ui = dict(answers or {}), {}
 
+    def can(self, scope):
+        return True
+
     def read(self, path):
         return {'data': self.answers.get(path), 'error': None}
 
@@ -197,18 +200,32 @@ def test_resources_section_policy_line(seams):
     assert kv['Fallback to it'] == 'codex-b'
 
 
-def test_resources_section_no_opt_ins(seams):
-    app = FakeApp({endpoints.list_opt_ins(): {'opt_ins': []}})
-    doc = _render(app)
-    assert ('empty', 'Nothing is opted in: every settings source is excluded.') in doc.log
+def _loadable(items):
+    return FakeApp({
+        endpoints.list_accounts(): {'accounts': [_account()]},
+        endpoints.list_projects(): {'projects': []},
+        endpoints.list_loadable(owner=_account()['id']): {
+            'items': items, 'notes': [], 'unreadable': []}})
 
 
-@pytest.mark.parametrize('opted,state', [(True, 'opted in'), (False, 'opted out')])
-def test_resources_section_opt_in_state(seams, opted, state):
-    o = {'kind': 'hooks', 'name': 'lint', 'owner': 'project', 'owner_id': 'p1',
-         'opted_in': opted, 'version': 2}
-    app = FakeApp({endpoints.list_opt_ins(): {'opt_ins': [o]}})
-    assert ('  hooks!  lint · project p1 · %s · version 2@text-2' % state) in rows(_render(app))
+def test_resources_section_nothing_to_switch(seams):
+    doc = FakeDoc(_loadable([]))
+    doc.acts = []                                   # as the real Doc: a list
+    SC.resources_section(doc.app, doc)
+    assert ('empty', 'Nothing to switch here.') in doc.log
+
+
+@pytest.mark.parametrize('on,state,key', [(True, 'on', 'F'), (False, 'off', 'S')])
+def test_resources_section_item_state_and_switch(seams, on, state, key):
+    x = {'kind': 'mcp', 'name': 'lint', 'from': '.mcp.json', 'on': on, 'opted_in': on,
+         'fixed': None, 'note': None, 'brings': '', 'skills': [], 'confirm': None, 'digest': None}
+    doc, offered = FakeDoc(_loadable([x])), []
+    doc.acts = []
+    doc.add = lambda text='', target=None, acts=None: (
+        doc.log.append(('add', text, target)), offered.extend(acts or ()))
+    SC.resources_section(doc.app, doc)
+    assert ('  mcp!  lint · %s · .mcp.json@text-2' % state) in rows(doc)
+    assert [a['key'] for a in offered] == [key]
 
 
 def test_resources_section_route_tail(seams):
