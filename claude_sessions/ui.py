@@ -323,8 +323,14 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         except Exception:
             return None, False
     import threading
-    from . import quota
+    from . import events, proc as _proc, quota
 
+    refused = _proc._cmd_value_refused(args)
+    if refused:
+        memory.last_call_error = refused
+        events.record('subprocess', refused, detail=str(args[0]))
+        flash(refused, ok=False, secs=3)
+        return None, False
     env, blocked = quota.preflight(args, env)     # see run_with_progress
     if blocked:
         return None, False

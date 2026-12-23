@@ -1006,6 +1006,17 @@ def _cmd_unsafe(argv, keep_open=False):
     return bool(argv) and (keep_open or shim) and any(_CMD_META.search(a) for a in argv)
 
 
+def _cmd_value_refused(argv):
+    """Why a headless call must not start, or ''. Only the model and effort values: a
+    JSON schema in the same list holds quotes and has to keep working."""
+    if not argv or not str(argv[0]).lower().endswith(('.cmd', '.bat')):
+        return ''
+    for flag, value in zip(argv, argv[1:]):
+        if flag in ('--model', '--effort') and _CMD_META.search(str(value)):
+            return '%s %r: %s; call not started' % (flag[2:], value, _CMD_REFUSED)
+    return ''
+
+
 def _spawn_windows(argv, cwd, env, title, keep_open):
     # Text we did not write (a session title inside --append-system-prompt, a
     # prompt, a branch) must never reach cmd.exe's parser: the program is
