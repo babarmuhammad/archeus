@@ -13,13 +13,13 @@ def _task(key, state, **kw):
                  'state': state, 'depends_on': [], 'acceptance': [], 'version': 3}, **kw)
 
 
-def _app(capability='local'):
-    plan = {'id': 'pln_1', 'plan_version': 1, 'state': 'APPROVED', 'in_force': True,
+def _app(capability='local', first='READY', in_force=True, mission='EXECUTING'):
+    plan = {'id': 'pln_1', 'plan_version': 1, 'state': 'APPROVED', 'in_force': in_force,
             'current': True, 'waves': [['t1', 't3'], ['t2']], 'serialised': [],
-            'tasks': [_task('t1', 'READY'), _task('t2', 'PENDING', depends_on=['t1']),
+            'tasks': [_task('t1', first), _task('t2', 'PENDING', depends_on=['t1']),
                       _task('t3', 'RUNNING')]}
     app = _StubApp({
-        endpoints.get_mission(MID): {'id': MID, 'title': 'Ship', 'state': 'EXECUTING',
+        endpoints.get_mission(MID): {'id': MID, 'title': 'Ship', 'state': mission,
                                      'objective': 'o', 'version': 2},
         endpoints.get_mission_plan(MID): {'versions': [], 'plan': plan},
         endpoints.attention_items(): {'items': [], 'count': 0}, endpoints.digest(): {'groups': []},
@@ -62,3 +62,9 @@ def test_a_paired_client_gives_its_pin_or_is_told_why_not(capability, fields, of
     act = _acts(_app(capability))[0]
     assert [f[0] for f in act['fields']] == fields
     assert bool(act['disabled'] and 'no PIN' in act['disabled']) is off
+
+
+@pytest.mark.parametrize('kw, left', [({'first': 'SUCCEEDED'}, 2), ({'in_force': False}, 0),
+                                      ({'mission': 'COMPLETED'}, 0)])
+def test_nothing_is_offered_where_no_cancel_can_ever_work(kw, left):
+    assert len(_acts(_app(**kw))) == left

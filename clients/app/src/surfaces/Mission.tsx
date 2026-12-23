@@ -303,12 +303,14 @@ function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPla
   // a task's cancel needs the step-up PIN from a paired client, as the mission's (Q139)
   const capability = useRead<Sync>(paths.sync()).data?.client.capabilities.step_up;
   const needsPin = capability === 'pin';
+  const closed = (state: string) => ['SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED'].includes(state);
   return (
     <Loadable snap={snap} what="the plan">
       {(mp) => {
         if (!mp.plan) return <Empty>No plan yet: the mission is still being understood or planned.</Empty>;
         const p = mp.plan;
         const byKey = Object.fromEntries(p.tasks.map((t) => [t.key, t]));
+        const live = p.in_force === true && !['COMPLETED', 'CANCELLED', 'FAILED'].includes(mission.state);
         return (
           <>
             <Section title={`Plan v${p.plan_version}`}>
@@ -320,7 +322,7 @@ function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPla
                 {!p.current ? <span className="tag stale">planned from context that has changed: <Prose text={p.current_why} /></span> : null}
               </div>
               {typeof p.summary === 'string' ? <p className="provenance">Summary (planner, model-written): {p.summary}</p> : null}
-              {needsPin ? (
+              {needsPin && live && p.tasks.some((t) => !closed(t.state)) ? (
                 <label className="pin">
                   This client’s PIN (cancelling a task from a paired client needs it)
                   <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
@@ -337,7 +339,7 @@ function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPla
                         const said = taskCancel(mission.state, p.in_force === true, p.tasks, k);
                         return (
                           <TaskRow key={k} t={t} byKey={byKey}>
-                            <ActionButton
+                            {live && !closed(t.state) ? <ActionButton
                               label="Cancel task"
                               scope="control"
                               kind="danger"
@@ -346,7 +348,7 @@ function PlanTab({ snap, mission }: { snap: ReturnType<typeof useRead<MissionPla
                               sig={`${t.version}:${needsPin ? pin : ''}`}
                               run={(key) => api.cancelTask(send(), t.id, { idempotency_key: key, expected_version: t.version, step_up: needsPin ? pin : undefined })}
                               reread={[paths.getMissionPlan(mission.id), paths.getMission(mission.id), paths.listMissions(), paths.listApprovals({ mission: mission.id }), paths.attentionItems()]}
-                            />
+                            /> : null}
                           </TaskRow>
                         );
                       })}

@@ -54,6 +54,7 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'mission.all_cancelled': 'Every task was cancelled',
                     'mission.task_cancelled': 'Blocked after a task was cancelled',
                     'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
+ENDED_MISSION = ('COMPLETED', 'CANCELLED', 'FAILED')
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
                      'drift': 'architecture', 'automation': 'automation',
@@ -1490,16 +1491,19 @@ def plan_tab(app, doc, m, mp):
                 continue
             after = [d for d in t.get('depends_on') or () if d in by_key]
             said = P.task_cancel(m.get('state'), p.get('in_force'), p['tasks'], k)
-            act = Act('X', 'Cancel task', 'control', _cancel_task(app, t),
-                      reread=reread, disabled=said['why'] or cannot, fields=pin,
-                      confirm=clean_title(said['confirm']), ident='cancel:' + t['id'])
+            closed = (t['state'] in ('SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED')
+                      or not p.get('in_force') or m.get('state') in ENDED_MISSION)
+            acts = [] if closed else [
+                Act('X', 'Cancel task', 'control', _cancel_task(app, t),
+                    reread=reread, disabled=said['why'] or cannot, fields=pin,
+                    confirm=clean_title(said['confirm']), ident='cancel:' + t['id'])]
             doc.add('    ' + app.st.badge('task', t['state']) + '  ' + T(app, t['key'])
                     + '  ' + T(app, t['title']) + '  ' + T(app, t['kind'], 'text-2')
                     + (app.st.paint('  after ', 'text-2') + T(app, ', '.join(after), 'text-2')
                        if after else '')
                     + (app.st.paint('  merge: ', 'text-2')
                        + T(app, t['integration_state'].lower(), 'text-2')
-                       if t.get('integration_state') else ''), acts=[act])
+                       if t.get('integration_state') else ''), acts=acts)
     ser = p.get('serialised') or []
     if ser:
         doc.hint('Added by Core so tasks that may touch the same files run one after the '
