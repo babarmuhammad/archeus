@@ -141,6 +141,10 @@ def decode(cls, record):
     decoded = entities.DECODED.set(True)
     try:
         entity = cls.from_dict(data)
+    except ValueError as e:
+        if type(e) is not ValueError:       # a subclass says more than its text
+            raise
+        raise ValueError('%s row %s: %s' % (table(cls), data.get('id'), e)) from e
     finally:
         entities.DECODED.reset(decoded)
         entities.STORED.reset(token)
@@ -190,7 +194,8 @@ def listed(conn, cls, *, after_rowid=None, unreadable=None, **eq):
         try:
             out.append(decode(cls, r))
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
-            log.warning('skipped an unreadable %s row %s: %s', table(cls), r['id'], err)
+            log.warning('skipped an unreadable %s row %s: %s', table(cls), r['id'],
+                        err.__cause__ or err)
             if unreadable is not None:
                 unreadable.append(r)
     return out
