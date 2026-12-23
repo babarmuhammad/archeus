@@ -252,11 +252,11 @@ function VerificationDecision({ item }: { item: AttentionItem }) {
         <a href={objectHref('verification', item.ref.id)}>Evidence</a>
         {item.mission_id ? <> · <a href={objectHref('mission', item.mission_id, 'evidence')}>Mission</a></> : null}
       </p>
-      {human && ask.also.length ? (
+      {human && ask.open.length ? (
         <>
-          <p>It also asks you to judge:</p>
+          <p>{ask.lead}</p>
           <ul className="att-why">
-            {ask.also.map((text, n) => <li key={n}>{text}</li>)}
+            {ask.open.map((text, n) => <li key={n}>{text}</li>)}
           </ul>
         </>
       ) : null}

@@ -17,7 +17,7 @@ test('a judging-files request says the reason and every file, not the fixed sent
   for (const reason of [changed, unread]) {
     const ask = humanAsk(reason, [{ ...judging, text: reason }]);
     assert.equal(ask.why, reason);
-    assert.deepEqual(ask.also, []);
+    assert.deepEqual(ask.open, []);
     assert.doesNotMatch(ask.why, OLD);
   }
 });
@@ -25,13 +25,17 @@ test('a judging-files request says the reason and every file, not the fixed sent
 test('an ordinary criterion asked in the same request is shown with the files', () => {
   const ask = humanAsk(changed, [mine, judging]);
   assert.equal(ask.why, changed);
-  assert.deepEqual(ask.also, ['you like it']);
+  assert.deepEqual(ask.open, ['you like it']);
+  assert.match(ask.lead, /also/);
 });
 
-test('an ordinary human criterion keeps the old sentence', () => {
-  const ask = humanAsk(null, [mine]);
+test('an ordinary human criterion keeps the old sentence and says what to judge', () => {
+  const passed = { index: 1, text: 'tests pass', check: 'command', result: 'passed' };
+  const ask = humanAsk(null, [mine, passed]);
   assert.match(ask.why, OLD);
-  assert.deepEqual(ask.also, []);
+  assert.deepEqual(ask.open, ['you like it']);
+  assert.doesNotMatch(ask.lead, /also/);
+  assert.deepEqual(humanAsk(null, null).open, []);
 });
 
 test('the verification card renders that answer as plain, wrapping text', () => {
@@ -39,7 +43,7 @@ test('the verification card renders that answer as plain, wrapping text', () => 
   const card = src.slice(src.indexOf('function VerificationDecision('), src.indexOf('function KnowledgeProposal('));
   assert.match(card, /humanAsk\(item\.reason, fresh\.data\?\.criteria\)/);
   assert.match(card, /<p className="att-why">[\s\S]*?ask\.why/);
-  assert.match(card, /ask\.also\.map\(/);
+  assert.match(card, /ask\.open\.map\(/);
   assert.doesNotMatch(card, OLD);
   const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
   assert.match(css, /\.att-why \{[^}]*overflow-wrap: anywhere;/);

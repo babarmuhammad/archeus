@@ -24,7 +24,8 @@ export function start(root: string): Walk {
 
 /** The walk moved to *at*, remembering where it came from. */
 export function cross(w: Walk, at: string): Walk {
-  return { at, sel: 0, trail: [...w.trail, w.at].slice(-MAX_TRAIL) };
+  // a search can land where the walk already is: no step to go back over
+  return { at, sel: 0, trail: at === w.at ? w.trail : [...w.trail, w.at].slice(-MAX_TRAIL) };
 }
 
 export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string): { walk: Walk; command: Command } {
