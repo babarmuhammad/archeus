@@ -318,6 +318,10 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     opted_plugins = sorted({n for _o, k, n in opt_ins if k == 'plugin'})
     opted_mcp = sorted({(o, n) for o, k, n in opt_ins if k == 'mcp'})
     pinned = {n: d for o, k, n, d in pins if (o, k) == ('project', 'mcp')}
+    if home is None:
+        # with no recorded folder the CLI falls back to the default login: its settings
+        # are another login's, and no list or inventory has read them
+        opted_sources.discard('user')
     if isolated:
         # an isolated CLI reads its private config dir, not the home: the home's
         # own source cannot load there, opted in or not

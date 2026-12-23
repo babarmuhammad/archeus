@@ -362,3 +362,54 @@ def test_the_sentence_about_two_servers_of_one_name_is_what_a_run_gets(w):
     assert used() == SERVER['command']           # both on: the account's
     assert 'when both are switched on' in _items(w, w.acc)['mcp', 'gh']['elsewhere']
     assert 'not this one' in _items(w, w.prj)['mcp', 'gh']['elsewhere']
+
+
+def test_an_account_without_a_folder_loads_no_settings_whatever_was_switched_on(w):
+    # without a folder the CLI would read the default login's settings, which this list never saw
+    acc = _post(w, '/v1/accounts', harness_id='fake', label='No folder', auth_kind='api_key').json()['id']
+    row = _items(w, acc)['source', 'user']
+    assert (row['fixed'], row['confirm']) == (
+        'Archeus has no settings of this account to load, so there is nothing to switch on.', None)
+    _switch(w, acc, 'source', 'user', True)                     # by an older client
+    row = _items(w, acc)['source', 'user']
+    assert (row['on'], row['opted_in'], row['fixed']) == (False, True, None)
+    assert row['state'] == 'switched on here, but not loaded'
+    flags = sources.take(None, w.root, (('account', 'source', 'user'),))['flags']
+    assert flags['setting_sources'] == []
+
+
+def test_a_copy_read_only_in_part_still_counts_what_was_read(w):
+    _account(w, 'other', {'docs@mkt': {'hooks/hooks.json': {'hooks': HOOKS},
+                                       '.mcp.json': '{broken', 'skills/write/SKILL.md': '# write'}})
+    row = _items(w, w.prj)['plugin', 'docs@mkt']
+    assert row['brings'] == '1 hook, 1 skill' and '1 hook' in row['confirm']
+    assert 'An installed copy could not be read in full, so more may run.' in row['note']
+
+
+def test_an_off_plugin_is_not_said_to_be_loaded(w):
+    _account(w, 'bare', {})
+    row = _items(w, w.prj)['plugin', 'tool@mkt']
+    assert not row['on'] and row['note'].startswith('When switched on, a run loads it only on')
+    _switch(w, w.prj, 'plugin', 'tool@mkt', True)
+    assert _items(w, w.prj)['plugin', 'tool@mkt']['note'].startswith('A run loads it only on')
+
+
+def test_two_accounts_of_one_label_are_two_accounts(w):
+    bare = os.path.join(w.tmp, 'bare')
+    os.makedirs(bare)
+    _post(w, '/v1/accounts', harness_id='fake', label='Work', auth_kind='api_key', home_ref=bare)
+    assert 'only on account Work' in _items(w, w.prj)['plugin', 'tool@mkt']['note']
+
+
+def test_an_account_without_a_folder_is_not_said_to_load_a_plugin(w):
+    acc = _post(w, '/v1/accounts', harness_id='fake', label='No folder', auth_kind='api_key').json()['id']
+    _switch(w, acc, 'plugin', 'tool@mkt', True)
+    assert _items(w, w.prj)['plugin', 'tool@mkt']['elsewhere'] is None
+
+
+def test_what_archeus_added_asks_too_before_it_is_switched_on_again(w):
+    for k, n in (('verify', 'baseline'), ('context', 'injection')):
+        _switch(w, w.prj, k, n, True)
+        assert _items(w, w.prj)[k, n]['confirm'] is None
+        _switch(w, w.prj, k, n, False)
+        assert _items(w, w.prj)[k, n]['confirm'].startswith('Switch on %s' % n)

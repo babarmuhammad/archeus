@@ -51,7 +51,8 @@ def _others(conn, kind):
             continue
         if other == 'account' and not _claude(e):
             continue
-        out.append({'label': '%s %s' % (other, e.label if other == 'account' else e.name),
+        out.append({'owner': other,
+                    'label': '%s %s' % (other, e.label if other == 'account' else e.name),
                     'home': _home(e) if other == 'account' else None,
                     'root': None if other == 'account' else next(iter(e.root_paths), None),
                     'opts': opts, 'pins': optins.pins(conn, **ids_)})
@@ -85,7 +86,7 @@ def facts(conn, owner_id):
         else:
             f['home'] = _home(e)
         f['homes'] = [(None, f['home'])] if f['home'] else []
-        f['accounts'] = []
+        f['accounts'] = 0
         return f
     f['root'] = e.root_paths[0] if e.root_paths else None
     f['notes'].append(
@@ -93,7 +94,7 @@ def facts(conn, owner_id):
         'is not committed is not there.' if f['root'] else
         'This project records no folder, so nothing is read from it.')
     claude = [r.entity for r in rows.listed(conn, entities.Account) if _claude(r.entity)]
-    f['accounts'] = [a.label for a in claude]
+    f['accounts'] = len(claude)
     f['homes'] = [(a.label, _home(a)) for a in claude if a.home_ref]
     return f
 
@@ -116,8 +117,8 @@ def _sha(root):
 
 
 def _merged(copies):
-    """(hooks, MCP servers, skills, whether the copies differ) over every copy
-    that could be read: the largest set any account would load."""
+    """(hooks, MCP servers, skills, whether the copies differ) over every copy, also
+    what was read of a copy with a broken file: the largest set any account would load."""
     sets = [(Counter(c['hooks']), Counter(c['mcp']), Counter(c['skills'])) for c in copies]
     hooks, mcp, skills = Counter(), Counter(), Counter()
     for h, m, s in sets:
@@ -132,8 +133,8 @@ def _loaded_by(other):
     plugins = {n for _o, k, n in other['opts'] if k == 'plugin'}
     plugins |= {i['name'] for i in inv if i['type'] == 'plugin' and i['source'] in sources.SOURCES
                 and i['status'] in sources.LOADED}
-    if other['home']:
-        plugins = {n for n in plugins if sources.plugin_dir(other['home'], n)}
+    if other['owner'] == 'account':
+        plugins = {n for n in plugins if other['home'] and sources.plugin_dir(other['home'], n)}
     return plugins, {i['name'] for i in inv if i['type'] == 'mcp_server'
                      and i['source'] in ('user', 'project') and i['status'] in sources.LOADED}
 
@@ -204,7 +205,7 @@ def available(f):
         for c in copies:
             unreadable += [('plugin %s: %s' % (_clean(name), rel), err)
                            for rel, err in c['errors']]
-        hooks, mcp, skills, differ = _merged([c for c in copies if not c['errors']] or copies)
+        hooks, mcp, skills, differ = _merged(copies)
         hooks_of[name] = hooks
         known = any(not c['errors'] for c in copies)
         mine_opted = ('plugin', name) in opted
@@ -233,12 +234,15 @@ def available(f):
             notes = ['Not installed, so no run loads it.']
             if not mine_opted:
                 fixed = 'It is not installed.'
+        if known and any(c['errors'] for c in copies):
+            notes.append('An installed copy could not be read in full, so more may run.')
         if differ:
             notes.append('The installed copies differ; the largest set is shown.')
-        have = {label for label, _h in installed.get(name, ())}
-        if owner == 'project' and have and set(f['accounts']) - have:
-            notes.append('A run loads it only on %s: the other accounts do not have it.'
-                         % ', '.join('account %s' % a for a in sorted(have)))
+        have = [label for label, _h in installed.get(name, ())]
+        if owner == 'project' and have and len(have) < f['accounts']:
+            notes.append('%s run loads it only on %s: the other accounts do not have it.' % (
+                'A' if mine_opted or by else 'When switched on, a',
+                ', '.join('account %s' % a for a in sorted(set(have)))))
         also = who(0, name)
         add('plugin', name, ', '.join(where) or 'switched on by name',
             managed or bool(found and (mine_opted or by)), fixed=fixed, note=' '.join(notes) or None,
@@ -255,7 +259,12 @@ def available(f):
                                                             'claude_md')}
         skills = [i['name'] for i in part if i['type'] == 'skill']
         theirs = sum(hooks_of.get(i['name'], 0) for i in part if i['type'] == 'plugin')
-        add('source', src, _SETTINGS[src][0], ('source', src) in opted, title=_SETTINGS[src][1],
+        # as `sources.take`: an account without a folder has no settings to load
+        nowhere = src == 'user' and not home
+        mine = ('source', src) in opted
+        add('source', src, _SETTINGS[src][0], mine and not nowhere, title=_SETTINGS[src][1],
+            fixed='Archeus has no settings of this account to load, so there is nothing to switch on.'
+            if nowhere and not mine else None,
             brings=_words(_count(n['hook'], 'hook'), _count(n['plugin'], 'plugin'),
                           _count(theirs, 'hook', ' from its plugins'),
                           _count(len(skills), 'skill'),
@@ -292,7 +301,9 @@ def available(f):
                           'on': on, 'state': '%s here' % ('switched on' if on else
                                                           'not switched on'),
                           'opted_in': on, 'fixed': None, 'note': None, 'brings': '',
-                          'skills': [], 'confirm': None, 'digest': None, 'elsewhere': None,
+                          'skills': [], 'digest': None, 'elsewhere': None,
+                          'confirm': None if on else
+                          'Switch on %s for the runs Archeus starts?' % name,
                           'opt_in_id': None})
 
     for d in ([os.path.join(home, 'skills')] if home else []) + (
