@@ -92,6 +92,68 @@ def handback_said(e, task):
                if e['report_status'] == 'report_missing' else 'with an incomplete report'))
 
 
+# ── a policy rule of the person's own ──
+
+_ONE_OF = {'branches': 'branch', 'paths': 'path', 'hosts': 'host', 'environments': 'environment'}
+_WARNING = {'DENY': 'A deny is locked: a more specific rule cannot undo it.',
+            'ALLOW': 'An allow lets agents act without asking you.',
+            'ALLOW_WITHIN_BOUNDARY':
+                'Inside these limits an allow lets agents act without asking you.'}
+
+
+def rule_form(d, today, missions):
+    """The rule a draft stands for, the action it is tried on, and why it cannot be sent
+    yet (the SPA's ruleForm). A project rule is tried inside that project's newest mission:
+    the simulation has no other way to say which project it is in. Core judges both."""
+    patterns = [x.strip() for x in d['patterns'].split(',') if x.strip()]
+    example = d['example'].strip()
+    where, limit = d['where'], d['limit']
+    limited = d['decision'] == 'ALLOW_WITHIN_BOUNDARY'
+    expires = d['expires']
+    why = ('Choose the %s.' % where if where != 'all' and not d['ref'] else
+           'Say which %s are allowed.' % limit if limited and not patterns else
+           'Give one %s to try the rule on.' % _ONE_OF[limit] if limited and not example else
+           'The expiry is today or later, written YYYY-MM-DD.'
+           if expires and not (re.match(r'\d{4}-\d{2}-\d{2}\Z', expires) and expires >= today)
+           else None)
+    mission = None
+    if where == 'mission':
+        mission = d['ref'] or None
+    elif where == 'project':
+        mine = [m['id'] for m in missions if m.get('project_id') == d['ref']]
+        mission = mine[-1] if mine else None
+    action = {'class': d['cls'], 'target': '(any)'}
+    if limited and example:
+        action.update({'paths': [example]} if limit == 'paths' else {_ONE_OF[limit]: example})
+    return {
+        'why': why,
+        'untried': ('This project has no mission yet, so the rule cannot be tried on it.'
+                    if where == 'project' and not mission else None),
+        'warning': _WARNING.get(d['decision']),
+        'rule': {'scope_level': {'all': 'USER', 'project': 'PROJECT', 'mission': 'MISSION'}[where],
+                 'scope_ref': None if where == 'all' else d['ref'],
+                 'action_class': d['cls'], 'decision': d['decision'],
+                 'boundary': {limit: patterns} if limited else None,
+                 'outside': d['outside'] if limited else 'ASK',
+                 'expires_at': expires + 'T23:59:59Z' if expires else None},
+        'action': action,
+        'mission_id': mission}
+
+
+def rule_limits(r):
+    """A rule's limits and expiry in words, '' when it has none."""
+    out = []
+    b = r.get('boundary')
+    if b:
+        out += ['only on %s %s' % (k.replace('_', ' '), ', '.join(v) if isinstance(v, list) else v)
+                for k, v in b.items()]
+        if r.get('outside') == 'DENY':
+            out.append('denied elsewhere')
+    if isinstance(r.get('expires_at'), str):
+        out.append('until ' + r['expires_at'][:10])
+    return ' · '.join(out)
+
+
 # ── connecting an account ──
 
 _LOGINS = {

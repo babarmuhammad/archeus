@@ -62,6 +62,72 @@ export function handbackSaid(e: { attempt: number; report_status?: unknown; hand
   return `Attempt ${e.attempt} of ${task} ended ${e.report_status === 'report_missing' ? 'without its report' : 'with an incomplete report'} (goal, decisions taken, next steps). The mission cannot be marked Done, your Accept included, until you waive the report with a reason.`;
 }
 
+// ── a policy rule of the person's own ──
+
+export interface RuleDraft {
+  where: 'all' | 'project' | 'mission';
+  ref: string;
+  cls: string;
+  decision: 'ALLOW' | 'ASK' | 'DENY' | 'ALLOW_WITHIN_BOUNDARY';
+  limit: 'branches' | 'paths' | 'hosts' | 'environments';
+  patterns: string;
+  outside: 'ASK' | 'DENY';
+  expires: string;
+  example: string;
+}
+
+const ONE_OF = { branches: 'branch', paths: 'path', hosts: 'host', environments: 'environment' };
+
+/** The rule a draft stands for, the action it is tried on, and why it cannot be sent yet.
+ * A project rule is tried inside that project's newest mission: the simulation has no other
+ * way to say which project it is in. Core judges both. */
+export function ruleForm(d: RuleDraft, today: string, missions: readonly { id: string; project_id?: string | null }[]) {
+  const patterns = d.patterns.split(',').map((x) => x.trim()).filter(Boolean);
+  const example = d.example.trim();
+  const limited = d.decision === 'ALLOW_WITHIN_BOUNDARY';
+  const why = d.where !== 'all' && !d.ref ? `Choose the ${d.where}.`
+    : limited && !patterns.length ? `Say which ${d.limit} are allowed.`
+    : limited && !example ? `Give one ${ONE_OF[d.limit]} to try the rule on.`
+    : d.expires && !(/^\d{4}-\d{2}-\d{2}$/.test(d.expires) && d.expires >= today) ? 'The expiry is today or later, written YYYY-MM-DD.'
+    : null;
+  const mission = d.where === 'mission' ? d.ref || null
+    : d.where === 'project' ? (missions.filter((m) => m.project_id === d.ref).at(-1)?.id ?? null) : null;
+  return {
+    why,
+    untried: d.where === 'project' && !mission ? 'This project has no mission yet, so the rule cannot be tried on it.' : null,
+    warning: d.decision === 'DENY' ? 'A deny is locked: a more specific rule cannot undo it.'
+      : d.decision === 'ALLOW' ? 'An allow lets agents act without asking you.'
+      : limited ? 'Inside these limits an allow lets agents act without asking you.' : null,
+    rule: {
+      scope_level: ({ all: 'USER', project: 'PROJECT', mission: 'MISSION' } as const)[d.where],
+      scope_ref: d.where === 'all' ? null : d.ref,
+      action_class: d.cls,
+      decision: d.decision,
+      boundary: limited ? { [d.limit]: patterns } : null,
+      outside: limited ? d.outside : ('ASK' as const),
+      expires_at: d.expires ? `${d.expires}T23:59:59Z` : null,
+    },
+    action: {
+      class: d.cls,
+      target: '(any)',
+      ...(!limited || !example ? {} : d.limit === 'paths' ? { paths: [example] } : { [ONE_OF[d.limit]]: example }),
+    },
+    mission_id: mission,
+  };
+}
+
+/** A rule's limits and expiry in words, '' when it has none. */
+export function ruleLimits(r: Record<string, unknown>): string {
+  const out: string[] = [];
+  const b = (r.boundary ?? null) as Record<string, string[] | string> | null;
+  if (b) {
+    for (const [k, v] of Object.entries(b)) out.push(`only on ${k.replace(/_/g, ' ')} ${Array.isArray(v) ? v.join(', ') : v}`);
+    if (r.outside === 'DENY') out.push('denied elsewhere');
+  }
+  if (typeof r.expires_at === 'string') out.push(`until ${r.expires_at.slice(0, 10)}`);
+  return out.join(' · ');
+}
+
 // ── connecting an account ──
 
 /** Where each harness keeps a login: its home variable, its program, how it asks, and

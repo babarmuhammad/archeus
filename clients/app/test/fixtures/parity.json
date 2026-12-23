@@ -3222,6 +3222,652 @@
     "t1 · Add"
    ],
    "out": null
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": null,
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "DENY",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": "A deny is locked: a more specific rule cannot undo it.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "DENY",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ALLOW",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "2027-01-31",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": "An allow lets agents act without asking you.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ALLOW",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": "2027-01-31T23:59:59Z"
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "2026-12-01",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": "The expiry is today or later, written YYYY-MM-DD.",
+    "untried": null,
+    "warning": null,
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": "2026-12-01T23:59:59Z"
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "project",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": "Choose the project.",
+    "untried": "This project has no mission yet, so the rule cannot be tried on it.",
+    "warning": null,
+    "rule": {
+     "scope_level": "PROJECT",
+     "scope_ref": "",
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "project",
+     "ref": "prj_1",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": null,
+    "rule": {
+     "scope_level": "PROJECT",
+     "scope_ref": "prj_1",
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": "msn_2"
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "project",
+     "ref": "prj_9",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": "This project has no mission yet, so the rule cannot be tried on it.",
+    "warning": null,
+    "rule": {
+     "scope_level": "PROJECT",
+     "scope_ref": "prj_9",
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "mission",
+     "ref": "msn_3",
+     "cls": "git_push",
+     "decision": "ASK",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": null,
+    "rule": {
+     "scope_level": "MISSION",
+     "scope_ref": "msn_3",
+     "action_class": "git_push",
+     "decision": "ASK",
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": "msn_3"
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "limit": "branches",
+     "patterns": "",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": "Say which branches are allowed.",
+    "untried": null,
+    "warning": "Inside these limits an allow lets agents act without asking you.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "boundary": {
+      "branches": []
+     },
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "limit": "branches",
+     "patterns": "archeus/*",
+     "outside": "ASK",
+     "expires": "",
+     "example": ""
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": "Give one branch to try the rule on.",
+    "untried": null,
+    "warning": "Inside these limits an allow lets agents act without asking you.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "boundary": {
+      "branches": [
+       "archeus/*"
+      ]
+     },
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "limit": "branches",
+     "patterns": "archeus/*, main",
+     "outside": "DENY",
+     "expires": "",
+     "example": "main"
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": "Inside these limits an allow lets agents act without asking you.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "boundary": {
+      "branches": [
+       "archeus/*",
+       "main"
+      ]
+     },
+     "outside": "DENY",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)",
+     "branch": "main"
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleForm",
+   "args": [
+    {
+     "where": "all",
+     "ref": "",
+     "cls": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "limit": "paths",
+     "patterns": "src/**",
+     "outside": "ASK",
+     "expires": "",
+     "example": "src/a.py"
+    },
+    "2026-12-23",
+    [
+     {
+      "id": "msn_1",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_2",
+      "project_id": "prj_1"
+     },
+     {
+      "id": "msn_3",
+      "project_id": null
+     }
+    ]
+   ],
+   "out": {
+    "why": null,
+    "untried": null,
+    "warning": "Inside these limits an allow lets agents act without asking you.",
+    "rule": {
+     "scope_level": "USER",
+     "scope_ref": null,
+     "action_class": "git_push",
+     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "boundary": {
+      "paths": [
+       "src/**"
+      ]
+     },
+     "outside": "ASK",
+     "expires_at": null
+    },
+    "action": {
+     "class": "git_push",
+     "target": "(any)",
+     "paths": [
+      "src/a.py"
+     ]
+    },
+    "mission_id": null
+   }
+  },
+  {
+   "fn": "ruleLimits",
+   "args": [
+    {
+     "boundary": null,
+     "outside": "ASK",
+     "expires_at": null
+    }
+   ],
+   "out": ""
+  },
+  {
+   "fn": "ruleLimits",
+   "args": [
+    {
+     "boundary": {
+      "branches": [
+       "archeus/*",
+       "main"
+      ]
+     },
+     "outside": "DENY",
+     "expires_at": "2027-01-31T23:59:59Z"
+    }
+   ],
+   "out": "only on branches archeus/*, main · denied elsewhere · until 2027-01-31"
   }
  ]
 }

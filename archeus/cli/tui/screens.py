@@ -993,11 +993,16 @@ def autonomy(app, doc):
                                                         {'idempotency_key': k}),
                 reread=[endpoints.get_policies()], ident='retire:' + r['id'],
                 confirm='Retire this rule: the policy stops applying it.')]
-        doc.add('  ' + T(app, '%s · %s → ' % (r['scope_level'], r['action_class']))
-                + T(app, r['decision'], bold=True)
+        limits = P.rule_limits(r)
+        on = r.get('scope_ref') if r['scope_level'] in ('PROJECT', 'MISSION') else None
+        name = on and ref_label(app, r['scope_level'].lower(), on)
+        doc.add('  ' + T(app, r['scope_level']) + (' ' + name if name else '')
+                + T(app, ' · %s → ' % r['action_class']) + T(app, r['decision'], bold=True)
+                + (T(app, ' · ' + limits, 'text-2') if limits else '')
                 + ('  ' + app.st.paint('locked', 'text-2') if r.get('locked') else '')
                 + ('  ' + app.st.paint('retired', 'state.paused') if r.get('retired_at') else ''),
                 acts=acts)
+    add_rule(app, doc, classes)
     unused_rules(app, doc, p['rules'])
     doc.h('What would happen if…')
     got = app.ui.get('simulation')
@@ -1007,7 +1012,7 @@ def autonomy(app, doc):
     doc.act('W', 'Simulate', 'observe',
             lambda k, v: app.core.post(endpoints.simulate_policy(),
                                        {'action': {'class': v['class'],
-                                                   'target': v.get('target') or None}}),
+                                                   'target': v.get('target') or '(any)'}}),
             fields=[('class', 'Action class (%s)' % ', '.join(classes), True),
                     ('target', 'Target (optional)', False)],
             done=keep, sent='Simulated — nothing was done.')
@@ -1018,6 +1023,98 @@ def autonomy(app, doc):
                 + app.st.paint(' (nothing was done)', 'text-2'))
     else:
         doc.empty('[W] asks the policy about one action; nothing is done.')
+
+
+_DECISION_WORDS = {'allow': 'ALLOW', 'ask': 'ASK', 'deny': 'DENY',
+                   'limit': 'ALLOW_WITHIN_BOUNDARY'}
+
+
+def add_rule(app, doc, classes):
+    """`N` tries a rule of the person's own with the route's extra rule; `V` saves that
+    same rule. A new try replaces the draft."""
+    doc.h('Add a rule')
+    tried = app.ui.get('rule_tried')
+
+    def listed(path, key):
+        return (app.read(path)['data'] or {}).get(key) or []
+
+    def run(key, v):
+        def text(k, empty=''):
+            return (v.get(k) or '').strip() or empty
+        where, said = text('where', 'all').lower(), text('decision').lower()
+        cls, limit = text('cls'), text('limit', 'branches').lower()
+        outside = text('outside', 'ask').upper()
+        missions = listed(endpoints.list_missions(), 'missions')
+        ref = text('ref')
+        why = None
+        if where not in ('all', 'project', 'mission'):
+            why = 'Applies to all, project or mission.'
+        elif said not in _DECISION_WORDS:
+            why = 'The decision is allow, ask, deny or limit.'
+        elif cls not in classes:
+            why = 'The action class is one of: %s.' % ', '.join(classes)
+        elif limit not in ('branches', 'paths', 'hosts', 'environments'):
+            why = 'A limit is on branches, paths, hosts or environments.'
+        elif outside not in ('ASK', 'DENY'):
+            why = 'Outside the limit it asks or denies.'
+        elif where != 'all' and ref:
+            rows, name = ((listed(endpoints.list_projects(), 'projects'), 'name')
+                          if where == 'project' else (missions, 'title'))
+            found = [x['id'] for x in rows if ref in (x['id'], x.get(name))]
+            if len(found) != 1:
+                why = 'Name exactly one %s, or give its id.' % where
+            else:
+                ref = found[0]
+        if why is None:
+            form = P.rule_form({'where': where, 'ref': '' if where == 'all' else ref, 'cls': cls,
+                                'decision': _DECISION_WORDS[said], 'limit': limit,
+                                'patterns': text('patterns'), 'outside': outside,
+                                'expires': text('expires'), 'example': text('example')},
+                               time.strftime('%Y-%m-%d', time.gmtime()), missions)
+            why = form['why']
+        if why:
+            raise CoreError(400, 'invalid_request', {'why': why})
+        got = None
+        if not form['untried']:
+            got = app.core.post(endpoints.simulate_policy(), {
+                'action': form['action'], 'mission_id': form['mission_id'],
+                'extra_rules': [form['rule']]})
+        return dict(form, got=got)
+
+    def keep(out, values):
+        app.ui['rule_tried'] = out
+    doc.act('N', 'Try a new rule', 'admin', run, done=keep, sent='Tried — nothing was saved.',
+            fields=[('where', 'Applies to: all (default), project or mission', False),
+                    ('ref', 'Which project or mission (name or id; empty for all)', False),
+                    ('cls', 'Action class (%s)' % ', '.join(classes), True),
+                    ('decision', 'Decision: allow, ask, deny or limit (allow within a limit)',
+                     True),
+                    ('limit', 'For limit: branches (default), paths, hosts or environments',
+                     False),
+                    ('patterns', 'For limit: allowed values, comma-separated (archeus/*, src/**)',
+                     False),
+                    ('outside', 'For limit: outside it ask (default) or deny', False),
+                    ('example', 'For limit: one value to try it on', False),
+                    ('expires', 'Expires at the end of (YYYY-MM-DD, UTC; empty: never)', False)])
+    if not tried:
+        doc.empty('[N] tries a rule first; nothing is saved until you save it.')
+        return
+    rule = tried['rule']
+    doc.add('  ' + T(app, '%s · %s → ' % (rule['scope_level'], rule['action_class']))
+            + T(app, rule['decision'], bold=True)
+            + T(app, ' · ' + P.rule_limits(rule) if P.rule_limits(rule) else '', 'text-2'))
+    if tried['warning']:
+        doc.hint(tried['warning'])
+    got = tried['got']
+    doc.para(tried['untried'] if got is None else 'With this rule the policy would decide %s: %s'
+             % (got['decision'], got['reason']))
+
+    def saved(out, values):
+        app.ui.pop('rule_tried', None)
+    doc.act('V', 'Save the rule', 'admin',
+            lambda k, v: app.core.post(endpoints.create_rule(), dict(rule, idempotency_key=k)),
+            done=saved, reread=[endpoints.get_policies()], ident='rule:' + json.dumps(rule),
+            confirm='Save this rule? It applies from now on.')
 
 
 def unused_rules(app, doc, rules):
