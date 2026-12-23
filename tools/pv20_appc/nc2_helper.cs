@@ -1,7 +1,8 @@
 // Helper for probe N-c2: one program, three roles. It is told a handle NUMBER, writes one marker to
 // it first of all, and reports what Windows said in <dir>\<tag>.<role>.txt as "name=value" lines.
-//   nc2_helper <chosen|bystander|grandchild> <handle> <dir> <tag>
-// chosen: then removes inheritance, starts the grandchild with inheritance on, and ends.
+//   nc2_helper <chosen|bystander|grandchild> <handle> <dir> <tag> [grandchild]
+// chosen: with "grandchild", then removes inheritance, starts the grandchild with inheritance on,
+// and ends; without it (the control), just ends.
 // bystander and grandchild: then stay alive until the probe's Job ends them.
 // Exit codes of chosen: 0 done, 101 inheritance not removed, 102 grandchild not started, 103 write failed.
 // Build: %SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -optimize+ nc2_helper.cs
@@ -35,6 +36,7 @@ static class Helper {
       Say("file_type", GetFileType(h));
       if (role != "chosen") { Save(result); Thread.Sleep(120000); return 0; }
       int code = ok ? 0 : 103;
+      if (a.Length < 5 || a[4] != "grandchild") { Save(result); return code; }
       if (!SetHandleInformation(h, 1, 0)) { Say("noinherit_err", Marshal.GetLastWin32Error()); code = 101; }
       else {
         var si = new StartupInfo(); si.cb = Marshal.SizeOf(typeof(StartupInfo));

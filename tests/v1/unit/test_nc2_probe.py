@@ -30,7 +30,7 @@ def good():
                  'grandchild_write': (0, 6), 'chosen_identity': True, 'bystander_identity': True},
         'control': {'host_closed': True, 'chosen_exit': 0, 'read_end': 'timeout',
                     'received': P.marker('control', 'chosen') + P.marker('control', 'bystander'),
-                    'grandchild_exit': P.ALIVE, 'bystander_exit': P.ALIVE, 'bystander_end': 1,
+                    'grandchild_started': False, 'bystander_exit': P.ALIVE, 'bystander_end': 1,
                     'read_end_after': 'broken', 'chosen_identity': True,
                     'bystander_identity': True},
     }
@@ -107,7 +107,8 @@ def test_each_inconclusive_name(where, key, value, name):
 CONTROL_FAULTS = [
     ('host_closed', False), ('chosen_exit', 103), ('chosen_identity', False),
     ('bystander_identity', False), ('received', P.marker('control', 'chosen')),
-    ('received', P.marker('control', 'bystander')), ('grandchild_exit', 0),
+    ('received', P.marker('control', 'bystander')), ('grandchild_started', True),
+    ('grandchild_started', None),
     ('read_end', 'broken'), ('read_end', 'error 5'), ('bystander_exit', 0), ('bystander_end', None),
     ('read_end_after', 'timeout'), ('read_end_after', None),
 ]
@@ -168,7 +169,8 @@ def test_read_reports_any_other_error_by_number():
 class Fake:
     """Processes are dicts; a pipe breaks when nobody alive holds its client end."""
 
-    def __init__(self, root, leak=(), probe_keeps=False, raise_at=None):
+    def __init__(self, root, leak=(), probe_keeps=False, raise_at=None, always_spawns=False):
+        self.always_spawns = always_spawns
         self.root, self.leak, self.probe_keeps, self.raise_at = root, set(leak), probe_keeps, raise_at
         self.log, self.procs, self.pipes, self.pid, self.handles = [], [], {}, 100, {}
         self.open_clients, self.closed_jobs, self.loopback = set(), 0, ['same', 'same']
@@ -199,14 +201,15 @@ class Fake:
         return name, client
 
     def create_suspended(self, argv, env, cwd, sid, out, extra=()):
-        _, role, handle, out_dir, tag = argv
+        _, role, handle, out_dir, tag = argv[:5]
         self._step('create', tag, role)
         assert int(handle) in self.open_clients, 'created after the probe closed its copy'
         pipe = next(p for p in self.pipes.values() if p['client'] == int(handle))
         self.pid += 1
         proc = {'pid': self.pid, 'process': self.pid * 10, 'role': role, 'tag': tag, 'pipe': pipe,
                 'out_dir': out_dir, 'code': None, 'waited': False,
-                'holds': int(handle) in extra or (tag, role) in self.leak}
+                'holds': int(handle) in extra or (tag, role) in self.leak,
+                'spawns': self.always_spawns or list(argv[5:]) == ['grandchild']}
         self.procs.append(proc)
         return proc
 
@@ -235,13 +238,16 @@ class Fake:
         if proc['role'] == 'bystander':
             self._write(proc)
             return
+        proc['code'] = 0
+        if not proc['spawns']:
+            self._write(proc)
+            return
         self.pid += 1
-        grandchild = dict(proc, pid=self.pid, process=self.pid * 10, role='grandchild',
+        grandchild = dict(proc, pid=self.pid, process=self.pid * 10, role='grandchild', code=None,
                           holds=(proc['tag'], 'grandchild') in self.leak)
         self.procs.append(grandchild)
         self._write(proc, grandchild_pid=grandchild['pid'])
         self._write(grandchild)
-        proc['code'] = 0
 
     def wait(self, proc, seconds):
         handle = proc['process']
@@ -318,6 +324,8 @@ def test_a_handle_given_to_the_chosen_alone_passes(tmp_path, helper):
     assert rec['checks']['main']['handle'] == 0x4000
     assert rec['checks']['main']['reports']['bystander']['write_err'] == '6'
     assert rec['checks']['control']['read_end_after'] == 'broken'
+    assert [(p['tag'], p['role']) for p in b.procs if p['role'] == 'grandchild'] == [
+        ('main', 'grandchild')]
     assert SID not in json.dumps(rec) and str(helper) not in json.dumps(rec)
 
 
@@ -447,3 +455,16 @@ def test_the_added_bindings_call_windows_as_meant(monkeypatch):
     assert b.wait(proc, 0) is None and calls == [('wait', 4, 0)]
     fake.PeekNamedPipe = note('peek', (0, 0))
     assert b.read_pipe('s', 0) == (b'', 'timeout')
+
+
+def test_a_grandchild_that_really_gets_the_handle_fails(tmp_path, helper):
+    # a broken hand-over gives it the handle wherever a grandchild is started
+    _, rec = run(tmp_path, helper, leak=[('main', 'grandchild'), ('control', 'grandchild')])
+    assert rec['verdict'] == FAIL, rec['reasons']
+    assert 'a marker of the grandchild arrived' in rec['reasons']
+
+
+def test_a_grandchild_started_in_the_control_is_inconclusive(tmp_path, helper):
+    _, rec = run(tmp_path, helper, always_spawns=True)
+    assert rec['verdict'] == INCONCLUSIVE
+    assert any('a grandchild was started' in r for r in rec['reasons']), rec['reasons']

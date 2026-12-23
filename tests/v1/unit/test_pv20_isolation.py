@@ -1882,7 +1882,6 @@ PROFILE_ALLOWED = {
     ISOLATION: ('create_profile', 'delete_profile'),
     'archeus/node/win32_appcontainer.py': ('SIGNATURES',),
     'tools/pv20_appc/na_probe.py': ('native_bindings',),
-    'tools/pv20_appc/nc_probe.py': ('native_bindings',),
     'tools/pv20_appc/nd0_probe.py': ('native_bindings',),
 }
 

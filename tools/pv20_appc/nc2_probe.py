@@ -46,8 +46,8 @@ def plan(helper):
         'bystander (does not) are created suspended in the job; the probe closes its copy, resumes',
         'chosen writes a marker, removes inheritance, starts a grandchild and ends (wait %ss); '
         'the probe reads until the pipe breaks or %ss pass' % (CHOSEN_END_S, BREAK_S),
-        'control, second pipe: the bystander holds the client end too: no break for %ss while it '
-        'lives, a break within %ss once it is ended' % (BREAK_S, BREAK_S),
+        'control, second pipe: no grandchild, and the bystander holds the client end too: no break '
+        'for %ss while it lives, a break within %ss once it is ended' % (BREAK_S, BREAK_S),
         'snapshot before and after: loopback exemptions, profile list',
         'cleanup in finally: close pipes, close job, wait for every process, delete profile',
         'native path only with --run and %s set to the commit of %s' % (OWNER_ENV, DOC),
@@ -109,7 +109,7 @@ def control_faults(c):
          'a token was not this AppContainer'),
         (marker('control', 'chosen') in received, 'the chosen marker did not arrive'),
         (marker('control', 'bystander') in received, 'the marker of the bystander did not arrive'),
-        (c.get('grandchild_exit') == ALIVE, 'the grandchild was not alive'),
+        (c.get('grandchild_started') is False, 'a grandchild was started'),
         (c.get('read_end') == 'timeout', 'the first read ended with %s' % c.get('read_end')),
         (c.get('bystander_exit') == ALIVE, 'the bystander was not alive'),
         (c.get('bystander_end') is not None, 'the bystander did not end when it was ended'),
@@ -177,7 +177,10 @@ def run_pipe(b, job, sid, root, helper, pipe, tag, bystander_holds, procs, ends,
     # step 2: both suspended, inheritance on, while the client end is inheritable.
     # Nothing else may create a process until the probe's copy is closed.
     for role, extra in (('chosen', (client,)), ('bystander', (client,) if bystander_holds else ())):
-        spec = launch_spec([helper, role, str(client), str(out_dir), tag], out_dir, child_env(root))
+        argv = [helper, role, str(client), str(out_dir), tag]
+        if role == 'chosen' and not bystander_holds:     # step 7: the control has no grandchild
+            argv.append('grandchild')
+        spec = launch_spec(argv, out_dir, child_env(root))
         proc = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid,
                                   root / ('%s.%s.out' % (tag, role)), extra=extra)
         try:
@@ -218,12 +221,14 @@ def run_pipe(b, job, sid, root, helper, pipe, tag, bystander_holds, procs, ends,
         if pid in b.job_pids(job):                            # the handle is that process still
             facts['grandchild_exit'] = b.exit_code({'process': handle})
     # the grandchild may write after the break, so its report is waited for
+    writers = ('bystander',) if bystander_holds else ('bystander', 'grandchild')
     deadline = time.monotonic() + RESULT_S
-    while (not (report('bystander') and report('grandchild'))) and time.monotonic() < deadline:
+    while not all(report(role) for role in writers) and time.monotonic() < deadline:
         time.sleep(POLL_S)
-    for role in ('bystander', 'grandchild'):
+    for role in writers:
         facts[role + '_write'] = write_of(report(role))
     facts['reports'] = {role: report(role) for role in ('chosen', 'bystander', 'grandchild')}
+    facts['grandchild_started'] = pid is not None or bool(facts['reports']['grandchild'])
 
     if bystander_holds:
         facts['bystander_exit'] = b.exit_code(bystander)      # alive at the end of the window?

@@ -252,12 +252,12 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 4. The bystander writes one marker to that handle number and returns the Windows error. It then stays alive.
 5. The chosen program writes its own marker, removes inheritance from the handle, starts a grandchild with inheritance on, and ends. The grandchild tries the handle number too, returns the error and stays alive.
 6. The server reads until the pipe breaks or 10 s pass, then records which of the three processes are alive.
-7. Control, in the same run and on a second pipe: the same steps, except that the bystander's handle list does hold the client end. The server must *not* see a broken pipe while the bystander lives, and must see it once the bystander is ended.
+7. Control, in the same run and on a second pipe: the same steps, with two differences. The bystander's handle list does hold the client end, and no grandchild is started: the chosen program writes its marker and ends. This is because a grandchild that really was given the handle would keep the control pipe open too, and the result would be INCONCLUSIVE where it must be FAIL. The server must see no broken pipe for 10 s while the bystander lives, and must see a broken pipe within 10 s once the bystander is ended.
 8. Cleanup and snapshot.
 
 **PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with a recorded error; both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
 
-**FAIL, any one:** a marker of the bystander or of the grandchild arrived; the pipe did not break within 10 s although the chosen program had ended, the host's copy was closed and the control worked.
+**FAIL, any one:** a marker of the bystander or of the grandchild arrived; the pipe did not break within 10 s although the chosen program had ended and the host's copy was closed. Both FAIL lines count only when the control behaved as step 7 says. When it did not, what was seen is recorded and the result is INCONCLUSIVE.
 
 **INCONCLUSIVE:** everything else, by name: a child that could not start or ended early, an API error outside the ones above, a control that did not behave as step 7 says, a cleanup difference.
 
@@ -265,7 +265,7 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 
 **Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b, which stays required: N-b shows that another container cannot *open* the pipe, N-c2 that no other program is *given* it.
 
-**Status:** rules only. The script is not written and nothing has run. `tools/pv20_appc/nc_probe.py` belongs to the older text and is not to be run.
+**Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes only and nothing has run. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
 
 ### 5.1 The older N-c
 
@@ -517,7 +517,7 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 4. **N-d** (CLI hop, relay-in-container per A-Q1-1206). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
 
-The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc_probe.py`). None has run; each `--run` path refuses without its owner env value.
+The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc2_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc2_probe.py`); each `--run` path refuses without its owner env value. `nc2_probe.py` has not run. `nc_probe.py` was removed (section 5.0).
 
 Build plan Q1 recommended N-d first (`:179`). The owner has not adopted that order: the order above follows A-ND0-1206, and N-d stays after N-a to N-c, for the reason in section 6. Any other order needs the owner's written word before the run.
 
