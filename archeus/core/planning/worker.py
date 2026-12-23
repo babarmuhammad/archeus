@@ -25,6 +25,7 @@ the other). Nothing here authorises, routes, dispatches, executes or verifies.
 """
 
 import logging
+import sqlite3
 
 from ...infra import paths
 from ...infra.db import rows
@@ -47,6 +48,10 @@ CONSUMER = 'plan'
 #: failed rounds on one event before it is recorded quarantined (owner Q312; as automation/worker.py)
 MAX_ATTEMPTS = 3
 STALE_TRIES = 3         # planner calls one round may spend on answers gone stale
+#: failures that may pass by themselves, so a round gets one more try (Q446): a call that
+#: timed out or had no account or process, and a read that failed
+PASSING_CALLS = ('timeout', 'unavailable')
+PASSING_ERRORS = (OSError, sqlite3.OperationalError)
 #: the events that plan waiting missions again -> the kind of wait each answers
 RETRIES = {'provider_terms.decided': 'call', 'policy_rule.created': 'policy',
            'policy_rule.retired': 'policy', 'user.updated': 'policy'}
@@ -108,7 +113,7 @@ class Planner:
             log.exception('planning for event %d failed', e.seq)
             why = redact('%s: %s' % (type(x).__name__, x))
             tries = self.failures.get(e.seq, 0) + 1
-            if tries < MAX_ATTEMPTS:
+            if tries < MAX_ATTEMPTS + isinstance(x, PASSING_ERRORS):
                 self.failures[e.seq] = tries
                 raise consumers.Hold        # the batch stops here; the event comes round again
             self.failures.pop(e.seq, None)
@@ -185,7 +190,7 @@ class Planner:
                 fault = redact('%s: %s' % (type(x).__name__, x))
                 key = (mid, seq)
                 tries = self.failures.get(key, 0) + 1
-                if tries < MAX_ATTEMPTS:
+                if tries < MAX_ATTEMPTS + isinstance(x, PASSING_ERRORS):
                     self.failures[key] = tries
                     held = True                 # the other missions still plan this pass
                     continue
@@ -200,9 +205,9 @@ class Planner:
         """One planning round; returns what it did. A project or a cited item that moves
         during the call makes its answer stale and starts no round of its own, so the
         round asks again, and says so on the mission when it keeps happening."""
-        did = None
+        did, spare = None, [True]       # the one retry of a passing call failure
         for _ in range(STALE_TRIES):
-            got, stale = self._plan(mission_id, round_seq, why)
+            got, stale = self._plan(mission_id, round_seq, why, spare)
             if stale is None:           # a skip now means the stale answer was the last word
                 return did if did and got.startswith('skip') else got
             did = 'stale: %s' % stale   # *got* reads like a success, and nothing was recorded
@@ -210,7 +215,7 @@ class Planner:
                           '%d planning calls; last: %s' % (STALE_TRIES, stale))
         return did
 
-    def _plan(self, mission_id, round_seq, why):
+    def _plan(self, mission_id, round_seq, why, spare):
         """(what one try of the round did, why its answer was stale or None)."""
         with self.db.read() as conn:
             row = rows.get(conn, entities.Mission, mission_id)
@@ -235,13 +240,15 @@ class Planner:
             lines, facts = planner.describe(conn, pkg, m,
                                             scrub=lambda t: scrub_text(redact(t), homes))
             replan = _replan(conn, m, why, homes)
-        c = self.calls.run(purpose='planner', source={'kind': 'mission', 'id': mission_id},
-                           workspace_id=m.workspace_id, project_id=m.project_id,
-                           prompt=planner.prompt(m, lines, replan=replan),
-                           schema=planner.SCHEMA,
-                           check=lambda p: planner.check(p, facts, criteria=m.success_criteria),
-                           workdir=paths.fresh_call_dir, context_package_id=pkg_id,
-                           no_tools=True)
+        ask = dict(purpose='planner', source={'kind': 'mission', 'id': mission_id},
+                   workspace_id=m.workspace_id, project_id=m.project_id,
+                   prompt=planner.prompt(m, lines, replan=replan), schema=planner.SCHEMA,
+                   check=lambda p: planner.check(p, facts, criteria=m.success_criteria),
+                   workdir=paths.fresh_call_dir, context_package_id=pkg_id, no_tools=True)
+        c = self.calls.run(**ask)
+        if c.state in PASSING_CALLS and spare:
+            spare.pop()
+            c = self.calls.run(**ask)
         base = dict(mission_id=mission_id, during=state, round_seq=round_seq)
         if c.state != 'ok':
             self._do(self.planning.note, outcome=c.state, detail=c.detail,

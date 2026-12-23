@@ -631,7 +631,11 @@ def review_stopped(conn, mission_id, plan):
     failed = [r for r in _where(conn, entities.RouteDecision, purpose='review')
               if r.entity.source is not None and r.entity.source.id == mission_id
               and r.created_at >= plan.created_at
-              and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok']
+              and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok'
+              # a call that found no resource past its ban is not a round that failed: the
+              # reviewer asks again without the ban, or keeps every objection (Q446, Q449)
+              and not (r.entity.outcome.get('state') == 'unavailable'
+                       and (r.entity.requirements or {}).get('forbidden'))]
     if len(failed) >= REVIEW_CALL_ATTEMPTS:
         return 'The model review failed %d times.' % len(failed)
     said = conn.execute("SELECT payload FROM events WHERE subject_kind = 'mission' AND "
