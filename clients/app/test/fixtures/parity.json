@@ -2941,6 +2941,227 @@
     "why": null,
     "confirm": "Cancel task t1 · Only. A cancelled task does not come back. No other task depends on it. That leaves no task to run, so there will be no result and the mission will be blocked."
    }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    ""
+   ],
+   "out": {
+    "why": null,
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "api_key",
+    "/srv/work"
+   ],
+   "out": {
+    "why": null,
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": "For Claude Code, Archeus can only check a subscription sign-in."
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "relative/dir"
+   ],
+   "out": {
+    "why": "Give the full path of the folder, not a shortened one.",
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "~/x"
+   ],
+   "out": {
+    "why": "Give the full path of the folder, not a shortened one.",
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "C:\\acc"
+   ],
+   "out": {
+    "why": null,
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "\\\\host\\share"
+   ],
+   "out": {
+    "why": null,
+    "hint": "Leave the folder empty to use the login Claude Code already has on the computer running Archeus (normally the .claude folder in your user folder). A second account needs its own folder.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "pi",
+    "api_key",
+    ""
+   ],
+   "out": {
+    "why": "pi needs the full path of its folder.",
+    "hint": "pi needs its folder, as a full path (normally .pi/agent in your user folder).",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "pi",
+    "subscription_oauth",
+    "/srv/pi"
+   ],
+   "out": {
+    "why": null,
+    "hint": "pi needs its folder, as a full path (normally .pi/agent in your user folder).",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountForm",
+   "args": [
+    "constructor",
+    "api_key",
+    ""
+   ],
+   "out": {
+    "why": null,
+    "hint": "Leave the folder empty for this harness’s default login.",
+    "note": null
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "AVAILABLE",
+    ""
+   ],
+   "out": {
+    "text": "Login found. Archeus can use this account.",
+    "steps": []
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "UNVERIFIED",
+    ""
+   ],
+   "out": {
+    "text": "Added. Archeus could not check the login, so no work is sent to this account.",
+    "steps": []
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "claude_code",
+    "api_key",
+    "UNAUTHENTICATED",
+    ""
+   ],
+   "out": {
+    "text": "Added, but no login was found. For Claude Code, Archeus can only check a subscription sign-in.",
+    "steps": []
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "UNAUTHENTICATED",
+    ""
+   ],
+   "out": {
+    "text": "Added, but no login was found. Log in as below, then press “Check login again” on this account.",
+    "steps": [
+     "Run: claude",
+     "Type /login in it, sign in, then exit."
+    ]
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "claude_code",
+    "subscription_oauth",
+    "UNAUTHENTICATED",
+    "/srv/o'b"
+   ],
+   "out": {
+    "text": "Added, but no login was found. Log in as below, then press “Check login again” on this account.",
+    "steps": [
+     "macOS or Linux: CLAUDE_CONFIG_DIR='/srv/o'\\''b' claude",
+     "Windows PowerShell: $env:CLAUDE_CONFIG_DIR = '/srv/o''b'; claude",
+     "Type /login in it, sign in, then exit."
+    ]
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "pi",
+    "api_key",
+    "UNAUTHENTICATED",
+    "/srv/pi"
+   ],
+   "out": {
+    "text": "Added, but no login was found. Log in as below, then press “Check login again” on this account.",
+    "steps": [
+     "macOS or Linux: PI_CODING_AGENT_DIR='/srv/pi' pi",
+     "Windows PowerShell: $env:PI_CODING_AGENT_DIR = '/srv/pi'; pi",
+     "Sign in when pi asks, then exit."
+    ]
+   }
+  },
+  {
+   "fn": "accountAdded",
+   "args": [
+    "constructor",
+    "api_key",
+    "UNAUTHENTICATED",
+    ""
+   ],
+   "out": {
+    "text": "Added, but no login was found. Log in as below, then press “Check login again” on this account.",
+    "steps": [
+     "Log in with the harness’s own program, in that folder."
+    ]
+   }
   }
  ]
 }

@@ -184,11 +184,15 @@ def register_account(tx, *, actor, harness_id, label, auth_kind, home_ref=None, 
 
 def set_account_enabled(tx, *, actor, account_id, enabled, auth=None, expected_version=None):
     """The user disables an account (never routed to) or enables it again
-    (UNVERIFIED, then the probe's answer)."""
+    (UNVERIFIED, then the probe's answer). Enabling one whose login was not
+    found looks again: its home cannot be registered a second time."""
     _user(actor, 'enables or disables an account')
-    lifecycle.fire(tx, entities.Account, account_id, 'user_enables' if enabled
-                   else 'user_disables', actor=actor,
-                   reason='enabled on request' if enabled else 'disabled on request',
+    again = enabled and (lifecycle.load(tx, entities.Account, account_id).entity.health
+                         == 'UNAUTHENTICATED')
+    lifecycle.fire(tx, entities.Account, account_id,
+                   'relogin' if again else 'user_enables' if enabled else 'user_disables',
+                   actor=actor, reason='login check asked again' if again else
+                   'enabled on request' if enabled else 'disabled on request',
                    expected_version=expected_version)
     if enabled and auth is not None:
         lifecycle.fire(tx, entities.Account, account_id,
