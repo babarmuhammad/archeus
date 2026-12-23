@@ -265,7 +265,16 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 
 **Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b, which stays required: N-b shows that another container cannot *open* the pipe, N-c2 that no other program is *given* it.
 
-**Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes only and nothing has run. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
+**Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes; run 1 is below. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
+
+> **Run 1, 2026-12-23: INCONCLUSIVE.** Rules at `4791101fa`, Windows build 26300, helper SHA-256 `8f045071...0145`; 10 s; CPU under 10 %, 10.7 GB RAM free, no other job of ours; the owner's word for this one run was given (Q484).
+>
+> - Seen in the main half: the server read the chosen program's marker and nothing else. It got error 109 after that program had ended with 0 and the host's copy was closed. The grandchild was alive (259). All tokens were right, and the handle number was 17240.
+> - Seen in the control: both markers arrived, no break for 10 s while the bystander lived, and a break after it was ended.
+> - Cleanup: profile deleted, snapshots equal, source unchanged.
+> - Why it is not a PASS: the rules ask that the bystander's and the grandchild's writes *fail with a recorded error*, and that the bystander is still alive. In both programs the use of the handle number raised an exception instead (`SEHException`, code not recorded). The helper reported it and ended, the bystander with exit 110.
+> - Likely cause, not shown by the run: Windows checks handles strictly in these processes and raises `STATUS_INVALID_HANDLE` (0xC0000008) where another process gets error 6. Outside a container the same call gives error 6 without that policy and the exception 0xC0000008 with it. The control does not show this, because there every program held a valid handle.
+> - Nothing is settled and nothing is switched on. A changed helper, a changed rule and a second run need the owner's word.
 
 ### 5.1 The older N-c
 
@@ -517,7 +526,7 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 4. **N-d** (CLI hop, relay-in-container per A-Q1-1206). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
 
-The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc2_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc2_probe.py`); each `--run` path refuses without its owner env value. `nc2_probe.py` has not run. `nc_probe.py` was removed (section 5.0).
+The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc2_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc2_probe.py`); each `--run` path refuses without its owner env value. `nc2_probe.py` ran once, INCONCLUSIVE (section 5.0). `nc_probe.py` was removed (section 5.0).
 
 Build plan Q1 recommended N-d first (`:179`). The owner has not adopted that order: the order above follows A-ND0-1206, and N-d stays after N-a to N-c, for the reason in section 6. Any other order needs the owner's written word before the run.
 
