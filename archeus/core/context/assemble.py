@@ -530,17 +530,19 @@ def _labels(item):
 
 
 def memory_text(conn, package_id, homes, cut=None):
-    """The knowledge items of package *package_id* that are still CONFIRMED, as prompt
-    text in the package's order, or '' when there are none (T-1093: what a project's
+    """The knowledge items of package *package_id* that are still CONFIRMED and valid now
+    (the package may be days old), as prompt text in the package's order, or '' when there are none (T-1093: what a project's
     `context injection` opt-in adds to an execution's prompt). The package's budget is
     the size cap; secrets are redacted and homes scrubbed. A dict passed as *cut* is
     filled with what the trim did (Q270): bytes_in, bytes_kept and the dropped item ids."""
     pkg = rows.get(conn, entities.ContextPackage, package_id)
     entries = []                                    # (item id, rendered line), package order
+    now = datetime.now(timezone.utc).isoformat()
     for it in pkg.entity.items if pkg is not None else ():
         k = (rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
              if it['ref']['kind'] == 'knowledge_item' else None)
-        if k is not None and k.entity.state == 'CONFIRMED':
+        if (k is not None and k.entity.state == 'CONFIRMED'
+                and not _elapsed(k.entity.valid_until, now)):
             entries.append((it['ref']['id'], '- %s %s: %s%s' % (
                 k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it))))
     if not entries:

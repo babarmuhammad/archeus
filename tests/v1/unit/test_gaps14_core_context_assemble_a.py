@@ -34,7 +34,7 @@ def _package(pid, *items):
 
 def _item(kid, state='CONFIRMED', type_='FACT', title='Title', text='body'):
     return {kid: SimpleNamespace(entity=SimpleNamespace(
-        type=type_, title=title, text=text, state=state))}
+        type=type_, title=title, text=text, state=state, valid_until=None))}
 
 
 def test_memory_text_skips_a_knowledge_id_it_cannot_find(monkeypatch):

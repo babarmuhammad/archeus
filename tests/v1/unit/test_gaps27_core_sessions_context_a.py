@@ -150,7 +150,7 @@ def test_a_secret_shared_by_query_and_item_does_not_reach_the_item_reason():
 
 def _memory(monkeypatch, text):
     pkg = {'p1': NS(entity=NS(items=({'ref': {'kind': 'knowledge_item', 'id': 'k1'}},)))}
-    item = {'k1': NS(entity=NS(type='FACT', title='Deploy', text=text, state='CONFIRMED'))}
+    item = {'k1': NS(entity=NS(type='FACT', title='Deploy', text=text, state='CONFIRMED', valid_until=None))}
     tables = {A.entities.ContextPackage: pkg, A.entities.KnowledgeItem: item}
     monkeypatch.setattr(A.rows, 'get', lambda conn, cls, i: tables[cls].get(i))
     monkeypatch.setattr(A, 'scrub_text', lambda t, homes: t)

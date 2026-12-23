@@ -158,7 +158,7 @@ def test_assemble_refuses_a_bad_scope_query_or_budget_before_it_reads(kw):
 def test_a_secret_in_a_confirmed_item_never_reaches_the_memory_text(monkeypatch):
     secret = 'sk-' + 'ant-' + 'z' * 20
     pkg = SimpleNamespace(entity=SimpleNamespace(items=[{'ref': {'kind': 'knowledge_item', 'id': 'k1'}}]))
-    item = SimpleNamespace(entity=SimpleNamespace(state='CONFIRMED', type='DECISION', title='Key',
+    item = SimpleNamespace(entity=SimpleNamespace(state='CONFIRMED', valid_until=None, type='DECISION', title='Key',
                                                   text='use ' + secret))
 
     def fake_get(conn, cls, row_id):
