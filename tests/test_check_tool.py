@@ -1,5 +1,6 @@
 """tools/check.py: which tests a change selects, and what counts as a verdict."""
 
+import io
 import sys
 from pathlib import Path
 
@@ -93,3 +94,14 @@ def test_the_parts_together_run_each_group_and_each_fixed_check_once(monkeypatch
 def test_a_part_that_does_not_exist_is_refused(text):
     with pytest.raises(SystemExit):
         check.main(['--base', 'x', '--part', text])
+
+
+def test_a_failure_the_console_cannot_print_still_ends_with_the_verdict(monkeypatch):
+    out = io.TextIOWrapper(io.BytesIO(), encoding='cp1252')
+    monkeypatch.setattr(sys, 'stdout', out)
+    monkeypatch.setattr(check, 'changed', lambda base: ['clients/app/src/x.ts'])
+    monkeypatch.setattr(check.shutil, 'which', lambda name: name)
+    monkeypatch.setattr(check, 'run', lambda cmd, **kw: (1, '\u26a0 bad') if cmd == 'npm test' else (0, 'ok'))
+    assert check.main(['--base', 'x']) == 1
+    out.flush()
+    assert b'check.py: failed' in out.buffer.getvalue()

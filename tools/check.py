@@ -113,6 +113,7 @@ def main(argv=None):
                     help='only the K-th of N shares of the work, to run them side by side')
     a = ap.parse_args(argv)
     k, of = a.part
+    sys.stdout.reconfigure(errors='replace')      # a redirected Windows console cannot print every sign
     try:
         files = changed(a.base)
     except (OSError, subprocess.CalledProcessError) as e:
