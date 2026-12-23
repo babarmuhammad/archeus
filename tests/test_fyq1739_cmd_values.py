@@ -17,6 +17,12 @@ from claude_sessions import config, gui_api, llmcall, memory, ui
 SCHEMA = {'type': 'object', 'properties': {'a': {'type': 'string'}}}
 
 
+@pytest.fixture(autouse=True)
+def _own_homes(monkeypatch, tmp_path):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(tmp_path / 'cfg'))
+
+
 @pytest.fixture
 def spawned(monkeypatch):
     """Every argv that reaches Popen; each child answers `ok` and exits 0."""

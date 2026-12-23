@@ -72,6 +72,14 @@ def test_a_template_install_names_both_accounts(one_refuses, monkeypatch):
     _names_both(msg)
 
 
+def test_an_unreadable_settings_file_counts_as_failed(one_refuses):
+    with open(os.path.join(one_refuses[1][1], 'settings.json'), 'w', encoding='utf-8') as f:
+        f.write('{half written')
+    got = gui_api.api_hooks_toggle({}, {'event': 'Stop', 'index': 0, 'enabled': False})
+    assert got['ok'] is False
+    _names_both(got['error'])
+
+
 def test_the_page_shows_the_error_of_a_toggle_and_a_remove():
     with open(os.path.join(os.path.dirname(gui_api.__file__), 'web', 'app.js'),
               encoding='utf-8') as f:
