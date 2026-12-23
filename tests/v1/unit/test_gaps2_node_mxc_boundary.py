@@ -268,7 +268,7 @@ def test_a_restart_that_cannot_prove_an_absence_never_calls_a_death_clean(tmp_pa
                              'applied': [], 'observed': {}, 'owned': [],
                              'version': mxc_ledger.FORMAT_VERSION, 'prev': prev})]  # never the plan
     assert [r['op'] for r in mxc_ledger.read_records(other.journals()[name], name)[0]] == [
-        'intent', 'ownership']
+        'intent', 'ownership', 'disposal']
 
 
 # ── 7: one verifier attempt, its own rows and its own journals ─────────────────

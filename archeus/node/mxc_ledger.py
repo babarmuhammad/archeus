@@ -171,6 +171,8 @@ def reconcile(journals, process_reader, resource_reader, *, deadline=None):
             elif 'completion' in ops:
                 if ops[-1] == 'completion' and 'disposal' in ops:
                     continue
+            elif ops[-1] == 'disposal':     # proved then; its pid and names may be reused since
+                state = DEAD_CLEAN
             else:
                 owners = [r for r in records if r['op'] == 'ownership']
                 if len(owners) == 1:
@@ -346,14 +348,18 @@ class Ledger:
         results = reconcile(journals, process_reader, resource_reader, deadline=deadline)
         failure = None
         for execution_id, state in results.items():
-            records, _ = read_records(journals[execution_id], execution_id)
-            if state == DEAD_UNVERIFIED and not any(
-                    r['op'] == 'quarantine' for r in records):
-                try:
-                    self.append(execution_id, 'quarantine', reason='restart_unverified')
-                except Exception as exc:  # one bad anchor must not end the sweep for the journals after it
-                    log.warning('journal %s: quarantine not written', execution_id, exc_info=True)
-                    failure = failure or exc
+            ops = [r['op'] for r in read_records(journals[execution_id], execution_id)[0]]
+            if state == DEAD_UNVERIFIED and 'quarantine' not in ops:
+                op, facts = 'quarantine', {'reason': 'restart_unverified'}
+            elif state == DEAD_CLEAN and 'disposal' not in ops:
+                op, facts = 'disposal', {'verified_absent': True}
+            else:
+                continue
+            try:
+                self.append(execution_id, op, **facts)
+            except Exception as exc:  # one bad anchor must not end the sweep for the journals after it
+                log.warning('journal %s: %s not written', execution_id, op, exc_info=True)
+                failure = failure or exc
         if failure is not None:
             raise failure
         return results

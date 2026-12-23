@@ -388,7 +388,9 @@ def test_boot_notes_a_dead_launcher_whose_resources_are_proven_absent_as_clean(
     seed_journal(case, 'gone-p1', 'intent', 'ownership')
     reclaim(case)
     assert noted() == [('gone-p1', mxc_ledger.DEAD_CLEAN)]
-    assert journal_ops(case, 'gone-p1') == ['intent', 'ownership']      # nothing appended
+    assert journal_ops(case, 'gone-p1') == ['intent', 'ownership', 'disposal']
+    reclaim(case)
+    assert noted() == [('gone-p1', mxc_ledger.DEAD_CLEAN)]
 
 
 def test_boot_leaves_a_completed_journal_alone(tmp_path, sdk, gate):

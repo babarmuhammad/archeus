@@ -35,9 +35,9 @@ What a Core crash leaves, by the last thing done:
 A journal without an ownership record is quarantined and its resources are never looked
 up, so a profile made by then stays. With one, profile_reader answers for the profile: a
 sweep that finds the process gone and the profile there quarantines the journal for good.
-No boundary passes that reader to mxc_reconcile yet. Before one does, a clean answer has to
-be recorded: the profile is the execution's and the journal one generation's, so a later
-generation's profile would turn an earlier clean journal into a quarantined one.
+A clean answer is recorded as a disposal and not asked again: the profile is the
+execution's and the journal one generation's, so a later generation may bring it back.
+No boundary passes that reader to mxc_reconcile yet.
 """
 
 import hashlib

@@ -669,6 +669,36 @@ def test_a_restart_after_the_profile_was_deleted_reads_a_clean_state(tmp_path):
     assert fake.log.count('delete_profile') == 1, 'the reader only reads'
 
 
+def kept(ledger, name):
+    return [r['op'] for r in mxc_ledger.read_records(ledger.journals()[name], name)[0]]
+
+
+def test_a_clean_answer_is_kept_when_a_later_launch_uses_the_same_profile(tmp_path):
+    ledger, name = owned_journal(tmp_path, [TAG])
+    assert restart(ledger, name, lambda n: False) == mxc_ledger.DEAD_CLEAN
+    assert kept(ledger, name) == ['intent', 'ownership', 'disposal']
+    # the profile is there again, and Windows gave the old process number to another program
+    again = mxc_ledger.Ledger(ledger.root)
+    assert again.reconcile(lambda pid: 99, L.profile_reader(lambda n: True)) \
+        == {name: mxc_ledger.DEAD_CLEAN}
+    assert kept(again, name) == ['intent', 'ownership', 'disposal']
+
+
+def test_a_clean_answer_that_cannot_be_written_does_not_stop_the_sweep(tmp_path, monkeypatch):
+    ledger, first = owned_journal(tmp_path, [TAG])
+    ledger, second = owned_journal(tmp_path, ['appcontainer-profile:archeus.exec.e2'], 'e2')
+    real = ledger.append
+
+    def full(name, op, **facts):
+        if name == first:
+            raise OSError('no space left')
+        return real(name, op, **facts)
+    monkeypatch.setattr(ledger, 'append', full)
+    with pytest.raises(OSError, match='no space'):
+        restart(ledger, second, lambda n: False)
+    assert kept(ledger, first) == ['intent', 'ownership'] and kept(ledger, second)[-1] == 'disposal'
+
+
 def test_the_reader_asks_for_the_verifier_attempts_own_name(tmp_path):
     key = 'verify/%s.3' % ids.new_id('verification')
     ledger, name = owned_journal(tmp_path, ['appcontainer-profile:' + isolation.profile_name(key)],

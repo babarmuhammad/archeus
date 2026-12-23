@@ -42,8 +42,8 @@ MUTATIONS = [
      '                        process_reader.terminate(pid)\n                        state = UNKNOWN_OWNER')],
      [TEST + 'test_never_terminate_unknown']),
     ('L06', 'quarantine persistence removed', [(LEDGER,
-     "                self.append(execution_id, 'quarantine', reason='restart_unverified')",
-     '                pass')],
+     "                op, facts = 'quarantine', {'reason': 'restart_unverified'}",
+     '                continue')],
      [TEST + 'test_quarantine_second_restart']),
     ('L07', 'ownership saved after advancement', [(LEDGER,
      "        self.append(execution_id, 'ownership', pid=child.pid, create_time=child.create_time,\n"
