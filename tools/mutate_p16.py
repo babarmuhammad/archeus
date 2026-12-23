@@ -83,10 +83,10 @@ MUTATIONS = [
      "      return 'seen in the last minute';",
      "      return `connected (${p.connections} streams)`;")], [T_PRESENT]),
     ('M10', "a session row wears its mission's state", [(CTRL,
-     '                    <StateBadge machine="session" state={x.state} />\n'
-     '                    <span className="title">{x.harness_id} session</span>',
-     '                    <StateBadge machine="mission" state={x.state} />\n'
-     '                    <span className="title">{x.harness_id} session</span>')], [T_SHELL]),
+     '            <StateBadge machine="session" state={x.state} />\n'
+     '            <span className="title">{sessionTitle(x)}</span>',
+     '            <StateBadge machine="mission" state={x.state} />\n'
+     '            <span className="title">{sessionTitle(x)}</span>')], [T_SHELL]),
     # ── the graph's list form: authoritative edges only ──
     ('M11', 'a hand-off edge points the wrong way', [(GRAPH,
      "_edge(out, me, 'Execution.handoff_from', 'execution', e.handoff_from)",

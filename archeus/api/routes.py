@@ -846,8 +846,8 @@ def session_transcript(req):
     except ValueError:
         raise Refused(400, 'bad_request') from None
     with req.api.db.read() as conn:
-        homes = _read_homes(req, conn)
-    return 200, req.api.sessions.transcript(req.params['id'], offset, homes)
+        shown = _read_homes(req, conn)
+    return 200, req.api.sessions.transcript(req.params['id'], offset, shown)
 
 
 def create_session(req):
