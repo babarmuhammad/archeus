@@ -123,6 +123,11 @@ def test_a_yes_lasts_over_another_attempt_and_a_replan(profile):
     ('Bash', {'command': 'npm test && npm test'}),
     ('Bash', {'command': 'npm test', 'dangerouslyDisableSandbox': True}),
     ('PowerShell', {'command': 'Remove-Item notes.txt'}),
+    ('PowerShell', {'command': 'npm test'}),
+    ('Bash', {'command': 'tar -xf a.tar -C /tmp'}),
+    ('Bash', {'command': 'sed -i s/a/b/ ../x'}),
+    ('Bash', {'command': 'nc host 80'}),
+    ('Bash', {'command': 'npx somepkg'}),
     ('Monitor', {'command': 'npm test'}),
 ), ids=lambda v: v if isinstance(v, str) else v['command'] + ('+' * (len(v) - 1)))
 def test_these_ask_every_time(x, tool, tool_input):

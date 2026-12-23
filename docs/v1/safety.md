@@ -62,7 +62,8 @@ archeus approve <id> allow|deny --hash <hash> [--note "..."]
 
 Approvals that need a PIN cannot be answered from the command line.
 
-Approving never creates a rule. It answers this one question.
+Approving never creates a rule. It answers this one question, and for a plain
+shell command the same question again in the same mission (below).
 
 ## Shell commands Archeus cannot vet
 
@@ -84,8 +85,10 @@ command still runs without a question. Read the card with that in mind.
 
 These are asked every time, and the card says **single-use**: commands that
 delete, push, commit, deploy, publish or install; commands for another machine,
-a cloud service or a database (such as `gh`, `docker` or `psql`); commands that
-only read or copy files; commands that chain or
+a cloud service or a database (such as `gh`, `docker` or `psql`) and network
+tools and package runners (such as `nc` or `npx`); PowerShell commands;
+commands that name a URL or somewhere outside the folder; commands that only
+read or copy files; commands that chain or
 redirect, or pass code to a shell or an interpreter; commands one of your rules
 asks about by itself (with the **careful** profile, every command); and any call
 that changes how the command runs, such as running it in the background.

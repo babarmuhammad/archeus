@@ -314,23 +314,30 @@ _ASKS_AGAIN = frozenset((
     'install', 'prod', 'production', 'prune', 'publish', 'purge', 'push', 'rd', 'release',
     'remove', 'reset', 'restore', 'ri', 'rm', 'rmdir', 'sync', 'uninstall', 'update', 'upgrade',
     'upload', 'merge', 'send', 'terminate'))
+#: an argument that names somewhere outside the folder, or a URL: absolute, `~`, a drive,
+#: `..`, also glued to its option (`-C/tmp`, `--out=/x`)
+_ELSEWHERE = re.compile(r'\.\.|://|(?:^|=|^-\w+)["\']?(?:[/\\~]|[A-Za-z]:)')
 #: programs that act on another machine or a database, where any verb may do one of those
 _REMOTE_EFFECT = frozenset((
     'ansible', 'aws', 'az', 'docker', 'firebase', 'fly', 'flyctl', 'gcloud', 'gh', 'helm', 'heroku',
     'kubectl', 'mongosh', 'mysql', 'netlify', 'podman', 'psql', 'pulumi', 'serverless', 'supabase',
-    'terraform', 'wrangler'))
+    'terraform', 'wrangler',
+    # the network itself, and runners that fetch and run a package
+    'bunx', 'dlx', 'ftp', 'nc', 'ncat', 'npx', 'pipx', 'telnet', 'uvx'))
 
 
 def plain_command(tool, tool_input):
     """Whether a person's yes to this shell call may be remembered for the mission: one plain
     `exec` as the classifier above reads it (no operator, no code passed as an argument, no
-    other class) and no word of _ASKS_AGAIN. In doubt it is not."""
-    if _tool_name(tool) not in ('Bash', 'PowerShell') or not isinstance(tool_input, dict) or not (
+    other class), no word of _ASKS_AGAIN and nothing named outside the folder. In doubt it is
+    not: PowerShell is not judged, since that classifier reads POSIX words."""
+    if _tool_name(tool) != 'Bash' or not isinstance(tool_input, dict) or not (
             set(tool_input) <= _PLAIN_INPUT):
         return False
     cmd = tool_input.get('command')
     words = set(re.split(r'[^a-z]+', cmd.lower())) if _text(cmd) else None
-    if words is None or words & (_ASKS_AGAIN | _REMOTE_EFFECT):
+    if words is None or words & (_ASKS_AGAIN | _REMOTE_EFFECT) or any(
+            _ELSEWHERE.search(w) for w in cmd.split()):
         return False
     try:
         got, unclassified = command(cmd, {})
