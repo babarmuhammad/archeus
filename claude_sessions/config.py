@@ -718,9 +718,11 @@ def put_provider(s, pid, prof):
     """In `s['providers']`, replace the stored entry *pid* with *prof* (appending
     when there is none), or drop it when *prof* is None. Works on the stored list,
     not provider_profiles(): entries and fields archeus cannot use stay as they are."""
-    raw = s.get('providers')
+    raw = s.get('providers') or []
+    if not isinstance(raw, list):
+        raise ValueError('"providers" in the settings file is not a list: correct it there first')
     out, found = [], False
-    for p in raw if isinstance(raw, list) else []:
+    for p in raw:
         if pid and isinstance(p, dict) and p.get('id') == pid:
             found = True
             if prof is not None:

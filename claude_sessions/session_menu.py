@@ -808,8 +808,8 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                     try:
                         lessons_mod.scan_sessions(project_path, proj_folder, pend)
                         unlearned = 0
-                    except memory_mod.MemoryBusy:
-                        flash("A memory scan is already running; showing saved lessons",
+                    except memory_mod.MemoryBusy as e:
+                        flash(f'{e}; showing saved lessons',
                               ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
 

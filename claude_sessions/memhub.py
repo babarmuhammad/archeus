@@ -200,8 +200,8 @@ def hub_screen(project_path, proj_folder, project_name):
             if pend:
                 try:
                     lessons_mod.scan_sessions(project_path, proj_folder, pend)
-                except memory.MemoryBusy:
-                    flash("A memory scan is already running; showing saved lessons",
+                except memory.MemoryBusy as e:
+                    flash(f'{e}; showing saved lessons',
                           ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
         elif ch == 'h':

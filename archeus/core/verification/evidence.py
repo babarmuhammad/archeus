@@ -381,7 +381,11 @@ def weakening_check(node, root, base, revision):
 _CHECK_FILES = re.compile(
     r'^\.github/(workflows|actions)/|^\.circleci/|^(\.gitlab-ci\.yml|azure-pipelines\.yml)$'
     r'|(^|/)(Jenkinsfile|\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|noxfile\.py|Makefile'
-    r'|(jest|vitest|playwright)\.config\.(json|[cm]?[jt]s))$', re.I)
+    r'|\.?ruff\.toml|\.?mypy\.ini|\.flake8|\.pylintrc|\.coveragerc|pyrightconfig\.json|biome\.jsonc?'
+    r'|\.pre-commit-config\.yaml|tsconfig(\.[\w-]+)*\.json|\.eslintrc(\.(json|ya?ml|[cm]?js))?'
+    r'|(jest|vitest|playwright|eslint)\.config\.(json|[cm]?[jt]s))$', re.I)
+#: tests of the languages `_SHAPES` does not read
+_OTHER_TESTS = re.compile(r'(_test\.go|(^|/|[a-z0-9])Tests?\.(java|kt|cs)|_(test|spec)\.rb)$')
 #: a TOML table header
 _KEY = r'(?:"[^"]*"|\'[^\']*\'|[A-Za-z0-9_-]+)'
 _TABLE = re.compile(r'^\[\[?\s*(%s(?:\s*\.\s*%s)*)\s*\]\]?\s*(?:#.*)?$' % (_KEY, _KEY))
@@ -419,9 +423,12 @@ def _tool_tables(text):
     return out
 
 
+_SCRIPT_KEYS = ('scripts', 'jest', 'vitest', 'mocha', 'ava', 'nyc', 'c8', 'eslintConfig')
+
+
 def _scripts(text):
     data = json.loads(text) if text.strip() else {}
-    return {k: data[k] for k in ('scripts', 'jest') if k in data}
+    return {k: data[k] for k in _SCRIPT_KEYS if k in data}
 
 
 #: manifests that ask only when the part that configures checks changed
@@ -446,7 +453,8 @@ def judging_files(changes, texts):
             except (ValueError, TypeError, AttributeError, RecursionError):
                 asks = True
         else:
-            asks = _shape_of(path) is not None and (status != 'A' or name == 'conftest.py')
+            asks = ((_shape_of(path) is not None or _OTHER_TESTS.search(path) is not None)
+                    and (status != 'A' or name == 'conftest.py'))
         if asks:
             found.append((path, {'A': 'new', 'D': 'deleted'}.get(status, 'changed')))
     return found
