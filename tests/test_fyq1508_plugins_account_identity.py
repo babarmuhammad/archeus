@@ -18,7 +18,7 @@ from claude_sessions import config as _c
 from claude_sessions import denygen, gui_api, plugins
 from test_fyq1505_plugins_versions_races import _run
 
-USERPROFILE = os.path.join(os.sep, 'h')
+USERPROFILE = os.path.abspath(os.path.join(os.sep, 'h'))   # with a drive on Windows
 DEFAULT = os.path.join(USERPROFILE, '.claude')   # accounts[0]: the built-in ~/.claude
 ACTIVE = os.path.join(USERPROFILE, 'work')       # the second home, set as active
 

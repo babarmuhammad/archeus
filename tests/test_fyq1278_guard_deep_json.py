@@ -12,7 +12,7 @@ import pytest
 
 from claude_sessions import guard_hook
 
-DEPTH = 2000
+DEPTH = 100_000     # json.loads reads a few thousand levels from Python 3.12 on
 
 
 @pytest.fixture

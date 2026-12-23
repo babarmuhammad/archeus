@@ -140,7 +140,7 @@ def test_npx_is_started_by_absolute_path_without_shell(tmp_path, monkeypatch):
     audit = _load('audit_site_fyq307', ('tools', 'audit_site.py'))
     (tmp_path / '.next').mkdir()
     monkeypatch.setattr(audit, 'WWW', str(tmp_path))
-    monkeypatch.setattr(shutil, 'which', lambda name: os.path.join('/opt', name))
+    monkeypatch.setattr(shutil, 'which', lambda name: str(tmp_path / name))
     calls = []
 
     def fake_popen(args, **kw):

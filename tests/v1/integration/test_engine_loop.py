@@ -226,15 +226,17 @@ def test_a_task_left_verifying_by_two_kills_is_verified_once(archeus_home):
 
 
 def test_there_is_one_engine_thread_and_it_is_never_restarted(archeus_home):
+    earlier = set(threading.enumerate())     # another test's Core may still be stopping
+
+    def names():
+        return [t.name for t in threading.enumerate() if t not in earlier]
     tc = TempCore(archeus_home).start()
     try:
-        names = [t.name for t in threading.enumerate()]
-        assert names.count('archeus-engine') == 1
-        assert names.count('archeus-writer') == 1
+        assert names().count('archeus-engine') == 1
+        assert names().count('archeus-writer') == 1
         loop = tc.core.loop
         _mission(tc)
         assert tc.core.loop is loop
     finally:
         tc.stop()
-    _wait(lambda: 'archeus-engine' not in [t.name for t in threading.enumerate()], 10,
-          'the engine thread to finish')
+    _wait(lambda: 'archeus-engine' not in names(), 10, 'the engine thread to finish')

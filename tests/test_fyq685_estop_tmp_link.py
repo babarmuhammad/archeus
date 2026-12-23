@@ -19,10 +19,10 @@ def test_engage_does_not_write_through_a_link_at_its_temp_name(tmp_path, monkeyp
     except (OSError, NotImplementedError):
         pytest.skip('creating symlinks needs a privilege this host lacks')
 
-    LocalNode.engage_estop()
+    with pytest.raises(OSError):        # the temp is created exclusively: a taken name fails the engage
+        LocalNode.engage_estop()
 
     assert victim.read_text(encoding='utf-8') == 'keep'
-    assert LocalNode.disarmed()
 
 
 def test_engage_never_overwrites_an_existing_temp_name(tmp_path, monkeypatch):

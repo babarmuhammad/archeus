@@ -150,10 +150,10 @@ def test_worklog_install_refuses_a_non_dict_hooks_block_without_writing(tmp_path
 
 # ── G11 memdirty takes the notebook path when file_path is not a string ──
 
-def test_memdirty_records_notebook_path_when_file_path_is_not_text(monkeypatch):
+def test_memdirty_records_notebook_path_when_file_path_is_not_text(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(memdirty_hook, 'read_stdin_json', lambda stream: {
-        'hook_event_name': 'PostToolUse', 'cwd': '/proj',
+        'hook_event_name': 'PostToolUse', 'cwd': str(tmp_path),
         'tool_input': {'file_path': {'x': 1}, 'notebook_path': 'nb.ipynb'}})
     monkeypatch.setattr(memdirty_hook, 'record', lambda cwd, path: seen.append(path) or 1)
     memdirty_hook.main()

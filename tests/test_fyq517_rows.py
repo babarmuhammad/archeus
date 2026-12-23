@@ -94,7 +94,8 @@ def test_create_project_refuses_a_driveless_root_on_windows(monkeypatch):
     if os.name != 'nt':
         pytest.skip('drive rule is Windows only')
     from archeus.core.application import world as W
-    with pytest.raises(ValueError, match='drive'):
+    # from Python 3.13 on isabs itself refuses a path with no drive
+    with pytest.raises(ValueError, match='drive|not absolute'):
         W.create_project(None, actor=None, name='app', root_paths=['/src'])
 
 
