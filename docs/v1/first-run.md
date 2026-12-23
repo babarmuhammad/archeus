@@ -92,36 +92,19 @@ A project is a folder on the computer running Core.
 
 ## Connect an account
 
-**There is no screen or command for adding an account yet.** For now, save this as
-`add_account.py` in the checkout folder:
+Archeus needs an AI account before it can run a mission. It uses a login that Claude Code (or pi)
+already has on this computer; it never asks for your password. You can add an account only on the
+computer running Core.
 
-```python
-import os
-import sys
+- **In the app:** open **Control**, **Resources**. Under **Accounts**, give the account a name and
+  press **Add account**. Leave **Login folder** empty to use your normal Claude Code login.
+- **In the terminal app:** press `4`, then `Tab` to **Resources**, then `A`.
 
-from archeus.cli.tui.client import Core
+A second account needs its own login folder. If Archeus finds no login in the folder, it shows
+the command that signs in there. Run it, then press **Check login again** on the account.
 
-core, why = Core.local()
-if core is None:
-    sys.exit('Archeus Core is not running (%s)' % why)
-account = core.post('/v1/accounts', {
-    'harness_id': 'claude_code',
-    'label': 'main',
-    'auth_kind': 'subscription_oauth',
-    'home_ref': os.path.expanduser('~/.claude'),
-    'idempotency_key': os.urandom(16).hex(),
-})
-print(account['id'], account['label'], account['health'])
-```
-
-Change `~/.claude` if your Claude Code settings folder is somewhere else. With Core running:
-
-```
-py add_account.py
-```
-
-The last word of the output is `AVAILABLE` when a Claude Code login was found, or
-`UNAUTHENTICATED` when not. The account then appears under **Control**, **Resources**.
+For Claude Code, Archeus can only check a subscription sign-in. An account that uses an API key
+or a provider proxy can be added, but gets no work yet.
 
 ## Allow automated calls
 
