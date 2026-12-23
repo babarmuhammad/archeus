@@ -108,10 +108,6 @@ timeline print the name in capitals.
 **Work** groups missions as: Needs you, Active, Planning, Blocked, Paused, Done,
 Failed or cancelled, and Other states.
 
-A mission can be blocked for reasons that do not appear under Attention: you
-pressed Stop, you used the emergency stop, or it has no replan left. Look at the
-Blocked group on **Work** too.
-
 ## Task states
 
 | On screen | Name | What it means |
@@ -223,7 +219,7 @@ changes are too large to show in full, all objections are kept.
 | Accept | The mission is Done. If a task was cancelled, it waits for you instead. |
 | Request changes, confirmed | Archeus writes a new plan. |
 | Request changes, nothing confirmed | Attention says "No objection confirmed: you decide". |
-| Reject | The mission stays in Reviewing for you to decide. Nothing appears under Attention, so check **Work**. |
+| Reject | The mission stays in Reviewing and Attention says "The review rejected the result: you decide". |
 
 An agent is asked to end its work with a short report (goal, decisions taken,
 next steps). If that report is missing or incomplete, the mission is not marked
@@ -272,6 +268,10 @@ three under "Needs you". When nothing is open it says "Nothing waits on you."
 | Planning asks you | Answer in the conversation. |
 | Accept the result without cancelled tasks? / Every task was cancelled / Blocked after a task was cancelled | Open the mission and decide. |
 | No objection confirmed: you decide / The model review stopped: you decide | Decide on the Evidence tab. |
+| The review rejected the result: you decide | Accept it anyway or request changes, on the Evidence tab. |
+| Stopped: resume or cancel | **Resume** gives the work out again, or cancel the mission. |
+| Stopped by the emergency stop | Re-arm, then **Resume** or cancel. |
+| No replan left: resume or cancel | **Resume** starts over from understanding, or cancel. |
 | No resource can run this mission | Fix the account or wait for its limit to reset, then **Resume**. |
 | Paused after repeated refusals | The rules refused the agent too many times. Check the rules, then **Resume**. |
 | Knowledge proposal, Architecture drift, Automation suspended | Open the item. |

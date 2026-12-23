@@ -160,8 +160,8 @@ re-arm.
 `archeus estop` also works when Core is not running: it kills the agents Core
 had recorded and does not start Core. Core then starts disarmed.
 
-Missions that had running work become Blocked. They are not listed under
-Attention.
+Missions that had running work become Blocked, and each is listed under
+**Attention** as "Stopped by the emergency stop".
 
 To go on:
 

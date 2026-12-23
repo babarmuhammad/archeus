@@ -433,6 +433,10 @@ const REASON_LABEL: Record<string, string> = {
   'mission.task_cancelled': 'Blocked after a task was cancelled',
   'mission.review_stopped': 'The model review stopped: you decide',
   'mission.objections_unconfirmed': 'No objection confirmed: you decide',
+  'mission.review_rejected': 'The review rejected the result: you decide',
+  'mission.stopped': 'Stopped: resume or cancel',
+  'mission.estopped': 'Stopped by the emergency stop',
+  'mission.replans_spent': 'No replan left: resume or cancel',
 };
 
 export const attentionLabel = (i: { kind: string; reason_code: string }) =>

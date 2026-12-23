@@ -55,7 +55,11 @@ ATTENTION_REASON = {'account.limited': 'Account at its usage limit',
                     'mission.all_cancelled': 'Every task was cancelled',
                     'mission.task_cancelled': 'Blocked after a task was cancelled',
                     'mission.review_stopped': 'The model review stopped: you decide',
-                    'mission.objections_unconfirmed': 'No objection confirmed: you decide'}
+                    'mission.objections_unconfirmed': 'No objection confirmed: you decide',
+                    'mission.review_rejected': 'The review rejected the result: you decide',
+                    'mission.stopped': 'Stopped: resume or cancel',
+                    'mission.estopped': 'Stopped by the emergency stop',
+                    'mission.replans_spent': 'No replan left: resume or cancel'}
 ENDED_MISSION = ('COMPLETED', 'CANCELLED', 'FAILED')
 ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'mission': 'mission', 'knowledge': 'knowledge_item',
@@ -1801,6 +1805,8 @@ def evidence(app, doc, m, mp):
 def handbacks(app, doc, m, mp):
     """Q321: an incomplete hand-back holds the accept; here it is waived with a reason."""
     for t in ((mp or {}).get('plan') or {}).get('tasks') or ():
+        if not t.get('id'):
+            continue
         xl = doc.load(endpoints.list_task_executions(t['id']), 'the executions')
         for e in (xl or {}).get('executions') or ():
             said = P.handback_said(e, '%s · %s' % (t['key'], clean_title(t['title'])))

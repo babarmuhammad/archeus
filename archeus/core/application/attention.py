@@ -21,6 +21,12 @@ KINDS = ('approval', 'verification', 'mission', 'knowledge', 'drift', 'automatio
 #: how the reason of a pause by the hook's denial limit starts (executions._denied): the
 #: mission's last move is the only record of why it is held, so it is told apart by this
 DENIAL_PAUSE = 'stopped after repeated refusals: '
+#: the reasons of the two blocks a stop makes (executions), told apart the same way
+STOPPED_BY_USER, ESTOPPED = 'stopped by the user', 'emergency stop'
+STOPS = {STOPPED_BY_USER: ('stopped', 'You stopped this mission. Resume it to give the work '
+                                     'out again, or cancel it.'),
+         ESTOPPED: ('estopped', 'The emergency stop stopped this mission. Re-arm, then resume '
+                                'it, or cancel it.')}
 #: Account health that waits on the user, with its reason code (P21 D12, K7):
 #: signing in again, and the three a provider or the breaker put it in
 ACCOUNT = (('UNAUTHENTICATED', 'reauth'), ('LIMITED', 'limited'), ('DEGRADED', 'degraded'),
@@ -65,12 +71,17 @@ def _all_cancelled(conn, mission_id):
     return bool(work) and all(t.state == 'CANCELLED' for t in work)
 
 
-def _denial_pause(conn, mission_id):
-    """Why the denial limit paused this PAUSED mission, or None: its last move says so."""
+def _last_reason(conn, mission_id):
+    """The reason recorded with the mission's last move."""
     last = conn.execute("SELECT payload FROM events WHERE subject_kind = 'mission' AND "
                         "subject_id = ? AND type = 'mission.state_changed' "
                         "ORDER BY seq DESC LIMIT 1", (mission_id,)).fetchone()
-    said = (_body(last[0]) or {}).get('reason') if last else None
+    return (_body(last[0]) or {}).get('reason') if last else None
+
+
+def _denial_pause(conn, mission_id):
+    """Why the denial limit paused this PAUSED mission, or None: its last move says so."""
+    said = _last_reason(conn, mission_id)
     return said if isinstance(said, str) and said.startswith(DENIAL_PAUSE) else None
 
 
@@ -95,6 +106,9 @@ def _review_wait(conn, mission_id):
         why = review_stopped(conn, mission_id, plan)
         if why:
             return 'review_stopped', why + ' Accept the result, request changes, or reject.'
+    if last is not None and last.state == 'REJECTED':
+        return 'review_rejected', ('The review rejected the result. On the Evidence tab, accept '
+                                   'it anyway or request changes.')
     if last is not None and last.state == 'CHANGES_REQUESTED' and last.dropped:
         return 'objections_unconfirmed', ('None of the reviewer\'s objections was confirmed. '
                                           'Accept the result, request changes, or reject.')
@@ -177,6 +191,16 @@ def attention(conn, now=None, *, homes=None):
                                    'A task was cancelled and the mission is still blocked. '
                                    'Resume it to go on without that task, or cancel the '
                                    'mission.', m.id, m.project_id))
+            else:
+                stop = STOPS.get(_last_reason(conn, m.id))
+                if stop:
+                    items.append(_item('mission', 'mission', r, m.state, stop[0], stop[1],
+                                       m.id, m.project_id))
+        elif m.state == 'BLOCKED' and m.held_from == 'REPLANNING':
+            # its one way in without a question is the spent budget (guards)
+            items.append(_item('mission', 'mission', r, m.state, 'replans_spent',
+                               'No replan is left. Resume it to start over from understanding, '
+                               'or cancel it.', m.id, m.project_id))
         elif m.state == 'PAUSED':
             said = _denial_pause(conn, m.id)
             if said:                     # resume after changing a rule, or cancel
