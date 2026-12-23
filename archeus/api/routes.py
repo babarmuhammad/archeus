@@ -1572,6 +1572,7 @@ _NAMED = {
         'POST /v1/projects', 'POST /v1/provider-terms/{id}',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
+        'GET /v1/sessions/{id}/transcript',
         'POST /v1/accounts/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
