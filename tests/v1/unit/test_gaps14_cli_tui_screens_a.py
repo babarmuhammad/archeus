@@ -115,10 +115,10 @@ def test_the_idents_and_confirm_texts_of_the_two_actions_are_fixed():
     doc = _doc(app, _item())
     a, r = _act(doc, 'A'), _act(doc, 'R')
     assert (a['ident'], r['ident']) == ('accept:' + VID, 'rejectv:' + VID)
-    assert a['confirm'] == 'Accept this result as verified by you. It cannot be undone.'
-    assert r['confirm'] == 'Reject this result. It cannot be undone.'
+    assert a['confirm'] == 'Mark this verification passed? It cannot be undone.'
+    assert r['confirm'] == 'Mark this verification failed? It cannot be undone.'
     assert (a['label'], r['label'], a['scope'], r['scope']) == (
-        'Accept result', 'Reject result', 'approve', 'approve')
+        'Mark passed', 'Mark failed', 'approve', 'approve')
 
 
 def test_the_id_comes_from_the_ref_and_both_actions_reread_in_order():

@@ -24,6 +24,7 @@ FN = {
     'consumptionText': P.consumption_text, 'consumersText': P.consumers_text,
     'usageText': P.usage_text,
     'handbackSaid': P.handback_said,
+    'stopConfirm': P.stop_confirm,
     'ruleForm': P.rule_form, 'ruleLimits': P.rule_limits,
     'next': S.next_state, 'freshness': S.freshness, 'canCommand': S.can_command,
     'explain': S.explain, 'decideBody': S.decide_body, 'retryable': S.retryable,

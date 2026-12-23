@@ -192,7 +192,7 @@ mission waits for you ("Waiting for your acceptance").
 | Waiting for your acceptance | You decide. |
 
 Under **Attention** you get **Mark passed** and **Mark failed**, with an optional
-note. The terminal client calls these **Accept result** and **Reject result**.
+note.
 From the command line:
 
 ```

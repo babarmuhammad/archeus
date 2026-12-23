@@ -146,7 +146,7 @@ function Autonomy() {
   );
 }
 
-const DECISION_WORDS = [['ASK', 'Ask me'], ['DENY', 'Deny'], ['ALLOW', 'Allow'], ['ALLOW_WITHIN_BOUNDARY', 'Allow within a limit']] as const;
+const DECISION_WORDS = [['ASK', 'Ask me'], ['DENY', 'Deny'], ['ALLOW', 'Allow'], ['LIMIT', 'Allow within a limit']] as const;
 
 /** A rule of the person's own (p16 Autonomy): tried with the route's extra rule, and saved
  * only for the draft that was tried. */
@@ -204,7 +204,7 @@ function AddRule({ classes, version }: { classes: string[]; version: string }) {
             ))}
           </select>
         </label>
-        {d.decision === 'ALLOW_WITHIN_BOUNDARY' ? (
+        {d.decision === 'LIMIT' ? (
           <>
             <label>
               Limit on

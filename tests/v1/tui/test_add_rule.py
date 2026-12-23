@@ -30,10 +30,10 @@ def _text(app):
 @pytest.mark.parametrize('kw, decision', [
     (dict(), 'DENY'),
     (dict(decision='ALLOW', cls='git_push'), 'ALLOW'),
-    (dict(decision='ALLOW_WITHIN_BOUNDARY', patterns='main', example='main'),
+    (dict(decision='LIMIT', patterns='main', example='main'),
      'ALLOW_WITHIN_BOUNDARY'),
-    (dict(decision='ALLOW_WITHIN_BOUNDARY', patterns='main', example='dev'), 'ASK'),
-    (dict(decision='ALLOW_WITHIN_BOUNDARY', limit='paths', patterns='src/**',
+    (dict(decision='LIMIT', patterns='main', example='dev'), 'ASK'),
+    (dict(decision='LIMIT', limit='paths', patterns='src/**',
           example='src/a.py', cls='write_repo'), 'ALLOW_WITHIN_BOUNDARY'),
 ])
 def test_what_the_form_builds_is_judged_and_then_written_by_core(core, kw, decision):

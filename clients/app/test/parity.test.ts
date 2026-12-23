@@ -20,6 +20,7 @@ const FN: Record<string, Fn> = {
   inventoryLines: pr.inventoryLines as Fn, consumptionText: pr.consumptionText, consumersText: pr.consumersText as Fn,
   usageText: pr.usageText as Fn,
   handbackSaid: pr.handbackSaid as Fn,
+  stopConfirm: pr.stopConfirm as Fn,
   ruleForm: pr.ruleForm as Fn, ruleLimits: pr.ruleLimits as Fn,
   next: cn.next, freshness: cn.freshness, canCommand: cn.canCommand,
   explain: cm.explain, decideBody: cm.decideBody, retryable: cm.retryable,

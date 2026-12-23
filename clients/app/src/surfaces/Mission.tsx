@@ -28,7 +28,7 @@ import {
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, taskCancel, technical } from '../state/present.ts';
+import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
 import { Conversation } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
@@ -144,7 +144,7 @@ export function MissionActions({ mission }: { mission: Mission }) {
           label="Stop"
           scope="control"
           kind="danger"
-          confirm="Stop every execution of this mission now. Their processes are killed; the mission waits for you, blocked, and resuming it dispatches the work again."
+          confirm={stopConfirm(mission.state)}
           run={(key) => api.stopMission(send(), mission.id, { idempotency_key: key })}
           reread={reread}
         />
@@ -275,7 +275,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
     );
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
-      <p className="hint">These are preferences for the router (P10). It still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
+      <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
       {(['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const).map((k) => (
         <label key={k}>
           {k.replace('_', ' ')} (comma-separated ids)
@@ -741,7 +741,7 @@ function UserReview({ id }: { id: string }) {
   const reread = [paths.getMission(id), paths.listMissions(), paths.attentionItems()];
   return (
     <div className="form">
-      <p className="hint">Your review is recorded as a review of its own; accepting completes the mission (P13).</p>
+      <p className="hint">Your review is recorded as a review of its own; accepting completes the mission.</p>
       <label>
         Note
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -1089,7 +1089,7 @@ export function ExecutionInspector({ id, tab, onTab }: { id: string; tab?: strin
             <InventoryBlock x={x} />
             <div className="row actions">
               {['STARTING', 'RUNNING', 'PAUSING', 'HANDING_OFF'].includes(x.state) ? (
-                <ActionButton label="Stop" scope="control" kind="danger" confirm="Stop this execution now: its process is killed. The task and mission respond as Core decides (P11)." run={(key) => api.stopExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />
+                <ActionButton label="Stop" scope="control" kind="danger" confirm="Stop this execution now: its process is killed. The task and mission then wait or move on, as Archeus decides." run={(key) => api.stopExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />
               ) : null}
               {x.state === 'RUNNING' ? (
                 <ActionButton label="Hand off" scope="control" run={(key) => api.handoffExecution(send(), x.id, { idempotency_key: key })} reread={[paths.getExecution(x.id)]} />

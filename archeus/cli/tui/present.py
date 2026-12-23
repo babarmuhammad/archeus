@@ -108,7 +108,8 @@ def rule_form(d, today, missions):
     patterns = [x.strip() for x in d['patterns'].split(',') if x.strip()]
     example = d['example'].strip()
     where, limit = d['where'], d['limit']
-    limited = d['decision'] == 'ALLOW_WITHIN_BOUNDARY'
+    limited = d['decision'] == 'LIMIT'
+    decision = 'ALLOW_WITHIN_BOUNDARY' if limited else d['decision']
     expires = d['expires']
     why = ('Choose the %s.' % where if where != 'all' and not d['ref'] else
            'Say which %s are allowed.' % limit if limited and not patterns else
@@ -129,10 +130,10 @@ def rule_form(d, today, missions):
         'why': why,
         'untried': ('This project has no mission yet, so the rule cannot be tried on it.'
                     if where == 'project' and not mission else None),
-        'warning': _WARNING.get(d['decision']),
+        'warning': _WARNING.get(decision),
         'rule': {'scope_level': {'all': 'USER', 'project': 'PROJECT', 'mission': 'MISSION'}[where],
                  'scope_ref': None if where == 'all' else d['ref'],
-                 'action_class': d['cls'], 'decision': d['decision'],
+                 'action_class': d['cls'], 'decision': decision,
                  'boundary': {limit: patterns} if limited else None,
                  'outside': d['outside'] if limited else 'ASK',
                  'expires_at': expires + 'T23:59:59Z' if expires else None},
@@ -152,6 +153,15 @@ def rule_limits(r):
     if isinstance(r.get('expires_at'), str):
         out.append('until ' + r['expires_at'][:10])
     return ' · '.join(out)
+
+
+def stop_confirm(mission):
+    """What Stop says before it is sent: an executing mission becomes blocked, a paused one
+    stays paused."""
+    return ('Stop every execution of this mission now. Their processes are killed; %s, and '
+            'resuming it dispatches the work again.'
+            % ('the mission stays paused' if mission == 'PAUSED'
+               else 'the mission waits for you, blocked'))
 
 
 # ── connecting an account ──
@@ -503,7 +513,7 @@ def inventory_lines(inv):
             ['Plugins for this session', names([d['name'] for d in f.get('plugin_dirs') or []
                                                 if d.get('path')])],
             ['Observed on a real run', 'yes' if inv.get('observed') else
-             'no: predicted before the spawn, by the rule PV-19 observed']]
+             'no: predicted before the spawn']]
     for i in inv.get('items') or []:
         rows.append(['%s (%s)' % (INVENTORY_TYPE.get(i['type'], i['type']), i['source']),
                      '%s: %s' % (i['name'], INVENTORY_STATUS.get(i['status'], i['status']))])

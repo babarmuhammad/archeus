@@ -901,18 +901,18 @@ def verification_decision(app, doc, item, head):
     unread = ('Not decidable now: what it asks was not read.'
               if why and app.read(vpath)['data'] is None else None)
     if human:
-        acts = [Act('A', 'Accept result', 'approve',
+        acts = [Act('A', 'Mark passed', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'accept',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
                     fields=note, reread=reread, ident='accept:' + vid, disabled=unread,
-                    confirm='Accept this result as verified by you. It cannot be undone.'),
-                Act('R', 'Reject result', 'approve',
+                    confirm='Mark this verification passed? It cannot be undone.'),
+                Act('R', 'Mark failed', 'approve',
                     lambda key, v: app.core.post(path, {'decision': 'reject',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
                     fields=note, reread=reread, ident='rejectv:' + vid,
-                    confirm='Reject this result. It cannot be undone.')]
+                    confirm='Mark this verification failed? It cannot be undone.')]
     doc.add(head, target=open_('verification', vid), acts=acts)
     if why:
         doc.para(why, indent=4)
@@ -1031,7 +1031,7 @@ def autonomy(app, doc):
 
 
 _DECISION_WORDS = {'allow': 'ALLOW', 'ask': 'ASK', 'deny': 'DENY',
-                   'limit': 'ALLOW_WITHIN_BOUNDARY'}
+                   'limit': 'LIMIT'}
 
 
 def add_rule(app, doc, classes):
@@ -1554,8 +1554,7 @@ def mission_insp(app, doc, kind, mid, tab):
     if m['state'] in ('EXECUTING', 'PAUSED'):
         doc.act('S', 'Stop', 'control', lambda k, _v: app.core.post(
             endpoints.stop_mission(mid), {'idempotency_key': k}), reread=reread, ident='stop:' + mid,
-            confirm='Stop every execution of this mission now. Their processes are killed; the '
-                    'mission waits for you, blocked, and resuming it dispatches the work again.')
+            confirm=P.stop_confirm(m['state']))
     if P.offers('mission', m['state'], 'cancel', 'reject'):    # reject: a plan that waits
         def asked(out, v):
             app.route, app.cursor = dict(app.route, tab='now'), 0
@@ -1595,7 +1594,7 @@ def outcome(app, doc, m, mp):
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
             ('Resource preferences', T(app, json.dumps(prefs)) if prefs else
              app.st.paint('none'))])
-    doc.hint('Preferences are for the router (P10). It still checks capability, policy, health '
+    doc.hint('These are preferences. Archeus still checks capability, policy, health '
              'and allocation, and records why it chose what it chose.')
 
     def lst(s):
@@ -1787,7 +1786,7 @@ def evidence(app, doc, m, mp):
             doc.hint('Accept the result without them, request changes, or reject.')
         handbacks(app, doc, m, mp)
         doc.hint('Your review is recorded as a review of its own; accepting completes the '
-                 'mission (P13).')
+                 'mission.')
         reread, path = reread_mission(m['id']), endpoints.review_mission(m['id'])
         note = [('note', 'Note (optional)', False)]
         for key, label, verdict in (('A', 'Accept result', 'accept'),
@@ -1995,7 +1994,7 @@ def execution_insp(app, doc, kind, eid, tab):
         doc.act('S', 'Stop', 'control', lambda k, v: app.core.post(
             endpoints.stop_execution(eid), {'idempotency_key': k}), reread=[path], ident='stopx:' + eid,
             confirm='Stop this execution now: its process is killed. The task and mission '
-                    'respond as Core decides (P11).')
+                    'then wait or move on, as Archeus decides.')
     if x['state'] == 'RUNNING':
         doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(
             endpoints.handoff_execution(eid), {'idempotency_key': k}), reread=[path], ident='handoffx:' + eid)
@@ -2039,7 +2038,7 @@ def session_insp(app, doc, kind, sid, tab):
     doc.add('  ' + resources(app, x))
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
-    if x['state'] != 'LOST':
+    if x['state'] != 'LOST' and x['mode'] != 'headless':
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
             'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
             reread=reread, ident='resumes:' + sid)

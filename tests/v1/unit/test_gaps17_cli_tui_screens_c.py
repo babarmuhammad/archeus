@@ -156,7 +156,8 @@ def test_mission_insp_stop_gate(seams):
         assert ('S' in doc.acts) is offered, state
         if offered:
             stop = doc.acts['S']
-            assert stop['confirm'] == CONFIRM_STOP
+            assert stop['confirm'] == (CONFIRM_STOP if state == 'EXECUTING' else CONFIRM_STOP.replace(
+                'mission waits for you, blocked', 'mission stays paused'))
             assert stop['reread'] == ['REREAD'] and stop['ident'] == 'stop:m1'
             stop['run']('k-stop', {})
             assert app.core.posts[-1] == (endpoints.stop_mission('m1'),

@@ -1029,7 +1029,7 @@
     ],
     [
      "Observed on a real run",
-     "no: predicted before the spawn, by the rule PV-19 observed"
+     "no: predicted before the spawn"
     ],
     [
      "hook (user)",
@@ -1147,7 +1147,7 @@
     ],
     [
      "Observed on a real run",
-     "no: predicted before the spawn, by the rule PV-19 observed"
+     "no: predicted before the spawn"
     ],
     [
      "plugin (plugin)",
@@ -3630,7 +3630,7 @@
      "where": "all",
      "ref": "",
      "cls": "git_push",
-     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "decision": "LIMIT",
      "limit": "branches",
      "patterns": "",
      "outside": "ASK",
@@ -3682,7 +3682,7 @@
      "where": "all",
      "ref": "",
      "cls": "git_push",
-     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "decision": "LIMIT",
      "limit": "branches",
      "patterns": "archeus/*",
      "outside": "ASK",
@@ -3736,7 +3736,7 @@
      "where": "all",
      "ref": "",
      "cls": "git_push",
-     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "decision": "LIMIT",
      "limit": "branches",
      "patterns": "archeus/*, main",
      "outside": "DENY",
@@ -3792,7 +3792,7 @@
      "where": "all",
      "ref": "",
      "cls": "git_push",
-     "decision": "ALLOW_WITHIN_BOUNDARY",
+     "decision": "LIMIT",
      "limit": "paths",
      "patterns": "src/**",
      "outside": "ASK",
@@ -3868,6 +3868,20 @@
     }
    ],
    "out": "only on branches archeus/*, main · denied elsewhere · until 2027-01-31"
+  },
+  {
+   "fn": "stopConfirm",
+   "args": [
+    "EXECUTING"
+   ],
+   "out": "Stop every execution of this mission now. Their processes are killed; the mission waits for you, blocked, and resuming it dispatches the work again."
+  },
+  {
+   "fn": "stopConfirm",
+   "args": [
+    "PAUSED"
+   ],
+   "out": "Stop every execution of this mission now. Their processes are killed; the mission stays paused, and resuming it dispatches the work again."
   }
  ]
 }
