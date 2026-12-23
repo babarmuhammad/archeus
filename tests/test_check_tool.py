@@ -37,7 +37,10 @@ def test_a_known_failure_passes_and_any_other_one_does_not(monkeypatch):
     known = 'FAILED tests/v1/unit/test_gaps27_cs_brief_a.py::test_run_scan_persists_its_one_model_answer - x'
     assert check.verdict(1, known) == ([], True)
     assert check.verdict(1, known + '\nFAILED tests/test_a.py::test_b - boom') == (
-        ['tests/test_a.py::test_b'], True)
+        ['tests/test_a.py::test_b - boom'], True)
+    # a parameter with a space in it, and the reason, are kept
+    assert check.verdict(1, 'FAILED tests/test_a.py::test_b[POST /v1/x] - assert 503 < 500') == (
+        ['tests/test_a.py::test_b[POST /v1/x] - assert 503 < 500'], True)
 
 
 @pytest.mark.parametrize('code', [None, 2, 3, 4, 5, 1])

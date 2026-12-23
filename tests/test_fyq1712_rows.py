@@ -165,6 +165,13 @@ def test_the_terminal_shows_what_was_dropped():
     text = said(render(app, SC.evidence, mission_row('m1', state='REVIEWING'), None))
     assert 'Dropped, not confirmed: add is broken (it adds)' in text
     assert 'No objection was confirmed. The decision is yours.' in text
+    # a review of a plan that was replaced asks nothing any more
+    plan = {'id': 'p2', 'tasks': []}
+    review['plan_id'] = 'p1'
+    app, _core = make_app({endpoints.list_verifications('m1'): {'verifications': []},
+                           endpoints.list_reviews('m1'): {'reviews': [review]}})
+    text = said(render(app, SC.evidence, mission_row('m1', state='REVIEWING'), {'plan': plan}))
+    assert 'Dropped, not confirmed' in text and 'The decision is yours' not in text
 
 
 # ── B: a cancelled task counts as closed (Q438) ──

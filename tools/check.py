@@ -62,7 +62,7 @@ def tests_for(files, texts):
 
 def verdict(code, out):
     """(unexpected failures, whether the run gave a verdict) of one pytest run."""
-    bad = [ln for ln in re.findall(r'^(?:FAILED|ERROR) (\S+)', out, re.M)
+    bad = [ln for ln in re.findall(r'^(?:FAILED|ERROR) (\S.*)', out, re.M)
            if not any(re.search(k, ln) for k in KNOWN)]
     return bad, code == 0 or (code == 1 and bool(re.search(r'^(?:FAILED|ERROR) ', out, re.M)))
 

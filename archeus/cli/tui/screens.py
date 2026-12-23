@@ -1517,6 +1517,7 @@ def execution_row(app, doc, e):
 
 
 def evidence(app, doc, m, mp):
+    current = ((mp or {}).get('plan') or {}).get('id')
     doc.h('Verification')
     vl = doc.load(endpoints.list_verifications(m['id']), 'the verifications')
     if vl is not None:
@@ -1553,6 +1554,7 @@ def evidence(app, doc, m, mp):
                 doc.add('    ' + app.st.paint('Dropped, not confirmed: ')
                         + T(app, '%s (%s)' % (d['objection'], d['reason'])))
             if m['state'] == 'REVIEWING' and x.get('dropped') \
+                    and current in (None, x.get('plan_id')) \
                     and not (x.get('requirements_missing') or x.get('regressions')):
                 doc.hint('No objection was confirmed. The decision is yours.', indent=4)
     if m['state'] == 'REVIEWING':
