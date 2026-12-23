@@ -507,7 +507,10 @@ class SessionService:
         with self.db.read() as r:
             pending = [x.entity for x in rows.where(r, entities.Session) if x.entity.deleting_at]
         for s in pending:
-            self._settle_from_disk(s)
+            try:
+                self._settle_from_disk(s)
+            except Exception:        # the next start asks again; the others are settled now
+                log.warning('session %s: its delete could not be settled', s.id, exc_info=True)
 
     def _vanish(self, s, why):
         try:

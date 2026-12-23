@@ -172,6 +172,25 @@ def test_a_delete_running_now_is_not_taken_over(core, tmp_path):
     assert got.status == 409 and os.path.isfile(_file(s)), got.body
 
 
+def test_one_session_that_cannot_be_settled_does_not_stop_the_others(core, tmp_path, monkeypatch):
+    svc, both = core.core.sessions, []
+    for _n in range(2):
+        s = _closed(core, tmp_path)
+        core.core.db.writer.execute(S.request_delete, {
+            'actor': Ref('user_device', ids.new_id('principal')), 'session_id': s['id'],
+            'expected_version': s['version']})
+        both.append(s['id'])
+    real = svc._do
+
+    def one_fails(command, actor, key=None, **kw):
+        if command is S.settle_delete and kw['session_id'] == both[0]:
+            raise RuntimeError('this row cannot be written')
+        return real(command, actor, key, **kw)
+    monkeypatch.setattr(svc, '_do', one_fails)
+    svc.sweep()
+    assert _get(core, both[0])['deleting_at'] and not _get(core, both[1])['deleting_at']
+
+
 def test_a_deleted_session_does_not_reappear(core, tmp_path):
     s = _register(core, tmp_path)
     system = Ref('system', ids.new_id('principal'))
