@@ -2,9 +2,10 @@
 same exact command for the rest of its mission (owner decision Q466)."""
 import pytest
 
+from archeus.core.application import authorization
 from archeus.core.application import executions as X
 from archeus.core.domain import entities, ids
-from archeus.core.domain.actions import ACTION_CLASSES
+from archeus.core.domain.actions import ACTION_CLASSES, Action
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.core.execution import canonical
@@ -131,6 +132,10 @@ def test_a_yes_lasts_over_another_attempt_and_a_replan(profile):
     ('Bash', {'command': 'nc host 80'}),
     ('Bash', {'command': 'npx somepkg'}),
     ('Monitor', {'command': 'npm test'}),
+    ('Bash', {'command': 'npm run dep"lo"y'}),
+    ('Bash', {'command': 'npm run dep\\loy'}),
+    ('Bash', {'command': 'npm run dep*'}),
+    ('Bash', {'command': 'node build.js "."./out'}),
 ), ids=lambda v: v if isinstance(v, str) else v['command'] + ('+' * (len(v) - 1)))
 def test_these_ask_every_time(x, tool, tool_input):
     _allow_all(x)
@@ -164,6 +169,22 @@ def _replan(x, mid, command):
     x.do(x.work.ready_tasks, mission_id=mid)
     return x.drive(mid, lambda: [e for e in x.all(entities.Execution, mission_id=mid)
                                  if e.plan_id != old])[0]
+
+
+def test_an_unvetted_deploy_the_rules_allow_still_needs_the_pin(x):
+    """p9 §8.7: a deploy that asks needs the step-up, whether a rule or the cap made it ask."""
+    _allow_all(x)
+    x.scenarios['t1'] = [{'sleep': 30}]
+    mid = x.ready_approved(task('t1', *CLASSES, 'deploy'))
+    e = x.drive(mid, lambda: x.exe(mission_id=mid))
+    x.drive(mid, lambda: x.state(e.id).state == 'RUNNING')
+    ask = dict(policy=x.policy, execution_id=e.id, capped=True, action=Action(
+        action_class='deploy', target='ship', argv=('ship',), environment='staging'))
+    got = x.do(authorization.evaluate_action, **ask)
+    a = x.all(entities.Approval, id=got['approval_id'])[0]
+    assert (got['decision'], a.step_up, a.presented['why']) == ('ASK', True, [UNVETTED])
+    assert not x.decide(a).get('replacement')
+    assert x.do(authorization.evaluate_action, **ask)['decision'] == 'ALLOW'
 
 
 def test_a_rejection_is_not_a_yes(profile):

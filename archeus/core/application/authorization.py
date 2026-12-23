@@ -877,6 +877,8 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
         for it in a.items:
             r = judge(policy, Action(**_action_kwargs(it['action'])), ctx)
             r.update(task=task.key, task_id=task.id)
+            if r['decision'] != 'DENY':     # an unvetted command asked although the rules allow it
+                r['step_up'] = r['class'] in R.STEP_UP_CLASSES
             items.append(r)
     for t in (() if a.kind in ('action', 'start') else [task] if task is not None
               else _tasks(tx.conn, plan)):
@@ -1119,7 +1121,8 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
             and (capped or item['decision'] == 'ASK')
             and _vetted_would_pass(policy, action, ctx, e.branch))
     if item['decision'] != 'DENY' and (once or capped and item['decision'] != 'ASK'):
-        item.update(decision='ASK', reason=UNVETTED)
+        item.update(decision='ASK', reason=UNVETTED,
+                    step_up=item['class'] in R.STEP_UP_CLASSES)
     if item['decision'] == 'ASK':
         a = _usable(tx.conn, h, tx.now, ctx['policy_version'], bool(item.get('step_up')))
         if a is not None and a.presented.get('unclassified') and not unclassified:

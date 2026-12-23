@@ -87,7 +87,8 @@ These are asked every time, and the card says **single-use**: commands that
 delete, push, commit, deploy, publish or install; commands for another machine,
 a cloud service or a database (such as `gh`, `docker` or `psql`) and network
 tools and package runners (such as `nc` or `npx`); PowerShell commands;
-commands that name a URL or somewhere outside the folder; commands that only
+commands that name a URL or somewhere outside the folder, or use a wildcard such
+as `*`; commands that only
 read or copy files; commands that chain or
 redirect, or pass code to a shell or an interpreter; commands one of your rules
 asks about by itself (with the **careful** profile, every command); and any call

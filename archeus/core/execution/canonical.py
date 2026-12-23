@@ -335,10 +335,13 @@ def plain_command(tool, tool_input):
             set(tool_input) <= _PLAIN_INPUT):
         return False
     cmd = tool_input.get('command')
-    words = set(re.split(r'[^a-z]+', cmd.lower())) if _text(cmd) else None
-    if words is None or words & (_ASKS_AGAIN | _REMOTE_EFFECT) or any(
-            _ELSEWHERE.search(w) for w in cmd.split()):
+    if not _text(cmd) or re.search(r'[*?\[]', cmd):      # a wildcard is a different word per folder
         return False
+    # judged as written and as the shell joins it: `dep"lo"y` and `dep\\loy` are `deploy`
+    for said in (cmd, re.sub(r'["\'\\]', '', cmd)):
+        if set(re.split(r'[^a-z]+', said.lower())) & (_ASKS_AGAIN | _REMOTE_EFFECT) or any(
+                _ELSEWHERE.search(w) for w in said.split()):
+            return False
     try:
         got, unclassified = command(cmd, {})
     except (OSError, ValueError):
