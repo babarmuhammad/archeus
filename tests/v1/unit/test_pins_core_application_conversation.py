@@ -533,9 +533,9 @@ def test_a_remembered_preference_is_stated_as_the_user_said_it_within_a_bound(ri
 
 def test_a_conversation_never_widens_a_last_resort_account_or_touches_an_ended_mission(rig):
     scarce = rig.run(resources.register_account, harness_id='fake', label='Scarce',
-                     auth_kind='api_key')['id']
+                     auth_kind='api_key', home_ref='/logins/Scarce')['id']
     normal = rig.run(resources.register_account, harness_id='fake', label='Normal',
-                     auth_kind='api_key')['id']
+                     auth_kind='api_key', home_ref='/logins/Normal')['id']
     _set_consumption(rig, scarce, 'last_resort')
     mid = _mission(rig, 'Work')
     msg_id = _post(rig, 'use Scarce for Work')['message_id']

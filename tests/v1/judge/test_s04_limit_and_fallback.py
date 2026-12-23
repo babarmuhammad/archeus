@@ -7,8 +7,8 @@ from .support import events_of, wait_for, wait_state
 
 
 def _two_accounts(client, fallback):
-    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key')
-    b = client.register_account(harness_id='fake', label='B', auth_kind='api_key')
+    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key', home_ref='/logins/A')
+    b = client.register_account(harness_id='fake', label='B', auth_kind='api_key', home_ref='/logins/B')
     client.set_resource_policy(a['id'], priority=1, allocation_pct=80, reserve_pct=10)
     client.set_resource_policy(b['id'], priority=2, allocation_pct=80, fallback=fallback)
     return a, b

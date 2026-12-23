@@ -64,7 +64,8 @@ def account(db, actors, label='A', auth=True):
     probe = ({'ok': bool(auth), 'detail': 'the probe said so'}
              if not isinstance(auth, (dict, type(None))) else auth)
     return do(db, resources.register_account, actor=actors.user, harness_id=HARNESS,
-              label=label, auth_kind='api_key', auth=probe)['id']
+              label=label, auth_kind='api_key', auth=probe,
+              home_ref='/logins/' + ids.new_ulid())['id']
 
 
 def health(db, acc):

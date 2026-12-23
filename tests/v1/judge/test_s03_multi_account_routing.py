@@ -4,8 +4,8 @@ from .support import events_of, wait_state
 
 
 def test_the_priority_one_account_gets_the_work(client):
-    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key')
-    b = client.register_account(harness_id='fake', label='B', auth_kind='api_key')
+    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key', home_ref='/logins/A')
+    b = client.register_account(harness_id='fake', label='B', auth_kind='api_key', home_ref='/logins/B')
     client.set_resource_policy(a['id'], priority=1, allocation_pct=100)
     client.set_resource_policy(b['id'], priority=2, allocation_pct=80)
     m = client.create_mission(title='Route me', objective='One task')
@@ -15,8 +15,8 @@ def test_the_priority_one_account_gets_the_work(client):
 
 
 def test_routing_is_deterministic_for_the_same_inputs(client):
-    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key')
-    client.register_account(harness_id='fake', label='B', auth_kind='api_key')
+    a = client.register_account(harness_id='fake', label='A', auth_kind='api_key', home_ref='/logins/A')
+    client.register_account(harness_id='fake', label='B', auth_kind='api_key', home_ref='/logins/B')
     client.set_resource_policy(a['id'], priority=1)
     picks = set()
     for i in range(3):

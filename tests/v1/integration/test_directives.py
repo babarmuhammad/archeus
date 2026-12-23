@@ -23,7 +23,7 @@ def _rig(make, *recordings):  # noqa: F811
     rg = make([brain(*recordings)])
     rg.conv.harnesses = lambda: {'fake'}             # the registry's, in a real Core
     acc = {label: rg.run(resources.register_account, harness_id='claude_code', label=label,
-                         auth_kind='api_key')['id'] for label in ('A', 'B', 'Shared')}
+                         auth_kind='api_key', home_ref='/logins/' + label)['id'] for label in ('A', 'B', 'Shared')}
     rg.run(resources.set_resource_policy, account_id=acc['Shared'], consumption='explicit_only')
     return rg, acc
 

@@ -20,7 +20,7 @@ EFFORTS = ('low', 'medium', 'high')
 def _rig(db, *models):
     rig = Rig(db, adapters=[FakeHarness(models=models or (ModelInfo('m-mid', 'mid'),),
                                         efforts=EFFORTS)])
-    return rig, rig.account('A')
+    return rig, rig.account('A', home_ref='')         # the default login: ref is the id
 
 
 def _run(rig, mid, key):
