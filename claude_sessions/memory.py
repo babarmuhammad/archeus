@@ -487,7 +487,9 @@ class scan_guard:
             return self
         # the lock file goes under the path as given; the normcased root is only the owner key
         if not acquire_scan_lock(self.path):
-            raise MemoryBusy('a memory scan is already running for this project')
+            raise MemoryBusy('a memory scan is already running for this project'
+                             if scan_lock_status(self.path) is not None else
+                             'the memory scan did not start: its folder cannot be written')
         self.mine = True
         return self
 

@@ -217,11 +217,11 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
         memory._tls.silent = was
     # _claude_json already returns the parsed object (and falls back to the
     # prose recovery itself); parse_findings only has to normalise the shape
-    raw = out.get('findings') if isinstance(out, dict) else out
-    if not isinstance(raw, list):       # no answer, or one of another shape: not "no issues"
+    answer = out.get('findings') if isinstance(out, dict) else out
+    raw = [f for f in answer if isinstance(f, dict)] if isinstance(answer, list) else []
+    if not raw and answer != []:        # no answer, or one of another shape: not "no issues"
         return {'findings': [], 'empty': False, 'failed': True, 'raw_count': 0,
                 'min': min_confidence}
-    raw = [f for f in raw if isinstance(f, dict)]
     kept = [f for f in raw if _conf(f) is not None and _conf(f) >= min_confidence]
     kept.sort(key=_sev_key)
     return {'findings': kept, 'empty': False, 'raw_count': len(raw),

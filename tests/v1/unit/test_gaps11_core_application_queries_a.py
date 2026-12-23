@@ -120,7 +120,7 @@ def test_public_verification_scrubs_exactly_the_authored_paths(system):
 def test_public_review_scrubs_the_review_lists_and_text(system):
     queries._public_review({'id': 'r1', 'summary': 's'}, HOMES)
     (call,) = system.calls
-    expected = {(k,) for k in entities.REVIEW_LISTS} | {('summary',), ('reviewer',)}
+    expected = {(k,) for k in entities.REVIEW_LISTS} | {('summary',), ('reviewer',), ('dropped',)}
     assert set(call['authored']) == expected
     assert len(call['authored']) == len(expected)
     assert ('mission_id',) not in call['authored'] and ('id',) not in call['authored']

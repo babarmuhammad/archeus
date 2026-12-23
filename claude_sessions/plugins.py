@@ -507,7 +507,7 @@ def review_plugin(name, marketplace, cfg_dir=None):
                 return False    # refused outright, as skills.install_from_git refuses it
         for fn in files:
             full = os.path.join(base, fn)
-            rel = os.path.relpath(full, root).replace('\\', '/')
+            rel = os.path.relpath(full, root).replace(os.sep, '/')
             kind = 'agent' if rel.startswith('agents/') else 'skill'
             plan.append((rel, f'(plugin {name}@{marketplace}) {rel}', kind))
     if walk_errors:

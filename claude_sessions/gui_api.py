@@ -4301,19 +4301,16 @@ def api_job_start(q, body):
     elif kind == 'plan_launch':
         path = _known_repo(path)
         from .plan_execute import build_exec_launch, write_plan_file
-        # waiver: compared against the account picked for execution, to decide
-        # whether a cfgdir override is needed. The ACTIVE account is the right
-        # baseline for that comparison.
+        # waiver: with no account picked the session runs as the ACTIVE one
         from .config import load_settings, provider_env, config_dir
         from . import omniroute, ui
         task = body.get('task', '')
         plan_text = body.get('plan_text', '')
         per_step = bool(body.get('per_step'))
         cfgdir = _known_cfgdir(body.get('account')) or ''
-        exec_folder = folder
-        if cfgdir and cfgdir != config_dir:
-            from .paths import encode_component
-            exec_folder = _store.project_folder(cfgdir, encode_component(path))
+        # the folder of the account the session runs as, not of the one the page shows
+        from .paths import encode_component
+        exec_folder = _store.project_folder(cfgdir or config_dir, encode_component(path))
 
         def _launch():
             import subprocess
