@@ -85,6 +85,6 @@ def failures(conn, plan_id, subject):
               for c in red[:FAILED_CHECKS]]
     criteria = [c['text'] for v in mine for c in v.criteria
                 if c.get('result') == 'failed' and c.get('text')]
-    notes = [v.note for v in mine if v.note]
+    notes = [v.note for v in mine if v.note and v.note.strip()]
     return (e.entity.attempt if e else None, checks, len(red) - len(checks), criteria,
             notes[-1] if notes else '')

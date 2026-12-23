@@ -47,6 +47,18 @@ def _edges_finding(c, payload, bad):
 _RANGE = re.compile(r'[<>|]|!=|\s-\s')
 
 
+def _versioned_part(spec):
+    """Where a URL or `owner/repo` spec states a version: its ref, else its file name. A
+    host's or owner's digits are no version."""
+    if '/' not in spec:
+        return spec
+    url, _, fragment = spec.partition('#')
+    if fragment and '=' not in fragment:    # `#v1.2` is a ref; `#egg=x`, `#sha256=…` are not
+        return fragment
+    last = url.rstrip('/').rsplit('/', 1)[-1]
+    return last.rsplit('@', 1)[-1]
+
+
 def _version_of(spec):
     """The version *spec* pins, or None: the `==`/`===` clause, else the first
     version-like token of a spec that is not a range."""
@@ -55,7 +67,7 @@ def _version_of(spec):
         return exact.group(1)
     if _RANGE.search(spec or ''):
         return None
-    m = re.search(r'\d+(?:\.\d+)*', spec or '')
+    m = re.search(r'\d+(?:\.\d+)*', _versioned_part(spec or ''))
     return m.group(0) if m else None
 
 
@@ -109,6 +121,8 @@ def evaluate(payload, constraints):
                 declared = ', '.join(d['spec'] or '(unpinned)' for d in found)
                 if ok:
                     out.append(_finding(c, 'satisfied'))
+                elif payload.get('manifests_unread'):   # it may hold the pin
+                    out.append(_finding(c, 'unchecked', 'a manifest could not be read'))
                 elif all(_version_of(d['spec']) is None and _RANGE.search(d['spec'] or '')
                          for d in found):
                     out.append(_finding(c, 'unchecked', '%s is declared as the range %r, '

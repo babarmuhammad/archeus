@@ -423,7 +423,7 @@ def test_an_ok_answer_cannot_be_recorded_after_the_mission_moved(rig):
     rig.scripted_answer = task_answer()
     moved_during(rig, mid)
     got = rig.worker.plan(mid, seq, 'the mission changed')
-    assert got == 'plan:the mission moved from REASONING to BLOCKED during the call'
+    assert got == 'stale: the mission moved from REASONING to BLOCKED during the call'
     assert rig.where(entities.Plan) == []
     assert rig.decision().outcome['state'] == 'failed'
     assert rig.decision().outcome['reason'].startswith('stale: the mission moved from')
@@ -437,7 +437,7 @@ def test_a_blocking_answer_cannot_be_recorded_after_the_mission_moved(rig):
     rig.scripted_answer = blocked_answer()
     moved_during(rig, mid)
     assert rig.worker.plan(mid, seq, 'the mission changed') == \
-        'blocked:the mission moved from REASONING to BLOCKED during the call'
+        'stale: the mission moved from REASONING to BLOCKED during the call'
     assert rig.mission().planning_blocked == {'kind': 'challenge'}
 
 

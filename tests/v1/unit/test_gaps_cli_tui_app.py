@@ -64,7 +64,7 @@ def test_a_read_refused_with_401_signs_the_client_out_and_keeps_denying():
     app = app_on(core)
     app.press(cmd(core))
     assert app.conn['conn'] == 'unauthenticated'
-    assert core.posts == [] and app.status[2] is True and 'control' in app.status[0]
+    assert core.posts == [] and app.status[2] is True and 'could not be read' in app.status[0]
     app.signal('stream_open')          # a stream that comes back must not un-sign-out
     app.press(cmd(core))
     assert core.posts == []
@@ -119,7 +119,7 @@ def test_a_command_is_denied_when_the_sync_answer_is_missing():
     app = app_on(core)
     app.press(cmd(core, fields=[('text', 'Text', True)]))
     assert core.posts == [] and app.mode is None, 'no scopes is a denial, never a free pass'
-    assert app.status[2] is True and 'control' in app.status[0]
+    assert app.status[2] is True and 'could not be read' in app.status[0]
 
 
 def test_a_disabled_command_is_refused_with_its_reason_and_sends_nothing():
