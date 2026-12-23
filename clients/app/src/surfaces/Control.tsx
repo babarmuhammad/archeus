@@ -26,6 +26,7 @@ import {
   type SessionList,
   type Simulation,
   type Sync,
+  type UpdateList,
 } from '../api/generated.ts';
 import { clearToken } from '../api/transport.ts';
 import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
@@ -1343,6 +1344,7 @@ function About() {
           )}
         </Loadable>
       </Section>
+      <Versions />
       <HealthSection />
       <Section title="This client">
         <Loadable snap={s} what="this client">
@@ -1362,6 +1364,50 @@ function About() {
       </Section>
       <Estop health={h} />
     </>
+  );
+}
+
+/** P22-42: what is installed, what is out, and the command to copy. Core
+ * words the status; nothing is checked until the button is pressed. */
+function Versions() {
+  const u = useRead<UpdateList>(paths.listUpdates());
+  return (
+    <Section title="Installed tools and updates" actions={<Fresh snap={u} />}>
+      <Loadable snap={u} what="the versions">
+        {(l) => (
+          <>
+            <table className="grid versions">
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">Installed</th>
+                  <th scope="col">Newest known</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {l.tools.map((t) => (
+                  <tr key={t.id} data-tool={t.id}>
+                    <th scope="row">{t.name}</th>
+                    <td>{t.installed ?? '—'}</td>
+                    <td>
+                      {t.newest ?? '—'}
+                      {t.checked_at ? <div className="muted">checked {ago(t.checked_at)}</div> : null}
+                    </td>
+                    <td>
+                      {t.status}
+                      {t.command ? <div className="mono break">{t.command}</div> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {l.checking ? <p role="status">A check is still running: the release list has not answered yet.</p> : null}
+          </>
+        )}
+      </Loadable>
+      <ActionButton label="Check for updates" scope="control" run={() => api.checkUpdates(send(), {})} reread={[paths.listUpdates()]} />
+    </Section>
   );
 }
 

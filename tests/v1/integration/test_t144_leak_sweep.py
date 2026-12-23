@@ -36,7 +36,7 @@ WALKED = {
     '/v1/knowledge/{id}': 'knowledge', '/v1/route-decisions': None,
     '/v1/route-decisions/{id}': 'route', '/v1/provider-terms': None,
     '/v1/harnesses': None, '/v1/accounts': None, '/v1/opt-ins': None,
-    '/v1/models': None,
+    '/v1/models': None, '/v1/updates': None,
     '/v1/executions/{id}': 'execution', '/v1/tasks/{id}/executions': 'task',
     '/v1/executions/{id}/stream': 'execution', '/v1/sessions': None,
     '/v1/sessions/{id}': 'session', '/v1/sessions/{id}/brief': 'session',

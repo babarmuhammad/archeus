@@ -256,6 +256,14 @@ class endpoints:
         return _path('/v1/models')
 
     @staticmethod
+    def list_updates():
+        return _path('/v1/updates')
+
+    @staticmethod
+    def check_updates():
+        return _path('/v1/updates/check')
+
+    @staticmethod
     def register_account():
         return _path('/v1/accounts')
 

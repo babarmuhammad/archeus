@@ -1692,6 +1692,7 @@ def about(app, doc):
                 ('Workers', T(app, 'world %s · knowledge %s · intent %s · plan %s · policy %s' % (
                     h['world']['state'], h['knowledge']['state'], h['intent']['state'],
                     h['plan']['state'], h['policy']['state'])))])
+    _versions(app, doc)
     doc.h('This client')
     s = doc.load(endpoints.sync(), 'this client')
     if s is not None:
@@ -1710,6 +1711,27 @@ def about(app, doc):
     doc.act('R', 'Re-arm', 'control', lambda k, v: app.core.post(endpoints.rearm(),
                                                                   {'idempotency_key': k}),
             reread=[endpoints.health()])
+
+
+def _versions(app, doc):
+    """P22-42: Core words the status; nothing is checked until asked."""
+    doc.h('Installed tools and updates' + fresh(app, endpoints.list_updates()))
+    u = doc.load(endpoints.list_updates(), 'the versions')
+    if u is not None:
+        for x in u['tools']:
+            doc.add('  ' + T(app, x['name'], bold=True) + '  ' + app.st.paint('installed ', 'text-2')
+                    + T(app, x['installed'] or '—') + app.st.paint(' · newest known ', 'text-2')
+                    + T(app, x['newest'] or '—')
+                    + app.st.paint(' · checked %s' % ago(app, x['checked_at'])
+                                   if x['checked_at'] else '', 'text-2'))
+            doc.add('    ' + T(app, x['status']))
+            if x['command']:
+                doc.add('    ' + app.st.paint('update with ', 'text-2') + T(app, x['command']))
+        if u['checking']:
+            doc.add('  ' + app.st.paint('A check is still running.', 'text-2'))
+    doc.act('U', 'Check for updates', 'control',
+            lambda k, v: app.core.post(endpoints.check_updates(), {}),
+            reread=[endpoints.list_updates()])
 
 
 # ── inspectors ───────────────────────────────────────────────────────────────
