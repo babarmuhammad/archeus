@@ -14,8 +14,10 @@ an agent on one task. Today Archeus Core runs agents on Claude Code only.
 
 ## The sessions list
 
-**Control → Sessions** shows each session's state, harness, mode, model and
-account. When there is none it says "No session is known to Archeus yet."
+**Control → Sessions** shows the sessions Archeus knows, the last used first:
+state, title, project (or "no project"), mode, when it was last used, harness,
+model and account. When there is none it says "No session is known to Archeus
+yet."
 
 | State | Meaning |
 |---|---|
@@ -27,6 +29,26 @@ account. When there is none it says "No session is known to Archeus yet."
 |---|---|
 | `manual`, `interactive_attached` | A session you work in yourself. |
 | `headless` | A session that belongs to an execution. It closes when the run ends. |
+
+### Finding a session
+
+Type in **Search** to match the title, the project's name or the mission's name,
+ignoring case (accents count). Narrow by **Project**, **Tool**, **Account** and
+**State**; "Launch failed" and "Archived" are states of their own. The count
+reads "12 of 340", and **Clear filters** shows everything again. In the app the
+filters are in the address, so Back and a reload keep them. The first 100
+sessions are shown; **Show more** brings the next 100.
+
+In the terminal client the keys are **F** (find: fill in what you want, leave the
+rest empty), **X** (clear) and **M** (show more).
+
+### Saying which mission a session continues
+
+A session's page says whether it continues a mission. With the **control**
+permission you can choose one and press **Continue mission**. When it has one,
+choose another, or **Not for a mission**, and press **Change**. The choice lists the unfinished missions of the
+session's own workspace and project. In the terminal client the keys are **L**
+(continue or change) and **U** (not for a mission).
 
 A session page has these tabs. **Brief** shows what mattered, what changed since
 the session last looked, what is unresolved and what to see next. It is rebuilt

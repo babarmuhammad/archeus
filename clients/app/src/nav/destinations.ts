@@ -12,7 +12,7 @@ export const phoneTabs = () => DESTINATIONS.filter((d) => d.phone === 'tab');
 // ── routes (hash-based, D7) ──
 
 export type Route =
-  | { view: Destination['id']; section?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string }
+  | { view: Destination['id']; section?: string; query?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string }
   | { view: 'object'; kind: string; id: string; tab?: string; under: Destination['id'] };
 
 /** The route a hash names; the two bootstrap fragments (`launch=`, `pair=`)
@@ -20,9 +20,12 @@ export type Route =
 export function parse(hash: string, under: Destination['id'] = 'now'): Route {
   const h = hash.replace(/^#/, '');
   if (!h.startsWith('/')) return { view: 'now' };
+  // a Control list's filters ride after `?`, cut off before the path is split and decoded
+  const at = h.startsWith('/control/') ? h.indexOf('?') : -1;
+  const query = at < 0 ? '' : h.slice(at + 1);
   let parts: string[];
   try {
-    parts = h.slice(1).split('/').map(decodeURIComponent);
+    parts = h.slice(1, at < 0 ? undefined : at).split('/').map(decodeURIComponent);
   } catch {
     return { view: 'now' }; // a lone % is not a route; the render must not throw on it
   }
@@ -36,7 +39,7 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
     return e === 'modules' ? { view: 'world', graph: { kind: c, id: d }, modules: f ?? '' } : { view: 'world', graph: { kind: c, id: d } };
   }
   if ((a === 'world' || a === 'work') && b && !dot(b)) return { view: a, project: b };
-  if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy' };
+  if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy', ...(query ? { query } : {}) };
   const known = DESTINATIONS.find((x) => x.id === a);
   return known ? { view: known.id } : { view: 'now' };
 }
@@ -49,7 +52,7 @@ export function href(r: Route): string {
     return r.modules === undefined ? base : `${base}/modules${r.modules ? '/' + encodeURIComponent(r.modules) : ''}`;
   }
   if ((r.view === 'world' || r.view === 'work') && r.project) return `#/${r.view}/${encodeURIComponent(r.project)}`;
-  if (r.view === 'control') return `#/control/${encodeURIComponent(r.section ?? 'autonomy')}`;
+  if (r.view === 'control') return `#/control/${encodeURIComponent(r.section ?? 'autonomy')}${r.query ? '?' + r.query : ''}`;
   return `#/${r.view}`;
 }
 

@@ -13,6 +13,7 @@ import logging
 import math
 import os
 import time
+import unicodedata
 
 from .._api import endpoints
 from . import present as P
@@ -1683,6 +1684,39 @@ def new_session(app, doc, project=None):
             sent='Asked — the session shows how its launch went.')
 
 
+SESSION_STATES = {'open': 'Open', 'closed': 'Closed', 'lost': 'Lost',
+                  'launch_failed': 'Launch failed', 'archived': 'Archived'}
+SESSIONS_PAGE = 100
+FINISHED_MISSIONS = ('COMPLETED', 'FAILED', 'CANCELLED')
+
+
+def _fold(s):
+    return unicodedata.normalize('NFKC', str(s)).casefold()
+
+
+def _state_of(x):
+    """A session's state as the list shows it (sessions.ts)."""
+    if x.get('archived_at'):
+        return 'archived'
+    return 'launch_failed' if x['state'] == 'OPEN' and x.get('launch_error') else x['state'].lower()
+
+
+def _named(app, path, key, field):
+    """{id: name} of a list; empty when it could not be read."""
+    return {r['id']: str(r.get(field)) for r in _rows(app.read(path)['data'], key) or ()}
+
+
+def _find_sessions(got, f, projects, missions):
+    q = _fold(f.get('q', ''))
+    return [x for x in got
+            if all(f.get(k) in (None, '', v) for k, v in (
+                ('project', x.get('project_id') or 'none'), ('tool', x['harness_id']),
+                ('account', x.get('account_id') or 'none'), ('state', _state_of(x))))
+            and (not q or any(q in _fold(t) for t in (
+                x.get('title'), projects.get(x.get('project_id')),
+                missions.get(x.get('mission_id'))) if t))]
+
+
 def sessions(app, doc):
     doc.h('Sessions' + fresh(app, endpoints.list_sessions()))
     doc.hint('A session is one provider conversation on one harness and account. It is not a '
@@ -1693,20 +1727,77 @@ def sessions(app, doc):
         return
     if not sl['sessions']:
         doc.empty('No session is known to Archeus yet.')
+        return
+    projects = _named(app, endpoints.list_projects(), 'projects', 'name')
+    missions = _named(app, endpoints.list_missions(), 'missions', 'title')
+    accounts = _named(app, endpoints.list_accounts(), 'accounts', 'label')
+    f = app.ui.get('sessions', {})
+    if any((app.cache.get(p) or {}).get('data') is None
+           for p in (endpoints.list_projects(), endpoints.list_missions())):
+        doc.hint('Project or mission names could not be read, so a search may miss them.')
+
+    def find(_key, v):
+        typed = {k: (x or '').strip() for k, x in v.items()}
+
+        def ident(word, names):
+            return next((i for i, n in names.items() if _fold(word) in (_fold(n), _fold(i))), word)
+        state = _fold(typed.get('state', ''))
+        got = {'q': typed.get('q'), 'tool': typed.get('tool'),
+               'project': ident(typed.get('project', ''), dict(projects, none='no project')),
+               'account': ident(typed.get('account', ''), dict(accounts, none='none')),
+               'state': next((k for k, w in SESSION_STATES.items()
+                              if state in (k, _fold(w))), state)}
+        app.ui['sessions'] = {k: x for k, x in got.items() if x}
+        app.ui.pop('sessions_shown', None)
+        app.cursor = 0
+
+    doc.act('F', 'Find', 'observe', find, fields=[
+        ('q', 'Search title, project and mission (empty fields: any)', False),
+        ('project', 'Project (name, or none)', False), ('tool', 'Tool', False),
+        ('account', 'Account (name, or none for the tool’s own)', False),
+        ('state', 'State (%s)' % ', '.join(SESSION_STATES.values()), False)],
+        ident='sessions:find', sent='Filtered.')
+    if f:
+        doc.act('X', 'Clear filters', 'observe', lambda k, v: app.ui.pop('sessions', None),
+                ident='sessions:clear', sent='Filters cleared.')
+    found = _find_sessions(sl['sessions'], f, projects, missions)
+    doc.add('  ' + T(app, '%d of %d' % (len(found), len(sl['sessions'])), 'text-2'))
+    words = {'q': lambda v: 'search “%s”' % v,
+             'project': lambda v: 'project ' + ('no project' if v == 'none'
+                                                else projects.get(v, v)),
+             'tool': lambda v: 'tool ' + v,
+             'account': lambda v: 'account ' + ('the tool’s own' if v == 'none'
+                                                else accounts.get(v, v)),
+             'state': lambda v: 'state ' + SESSION_STATES.get(v, v)}
+    on = ', '.join(words[k](f[k]) for k in words if k in f)
+    if f:
+        doc.hint(clean_title('Filters: %s. X clears them.' % on))
+    if not found:
+        doc.empty(clean_title('No session matches %s.' % on))
+
     def row(x):
+        pid = x.get('project_id')
+        aid = x.get('account_id')
         doc.add('  ' + session_badge(app, x) + '  '
                 + T(app, x.get('title') or x['id']) + '  '
-                + T(app, x['mode'], 'text-2') + '  ' + resources(app, x),
+                + T(app, projects.get(pid, pid) if pid else 'no project', 'text-2') + '  '
+                + T(app, x['mode'], 'text-2') + '  '
+                + T(app, 'used ' + ago(app, x.get('last_active_at')), 'text-2') + '  '
+                + resources(app, dict(x, account_id=accounts.get(aid, aid))),
                 target=open_('session', x['id']))
 
-    archived = [x for x in reversed(sl['sessions']) if x.get('archived_at')]
-    for x in reversed(sl['sessions']):
-        if not x.get('archived_at'):
-            row(x)
-    if archived:
-        doc.h('Archived')
-        for x in archived:
-            row(x)
+    ordered = sorted(found, key=lambda x: bool(x.get('archived_at')))
+    shown = app.ui.get('sessions_shown', SESSIONS_PAGE)
+    heading = False
+    for x in ordered[:shown]:
+        if x.get('archived_at') and not heading:
+            doc.h('Archived')
+            heading = True
+        row(x)
+    if len(ordered) > shown:
+        doc.act('M', 'Show more', 'observe',
+                lambda k, v: app.ui.__setitem__('sessions_shown', shown + SESSIONS_PAGE),
+                ident='sessions:more', sent='More shown.')
 
 
 def pairing_left(code):
@@ -2520,6 +2611,7 @@ def session_insp(app, doc, kind, sid, tab):
         doc.hint('This session was deleted. Archeus keeps this record of it for the missions '
                  'that used it.')
         return
+    session_mission(app, doc, x)
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
     if x.get('delete_error'):
@@ -2576,6 +2668,50 @@ def session_insp(app, doc, kind, sid, tab):
                     target=None if me else open_('session', y['id']))
     else:
         relations(app, doc, 'session', sid)
+
+
+def session_mission(app, doc, x):
+    """Which mission this session continues: said, chosen, changed or taken back."""
+    sid, now = x['id'], x.get('mission_id')
+    got = _rows(app.read(endpoints.list_missions())['data'], 'missions')
+    title = next((m.get('title') for m in got or () if m['id'] == now), now)
+    doc.add('  ' + (app.st.paint('Continues mission: ') + T(app, title) if now
+                    else app.st.paint('Not for a mission.')),
+            target=open_('mission', now) if now else None)
+    if not app.can('control'):
+        doc.hint('This client does not hold the “control” scope.')
+        return
+    if got is None:
+        doc.hint('The missions could not be read.')
+    # Core takes a mission of the session's own workspace and project; it does not refuse a
+    # finished one, so that is left out here
+    choices = [m for m in got or () if m['id'] != now
+               and m.get('workspace_id') == x.get('workspace_id')
+               and m.get('project_id') == x.get('project_id')
+               and m.get('state') not in FINISHED_MISSIONS]
+    reread = [endpoints.list_sessions(), endpoints.get_session(sid)]
+
+    def link(mission_id, key):
+        return app.core.post(endpoints.link_session(sid), {'mission_id': mission_id,
+                                                           'idempotency_key': key})
+
+    def chosen(key, v):
+        typed = (v.get('mission') or '').strip()
+        hits = [m for m in choices if typed in (m['id'], m.get('title'))]
+        if len(hits) != 1:
+            raise CoreError(400, 'invalid_request', {
+                'why': 'Two missions have that title: give the id.' if hits
+                else 'No unfinished mission of this session’s project is called that.'})
+        return link(hits[0]['id'], key)
+
+    if choices:
+        doc.act('L', 'Change mission' if now else 'Continue mission', 'control', chosen,
+                fields=[('mission', clean_title('Mission: %s' % ', '.join(
+                    str(m.get('title')) for m in choices)), True)],
+                reread=reread, ident='link:' + sid)
+    if now:
+        doc.act('U', 'Not for a mission', 'control', lambda k, v: link(None, k),
+                reread=reread, ident='unlink:' + sid)
 
 
 def session_transcript(app, doc, sid):
