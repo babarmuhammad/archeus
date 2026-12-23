@@ -1,5 +1,7 @@
 """A shell command Archeus cannot vet asks instead of stopping the agent, and a yes covers the
 same exact command for the rest of its mission (owner decision Q466)."""
+import os
+
 import pytest
 
 from archeus.core.application import authorization
@@ -277,6 +279,63 @@ def test_the_same_command_in_another_folder_asks(remembered):
     x, mid, serve = remembered
     assert serve(below=('sub',)) == 'halt'
     assert len(_actions(x, mid)) == 2
+
+
+@pytest.mark.parametrize('command,name', (
+    ('python build.py', 'build.py'), ('python -m tools.build', 'tools/build.py'),
+    ('node --require=./hook.js build.js', 'hook.js'), ('make', 'Makefile'),
+    ('make -frules.mk', 'rules.mk'), ('npm run setup', 'package.json'),
+    ('FOO=1 python build.py', 'build.py')))
+def test_a_changed_file_the_command_runs_asks_again(tmp_path, command, name):      # Q482
+    (tmp_path / 'tools').mkdir()
+    (tmp_path / name).write_text('one')
+    key = X.remember_key(command, str(tmp_path), str(tmp_path))
+    (tmp_path / 'notes.txt').write_text('not named')
+    assert X.remember_key(command, str(tmp_path), str(tmp_path)) == key
+    (tmp_path / name).write_text('two')
+    assert X.remember_key(command, str(tmp_path), str(tmp_path)) != key
+
+
+def test_a_build_file_above_the_folder_counts_up_to_the_workspace(tmp_path):
+    sub = tmp_path / 'work' / 'sub'
+    sub.mkdir(parents=True)
+    key = X.remember_key('npm test', str(sub), str(tmp_path / 'work'))
+    (tmp_path / 'package.json').write_text('outside')
+    assert X.remember_key('npm test', str(sub), str(tmp_path / 'work')) == key
+    (tmp_path / 'work' / 'package.json').write_text('inside')
+    assert X.remember_key('npm test', str(sub), str(tmp_path / 'work')) != key
+
+
+def test_a_file_too_large_to_check_is_never_remembered(tmp_path, monkeypatch):
+    (tmp_path / 'build.py').write_text('12345')
+    monkeypatch.setattr(X, 'REMEMBER_BYTES', 4)
+    assert X.remember_key('python build.py', str(tmp_path), str(tmp_path)) is None
+
+
+def test_a_yes_ends_when_the_named_file_changes(remembered):
+    x, mid, serve = remembered
+    path = os.path.join(x.state(x.exe(mission_id=mid).id).workdir, 'package.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('{}')
+    assert serve() == 'halt'
+    assert len(_actions(x, mid)) == 2
+
+
+def test_a_file_changed_before_the_first_run_asks_again(profile):
+    x = profile
+    x.scenarios['t1'] = [_bash('npm test'), DONE]
+    mid = x.ready(task('t1', *CLASSES))
+    a = _asks(x, mid, 1)
+    with open(os.path.join(x.exe(mission_id=mid).workdir, 'package.json'), 'w',
+              encoding='utf-8') as f:
+        f.write('{}')
+    x.decide(a)
+    again = _asks(x, mid, 2)
+    assert again.id != a.id
+    assert _actions(x, mid)[0].state not in ('APPROVED', 'CONSUMED')
+    x.decide(again)
+    x.drive(mid, ended(x, x.exe(mission_id=mid).id))
+    assert _actions(x, mid)[1].state == 'CONSUMED'
 
 
 def test_a_rule_that_now_denies_beats_the_yes(remembered):

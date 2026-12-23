@@ -76,12 +76,13 @@ For a plain command, such as a test run, the card says it covers **this exact
 command, for this mission**. After you approve it, the same command run from the
 same folder is not asked about again in this mission, in any of its tasks. It
 is asked again when anything differs: one character of the command, the folder,
-the shell, the mission, or your rules. If you later reject the same command, the
+the shell, the mission, your rules, or a file the command runs. If you later reject the same command, the
 yes ends. A yes never becomes a rule.
 
-Remembering is about the words of the command, not what they run. If a test
-script, a `package.json` entry or a Makefile changes after you approve, the same
-command still runs without a question. Read the card with that in mind.
+The files are those that the command names (`build.py` in `python build.py`) and
+the one its program takes its orders from (`package.json` for `npm`, the Makefile
+for `make`). Files that those files load in turn are not checked: after a change
+to one of them the same command still runs without a question.
 
 These are asked every time, and the card says **single-use**: commands that
 delete, push, commit, deploy, publish or install; commands for another machine,

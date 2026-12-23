@@ -28,6 +28,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import time
 from datetime import datetime, timezone
 
@@ -1540,8 +1541,7 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     remember = None
     if len(actions) == 1 and destructive is None and plain_command(tool, tool_input):
         # the folder is part of what was approved: the same words elsewhere run something else
-        remember = os.path.normcase(os.path.relpath(os.path.realpath(
-            request.get('cwd') or e.workdir), os.path.realpath(e.workdir)))
+        remember = remember_key(tool_input['command'], request.get('cwd') or e.workdir, e.workdir)
     for a in actions:
         got = authorization.evaluate_action(tx, actor=actor, policy=policy,
                                             execution_id=e.id, action=a,
@@ -1567,6 +1567,55 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
         return _hook_answer(tx, actor, e, seq, 'halt', 'command form needs review',
                             {'action_class': 'exec', 'label': 'command'})
     return _hook_answer(tx, actor, e, seq, 'allow', '', act)
+
+
+#: a program -> the files, beside it or above it, that say what it runs
+_BUILD_FILES = {
+    **dict.fromkeys(('make', 'gmake'), ('GNUmakefile', 'makefile', 'Makefile')),
+    **dict.fromkeys(('npm', 'yarn', 'pnpm', 'bun'), ('package.json',)),
+    'just': ('justfile', 'Justfile', '.justfile'), 'task': ('Taskfile.yml', 'Taskfile.yaml'),
+    'cargo': ('Cargo.toml', 'build.rs'), 'cmake': ('CMakeLists.txt',), 'mvn': ('pom.xml',),
+    'gradle': ('build.gradle', 'build.gradle.kts'), 'gradlew': ('build.gradle', 'build.gradle.kts'),
+    'rake': ('Rakefile',), 'tox': ('tox.ini', 'pyproject.toml'), 'nox': ('noxfile.py',),
+    'invoke': ('tasks.py',), 'composer': ('composer.json',), 'deno': ('deno.json', 'deno.jsonc')}
+REMEMBER_BYTES = 8 * 2 ** 20
+
+
+def remember_key(cmd, cwd, workdir):
+    """What a remembered yes to *cmd* is bound to besides its words: the folder, and the content
+    of the project files it names or takes its orders from (Q482). None when one of them cannot
+    be checked: such a yes is not remembered.
+    ponytail: a file the command writes counts too, so its next run asks once more"""
+    cwd, root = os.path.realpath(cwd), os.path.realpath(workdir)
+    folder = os.path.normcase(os.path.relpath(cwd, root))
+    words, names = shlex.split(cmd), []
+    for i, w in enumerate(words):
+        names += [w, w.split('::')[0], w.rpartition('=')[2]]
+        if w[:1] == '-' and w[1:2] != '-':
+            names.append(w[2:])                 # an option glued to its file: `-frules.mk`
+        if i and words[i - 1] == '-m':
+            names += [w.replace('.', '/') + '.py', w.replace('.', '/')]
+    paths = [os.path.join(cwd, n) for n in names if n]
+    above = [cwd]
+    while above[-1] != root and os.path.dirname(above[-1]) != above[-1]:
+        above.append(os.path.dirname(above[-1]))
+    orders = {f for w in words for f in _BUILD_FILES.get(
+        os.path.splitext(os.path.basename(w).lower())[0], ())}
+    named_dirs = [p for p in paths if os.path.isdir(p)]
+    paths += [os.path.join(d, f) for d in above + named_dirs for f in orders]
+    paths += [os.path.join(d, '__main__.py') for d in named_dirs]
+    seen = hashlib.sha256()
+    files = sorted({os.path.realpath(p) for p in paths if os.path.isfile(p)})
+    for p in files:
+        try:
+            with open(p, 'rb') as f:
+                data = f.read(REMEMBER_BYTES + 1)
+        except OSError:
+            return None
+        if len(data) > REMEMBER_BYTES:
+            return None
+        seen.update(p.encode('utf-8', 'surrogatepass') + b'\0' + hashlib.sha256(data).digest())
+    return folder + '\n' + seen.hexdigest() if files else folder
 
 
 def _reason(tx, got):

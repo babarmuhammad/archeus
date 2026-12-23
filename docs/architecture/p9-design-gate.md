@@ -430,7 +430,8 @@ never CONSUMED: it is a standing authorisation of an immutable version, not a on
 the rules allow and Archeus cannot vet asks, and the user's yes covers the same action (tool, whole
 command text by digest, folder) for the rest of the mission, across its tasks, executions and plan
 versions. It is shown on the card before it is given ("this exact command, for this mission"), is
-never a rule, never crosses missions, and ends with a policy change. It never applies to another
+never a rule, never crosses missions, and ends with a policy change. It also ends when a project
+file that the command names, or the build file its program reads, changes (Q482, same day). It never applies to another
 action class, to a command a rule asks or denies by itself, or to a command that may delete, push,
 deploy or install.
 

@@ -444,7 +444,8 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
     if remember is not None:
         presented.update(scope=REMEMBERED, reusable=REMEMBERED, remember=remember)
         presented['consequences']['approve'] = ('the command runs, and runs again without asking '
-                                                'for the rest of this mission')
+                                                'for the rest of this mission while the files '
+                                                'it names stay the same')
     a = entities.Approval(
         id=approval_id or ids.new_id('approval'), kind=kind,
         subject=Ref({'action': 'execution', 'start': 'mission'}.get(kind, kind),
@@ -1097,8 +1098,8 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
     the decision; moves no execution or task — halting and resuming is P11's.
 
     *capped*: a command Archeus cannot vet, which asks even where the rules allow
-    it. *remember*: the folder (relative to the workspace) of a command whose yes
-    may be remembered; the same action from there is then allowed for the rest of
+    it. *remember*: `executions.remember_key` of a command whose yes may be
+    remembered; the same action with the same key is then allowed for the rest of
     the mission."""
     from .commands import active_plan
     if not isinstance(action, Action):
@@ -1131,6 +1132,10 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
     if item['decision'] == 'ASK':
         a = _usable(tx.conn, h, tx.now, ctx['policy_version'], bool(item.get('step_up')))
         if a is not None and a.presented.get('unclassified') and not unclassified:
+            a = None
+        if a is not None and a.presented.get('remember') not in (None, remember):
+            lifecycle.fire(tx, entities.Approval, a.id, 'plan_replaced', actor=actor,
+                           reason='the folder or a file the command runs changed; asked again')
             a = None
         if a is not None:
             lifecycle.fire(tx, entities.Approval, a.id, 'action_executed', actor=actor,
