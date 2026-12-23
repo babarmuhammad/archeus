@@ -45,8 +45,10 @@ def rig(monkeypatch, tmp_path, capsys):
     upstream.close()
 
 
-def _raw(port, data, timeout=3.0):
-    """Send raw bytes; read to EOF. Returns (bytes, hung). Never blocks past timeout."""
+def _raw(port, data, timeout=3.0, reset_ok=False):
+    """Send raw bytes; read to EOF. Returns (bytes, hung). Never blocks past timeout.
+    *reset_ok*: the proxy refuses oversized headers and closes with some still unread,
+    and a socket closed like that may reset (macOS does) instead of ending."""
     s = socket.create_connection(('127.0.0.1', port), timeout=timeout)
     try:
         s.sendall(data)
@@ -56,6 +58,10 @@ def _raw(port, data, timeout=3.0):
                 b = s.recv(65536)
             except socket.timeout:
                 hung = True
+                break
+            except ConnectionResetError:
+                if not reset_ok:
+                    raise
                 break
             if not b:
                 break
@@ -169,7 +175,7 @@ def _healthy(port):
 def test_hostile_request_is_answered_without_hang_leak_or_stray_upstream(label, rig, capsys):
     proxy, upstream = rig
     raw = dict(_cases(proxy.port))[label]
-    data, hung = _raw(proxy.port, raw)
+    data, hung = _raw(proxy.port, raw, reset_ok=label in ('100 KB header value', '10000 headers'))
     head = data[:400].decode('latin-1', 'replace')
     assert not hung, f'{label}: client waited past its timeout after {len(data)} bytes: {data[:80]!r}'
     for bad in _FORBIDDEN:

@@ -139,7 +139,8 @@ def test_the_agents_own_hook_is_halted_and_a_resume_continues_it(x, monkeypatch)
     x.scenarios['t1'] = [TOOL(*FETCH), DONE]
     rule = x.rule('USER', 'web', 'DENY')
     mid = x.ready(task('t1', 'write_repo', 'read'))
-    eid = _running(x, mid).id
+    # not _running: the first call halts it, which can happen between two looks at RUNNING
+    eid = x.drive(mid, lambda: x.exe(mission_id=mid)).id
     x.drive(mid, lambda: x.state(eid).state == 'PAUSED')
     assert x.m(mid).state == 'PAUSED' and len(_items(x)) == 1
     x.do(x.authz.retire_rule, who=x.user, rule_id=rule['id'])   # the owner changes the rule

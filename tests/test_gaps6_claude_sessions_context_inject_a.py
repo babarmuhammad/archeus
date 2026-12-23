@@ -109,7 +109,7 @@ def test_current_account_is_first_by_path_not_by_name(monkeypatch, tmp_path):
     # normcase-resolved comparison matches it, so the current account must
     # still come first. Linux normcase is the identity; fake the Windows one
     # for paths under tmp_path so the normalisation branch is load-bearing.
-    base = str(tmp_path)
+    base = str(tmp_path).lower()    # macOS temp paths hold capitals
     real_normcase = os.path.normcase
     monkeypatch.setattr(
         os.path, 'normcase',

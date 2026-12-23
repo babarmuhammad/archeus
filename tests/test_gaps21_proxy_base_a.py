@@ -119,7 +119,9 @@ def test_ensure_appends_extra_args_after_the_port_and_waits_for_the_marker(monke
     monkeypatch.setattr(subprocess, 'Popen', lambda cmd, **kw: spawned.append(cmd))
 
     assert d.ensure(4321, extra_args=('prov-a', 'x')) == (True, 'running')
-    assert spawned[0][-4:] == ['--mine', '4321', 'prov-a', 'x']
+    # macOS has no /proc, so a liveness check there runs `ps` through this Popen too
+    started = [cmd for cmd in spawned if cmd[0] != 'ps']
+    assert started[0][-4:] == ['--mine', '4321', 'prov-a', 'x']
 
 
 def test_ensure_reports_a_start_that_never_comes_up(monkeypatch, tmp_path):
