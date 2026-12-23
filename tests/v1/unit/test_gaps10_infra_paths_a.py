@@ -80,8 +80,9 @@ def test_a_case_folded_legacy_component_is_refused_on_windows(monkeypatch):
 def test_a_whitespace_only_home_is_absent_and_takes_the_platform_default():
     # paths.py archeus_home: `.strip()` runs before `if explicit:`, so '   ' falls through to
     # the XDG default instead of being treated as a relative path to refuse
-    got = paths.archeus_home({'ARCHEUS_HOME': '   ', 'HOME': '/h'}, 'linux')
-    assert got == os.path.abspath(os.path.join('/h', '.local', 'share', 'archeus'))
+    home = os.path.abspath('/h')
+    got = paths.archeus_home({'ARCHEUS_HOME': '   ', 'HOME': home}, 'linux')
+    assert got == os.path.join(home, '.local', 'share', 'archeus')
 
 
 @pytest.mark.parametrize('name', ['conin$', 'CONOUT$', 'com\u00b9', 'COM1.log', 'lpt3.txt'],
