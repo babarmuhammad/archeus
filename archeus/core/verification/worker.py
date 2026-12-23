@@ -747,13 +747,13 @@ class VerifyWorker:
         objections = [(k, x) for k in reviewer.OBJECTION_LISTS for x in found[k]]
         answered, dropped = None, []
         if (c.parsed['verdict'] == 'changes_requested' and objections and patch
-                and not getattr(patch, 'cut', False) and c.model):
+                and not getattr(patch, 'cut', False) and c.models):
             # the review's call ends first: its slot may be the account's only one
             self._do(_end_answered, answered=[c])
-            # Q449: never by the model that wrote the review; with that model unknown, or no
+            # Q449: never by a model that took part in the review; with those unknown, or no
             # other free (the call ends unavailable), every objection is kept
             checked = self.calls.run(
-                forbidden={'models': [c.model]},
+                forbidden={'models': sorted(c.models)},
                 **dict(ask, prompt=reviewer.check_prompt(patch, objections, homes),
                        schema=reviewer.CHECK_SCHEMA, check=lambda parsed: []))
             answered = [checked] if checked.state == 'ok' else []     # another state ended itself
@@ -814,7 +814,6 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
     plan = active_plan(tx.conn, mission_id)
     if (mission.state != 'REVIEWING' or plan is None or _asked(mission) != asked
             or (plan.entity.id, len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen)):
-        # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
         _end_answered(tx, actor=actor, answered=answered,
                       reason='superseded: the mission, its plan or its reviews changed '
                              'during the call')

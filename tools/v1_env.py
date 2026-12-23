@@ -343,7 +343,9 @@ def shortcut_script(action, wrapper=WRAPPER):
     """The PowerShell that makes or removes the desktop shortcut. The desktop is
     asked of Windows (it moves with OneDrive and localisation), the target is
     this checkout's wrapper: nothing about the machine is written down here."""
-    find = ("$p = Join-Path ([Environment]::GetFolderPath('Desktop')) %s; "
+    # PowerShell answers in the console's code page; a host without a console refuses the change
+    find = ("try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; "
+            "$p = Join-Path ([Environment]::GetFolderPath('Desktop')) %s; "
             % _ps_quote(SHORTCUT))
     if action == 'remove':
         return find + "if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p }; $p"
@@ -361,7 +363,8 @@ def shortcut(action, run=subprocess.run):
         say('the desktop shortcut is Windows-only; run `python tools/v1_env.py` instead')
         return 2
     r = run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
-             shortcut_script(action)], capture_output=True, text=True)
+             shortcut_script(action)], capture_output=True, text=True,
+            encoding='utf-8', errors='replace')
     if r.returncode:
         say('the shortcut could not be %s: %s' % (
             'made' if action == 'install' else 'removed', (r.stderr or '').strip()))

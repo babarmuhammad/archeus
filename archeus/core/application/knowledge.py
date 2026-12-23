@@ -55,8 +55,9 @@ def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None, source_kin
 def new_item(tx, *, actor, **fields):
     k = entities.KnowledgeItem(id=ids.new_id('knowledge_item'), observed_at=tx.now, **fields)
     tx.insert(k, actor=actor)
+    # no title: events are never rewritten, so a purge could not reach it
     tx.append(new_event('knowledge_item.created', Ref('knowledge_item', k.id), actor,
-                        payload={'type': k.type, 'title': k.title, 'origin': k.origin,
+                        payload={'type': k.type, 'origin': k.origin,
                                  'source_kind': k.source_kind},
                         workspace=k.workspace_id, project=k.project_id))
     return k
@@ -211,6 +212,8 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
             tx.update(entities.KnowledgeItem, e.id,
                       {'title': '[purged]', 'text': '', 'anchors': (), 'constraint': None,
                        'purged': True}, actor=actor)
+            # the kept answers of keyed commands (confirm, declare ...) hold the item too
+            tx.execute('DELETE FROM idempotency_keys WHERE instr(response, ?)', (e.id,))
             tx.append(new_event('knowledge_item.purged', Ref('knowledge_item', e.id), actor,
                                 payload={'provenance': {'source_kind': e.source_kind,
                                                         'route_decision_id':
@@ -275,7 +278,9 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     e = tx.append(new_event('feedback.received', Ref('feedback', fb.id), actor,
                             payload={'signal': signal, 'subject': {'kind': subject.kind,
                                                                    'id': subject.id},
-                                     'promoted': None if krow is None else view(krow)},
+                                     'promoted': None if krow is None else {
+                                         f: v for f, v in view(krow).items()
+                                         if f not in ('title', 'text', 'anchors', 'constraint')}},
                             workspace=workspace, project=project))
     return {'feedback_id': fb.id, 'promoted': None if krow is None else view(krow),
             'seq': e.seq}

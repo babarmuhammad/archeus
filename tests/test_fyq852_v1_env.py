@@ -1,6 +1,7 @@
 import importlib
 import os
 import signal
+import subprocess
 import sys
 
 import pytest
@@ -52,3 +53,17 @@ def test_clean_run_exits_zero_when_sigbreak_has_no_python_handler(monkeypatch, t
     monkeypatch.setattr(V, 'spa_problem', lambda: (None, None))
     monkeypatch.setattr(V.discovery, 'discover', lambda: ('not_running', None))
     assert V.main(['--no-browser'], opener=lambda *a: None) == 0
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='the shortcut is made by Windows PowerShell')
+def test_a_desktop_path_with_other_letters_is_read_as_powershell_wrote_it():
+    script = V.shortcut_script('remove').replace(
+        "[Environment]::GetFolderPath('Desktop')", "'C:\\none\\' + [char]0x0421 + [char]0x0442")
+    assert 'GetFolderPath' not in script
+    said = []
+    def run(argv, **kw):
+        r = subprocess.run(argv[:-1] + [script], **kw)
+        said.append(r.stdout.strip())
+        return r
+    assert V.shortcut('remove', run=run) == 0
+    assert said[0].startswith('C:\\none\\\u0421\u0442\\')

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from claude_sessions import gui_api, hooks
+from claude_sessions import config, gui_api, hooks
 
 
 @pytest.fixture
@@ -33,3 +33,10 @@ def test_a_purge_goes_on_past_an_account_that_refuses_and_counts_what_went(three
     r = gui_api.api_hooks_purge({}, {})
     assert r == {'ok': False, 'removed': 2, 'error': 'settings.json save failed for two; saved for one, three'}
     assert ['Stop' in (h or {}) for h in three()] == [False, True, False]
+
+
+def test_a_hook_added_to_some_accounts_keeps_the_name_it_was_given(three, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, 'settings_file', str(tmp_path / 'archeus.json'))
+    ok, why = hooks.add_hook('PreToolUse', 'mine.cmd', name='My check')
+    assert (ok, why) == (False, 'settings.json save failed for two; saved for one, three')
+    assert hooks.label_of('PreToolUse', hooks._cmd_keys({'hooks': [{'type': 'command', 'command': 'mine.cmd'}]}))['name'] == 'My check'

@@ -179,9 +179,8 @@ MUTATIONS = [
      [I + '::test_the_window_is_the_offer_of_the_executions_own_account']),
     # ── capacity eliminates, never ranks (ADR-0047 §7) ──
     ('Z19', 'the model step prefers the largest window', [(RT,
-     "        ok = sorted((m for m in offers.values() if fits(m)), key=lambda m: _rank(m.get('tier')))",
-     "        ok = sorted((m for m in offers.values() if fits(m)),\n"
-     "                    key=lambda m: -(m.get('context_window') or 0))")],
+     "bool(barred) and not need and _rank(m.get('tier')) == 0, _rank(m.get('tier'))))",
+     "-(m.get('context_window') or 0),))")],
      [U + '::test_a_larger_window_is_never_preferred']),
     ('Z20', 'the ordering prefers the account with the largest window', [(RT,
      "    return (0 if affine else 1, 0 if pref else 1, c['priority'],",

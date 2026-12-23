@@ -549,8 +549,8 @@ Amended 2026-12-22 (fyq1712, owner answer Q433): a `changes_requested` answer's 
 before they are recorded; the unconfirmed ones move to `Review.dropped` with the reason, and with
 none left the mission stays in REVIEWING for the person. A check that fails, is refused or cannot
 read the whole change drops nothing. Amended 2026-12-23 (owner answer Q449): the check runs on a
-model other than the reviewer's (`forbidden.models`, from the model the harness says answered; the
-account may be the same), who checked is recorded in `reviewer_resource.check`, and with the
+model that took no part in the review (`forbidden.models`, from the models the harness reports, helpers
+included; the account may be the same), who checked is recorded in `reviewer_resource.check`, and with the
 reviewer's model unknown or no other free every objection is kept.
 
 ### 14.3 Independence

@@ -1,5 +1,5 @@
-"""fyq801 OWNER pins (Qwen T-2450 #5, #7): strict xfails that state the wanted behaviour. They flip
-when the owner rules; until then they document the open question in the test run."""
+"""fyq801 pins (Qwen T-2450 #5, #7). #5 is decided: three dropped reviews in a row stop the
+automatic ones (Q445). #7 is a strict xfail until the owner rules."""
 
 from types import SimpleNamespace
 
@@ -10,23 +10,21 @@ from archeus.core.verification import worker
 from archeus.infra.eventlog import consumers
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a review superseded by a plan change ends as ok, so '
-                   'the attempt cap (_review_due) never counts it; OUTCOMES has no superseded state')
-def test_a_superseded_model_review_is_not_counted_as_a_success(monkeypatch):
-    ended = []
+def test_a_superseded_model_review_is_paid_for_and_counted_as_dropped(monkeypatch):
+    ended, dropped = [], []
     monkeypatch.setattr(worker, 'active_plan', lambda conn, mid: SimpleNamespace(entity=SimpleNamespace(id='P2')))
     monkeypatch.setattr(lifecycle, 'load',
                         lambda tx, cls, eid: SimpleNamespace(entity=SimpleNamespace(state='REVIEWING')))
     monkeypatch.setattr(worker, '_asked', lambda m: 'asked')
     monkeypatch.setattr(worker.C, 'end_call', lambda tx, **kw: ended.append(kw))
     monkeypatch.setattr(worker.V, 'record_review', lambda tx, **kw: None)
-    monkeypatch.setattr(worker.V, 'discarded_review', lambda tx, **kw: None)
+    monkeypatch.setattr(worker.V, 'discarded_review', lambda tx, **kw: dropped.append(kw['plan_id']))
     tx = SimpleNamespace(conn=None, where=lambda cls, **kw: [])
     called = SimpleNamespace(route_decision_id='R1', attempts=1, account_ref=None, usage=None)
     worker._record_review(tx, actor=None, missions=None, mission_id='M1', called=called,
                           verdict='accept', summary='', independent=True, reviewer_resource={},
                           found={}, generation=('P1', 1, 'asked'))
-    assert ended and ended[0]['outcome']['state'] != 'ok'
+    assert ended[0]['outcome']['state'] == 'ok' and dropped == ['P1']
 
 
 @pytest.mark.xfail(strict=True, reason='OWNER: a corrupt consumer cursor raises ValueError out of '

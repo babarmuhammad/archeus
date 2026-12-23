@@ -124,7 +124,8 @@ def test_a_hostile_request_is_refused_typed_and_the_server_still_answers(core, r
     elapsed = time.monotonic() - start
     text = r.body.decode('utf-8', 'replace')
     assert r.status < 500, '%d on %s %s (%s)' % (r.status, route.method, path, case)
-    assert elapsed < LIMIT_S, '%.1fs on %s %s' % (elapsed, route.method, path)
+    # twice: `request` connects again when Windows drops the first connect for the whole limit
+    assert elapsed < 2 * LIMIT_S, '%.1fs on %s %s' % (elapsed, route.method, path)
     assert not _leaks(text, core), 'leak in the answer to %s %s (%s)' % (route.method, path, case)
     if r.status >= 400 and route.path not in STATIC:
         body = json.loads(text)

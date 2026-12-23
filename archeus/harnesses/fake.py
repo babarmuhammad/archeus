@@ -290,16 +290,16 @@ class FakeCaller:
         if 'error' in reply:
             return base.CallResult(error=reply['error'], detail=reply.get('detail', ''))
         usage = dict(reply.get('usage') or {'tokens_in': 10, 'tokens_out': 5})
-        # like Claude Code's envelope, it says which model a call that named none ran on
-        ran = spec.model or (self.models[0].id if self.models else None)
+        # like Claude Code's envelope, it says which models took part, also when the call named none
+        ran = (spec.model,) if spec.model else tuple(m.id for m in self.models[:1])
         if 'text' in reply:
             return base.CallResult(text=reply['text'], parsed=llmcall.parse_json(reply['text']),
-                                   usage=usage, model=ran)
+                                   usage=usage, models=ran)
         if self.structured == 'native':
             return base.CallResult(text=json.dumps(reply['parsed']), parsed=reply['parsed'],
-                                   usage=usage, model=ran)
+                                   usage=usage, models=ran)
         text = 'Here is the result:\n```json\n%s\n```' % json.dumps(reply['parsed'])
-        return base.CallResult(text=text, parsed=llmcall.parse_json(text), usage=usage, model=ran)
+        return base.CallResult(text=text, parsed=llmcall.parse_json(text), usage=usage, models=ran)
 
 
 def is_fake_caller(adapter):

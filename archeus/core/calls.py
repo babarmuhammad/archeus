@@ -36,9 +36,9 @@ from .domain import shapes
 
 #: What `run()` returns. `state` is 'ok' or an outcome state `run()` already
 #: recorded; on 'ok' the caller records its result and calls `C.end_call`.
-#: `model` is the one that answered as the harness reports it, else the one asked for
-Called = namedtuple('Called', 'route_decision_id state parsed usage detail attempts account_ref model',
-                    defaults=(None,))
+#: `models` are those that took part as the harness reports them, else the one asked for
+Called = namedtuple('Called', 'route_decision_id state parsed usage detail attempts account_ref models',
+                    defaults=((),))
 
 DEFAULT_TIMEOUT_S = 600
 #: Invalid structured output is retried once, then the call fails (ADR-0006:
@@ -182,7 +182,7 @@ class OwnCalls:
             problems = _problems(res.parsed, schema, check)
             if not problems:
                 return Called(rd, 'ok', res.parsed, usage, '', attempt, account.account_id,
-                              res.model or model)
+                              res.models or ((model,) if model else ()))
         self._end(rd, 'invalid', usage=usage, reason='; '.join(problems[:5]),
                   attempts=ATTEMPTS, account_ref=account.account_id)
         return Called(rd, 'invalid', None, usage, '; '.join(problems[:5]), ATTEMPTS,
