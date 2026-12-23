@@ -318,18 +318,59 @@ def test_a_handle_still_waited_on_at_the_bound_is_left_open(tmp_path):
         return 1
     fake.wait = wait
     launch = make(tmp_path, fake, quiescence_wait=0.05).start(job='job')
+    got = []
 
     def waiter():
-        with pytest.raises(L.LaunchError):
-            launch.wait()
+        try:
+            got.append(launch.wait())
+        except L.LaunchError as err:
+            got.append(str(err))
     thread = threading.Thread(target=waiter, daemon=True)
     thread.start()
     assert waiting.wait(5)
     launch.cancel()
-    release.set()
-    thread.join(5)
     assert not fake.closed and fake.profiles
     _stays(fake, launch)
+    release.set()
+    thread.join(5)
+    assert got == ['the launch was ended while it was waited for']
+    assert fake.log.count('close_process') == 1, 'the waiter closes what the ending could not'
+
+
+def test_a_second_waiter_is_refused_at_once(tmp_path):
+    fake, waiting, release = Fake(), threading.Event(), threading.Event()
+
+    def wait(proc, timeout):
+        if timeout is None:
+            waiting.set()
+            release.wait(5)
+        return 0
+    fake.wait = wait
+    launch = make(tmp_path, fake).start(job='job')
+    got = []
+    thread = threading.Thread(target=lambda: got.append(launch.wait()), daemon=True)
+    second = threading.Thread(target=lambda: got.append(_refusal(launch)), daemon=True)
+    thread.start()
+    assert waiting.wait(5)
+    second.start()
+    second.join(2)
+    assert got == ['the child is already being waited for'] and launch.end_state is None
+    release.set()
+    thread.join(5)
+    assert got[1:] == [0] and launch.end_state['state'] == mxc_ledger.DEAD_CLEAN
+
+
+def _refusal(launch):
+    try:
+        return launch.wait(0.01)
+    except L.LaunchError as err:
+        return str(err)
+
+
+@pytest.mark.parametrize('bound', [-1, float('inf'), float('nan'), None, True, '1'])
+def test_a_bound_that_is_no_bound_is_refused(tmp_path, bound):
+    with pytest.raises(L.LaunchError, match='bound'):
+        make(tmp_path, Fake(), quiescence_wait=bound)
 
 
 @pytest.mark.parametrize('answer', [False, 1])

@@ -18,7 +18,7 @@ Every Win32 effect goes through the injected bindings; this module makes none it
 
 The caller owns the Job from its creation to its close; nothing here closes it.
 
-Whatever answers `resources_absent` for the ledger's reconciliation must look the
+Whatever `resource_reader` mxc_reconcile is given must look the
 `appcontainer-profile:` entries up with profile_exists. No reader does yet, so after a Core
 crash such a journal is quarantined and its profile stays.
 
@@ -29,6 +29,7 @@ needs bindings that create the child inside the Job.
 
 import hashlib
 import logging
+import math
 import os
 import threading
 import time
@@ -52,6 +53,8 @@ class AppContainerLaunch(JournalledLaunch):
                  quiescence_wait=MXC_QUIESCENCE_WAIT_S):
         if watchdog is None or seed_recheck is None:
             raise LaunchError('the launch needs its watchdog and its seed re-check')
+        if type(quiescence_wait) not in (int, float) or not 0 <= quiescence_wait < math.inf:
+            raise LaunchError('the launch needs a finite bound for its ending')
         try:
             self.journal = mxc_ledger.journal_name(execution_id, process_seq)
         except ValueError:
@@ -71,6 +74,7 @@ class AppContainerLaunch(JournalledLaunch):
         self._cancelled = self._starting = None
         self._end_lock = threading.RLock()
         self._wait_lock = threading.Lock()      # held while the child's handle is waited on
+        self._close_due = self._closed = False
 
     # ── the start ──
 
@@ -157,13 +161,19 @@ class AppContainerLaunch(JournalledLaunch):
     def wait(self, timeout=None):
         """The exit code, after the ending. A wait that expires ends the execution."""
         code = failed = None
-        with self._wait_lock:
+        if not self._wait_lock.acquire(blocking=False):
+            raise LaunchError('the child is already being waited for')
+        try:
             if self.process is None or self._ended:
                 raise LaunchError('the launch has no live child to wait for')
             try:
                 code = self._b.wait(self.process, timeout)
             except BaseException as err:
                 failed = err
+            if self._close_due:         # an ending gave up on this wait and left it to us
+                self._close_once()
+        finally:
+            self._wait_lock.release()
         if failed is not None:          # ended outside the lock: the ending takes it too
             self._end(reason='the wait failed', outcome=None)
             raise failed
@@ -212,14 +222,20 @@ class AppContainerLaunch(JournalledLaunch):
         self._job_ended = True
 
     def _close_child(self):
-        """Closing a handle another thread waits on is undefined in Windows: it is left
-        open when that wait does not return in time."""
+        """Closing a handle another thread waits on is undefined in Windows: when that wait
+        does not return in time, the waiter closes it once it does."""
+        self._close_due = True
         if not self._wait_lock.acquire(timeout=self.quiescence_wait):
             raise LaunchError('the child is still being waited for')
         try:
-            self._b.close_process(self.process)
+            self._close_once()
         finally:
             self._wait_lock.release()
+
+    def _close_once(self):
+        if not self._closed:
+            self._b.close_process(self.process)
+            self._closed = True
 
     def _quarantine(self, why):
         """Names the child: one that never reached the Job has no ownership record."""
