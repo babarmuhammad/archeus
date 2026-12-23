@@ -118,8 +118,7 @@ MUTATIONS = [
      '    "tui": "a",\n    "phone": "tab",',
      '    "tui": "a",\n    "phone": "menu",')], [T_SHELL]),
     ('M19', 'the polite announcer speaks on every frame', [(ANN,
-     '      if (now - last >= every) {\n        last = now;\n        pending = null;',
-     '      if (true) {\n        last = now;\n        pending = null;')], [T_SHELL]),
+     'if (now - last < every) return null;', 'if (now - last < every * 0) return null;')], [T_SHELL]),
     # ── the backend seams (D2–D5) ──
     ('M20', 'attention omits knowledge proposals', [(ATT,
      "entities.KnowledgeItem, **{'state': 'CANDIDATE'})",
