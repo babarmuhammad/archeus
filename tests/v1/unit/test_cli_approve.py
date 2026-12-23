@@ -179,3 +179,13 @@ def test_approve_is_no_longer_deferred_and_a_bare_approve_no_longer_exits_2(
     assert cli.main(['approve']) == 0
     err = capsys.readouterr().err
     assert 'not available yet' not in err and 'arrives with' not in err
+
+
+def test_the_shown_action_names_its_whole_command(monkeypatch, capsys):
+    what = [{'class': 'git_push', 'target': 'git push', 'command': 'Bash: git push origin main',
+             'branch': 'main', 'environment': None, 'diff_hash': None}]
+    _core(monkeypatch, dict(APPROVAL, kind='action', presented={'what': what}))
+    assert cli.main(['approve', 'apr_1']) == 0
+    out = capsys.readouterr().out
+    assert 'command: Bash: git push origin main' in out and 'branch: main' in out
+    assert 'environment' not in out

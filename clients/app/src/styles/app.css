@@ -1375,6 +1375,14 @@ table.canonical {
   }
 }
 
+.exactly {
+  margin-top: var(--space-1);
+}
+
+.exactly code {
+  white-space: pre-wrap;
+}
+
 .approval .ask {
   margin-top: 0;
 }

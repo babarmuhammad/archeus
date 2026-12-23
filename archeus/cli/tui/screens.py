@@ -588,6 +588,10 @@ def chat_approval(app, doc, aid, ident, cid):
                 confirm='Reject what this approval asks. A decided approval cannot be changed.')]
     doc.add('    ' + T(app, '[approval] ', 'state.attention') + T(app, 'Approve %s?' % scope)
             + ('  ' + T(app, closed, 'text-2') if closed else ''), acts=acts)
+    if a['kind'] == 'action':
+        for w in (a.get('presented') or {}).get('what') or []:
+            doc.para(' '.join(x for x in (w.get('class'), w.get('target')) if x), indent=6)
+            exactly(doc, w)
 
 
 # ── Work ─────────────────────────────────────────────────────────────────────
@@ -784,6 +788,14 @@ def entry(app, doc, item):
         doc.add('    ' + T(app, P.reset_text(item['until'], app.now_ms()), 'text-2'))
 
 
+def exactly(doc, w):
+    """What else the approval is bound to, wrapped: a command is never cut (Attention.tsx Exactly)."""
+    for k, name in (('command', 'Command'), ('branch', 'Branch'), ('environment', 'Environment'),
+                    ('diff_hash', 'Diff hash')):
+        if w.get(k):
+            doc.para('%s: %s' % (name, w[k]), indent=6)
+
+
 def approval_card(app, doc, aid, head=None):
     """The canonical action as Core rendered it, why it asks, what each answer
     does and when it expires (Attention.tsx ApprovalCard)."""
@@ -848,6 +860,7 @@ def approval_card(app, doc, aid, head=None):
         doc.add('    ' + T(app, w['task'] + (' · ' + w['title'] if w.get('title') else ''))
                 + '  ' + T(app, w['class'], 'text-2') + '  ' + T(app, target) + '  '
                 + T(app, w['decision'] + (' — ' + w['why'] if w.get('why') else ''), 'text-2'))
+        exactly(doc, w)
     doc.kv([('Why it asks', T(app, p.get('why') or '—')),
             ('If you approve', T(app, cons.get('approve') or '—')),
             ('If you reject', T(app, cons.get('reject') or '—')),

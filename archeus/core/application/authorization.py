@@ -365,6 +365,14 @@ def _presented_start(conn, mission, items, why):
         'reusable': 'single-use'}
 
 
+def _exactly(action):
+    """The rest of what the action hash covers, for a person to read (p16-design-gate §6)."""
+    from ..execution.canonical import shown
+    return {'command': shown(action['argv']) if action.get('argv') else None,
+            'branch': action.get('branch'), 'environment': action.get('environment'),
+            'diff_hash': action.get('diff_hash')}
+
+
 def _presented(tx, kind, mission, plan, task, items, why, step_up, undeclared=()):
     """What the user is asked (§8.6): built from rows, model text labelled."""
     if kind == 'start':
@@ -374,7 +382,7 @@ def _presented(tx, kind, mission, plan, task, items, why, step_up, undeclared=()
         'what': [{'task': i['task'], 'title': titles.get(i['task']), 'class': i['class'],
                   'target': i['action']['target'], 'paths': i['action'].get('paths'),
                   'implied_by': i.get('implied_by'), 'decision': i['decision'],
-                  'why': i['reason']} for i in items] +
+                  'why': i['reason'], **_exactly(i['action'])} for i in items] +
                 [{'task': k, 'title': titles.get(k), 'class': None, 'target': None,
                   'paths': None, 'implied_by': None, 'decision': 'ASK',
                   'why': 'declares no action class'} for k in undeclared],
