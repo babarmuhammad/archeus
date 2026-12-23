@@ -11,10 +11,10 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | # | Area | Feature | Where in the old app | V1 equivalent | Status | Size to port | Recommendation | Reason | Checked |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Sessions list and search | Session list across all accounts for a project (open, filter) | claude_sessions/web/app.js TABS 'sessions'; gui_api.py session_meta, sessions.py | GET /v1/sessions, GET /v1/sessions/{id} | partial | M | port | list and detail routes exist; the SPA list and filters are not built | - |
-| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | none | missing | S | owner | deleting or archiving local transcripts is a data-retention call | routes.py ROUTES 1166-1370 has no archive or delete session route; ARCHIVED is automation state only (schemas.py:412). Confirmed missing. |
-| 3 | Sessions list and search | Export a session transcript | gui_api.py session_export | none | missing | S | port | a file export; no data decision involved | No export route in routes.py; no export in clients/app/src. Confirmed missing. |
+| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | POST /v1/sessions/{id}/rename, POST /v1/sessions/{id}/archive (also restores); both screens | partial | S | port | deleting or archiving local transcripts is a data-retention call | Rename, archive and restore built (fyq1767). Delete is still missing: the owner wants it, with a confirmation (Q469). |
+| 3 | Sessions list and search | Export a session transcript | gui_api.py session_export | Export in the session's Transcript tab of the app, built from the transcript read | covered | S | port | a file export; no data decision involved | Built (fyq1767): Markdown, secrets and home folders masked. App only. |
 | 4 | Sessions list and search | Session tags and changed files | gui_api.py tags_get, tags_set, changed_files | none | missing | S | leave | only the legacy list uses them; V1 history is the event log | - |
-| 5 | Sessions list and search | Transcript view | gui_api.py transcript; transcript.py, transcripts.py | GET /v1/executions/{id}/stream, GET /v1/conversations/{id}/messages | partial | M | port | live stream exists; reading a stored transcript is not a route | - |
+| 5 | Sessions list and search | Transcript view | gui_api.py transcript; transcript.py, transcripts.py | GET /v1/sessions/{id}/transcript; Transcript tab in both screens | covered | M | port | live stream exists; reading a stored transcript is not a route | Built (fyq1767): 100 messages a page, the newest 5,000 kept. |
 | 6 | Sessions list and search | Full-text search over every transcript | gui_api.py search_index; search.py, lexical.py | GET /v1/search | covered | S | leave | already in V1; check that it searches transcripts, not only V1 rows | - |
 | 7 | Sessions list and search | Prompt history | gui_api.py prompt_history | none | missing | S | owner | no V1 read of prompt history was found; keep or drop is the user's call | No prompt-history hit in archeus/ or clients/app/src. Confirmed missing. |
 | 8 | Resume and hand-off | Launch a new session (harness, model, effort, permission mode, sandbox, presets) | gui_api.py launch, job_start, inject_launch; launch.py build_launch_command; app.js launch dialog | POST /v1/sessions (create_session); core/application/sessions.py open_session | partial | L | port | create route exists; the full launch options and presets are not in the SPA | routes.py:1299 POST /v1/sessions; core/application/sessions.py:84 open_session; clients/app/src/api/generated.ts:2011. Partial confirmed; launch options and presets in the SPA not run. |
@@ -35,10 +35,10 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 23 | Project memory and CLAUDE.md | Auto-memory schedule and scanner toggles | gui_api.py memory_toggles, memory_auto_get, memory_auto_set, memory_autoscan, memory_active | none | missing | M | owner | plan section 5 retires the legacy scheduler; the V1 scheduler is not designed | - |
 | 24 | Project memory and CLAUDE.md | Lessons: extract, review, confirm, reject, decay | lessons.py; gui_api.py lessons_get, lessons_post | POST /v1/knowledge/{id}/confirm, reject, retract, supersede; POST /v1/knowledge/consolidate | partial | M | port | lifecycle actions exist; a review queue screen is not verified | - |
 | 25 | Project memory and CLAUDE.md | CLAUDE.md view and blocks, with cost | claude_md.py; gui_api.py claude_md_get, claude_md_save, claude_md_scaffold; app.js CLAUDE.md tab | none as a route; harnesses/sources.py reads CLAUDE.md hashes | missing | M | port | plan section 5 says V1 writes these blocks through a refactored claude_md | archeus/harnesses/sources.py:17, 33-34 reads CLAUDE.md hashes only; no CLAUDE.md route in routes.py. Confirmed missing. |
-| 26 | Project memory and CLAUDE.md | CLAUDE.md version history and restore | gui_api.py history, history_diff, history_restore; ctxaudit.py | none | missing | M | owner | restoring a user's instruction file is a write to a user file; the rule needs a decision | - |
+| 26 | Project memory and CLAUDE.md | CLAUDE.md version history and restore | gui_api.py history, history_diff, history_restore; ctxaudit.py | GET /v1/accounts/{id}/claude-md with `version`, POST /v1/accounts/{id}/claude-md/restore | covered | M | port | restoring a user's instruction file is a write to a user file; the rule needs a decision | Built (fyq1768) for the global file of an account: 50 versions, machine-written blocks stay as they are now. A project's CLAUDE.md is row 25. |
 | 27 | Project memory and CLAUDE.md | Context audit: prune, compact, protect | ctxaudit.py; gui_api.py ctxaudit, ctxaudit_prune_preview, ctxaudit_compact, ctxaudit_protect | POST /v1/context/preview, GET /v1/context/{id} (read only) | partial | M | owner | prune and compact write files; the policy for what may be removed is the user's | routes.py:1235 is POST /v1/context/preview, not GET; 1233 GET /v1/context/{id}. V1 column corrected. Partial kept. |
 | 28 | Project memory and CLAUDE.md | Recall preview and per-prompt context injection | recall.py, recall_hook.py, context_inject.py; gui_api.py recall_preview | POST /v1/context/preview; context package for hooks (planned at cutover) | covered | S | leave | preview route exists; hook injection is owned by the harness integration | routes.py:1235 POST /v1/context/preview (V1 column corrected). Covered kept. |
-| 29 | Project memory and CLAUDE.md | Global CLAUDE.md editor | gui_api.py global_claude_md, global_claude_md_save; app.js Global CLAUDE.md page | none | missing | S | port | a single text file save; small | No global CLAUDE.md route; no global-CLAUDE hit in clients/app/src. Confirmed missing. |
+| 29 | Project memory and CLAUDE.md | Global CLAUDE.md editor | gui_api.py global_claude_md, global_claude_md_save; app.js Global CLAUDE.md page | GET and POST /v1/accounts/{id}/claude-md; Control > CLAUDE.md | covered | S | port | a single text file save; small | Built (fyq1768): edited in the app, read and restored in the terminal. |
 | 30 | Project memory and CLAUDE.md | Conventions: pin and sync | conventions.py; gui_api.py conventions, conventions_pin, conventions_sync | none | missing | S | owner | promotes project notes into the global file; keep or drop | - |
 | 31 | Project memory and CLAUDE.md | Extra paths and add-dirs per project | gui_api.py extra_paths_*, add_dirs_*; ui.py paths_menu | POST /v1/projects/{id}/constraints (declare; no GET route) | partial | S | port | declare route exists; edit route is not | routes.py:1222 is POST /v1/projects/{id}/constraints (declare); no GET constraints route. V1 column corrected. Partial kept. |
 | 32 | Project memory and CLAUDE.md | Project hide, open by path, path completion | gui_api.py project_hide, open_path, path_complete; app.js open-project dialog | GET /v1/projects, POST /v1/projects, GET /v1/projects/{id} | partial | S | port | create and list exist; hide and path completion are not | - |
@@ -72,22 +72,22 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered, row 2 partial)
 
 | Status | Rows |
 |---|---|
-| covered | 8 |
+| covered | 12 |
 | partial | 36 |
-| missing | 17 |
+| missing | 13 |
 | all rows | 61 |
 
 ## Totals per recommendation
 
 | Recommendation | Rows |
 |---|---|
-| port | 26 |
+| port | 28 |
 | leave | 13 |
-| owner | 22 |
+| owner | 20 |
 
 ## Estimate for the port rows (fyq949, uncalibrated: superseded by fyq956 below)
 
