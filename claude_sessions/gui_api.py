@@ -1979,7 +1979,7 @@ def api_hooks_template(q, body):
     if not t:
         return {'ok': False, 'error': 'unknown template'}
     targets = _hook_targets(hooks, body)
-    done = []
+    done, failed = [], []
     for name, cfgdir in targets:
         d = hooks._load(cfgdir)
         # Installing the same template twice is never what anyone means, and it
@@ -1989,10 +1989,9 @@ def api_hooks_template(q, body):
         # hook the user turned OFF is silently re-added, enabled, beside it.
         if not hooks.place_template(d, t['event'], t['entry']):
             continue
-        if hooks._save(d, cfgdir) is False:
-            return {'ok': False, 'accounts': done,
-                    'error': f'settings.json could not be written for {name}'}
-        done.append(name)
+        (failed if hooks._save(d, cfgdir) is False else done).append(name)
+    if failed:
+        return {'ok': False, 'accounts': done, 'error': hooks._partial(done, failed)}
     if not done:
         return {'ok': True, 'already': True,
                 'message': f'{body["key"]} is already installed'}
@@ -2054,9 +2053,10 @@ def api_hooks_remove(q, body):
 @_c.edits_settings
 def api_hooks_purge(q, body):
     from . import hooks
-    removed = 0
-    for _name, cfgdir in _hook_targets(hooks, body):
+    removed, worked, failed = 0, [], []
+    for name, cfgdir in _hook_targets(hooks, body):
         d = hooks._load(cfgdir)
+        found = 0
         for key in hooks.HOOK_STATE_KEYS:
             for event in list(hooks._obj(d, key)):
                 if not hooks._holds(d, event, key):
@@ -2074,7 +2074,7 @@ def api_hooks_purge(q, body):
                     if len(hs) == len(hs_all):
                         keep.append(entry)
                         continue
-                    removed += 1
+                    found += 1
                     if hs:
                         entry['hooks'] = hs
                         keep.append(entry)
@@ -2083,8 +2083,12 @@ def api_hooks_purge(q, body):
                 else:
                     d[key].pop(event)
         if hooks._save(d, cfgdir) is False:
-            return {'ok': False, 'removed': removed,
-                    'error': f'settings.json could not be written for {_name}'}
+            failed.append(name)
+        else:
+            worked.append(name)
+            removed += found
+    if failed:
+        return {'ok': False, 'removed': removed, 'error': hooks._partial(worked, failed)}
     return {'ok': True, 'removed': removed}
 
 
