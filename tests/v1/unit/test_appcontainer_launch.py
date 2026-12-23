@@ -95,10 +95,10 @@ class Fake:
         return Child.create_time if self.running else None
 
     def create_job(self, *args):
-        raise AssertionError('the caller holds the Job')
+        self._hit('create_job')
 
     def close_job(self, job):
-        raise AssertionError('the launch never closes the Job it was handed')
+        self._hit('close_job')
 
     # the watchdog seam
     def record(self, job):
@@ -384,6 +384,21 @@ def test_a_crash_after_each_step_leaves_a_journal_that_names_what_exists(tmp_pat
             {JOURNAL: after.journal(JOURNAL)}, lambda pid: None,
             lambda execution_id, owner: not seen['profiles'])[JOURNAL]
     assert state == mxc_ledger.DEAD_UNVERIFIED
+
+
+@pytest.mark.parametrize('path', ['wait', 'cancel', 'close', 'failed_start', 'failed_cleanup'])
+def test_the_callers_job_is_never_created_or_closed(tmp_path, path):
+    fake = Fake(fail='assign' if path == 'failed_start' else None)
+    launch = make(tmp_path, fake)
+    if path == 'failed_start':
+        with pytest.raises(OSError):
+            launch.start(job='job')
+    else:
+        launch.start(job='job')
+        fake.fail = 'delete_profile' if path == 'failed_cleanup' else None
+        getattr(launch, 'wait' if path == 'failed_cleanup' else path)()
+    assert launch.end_state is not None and fake.jobs_terminated == ['job']
+    assert not {'create_job', 'close_job'} & set(fake.log)
 
 
 def test_launch_spec_carries_no_proxy_key_and_zero_capabilities():
