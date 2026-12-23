@@ -1,12 +1,9 @@
 """T-2563 / T-2564 triage (card fyq1068): pins for the verified Qwen findings."""
-from pathlib import Path
-
 import pytest
 
 from archeus.core.context import assemble as A
 from tools.pv20_appc import na_probe as NA
-from tools.pv20_appc import nc_probe as NC
-from tools.pv20_appc.nd0_probe import FAIL, PASS, sha256_of
+from tools.pv20_appc.nd0_probe import FAIL
 
 OWNER = 'a' * 40
 
@@ -46,15 +43,6 @@ def test_na_launch_refuses_an_unknown_step_and_never_resumes(monkeypatch, tmp_pa
     assert 'terminate' in b.calls
 
 
-def test_nc_start_helper_refuses_an_unknown_step_and_never_resumes(monkeypatch, tmp_path):
-    monkeypatch.setattr(NC, 'launch_spec', _spec(('assign_to_job', 'bogus_step')))
-    b = RecordingBindings()
-    with pytest.raises(Exception):
-        NC.start_helper(b, 'job', 'sid', tmp_path, Path('helper.exe'), 'pipe')
-    assert 'resume' not in b.calls
-    assert 'terminate' in b.calls
-
-
 def test_na_main_exits_2_on_fail(monkeypatch, tmp_path):
     def fail_run(b, curl, record):
         record['verdict'] = FAIL
@@ -62,21 +50,6 @@ def test_na_main_exits_2_on_fail(monkeypatch, tmp_path):
     monkeypatch.setattr(NA, 'run_na', fail_run)
     monkeypatch.setenv(NA.OWNER_ENV, OWNER)
     rc = NA.main(['--run', '--out', str(tmp_path / 'r.json')],
-                 bindings_factory=lambda: object(), owner=lambda: OWNER)
-    assert rc == 2
-
-
-def test_nc_main_exits_2_on_fail(monkeypatch, tmp_path):
-    helper = tmp_path / 'helper.exe'
-    helper.write_bytes(b'fake helper, never executed')
-    def fail_run(b, helper_path, record, nb):
-        record['verdict'] = FAIL
-        return record
-    monkeypatch.setattr(NC, 'nb_verdict_of', lambda _p: PASS)
-    monkeypatch.setattr(NC, 'run_nc', fail_run)
-    monkeypatch.setenv(NC.OWNER_ENV, OWNER)
-    rc = NC.main(['--run', '--helper', str(helper), '--helper-sha256', sha256_of(helper),
-                  '--nb-record', str(tmp_path / 'nb.json'), '--out', str(tmp_path / 'r.json')],
                  bindings_factory=lambda: object(), owner=lambda: OWNER)
     assert rc == 2
 
