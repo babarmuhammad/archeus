@@ -85,6 +85,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/opt-ins` | admin | required | — | `SetOptInRequest` | `OptInChanged` |
 | GET | `/v1/executions/{id}` | observe | — | — | — | `Execution` |
 | GET | `/v1/tasks/{id}/executions` | observe | — | — | — | `ExecutionList` |
+| POST | `/v1/tasks/{id}/cancel` | control | required | — | `CancelTaskRequest` | `TaskCancelled` |
 | GET | `/v1/executions/{id}/stream` | observe | — | `from` | — | `ExecutionOutput` |
 | POST | `/v1/executions/{id}/stop` | control | required | — | `StopExecutionRequest` | `ExecutionStopped` |
 | POST | `/v1/missions/{id}/stop` | control | required | — | `StopMissionRequest` | `MissionStopped` |
@@ -2035,8 +2036,18 @@ interface Task {
   state: 'AWAITING_APPROVAL' | 'BLOCKED' | 'CANCELLED' | 'FAILED' | 'PAUSED' | 'PENDING' | 'READY' | 'ROUTING' | 'RUNNING' | 'SKIPPED' | 'SUCCEEDED' | 'VERIFYING';
   depends_on: string[];
   acceptance: Record<string, unknown>[];
+  version?: number;
   integration_state?: 'ABANDONED' | 'CONFLICT' | 'MERGED' | 'MERGING' | 'PENDING' | null;
   [field: string]: unknown;
+}
+```
+
+### `TaskCancelled`
+
+```ts
+interface TaskCancelled {
+  task_id: string;
+  state: string;
 }
 ```
 
@@ -2551,6 +2562,17 @@ interface SetOptInRequest {
   opted_in: boolean;
   expected_version?: number | null;
   digest?: string;
+  idempotency_key: string;
+}
+```
+
+### `CancelTaskRequest`
+
+```ts
+interface CancelTaskRequest {
+  reason?: string | null;
+  expected_version?: number | null;
+  step_up?: string | null;
   idempotency_key: string;
 }
 ```

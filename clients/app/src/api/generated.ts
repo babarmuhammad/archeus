@@ -1321,8 +1321,14 @@ export interface Task {
   state: 'AWAITING_APPROVAL' | 'BLOCKED' | 'CANCELLED' | 'FAILED' | 'PAUSED' | 'PENDING' | 'READY' | 'ROUTING' | 'RUNNING' | 'SKIPPED' | 'SUCCEEDED' | 'VERIFYING';
   depends_on: string[];
   acceptance: Record<string, unknown>[];
+  version?: number;
   integration_state?: 'ABANDONED' | 'CONFLICT' | 'MERGED' | 'MERGING' | 'PENDING' | null;
   [field: string]: unknown;
+}
+
+export interface TaskCancelled {
+  task_id: string;
+  state: string;
 }
 
 export interface Timeline {
@@ -1657,6 +1663,13 @@ export interface SetOptInRequest {
   opted_in: boolean;
   expected_version?: number | null;
   digest?: string;
+  idempotency_key: string;
+}
+
+export interface CancelTaskRequest {
+  reason?: string | null;
+  expected_version?: number | null;
+  step_up?: string | null;
   idempotency_key: string;
 }
 
@@ -2033,6 +2046,8 @@ export const api = {
     send<Execution>('GET', paths.getExecution(id)),
   listTaskExecutions: (send: Send, id: string) =>
     send<ExecutionList>('GET', paths.listTaskExecutions(id)),
+  cancelTask: (send: Send, id: string, body: CancelTaskRequest) =>
+    send<TaskCancelled>('POST', '/v1/tasks/' + seg(id) + '/cancel', body),
   executionStream: (send: Send, id: string, query: { from?: number } = {}) =>
     send<ExecutionOutput>('GET', paths.executionStream(id, query)),
   stopExecution: (send: Send, id: string, body: StopExecutionRequest) =>
