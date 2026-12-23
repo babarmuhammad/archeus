@@ -72,7 +72,8 @@ def test_a_relative_link_out_of_the_bundle_is_reported(tmp_path):
     (root / 'skills' / 'a').mkdir(parents=True)
     # the relative spelling resolves, relative to the link's own directory, to
     # tmp_path/outside/evil.md; a string compare against root would call this inside
-    _symlink_or_skip('../../../outside/evil.md',
+    # native separators: Windows cannot follow a link whose target holds '/'
+    _symlink_or_skip(os.path.join('..', '..', '..', 'outside', 'evil.md'),
                       str(root / 'skills' / 'a' / 'SKILL.md'), is_dir=False)
 
     findings, stats = S.scan_bundle(
