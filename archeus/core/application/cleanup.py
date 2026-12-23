@@ -39,22 +39,25 @@ _RECORDS = 'the session records of Archeus could not be read'
 _REFERENCES = 'a reference file could not be read'
 _SETTINGS = 'its settings file could not be read'
 _FOLDER = 'its folder could not be read'
+_UNUSABLE = 'its clean-up setting is not a number of days Archeus can use'
 
 
 def roots(conn):
     """[(label, folder)]: every Claude Code account on this computer that Archeus
-    knows, then the default login. One per real folder."""
+    knows, then the default login when there is something at its place. One per real
+    folder; one that is not a folder stays, to be said."""
     from claude_sessions import config
     default = config.resolve_config_dir(None)
     found = [(a.label, a.home_ref or default) for a in
              (x.entity for x in rows.where(conn, entities.Account))
              if a.harness_id == 'claude_code' and a.node_id is None]
-    found.append(('default', default))
+    if os.path.lexists(os.path.expanduser(default or '')):
+        found.append(('default', default))
     out, seen = [], set()
     for label, path in found:
         path = os.path.expanduser(path or '')
         real = os.path.normcase(os.path.realpath(path))
-        if os.path.isabs(path) and os.path.isdir(path) and real not in seen:
+        if os.path.isabs(path) and real not in seen:
             seen.add(real)
             out.append((label, path))
     return out
@@ -77,6 +80,36 @@ def _recorded(db):
     return {x.casefold() for x in found}
 
 
+def _entries(path):
+    try:
+        with os.scandir(path) as found:
+            return list(found)
+    except FileNotFoundError:
+        return []
+
+
+def _live(folder, cutoff):
+    """The ids whose conversation under `projects/*/` (or `*/archived/`) was written
+    since *cutoff*: their snapshots are still in use. Links are followed, since reading
+    harms nothing. OSError: it cannot be told."""
+    from claude_sessions import store
+    found = set()
+    for project in _entries(store.projects_root(folder)):
+        if not project.is_dir():
+            continue
+        for e in _entries(project.path) + (
+                _entries(os.path.join(project.path, 'archived'))
+                if os.path.isdir(os.path.join(project.path, 'archived')) else []):
+            if e.name.endswith('.jsonl'):
+                try:
+                    written = e.stat().st_mtime
+                except FileNotFoundError:
+                    continue
+                if written >= cutoff:
+                    found.add(e.name[:-len('.jsonl')].casefold())
+    return found
+
+
 def _references(db, folders):
     """(casefolded ids never to touch, {folder: why it is skipped whole})."""
     from claude_sessions import diskgc
@@ -88,19 +121,45 @@ def _references(db, folders):
     skipped = {}
     # one account's reference protects the file in every account: folders can be shared
     for _label, d in folders:
+        if not os.path.isdir(d):
+            skipped[d] = _FOLDER
+            continue
+        days, _from_settings, why = _policy(d)
         try:
             ids |= {x.casefold() for x in diskgc._referenced_sessions(d)}
+            # with no usable limit, every conversation of it counts as lately written
+            ids |= _live(d, 0 if why else time.time() - days * 86400)
         except diskgc._Unreadable:
             skipped[d] = _REFERENCES
+        except OSError:
+            skipped[d] = _FOLDER
     return ids, skipped
 
 
 def _policy(folder):
-    """(days, from the person's settings) or None when the settings cannot be read:
-    the default could be shorter than what they chose."""
+    """(days, from the person's settings, why the account is skipped). A limit that
+    is set but not used as written skips it: the default, or another number, could be
+    shorter than what the person chose."""
     from claude_sessions import diskgc, hooks
-    got = diskgc.policy(folder)
-    return None if hooks._unreadable(folder) else got
+    settings = hooks._load(folder)
+    if hooks._unreadable(folder):
+        return diskgc.DEFAULT_DAYS, False, _SETTINGS
+    if 'cleanupPeriodDays' not in settings:
+        return diskgc.DEFAULT_DAYS, False, None
+    value, days = settings['cleanupPeriodDays'], diskgc.policy_days(folder)
+    if isinstance(value, bool) or value not in (days, str(days)):
+        return diskgc.DEFAULT_DAYS, False, _UNUSABLE
+    return days, True, None
+
+
+def _linked(folder):
+    """The stores that are a link or junction: nothing behind them is listed."""
+    from claude_sessions import diskgc
+    real = os.path.realpath(folder)
+    return [n for n in diskgc.PRUNABLE + ('projects',)
+            if os.path.lexists(os.path.join(folder, n))
+            and os.path.normcase(os.path.realpath(os.path.join(folder, n)))
+            != os.path.normcase(os.path.join(real, n))]
 
 
 def _keys(parts):
@@ -134,11 +193,10 @@ def _scan(db):
     ids, skipped = _references(db, folders)
     accounts, listed = [], []
     for label, d in folders:
-        policy = _policy(d)
-        why = skipped.get(d) or (None if policy else _SETTINGS)
-        days, from_settings = policy or (diskgc.DEFAULT_DAYS, False)
+        days, from_settings, why = _policy(d)
+        why = _FOLDER if not os.path.isdir(d) else why or skipped.get(d)
         account = {'label': label, 'folder': d, 'days': days, 'from_settings': from_settings,
-                   'skipped': why, 'items': []}
+                   'skipped': why, 'linked': [] if why else _linked(d), 'items': []}
         accounts.append(account)
         if why:
             continue
@@ -187,6 +245,7 @@ def _view(preview):
         accounts.append({
             'account': a['label'], 'days': a['days'],
             'days_from': 'settings' if a['from_settings'] else 'default', 'skipped': a['skipped'],
+            'linked': a['linked'],
             'caches': [dict(_total(v), store=k) for k, v in sorted(stores.items())],
             'conversations': sorted(({'project': i['project'], 'date': i['date'], 'bytes': i['size']}
                                      for i in a['items'] if i['group'] == 'conversations'),
@@ -195,7 +254,8 @@ def _view(preview):
                 state='ready', preview_id=preview['id'], accounts=accounts)
 
 
-_RUNNING = {'state': 'running', 'preview_id': None, 'accounts': [],
+def _not_yet(state):
+    return {'state': state, 'preview_id': None, 'accounts': [], 'removal': None,
             'caches': {'files': 0, 'bytes': 0}, 'conversations': {'files': 0, 'bytes': 0}}
 
 
@@ -209,6 +269,7 @@ class Cleaner:
         self._worker, self._job = None, None    # _job: None (looking) or the id being removed
         self._previews = {}                     # id -> {'preview', 'until', 'groups', 'result'}
         self._unseen = None                     # a finished look nobody has been given yet
+        self._untold = None                     # a removal's outcome nobody has been given
 
     def _busy(self):
         return self._worker is not None and self._worker.is_alive()
@@ -221,10 +282,11 @@ class Cleaner:
 
     def _expire(self):
         now = self.clock()
-        for k in [k for k, e in self._previews.items() if e['until'] <= now]:
+        removing = self._job if self._busy() else None      # its list stays until it ends
+        for k in [k for k, e in self._previews.items() if e['until'] <= now and k != removing]:
             del self._previews[k]
         while len(self._previews) > KEEP:
-            del self._previews[next(iter(self._previews))]
+            del self._previews[next(k for k in self._previews if k != removing)]
 
     # ── look ──
 
@@ -233,7 +295,7 @@ class Cleaner:
             self._expire()
             if self._busy():
                 if self._job is not None:
-                    return _RUNNING
+                    return _not_yet('removing')
                 out = self._out
             elif self._unseen is not None and self._unseen in self._previews:
                 out, self._unseen = {'id': self._unseen}, None
@@ -247,13 +309,14 @@ class Cleaner:
             if 'id' not in out:
                 if 'failed' in out:
                     raise Conflict('the look could not be finished: the Core log says why')
-                return _RUNNING
+                return _not_yet('running')
             if self._unseen == out['id']:
                 self._unseen = None
             entry = self._previews.get(out['id'])
             if entry is None:
                 raise Conflict(_STALE)
-            return _view(entry['preview'])
+            told, self._untold = self._untold, None
+            return dict(_view(entry['preview']), removal=told)
 
     def _look(self, out):
         try:
@@ -287,28 +350,51 @@ class Cleaner:
                     raise Conflict('Archeus is still looking or removing: try again in a moment')
                 if entry['groups'] is not None:     # it started and ended without a result
                     raise Conflict('the removal did not finish: look again')
-                entry['groups'] = groups
+                entry['groups'], self._unseen = groups, None
                 self._start(preview_id, self._apply, actor, entry, groups)
             worker = self._worker
         if entry['result'] is None:
             worker.join(DEADLINE_S)
         if entry['result'] is not None:
+            with self._lock:
+                if self._untold is entry['result']:
+                    self._untold = None
             return entry['result']
         if not worker.is_alive():
             raise Conflict('the removal did not finish: look again')
         return {'state': 'running', 'removed': 0, 'bytes': 0, 'kept': 0, 'failed': 0,
-                'skipped': []}
+                'stopped': False, 'skipped': []}
 
     def _apply(self, actor, entry, groups):
         try:
-            entry['result'] = self._remove(actor, entry['preview'], groups)
+            result = self._remove(actor, entry['preview'], groups)
+            with self._lock:
+                entry['result'] = self._untold = result
         except Exception:
             log.exception('disk clean-up: the removal failed')
+        finally:
+            entry['until'] = self.clock() + KEEP_S
 
     def _remove(self, actor, preview, groups):
-        from claude_sessions import diskgc
         done = {'removed': 0, 'bytes': 0, 'kept': 0, 'failed': 0}
-        skipped = {}
+        skipped, stopped = [], False        # a list: two accounts may carry one label
+        try:
+            self._take(preview, groups, done, skipped)
+        except Exception:
+            log.exception('disk clean-up: the removal stopped before the end')
+            stopped = True
+        try:
+            self.db.writer.execute(_record, {'actor': actor, 'payload': {
+                'files': done['removed'], 'bytes': done['bytes'], 'kept': done['kept'],
+                'failed': done['failed'], 'skipped_accounts': len(skipped), 'groups': groups,
+                'stopped': stopped}})
+        except Exception:       # the files are gone: the person is still told what happened
+            log.exception('disk clean-up: the event was not recorded')
+        return dict(done, state='done', stopped=stopped, skipped=skipped)
+
+    def _take(self, preview, groups, done, skipped):
+        """Remove the shown files, counting into *done* as it goes."""
+        from claude_sessions import diskgc
         with self.db.read() as r:
             folders = roots(r)
         known = {d for _label, d in folders}
@@ -318,18 +404,23 @@ class Cleaner:
             items = [i for i in a['items'] if i['group'] in groups]
             if not items:
                 continue
-            policy = _policy(d) if d in known else None
-            if policy is None:
-                skipped[a['label']] = _SETTINGS if d in known else _FOLDER
+            if d in known and os.path.isdir(d):
+                days, _from_settings, why = _policy(d)
+            else:
+                why = _FOLDER
+            if why:
+                skipped.append({'account': a['label'], 'why': why})
                 continue
-            cutoff = time.time() - policy[0] * 86400
+            cutoff = time.time() - days * 86400
             for i in items:
-                # ponytail: references are read again once a second, not once a file
-                if read_at is None or time.monotonic() - read_at > 1:
+                # a conversation cannot be brought back: what refers to it is read again
+                # right before each one. ponytail: caches reuse a reading for a second
+                if i['group'] == 'conversations' or read_at is None \
+                        or time.monotonic() - read_at > 1:
                     ids, unreadable = _references(self.db, folders)
                     read_at = time.monotonic()
                 if d in unreadable:
-                    skipped[a['label']] = unreadable[d]
+                    skipped.append({'account': a['label'], 'why': unreadable[d]})
                     break
                 try:
                     path = None if _keys(i['parts']) & ids else SA._own_file(d, *i['parts'])
@@ -344,14 +435,6 @@ class Cleaner:
                     done['bytes'] += st.st_size
                 else:
                     done['failed'] += 1
-        try:
-            self.db.writer.execute(_record, {'actor': actor, 'payload': {
-                'files': done['removed'], 'bytes': done['bytes'], 'kept': done['kept'],
-                'failed': done['failed'], 'skipped_accounts': len(skipped), 'groups': groups}})
-        except Exception:       # the files are gone: the person is still told what happened
-            log.exception('disk clean-up: the event was not recorded')
-        return dict(done, state='done',
-                    skipped=[{'account': k, 'why': v} for k, v in skipped.items()])
 
 
 def _record(tx, *, actor, payload):

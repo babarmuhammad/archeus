@@ -39,21 +39,16 @@ MAX_DAYS = 36500
 PRUNABLE = ('file-history', 'paste-cache', 'shell-snapshots', 'session-env')
 
 
-def policy(cfgdir=None):
-    """(days, whether the person's settings.json says so)."""
+def policy_days(cfgdir=None):
     from . import hooks
     v = hooks._load(cfgdir).get('cleanupPeriodDays')
     if isinstance(v, bool):
-        return DEFAULT_DAYS, False
+        return DEFAULT_DAYS
     try:
         n = int(v)
     except (TypeError, ValueError, OverflowError):
-        return DEFAULT_DAYS, False
-    return (DEFAULT_DAYS, False) if n > MAX_DAYS else (max(1, n), True)
-
-
-def policy_days(cfgdir=None):
-    return policy(cfgdir)[0]
+        return DEFAULT_DAYS
+    return DEFAULT_DAYS if n > MAX_DAYS else max(1, n)
 
 
 def run(days=0, apply=False, cfgdir=None):
@@ -155,6 +150,11 @@ def _sweep(cfgdir, cutoff, referenced, apply, found=None):
     return rows, total + size, files + n, kept + k
 
 
+def _unlistable(err):
+    if not isinstance(err, FileNotFoundError):
+        raise err
+
+
 def _real_child(parent, n):
     """A folder directly under *parent* that is not a link or junction.
 
@@ -169,7 +169,8 @@ def _real_child(parent, n):
 
 def _prune_tree(path, cutoff, apply, cfgdir, referenced, found=None):
     size = files = 0
-    for root, dirs, names in os.walk(path):
+    # whoever takes the list must hear that a folder was not read; the sweep alone goes on
+    for root, dirs, names in os.walk(path, onerror=None if found is None else _unlistable):
         dirs[:] = [d for d in dirs if _real_child(root, d)]
         if root == path:   # file-history/<session id>/: a referenced session keeps its snapshots
             dirs[:] = [d for d in dirs if d not in referenced]

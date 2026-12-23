@@ -741,6 +741,7 @@ interface DiskAccount {
   days: number;
   days_from: 'settings' | 'default';
   skipped: string | null;
+  linked: string[];
   caches: DiskStore[];
   conversations: DiskConversation[];
 }
@@ -760,11 +761,12 @@ interface DiskConversation {
 
 ```ts
 interface DiskPreview {
-  state: 'ready' | 'running';
+  state: 'ready' | 'running' | 'removing';
   preview_id: string | null;
   accounts: DiskAccount[];
   caches: DiskTotal;
   conversations: DiskTotal;
+  removal: DiskResult | null;
 }
 ```
 
@@ -777,6 +779,7 @@ interface DiskResult {
   bytes: number;
   kept: number;
   failed: number;
+  stopped: boolean;
   skipped: DiskSkipped[];
 }
 ```

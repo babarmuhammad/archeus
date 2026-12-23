@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -44,7 +45,7 @@ def link_folder(at, target):
 
 
 @pytest.fixture
-def home(tmp_path, monkeypatch):
+def home(tmp_path, monkeypatch, no_real_claude_account):
     """The default login, and nothing else any code can take for a Claude home."""
     login = tmp_path / 'login'
     login.mkdir()
@@ -55,13 +56,13 @@ def home(tmp_path, monkeypatch):
         from archeus.core.application import cleanup
     except ImportError:                         # the base: each test fails on its own
         return login
-    real = cleanup.roots
+    filtered, unfiltered = cleanup.roots, no_real_claude_account
 
     def only_temporary(conn):
-        got = real(conn)
+        got = unfiltered(conn)
         assert all(os.path.realpath(p).startswith(os.path.realpath(str(tmp_path)))
                    for _label, p in got), 'a test would walk a folder it did not make'
-        return got
+        return filtered(conn)
     monkeypatch.setattr(cleanup, 'roots', only_temporary)
     return login
 
@@ -354,7 +355,7 @@ def test_no_path_leaves_core_and_the_event_holds_counts_only(tc, home, tmp_path)
     events = [e for e in tc.client().events(0) if e['type'] == 'disk.cleaned']
     assert len(events) == 1 and events[0]['payload'] == {
         'files': 5, 'bytes': done['bytes'], 'kept': 0, 'failed': 0, 'skipped_accounts': 0,
-        'groups': ['caches', 'conversations']}
+        'groups': ['caches', 'conversations'], 'stopped': False}
     said = json.dumps([got, done, events]).replace('\\\\', '/')
     for private in (str(tmp_path).replace('\\', '/'), tmp_path.name, 'enc-of-a-folder', SAID):
         assert private not in said, private
@@ -389,3 +390,184 @@ def test_only_the_two_groups_can_be_named(tc, home, groups):
     files = leftovers(home)
     assert remove(tc, look(tc), groups).status == 400
     assert all(f.is_file() for f in files)
+
+
+# ── round 2: the review's findings, one test or more each ───────────────────
+
+def test_a_conversation_referenced_during_a_removal_is_kept(tc, home, monkeypatch):
+    first, second = talk(home, 'first'), talk(home, 'second')
+    got = look(tc)
+    real = diskgc._remove
+
+    def and_name_the_other(path, cfg):
+        for f in (first, second):
+            if f.exists() and str(f) != path:
+                put(f.parent / (f.stem + '.name'), 'mine')
+        return real(path, cfg)
+    monkeypatch.setattr(diskgc, '_remove', and_name_the_other)
+    done = removed(tc, got, ['conversations'])
+    assert (done['removed'], done['kept']) == (1, 1)
+    assert len([f for f in (first, second) if f.exists()]) == 1
+
+
+@pytest.mark.parametrize('where', ['enc-of-a-folder', 'enc-of-a-folder/archived'])
+def test_a_conversation_written_lately_keeps_its_older_snapshots(tc, home, where):
+    put(home / 'projects' / where / 'Live-One.jsonl', '{}\n', time.time())
+    snaps = [put(home / 'file-history' / 'live-one' / 'a@v1'),
+             put(home / 'session-env' / 'live-one' / 'e.sh')]
+    got = look(tc)
+    assert got['caches']['files'] == 0, got['accounts'][0]['caches']
+    removed(tc, got)
+    assert all(f.is_file() for f in snaps)
+
+
+def test_a_conversation_written_after_the_preview_keeps_its_snapshots(tc, home):
+    snap = put(home / 'file-history' / 'woken' / 'a@v1')
+    got = look(tc)
+    talk(home, 'woken', age=time.time())
+    assert removed(tc, got)['removed'] == 0 and snap.is_file()
+
+
+@pytest.mark.parametrize('value', [100000, 99999, '1e9', 0, -3, 'x', True, 1.5, None])
+def test_a_limit_archeus_cannot_use_skips_the_account(tc, home, value):
+    put(home / 'settings.json', json.dumps({'cleanupPeriodDays': value}))
+    files = leftovers(home) + [talk(home, 'old')]
+    got = look(tc)
+    (a,) = got['accounts']
+    assert a['skipped'] == 'its clean-up setting is not a number of days Archeus can use', a
+    assert got['caches']['files'] == got['conversations']['files'] == 0
+    removed(tc, got, ['caches', 'conversations'])
+    assert all(f.is_file() for f in files)
+
+
+@pytest.mark.parametrize('value, days', [(7, 7), ('45', 45), (30.0, 30)])
+def test_a_limit_used_as_written_is_the_persons(tc, home, value, days):
+    put(home / 'settings.json', json.dumps({'cleanupPeriodDays': value}))
+    (a,) = look(tc)['accounts']
+    assert (a['days'], a['days_from'], a['skipped']) == (days, 'settings', None)
+
+
+@pytest.mark.parametrize('denied', ['paste-cache', 'enc-of-a-folder', 'projects'])
+def test_a_folder_that_cannot_be_listed_skips_the_account(tc, home, monkeypatch, denied):
+    put(home / 'paste-cache' / 'h.txt')
+    talk(home, 'old')
+    real = os.scandir
+
+    def deny(path='.'):
+        if os.path.basename(str(path)) == denied:
+            raise PermissionError(13, 'denied')
+        return real(path)
+    monkeypatch.setattr(os, 'scandir', deny)
+    (a,) = look(tc)['accounts']
+    monkeypatch.setattr(os, 'scandir', real)
+    assert a['skipped'] and not a['caches'] and not a['conversations'], a
+
+
+@pytest.mark.parametrize('made', ['a file', 'nothing'])
+def test_an_account_folder_that_is_no_folder_has_its_line(tc, home, tmp_path, made):
+    other = tmp_path / 'not-a-login'
+    if made == 'a file':
+        put(other)
+    assert post(tc, '/v1/accounts', {'harness_id': 'claude_code', 'label': 'gone',
+                                     'auth_kind': 'subscription_oauth',
+                                     'home_ref': str(other)}).status == 200
+    by = {a['account']: a for a in look(tc)['accounts']}
+    assert by['gone']['skipped'] == 'its folder could not be read', by
+
+
+def test_a_removal_that_stops_says_what_it_removed_and_records_it(tc, home, monkeypatch):
+    files = leftovers(home)
+    got = look(tc)
+    real, calls = diskgc._remove, []
+
+    def second_breaks(path, cfg):
+        calls.append(path)
+        if len(calls) == 2:
+            raise RuntimeError('injected')
+        return real(path, cfg)
+    monkeypatch.setattr(diskgc, '_remove', second_breaks)
+    done = removed(tc, got)
+    assert (done['stopped'], done['removed'], done['bytes']) == (True, 1, 10), done
+    assert len([f for f in files if f.exists()]) == 3
+    (event,) = [e for e in tc.client().events(0) if e['type'] == 'disk.cleaned']
+    assert (event['payload']['stopped'], event['payload']['files']) == (True, 1)
+    assert removed(tc, got) == done
+
+
+def held_removal(tc, monkeypatch):
+    """A removal that is still running when this returns."""
+    from archeus.core.application import cleanup
+    got = look(tc)
+    gate, real = threading.Event(), diskgc._remove
+
+    def slow(path, cfg):
+        assert gate.wait(10)
+        return real(path, cfg)
+    monkeypatch.setattr(diskgc, '_remove', slow)
+    monkeypatch.setattr(cleanup, 'DEADLINE_S', 0.2)
+    assert remove(tc, got).json()['state'] == 'running'
+    return got, gate
+
+
+def test_a_list_does_not_expire_during_its_own_removal(tc, home, monkeypatch):
+    leftovers(home)
+    got, gate = held_removal(tc, monkeypatch)
+    try:
+        tc.core.api.cleanup.clock = lambda: time.monotonic() + 3600
+        r = remove(tc, got)
+        assert r.status == 200 and r.json()['state'] == 'running', r.body
+    finally:
+        gate.set()
+    time.sleep(0.5)
+    r = remove(tc, got)
+    assert r.status == 200 and r.json()['removed'] == 4, r.body
+
+
+def test_looking_during_a_removal_says_so_and_the_outcome_is_not_lost(tc, home, monkeypatch):
+    leftovers(home)
+    _got, gate = held_removal(tc, monkeypatch)
+    try:
+        assert look(tc)['state'] == 'removing'
+    finally:
+        gate.set()
+    time.sleep(0.5)
+    after = look(tc)
+    assert after['state'] == 'ready' and after['removal']['removed'] == 4, after
+    assert look(tc)['removal'] is None          # told once
+
+
+def test_two_accounts_with_one_label_are_both_told(tc, home, tmp_path):
+    made = []
+    for n in ('one', 'two'):
+        other = tmp_path / n
+        other.mkdir()
+        assert post(tc, '/v1/accounts', {'harness_id': 'claude_code', 'label': 'work',
+                                         'auth_kind': 'subscription_oauth',
+                                         'home_ref': str(other)}).status == 200
+        leftovers(other)
+        made.append(other)
+    got = look(tc)
+    for other in made:
+        put(other / 'settings.json', '{not json')
+    done = removed(tc, got)
+    assert [s['account'] for s in done['skipped']] == ['work', 'work'], done
+
+
+def test_the_guard_of_these_tests_fails_on_a_folder_they_did_not_make(tc, home):
+    outside = tempfile.mkdtemp()                # empty, and outside this test's own folder
+    try:
+        assert post(tc, '/v1/accounts', {'harness_id': 'claude_code', 'label': 'outside',
+                                         'auth_kind': 'subscription_oauth',
+                                         'home_ref': outside}).status == 200
+        r = post(tc, '/v1/disk-cleanup/preview', key=False)
+        assert r.status == 409, r.body          # the fixture's assertion stopped the look
+    finally:
+        os.rmdir(outside)
+
+
+def test_a_store_that_is_a_link_is_named_as_skipped(tc, home, tmp_path):
+    precious = put(tmp_path / 'outside' / 'p')
+    link_folder(home / 'shell-snapshots', precious.parent)
+    put(home / 'paste-cache' / 'h.txt')
+    got = look(tc)
+    assert got['accounts'][0]['linked'] == ['shell-snapshots'] and got['caches']['files'] == 1

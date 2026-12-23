@@ -161,7 +161,7 @@ TYPES = (
     ('catalog.model_released', 'model', 'user', False, 'a provider released a new model'),
     ('disk.cleaned', 'principal', 'user', False,
      'a person removed Claude Code leftovers from disk (payload: files, bytes, kept, failed, '
-     'skipped_accounts, groups; counts only, never a path)'),
+     'skipped_accounts, groups, stopped; counts only, never a path)'),
     ('account.health_changed', 'account', 'user', True, 'an account moved health state'),
     ('account.registered', 'account', 'user', False,
      'an account of a harness was registered (payload: harness_id, label, auth_kind)'),

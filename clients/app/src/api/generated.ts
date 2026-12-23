@@ -419,6 +419,7 @@ export interface DiskAccount {
   days: number;
   days_from: 'settings' | 'default';
   skipped: string | null;
+  linked: string[];
   caches: DiskStore[];
   conversations: DiskConversation[];
 }
@@ -430,11 +431,12 @@ export interface DiskConversation {
 }
 
 export interface DiskPreview {
-  state: 'ready' | 'running';
+  state: 'ready' | 'running' | 'removing';
   preview_id: string | null;
   accounts: DiskAccount[];
   caches: DiskTotal;
   conversations: DiskTotal;
+  removal: DiskResult | null;
 }
 
 export interface DiskResult {
@@ -443,6 +445,7 @@ export interface DiskResult {
   bytes: number;
   kept: number;
   failed: number;
+  stopped: boolean;
   skipped: DiskSkipped[];
 }
 

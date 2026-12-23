@@ -6,16 +6,17 @@ from archeus.cli._api import endpoints
 from .test_acceptance import _StubApp
 
 PREVIEW = {
-    'state': 'ready', 'preview_id': 'p1',
+    'state': 'ready', 'preview_id': 'p1', 'removal': None,
     'accounts': [
-        {'account': 'default', 'days': 30, 'days_from': 'settings', 'skipped': None,
+        {'account': 'default', 'days': 30, 'days_from': 'settings', 'skipped': None, 'linked': [],
          'caches': [{'store': 'paste-cache', 'files': 2, 'bytes': 3 * 1024 * 1024}],
          'conversations': [{'project': 'garden', 'date': '2026-09-01', 'bytes': 1024}]},
         {'account': 'second', 'days': 30, 'days_from': 'default',
-         'skipped': 'a reference file could not be read', 'caches': [], 'conversations': []}],
+         'skipped': 'a reference file could not be read', 'linked': [], 'caches': [], 'conversations': []}],
     'caches': {'files': 2, 'bytes': 3 * 1024 * 1024},
     'conversations': {'files': 1, 'bytes': 1024}}
-DONE = {'state': 'done', 'removed': 3, 'bytes': 3146752, 'kept': 0, 'failed': 0, 'skipped': []}
+DONE = {'state': 'done', 'removed': 3, 'bytes': 3146752, 'kept': 0, 'failed': 0, 'stopped': False,
+        'skipped': []}
 
 
 def _app(scopes):
@@ -80,3 +81,30 @@ def test_a_terminal_without_admin_can_look_but_not_remove():
     app.press(_act(app, 'Look for leftovers'))
     app.press(_act(app, 'Remove'))
     assert len(app.sent) == 1 and app.mode is None
+
+
+def test_the_terminal_says_linked_stopped_and_running_and_keeps_the_outcome():
+    answers = {}
+    app = _app(['observe', 'control', 'approve', 'admin'])
+    app.core.post = lambda path, body: answers[path]
+    look, apply = endpoints.preview_disk_cleanup(), endpoints.apply_disk_cleanup()
+    answers[look] = dict(PREVIEW, accounts=[
+        dict(PREVIEW['accounts'][0], linked=['shell-snapshots']), PREVIEW['accounts'][1]])
+    app.press(_act(app, 'Look for leftovers'))
+    said = _text(app)
+    assert 'shell-snapshots skipped: linked folder' in said
+    assert said.count('older than') == 1, 'a skipped account shows no age limit'
+
+    answers[apply] = dict(DONE, state='running')
+    app.execute(_act(app, 'Remove'), {})
+    answers[look] = dict(PREVIEW, state='removing', accounts=[], preview_id=None)
+    app.press(_act(app, 'Look for leftovers'))
+    said = _text(app)
+    assert 'A removal is running' in said and '2026-09-01' in said, said
+    assert _act(app, 'Remove')
+
+    answers[look] = dict(PREVIEW, removal=dict(DONE, stopped=True, removed=1))
+    app.press(_act(app, 'Look for leftovers'))
+    said = _text(app)
+    assert 'Removed 1 file ' in said and 'stopped before the end' in said
+    assert 'A removal is running' not in said

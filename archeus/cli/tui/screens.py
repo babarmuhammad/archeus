@@ -1838,26 +1838,32 @@ def _disk(app, doc):
         doc.add('  Removed %s (%s). %d kept because they changed or are in use, %d could '
                 'not be removed.' % (_files(done['removed']), _size(done['bytes']), done['kept'],
                                      done['failed']))
+        if done['stopped']:
+            doc.add('  The removal stopped before the end. Look again for what is left.')
         for x in done['skipped']:
             doc.add('  ' + T(app, x['account'], bold=True) + ' skipped: ' + T(app, x['why']))
-    ready = p is not None and p['state'] == 'ready'
-    if p is not None and not ready:
-        doc.add('  ' + dim('Still looking: [L] again in a moment.'))
+    ready, wait = p is not None, app.ui.get('disk_wait')
+    if wait:
+        doc.add('  ' + dim('A removal is running: [L] again in a moment says what it did.'
+                           if wait == 'removing' else 'Still looking: [L] again in a moment.'))
     elif p is None and not done:
         doc.hint('[L] looks for what Claude Code leaves behind. Looking removes nothing.')
     if ready:
         for a in p['accounts']:
+            if a['skipped']:
+                doc.add('  ' + T(app, a['account'], bold=True))
+                doc.add('    Skipped: ' + T(app, a['skipped']))
+                continue
             doc.add('  ' + T(app, a['account'], bold=True) + dim(
                 '  older than %d days (%s)' % (a['days'], 'your Claude Code setting'
                                                if a['days_from'] == 'settings'
                                                else 'the Claude Code default')))
-            if a['skipped']:
-                doc.add('    Skipped: ' + T(app, a['skipped']))
-                continue
+            for s in a['linked']:
+                doc.add('    ' + T(app, s) + ' skipped: linked folder')
             for s in a['caches']:
                 doc.add('    ' + T(app, s['store'])
                         + dim('  %s, %s' % (_files(s['files']), _size(s['bytes']))))
-            if not a['caches'] and not a['conversations']:
+            if not (a['caches'] or a['conversations'] or a['linked']):
                 doc.add('    ' + dim('Nothing to remove.'))
             if a['conversations']:
                 doc.add('    Old conversations (%s):' % ('selected' if chats else 'not selected'))
@@ -1869,14 +1875,17 @@ def _disk(app, doc):
         doc.add('  ' + dim('Still removing: [X] again in a moment says what happened.'))
 
     def looked(out, _values):
+        # a list and an outcome on screen stay until there is a new list to show
+        app.ui['disk_wait'] = None if out['state'] == 'ready' else out['state']
+        if out['state'] != 'ready':
+            return
         app.ui.pop('disk_removing', None)
-        app.ui['disk'] = out
-        app.ui.pop('disk_done', None)
         app.ui.pop('disk_conversations', None)
+        app.ui['disk'], app.ui['disk_done'] = out, out['removal']
 
     doc.act('L', 'Look for leftovers', 'control',
             lambda k, v: app.core.post(endpoints.preview_disk_cleanup(), {}), done=looked,
-            sent='Looked. Nothing was removed.')
+            sent='Asked. Looking removes nothing.')
     if not ready:
         return
     old = p['conversations']
@@ -1897,6 +1906,7 @@ def _disk(app, doc):
         if out['state'] == 'done':
             app.ui['disk_done'] = out
             app.ui.pop('disk_removing', None)
+            app.ui.pop('disk_wait', None)
             app.ui.pop('disk', None)
         else:
             app.ui['disk_removing'] = True

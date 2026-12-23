@@ -64,7 +64,8 @@ def no_installed_runtime_stage(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_claude_account(tmp_path_factory, monkeypatch):
     """The disk clean-up deletes files, and tests post to every route: it walks only
-    folders under this run's temporary directory, never a person's login."""
+    folders under this run's temporary directory, never a person's login. Gives the
+    unfiltered list, so a test's own assertion can fail on what this would hide."""
     from archeus.core.application import cleanup
     real = cleanup.roots
     made = os.path.join(os.path.normcase(os.path.realpath(str(tmp_path_factory.getbasetemp()))), '')
@@ -73,3 +74,4 @@ def no_real_claude_account(tmp_path_factory, monkeypatch):
         return [(label, p) for label, p in real(conn)
                 if os.path.normcase(os.path.realpath(p)).startswith(made)]
     monkeypatch.setattr(cleanup, 'roots', only_temporary)
+    return real

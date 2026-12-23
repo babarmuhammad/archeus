@@ -7,9 +7,9 @@ import time
 
 import pytest
 
-from claude_sessions import config
+from claude_sessions import config, diskgc
 
-from v1.integration.test_fyq1777_disk_cleanup import leftovers, put, talk
+from v1.integration.test_fyq1777_disk_cleanup import leftovers, link_folder, put, talk
 
 from .conftest import wait
 from .test_spa_p16 import Checks, _go, _open
@@ -60,3 +60,32 @@ def test_control_about_shows_the_list_and_removes_it_after_one_confirmation(home
         context.close()
         if chat.exists():
             chat.unlink()
+
+
+def test_the_app_names_a_linked_store_and_a_removal_that_stopped(home, browser, core, tmp_path,
+                                                                 monkeypatch):
+    check = Checks()
+    put(tmp_path / 'outside' / 'p')
+    link_folder(home / 'shell-snapshots', tmp_path / 'outside')
+    put(home / 'paste-cache' / 'a')
+    put(home / 'paste-cache' / 'b')
+    real, calls = diskgc._remove, []
+
+    def second_breaks(path, cfg):
+        calls.append(path)
+        if len(calls) == 2:
+            raise RuntimeError('injected')
+        return real(path, cfg)
+    monkeypatch.setattr(diskgc, '_remove', second_breaks)
+    context, page, errors = _open(browser, core, viewport={'width': 400, 'height': 900})
+    _go(page, '#/control/about')
+    section = page.locator('section').filter(has=page.get_by_role('heading', name='Disk clean-up'))
+    section.get_by_role('button', name='Look for leftovers').click()
+    wait(page, lambda: 'paste-cache' in section.inner_text(), what='the list is shown')
+    check('shell-snapshots: skipped: linked folder' in section.inner_text(), section.inner_text())
+    section.get_by_role('button', name='Remove 2 files').click()
+    page.get_by_role('dialog').get_by_role('button', name='Remove 2 files').click()
+    wait(page, lambda: 'Removed 1 file' in section.inner_text(), what='the outcome')
+    check('stopped before the end' in section.inner_text(), section.inner_text())
+    check(not errors, errors)
+    context.close()

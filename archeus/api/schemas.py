@@ -796,15 +796,19 @@ TYPES = {
         'account': {'type': 'string'}, 'days': {'type': 'integer'},
         'days_from': {'type': 'string', 'enum': ['settings', 'default']},
         'skipped': {'type': 'string', 'nullable': True},
+        'linked': {'type': 'array', 'items': {'type': 'string'}},
         'caches': {'type': 'array', 'items': {'ref': 'DiskStore'}},
         'conversations': {'type': 'array', 'items': {'ref': 'DiskConversation'}}},
-        'required': ['account', 'days', 'days_from', 'skipped', 'caches', 'conversations']},
+        'required': ['account', 'days', 'days_from', 'skipped', 'linked', 'caches',
+                     'conversations']},
     'DiskPreview': {'type': 'object', 'properties': {
-        'state': {'type': 'string', 'enum': ['ready', 'running']},
+        'state': {'type': 'string', 'enum': ['ready', 'running', 'removing']},
         'preview_id': {'type': 'string', 'nullable': True},
         'accounts': {'type': 'array', 'items': {'ref': 'DiskAccount'}},
-        'caches': {'ref': 'DiskTotal'}, 'conversations': {'ref': 'DiskTotal'}},
-        'required': ['state', 'preview_id', 'accounts', 'caches', 'conversations']},
+        'caches': {'ref': 'DiskTotal'}, 'conversations': {'ref': 'DiskTotal'},
+        # the outcome of a removal nobody was given yet
+        'removal': {'ref': 'DiskResult', 'nullable': True}},
+        'required': ['state', 'preview_id', 'accounts', 'caches', 'conversations', 'removal']},
     'DiskSkipped': {'type': 'object', 'properties': {
         'account': {'type': 'string'}, 'why': {'type': 'string'}},
         'required': ['account', 'why']},
@@ -812,8 +816,9 @@ TYPES = {
         'state': {'type': 'string', 'enum': ['done', 'running']},
         'removed': {'type': 'integer'}, 'bytes': {'type': 'integer'},
         'kept': {'type': 'integer'}, 'failed': {'type': 'integer'},
+        'stopped': {'type': 'boolean'},
         'skipped': {'type': 'array', 'items': {'ref': 'DiskSkipped'}}},
-        'required': ['state', 'removed', 'bytes', 'kept', 'failed', 'skipped']},
+        'required': ['state', 'removed', 'bytes', 'kept', 'failed', 'stopped', 'skipped']},
     # ADR-0036 §7: catalogue rows and offers, never mixed
     'ModelTool': {'type': 'object', 'properties': {
         'harness_id': {'type': 'string'}, 'name': {'type': 'string'},

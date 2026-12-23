@@ -21,6 +21,7 @@ export function DiskCleanup() {
   const [caches, setCaches] = useState(true);
   const [chats, setChats] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
+  const [wait, setWait] = useState<'running' | 'removing' | null>(null);
 
   const ready = list?.state === 'ready' ? list : null;
   const groups: ('caches' | 'conversations')[] = [];
@@ -40,22 +41,31 @@ export function DiskCleanup() {
           <p>
             Removed {count(done.removed)} ({size(done.bytes)}). {done.kept} kept because they changed or are in use, {done.failed} could not be removed.
           </p>
-          {done.skipped.map((x) => (
-            <p key={x.account}>
+          {done.stopped ? <p className="unavailable">The removal stopped before the end. Look again for what is left.</p> : null}
+          {done.skipped.map((x, i) => (
+            <p key={i}>
               {x.account} skipped: {x.why}
             </p>
           ))}
         </div>
       ) : null}
-      {list && !ready ? <p role="status">Still looking. Press the button again in a moment.</p> : null}
+      {wait ? <p role="status">{wait === 'removing' ? 'A removal is running. Look again in a moment to see what it did.' : 'Still looking. Press the button again in a moment.'}</p> : null}
       {ready?.accounts.map((a, i) => (
         <div key={i} data-account={a.account}>
           <h3>{a.account}</h3>
-          <p className="muted">
-            Older than {a.days} days ({a.days_from === 'settings' ? 'your Claude Code setting, cleanupPeriodDays' : 'the Claude Code default'}).
-          </p>
-          {a.skipped ? <p className="unavailable">Skipped: {a.skipped}.</p> : null}
-          {!a.skipped && !a.caches.length && !a.conversations.length ? <p className="empty">Nothing to remove.</p> : null}
+          {a.skipped ? (
+            <p className="unavailable">Skipped: {a.skipped}.</p>
+          ) : (
+            <p className="muted">
+              Older than {a.days} days ({a.days_from === 'settings' ? 'your Claude Code setting, cleanupPeriodDays' : 'the Claude Code default'}).
+            </p>
+          )}
+          {a.linked.map((s) => (
+            <p key={s} className="unavailable">
+              {s}: skipped: linked folder.
+            </p>
+          ))}
+          {!a.skipped && !a.linked.length && !a.caches.length && !a.conversations.length ? <p className="empty">Nothing to remove.</p> : null}
           {a.caches.length ? (
             <table className="grid versions">
               <thead>
@@ -116,8 +126,12 @@ export function DiskCleanup() {
           scope="control"
           run={() => api.previewDiskCleanup(send(), {})}
           onDone={(out) => {
-            setList(out as DiskPreview);
-            setDone(null);
+            const p = out as DiskPreview;
+            // a list and an outcome on screen stay until there is a new list to show
+            if (p.state !== 'ready') return setWait(p.state);
+            setWait(null);
+            setList(p);
+            setDone(p.removal ?? null);
             setCaches(true);
             setChats(false);
             setRunning(null);
@@ -136,6 +150,7 @@ export function DiskCleanup() {
               if (r.state !== 'done') return setRunning(ready.preview_id);
               setDone(r);
               setList(null);
+              setWait(null);
             }}
           />
         ) : null}

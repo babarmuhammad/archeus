@@ -36,10 +36,17 @@ Looking needs the `control` scope; removing needs `admin`.
   none.
 - A conversation that any Archeus session or run names, also an archived one, or
   that you named or tagged.
+- The snapshots of a conversation that was written within the age limit.
 - Anything reached through a link or junction inside the account folder.
 - Archeus's own folder, and the folders of Codex and pi.
 
-If a reference file, the settings file or Archeus's own records cannot be read,
-that account is skipped and the screen says why.
+If a reference file, a folder, the settings file or Archeus's own records cannot
+be read, that account is skipped and the screen says why. An account is also
+skipped when `cleanupPeriodDays` is set to something Archeus cannot use as a
+number of days, such as `0`, a negative number or more than 36500. A store that
+is itself a link is skipped and named.
+
+If a removal stops before the end, the screen says so and how many files were
+removed. Looking while a removal runs says that it is running.
 
 Nothing runs by itself: there is no schedule and no automatic clean-up.
