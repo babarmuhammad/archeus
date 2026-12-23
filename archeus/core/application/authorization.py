@@ -1189,8 +1189,11 @@ def allow_rule_use(conn, now):
             'SELECT created_at, body FROM policy_decisions WHERE created_at >= ?',
             (min(live.values()),)):
         # parsed here because SQLite 3.31 may have no json1
-        for rule in json.loads(body).get('matched_rules') or ():
-            rule_id = rule['id']
+        d = json.loads(body)
+        # the deciding ALLOW is read too, so a body with no snapshots loses no use
+        used = [r['id'] for r in d.get('matched_rules') or ()]
+        used += [i.get('deciding_rule') for i in d.get('items') or () if i.get('decision') == 'ALLOW']
+        for rule_id in used:
             if rule_id in live and at > last.get(rule_id, ''):
                 last[rule_id] = at
     cut = _parse(now) - UNUSED_AFTER
