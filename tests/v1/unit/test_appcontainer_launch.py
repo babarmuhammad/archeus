@@ -41,6 +41,8 @@ class Fake:
 
     def create_profile(self, name):
         self._hit('create_profile')
+        if name in self.profiles:
+            raise FileExistsError(name)
         self.profiles.add(name)
         return 'S-1-15-2-fake', 'root'
 
@@ -128,9 +130,9 @@ class FailingLedger(mxc_ledger.Ledger):
 
 def make(tmp_path, fake, ledger=None, **kw):
     ledger = ledger or mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    kw = {'watchdog': fake, 'seed_recheck': fake.recheck, 'quiescence_wait': 0, **kw}
     return L.AppContainerLaunch(fake, spec=LAUNCH, execution_id='e1', process_seq=1,
-                                ledger=ledger, watchdog=fake, seed_recheck=fake.recheck,
-                                pause=lambda s: None, quiescence_wait=0, **kw)
+                                ledger=ledger, pause=lambda s: None, **kw)
 
 
 def rows(launch_or_ledger):
@@ -200,6 +202,134 @@ def test_a_fault_at_any_step_leaves_no_running_child(tmp_path, step):
         launch.start(job='job')
     assert not fake.running and not fake.profiles
     assert 'quarantine' in ops(launch)
+    assert step == 'resume' or 'resume' not in fake.log
+
+
+@pytest.mark.parametrize('in_job', ['assign fails', 'not a member'])
+def test_a_child_that_cannot_be_ended_is_named_in_the_journal(tmp_path, in_job):
+    fake = Fake(fail='assign') if in_job == 'assign fails' else Fake(in_job=False)
+    fake.assign = lambda job, proc: fake._hit('assign')         # it never joined
+
+    def refuses(proc):
+        raise OSError('terminate failed')
+    fake.terminate = refuses
+    launch = make(tmp_path, fake)
+    with pytest.raises((OSError, L.LaunchError)):
+        launch.start(job='job')
+    assert fake.running and fake.profiles and 'resume' not in fake.log
+    assert ops(launch) == ['intent', 'quarantine']
+    assert 'pid 4242' in rows(launch)[-1]['reason'] and 'created 7' in rows(launch)[-1]['reason']
+
+
+def test_a_profile_that_was_there_before_is_refused_and_kept(tmp_path):
+    fake = Fake()
+    fake.profiles.add(TAG.split(':')[1])
+    launch = make(tmp_path, fake)
+    with pytest.raises(FileExistsError):
+        launch.start(job='job')
+    assert fake.profiles and 'delete_profile' not in fake.log
+    assert 'create_suspended' not in fake.log
+
+
+@pytest.mark.parametrize('missing', ['watchdog', 'seed_recheck'])
+def test_a_launch_without_its_watchdog_or_seed_check_is_refused(tmp_path, missing):
+    with pytest.raises(L.LaunchError, match='watchdog'):
+        make(tmp_path, Fake(), **{missing: None})
+
+
+@pytest.mark.parametrize('when,never', [('journal', 'intent'), ('intent', 'create_profile'),
+                                        ('create_profile', 'create_suspended'),
+                                        ('create_suspended', 'assign')])
+def test_a_cancel_stops_before_the_next_step(tmp_path, when, never):
+    fake = Fake()
+
+    class Ledger(mxc_ledger.Ledger):
+        def journal(self, execution_id):
+            if when == 'journal' and not fake.log:
+                fake.log.append('journal')
+                launch.cancel()
+            return super().journal(execution_id)
+
+        def append(self, execution_id, op, **facts):
+            super().append(execution_id, op, **facts)
+            fake.log.append(op)
+            if op == when:
+                launch.cancel()
+    launch = make(tmp_path, fake, Ledger(str(tmp_path / 'ledger')))
+    if when in ORDER:
+        fake.at[when] = launch.cancel
+    with pytest.raises(L.LaunchError, match='cancelled'):
+        launch.start(job='job')
+    assert never not in fake.log and not fake.running and not fake.profiles
+
+
+def test_an_ending_from_inside_the_start_stops_the_resume(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake)
+    fake.at['recheck'] = launch.wait
+    with pytest.raises(L.LaunchError):
+        launch.start(job='job')
+    assert 'resume' not in fake.log and launch.end_state is not None
+
+
+def test_a_cancel_during_a_wait_never_closes_the_handle_under_it(tmp_path):
+    fake, waiting, killed, seen = Fake(), threading.Event(), threading.Event(), []
+    inside = []
+
+    def wait(proc, timeout):
+        if timeout is not None:
+            return 1
+        inside.append(1)
+        waiting.set()
+        assert killed.wait(5)
+        killed.clear()
+        threading.Event().wait(0.1)         # the exit code is read after the wake-up
+        inside.pop()
+        return 1
+    fake.wait = wait
+    terminate, close = fake.terminate_job, fake.close_process
+    fake.terminate_job = lambda job: (terminate(job), killed.set())
+    fake.close_process = lambda proc: (seen.append(list(inside)), close(proc))
+    launch = make(tmp_path, fake, quiescence_wait=5).start(job='job')
+    got = []
+
+    def waiter():
+        try:
+            got.append(launch.wait())
+        except L.LaunchError as err:
+            got.append(str(err))
+    thread = threading.Thread(target=waiter, daemon=True)
+    thread.start()
+    assert waiting.wait(5)
+    launch.cancel(reason='stopped')
+    thread.join(5)
+    assert seen == [[]], 'closed while another thread was waiting on it'
+    assert got == ['the launch was ended while it was waited for']
+    assert not fake.profiles
+
+
+def test_a_handle_still_waited_on_at_the_bound_is_left_open(tmp_path):
+    fake, waiting, release = Fake(), threading.Event(), threading.Event()
+
+    def wait(proc, timeout):
+        if timeout is None:
+            waiting.set()
+            release.wait(5)
+        return 1
+    fake.wait = wait
+    launch = make(tmp_path, fake, quiescence_wait=0.05).start(job='job')
+
+    def waiter():
+        with pytest.raises(L.LaunchError):
+            launch.wait()
+    thread = threading.Thread(target=waiter, daemon=True)
+    thread.start()
+    assert waiting.wait(5)
+    launch.cancel()
+    release.set()
+    thread.join(5)
+    assert not fake.closed and fake.profiles
+    _stays(fake, launch)
 
 
 @pytest.mark.parametrize('answer', [False, 1])
@@ -301,7 +431,8 @@ def test_a_failed_cleanup_is_quarantined_with_the_profile_recorded(tmp_path, ste
     ('delete_profile', lambda name: None),
     ('profile_exists', lambda name: None),
     ('job_active_processes', lambda job: 1),
-    ('process_started', lambda pid: Child.create_time)])
+    ('process_started', lambda pid: Child.create_time),
+    ('process_started', lambda pid: 'unreadable')])
 def test_a_read_back_that_is_not_absence_is_never_clean(tmp_path, broken):
     fake = Fake()
     launch = make(tmp_path, fake).start(job='job')
@@ -310,6 +441,14 @@ def test_a_read_back_that_is_not_absence_is_never_clean(tmp_path, broken):
     _stays(fake, launch)
     if broken[0] in ('job_active_processes', 'process_started'):
         assert 'delete_profile' not in fake.log
+
+
+def test_another_process_under_the_same_pid_is_not_the_child(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    fake.process_started = lambda pid: Child.create_time + 1
+    launch.wait()
+    assert launch.end_state['state'] == mxc_ledger.DEAD_CLEAN and not fake.profiles
 
 
 def test_a_failed_revoke_keeps_the_profile(tmp_path):
@@ -330,6 +469,23 @@ def test_a_wait_that_expires_ends_the_child(tmp_path):
     with pytest.raises(L.LaunchError, match='not exited'):
         launch.wait('expired')
     assert not fake.running and launch.end_state is not None
+
+
+@pytest.mark.parametrize('error', [OSError('wait failed'), L.LaunchError('wait failed'),
+                                   KeyboardInterrupt('wait failed')])
+def test_a_wait_that_fails_ends_the_child(tmp_path, error):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+
+    def wait(proc, timeout):
+        if timeout is None:
+            raise error
+        return 0
+    fake.wait = wait
+    with pytest.raises(type(error), match='wait failed'):
+        launch.wait()
+    assert not fake.running and fake.closed
+    assert launch.end_state['state'] == mxc_ledger.DEAD_UNVERIFIED
 
 
 def test_a_restart_sweep_leaves_a_live_launch_alone(tmp_path):
