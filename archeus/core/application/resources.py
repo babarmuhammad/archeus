@@ -341,6 +341,46 @@ def observe(tx, *, actor, readings):
                                 visibility='system'))
 
 
+def usage_move(conn, account_id, fed, now):
+    """(trigger, reason) when the account's usage moves its health between AVAILABLE and
+    CONSTRAINED (state-machines §9), else None. *fed* is the feed's reading of it."""
+    a = rows.get(conn, entities.Account, account_id).entity
+    pols = rows.where(conn, entities.ResourcePolicy, account_id=account_id)
+    if a.health not in ('AVAILABLE', 'CONSTRAINED') or not pols:
+        return None
+    rd = fed if fed and _feed_reading_ok(fed) else latest_usage(conn, account_id)
+    # no stale penalty, here or below: the poller reads less often than a reading goes
+    # stale, so the account would move back and forth between two reads
+    if R.worst(rd, penalty=False) is None:
+        return None                     # no reading says nothing either way
+    live = _unexpired(rd, now) or {'windows': {}}
+    resets = live.get('resets_at') or {}
+    at = {w: instants.instant(resets.get(w)) for w in live['windows']}
+    w = R.worst({'windows': {w: pct for w, pct in live['windows'].items()
+                             if at[w] is None or at[w].timestamp() > now}}, penalty=False)
+    cap = R.ceiling(effective_policy(pols[-1].entity), 'task')
+    near = w is not None and w >= cap - R.NEAR
+    if near == (a.health == 'CONSTRAINED'):
+        return None
+    if near:
+        return 'near_ceiling', ('usage %g%% is near its %g%% ceiling for tasks (near from %g%%)'
+                                % (w, cap, cap - R.NEAR))
+    if w is None:
+        return 'usage_dropped', 'the usage window reset; its ceiling for tasks is %g%%' % cap
+    return 'usage_dropped', ('usage %g%% is no longer near its %g%% ceiling for tasks (near from %g%%)'
+                             % (w, cap, cap - R.NEAR))
+
+
+def follow_usage(tx, *, actor, account_id, fed, now):
+    """Take the move `usage_move` asks for, judged again inside this transaction."""
+    move = usage_move(tx.conn, account_id, fed, now)
+    if move:
+        lifecycle.fire(tx, entities.Account, account_id,
+                       'near_ceiling' if move[0] == 'near_ceiling' else 'usage_dropped',
+                       actor=actor, reason=move[1])
+    return bool(move)
+
+
 def own_call_live(row, now):
     """An own call (its RouteDecision row) is in flight from its decision's
     commit until its outcome, within its maximum run (ADR-0043 §1, ADR-0048

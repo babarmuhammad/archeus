@@ -296,6 +296,7 @@ _EDGES = {
         ('AVAILABLE', 'UNAUTHENTICATED', 'auth_failed'),
         ('UNAUTHENTICATED', 'UNVERIFIED', 'relogin'),
         ('AVAILABLE', 'DISABLED', 'user_disables'),
+        ('CONSTRAINED', 'DISABLED', 'user_disables'),
         ('DISABLED', 'UNVERIFIED', 'user_enables'),
     ),
     'repository_inspection': (

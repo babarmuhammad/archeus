@@ -602,6 +602,7 @@ stateDiagram-v2
     AVAILABLE --> UNAUTHENTICATED: auth_failed
     UNAUTHENTICATED --> UNVERIFIED: relogin
     AVAILABLE --> DISABLED: user_disables
+    CONSTRAINED --> DISABLED: user_disables
     DISABLED --> UNVERIFIED: user_enables
 ```
 
@@ -619,7 +620,7 @@ stateDiagram-v2
   registering command) and `user_disables` / `user_enables` are fired. `near_ceiling`,
   `window_exhausted` and `reset_time_passed` are also computed by the router from each decision's own
   snapshot (so a decision replays); the limit-error and breaker moves come with execution
-  failures in P11 (p10-design-gate §21.1). *As built since P11:* `window_exhausted`, `reset_time_passed`, `error_storm`, `errors_persist`, `probe_ok` and `cooldown_elapsed` are fired from `core/application/executions.py` (`accounts_tick`).
+  failures in P11 (p10-design-gate §21.1). *As built since P11:* `window_exhausted`, `reset_time_passed`, `error_storm`, `errors_persist`, `probe_ok` and `cooldown_elapsed` are fired from `core/application/executions.py` (`accounts_tick`). `near_ceiling` and `usage_dropped` are fired by the execution manager's usage pass (`resources.follow_usage`): the task ceiling of the account's policy against the fullest window that has not reset, without the stale penalty.
 
 ---
 
