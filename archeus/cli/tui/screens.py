@@ -1053,15 +1053,17 @@ def logs(app, doc):
     sy = doc.load(endpoints.sync(), 'this client')
     if sy is None:
         return
-    # to the end from 50 back, so what arrived since the head was read is shown too
-    path = endpoints.events(after=max(0, sy['floor_seq'] - 1, sy['head_seq'] - 50), limit=1000)
+    # progress ticks (up to one a second per running attempt) would bury what was done, so
+    # far more is read than shown; to the end, for what arrived since the head was read
+    after = max(0, sy['floor_seq'] - 1, sy['head_seq'] - 950)
+    path = endpoints.events(after=after, limit=1000)
     got = doc.load(path, 'the log')
     if got is None:
         return
-    # progress ticks (up to one a second per running attempt) would bury what was done
-    events = [e for e in got['events'] if e['type'] != 'execution.progress']
+    events = [e for e in got['events'] if e['type'] != 'execution.progress'][-50:]
     if not events:
-        doc.empty('Nothing has been recorded yet.')
+        doc.empty('Only progress of running work in the last entries; the app shows older ones.'
+                  if after else 'Nothing has been recorded yet.')
     for e in reversed(events):
         kind, to = e['subject']['kind'], e['payload'].get('to')
         said = e['type']

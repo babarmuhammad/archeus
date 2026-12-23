@@ -50,6 +50,24 @@ def test_logs_show_the_newest_entries_without_their_payload():
                  subject={'kind': 'account', 'id': 'acc_1'})
     tick = dict(ev, seq=121, type='execution.progress', payload={},
                 subject={'kind': 'execution', 'id': 'exe_1'})
-    text = _screen('logs', {endpoints.events(after=70, limit=1000): {'events': [older, ev, tick]}})
+    text = _screen('logs', {endpoints.events(after=0, limit=1000): {'events': [older, ev, tick]}})
     assert 'SECRETWORD' not in text and 'execution.progress' not in text
     assert text.index('Mission: Executing') < text.index('account.registered')
+
+
+def test_logs_are_not_called_empty_because_of_progress_ticks():
+    def ev(seq, type_):
+        return {'seq': seq, 'type': type_, 'at': '2026-01-02T00:00:00.000000Z', 'payload': {},
+                'actor': {'kind': 'core', 'id': 'x'}, 'subject': {'kind': 'mission', 'id': 'msn_1'}}
+
+    def logs(head, events):
+        sync = {'client': {'scopes': ['observe']}, 'head_seq': head, 'floor_seq': 1}
+        return _screen('logs', {endpoints.sync(): sync, endpoints.events(
+            after=max(0, head - 950), limit=1000): {'events': events}})
+
+    ticks = [ev(n, 'execution.progress') for n in range(21, 121)]
+    assert 'account.registered' in logs(120, [ev(20, 'account.registered'), *ticks])
+    text = logs(5000, ticks)
+    assert 'Nothing has been recorded yet.' not in text and 'the app shows older' in text
+    assert logs(120, [ev(n, 'account.registered') for n in range(1, 121)]).count(
+        'account.registered') == 50

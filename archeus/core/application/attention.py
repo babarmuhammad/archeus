@@ -192,7 +192,9 @@ def attention(conn, now=None, *, homes=None):
                                    'Resume it to go on without that task, or cancel the '
                                    'mission.', m.id, m.project_id))
             else:
-                stop = STOPS.get(_last_reason(conn, m.id))
+                # a stop of its one execution names that execution before the same words
+                said = str(_last_reason(conn, m.id))
+                stop = next((v for k, v in STOPS.items() if said.endswith(k)), None)
                 if stop:
                     items.append(_item('mission', 'mission', r, m.state, stop[0], stop[1],
                                        m.id, m.project_id))

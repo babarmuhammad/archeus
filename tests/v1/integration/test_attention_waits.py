@@ -46,6 +46,15 @@ def test_a_stopped_mission_is_listed_until_it_is_resumed(x):
     assert _mine(x.db, mid) == []
 
 
+def test_stopping_the_one_execution_lists_its_mission_too(x):
+    mid = x.ready_approved(task('t1', 'write_repo'))
+    if x.exe(mission_id=mid) is None:
+        x.drive(mid, lambda: x.exe(mission_id=mid))
+    x.do(executions.stop_execution, who=x.user, missions=x.missions,
+         execution_id=x.exe(mission_id=mid).id)
+    assert _mine(x.db, mid) == [('stopped', 'BLOCKED')]
+
+
 def test_the_emergency_stop_is_said_as_such(x):
     mid = x.ready_approved(task('t1', 'write_repo'))
     x.drive(mid, lambda: x.exe(mission_id=mid)) if x.exe(mission_id=mid) is None else None
