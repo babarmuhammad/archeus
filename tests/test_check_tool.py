@@ -32,7 +32,8 @@ def test_a_changed_test_is_selected_and_a_deleted_one_is_not():
     assert check.tests_for(files, {'tests/test_a.py': ''}) == ['tests/test_a.py']
 
 
-def test_a_known_failure_passes_and_any_other_one_does_not():
+def test_a_known_failure_passes_and_any_other_one_does_not(monkeypatch):
+    monkeypatch.setattr(check, 'KNOWN', (r'test_gaps27_cs_brief_a\.py::',))
     known = 'FAILED tests/v1/unit/test_gaps27_cs_brief_a.py::test_run_scan_persists_its_one_model_answer - x'
     assert check.verdict(1, known) == ([], True)
     assert check.verdict(1, known + '\nFAILED tests/test_a.py::test_b - boom') == (

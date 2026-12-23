@@ -23,10 +23,8 @@ GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_s
          'tests/test_surface_parity.py', 'tests/v1/unit/test_repo_store.py')
 #: too slow for a gate that runs after every card; CI runs it
 SLOW = ('tests/v1/integration/test_verification.py',)
-#: fail on the base too; the reason stands beside each
-KNOWN = (
-    r'test_gaps27_cs_brief_a\.py::test_run_scan_persists_its_one_model_answer',
-)
+#: patterns of tests that fail on the base too; the reason stands beside each
+KNOWN = ()
 CHUNK = 40
 CHUNK_TIMEOUT_S = 3600
 
