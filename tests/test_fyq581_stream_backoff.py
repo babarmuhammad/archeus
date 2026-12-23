@@ -28,6 +28,9 @@ class _Core:
     def rediscover(self):
         pass
 
+    def get(self, path):
+        return {}, 7
+
     def events(self, last_id=None):
         yield {'event': C.OPENED}
         yield from self.frames

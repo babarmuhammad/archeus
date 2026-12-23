@@ -42,6 +42,7 @@ def test_a_five_thousand_digit_sse_id_does_not_stop_the_good_frame_behind_it(mon
             return None
 
     monkeypatch.setattr(C.Core, '_open', lambda *a, **k: Response(_sse()))
+    monkeypatch.setattr(C.Core, 'get', lambda *a, **k: ({}, 7))
     q = queue.Queue()
     s = C.Stream(C.Core(9001, 'tok'), q)
     s.start()

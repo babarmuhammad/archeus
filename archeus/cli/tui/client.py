@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 
-from .._api import STREAM_PATH
+from .._api import STREAM_PATH, endpoints
 
 LOOPBACK = '127.0.0.1'
 #: a marker `events()` yields when the stream answers, never a frame Core sends
@@ -338,13 +338,22 @@ class Stream(threading.Thread):
         self._halt.set()
 
     def run(self):
-        last, delay = None, 0.25
+        last, delay, reread = None, 0.25, False
         while not self._halt.is_set():
             try:
+                if last is None:
+                    # p15 §13.3: start from the head read first, so a commit made before the
+                    # stream opens is replayed; what was read before it is read again
+                    reread = True
+                    seq = self.core.get(endpoints.sync())[1]
+                    last = None if seq is None else str(seq)
                 for f in self.core.events(last):
                     if self._halt.is_set():
                         return
                     if f['event'] == OPENED:
+                        if reread:
+                            reread = False
+                            self.out.put(('signal', 'resync'))
                         self.out.put(('signal', 'stream_open'))
                     elif f['event'] == 'cursor_expired':
                         last = None
