@@ -41,8 +41,11 @@ def _no_env_size(monkeypatch):
     monkeypatch.delenv('LINES', raising=False)
 
 
-def _size(monkeypatch, value):
-    monkeypatch.setattr(os, 'get_terminal_size', lambda *a, **k: value)
+def _sized(monkeypatch, value, call):
+    # undone before returning: pytest reads the same size to print each result (-v)
+    with monkeypatch.context() as m:
+        m.setattr(os, 'get_terminal_size', lambda *a, **k: value)
+        return call()
 
 
 # ── render: clean, strip_ansi, width ─────────────────────────
@@ -119,36 +122,31 @@ def test_trunc_of_a_surrogate_pair_does_not_raise():
 # ── render: terminal size 0 or missing ───────────────────────
 
 def test_content_width_with_zero_size_keeps_the_forty_column_floor(monkeypatch):
-    _size(monkeypatch, os.terminal_size((0, 0)))
-    assert r.content_width() >= 40
+    assert _sized(monkeypatch, os.terminal_size((0, 0)), r.content_width) >= 40
 
 
 def test_content_width_with_no_size_falls_back_to_80(monkeypatch):
-    _size(monkeypatch, None)
-    assert r.content_width() == 79
+    assert _sized(monkeypatch, None, r.content_width) == 79
 
 
 def test_content_width_never_below_forty(monkeypatch):
-    _size(monkeypatch, os.terminal_size((20, 5)))
-    assert r.content_width() == 40
+    assert _sized(monkeypatch, os.terminal_size((20, 5)), r.content_width) == 40
 
 
 def test_frame_height_with_zero_rows_is_a_non_negative_int(monkeypatch):
-    _size(monkeypatch, os.terminal_size((80, 0)))
-    assert isinstance(r.frame_height(), int) and r.frame_height() >= 0
+    height = _sized(monkeypatch, os.terminal_size((80, 0)), r.frame_height)
+    assert isinstance(height, int) and height >= 0
 
 
 def test_frame_height_with_no_size_is_24(monkeypatch):
-    _size(monkeypatch, None)
-    assert r.frame_height() == 24
+    assert _sized(monkeypatch, None, r.frame_height) == 24
 
 
 # ── render: hint_keys, hint_bar, row ─────────────────────────
 
 def test_hint_keys_drops_whole_items_at_narrow_width(monkeypatch):
-    _size(monkeypatch, os.terminal_size((40, 10)))
     pairs = [(f'k{i}', f'label{i}words') for i in range(8)]
-    plain = r.strip_ansi(r.hint_keys(pairs))
+    plain = r.strip_ansi(_sized(monkeypatch, os.terminal_size((40, 10)), lambda: r.hint_keys(pairs)))
     assert r.disp_width(plain) <= 40
     assert '…' not in plain
     allowed = {k for k, _ in pairs} | {lbl for _, lbl in pairs}
@@ -162,8 +160,7 @@ def test_hint_bar_strips_control_input():
 
 
 def test_row_selected_strips_inner_colour_and_fills_the_width(monkeypatch):
-    _size(monkeypatch, os.terminal_size((80, 24)))
-    out = r.row('\x1b[31mhi\x1b[0m', selected=True)
+    out = _sized(monkeypatch, os.terminal_size((80, 24)), lambda: r.row('\x1b[31mhi\x1b[0m', selected=True))
     assert out.startswith(_c.C_SEL_BG)
     assert r.disp_width(out) == 79
     assert 'hi' in r.strip_ansi(out)
