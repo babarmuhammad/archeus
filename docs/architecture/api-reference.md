@@ -52,6 +52,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/projects` | observe | — | — | — | `ProjectList` |
 | GET | `/v1/projects/{id}` | observe | — | — | — | `Project` |
 | POST | `/v1/projects` | admin | required | — | `CreateProjectRequest` | `ProjectCreated` |
+| POST | `/v1/projects/{id}/hide` | control | required | — | `HideProjectRequest` | `Project` |
+| GET | `/v1/folders` | admin | — | `text` | — | `FolderSuggestions` |
 | POST | `/v1/projects/{id}/constraints` | control | required | — | `DeclareConstraintRequest` | `ConstraintDeclared` |
 | GET | `/v1/world/graph` | observe | — | `focus`, `depth`, `limit` | — | `WorldGraph` |
 | GET | `/v1/repositories/{id}/graph` | observe | — | `focus`, `depth`, `limit` | — | `RepositoryGraph` |
@@ -941,6 +943,18 @@ interface Finding {
 }
 ```
 
+### `FolderSuggestions`
+
+```ts
+interface FolderSuggestions {
+  dirs: string[];
+  more: number;
+  exists: boolean;
+  reason: string | null;
+  cut: boolean;
+}
+```
+
 ### `Forgotten`
 
 ```ts
@@ -1699,6 +1713,7 @@ interface Project {
   root_paths: string[];
   repositories?: Repository[];
   version: number;
+  hidden_at?: string | null;
   [field: string]: unknown;
 }
 ```
@@ -2661,6 +2676,15 @@ interface PairWithdrawRequest {
 interface CreateProjectRequest {
   name: string;
   root_paths: string[];
+  idempotency_key: string;
+}
+```
+
+### `HideProjectRequest`
+
+```ts
+interface HideProjectRequest {
+  hidden: boolean;
   idempotency_key: string;
 }
 ```

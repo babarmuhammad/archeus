@@ -100,7 +100,8 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'sessions.archive', 'sessions.close', 'sessions.link', 'sessions.rename',
                        'verification.abandon_integration',
                        'world.ack_digest',
-                       'world.create_project', 'world.declare_constraint'], targets
+                       'world.create_project', 'world.declare_constraint',
+                       'world.set_hidden'], targets
 
 
 def test_the_api_never_decides_policy_or_branches_on_an_actors_kind():
@@ -373,6 +374,13 @@ FYQ1776 = {
 }
 
 
+#: P22 row 32 (fyq1782): hiding a project, and folder names for adding one
+FYQ1782 = {
+    ('POST', '/v1/projects/{id}/hide', 'control', 'required'),
+    ('GET', '/v1/folders', 'admin', None),
+}
+
+
 def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     """L2, and P9's E4 / P10's / P11's / P12's / P13's / P14's / P15's boundary:
     no `retry` (P12 did not build it, p12-design-gate D17), no event append or
@@ -381,7 +389,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773)
+              | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

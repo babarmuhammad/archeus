@@ -435,8 +435,14 @@ TYPES = {
         'state': {'type': 'string', 'enum': ['ACTIVE', 'ARCHIVED']},
         'root_paths': {'type': 'array', 'items': {'type': 'string'}},
         'repositories': {'type': 'array', 'items': {'ref': 'Repository'}},
-        'version': {'type': 'integer'}},
+        'version': {'type': 'integer'},
+        'hidden_at': {'type': 'string', 'nullable': True}},
         'required': ['id', 'name', 'state', 'root_paths', 'version']},
+    'FolderSuggestions': {'type': 'object', 'properties': {
+        'dirs': {'type': 'array', 'items': {'type': 'string'}}, 'more': {'type': 'integer'},
+        'exists': {'type': 'boolean'}, 'reason': {'type': 'string', 'nullable': True},
+        'cut': {'type': 'boolean'}},
+        'required': ['dirs', 'more', 'exists', 'reason', 'cut']},
     'ProjectList': {'type': 'object', 'properties': {
         'projects': {'type': 'array', 'items': {'ref': 'Project'}}}, 'required': ['projects']},
     'Command': {'type': 'object', 'properties': {
@@ -1517,6 +1523,9 @@ RENAME_SESSION = {'type': 'object', 'properties': {
 ARCHIVE_SESSION = {'type': 'object', 'properties': {
     'archived': {'type': 'boolean'}, 'idempotency_key': KEY},
     'required': ['archived', 'idempotency_key']}
+HIDE_PROJECT = {'type': 'object', 'properties': {
+    'hidden': {'type': 'boolean'}, 'idempotency_key': KEY},
+    'required': ['hidden', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {
     'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}

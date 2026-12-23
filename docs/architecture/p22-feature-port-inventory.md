@@ -41,7 +41,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 29 | Project memory and CLAUDE.md | Global CLAUDE.md editor | gui_api.py global_claude_md, global_claude_md_save; app.js Global CLAUDE.md page | GET and POST /v1/accounts/{id}/claude-md; Control > CLAUDE.md | covered | S | port | a single text file save; small | Built (fyq1768): edited in the app, read and restored in the terminal. |
 | 30 | Project memory and CLAUDE.md | Conventions: pin and sync | conventions.py; gui_api.py conventions, conventions_pin, conventions_sync | none | missing | S | owner | promotes project notes into the global file; keep or drop | - |
 | 31 | Project memory and CLAUDE.md | Extra paths and add-dirs per project | gui_api.py extra_paths_*, add_dirs_*; ui.py paths_menu | POST /v1/projects/{id}/constraints (declare; no GET route) | partial | S | port | declare route exists; edit route is not | routes.py:1222 is POST /v1/projects/{id}/constraints (declare); no GET constraints route. V1 column corrected. Partial kept. |
-| 32 | Project memory and CLAUDE.md | Project hide, open by path, path completion | gui_api.py project_hide, open_path, path_complete; app.js open-project dialog | GET /v1/projects, POST /v1/projects, GET /v1/projects/{id} | partial | S | port | create and list exist; hide and path completion are not | - |
+| 32 | Project memory and CLAUDE.md | Project hide, open by path, path completion | gui_api.py project_hide, open_path, path_complete; app.js open-project dialog | POST /v1/projects/{id}/hide, GET /v1/folders, POST /v1/projects | covered | S | port | hide and folder suggestions are on the World page and in the terminal screen | Built (fyq1782). Opening a folder is adding it as a project, which needs a git repository. The World graph still draws a hidden project. |
 | 33 | Claude Code managers | MCP servers manager (list, detail, add, remove) | mcp.py; gui_api.py mcp_get, mcp_detail, mcp_add, mcp_remove | GET /v1/opt-ins/available and POST /v1/opt-ins; Control > Resources; TUI | covered | L | port | owner Q469: switch on and off, no adding or removing | Built (fyq1776): the servers of an account or a project listed with their state and a switch. |
 | 34 | Claude Code managers | Plugins and marketplaces manager | plugins.py; gui_api.py plugins, plugin_install, plugin_remove, plugin_marketplace_add, plugin_marketplace_remove, provenance | GET /v1/opt-ins/available and POST /v1/opt-ins; Control > Resources; TUI | covered | L | port | owner Q469: switch on and off, no installing and no marketplaces | Built (fyq1776): installed plugins listed with what they bring and a switch. |
 | 35 | Claude Code managers | Skills manager (library, create, install, remove) | skills.py, skillscan.py; gui_api.py skills_* | GET /v1/opt-ins/available; Control > Resources; TUI | covered | M | port | owner Q469: switch on and off, no create or install | Built (fyq1776): skills shown under the plugin or settings that bring them, switched with it; a switch per skill is not built. |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; fyq1782: row 32 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785)
 
 | Status | Rows |
 |---|---|
-| covered | 22 |
-| partial | 28 |
+| covered | 23 |
+| partial | 27 |
 | missing | 11 |
 | all rows | 61 |
 

@@ -252,7 +252,8 @@ def search(conn, needle, limit=SEARCH_LIMIT, *, homes=None):
     h = _homes(conn, homes)
 
     def hits(cls, text, keys):
-        got = (view(r) for r in rows.listed(conn, cls) if n and n <= _words(getattr(r.entity, text)))
+        got = (view(r) for r in rows.listed(conn, cls) if n and n <= _words(getattr(r.entity, text))
+               and not getattr(r.entity, 'hidden_at', None))
         take = min(max(operator.index(limit), 0), sys.maxsize)   # stop the scan at the cap, not after it
         return [system_value({k: v[k] for k in keys}, h) for v in islice(got, take)]
     # ponytail: a scan of three tables in Python; an FTS index when titles reach the tens of thousands

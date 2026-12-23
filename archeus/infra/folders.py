@@ -1,0 +1,146 @@
+"""Folder suggestions for a path being typed on this computer: folder names only. A network
+or device address is refused from the text alone, and a link is read before it is followed."""
+import os
+import re
+import stat
+import time
+
+LIMIT = 12
+#: entries looked at and seconds spent in one folder
+LOOK = 5000
+SECONDS = 1.0
+
+NETWORK = 'Network and device addresses are not looked into.'
+PARTIAL = 'Type a whole path, from the drive or the root.'
+MISSING = 'There is no such folder on that computer.'
+UNREADABLE = 'That folder cannot be read.'
+
+_DEVICE = re.compile(r'(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00b9\u00b2\u00b3])'
+                     r' *([.:].*)?$', re.I)
+
+
+def split_typed(raw, isdir):
+    """(folder to list, start of the name being typed) for a typed path."""
+    if raw.endswith(('\\', '/')) or isdir(raw):
+        return raw, ''
+    return os.path.dirname(raw) or '.', os.path.basename(raw)
+
+
+def drive_roots(isdir=None):
+    isdir = isdir or os.path.isdir
+    return [f'{d}:\\' for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' if isdir(f'{d}:\\')]
+
+
+def _remote(drive):
+    """A drive letter mapped to a share."""
+    if os.name != 'nt':
+        return False
+    import ctypes
+    return ctypes.windll.kernel32.GetDriveTypeW(drive + '\\') == 4
+
+
+def _away(path):
+    """Why *path* (the text of a path or of a link's target) may not be touched, or None."""
+    p = path.replace('/', '\\') if os.name == 'nt' else path
+    if p.startswith(('\\\\', '//', '\\??\\')):
+        return NETWORK
+    drive = os.path.splitdrive(p)[0]
+    return NETWORK if drive and _remote(drive) else None
+
+
+def _target(link):
+    """What a link or junction points at; a local `\\\\?\\` prefix is taken off."""
+    t = os.readlink(link)
+    if t.startswith(('\\\\?\\', '\\??\\')) and not t[4:].upper().startswith('UNC\\'):
+        return t[4:]                    # a drive, or a mounted local volume
+    return t
+
+
+def _leads_away(path, hops=32):
+    """Why some link along *path* may not be followed, or None."""
+    drive, rest = os.path.splitdrive(path)
+    at = drive + os.sep
+    parts = [x for x in rest.replace(os.altsep or os.sep, os.sep).split(os.sep) if x]
+    for i, part in enumerate(parts):
+        at = os.path.join(at, part)
+        try:
+            st = os.lstat(at)
+            if not (stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400):
+                continue
+            target = _target(at)
+        except OSError:
+            continue                    # absent, unreadable, or a reparse point that is no link
+        if target.startswith('Volume{'):
+            continue
+        why = _away(target)
+        if why is None:
+            if not hops:
+                return UNREADABLE
+            whole = os.path.normpath(os.path.join(os.path.dirname(at), target, *parts[i + 1:]))
+            why = _leads_away(whole, hops - 1)
+        return why
+    return None
+
+
+def _refusal(raw):
+    """Why the typed text is not looked into, from the text alone."""
+    if '\0' in raw or len(raw) > 4096:
+        return PARTIAL
+    why = _away(raw)
+    if why:
+        return why
+    drive, rest = os.path.splitdrive(raw)
+    if not os.path.isabs(raw) or (os.name == 'nt' and not drive):
+        return PARTIAL
+    if os.name == 'nt' and any(_DEVICE.match(x) for x in re.split(r'[\\/]', rest)):
+        return NETWORK
+    return None
+
+
+def _answer(dirs=(), more=0, exists=False, reason=None, cut=False):
+    return {'dirs': list(dirs), 'more': more, 'exists': exists, 'reason': reason, 'cut': cut}
+
+
+def suggest(text):
+    """The child folders of what was typed: at most LIMIT, how many more, whether the typed
+    text is a folder, why nothing is offered, and *cut* when not every entry was looked at."""
+    text = text.strip()
+    if not text:
+        home = os.path.expanduser('~')
+        return _answer([home] + (drive_roots(lambda d: not _remote(d[:2]) and os.path.isdir(d))
+                                 if os.name == 'nt' else []))
+    raw = os.path.expanduser(text)      # variables stay as typed: their values are not ours to show
+    why = _refusal(raw)
+    if why:
+        return _answer(reason=why)
+    path = os.path.normpath(raw)
+    why = _leads_away(path)
+    if why:
+        return _answer(reason=why)
+    exists = os.path.isdir(path)        # the path whose links were read, never the raw text
+    base, partial = split_typed(raw, lambda _raw: exists)
+    base, partial = os.path.normpath(base), partial.lower()
+    found, cut, deadline = [], False, time.monotonic() + SECONDS
+    try:
+        with os.scandir(base) as entries:
+            for n, e in enumerate(entries):
+                if n >= LOOK or time.monotonic() > deadline:
+                    cut = True
+                    break
+                if not e.name.lower().startswith(partial):
+                    continue
+                try:
+                    e.name.encode('utf-8')
+                    linked = e.is_symlink() or (
+                        getattr(e.stat(follow_symlinks=False), 'st_file_attributes', 0) & 0x400)
+                    if not (linked and _leads_away(e.path)) and e.is_dir():
+                        found.append(e.name)
+                except (OSError, UnicodeError):
+                    continue
+    except (FileNotFoundError, NotADirectoryError):
+        return _answer(reason=MISSING)
+    except OSError:
+        return _answer(exists=exists, reason=UNREADABLE)
+    found.sort(key=str.lower)
+    return _answer([os.path.join(base, n) for n in found[:LIMIT]], max(0, len(found) - LIMIT),
+                   exists, cut=cut)

@@ -402,12 +402,15 @@ class Project(Entity):
     _TEXT = ('name',)
     _ONE_LINE = ('name',)
     _CHOICES = {'state': ('ACTIVE', 'ARCHIVED')}
-    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'state': 'str'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'state': 'str',
+              'hidden_at': 'str'}
     id: str
     workspace_id: str
     name: str
     root_paths: tuple = ()
     state: str = 'ACTIVE'
+    # a view choice only: not the ARCHIVED state, which holds its automations
+    hidden_at: str = None
 
     def _check(self):
         if STORED.get():                             # a stored row loads whole

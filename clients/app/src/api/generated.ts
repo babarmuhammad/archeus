@@ -555,6 +555,14 @@ export interface Finding {
   [field: string]: unknown;
 }
 
+export interface FolderSuggestions {
+  dirs: string[];
+  more: number;
+  exists: boolean;
+  reason: string | null;
+  cut: boolean;
+}
+
 export interface Forgotten {
   dry_run: boolean;
   mode: 'retract' | 'purge';
@@ -1078,6 +1086,7 @@ export interface Project {
   root_paths: string[];
   repositories?: Repository[];
   version: number;
+  hidden_at?: string | null;
   [field: string]: unknown;
 }
 
@@ -1735,6 +1744,11 @@ export interface CreateProjectRequest {
   idempotency_key: string;
 }
 
+export interface HideProjectRequest {
+  hidden: boolean;
+  idempotency_key: string;
+}
+
 export interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
@@ -2138,6 +2152,7 @@ export const paths = {
   status: (query: { project?: string } = {}) => '/v1/status' + qs(query),
   listProjects: () => '/v1/projects',
   getProject: (id: string) => '/v1/projects/' + seg(id),
+  folderSuggestions: (query: { text?: string } = {}) => '/v1/folders' + qs(query),
   worldGraph: (query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/world/graph' + qs(query),
   repositoryGraph: (id: string, query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/graph' + qs(query),
   listInspections: (id: string, query: { limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/inspections' + qs(query),
@@ -2249,6 +2264,10 @@ export const api = {
     send<Project>('GET', paths.getProject(id)),
   createProject: (send: Send, body: CreateProjectRequest) =>
     send<ProjectCreated>('POST', '/v1/projects', body),
+  hideProject: (send: Send, id: string, body: HideProjectRequest) =>
+    send<Project>('POST', '/v1/projects/' + seg(id) + '/hide', body),
+  folderSuggestions: (send: Send, query: { text?: string } = {}) =>
+    send<FolderSuggestions>('GET', paths.folderSuggestions(query)),
   declareConstraint: (send: Send, id: string, body: DeclareConstraintRequest) =>
     send<ConstraintDeclared>('POST', '/v1/projects/' + seg(id) + '/constraints', body),
   worldGraph: (send: Send, query: { focus?: string; depth?: number; limit?: number } = {}) =>

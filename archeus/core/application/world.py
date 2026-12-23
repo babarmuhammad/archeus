@@ -14,6 +14,7 @@ Core's system principal.
 
 import json
 import os
+from datetime import datetime, timezone
 
 from ...infra.db import rows
 from ...infra.eventlog import outbox
@@ -123,6 +124,17 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
                             payload={'path': path, 'kind': kind},
                             workspace=workspace_id, project=p.id))
     return {'project': view(prow), 'repositories': repos_out}
+
+
+def set_hidden(tx, *, actor, project_id, hidden):
+    """Out of the lists and pickers, or back. Nothing about its work changes."""
+    e = _project(tx.conn, project_id).entity
+    if hidden != (e.hidden_at is not None):
+        tx.update(entities.Project, e.id, {
+            'hidden_at': datetime.now(timezone.utc).isoformat() if hidden else None}, actor=actor)
+        tx.append(new_event('project.hidden', Ref('project', e.id), actor,
+                            payload={'hidden': hidden}, workspace=e.workspace_id, project=e.id))
+    return view(_project(tx.conn, e.id))
 
 
 # ── constraints (the P4 slice of knowledge, D3) ───────────────────────────

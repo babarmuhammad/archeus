@@ -31,7 +31,7 @@ export function Loadables() {
         <Loadable snap={a} what="the accounts">
           {(al) => (
             <Loadable snap={p} what="the projects">
-              {(pl) => <Picker accounts={al.accounts} projects={pl.projects} />}
+              {(pl) => <Picker accounts={al.accounts} projects={pl.projects.filter((x) => !x.hidden_at)} />}
             </Loadable>
           )}
         </Loadable>

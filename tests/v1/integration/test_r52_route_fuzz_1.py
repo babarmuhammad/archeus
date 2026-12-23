@@ -21,6 +21,7 @@ import time
 import pytest
 
 from archeus.api import routes
+from archeus.infra import folders
 from v1.judge.http import TempCore, request
 
 MB3 = 3 << 20
@@ -104,6 +105,10 @@ def core(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv('ARCHEUS_HOME', str(home))
     mp.delenv('ARCHEUS_EXECUTION_ID', raising=False)
+    # `GET /v1/folders` with no text names the home folder and the drives: pinned, never the real ones
+    for var in ('HOME', 'USERPROFILE'):
+        mp.setenv(var, str(home.parent))
+    mp.setattr(folders, 'drive_roots', lambda *a: [])
     server = TempCore(home).start()
     yield server
     server.stop()

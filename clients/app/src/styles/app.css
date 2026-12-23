@@ -1578,6 +1578,23 @@ table.canonical {
   }
 }
 
+/* a folder typed with suggestions: laid out as the labelled fields around it */
+.folder-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text-2);
+}
+
+.folder-field .slash-menu {
+  color: var(--text);
+}
+
+/* a hidden project's "Show again", under its row */
+.row-item > .action {
+  margin: 0 var(--space-4) var(--space-3);
+}
+
 /* ── controls ── */
 
 .btn {

@@ -41,7 +41,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
     {
       destinations: DESTINATIONS.map((d) => ({ id: d.id, label: d.label, to: href({ view: d.id }) })),
       missions: found?.missions ?? read<MissionList>(paths.listMissions())?.missions ?? [],
-      projects: found?.projects ?? read<ProjectList>(paths.listProjects())?.projects ?? [],
+      projects: found?.projects ?? read<ProjectList>(paths.listProjects())?.projects.filter((x) => !x.hidden_at) ?? [],
       knowledge: found?.knowledge ?? ((read<KnowledgeList>(paths.listKnowledge())?.knowledge ?? []) as { id: string; title?: string | null }[]),
       live: read<Status>(paths.status())?.live ?? [],
     },
