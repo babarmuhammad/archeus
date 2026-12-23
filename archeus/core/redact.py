@@ -456,7 +456,8 @@ def _past_names(text, a, b):
         while (m := rx.search(text, look, b + _AFTER_END)) is not None and m.start() < b:
             # the search saw a cut text: the match itself is read to its end
             m = rx.match(text, m.start()) or m
-            b, look = max(b, _end(text, m)), m.start() + 1
+            b = max(b, _end(text, m))
+            look = max(m.start() + 1, b - _BEFORE_END)
     return b
 
 

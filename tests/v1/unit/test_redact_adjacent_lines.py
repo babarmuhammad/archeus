@@ -66,6 +66,15 @@ def test_a_full_width_name_on_the_next_line_does_not_hide_its_value():
     assert 'hunter2x' not in out and 's3cr3tvalue99' not in out
 
 
+def test_a_long_line_of_names_after_a_secret_is_read_in_linear_time():
+    # each name is a match to the end of the line: read once, not once for every name
+    import time
+    text = 'password=ab\ncd,password=Cookie: a=' + 'password=' * 9000
+    start = time.process_time()
+    out = redact(text)
+    assert time.process_time() - start < 3 and 'Cookie' not in out
+
+
 def test_lines_after_the_secrets_stay():
     # a bare word right after a secret may be its wrapped tail and goes with it (Q44): two
     # secrets take no more of the text than one does
