@@ -425,7 +425,8 @@ def install_skill(src_dir, dest_root):
         return dest
     staged = None
     # a linked skill is the person's own checkout: a copy must not quietly replace the link
-    if os.path.islink(dest) or (os.path.lexists(dest) and not os.path.isdir(dest)):
+    from .agents import _linked
+    if _linked(dest) or (os.path.lexists(dest) and not os.path.isdir(dest)):
         return ''
     try:
         os.makedirs(dest_root, exist_ok=True)
