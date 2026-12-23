@@ -330,7 +330,7 @@ Effect on the slices: W-2 (brief) and W-3 (notes) are unaffected in value but W-
 
 ## 9c. Open design points from the Codex review: proposals (2026-12-15, not decided)
 
-Scope: the three open points of section 9b (items 3, 4 and 5), each turned into options with a recommendation. Nothing here is decided, and no V2 production phase starts. The owner decides the items in the table at the end (W-Q9 to W-Q14). Code anchors were read at commit 5c7aa5962; line numbers may move. "PINNED" means read in the code or a document; "INFERRED" means a reading that no test has run.
+Scope: the three open points of section 9b (items 3, 4 and 5), each turned into options with a recommendation. The decisions of 23 Dec 2026 are in the table at the end (W-Q11 is open); no V2 production phase starts. The owner decides the items in the table at the end (W-Q9 to W-Q14). Code anchors were read at commit 5c7aa5962; line numbers may move. "PINNED" means read in the code or a document; "INFERRED" means a reading that no test has run.
 
 Two anchors in the review differ from the tree and are corrected here: the mission edge EXECUTING to BLOCKED is at `archeus/core/domain/states.py:94` (the review says :132), and the non-user origin refusal is in `authorize_transport`, `archeus/api/origin.py:225-235`.
 
@@ -451,12 +451,12 @@ Two anchors in the review differ from the tree and are corrected here: the missi
 
 | Id | Question | Options (recommended first) | Blocks |
 |---|---|---|---|
-| W-Q9 | Which identity may pull READY work from outside Core's spawn? | A-1 a project-granted Session (Recommended) / A-2 a claim-only worker token / A-3 Core-side pull only | W-6 |
-| W-Q10 | May a pulled task run as a process Core does not spawn (an external execution with a Core-issued token)? | Yes, with a liveness rule from the two signals (Recommended, needed for W-Q2 pull) / no, Core always spawns; pull is Core-side only / no pull at all | W-6 |
+| W-Q9 | Which identity may pull READY work from outside Core's spawn? | A-1 a project-granted Session (Recommended) / A-2 a claim-only worker token / A-3 Core-side pull only **Decided 23 Dec 2026: A-1, a project-granted Session.** | W-6 |
+| W-Q10 | May a pulled task run as a process Core does not spawn (an external execution with a Core-issued token)? | Yes, with a liveness rule from the two signals (Recommended, needed for W-Q2 pull) / no, Core always spawns; pull is Core-side only / no pull at all **Decided 23 Dec 2026: yes, with the liveness rule, and only in projects where the owner turned pull on; the task goes back when the session stops responding.** | W-6 |
 | W-Q11 | Is a question a note with an Attention item (no state), and does a blocker end the execution? | Question as note and Attention; blocker ends the execution with a Need row (Recommended) / blocker keeps the process alive in an AWAITING_INPUT state / no blocker kind | W-3 (blocker part), W-6 |
-| W-Q12 | Who resolves a Need and so releases a blocked task? | A person with approve authority (Recommended) / the coordinator role / any device with control scope | W-3 blocker part |
-| W-Q13 | When a proposal is accepted during EXECUTING, what happens to live work? | Stop live executions with an uncharged reason and carry completed work (Recommended) / hold acceptance until a safe point / cancel and restart the mission | W-5 |
-| W-Q14 | Does an accepted proposal count against `max_replans`? | Yes, it is a replan (Recommended: the budget stays honest) / no, a separate budget of proposals / no budget | W-5 |
+| W-Q12 | Who resolves a Need and so releases a blocked task? | A person with approve authority (Recommended) / the coordinator role / any device with control scope **Decided 23 Dec 2026: a person with approve authority.** | W-3 blocker part |
+| W-Q13 | When a proposal is accepted during EXECUTING, what happens to live work? | Stop live executions with an uncharged reason and carry completed work (Recommended) / hold acceptance until a safe point / cancel and restart the mission **Decided 23 Dec 2026: stop live executions uncharged and carry completed work.** | W-5 |
+| W-Q14 | Does an accepted proposal count against `max_replans`? | Yes, it is a replan (Recommended: the budget stays honest) / no, a separate budget of proposals / no budget **Decided 23 Dec 2026: yes, it counts as a replan.** | W-5 |
 
 W-3 can ship the question path (9c.2) without waiting for W-Q11; only the blocker path waits.
 
