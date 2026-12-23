@@ -6119,8 +6119,8 @@ async function hookEditFile(){
   const r=await post('/api/open-editor',{file:d.settings_path});
   toast(r.ok?'Opened in your editor':'Could not open it','ok');}
 async function hookAdd(key){const r=await post('/api/hooks/template',{key});
-  toast(r.already?(r.message||'Already installed')
-    :`Installed into ${(r.accounts||['this account']).join(', ')}`,'ok');drawPage('hooks');}
+  toast(!r.ok?(r.error||'Not installed'):r.already?(r.message||'Already installed')
+    :`Installed into ${(r.accounts||['this account']).join(', ')}`,r.ok?'ok':'err');drawPage('hooks');}
 async function hookToggle(event,index,enabled){
   const r=await post('/api/hooks/toggle',{event,index,enabled,cfgdir:HKACCT||undefined});
   toast(r.ok?(enabled?'Enabled':'Disabled'):(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
@@ -6130,7 +6130,7 @@ async function hookRm(event,index,enabled){
   toast(r.ok?'Removed':(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
 async function hookPurge(){if(!await confirmBox('Remove the broken hooks?','Removes from settings.json, for every account: hooks whose command starts with ruff, pytest, prettier, eslint or gofmt with no "command -v" guard, and old PowerShell hooks. Only hooks archeus wrote are removed; a hook of yours is left alone.'))return;
   const r=await post('/api/hooks/purge',{});
-  toast(`Purged ${r.removed} broken hook(s)`,'ok');drawPage('hooks');}
+  toast(`Purged ${r.removed||0} broken hook(s)${r.ok?'':'. '+(r.error||'Some could not be removed')}`,r.ok?'ok':'err');drawPage('hooks');}
 /* The third way to get a hook, and the one that did not exist: you could
    install a ready-made one, ask Claude to write one, or hand-edit Claude Code's
    settings.json. Writing your own through the UI was not an option — which also
