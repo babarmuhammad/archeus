@@ -114,6 +114,7 @@ def test_a_historical_event_heard_again_never_replays_or_restarts(browser, slow)
     check(pulses() == n + 1, 'the event heard again pulsed again')
     # the same frame sends a travelling marker too (600 ms): the loop runs for it, then parks
     check(ran <= math.ceil(MARKER_MS / FRAME_MS) + 3, '%d frames for one pulse and one marker' % ran)
+    settle(page)                                # a read the event started may draw one more frame
     check(g.get_attribute('data-graph-loop') == 'parked', 'parked after the pulse')
     advance(page, 3000)                         # past the 2 s rate limit: only novelty is left
     for again in (frame, dict(frame, id=seq - 1)):
