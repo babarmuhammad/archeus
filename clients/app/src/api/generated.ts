@@ -1460,6 +1460,22 @@ export interface Transition {
   seq: number;
 }
 
+export interface UpdateList {
+  tools: UpdateRow[];
+  checking: boolean;
+}
+
+export interface UpdateRow {
+  id: string;
+  name: string;
+  installed: string | null;
+  newest: string | null;
+  checked_at: string | null;
+  state: 'up_to_date' | 'update_available' | 'not_checked' | 'check_failed' | 'not_installed' | 'unknown' | 'no_check';
+  status: string;
+  command: string | null;
+}
+
 export interface Usage {
   by: 'account' | 'mission' | 'pass' | 'project' | 'day';
   rows: Array<{
@@ -1690,6 +1706,9 @@ export interface DecideProviderTermsRequest {
   note?: string | null;
   expected_version?: number | null;
   idempotency_key: string;
+}
+
+export interface CheckUpdatesRequest {
 }
 
 export interface RegisterAccountRequest {
@@ -1988,6 +2007,7 @@ export const paths = {
   listHarnesses: () => '/v1/harnesses',
   listAccounts: () => '/v1/accounts',
   listModels: () => '/v1/models',
+  listUpdates: () => '/v1/updates',
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   getExecution: (id: string) => '/v1/executions/' + seg(id),
@@ -2132,6 +2152,10 @@ export const api = {
     send<AccountList>('GET', paths.listAccounts()),
   listModels: (send: Send) =>
     send<ModelList>('GET', paths.listModels()),
+  listUpdates: (send: Send) =>
+    send<UpdateList>('GET', paths.listUpdates()),
+  checkUpdates: (send: Send, body: CheckUpdatesRequest) =>
+    send<UpdateList>('POST', '/v1/updates/check', body),
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>

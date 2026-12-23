@@ -78,6 +78,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/harnesses` | observe | — | — | — | `HarnessList` |
 | GET | `/v1/accounts` | observe | — | — | — | `AccountList` |
 | GET | `/v1/models` | observe | — | — | — | `ModelList` |
+| GET | `/v1/updates` | observe | — | — | — | `UpdateList` |
+| POST | `/v1/updates/check` | control | — | — | `CheckUpdatesRequest` | `UpdateList` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
@@ -2239,6 +2241,30 @@ interface Transition {
 }
 ```
 
+### `UpdateList`
+
+```ts
+interface UpdateList {
+  tools: UpdateRow[];
+  checking: boolean;
+}
+```
+
+### `UpdateRow`
+
+```ts
+interface UpdateRow {
+  id: string;
+  name: string;
+  installed: string | null;
+  newest: string | null;
+  checked_at: string | null;
+  state: 'up_to_date' | 'update_available' | 'not_checked' | 'check_failed' | 'not_installed' | 'unknown' | 'no_check';
+  status: string;
+  command: string | null;
+}
+```
+
 ### `Usage`
 
 ```ts
@@ -2604,6 +2630,13 @@ interface DecideProviderTermsRequest {
   note?: string | null;
   expected_version?: number | null;
   idempotency_key: string;
+}
+```
+
+### `CheckUpdatesRequest`
+
+```ts
+interface CheckUpdatesRequest {
 }
 ```
 

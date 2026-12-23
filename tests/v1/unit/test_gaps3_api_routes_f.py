@@ -67,6 +67,7 @@ COLLABORATOR_ROWS = {
     ('POST', '/v1/sessions'): {'launch', 'register'},
     ('POST', '/v1/sessions/{id}/resume'): {'resume'},
     ('POST', '/v1/sessions/{id}/handoff'): {'handoff'},
+    ('POST', '/v1/updates/check'): {'check'},
 }
 
 

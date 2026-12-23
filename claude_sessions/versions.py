@@ -122,6 +122,17 @@ def _part(p):
     return int(p) if len(p) <= 18 else 10 ** 18
 
 
+#: a release number, and nothing a registry could smuggle beside it
+_PLAIN = re.compile(r'[0-9]{1,6}(\.[0-9]{1,6}){1,3}'
+                    r'([-+.]?(alpha|beta|rc|a|b|dev|post)\.?[0-9]{0,6})?')
+NOT_PLAIN = 'no plain version in the answer'
+
+
+def plain(v):
+    """*v* when it is a plain version number, else ''."""
+    return v if isinstance(v, str) and len(v) <= 40 and _PLAIN.fullmatch(v) else ''
+
+
 def _ver_key(v):
     core, *pre = re.split(r'-', v, maxsplit=1)
     base = tuple(_part(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
@@ -204,7 +215,7 @@ def _remember_failure(path, cached, err):
     return keep
 
 
-def released(refresh=False):
+def released(refresh=False, strict=False):
     """{'latest','stable','versions'(newest first),'fetched','error'}.
 
     Served from an hourly disk cache; `refresh=True` forces the fetch. A failed
@@ -226,16 +237,21 @@ def released(refresh=False):
     from . import netsafe
     netsafe.install()
     try:
-        req = urllib.request.Request(NPM_URL, headers={'Accept': NPM_ACCEPT})
+        req = urllib.request.Request(
+            NPM_URL, headers={'Accept': NPM_ACCEPT, 'User-Agent': 'archeus'})
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
         if not isinstance(doc, dict):
             raise ValueError('registry reply is not a JSON object')
+        tags = doc.get('dist-tags')
+        tags = tags if isinstance(tags, dict) else {}
+        # *strict*: refused as a failed fetch, so the last good answer stays
+        if strict and (not plain(tags.get('latest'))
+                       or tags.get('stable') and not plain(tags['stable'])):
+            raise ValueError(NOT_PLAIN)
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         keep = _remember_failure(_cache_path(), cached, str(e))
         return dict(keep, error=str(e)[:200])
-    tags = doc.get('dist-tags')
-    tags = tags if isinstance(tags, dict) else {}
     versions_doc = doc.get('versions')
     versions_doc = versions_doc if isinstance(versions_doc, dict) else {}
     vs = sorted(versions_doc, key=_ver_key, reverse=True)
@@ -429,7 +445,7 @@ def self_install_mode():
     return 'pip'
 
 
-def self_released(refresh=False):
+def self_released(refresh=False, strict=False):
     """{'latest','fetched','error'} for the published archeus, read from PyPI.
 
     Daily disk cache, and a failed fetch keeps the cached answer with the error
@@ -451,13 +467,15 @@ def self_released(refresh=False):
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
         if not isinstance(doc, dict):
             raise ValueError('PyPI reply is not a JSON object')
+        info = doc.get('info')
+        latest = info.get('version') if isinstance(info, dict) else None
+        if strict and not plain(latest):
+            raise ValueError(NOT_PLAIN)
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         keep = _remember_failure(_self_cache_path(), cached, str(e))
         keep.setdefault('latest', '')
         return dict(keep, error=str(e)[:200])
-    info = doc.get('info')
-    info = info if isinstance(info, dict) else {}
-    out = {'latest': str(info.get('version') or ''),
+    out = {'latest': str(latest or ''),
            'fetched': time.time()}
     jsonstore.save(_self_cache_path(), out)
     return dict(out, error='')

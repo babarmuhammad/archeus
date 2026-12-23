@@ -310,7 +310,7 @@ def test_a_command_body_requires_the_key_the_route_replays_on():
                      'is required')
         else:
             assert not declares, ('%s is not idempotent but takes a key' % r.path)
-    assert len(BODIES) == 50, len(BODIES)      # every body the walked tests below cover (50: SAVE_ and RESTORE_CLAUDE_MD, fyq1768, RENAME_ and ARCHIVE_SESSION, P22; 46: PAIR_WITHDRAW, fyq1509; HANDBACK_WAIVER, fyq1594; RETIRE_UNUSED, fyq1691; CANCEL_TASK, Q444)
+    assert len(BODIES) == 51, len(BODIES)      # every body the walked tests below cover (51: EMPTY, P22-42; 50: SAVE_ and RESTORE_CLAUDE_MD, fyq1768, RENAME_ and ARCHIVE_SESSION, P22; 46: PAIR_WITHDRAW, fyq1509; HANDBACK_WAIVER, fyq1594; RETIRE_UNUSED, fyq1691; CANCEL_TASK, Q444)
 
 
 #: every unvalidated pass-through object reachable from a client body — a

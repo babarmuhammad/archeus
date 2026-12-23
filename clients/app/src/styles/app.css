@@ -1072,6 +1072,12 @@ table.canonical {
   font-weight: 600;
 }
 
+/* short words and version numbers stay whole on a phone; only the command breaks */
+.versions th,
+.versions td {
+  overflow-wrap: normal;
+}
+
 /* ── inspectors and tabs ── */
 
 .insp-head {
