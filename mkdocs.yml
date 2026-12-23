@@ -146,6 +146,8 @@ nav:
       - Sessions and executions: v1/sessions.md
       - Memory and knowledge: v1/knowledge.md
       - Phones and other computers: v1/devices.md
+      - Accounts and usage: v1/accounts.md
+      - Automations: v1/automations.md
       - Commands: v1/cli.md
   - Reference:
       - API reference: api.md

@@ -75,11 +75,11 @@ Each has a V1 feature to cover. Size is the expected work for a new page.
 | new guide | V1 feature it covers | size | note |
 |---|---|---|---|
 | First run | `archeus core` (`archeus/cli/main.py` core), `archeus gui`, `archeus pair`, first project (`POST /v1/projects`) | M | replaces the old tour in getting-started |
-| Accounts and usage | `GET /v1/accounts`, `POST /v1/accounts`, `GET /v1/usage`, router fallback and `GET /v1/route-decisions` | M | rotation is covered; registration and usage views are not |
+| Accounts and usage | `GET /v1/accounts`, `POST /v1/accounts`, `GET /v1/usage`, router fallback and `GET /v1/route-decisions` | M | done (fyq1762): `docs/v1/accounts.md` |
 | Missions and approvals | `/v1/missions` (plan, start, pause, review, verify), `/v1/approvals` and `archeus approve` / `decide` / `wait` | L | biggest gap; the approval flow is the daily safety path |
 | Slash commands (P28) | P28 "Scorciatoie / nella chat", 62 % done in the roadmap | S, after P28 | wait for P28 to finish; write from the built commands only |
 | Safety and command allow-list | `/v1/policies`, `/v1/policies/rules`, `/v1/policies/simulate`, `archeus estop`, resource policies | M | the allow-list text must match the fyq968 and fyq969 work |
-| Automations | `/v1/automations`, simulate and state routes, `archeus automation` | M | replaces the old loops guide |
+| Automations | `/v1/automations`, simulate and state routes, `archeus automation` | M | done (fyq1762): `docs/v1/automations.md` |
 | Sessions and executions | `archeus sessions`, `resume`, `handoff`, `executions`, `GET /v1/executions/{id}/stream` | M | the operator flow is not built [P22 row 9]; write what exists |
 | Memory and knowledge | `/v1/knowledge` (confirm, reject, consolidate), `/v1/world/graph`, `archeus memory` | M | lessons review queue is not a screen yet [P22 row 24] |
 | Pairing and devices | `archeus pair`, `archeus devices`, `--remote-host` on `archeus core` | S | small and self-contained |
