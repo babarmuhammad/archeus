@@ -4,14 +4,15 @@ import threading
 
 import pytest
 
+from archeus.core.domain import ids
 from archeus.node import appcontainer_launch as L
 from archeus.node import appcontainer_spec as spec
-from archeus.node import local, mxc_ledger
+from archeus.node import isolation, local, mxc_ledger
 
 LAUNCH = spec.launch_spec(['claude.exe', '-p'], 'C:/work', {'PATH': 'p', 'SECRET': 's'})
 TAG = 'appcontainer-profile:archeus.exec.e1'
 JOURNAL = 'e1-p1'
-ORDER = ['create_profile', 'create_suspended', 'assign', 'is_in_job', 'watchdog',
+ORDER = ['create_profile', 'create_suspended', 'is_in_job', 'watchdog',
          'recheck', 'resume']
 
 
@@ -54,14 +55,11 @@ class Fake:
         self._hit('profile_exists')
         return name in self.profiles
 
-    def create_suspended(self, argv, env, cwd, sid):
+    def create_suspended(self, job, argv, env, cwd, sid):
         self._hit('create_suspended')
         self.created, self.running = (argv, env, cwd, sid), True
+        self.born_in, self.in_job_members = job, int(bool(self.in_job))
         return Child()
-
-    def assign(self, job, proc):
-        self._hit('assign')
-        self.in_job_members = 1
 
     def is_in_job(self, job, proc):
         self._hit('is_in_job')
@@ -164,6 +162,42 @@ def test_start_returns_a_live_child_in_the_journalled_order(tmp_path):
     launch.close()
 
 
+def test_the_child_is_born_in_the_callers_job_and_read_back_next(tmp_path):
+    fake = Fake()
+
+    class Ledger(mxc_ledger.Ledger):
+        def append(self, execution_id, op, **facts):
+            fake.log.append(op)
+            return super().append(execution_id, op, **facts)
+    launch = make(tmp_path, fake, Ledger(str(tmp_path / 'ledger'))).start(job='job')
+    assert fake.born_in == 'job'
+    at = fake.log.index('create_suspended')
+    assert fake.log[at:at + 3] == ['create_suspended', 'is_in_job', 'ownership']
+    launch.close()
+
+
+def test_a_crash_right_after_creation_leaves_a_child_that_is_in_the_job(tmp_path):
+    fake, seen = Fake(), {}
+    create = fake.create_suspended
+
+    def created(job, *args):
+        create(job, *args)
+        seen.update(running=fake.running, members=fake.in_job_members, job=fake.born_in)
+        raise Crash
+    fake.create_suspended = created
+    launch = make(tmp_path, fake)
+    with pytest.raises(Crash):
+        launch.start(job='job')
+    assert seen == {'running': True, 'members': 1, 'job': 'job'}
+
+
+def test_a_child_reported_outside_the_job_is_ended_by_its_own_handle(tmp_path):
+    fake = Fake(in_job=False)
+    with pytest.raises(L.LaunchError, match='not in Job'):
+        make(tmp_path, fake).start(job='job')
+    assert 'resume' not in fake.log and 'terminate' in fake.log and not fake.running
+
+
 def test_a_verified_end_completes_and_deletes_the_profile(tmp_path):
     fake = Fake()
     launch = make(tmp_path, fake).start(job='job')
@@ -193,7 +227,7 @@ def test_a_failed_watchdog_record_never_resumes_and_ends_the_child(tmp_path):
     assert ops(launch) == ['intent', 'ownership', 'quarantine']
 
 
-@pytest.mark.parametrize('step', ['create_profile', 'create_suspended', 'assign', 'is_in_job',
+@pytest.mark.parametrize('step', ['create_profile', 'create_suspended', 'is_in_job',
                                   'recheck', 'resume'])
 def test_a_fault_at_any_step_leaves_no_running_child(tmp_path, step):
     fake = Fake(fail=step)
@@ -205,10 +239,10 @@ def test_a_fault_at_any_step_leaves_no_running_child(tmp_path, step):
     assert step == 'resume' or 'resume' not in fake.log
 
 
-@pytest.mark.parametrize('in_job', ['assign fails', 'not a member'])
+@pytest.mark.parametrize('in_job', ['read-back fails', 'not a member'])
 def test_a_child_that_cannot_be_ended_is_named_in_the_journal(tmp_path, in_job):
-    fake = Fake(fail='assign') if in_job == 'assign fails' else Fake(in_job=False)
-    fake.assign = lambda job, proc: fake._hit('assign')         # it never joined
+    fake = Fake(in_job=False)                                   # it never joined
+    fake.fail = 'is_in_job' if in_job == 'read-back fails' else None
 
     def refuses(proc):
         raise OSError('terminate failed')
@@ -239,7 +273,7 @@ def test_a_launch_without_its_watchdog_or_seed_check_is_refused(tmp_path, missin
 
 @pytest.mark.parametrize('when,never', [('journal', 'intent'), ('intent', 'create_profile'),
                                         ('create_profile', 'create_suspended'),
-                                        ('create_suspended', 'assign')])
+                                        ('create_suspended', 'is_in_job')])
 def test_a_cancel_stops_before_the_next_step(tmp_path, when, never):
     fake = Fake()
 
@@ -585,7 +619,7 @@ def test_a_crash_after_each_step_leaves_a_journal_that_names_what_exists(tmp_pat
 
 @pytest.mark.parametrize('path', ['wait', 'cancel', 'close', 'failed_start', 'failed_cleanup'])
 def test_the_callers_job_is_never_created_or_closed(tmp_path, path):
-    fake = Fake(fail='assign' if path == 'failed_start' else None)
+    fake = Fake(fail='is_in_job' if path == 'failed_start' else None)
     launch = make(tmp_path, fake)
     if path == 'failed_start':
         with pytest.raises(OSError):
@@ -601,3 +635,75 @@ def test_the_callers_job_is_never_created_or_closed(tmp_path, path):
 def test_launch_spec_carries_no_proxy_key_and_zero_capabilities():
     assert spec.CAPABILITIES == ()
     assert {'proxy_url', 'networkProxy', 'hostLoopback', 'capabilities'}.isdisjoint(LAUNCH)
+
+
+# ── the restart reader for the launch's own profile ──
+
+def owned_journal(tmp_path, owned, key='e1'):
+    ledger = mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    name = mxc_ledger.journal_name(key, 1)
+    ledger.append(name, 'intent', requested_policy_digest='0' * 64, planned=[], applied=[],
+                  observed={})
+    ledger.append(name, 'ownership', pid=4242, create_time=7, requested_policy_digest='0' * 64,
+                  applied=[], observed={}, owned=owned)
+    return ledger, name
+
+
+def restart(ledger, name, exists):
+    return ledger.reconcile(lambda pid: None, L.profile_reader(exists))[name]
+
+
+def test_a_restart_after_the_profile_was_deleted_reads_a_clean_state(tmp_path):
+    fake, ledger = Fake(), mxc_ledger.Ledger(str(tmp_path / 'ledger'))
+    launch = make(tmp_path, fake, ledger).start(job='job')
+    snapshot = tmp_path / 'snapshot'
+
+    def as_a_crash_would_leave_it():
+        snapshot.mkdir()
+        for path in (tmp_path / 'ledger').iterdir():
+            (snapshot / path.name).write_bytes(path.read_bytes())
+    fake.at['profile_exists'] = as_a_crash_would_leave_it       # right after delete_profile
+    launch.wait()
+    assert restart(mxc_ledger.Ledger(str(snapshot)), JOURNAL, fake.profile_exists) \
+        == mxc_ledger.DEAD_CLEAN
+    assert fake.log.count('delete_profile') == 1, 'the reader only reads'
+
+
+def test_the_reader_asks_for_the_verifier_attempts_own_name(tmp_path):
+    key = 'verify/%s.3' % ids.new_id('verification')
+    ledger, name = owned_journal(tmp_path, ['appcontainer-profile:' + isolation.profile_name(key)],
+                                 key)
+    asked = []
+    assert restart(ledger, name, lambda n: asked.append(n) or False) == mxc_ledger.DEAD_CLEAN
+    assert asked == [isolation.profile_name(key)]
+
+
+def _raises(name):
+    raise OSError('cannot be read')
+
+
+@pytest.mark.parametrize('owned,exists', [
+    ([TAG], lambda n: True),
+    ([TAG], lambda n: None),
+    ([TAG], lambda n: 0),
+    ([TAG], _raises),
+    ([], lambda n: False),
+    (['archeus.exec.e1'], lambda n: False),
+    (['grant:C:/work'], lambda n: False),
+    ([{'resource': TAG}], lambda n: False),
+    (['appcontainer-profile:'], lambda n: False),
+    (['appcontainer-profile:archeus.exec.e2'], lambda n: False),
+    (['appcontainer-profile:archeus.exec.E1'], lambda n: False),
+    (['appcontainer-profile:../e1'], lambda n: False),
+    ([TAG, 'appcontainer-profile:archeus.exec.e2'], lambda n: False),
+    ([TAG, 'grant:C:/work'], lambda n: False),
+], ids=['present', 'unknown', 'falsy', 'raises', 'empty', 'no-kind', 'other-kind', 'not-a-string',
+        'no-name', 'foreign', 'other-case', 'malformed', 'mixed-foreign', 'mixed-kind'])
+def test_the_reader_never_calls_anything_else_clean(tmp_path, owned, exists):
+    ledger, name = owned_journal(tmp_path, owned)
+    assert restart(ledger, name, exists) == mxc_ledger.DEAD_UNVERIFIED
+
+
+@pytest.mark.parametrize('journal', ['e1', 'e1-p0', 'e1-p01', 'verify_x-p1', 'e-1-p1', None])
+def test_the_reader_refuses_a_journal_name_no_launch_writes(journal):
+    assert L.profile_reader(lambda n: False)(journal, {'owned': [TAG]}) is not True
