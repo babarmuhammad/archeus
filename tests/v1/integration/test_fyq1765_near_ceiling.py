@@ -10,6 +10,7 @@ import pytest
 from archeus.core.application import attention, errors, lifecycle, resources
 from archeus.core.domain import entities
 from archeus.core.execution import manager as M
+from archeus.core.routing import router as R
 from archeus.core.routing.usage import FakeUsageFeed
 from archeus.harnesses.base import ModelInfo
 from archeus.harnesses.fake import FakeHarness
@@ -190,3 +191,18 @@ def test_an_account_near_its_ceiling_can_still_be_disabled_and_asks_for_nobody(r
     assert 'CONSTRAINED' not in dict(attention.ACCOUNT)
     r.do(resources.set_account_enabled, who=r.user, account_id=acct, enabled=False)
     assert _health(r, acct) == 'DISABLED'
+
+
+@pytest.mark.parametrize('cap, mark', [(60, 45), (30, 15), (16, 8), (15, 7.5), (10, 5)])
+def test_a_small_ceiling_keeps_a_part_that_is_not_near(cap, mark):
+    # 15 points below a ceiling of 15 is every reading, 0 % included
+    assert R.near_from(cap) == mark
+
+
+def test_an_account_with_a_small_ceiling_leaves_constrained_again(r):
+    acct = r.account('A', allocation_pct=15, reserve_pct=0, brain_reserve_pct=0)
+    m = _manager(r)
+    for pct, health in ((0, 'AVAILABLE'), (9, 'CONSTRAINED'), (2, 'AVAILABLE')):
+        r.feed.set(acct, '5h', pct)
+        m._ask_usage()
+        assert _health(r, acct) == health, pct

@@ -82,6 +82,12 @@ def ceiling(policy, subject):
     return eff if subject == 'archeus_call' else eff - policy['brain_reserve_pct']
 
 
+def near_from(cap):
+    """The usage from which an account counts as near its ceiling *cap*: `NEAR` points
+    below it, but never more than half of it, or a small ceiling is near at 0 %."""
+    return cap - min(NEAR, cap / 2)
+
+
 def worst(usage, penalty=True):
     """The fullest window, plus the stale penalty when the reading is old;
     None when no window is known (unknown is never 0)."""
@@ -386,7 +392,7 @@ def _allocation(c, req, snap):
     if w is not None:
         c['usage'] = w
         bump = PROJECTED.get(str(req.get('size') or '').upper(), 0)
-        c['constrained'] = w >= cap - NEAR
+        c['constrained'] = w >= near_from(cap)
         if w + bump >= cap:
             c['fallbackable'] = True
             return '%s at %g%%%s is not under its %g%% ceiling for %s' % (

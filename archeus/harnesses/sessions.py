@@ -21,6 +21,7 @@ R1 and H1 run over two harnesses with no domain change.
 
 import json
 import os
+import re
 import stat
 import uuid
 from dataclasses import dataclass, field
@@ -39,23 +40,46 @@ class NotRemovable(Exception):
     """Why a conversation file may not be removed: plain words, never a path."""
 
 
-def _own_file(root, *parts):
-    """The plain file `<root>/<parts>`, reached through no link below *root*; None when
+#: the ids Claude Code gives conversations: only these name a side folder, never `memory`
+_CONVERSATION_ID = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', re.IGNORECASE)
+
+
+def _own_file(root, *parts, folder=False):
+    """The plain file (or *folder*) `<root>/<parts>`, reached through no link below *root*; None when
     it is not there. What a delete removes, so anything unsure raises."""
     if not os.path.isdir(root):
         raise NotRemovable('its account folder is not there')
     path = os.path.join(root, *parts)
+    what = 'its side folder' if folder else 'its conversation file'
     # both sides resolve *root*, which may itself be a link; anything below it may not
     if os.path.normcase(os.path.realpath(path)) != os.path.normcase(
             os.path.join(os.path.realpath(root), *parts)):
-        raise NotRemovable('the way to its conversation file goes through a link')
+        raise NotRemovable('the way to %s goes through a link' % what)
     try:
         mode = os.lstat(path).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return None
-    if not stat.S_ISREG(mode):
-        raise NotRemovable('what is stored where its conversation file belongs is not a file')
+    if not (stat.S_ISDIR if folder else stat.S_ISREG)(mode):
+        raise NotRemovable('what is stored where %s belongs is not a %s'
+                           % (what, 'folder' if folder else 'file'))
     return path
+
+
+def newest(path):
+    """When the file *path*, or any file in the folder *path*, was last written: a folder's
+    own time also changes when something in it is removed. Follows no link. Raises for a
+    write-protected file, which Windows does not remove, and when a part cannot be read."""
+    st = os.lstat(path)
+    if not os.path.isdir(path):
+        if os.name == 'nt' and not st.st_mode & stat.S_IWRITE:
+            raise NotRemovable('one of its files is write-protected')
+        return st.st_mtime
+    at = 0
+    if os.path.normcase(os.path.realpath(path)) == os.path.normcase(
+            os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))):
+        with os.scandir(path) as entries:
+            at = max([at, *(newest(e.path) for e in entries)])
+    return at
 
 
 def _not_under(projects, name):
@@ -240,6 +264,15 @@ class ClaudeCodeSessions:
                     raise NotRemovable('an account folder could not be read')
                 _not_under(os.path.join(root, 'projects'), name)
         return path
+
+    def own_sides(self, ref, home, cwd):
+        """What is kept beside the conversation `own_file` answered for: its folder of
+        subagent transcripts and tool results, and its name file (Q483)."""
+        from claude_sessions import paths
+        if not _CONVERSATION_ID.fullmatch(ref):
+            return []
+        at = (self._home(home), 'projects', paths.encode_component(cwd))
+        return [p for p in (_own_file(*at, ref, folder=True), _own_file(*at, ref + '.name')) if p]
 
     def launch_argv(self, spec):
         from claude_sessions import paths

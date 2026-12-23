@@ -35,6 +35,7 @@ import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
+import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
@@ -824,7 +825,7 @@ function Sessions() {
       {[...of].reverse().map((x) => (
         <li key={x.id} className="row-item" data-session={x.id} {...thread(changed('session', x.id))}>
           <a className="row-link" href={objectHref('session', x.id)}>
-            <StateBadge machine="session" state={x.state} />
+            <SessionState x={x} />
             <span className="title">{sessionTitle(x)}</span>
             <Changed on={changed('session', x.id)} />
             <span className="status">{x.mode}</span>
@@ -837,6 +838,7 @@ function Sessions() {
   return (
     <Section title="Sessions" actions={<Fresh snap={s} />}>
       <p className="hint">A session is one provider conversation on one harness and account. It is not a mission: a mission may continue across several sessions and harnesses.</p>
+      <NewSession />
       <Loadable snap={s} what="the sessions">
         {(l) => {
           const kept = l.sessions.filter((x) => !x.archived_at);
@@ -869,11 +871,12 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
           <header className="insp-head">
             <h1 tabIndex={-1}>{x.title || 'Session'}</h1>
             <div className="meta">
-              <StateBadge machine="session" state={x.state} />
+              <SessionState x={x} />
               <span>{x.mode}</span>
               <Fresh snap={s} />
             </div>
             <Resources r={x} />
+            <LaunchFailure error={x.launch_error} />
             <Details
               rows={[
                 ['Session id', x.id],

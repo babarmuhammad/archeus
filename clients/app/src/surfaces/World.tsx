@@ -15,6 +15,7 @@ import { GraphLink, Relations } from '../components/Relations.tsx';
 import { useWide } from '../graph/wide.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
+import { NewSession } from './NewSession.tsx';
 
 export function WorldView() {
   const p = useRead<ProjectList>(paths.listProjects());
@@ -123,6 +124,7 @@ export function ProjectPage({ id }: { id: string }) {
             <p>
               <a href={href({ view: 'work', project: x.id })}>Its missions in Work</a> · <GraphLink kind="project" id={x.id} /> · roots <span className="mono">{x.root_paths.join(', ')}</span>
             </p>
+            <NewSession key={x.id} project={x} />
             {(x.repositories ?? []).map((r) => (
               <Section key={r.id} title={`${r.kind} · ${r.path}`} changed={changed('repository', r.id)}>
                 <div className="facts">

@@ -39,7 +39,7 @@ def test_delete_a_session_from_the_record(browser, sessions_core, tmp_path, widt
     dialog.wait_for()
     check(dialog.locator('p').inner_text() == (
         'Delete “fake_a session” (%s)? Its conversation file on this computer is removed; '
-        'files of its subagents and tool results stay here. Close its terminal first. '
+        'so is the folder of the same name (subagents, tool results and anything else in it). Close its terminal first. '
         'This cannot be undone. Missions and their history stay.' % s['id']),
         'the confirmation names the session and what goes')
     check(page.evaluate("() => document.activeElement?.textContent") == 'Cancel',

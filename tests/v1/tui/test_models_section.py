@@ -48,3 +48,10 @@ def test_a_tool_with_no_offer_says_so():
                              'notes': []}], 'catalogue': [], 'offers': []})
     assert 'not installed' in text
     assert 'No model of Tool H is listed' in text
+
+
+def test_a_catalogue_that_cannot_be_read_does_not_take_the_accounts_with_it():
+    text = _text({'tools': [{'harness_id': 'h', 'name': 'Tool H', 'installed': True, 'notes': []}],
+                  'catalogue': [{'harness_id': 'h', 'id': None, 'name': None, 'source': 'bundled',
+                                 'observed_at': None}], 'offers': []})
+    assert 'Could not read the models' in text and 'No account registered.' in text

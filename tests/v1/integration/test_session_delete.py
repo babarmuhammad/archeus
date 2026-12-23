@@ -4,6 +4,8 @@ refusal below is asserted with the files still there."""
 
 import json
 import os
+import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -323,6 +325,172 @@ def test_the_claude_adapter_removes_the_one_transcript(db, tmp_path):
     _seed(db, row)
     assert _ask(db, row)['deleted_at']
     assert not mine.exists() and other.is_file() and side.is_dir()
+
+
+REF = '0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'
+OTHER_REF = '1f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'
+
+
+def _sides(transcript):
+    """The folder and the name file beside *transcript*, as Claude Code and Archeus leave them."""
+    side = transcript.with_suffix('')
+    (side / 'subagents').mkdir(parents=True)
+    (side / 'subagents' / 'agent-1.jsonl').write_text('{}', encoding='utf-8')
+    (side / 'tool-results').mkdir()
+    (side / 'tool-results' / 'out.txt').write_text(SAID, encoding='utf-8')
+    transcript.with_suffix('.name').write_text('my name', encoding='utf-8')
+    return side, transcript.with_suffix('.name')
+
+
+def test_the_side_folder_and_the_name_file_go_with_the_conversation(db, tmp_path):
+    # Q483
+    cwd = tmp_path / 'work'
+    mine, other = (_transcript(tmp_path, cwd, r + '.jsonl') for r in (REF, OTHER_REF))
+    gone, kept = _sides(mine), _sides(other)
+    memory = mine.parent / 'memory'
+    memory.mkdir()
+    row = _row(cwd, REF)
+    _seed(db, row)
+    assert _ask(db, row)['deleted_at']
+    assert not mine.exists() and not any(p.exists() for p in gone)
+    assert other.is_file() and all(p.exists() for p in kept) and memory.is_dir()
+
+
+@pytest.mark.parametrize('ref', ['memory', 'archived', 'abc'])
+def test_a_reference_that_is_no_conversation_id_never_takes_a_folder(db, tmp_path, ref):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, ref + '.jsonl')
+    shared = mine.parent / ref
+    shared.mkdir()
+    (shared / 'note.md').write_text('shared', encoding='utf-8')
+    row = _row(cwd, ref)
+    _seed(db, row)
+    assert _ask(db, row)['deleted_at']
+    assert not mine.exists() and (shared / 'note.md').is_file()
+
+
+def test_a_side_folder_whose_conversation_file_is_gone_is_removed_too(db, tmp_path):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    sides = _sides(mine)
+    mine.unlink()
+    row = _row(cwd, REF)
+    _seed(db, row)
+    assert _ask(db, row)['deleted_at']
+    assert not any(p.exists() for p in sides)
+
+
+def test_a_link_inside_the_side_folder_never_leads_the_delete_outside(db, tmp_path):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    side, _name = _sides(mine)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / 'precious.txt').write_text('keep', encoding='utf-8')
+    _link_folder(side / 'subagents' / 'away', outside)
+    row = _row(cwd, REF)
+    _seed(db, row)
+    assert _ask(db, row)['deleted_at']
+    assert not side.exists() and (outside / 'precious.txt').read_text(encoding='utf-8') == 'keep'
+
+
+def test_a_side_folder_that_is_a_link_deletes_nothing(db, tmp_path):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / 'precious.txt').write_text('keep', encoding='utf-8')
+    _link_folder(mine.with_suffix(''), outside)
+    row = _row(cwd, REF)
+    _seed(db, row)
+    with pytest.raises(Conflict, match='link'):
+        _ask(db, row)
+    assert mine.is_file() and (outside / 'precious.txt').is_file()
+
+
+def test_a_subagent_still_writing_keeps_everything(db, tmp_path):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    side, name = _sides(mine)
+    ahead = time.time() + 590                   # the service's clock runs 600 s ahead
+    os.utime(side / 'subagents' / 'agent-1.jsonl', (ahead, ahead))
+    row = _row(cwd, REF)
+    _seed(db, row)
+    with pytest.raises(Conflict, match='a moment ago'):
+        _ask(db, row)
+    assert mine.is_file() and name.is_file() and (side / 'tool-results' / 'out.txt').is_file()
+
+
+def test_a_removal_that_stops_half_way_says_so_and_can_be_finished(db, tmp_path, monkeypatch):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    side, _name = _sides(mine)
+    row = _row(cwd, REF)
+    _seed(db, row)
+    real = os.remove
+    with monkeypatch.context() as patched:
+        patched.setattr(os, 'remove', lambda p, **kw: (_ for _ in ()).throw(OSError('in use'))
+                        if str(p).endswith('.jsonl') else real(p, **kw))
+        with pytest.raises(Conflict) as e:
+            _ask(db, row)
+    assert 'nothing was deleted' not in str(e.value) and 'may already be gone' in str(e.value)
+    kept = _stored(db, row)
+    assert kept.entity.deleted_at is None and 'delete again' in kept.entity.delete_error
+    assert mine.is_file()                       # the last to go: what makes it findable
+    assert _ask(db, row, version=kept.version)['deleted_at']
+    assert not mine.exists() and not side.exists()
+
+
+def test_a_delete_that_stopped_can_be_finished_at_once(db, tmp_path, monkeypatch):
+    # the removal itself changes the folder's time: that is not the conversation being written
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    side, name = _sides(mine)
+    old = time.time() - 9999
+    for p in (mine, name, side / 'subagents' / 'agent-1.jsonl', side / 'tool-results' / 'out.txt'):
+        os.utime(p, (old, old))
+    row = _row(cwd, REF)
+    _seed(db, row)
+    service = _service(db)
+    service.clock = time.time
+    real = os.remove
+    with monkeypatch.context() as patched:
+        patched.setattr(os, 'remove', lambda p, **kw: (_ for _ in ()).throw(OSError('in use'))
+                        if str(p).endswith('.name') else real(p, **kw))
+        patched.setattr(shutil, 'rmtree', lambda p: real(side / 'tool-results' / 'out.txt'))
+        with pytest.raises(Conflict):
+            _ask(db, row, service)
+    assert _ask(db, row, service, version=_stored(db, row).version)['deleted_at']
+    assert not side.exists() and not mine.exists()
+
+
+def test_a_reference_typed_in_upper_case_still_takes_its_side_files(db, tmp_path):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF.upper() + '.jsonl')
+    sides = _sides(mine)
+    row = _row(cwd, REF.upper())
+    _seed(db, row)
+    assert _ask(db, row)['deleted_at']
+    assert not mine.exists() and not any(p.exists() for p in sides)
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='elsewhere the folder decides, not the file')
+@pytest.mark.parametrize('which', ['the conversation', 'a side file'])
+def test_a_write_protected_file_stops_the_delete_before_anything_goes(db, tmp_path, which):
+    cwd = tmp_path / 'work'
+    mine = _transcript(tmp_path, cwd, REF + '.jsonl')
+    side, name = _sides(mine)
+    held = mine if which == 'the conversation' else side / 'tool-results' / 'out.txt'
+    os.chmod(held, stat.S_IREAD)
+    row = _row(cwd, REF)
+    _seed(db, row)
+    try:
+        with pytest.raises(Conflict, match='nothing was deleted.*write-protected'):
+            _ask(db, row)
+        assert mine.is_file() and name.is_file() and held.is_file()
+        assert (side / 'subagents' / 'agent-1.jsonl').is_file()
+    finally:
+        os.chmod(held, stat.S_IREAD | stat.S_IWRITE)
 
 
 @pytest.mark.parametrize('ref', ['../secret', '..\\secret', 'a/../../secret', 'C:secret',

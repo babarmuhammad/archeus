@@ -7,6 +7,7 @@ database: neither runs inside a transaction.
 `claude_sessions` is imported inside the functions: it loads the process module
 (fyq907)."""
 
+import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -15,6 +16,8 @@ from datetime import datetime, timezone
 DEADLINE_S = 8
 _lock = threading.Lock()
 _worker = None
+#: (exe, mtime_ns), version: as `versions.installed_version`, the read must not spawn each time
+_codex = (None, '')
 
 _UNREACHED = 'could not reach the release list'
 _NO_VERSION = 'got an answer with no plain version'
@@ -90,10 +93,20 @@ def _row(id_, name, present, installed, command, cache=None, newest_key='latest'
 
 
 def _codex_version(exe):
+    global _codex
     from claude_sessions import proc
+    try:
+        key = (exe, os.stat(exe).st_mtime_ns)
+    except OSError:
+        key = None
+    if key and _codex[0] == key:
+        return _codex[1]
     out = getattr(proc.run([exe, '--version'], timeout=10), 'stdout', '') or ''
     m = re.search(r'\d+\.\d+\.\d+[\w.+-]*', out)
-    return m.group(0) if m else ''
+    ver = m.group(0) if m else ''
+    if key and ver:
+        _codex = (key, ver)
+    return ver
 
 
 def _claude_command(versions):

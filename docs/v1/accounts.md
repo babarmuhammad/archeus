@@ -55,7 +55,7 @@ shows only on an account that is **Unauthenticated**.
 | Unverified | Archeus could not check the login. | No |
 | Unauthenticated | No login was found. | No |
 | Available | Ready. | Yes |
-| Near its ceiling | Usage is within 15 points of the ceiling for tasks, or above it. It becomes Available again when usage drops or the window resets. | Yes, while it is under the ceiling |
+| Near its ceiling | Usage is within 15 points of the ceiling for tasks, or above it. When that ceiling is under 30 %, "near" starts at half of it. It becomes Available again when usage drops or the window resets. | Yes, while it is under the ceiling |
 | Limited | The provider refused for a usage limit. It becomes Available again at the reset time, or after an hour if the provider gave none. | No |
 | Degraded | 5 runs failed for login or resource reasons within 10 minutes. A run that succeeds makes it Available again. | Only as a fallback |
 | Circuit open | It kept failing while Degraded. After 5 minutes it goes back to Degraded. | No |

@@ -255,7 +255,7 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 7. Control, in the same run and on a second pipe: the same steps, with two differences. The bystander's handle list does hold the client end, and no grandchild is started: the chosen program writes its marker and ends. This is because a grandchild that really was given the handle would keep the control pipe open too, and the result would be INCONCLUSIVE where it must be FAIL. The server must see no broken pipe for 10 s while the bystander lives, and must see a broken pipe within 10 s once the bystander is ended.
 8. Cleanup and snapshot.
 
-**PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with a recorded error; both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
+**PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with "invalid handle", which is the returned error 6 or the raised exception 0xC0000008 and nothing else (Q486, changed after run 1 and before run 2); both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
 
 **FAIL, any one:** a marker of the bystander or of the grandchild arrived; the pipe did not break within 10 s although the chosen program had ended and the host's copy was closed. Both FAIL lines count only when the control behaved as step 7 says. When it did not, what was seen is recorded and the result is INCONCLUSIVE.
 
@@ -265,7 +265,25 @@ The older text below is kept for the record and is not run. Since Q474 the host 
 
 **Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b, which stays required: N-b shows that another container cannot *open* the pipe, N-c2 that no other program is *given* it.
 
-**Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes only and nothing has run. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
+**Status:** the script is `tools/pv20_appc/nc2_probe.py`, with its helper `tools/pv20_appc/nc2_helper.cs`. It is tested with fakes; both runs are below. `tools/pv20_appc/nc_probe.py`, which belonged to the older text, was removed.
+
+> **Run 1, 2026-12-23: INCONCLUSIVE.** Rules at `4791101fa`, Windows build 26300, helper SHA-256 `8f045071...0145`; 10 s; CPU under 10 %, 10.7 GB RAM free, no other job of ours; the owner's word for this one run was given (Q484).
+>
+> - Seen in the main half: the server read the chosen program's marker and nothing else. It got error 109 after that program had ended with 0 and the host's copy was closed. The grandchild was alive (259). All tokens were right, and the handle number was 17240.
+> - Seen in the control: both markers arrived, no break for 10 s while the bystander lived, and a break after it was ended.
+> - Cleanup: profile deleted, snapshots equal, source unchanged.
+> - Why it is not a PASS: the rules ask that the bystander's and the grandchild's writes *fail with a recorded error*, and that the bystander is still alive. In both programs the use of the handle number raised an exception instead (`SEHException`, code not recorded). The helper reported it and ended, the bystander with exit 110.
+> - Likely cause, not shown by the run: Windows checks handles strictly in these processes and raises `STATUS_INVALID_HANDLE` (0xC0000008) where another process gets error 6. Outside a container the same call gives error 6 without that policy and the exception 0xC0000008 with it. The control does not show this, because there every program held a valid handle.
+> - Nothing is settled and nothing is switched on. A changed helper, a changed rule and a second run need the owner's word.
+>
+> **Before run 2 (Q486, 2026-12-23).** The owner allowed three things: the helper records the code of a raised exception; the PASS line above accepts only "invalid handle", where it accepted any recorded error before; one more run. The FAIL lines and the control are unchanged. Any other error or exception stays INCONCLUSIVE.
+>
+> **Run 2, 2026-12-23: PASS.** Rules at `56914135d`, Windows build 26300, helper SHA-256 `d2351d06...755f`; 10 s; CPU 10 to 26 %, 12.8 GB RAM free, no other job of ours; the owner's word for this one run was given (Q486).
+>
+> - The server read the chosen program's marker and nothing else, and got error 109 after that program had ended, while the bystander and the grandchild were both alive (259).
+> - The bystander and the grandchild used the handle number 17240 and got 0xC0000008, "invalid handle", which also settles the likely cause named after run 1.
+> - The control behaved as step 7 says: both markers, no break for 10 s, a break once the bystander was ended. Both tokens were right. Profile deleted, snapshots equal, source unchanged.
+> - What it settles: on this Windows build, for this way of launching, the program that was chosen and no other holds the client end of the pipe. What it does not settle: product code needs its own test of the same property (it must launch with a handle list and close its own copy before it resumes the program), other Windows builds, and N-b and N-e, which have not run. Nothing is switched on.
 
 ### 5.1 The older N-c
 
@@ -517,7 +535,7 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 4. **N-d** (CLI hop, relay-in-container per A-Q1-1206). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
 
-The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc2_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc2_probe.py`); each `--run` path refuses without its owner env value. `nc2_probe.py` has not run. `nc_probe.py` was removed (section 5.0).
+The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc2_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc2_probe.py`); each `--run` path refuses without its owner env value. `nc2_probe.py` ran twice: INCONCLUSIVE, then PASS with a changed helper and rule (section 5.0). `nc_probe.py` was removed (section 5.0).
 
 Build plan Q1 recommended N-d first (`:179`). The owner has not adopted that order: the order above follows A-ND0-1206, and N-d stays after N-a to N-c, for the reason in section 6. Any other order needs the owner's written word before the run.
 

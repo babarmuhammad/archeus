@@ -43,6 +43,7 @@ class FakeApp:
 
 class FakeDoc:
     def __init__(self, app):
+        self.lines, self.item_rows = [], {}     # read by `guarded`
         self.app, self.title, self.log, self.acts = app, '', [], {}
 
     def h(self, title):

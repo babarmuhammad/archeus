@@ -365,16 +365,17 @@ def usage_move(conn, account_id, fed, now):
     w = R.worst({'windows': {w: pct for w, pct in live['windows'].items()
                              if at[w] is None or at[w].timestamp() > now}}, penalty=False)
     cap = R.ceiling(effective_policy(pols[-1].entity), 'task')
-    near = w is not None and w >= cap - R.NEAR
+    mark = R.near_from(cap)
+    near = w is not None and w >= mark
     if near == (a.health == 'CONSTRAINED'):
         return None
     if near:
         return 'near_ceiling', ('usage %g%% is near its %g%% ceiling for tasks (near from %g%%)'
-                                % (w, cap, cap - R.NEAR))
+                                % (w, cap, mark))
     if w is None:
         return 'usage_dropped', 'the usage window reset; its ceiling for tasks is %g%%' % cap
     return 'usage_dropped', ('usage %g%% is no longer near its %g%% ceiling for tasks (near from %g%%)'
-                             % (w, cap, cap - R.NEAR))
+                             % (w, cap, mark))
 
 
 def follow_usage(tx, *, actor, account_id, fed, now):
