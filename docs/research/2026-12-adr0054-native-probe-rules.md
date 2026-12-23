@@ -122,6 +122,12 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ## 3. N-a: loopback connect from a new AppContainer is refused, no exemption
 
+> **Rule change 2026-12-23, before N-a ran (owner answer Q476, which settles fyq992-Q5).** It wins over the text below where they differ.
+> - A curl exit of 28 (timed out) counts like 7 (refused). It was seen before this change: T-064 gave 28, and in the N-d run a loopback connect from a container ended in a timeout. A timeout alone does not show that the connect was stopped, so both exits now need the trace.
+> - The trace is the N-d collector (section 6.0). PASS also needs: curl's connect request in the trace (event 1002 with its PID), no completed connect of curl (1033), the host's control connect in the trace, and no lost event.
+> - FAIL also when the trace shows a completed connect of curl.
+> - INCONCLUSIVE when the trace is missing, lost events, or does not show both connects. Any other curl exit stays INCONCLUSIVE.
+
 **Purpose.** Settles ADR-0054 open point 6 (`ADR-0054.md:91`): an execution cannot reach a TCP port Archeus opens. This is the no-loopback rule of ADR-0054 Decision 3 (`:31`). It is a re-run of T-064 (`BOARD.md:842`) on a fresh profile.
 
 **Preconditions.** Section 2. No slice needed. No owner item beyond A-ADR54-1206.

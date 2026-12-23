@@ -1,4 +1,6 @@
 """N-a probe script: fakes only. No Win32 call is made by any test."""
+import os
+
 import pytest
 
 from archeus.node.appcontainer_spec import ENV_ALLOWLIST
@@ -18,7 +20,7 @@ def boom(*_a, **_k):
 
 class FakeBindings:
     def __init__(self, root, *, exits=(28, 7), identity=(1, SID), head=b'HTTP/1.0 200 OK',
-                 peers=(), loopback=('same', 'same'), raise_at=None):
+                 peers=(), loopback=('same', 'same'), raise_at=None, events=None):
         self.root = root
         self.exits = list(exits)
         self.identity = identity
@@ -27,6 +29,7 @@ class FakeBindings:
         self.loopback = list(loopback)
         self.raise_at = raise_at
         self.log = []
+        self.events = [(1002, os.getpid(), None), (1002, 101, None)] if events is None else events
         self.argv = []
         self.env = []
 
@@ -51,6 +54,14 @@ class FakeBindings:
     def open_listener(self):
         self._step('open_listener')
         return 'listener', LISTEN_PORT
+
+    def trace_start(self, name):
+        self._step('trace_start')
+        return name
+
+    def trace_stop(self, trace):
+        self._step('trace_stop')
+        return [dict(zip(('id', 'pid', 'owner'), e)) for e in self.events], 0
 
     def control_exchange(self, listener, port):
         self._step('control_exchange')
@@ -110,7 +121,8 @@ def run(fake, **kw):
 
 def obs(**over):
     base = {'launch_error': None, 'control_ok': True, 'identity_ok': True, 'curl_exit': 28,
-            'from_child': 0, 'other': 0, 'exemptions_same': True}
+            'from_child': 0, 'other': 0, 'exemptions_same': True, 'attempt_seen': True,
+            'control_seen': True, 'completed': 0, 'events_lost': 0}
     base.update(over)
     return base
 
@@ -170,6 +182,22 @@ def test_exemption_change_is_a_fail_end_to_end(tmp_path):
     assert record['snapshot_same'] is False
 
 
+@pytest.mark.parametrize('events, expect', [
+    ([(1002, os.getpid(), None), (1002, 101, None), (1033, 4, 101)], FAIL),
+    ([(1002, os.getpid(), None)], INCONCLUSIVE),
+    ([(1002, 101, None)], INCONCLUSIVE),
+])
+def test_the_trace_decides_end_to_end(tmp_path, events, expect):
+    assert run(FakeBindings(tmp_path, events=events))['verdict'] == expect
+
+
+def test_a_trace_that_fails_is_inconclusive_and_cleanup_goes_on(tmp_path):
+    fake = FakeBindings(tmp_path, raise_at='trace_stop')
+    record = run(fake)
+    assert record['verdict'] == INCONCLUSIVE and record['trace_error'] == 'RuntimeError'
+    assert 'close_job' in fake.log and 'delete_profile' in fake.log
+
+
 def test_child_connection_is_a_fail_end_to_end(tmp_path):
     record = run(FakeBindings(tmp_path, peers=[100 + 1]))
     assert record['verdict'] == FAIL
@@ -186,7 +214,14 @@ def test_child_connection_is_a_fail_end_to_end(tmp_path):
     ('identity mismatch', {'identity_ok': False}, INCONCLUSIVE),
     ('other host connection', {'other': 1}, INCONCLUSIVE),
     ('curl could not start', {'launch_error': 'CreateProcessW'}, INCONCLUSIVE),
-    ('clean refusal', {}, PASS),
+    ('a completed connect in the trace', {'completed': 1}, FAIL),
+    ('attempt not in the trace', {'attempt_seen': False}, INCONCLUSIVE),
+    ('refused but not in the trace', {'curl_exit': 7, 'attempt_seen': False}, INCONCLUSIVE),
+    ('control not in the trace', {'control_seen': False}, INCONCLUSIVE),
+    ('events lost', {'events_lost': 1}, INCONCLUSIVE),
+    ('no trace', {'events_lost': None}, INCONCLUSIVE),
+    ('refused', {'curl_exit': 7}, PASS),
+    ('timed out, owner answer Q476', {}, PASS),
 ])
 def test_verdict_table(case, over, expect):
     assert P.verdict(obs(**over)) == expect, case
@@ -222,11 +257,7 @@ def test_record_redacts_sid_and_writes_verdict(tmp_path):
     assert record['snapshot_same'] is True
 
 
-# OWNER: rules revision 2026-12-07 (docs/research/2026-12-adr0054-native-probe-rules.md section 3):
-# PASS only when curl exits 7 (could not connect). verdict() still passes any non-zero exit, and
-# the pinned tests above expect PASS on 28, so this stays strict xfail until the owner confirms.
-@pytest.mark.xfail(strict=True, reason='OWNER: verdict() still passes any non-zero curl exit')
-@pytest.mark.parametrize('exit_code', [28, 6, 3])
+@pytest.mark.parametrize('exit_code', [6, 3])
 def test_a_curl_exit_that_is_not_a_connect_failure_is_inconclusive(exit_code):
     assert P.verdict(obs(curl_exit=exit_code)) == INCONCLUSIVE
 

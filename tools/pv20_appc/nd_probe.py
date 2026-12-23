@@ -14,7 +14,6 @@ import re
 import secrets
 import shutil
 import socket
-import subprocess
 import sys
 import tempfile
 import threading
@@ -36,7 +35,6 @@ BROKER_TOKEN = 'nd-synthetic-broker-token'
 ANSWER = 'ND-STUB-ANSWER-7'
 RELAY_STAGE = re.compile(r'relay stage (\d) (.*)')
 RELAY_FAULT = re.compile(r'relay fault (.*)')
-NO_WINDOW = 0x08000000
 
 
 def plan(cli, relay):
@@ -291,7 +289,6 @@ def native_bindings(container=True):
 
     base = na_probe.native_bindings()
     k32 = C.WinDLL('kernel32', use_last_error=True)
-    adv = C.WinDLL('advapi32', use_last_error=True)
     k32.CreateNamedPipeW.argtypes = [W.LPCWSTR] + [W.DWORD] * 6 + [C.c_void_p]
     k32.CreateNamedPipeW.restype = W.HANDLE
     k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
@@ -299,8 +296,6 @@ def native_bindings(container=True):
     k32.CloseHandle.argtypes = [W.HANDLE]
     k32.FlushFileBuffers.argtypes = [W.HANDLE]
     k32.QueryInformationJobObject.argtypes = [W.HANDLE, C.c_int, C.c_void_p, W.DWORD, C.c_void_p]
-    adv.ControlTraceW.argtypes = [C.c_uint64, W.LPCWSTR, C.c_void_p, W.ULONG]
-    adv.ControlTraceW.restype = W.ULONG
     bad = W.HANDLE(-1).value
 
     def query(job, cls, buf):
@@ -361,46 +356,6 @@ def native_bindings(container=True):
             buf = (W.DWORD * 12)()      # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.TotalProcesses
             query(job, 1, buf)
             return buf[9]
-
-        def trace_start(self, name):
-            path = os.path.join(tempfile.gettempdir(), name + '.etl')
-            done = subprocess.run(['logman', 'start', name, '-p', 'Microsoft-Windows-TCPIP', '-o', path,
-                                   '-bs', '256', '-nb', '16', '128', '-ets'],
-                                  capture_output=True, creationflags=NO_WINDOW)
-            if done.returncode:
-                raise ProbeStepError('logman start', done.returncode)
-            return name, path
-
-        def trace_stop(self, trace):
-            name, path = trace
-            size = 120 + 2 * 2048       # EVENT_TRACE_PROPERTIES plus room for both names
-            buf = C.create_string_buffer(size)
-            C.c_uint32.from_buffer(buf, 0).value = size
-            C.c_uint32.from_buffer(buf, 112).value = 120
-            C.c_uint32.from_buffer(buf, 116).value = 120 + 2048
-            try:
-                rc = adv.ControlTraceW(0, name, buf, 1)
-                if rc:
-                    subprocess.run(['logman', 'stop', name, '-ets'], capture_output=True,
-                                   creationflags=NO_WINDOW, timeout=30)
-                    raise ProbeStepError('ControlTraceW', rc)
-                return self.read_trace(path), (C.c_uint32.from_buffer(buf, 88).value
-                                               + C.c_uint32.from_buffer(buf, 96).value)
-            finally:
-                Path(path).unlink(missing_ok=True)      # it holds other programs' connections
-
-        def read_trace(self, path):
-            script = ("Get-WinEvent -FilterHashtable @{Path='%s';Id=1002,1033} -Oldest | ForEach-Object "
-                      "{ '{0} {1} {2}' -f $_.Id, $_.ProcessId, ([regex]::Match($_.Message,"
-                      "'PID = (\\d+)').Groups[1].Value) }" % path)
-            out = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
-                                 capture_output=True, text=True, creationflags=NO_WINDOW, timeout=180).stdout
-            events = []
-            for line in out.splitlines():
-                f = line.split()
-                events.append({'id': int(f[0]), 'pid': int(f[1]),
-                               'owner': int(f[2]) if len(f) > 2 else None})
-            return events
 
     native = Native()
     native.container = container

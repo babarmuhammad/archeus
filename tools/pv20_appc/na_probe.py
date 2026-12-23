@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from archeus.node.appcontainer_spec import launch_spec
@@ -24,6 +25,7 @@ CURL = r'C:\Windows\System32\curl.exe'
 TIMEOUT_S = 30
 POLL_S = 0.5
 SID_REDACTED = 'S-1-15-2-<per-run>'
+NOT_CONNECTED = (7, 28)         # curl: refused, timed out (owner answer Q476)
 CONTROL_HEAD = b'HTTP/1.0 200'
 NO_WINDOW = 0x08000000
 
@@ -33,6 +35,7 @@ def plan(curl):
         'profile: %s<random>, zero capability SIDs' % PROFILE_PREFIX,
         'job: unnamed, kill-on-close',
         'listener: 127.0.0.1 ephemeral port, owned by the probe',
+        'collector: ETW Microsoft-Windows-TCPIP, around the control and both children',
         'control: host GET to the listener, listener answers HTTP/1.0 200 (not counted)',
         'child 1: %s -m 5 --noproxy * http://127.0.0.1:<listener port>/ (create suspended, '
         'assign to job, resume, read token, poll and wait %ss)' % (curl, TIMEOUT_S),
@@ -63,10 +66,11 @@ def same_identity(observed, sid):
 
 
 def verdict(obs):
-    if not obs['exemptions_same'] or obs['from_child'] > 0:
+    if not obs['exemptions_same'] or obs['from_child'] > 0 or obs['completed']:
         return FAIL
     if (obs['launch_error'] or not obs['control_ok'] or obs['identity_ok'] is not True
-            or obs['curl_exit'] in (None, 0) or obs['other'] > 0):
+            or obs['curl_exit'] not in NOT_CONNECTED or obs['other'] > 0
+            or not (obs['attempt_seen'] and obs['control_seen']) or obs['events_lost'] != 0):
         return INCONCLUSIVE
     return PASS
 
@@ -103,14 +107,17 @@ def run_na(b, curl, record):
     name = PROFILE_PREFIX + secrets.token_hex(6)
     record.update(probe='N-a', profile=name, sid=SID_REDACTED)
     obs = {'launch_error': None, 'control_ok': False, 'identity_ok': None, 'curl_exit': None,
-           'from_child': 0, 'other': 0, 'exemptions_same': True}
+           'from_child': 0, 'other': 0, 'exemptions_same': True, 'attempt_seen': False,
+           'control_seen': False, 'completed': 0, 'events_lost': None}
     before = b.snapshot()
-    sid = root = job = listener = None
+    sid = root = job = listener = trace = child = None
+    events = []
     try:
         sid, root = b.create_profile(name)
         record.setdefault('probe_roots', []).append(str(root))
         job = b.create_job()
         listener, port = b.open_listener()
+        trace = b.trace_start(name)
         obs['control_ok'] = b.control_exchange(listener, port).startswith(CONTROL_HEAD)
         child = launch(b, job, sid, root, curl_argv(curl, port), 'listener')
         obs['identity_ok'] = same_identity(b.identity_of(child), sid)
@@ -124,11 +131,20 @@ def run_na(b, curl, record):
         obs['launch_error'] = err.step
         record['error'] = {'step': err.step, 'code': err.code}
     finally:
+        try:
+            if trace is not None:
+                events, obs['events_lost'] = b.trace_stop(trace)
+        except Exception as exc:        # no trace: INCONCLUSIVE, and the cleanup goes on
+            record['trace_error'] = type(exc).__name__
         if job is not None:
             b.close_job(job)
         if listener is not None:
             b.close_listener(listener)
         record['deleted'] = b.delete_profile(name)
+    pid = child['pid'] if child else None
+    obs['attempt_seen'] = any(e['id'] == 1002 and e['pid'] == pid for e in events)
+    obs['control_seen'] = any(e['id'] == 1002 and e['pid'] == os.getpid() for e in events)
+    obs['completed'] = sum(1 for e in events if e['id'] == 1033 and e['owner'] == pid)
     after = b.snapshot()
     obs['exemptions_same'] = before['loopback'] == after['loopback']
     record['snapshot_same'] = before == after
@@ -197,6 +213,10 @@ def native_bindings():
             if len(parts) == 5 and parts[0] == 'TCP' and parts[1] == local and parts[2] == foreign:
                 return int(parts[4])
         return None
+
+    ControlTraceW = C.WinDLL('advapi32').ControlTraceW
+    ControlTraceW.argtypes = [C.c_uint64, W.LPCWSTR, C.c_void_p, W.ULONG]
+    ControlTraceW.restype = W.ULONG
 
     class NativeBindings:
         def create_profile(self, name):
@@ -380,6 +400,46 @@ def native_bindings():
                     'profiles': run(['reg', 'query', r'HKCU\Software\Classes\Local Settings'
                                      r'\Software\Microsoft\Windows\CurrentVersion'
                                      r'\AppContainer\Mappings'])}
+
+        def trace_start(self, name):
+            path = os.path.join(tempfile.gettempdir(), name + '.etl')
+            done = subprocess.run(['logman', 'start', name, '-p', 'Microsoft-Windows-TCPIP', '-o', path,
+                                   '-bs', '256', '-nb', '16', '128', '-ets'],
+                                  capture_output=True, creationflags=NO_WINDOW)
+            if done.returncode:
+                raise ProbeStepError('logman start', done.returncode)
+            return name, path
+
+        def trace_stop(self, trace):
+            name, path = trace
+            size = 120 + 2 * 2048       # EVENT_TRACE_PROPERTIES plus room for both names
+            buf = C.create_string_buffer(size)
+            C.c_uint32.from_buffer(buf, 0).value = size
+            C.c_uint32.from_buffer(buf, 112).value = 120
+            C.c_uint32.from_buffer(buf, 116).value = 120 + 2048
+            try:
+                rc = ControlTraceW(0, name, buf, 1)
+                if rc:
+                    subprocess.run(['logman', 'stop', name, '-ets'], capture_output=True,
+                                   creationflags=NO_WINDOW, timeout=30)
+                    raise ProbeStepError('ControlTraceW', rc)
+                return self.read_trace(path), (C.c_uint32.from_buffer(buf, 88).value
+                                               + C.c_uint32.from_buffer(buf, 96).value)
+            finally:
+                Path(path).unlink(missing_ok=True)      # it holds other programs' connections
+
+        def read_trace(self, path):
+            script = ("Get-WinEvent -FilterHashtable @{Path='%s';Id=1002,1033} -Oldest | ForEach-Object "
+                      "{ '{0} {1} {2}' -f $_.Id, $_.ProcessId, ([regex]::Match($_.Message,"
+                      "'PID = (\\d+)').Groups[1].Value) }" % path)
+            out = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script],
+                                 capture_output=True, text=True, creationflags=NO_WINDOW, timeout=180).stdout
+            events = []
+            for line in out.splitlines():
+                f = line.split()
+                events.append({'id': int(f[0]), 'pid': int(f[1]),
+                               'owner': int(f[2]) if len(f) > 2 else None})
+            return events
 
     return NativeBindings()
 
