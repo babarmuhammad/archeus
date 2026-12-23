@@ -2678,6 +2678,8 @@ def session_mission(app, doc, x):
     doc.add('  ' + (app.st.paint('Continues mission: ') + T(app, title) if now
                     else app.st.paint('Not for a mission.')),
             target=open_('mission', now) if now else None)
+    if x['mode'] == 'headless':              # the record of an execution, not a choice
+        return
     if not app.can('control'):
         doc.hint('This client does not hold the “control” scope.')
         return

@@ -122,6 +122,13 @@ def test_link_change_take_back_and_the_refusal():
     assert app.status[2] and 'not of this project' in app.status[0]
 
 
+def test_an_execution_keeps_the_mission_it_ran_for():
+    app = _app([_session('ses_a', project_id='prj_1', mission_id='msn_1', mode='headless')],
+               route=ONE)
+    assert 'Continues mission: Repair the lamp' in _text(app)
+    assert _act(app, 'Change mission') is None and _act(app, 'Not for a mission') is None
+
+
 def test_without_control_no_link_command_and_the_reason():
     app = _app([_session('ses_a', project_id='prj_1')], scopes=('observe',), route=ONE)
     assert _act(app, 'Continue mission') is None

@@ -920,7 +920,7 @@ function SessionMission({ x }: { x: Session }) {
           'This session is not for a mission.'
         )}
       </p>
-      {!can('control') ? (
+      {x.mode === 'headless' /* the record of an execution, not a choice */ ? null : !can('control') ? (
         <p className="hint">This client does not hold the “control” scope.</p>
       ) : (
         <>
