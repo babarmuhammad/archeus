@@ -54,6 +54,15 @@ def _on_chain(r, chain):
     return r['scope_ref'] is not None and chain.get(level) == r['scope_ref']
 
 
+def in_force(r, ctx):
+    """Is rule *r* set for this context's scope and not expired?"""
+    now = ctx.get('now')
+    return (_on_chain(r, ctx.get('chain') or {})
+            # no clock: an expiring allow cannot be shown live, so it is dropped, not granted
+            and not (r.get('expires_at') and (r['expires_at'] <= now if now
+                                              else r['decision'] in ('ALLOW', R.AWB))))
+
+
 def candidate_rules(ctx):
     """Every rule the context can see: built-in, expanded profiles, user rules.
     `ctx['candidates']` replaces all of them: a recorded decision's own
@@ -71,13 +80,8 @@ def candidate_rules(ctx):
 
 def _one(action, cls, ctx):
     stage = ctx.get('stage', 'plan')
-    chain, now = ctx.get('chain') or {}, ctx.get('now')
-    applicable = [
-        r for r in candidate_rules(ctx)
-        if r['action_class'] == cls and _on_chain(r, chain) and R.matches(r, action)
-        # no clock: an expiring allow cannot be shown live, so it is dropped, not granted
-        and not (r.get('expires_at') and (r['expires_at'] <= now if now
-                                          else r['decision'] in ('ALLOW', R.AWB)))]
+    applicable = [r for r in candidate_rules(ctx)
+                  if r['action_class'] == cls and in_force(r, ctx) and R.matches(r, action)]
     task_classes = ctx.get('task_classes')
     if stage != 'plan' and task_classes is not None and cls not in task_classes:
         applicable.append(dict(R.TASK_CONTRACT, action_class=cls))

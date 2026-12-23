@@ -158,6 +158,21 @@ def test_a_command_a_rule_asks_about_asks_every_time(x, match):
     _asks(x, mid, 2)
 
 
+@pytest.mark.parametrize('kind', ('other mission', 'expired', 'other class'))
+def test_a_path_rule_that_does_not_apply_here_does_not_stop_the_yes(x, kind):
+    other = x.ready(task('t1', 'write_repo'), title='N')
+    where = {'other mission': ('MISSION', 'exec', {'scope_ref': other}),
+             'expired': ('USER', 'exec', {'expires_at': '2001-01-01T00:00:00.000Z'}),
+             'other class': ('USER', 'web', {})}[kind]
+    level, cls, more = where
+    x.rule(level, cls, 'ASK', match={'path_glob': 'secrets/**'}, **more)
+    x.scenarios['t1'] = [_bash('npm test'), _bash('npm test'), DONE]
+    mid = x.ready_approved(task('t1', *CLASSES))
+    x.decide(_asks(x, mid, 1))
+    x.drive(mid, ended(x, x.exe(mission_id=mid).id))
+    assert len(_actions(x, mid)) == 1
+
+
 def _replan(x, mid, command):
     """The failed mission gets a new plan whose one task runs *command*; return its run."""
     x.drive(mid, lambda: x.m(mid).state == 'REPLANNING')
@@ -271,7 +286,8 @@ def test_after_the_rules_change_it_asks_again(remembered):
     assert len(_actions(x, mid)) == 2
 
 
-def test_a_later_no_to_the_same_command_ends_the_yes(remembered):
+@pytest.mark.parametrize('when', ('later', 'same millisecond'))
+def test_a_later_no_to_the_same_command_ends_the_yes(remembered, when):
     """Two runs can wait for the same command at once: one yes, then one no."""
     x, mid, serve = remembered
     (yes,) = _actions(x, mid)
@@ -279,7 +295,8 @@ def test_a_later_no_to_the_same_command_ends_the_yes(remembered):
     def refuse(tx, actor):
         no = entities.Approval(**dict(yes.to_dict(), id=ids.new_id('approval'), subject=yes.subject,
                                       execution_id=None, state='REJECTED', decision='reject',
-                                      decided_at='2999-01-01T00:00:00.000Z'))
+                                      decided_at='2999-01-01T00:00:00.000Z' if when == 'later'
+                                      else yes.decided_at))
         tx.insert(no, actor=actor)
         tx.append(new_event('approval.requested', Ref('approval', no.id), actor, payload={}))
     x.do(refuse)

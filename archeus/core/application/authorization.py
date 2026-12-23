@@ -37,6 +37,7 @@ from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.instants import ZONE, instant
 from ..domain.values import Ref
+from ..policy import engine
 from ..policy import rules as R
 from . import lifecycle
 
@@ -1059,7 +1060,9 @@ def _vetted_would_pass(policy, action, ctx, branch):
     """Would the rules allow this command if Archeus could vet it: plain `exec` in the task's
     folder, still judged as every class the task holds? A restrictive rule about a path, host or
     environment cannot be ruled out for an unvetted command, so it counts as asking."""
-    if any(r['decision'] in R.RESTRICTIVE
+    classes = {'exec', *(ctx['task_classes'] or ())}
+    if any(r['decision'] in R.RESTRICTIVE and r['action_class'] in classes
+           and engine.in_force(r, ctx)
            and set(r.get('match') or ()) - {'command_glob', 'branch_glob'} for r in ctx['rules']):
         return False
     vetted = Action(action_class='exec', target=action.target, argv=action.argv, paths=('.',),
@@ -1070,12 +1073,14 @@ def _vetted_would_pass(policy, action, ctx, branch):
 
 def _remembered(conn, mission_id, action, cwd, policy_version, now):
     """The user's yes of this mission to exactly this action from this folder, or None. Their
-    latest answer counts: two runs may have asked at once, and a no after the yes ends it."""
+    latest answer counts: two runs may have asked at once, and a no after the yes (or in the
+    same millisecond) ends it."""
     asked = [r.entity for r in rows.where(conn, entities.Approval, mission_id=mission_id)
              if r.entity.kind == 'action' and r.entity.decision
              and r.entity.presented.get('remember') == cwd
              and [x['action'] for x in r.entity.items] == [action]]
-    a = max(asked, key=lambda a: a.decided_at or '', default=None)
+    a = max(asked, key=lambda a: (a.decided_at or '', a.decision != 'approve'),
+            default=None)
     if (a is not None and a.decision == 'approve'
             and (a.state == 'CONSUMED' or a.state == 'APPROVED' and a.expires_at
                  and a.expires_at > now)
