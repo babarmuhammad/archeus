@@ -78,7 +78,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'knowledge.confirm', 'knowledge.forget',
                        'knowledge.import_meeting', 'knowledge.record_feedback',
                        'knowledge.reject', 'knowledge.request_consolidation', 'knowledge.retract',
-                       'knowledge.supersede', 'loadable.switch',
+                       'knowledge.supersede', 'loadable.switch', 'loadable.switch_off',
                        'optins.set_opt_in', 'own_calls.decide_provider_terms',
                        'req.api.authorization.create_rule', 'req.api.authorization.decide',
                        'req.api.authorization.decide_by_message',

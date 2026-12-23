@@ -21,7 +21,7 @@ from .test_spa_p16 import Checks, _go, _mission, _open
 
 def _section(page):
     return page.locator('section', has=page.get_by_role(
-        'heading', name='What executions may load from their settings sources', exact=True))
+        'heading', name='What runs started by Archeus may load', exact=True))
 
 
 def _write(path, obj):
@@ -50,8 +50,14 @@ def test_what_is_installed_is_listed_and_switched_from_the_list(browser, core, t
     _go(page, '#/control/resources')
     row = _section(page).locator('[data-loadable="mcp:%s"]' % name)
     row.wait_for()
-    check('Off' in row.inner_text(), 'off until switched on')
-    check('runs Archeus starts' in _section(page).inner_text(), 'what the switch means')
+    check('not switched on here' in row.inner_text(), 'off until switched on')
+    check('A run Archeus starts' in _section(page).inner_text(), 'what the switch means')
+    own = _section(page).locator('[data-loadable="source:user"]')
+    check(own.inner_text().startswith('This account’s settings'), 'the row starts with its name')
+    own.get_by_role('button', name='Switch on this account’s settings').click()
+    own.get_by_role('dialog').wait_for()
+    check('does not count' in own.get_by_role('dialog').inner_text(), 'it says what is not counted')
+    own.get_by_role('dialog').get_by_role('button', name='Cancel').click()
     check('secret-cmd' not in page.content(), 'no command line in the page')
     row.get_by_role('button', name='Switch on %s' % name).click()
     dialog = row.get_by_role('dialog')
@@ -70,12 +76,12 @@ def test_what_is_installed_is_listed_and_switched_from_the_list(browser, core, t
         'owner_id': core.http('GET', '/v1/accounts').json()['accounts'][0]['id'], 'kind': 'mcp',
         'name': name, 'opted_in': True, 'idempotency_key': 'k-%f' % time.time()})
     assert r.status == 200, r.body
-    wait(page, lambda: row.locator('strong').inner_text() == 'On',
+    wait(page, lambda: '· switched on here' in row.inner_text(),
          what='a switch made elsewhere reaches the open list')
     check(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),
           'nothing wider than the screen')
     check(not errors, 'no console error: %s' % errors)
-    assert check.n == 8
+    assert check.n == 10
     context.close()
 
 

@@ -744,6 +744,10 @@ export interface LoadableItem {
   skills: string[];
   confirm: string | null;
   digest: string | null;
+  title: string;
+  state: string;
+  elsewhere: string | null;
+  opt_in_id: string | null;
 }
 
 export interface Meeting {
@@ -1817,6 +1821,7 @@ export interface SetOptInRequest {
   expected_version?: number | null;
   digest?: string;
   shown_digest?: string;
+  opt_in_id?: string;
   idempotency_key: string;
 }
 

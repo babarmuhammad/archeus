@@ -104,8 +104,9 @@ def test_what_is_installed_is_listed_with_its_true_state(w):
     assert got['plugin', 'tool@mkt']['skills'] == ['fmt']
     assert got['plugin', 'tool@mkt']['brings'] == '1 hook, 1 MCP server (never started), 1 skill'
     assert 'tool@mkt' in got['plugin', 'tool@mkt']['confirm']
-    assert got['mcp', 'gh']['confirm'] and got['plugin', 'docs@mkt']['confirm'] is None
-    assert got['source', 'user']['confirm']                      # it has a hook
+    assert all(i['confirm'] for i in got.values())               # switching on always asks
+    assert got['source', 'user']['title'] == 'this account’s settings'
+    assert {i['state'] for i in got.values()} == {'not switched on here'}
 
     prj = _items(w, w.prj)
     assert {('source', 'project'), ('source', 'local'), ('mcp', 'db'), ('plugin', 'tool@mkt'),
@@ -143,7 +144,7 @@ def test_a_plugin_its_settings_source_loads_is_on_and_cannot_be_switched_alone(w
     assert _items(w, w.acc)['plugin', 'tool@mkt']['on'] is False
     _switch(w, w.acc, 'source', 'user', True)
     got = _items(w, w.acc)['plugin', 'tool@mkt']
-    assert got['on'] and not got['opted_in'] and 'user settings' in got['fixed']
+    assert got['on'] and not got['opted_in'] and 'this account’s settings' in got['fixed']
     _write(os.path.join(w.account_home, 'settings.json'), {'enabledPlugins': {'ghost@mkt': True}})
     ghost = _items(w, w.acc)['plugin', 'ghost@mkt']
     assert not ghost['on'] and ghost['fixed'] == 'It is not installed.'
@@ -211,3 +212,153 @@ def test_an_unknown_owner_is_not_found(w):
     assert _get(w, w.acc).status == 200
     for owner in (ids.new_id('account'), ids.new_id('project'), 'nobody', ''):
         assert _get(w, owner).status == 404, owner
+
+
+def _account(w, label, plugins):
+    """A second account with its own login folder and plugin copies."""
+    home = os.path.join(w.tmp, label)
+    index = {}
+    for name, files in plugins.items():
+        index[name] = [{'installPath': _plugin(home, name, files)}]
+    _write(os.path.join(home, 'plugins', 'installed_plugins.json'),
+           {'version': 2, 'plugins': index})
+    return _post(w, '/v1/accounts', harness_id='fake', label=label, auth_kind='api_key',
+                 home_ref=home).json()['id']
+
+
+def test_switching_on_asks_even_when_nothing_was_counted(w):
+    # a command setting, a hooks file named by path and an http hook are none of them counted
+    _write(os.path.join(w.account_home, 'settings.json'), {'apiKeyHelper': 'run x'})
+    _account(w, 'other', {
+        'byname@mkt': {'.claude-plugin/plugin.json': {'hooks': './h.json'},
+                       'h.json': {'hooks': HOOKS}},
+        'web@mkt': {'hooks/hooks.json': {'hooks': {'Stop': [{'hooks': [
+            {'type': 'http', 'url': 'https://example.invalid'}]}]}}}})
+    for owner in (w.acc, w.prj):
+        for key, i in _items(w, owner).items():
+            assert i['confirm'], (owner, key)
+            if i['kind'] != 'mcp':
+                assert 'Archeus does not count' in i['confirm'], (owner, key)
+
+
+def test_a_projects_plugin_is_judged_by_every_installed_copy(w):
+    _account(w, 'other', {'docs@mkt': {'hooks/hooks.json': {'hooks': HOOKS},
+                                       'skills/extra/SKILL.md': '# extra'}})
+    got = _items(w, w.prj)['plugin', 'docs@mkt']
+    assert '1 hook' in got['brings'] and got['skills'] == ['extra', 'write']
+    assert 'copies differ' in got['note'] and '1 hook' in got['confirm']
+
+
+def test_a_plugin_no_copy_of_which_can_be_read_has_unknown_contents(w):
+    _write(os.path.join(w.account_home, 'plugins', 'cache', 'docs', '.claude-plugin',
+                        'plugin.json'), '{broken')
+    got = _items(w, w.prj)['plugin', 'docs@mkt']
+    assert got['brings'] == 'contents that are not known'
+    assert 'could not read what it brings' in got['confirm'] and 'Counted' not in got['confirm']
+
+
+def test_the_list_says_who_else_has_it_switched_on(w):
+    _switch(w, w.acc, 'plugin', 'tool@mkt', True)
+    got = _items(w, w.prj)['plugin', 'tool@mkt']
+    assert got['state'] == 'not switched on here'
+    assert got['elsewhere'] == 'Also switched on for account Work.'
+    assert _next_run(w)['plugin_dirs']                          # and the run does load it
+    assert _items(w, w.acc)['plugin', 'tool@mkt']['elsewhere'] is None
+    _switch(w, w.acc, 'plugin', 'tool@mkt', False)
+    _switch(w, w.prj, 'plugin', 'tool@mkt', True)
+    got = _items(w, w.acc)['plugin', 'tool@mkt']
+    assert got['state'] == 'not switched on here'
+    assert got['elsewhere'] == 'Also switched on for project p.'
+    assert _next_run(w)['plugin_dirs']
+
+
+def test_a_plugin_loaded_through_the_others_settings_is_said(w):
+    _write(os.path.join(w.account_home, 'settings.json'), {'enabledPlugins': {'tool@mkt': True}})
+    _switch(w, w.acc, 'source', 'user', True)
+    assert _items(w, w.prj)['plugin', 'tool@mkt']['elsewhere'] \
+        == 'Also switched on for account Work.'
+
+
+def test_a_server_of_the_same_name_elsewhere_is_said(w):
+    _write(os.path.join(w.root, '.mcp.json'), {'mcpServers': {'gh': {'command': 'x'}}})
+    _switch(w, w.acc, 'mcp', 'gh', True)
+    got = _items(w, w.prj)['mcp', 'gh']
+    assert 'account Work' in got['elsewhere'] and 'same name' in got['elsewhere']
+    _switch(w, w.acc, 'mcp', 'gh', False)
+    _switch(w, w.prj, 'mcp', 'gh', True, shown_digest=got['digest'])
+    got = _items(w, w.acc)['mcp', 'gh']
+    assert 'project p' in got['elsewhere'] and 'same name' in got['elsewhere']
+
+
+def test_a_projects_plugin_names_the_accounts_that_load_it(w):
+    _account(w, 'bare', {})
+    _switch(w, w.prj, 'plugin', 'tool@mkt', True)
+    got = _items(w, w.prj)['plugin', 'tool@mkt']
+    assert got['on'] and 'only on account Work' in got['note']
+
+
+def test_a_settings_row_counts_the_hooks_of_its_plugins(w):
+    _write(os.path.join(w.account_home, 'settings.json'), {'enabledPlugins': {'tool@mkt': True}})
+    got = _items(w, w.acc)['source', 'user']
+    assert '1 hook from its plugins' in got['brings']
+
+
+def test_a_managed_plugin_that_is_opted_in_can_be_switched_off(w, tmp_path, monkeypatch):
+    _write(str(tmp_path / 'managed.json'), {'enabledPlugins': {'tool@mkt': True}})
+    monkeypatch.setattr(sources, 'MANAGED', str(tmp_path / 'managed.json'))
+    _switch(w, w.acc, 'plugin', 'tool@mkt', True)
+    got = _items(w, w.acc)['plugin', 'tool@mkt']
+    assert got['fixed'] is None and got['opted_in'] and got['state'] == 'always on'
+    assert 'Managed settings' in got['note']
+
+
+def test_a_long_skill_name_is_cut(w):
+    _account(w, 'long', {'l@mkt': {
+        '.claude-plugin/plugin.json': {'skills': 'one'},
+        'one/SKILL.md': 'name: ' + 'n' * 500 + '\n---\n'}})
+    (name,) = _items(w, w.prj)['plugin', 'l@mkt']['skills']
+    assert len(name) == sources.NAME_MAX
+
+
+def test_a_name_that_cleaning_alters_can_still_be_switched_off(w):
+    secret = 'sk-abcdefgh12345678'
+    _switch(w, w.acc, 'plugin', secret, True)
+    r = _get(w, w.acc)
+    assert secret not in (r.body if isinstance(r.body, str) else r.body.decode('utf-8'))
+    (item,) = [i for i in r.json()['items'] if i['opted_in']]
+    assert item['name'] != secret and item['opt_in_id'] and not item['fixed']
+    done = _switch(w, w.acc, 'plugin', item['name'], False, opt_in_id=item['opt_in_id'])
+    assert done.status == 200, done.body
+    assert not [o for o in w.http('GET', '/v1/opt-ins').json()['opt_ins'] if o['opted_in']]
+
+
+def test_an_id_switches_off_only_its_owners_row_and_never_on(w):
+    row = _switch(w, w.acc, 'mcp', 'gh', True).json()['opt_in']
+    for owner, on in ((w.prj, False), (w.acc, True)):
+        r = w.http('POST', '/v1/opt-ins', body={
+            'owner_id': owner, 'kind': 'mcp', 'name': 'gh', 'opted_in': on,
+            'opt_in_id': row['id'], 'idempotency_key': ids.new_ulid()})
+        assert r.status in (400, 404), r.body
+    assert w.http('GET', '/v1/opt-ins').json()['opt_ins'][0]['opted_in']
+
+
+def test_the_isolated_sentence_is_shown_only_where_such_a_run_can_happen(w, monkeypatch):
+    from archeus.node import isolation
+    assert not any('sealed off' in n for n in _get(w, w.acc).json()['notes'])
+    monkeypatch.setattr(isolation, 'PRODUCTION_DISPATCH_ENABLED', True)
+    assert any('sealed off' in n for n in _get(w, w.acc).json()['notes'])
+
+
+def test_the_sentence_about_two_servers_of_one_name_is_what_a_run_gets(w):
+    _write(os.path.join(w.root, '.mcp.json'), {'mcpServers': {'gh': {'command': 'projects'}}})
+    _switch(w, w.prj, 'mcp', 'gh', True, shown_digest=_items(w, w.prj)['mcp', 'gh']['digest'])
+
+    def used():
+        servers = _next_run(w)['mcp_servers']
+        return sources.mcp_config(w.account_home, w.root, servers)['mcpServers']['gh']['command']
+
+    assert used() == 'projects'                  # the account's is not switched on
+    _switch(w, w.acc, 'mcp', 'gh', True)
+    assert used() == SERVER['command']           # both on: the account's
+    assert 'when both are switched on' in _items(w, w.acc)['mcp', 'gh']['elsewhere']
+    assert 'not this one' in _items(w, w.prj)['mcp', 'gh']['elsewhere']

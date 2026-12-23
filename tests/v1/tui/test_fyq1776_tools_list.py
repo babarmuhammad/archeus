@@ -8,7 +8,9 @@ from .test_acceptance import _StubApp
 def _item(kind, name, **kw):
     return dict({'kind': kind, 'name': name, 'from': 'the account’s .claude.json', 'on': False,
                  'opted_in': False, 'fixed': None, 'note': None, 'brings': '', 'skills': [],
-                 'confirm': None, 'digest': None}, **kw)
+                 'confirm': None if kw.get('fixed') else 'Switch on %s?' % name, 'digest': None, 'title': name, 'elsewhere': None,
+                 'opt_in_id': None,
+                 'state': 'switched on here' if kw.get('on') else 'not switched on here'}, **kw)
 
 
 def _listing(owner, items, **kw):
@@ -26,7 +28,10 @@ def _app(scopes=('observe', 'control', 'admin')):
             _item('mcp', 'gh', confirm='Switch on the MCP server gh?'),
             _item('plugin', 'old@mkt', on=True, opted_in=True, skills=['fmt'],
                   brings='1 skill'),
-            _item('plugin', 'x@mkt', on=True, fixed='Loaded with the user settings.')],
+            _item('plugin', 'x@mkt', on=True, fixed='Loaded with the user settings.'),
+            _item('source', 'user', title='this account’s settings', confirm='Switch on it?',
+                  elsewhere='Also switched on for project p.'),
+            _item('plugin', '[redacted]', on=True, opted_in=True, opt_in_id='opi_9')],
             unreadable=[{'file': 'settings.json', 'error': 'not JSON'}]),
         endpoints.list_loadable(owner='prj_1'): _listing('prj_1', [
             _item('mcp', 'db', digest='a' * 64, confirm='Switch on db?')]),
@@ -56,7 +61,11 @@ def test_the_list_says_each_items_state_and_switches_it():
     text = _text(app)
     assert 'gh' in text and 'fmt' in text and 'Loaded with the user settings.' in text
     assert 'settings.json' in text and 'not JSON' in text
-    assert 'runs Archeus starts' in text
+    assert 'What runs started by Archeus may load' in text
+    assert 'This account’s settings not switched on here' in ' '.join(text.replace('·', ' ').split())
+    assert 'Also switched on for project p.' in text
+    for word in ('execution', 'materialised', 'source'):
+        assert word not in text.split('What runs started')[1].split('Recent routing')[0]
     assert not any(a['ident'].endswith(':x@mkt') for x in app._doc.lines for a in x['acts'])
 
     app.press(_row_act(app, 'old@mkt', 'Switch off'))
@@ -70,6 +79,11 @@ def test_the_list_says_each_items_state_and_switches_it():
     assert app.mode['kind'] == 'confirm' and not app.sent
     app.handle(('char', 'y'))
     assert app.sent[0][1]['opted_in'] is True and 'shown_digest' not in app.sent[0][1]
+
+    app.sent.clear()
+    app.frame()
+    app.press(_row_act(app, '[redacted]', 'Switch off'))
+    assert app.sent[0][1]['opt_in_id'] == 'opi_9'
 
     app.sent.clear()
     app.press(next(a for a in app._doc.acts if a['key'] == 'O'))

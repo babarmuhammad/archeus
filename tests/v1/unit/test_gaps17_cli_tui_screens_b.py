@@ -215,17 +215,22 @@ def test_resources_section_nothing_to_switch(seams):
     assert ('empty', 'Nothing to switch here.') in doc.log
 
 
-@pytest.mark.parametrize('on,state,key', [(True, 'on', 'F'), (False, 'off', 'S')])
+@pytest.mark.parametrize('on,state,key', [(True, 'switched on here', 'F'),
+                                          (False, 'not switched on here', 'S')])
 def test_resources_section_item_state_and_switch(seams, on, state, key):
-    x = {'kind': 'mcp', 'name': 'lint', 'from': '.mcp.json', 'on': on, 'opted_in': on,
-         'fixed': None, 'note': None, 'brings': '', 'skills': [], 'confirm': None, 'digest': None}
+    x = {'kind': 'mcp', 'name': 'lint', 'title': 'lint', 'from': '.mcp.json', 'on': on,
+         'opted_in': on, 'state': '%s here' % ('switched on' if on else 'not switched on'),
+         'fixed': None, 'note': None, 'brings': '', 'skills': [],
+         'confirm': 'Switch on the MCP server lint?', 'digest': None, 'elsewhere': None, 'opt_in_id': None}
     doc, offered = FakeDoc(_loadable([x])), []
     doc.acts = []
     doc.add = lambda text='', target=None, acts=None: (
         doc.log.append(('add', text, target)), offered.extend(acts or ()))
     SC.resources_section(doc.app, doc)
-    assert ('  mcp!  lint · %s · .mcp.json@text-2' % state) in rows(doc)
+    assert ('  lint! · %s · MCP server · .mcp.json@text-2' % state) in rows(doc)
     assert [a['key'] for a in offered] == [key]
+    # switching on asks, switching off never does
+    assert offered[0]['confirm'] == (None if on else x['confirm'])
 
 
 def test_resources_section_route_tail(seams):
@@ -246,23 +251,13 @@ def test_resources_section_route_tail_empty(seams):
     assert ('empty', 'Nothing was routed yet.') in doc.log
 
 
-def test_resources_hint_separates_a_recorded_opt_in_from_admission(seams):
-    # ADR-0053 section 7 A2 and harnesses/sources.py: an isolated execution admits no MCP
-    # server and no unmaterialised account or plugin source, whatever the opt-in says
-    app = FakeApp({endpoints.list_opt_ins(): {'opt_ins': []}})
-    text = ' '.join(e[1] for e in _render(app).log if e[0] == 'hint')
-    assert 'An opt-in is a recorded owner decision' in text
-    assert 'what an execution loads is decided when it runs' in text
-    assert ('An isolated execution never admits an MCP server, and loads an account or plugin '
-            'source only once it is materialised, whatever the opt-in says.') in text
-
-
-def test_resources_hint_orders_the_set_with_tail_and_refuses_sources_today(seams):
-    # fyq1537 rows 7-9: "Set with" sits in the first hint; the isolated case names that an
-    # opt-in admits no MCP server and that an account or plugin source is refused today
-    text = ' '.join(e[1] for e in _render(FakeApp({endpoints.list_opt_ins(): {'opt_ins': []}})).log
-                    if e[0] == 'hint')
-    assert text.index('Set with "archeus executions opt-in|opt-out"') < text.index(
-        'An isolated execution never admits an MCP server')
-    assert 'opt-in or not' in text
-    assert 'is refused for it' in text
+def test_resources_hint_is_two_plain_sentences(seams):
+    # fyq1776 round 2: one hint for a person who does not know our terms; the sentence
+    # about isolated runs is Core's note, only where such a run can happen
+    doc = FakeDoc(_loadable([]))
+    doc.acts = []                                   # as the real Doc: a list
+    SC.resources_section(doc.app, doc)
+    hints = [e[1] for e in doc.log if e[0] == 'hint']
+    assert ('A run Archeus starts loads none of these settings, plugins or MCP servers unless '
+            'they are switched on. Switching changes nothing in Claude Code.') in hints
+    assert not [h for h in hints if 'isolated' in h or 'materialised' in h]

@@ -7,9 +7,9 @@ import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { ActionButton, Empty, Fresh, Loadable, Section, useMe } from '../components/ui.tsx';
 
-const TITLE = 'What executions may load from their settings sources';
+const TITLE = 'What runs started by Archeus may load';
 const KIND: Record<LoadableItem['kind'], string> = {
-  source: 'settings source',
+  source: 'settings',
   plugin: 'plugin',
   mcp: 'MCP server',
   context: 'added to prompts',
@@ -22,9 +22,8 @@ export function Loadables() {
   const p = useRead<ProjectList>(paths.listProjects());
   return (
     <Section title={TITLE}>
-      <p>A switch is for the runs Archeus starts: it changes nothing in Claude Code.</p>
       <p className="hint">
-        Every execution excludes its account's, project's and local settings (hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in; a run loads what its account or its project has switched on. An opt-in is a recorded owner decision; what an execution loads is decided when it runs. An isolated execution never admits an MCP server, and loads an account or plugin source only once it is materialised, whatever the opt-in says.
+        A run Archeus starts loads none of these settings, plugins or MCP servers unless they are switched on. Switching changes nothing in Claude Code.
       </p>
       {!can('control') ? (
         <Empty>This client does not hold the “control” scope, so it cannot list what is installed.</Empty>
@@ -99,9 +98,10 @@ function Installed({ owner }: { owner: string }) {
 function Item({ owner, x }: { owner: string; x: LoadableItem }) {
   // an approval the file outgrew is on neither side: it can be renewed or removed
   const canOn = !x.fixed && !x.on && (!x.opted_in || !!x.digest);
+  const title = x.title.startsWith('this ') ? 'T' + x.title.slice(1) : x.title;
   const button = (on: boolean) => (
     <ActionButton
-      label={`Switch ${on ? 'on' : 'off'} ${x.name}`}
+      label={`Switch ${on ? 'on' : 'off'} ${x.title}`}
       scope="admin"
       confirm={on ? x.confirm ?? undefined : undefined}
       sig={String(x.digest)}
@@ -113,6 +113,7 @@ function Item({ owner, x }: { owner: string; x: LoadableItem }) {
           opted_in: on,
           idempotency_key: key,
           ...(on && x.digest ? { shown_digest: x.digest } : {}),
+          ...(!on && x.opt_in_id ? { opt_in_id: x.opt_in_id } : {}),
         })
       }
       reread={[paths.listOptIns()]}
@@ -120,9 +121,10 @@ function Item({ owner, x }: { owner: string; x: LoadableItem }) {
   );
   return (
     <li data-loadable={`${x.kind}:${x.name}`}>
-      <strong>{x.on ? 'On' : 'Off'}</strong> · <span className="mono">{x.name}</span> · {KIND[x.kind]} · {x.from}
+      <strong className={x.kind === 'source' ? undefined : 'mono'}>{title}</strong> · {x.state} · {KIND[x.kind]} · {x.from}
       {x.brings ? <p className="hint">Brings {x.brings}</p> : null}
       {x.skills.length ? <p className="hint">Skills: {x.skills.join(', ')}</p> : null}
+      {x.elsewhere ? <p className="hint">{x.elsewhere}</p> : null}
       {x.note ? <p className="hint">{x.note}</p> : null}
       {x.fixed ? <p className="hint">{x.fixed}</p> : null}
       {!x.fixed && (canOn || x.opted_in) ? (

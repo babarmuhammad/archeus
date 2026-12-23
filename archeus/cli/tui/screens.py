@@ -1463,18 +1463,19 @@ def resources_section(app, doc):
                     target=open_('route_decision', d['id']))
 
 
+_KINDS = {'source': 'settings', 'plugin': 'plugin', 'mcp': 'MCP server',
+          'context': 'added to prompts', 'verify': 'added to verification'}
+
+
+def _capital(s):
+    return s[:1].upper() + s[1:] if s.startswith('this ') else s
+
+
 def _loadable(app, doc, al):
     """Rows 33-35: what one account or project has, and each switch (ADR-0049)."""
-    doc.h('What executions may load from their settings sources')
-    doc.hint('A switch is for the runs Archeus starts: it changes nothing in Claude Code.')
-    doc.hint('Every execution excludes its account\'s, project\'s and local settings '
-             '(hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in '
-             '(an isolated one admits no MCP server, opt-in or not). '
-             'An opt-in is a recorded owner decision; what an execution loads is decided '
-             'when it runs. Set with "archeus executions opt-in|opt-out" or the switches here.')
-    doc.hint('An isolated execution never admits an MCP server, and loads an account or plugin '
-             'source only once it is materialised, whatever the opt-in says. '
-             'Until then an account or plugin source is refused for it.')
+    doc.h('What runs started by Archeus may load')
+    doc.hint('A run Archeus starts loads none of these settings, plugins or MCP servers unless '
+             'they are switched on. Switching changes nothing in Claude Code.')
     if app.can('control') is False:
         doc.empty('This client does not hold the “control” scope, so it cannot list what is '
                   'installed.')
@@ -1508,11 +1509,12 @@ def _loadable(app, doc, al):
     if not got['items']:
         doc.empty('Nothing to switch here.')
     for x in got['items']:
-        doc.add('  ' + T(app, x['kind'], bold=True) + '  ' + T(app, x['name'])
-                + T(app, ' · %s · %s' % ('on' if x['on'] else 'off', x['from']), 'text-2'),
+        doc.add('  ' + T(app, _capital(x['title']), bold=True)
+                + T(app, ' · %s · %s · %s' % (x['state'], _KINDS[x['kind']], x['from']), 'text-2'),
                 acts=_switches(app, cur, x))
         for line in (x['brings'] and 'Brings ' + x['brings'],
-                     x['skills'] and 'Skills: ' + ', '.join(x['skills']), x['note'], x['fixed']):
+                     x['skills'] and 'Skills: ' + ', '.join(x['skills']), x['elsewhere'],
+                     x['note'], x['fixed']):
             if line:
                 doc.hint(line, 4)
 
@@ -1524,6 +1526,8 @@ def _switches(app, owner, x):
                     'idempotency_key': k}
             if on and x['digest']:
                 body['shown_digest'] = x['digest']
+            if not on and x['opt_in_id']:
+                body['opt_in_id'] = x['opt_in_id']
             return app.core.post(endpoints.set_opt_in(), body)
         word = 'on' if on else 'off'
         return Act(key, 'Switch ' + word, 'admin', run, reread=[endpoints.list_opt_ins()],

@@ -412,7 +412,7 @@ MUTATIONS = [
      "            <InventoryBlock x={x} />\n", "            {false && <InventoryBlock x={x} />}\n")],
      [OPT_E2E + 'test_an_execution_shows_what_it_inherited_beside_its_why']),
     ('Q66', 'what is off is listed as on', [('clients/app/src/surfaces/Loadables.tsx',
-     "<strong>{x.on ? 'On' : 'Off'}</strong>", "<strong>{'On'}</strong>")],
+     " · {x.state} · ", " · {'switched on here'} · ")],
      [OPT_E2E + 'test_what_is_installed_is_listed_and_switched_from_the_list']),
     # P20 slice E closeout (O4, O5): the halt's deny and the inventory's rule,
     # both from PV-19 against the real CLI

@@ -707,6 +707,12 @@ def set_opt_in(req):
     b = req.body
     if 'shown_digest' in b and 'digest' in b:
         raise Invalid('shown_digest', 'is not sent with digest')
+    if 'opt_in_id' in b:
+        if b['opted_in']:
+            raise Invalid('opt_in_id', 'only switches off')
+        return 200, req.run(loadable.switch_off, {
+            'owner_id': b['owner_id'], 'kind': b['kind'], 'opt_in_id': b['opt_in_id'],
+            'expected_version': b.get('expected_version')})
     extra = {k: b[k] for k in ('digest', 'shown_digest') if k in b}
     args = {'owner_id': b['owner_id'], 'kind': b['kind'], 'name': b['name'],
             'opted_in': b['opted_in'], 'expected_version': b.get('expected_version'), **extra}
