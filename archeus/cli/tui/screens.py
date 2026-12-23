@@ -1271,8 +1271,9 @@ CATALOGUE_NAMES = 40
 def _offer_words(app, o):
     said = OFFER_WORDS.get(o['state'], 'Cannot run')
     if o['state'] == 'AVAILABLE':
-        return said + (' · last answered %s' % ago(app, o['served_at']) if o['served_at']
-                       else ' · unproven, no answer from it recorded yet')
+        said += (' · last answered %s' % ago(app, o['served_at']) if o['served_at']
+                 else ' · unproven, no answer from it recorded yet')
+        return '%s. %s' % (said, o['reason']) if o['reason'] else said
     if o['until']:
         said += ' until %s UTC' % o['until'][:16].replace('T', ' ')
     return '%s: %s' % (said, o['reason'])

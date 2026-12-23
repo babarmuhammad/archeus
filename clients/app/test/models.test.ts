@@ -10,6 +10,10 @@ test('a ready offer nothing has answered for says it is unproven', () => {
   assert.equal(offerWords(offer), 'Ready · unproven, no answer from it recorded yet');
 });
 
+test('a ready offer that only small calls still use says so', () => {
+  assert.equal(offerWords({ ...offer, reason: 'Missions wait.' }), 'Ready · unproven, no answer from it recorded yet. Missions wait.');
+});
+
 test('a ready offer that answered says when', () => {
   assert.match(offerWords({ ...offer, served_at: '2026-01-01T00:00:00Z' }), /^Ready · last answered .+ ago$/);
 });

@@ -20,7 +20,10 @@ const SOURCES: Record<CatalogueModel['source'], string> = {
 };
 
 export function offerWords(o: ModelOffer): string {
-  if (o.state === 'AVAILABLE') return `Ready · ${o.served_at ? `last answered ${ago(o.served_at)}` : 'unproven, no answer from it recorded yet'}`;
+  if (o.state === 'AVAILABLE') {
+    const said = `Ready · ${o.served_at ? `last answered ${ago(o.served_at)}` : 'unproven, no answer from it recorded yet'}`;
+    return o.reason ? `${said}. ${o.reason}` : said;
+  }
   const until = o.until ? ` until ${o.until.slice(0, 16).replace('T', ' ')} UTC` : '';
   return `${WORDS[o.state]}${until}: ${o.reason}`;
 }

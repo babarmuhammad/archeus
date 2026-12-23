@@ -45,4 +45,8 @@ def offer_state(account, tool):
     if why:
         return is_('UNAVAILABLE', 'A daily or running limit you set stops it (%s).'
                    % why.replace('_', ' '))
+    if used is not None and used >= router.ceiling(policy, 'task'):
+        # own calls keep the brain reserve that missions may not touch
+        return is_('AVAILABLE', "Its usage is at %g%%: only Archeus's own small calls still run "
+                   'here, missions wait.' % used)
     return is_('AVAILABLE', None)

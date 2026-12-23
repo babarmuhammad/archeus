@@ -13,6 +13,15 @@ def account(**over):
                  'ledger': {'tokens_today': 0, 'cost_today': 0, 'running': 0}}, **over)
 
 
+def test_usage_that_stops_missions_but_not_own_calls_is_available_and_says_so():
+    # own calls stop at 80 % (allocation - reserve), missions at 70 % (less the own-call reserve)
+    for used, said in ((70, True), (79, True), (69, False)):
+        got = offer_state(account(usage={'windows': {'5h': used}}), TOOL)
+        assert got['state'] == 'AVAILABLE'
+        assert got['reason'] == (None if not said else 'Its usage is at %d%%: only Archeus\'s own '
+                                 'small calls still run here, missions wait.' % used)
+
+
 @pytest.mark.parametrize('acc,tool,state', [
     (account(), {}, 'AVAILABLE'),
     (account(health='CONSTRAINED'), {}, 'AVAILABLE'),
@@ -28,7 +37,7 @@ def account(**over):
     (account(), {'breaker': {'state': 'open', 'until': 'T'}}, 'HEALTH_CHECK_FAILED'),
     (account(), {'breaker': {'state': 'half_open', 'until': 'T'}}, 'AVAILABLE'),
     (account(health='LIMITED', limited_until='T'), {}, 'UNAVAILABLE'),
-    (account(usage={'windows': {'5h': 79}}), {}, 'AVAILABLE'),
+    (account(usage={'windows': {'5h': 69}}), {}, 'AVAILABLE'),
     (account(usage={'windows': {'5h': 80}}), {}, 'UNAVAILABLE'),
     (account(policy=dict(POLICY, budgets={'tokens_per_day': 5}),
              ledger={'tokens_today': 5, 'cost_today': 0, 'running': 0}), {}, 'UNAVAILABLE'),

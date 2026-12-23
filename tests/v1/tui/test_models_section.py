@@ -33,6 +33,16 @@ def test_each_tool_shows_its_offers_in_words_and_its_catalogue_apart():
     assert 'DISABLED' not in text and 'm-1' not in text
 
 
+def test_a_ready_offer_that_only_small_calls_still_use_says_so():
+    text = _text({'tools': [{'harness_id': 'h', 'name': 'Tool H', 'installed': True, 'notes': []}],
+                  'catalogue': [],
+                  'offers': [{'harness_id': 'h', 'account_id': 'a1', 'account_label': 'Work',
+                              'model_id': 'm', 'name': 'M', 'context_window': None,
+                              'state': 'AVAILABLE', 'reason': 'Missions wait.', 'until': None,
+                              'served_at': None}]})
+    assert 'Missions wait.' in text
+
+
 def test_a_tool_with_no_offer_says_so():
     text = _text({'tools': [{'harness_id': 'h', 'name': 'Tool H', 'installed': False,
                              'notes': []}], 'catalogue': [], 'offers': []})
