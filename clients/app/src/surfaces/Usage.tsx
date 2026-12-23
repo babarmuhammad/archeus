@@ -1,11 +1,11 @@
 // Usage (fyq1766): what the usage ledger came to, grouped as the reader picks.
 // Read only; every figure is Core's, and no price is worked out here.
 import { useState } from 'react';
-import { paths, type ProjectList, type Usage as UsageT } from '../api/generated.ts';
+import { paths, type AccountList, type ProjectList, type Usage as UsageT } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { objectHref } from '../nav/destinations.ts';
 import { GROUPS, newestFirst, usageFigures, type GroupBy } from '../state/usage.ts';
-import { AccountName, Empty, Fresh, Loadable, RefLabel, Section } from '../components/ui.tsx';
+import { AccountName, Details, Empty, Fresh, Loadable, RefLabel, Section } from '../components/ui.tsx';
 
 export function Usage() {
   const [by, setBy] = useState<GroupBy>('account');
@@ -33,9 +33,9 @@ export function Usage() {
                 const key = (r as unknown as Record<string, string | null>)[by];
                 return (
                   <li key={key ?? ''} data-usage={key ?? ''}>
-                    <strong>
+                    <div className="usage-name">
                       <Name by={by} id={key} />
-                    </strong>
+                    </div>
                     <dl className="resources">
                       {usageFigures(r).map(([k, v]) => (
                         <div key={k}>
@@ -59,7 +59,7 @@ export function Usage() {
 
 function Name({ by, id }: { by: GroupBy; id: string | null }) {
   if (id === null) return <>Not attributed to {by === 'day' ? 'a day' : `any ${by}`}</>;
-  if (by === 'account') return <AccountName id={id} />;
+  if (by === 'account') return <KnownAccount id={id} />;
   if (by === 'project') return <ProjectName id={id} />;
   if (by === 'mission')
     return (
@@ -70,8 +70,27 @@ function Name({ by, id }: { by: GroupBy; id: string | null }) {
   return <>{id}</>;
 }
 
+// two keys nobody here can name must not read as the same row: the key stays behind Details
+function KnownAccount({ id }: { id: string }) {
+  const s = useRead<AccountList>(paths.listAccounts());
+  return (
+    <>
+      <AccountName id={id} />
+      {s.data && !s.data.accounts.some((x) => x.id === id) ? <Details rows={[['Account key', id]]} /> : null}
+    </>
+  );
+}
+
 function ProjectName({ id }: { id: string }) {
   const s = useRead<ProjectList>(paths.listProjects());
   const p = s.data?.projects.find((x) => x.id === id);
-  return <>{p ? p.name : s.data ? 'a project not listed here' : '…'}</>;
+  if (p) return <>{p.name}</>;
+  return s.data ? (
+    <>
+      a project not listed here
+      <Details rows={[['Project id', id]]} />
+    </>
+  ) : (
+    <>…</>
+  );
 }

@@ -12,8 +12,9 @@ export function logWindow(head: number, floor: number, n: number): { after: numb
   return upper <= low ? null : { after: Math.max(low, upper - PAGE), upper };
 }
 
-/** A read of a window, newest first; a gap in the seqs can bring rows past it. */
-export const pageEvents = (events: readonly Event[], upper: number): Event[] => events.filter((e) => e.seq <= upper).reverse();
+/** A read of a window, newest first; a gap in the seqs can bring rows past it.
+ * Progress ticks (up to one a second per running attempt) would bury what was done. */
+export const pageEvents = (events: readonly Event[], upper: number): Event[] => events.filter((e) => e.seq <= upper && e.type !== 'execution.progress').reverse();
 
 /** A state change in the app's state words; every other type as Core names it. */
 export function eventWords(e: Event): string {

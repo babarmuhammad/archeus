@@ -32,6 +32,8 @@ def _seed(db):
         for _n in range(60):
             tx.append(new_event('mission.updated', Ref('mission', ids.new_id('mission')), ACTOR,
                                 payload={'title': 'PAYLOADWORD'}, workspace=ids.GLOBAL_WORKSPACE))
+        tx.append(new_event('project.created', Ref('project', project), ACTOR, payload={},
+                            workspace=ids.GLOBAL_WORKSPACE))
     db.writer.execute(run, {})
 
 
@@ -52,6 +54,10 @@ def test_usage_and_logs_show_what_core_holds(browser, core, name, view):
     page.locator('[data-usage="main"]').wait_for()
     said = page.locator('[data-usage="main"]').inner_text()
     assert 'at least 1,200' in said and 'unknown' in said and '$0.0042' in said
+    # an account nobody registered is still told apart from another one, behind Details
+    page.locator('[data-usage="main"]').get_by_text('Details').click()
+    page.locator('[data-usage="main"]').get_by_text('main', exact=True).wait_for()
+    _shot(page, name + '-usage-account')
     page.get_by_label('Group by').select_option('project')
     page.locator('[data-usage]').get_by_text('Atlas').wait_for()
     _narrow(page)
@@ -74,7 +80,16 @@ def test_usage_and_logs_show_what_core_holds(browser, core, name, view):
     page.wait_for_function("() => document.querySelectorAll('[data-event]').length > 50")
     both = seqs()
     assert both == sorted(set(both), reverse=True)
+    log = page.locator('[data-log]')
+    assert 'project.created' in log.inner_text()
     page.get_by_label('Kind').select_option('mission')
-    assert page.locator('[data-event]').count() >= 50
-    assert not errors, errors
+    assert 'project.created' not in log.inner_text() and 'mission.updated' in log.inner_text()
+    page.get_by_label('Kind').select_option('')
+
+    # Core not answering is said, not left loading
+    page.route('**/v1/sync', lambda route: route.abort())
+    page.get_by_role('button', name='Show newer').click()
+    page.get_by_role('alert').filter(has_text='the log is unavailable').wait_for()
+    _shot(page, name + '-logs-error')
+    assert not [e for e in errors if 'ERR_FAILED' not in str(e)], errors
     context.close()

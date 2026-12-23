@@ -48,6 +48,8 @@ def test_logs_show_the_newest_entries_without_their_payload():
           'payload': {'to': 'EXECUTING', 'reason': 'SECRETWORD'}}
     older = dict(ev, seq=119, type='account.registered', payload={},
                  subject={'kind': 'account', 'id': 'acc_1'})
-    text = _screen('logs', {endpoints.events(after=70, limit=1000): {'events': [older, ev]}})
-    assert 'SECRETWORD' not in text
+    tick = dict(ev, seq=121, type='execution.progress', payload={},
+                subject={'kind': 'execution', 'id': 'exe_1'})
+    text = _screen('logs', {endpoints.events(after=70, limit=1000): {'events': [older, ev, tick]}})
+    assert 'SECRETWORD' not in text and 'execution.progress' not in text
     assert text.index('Mission: Executing') < text.index('account.registered')

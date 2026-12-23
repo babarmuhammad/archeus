@@ -1004,9 +1004,11 @@ def logs(app, doc):
     got = doc.load(path, 'the log')
     if got is None:
         return
-    if not got['events']:
+    # progress ticks (up to one a second per running attempt) would bury what was done
+    events = [e for e in got['events'] if e['type'] != 'execution.progress']
+    if not events:
         doc.empty('Nothing has been recorded yet.')
-    for e in reversed(got['events']):
+    for e in reversed(events):
         kind, to = e['subject']['kind'], e['payload'].get('to')
         said = e['type']
         if said.endswith('.state_changed') and isinstance(to, str):

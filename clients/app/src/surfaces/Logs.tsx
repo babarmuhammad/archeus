@@ -2,6 +2,7 @@
 // is about, who did it and when; what an event carries is not shown.
 import { useCallback, useEffect, useState } from 'react';
 import { paths, api, type EventPage, type Sync } from '../api/generated.ts';
+import { CoreError } from '../api/transport.ts';
 import { send } from '../data/core.ts';
 import { useReads } from '../data/cache.ts';
 import { explain } from '../data/commands.ts';
@@ -24,7 +25,7 @@ export function Logs() {
         setAnchor(s);
         setPages(1);
       },
-      (e) => setFailed(explain(e)),
+      (e) => setFailed(explain(e instanceof CoreError ? e : new CoreError(0, 'network', {}))),
     );
   }, []);
   // a tick later: on a cold deep link the app sets its sender after its children mount
@@ -51,7 +52,7 @@ export function Logs() {
         </button>
       }
     >
-      <p className="hint">What Archeus did, newest first.</p>
+      <p className="hint">What Archeus did, newest first. The progress ticks of running attempts are left out.</p>
       <div className="form">
         <label>
           Kind
@@ -85,7 +86,7 @@ export function Logs() {
         </ol>
       ) : null}
       {waiting && !failed ? <Skeleton what="the log" /> : null}
-      {!waiting && !failed && !error && !shown.length ? <Empty>{kind ? `Nothing of this kind in the ${loaded.length} entries loaded.` : 'Nothing has been recorded yet.'}</Empty> : null}
+      {!waiting && !failed && !error && !shown.length ? <Empty>{kind ? `Nothing of this kind in the ${loaded.length} entries loaded.` : older ? 'Nothing but progress ticks here: load older entries.' : 'Nothing has been recorded yet.'}</Empty> : null}
       {older && !waiting ? (
         <button type="button" className="btn secondary" onClick={() => setPages(pages + 1)}>
           Load older entries

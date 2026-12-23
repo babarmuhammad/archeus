@@ -995,6 +995,10 @@ h1:focus {
   overflow-wrap: anywhere;
 }
 
+.usage-name {
+  font-weight: 600;
+}
+
 .resources {
   display: flex;
   gap: var(--space-5);

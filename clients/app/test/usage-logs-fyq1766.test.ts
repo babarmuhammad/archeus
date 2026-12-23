@@ -45,6 +45,10 @@ test('a page is newest first and never runs past its window', () => {
   assert.deepEqual(pageEvents([ev(1), ev(2), ev(3)], 2).map((e: { seq: number }) => e.seq), [2, 1]);
 });
 
+test("a running attempt's progress ticks are not entries: they come up to once a second", () => {
+  assert.deepEqual(pageEvents([ev(1), ev(2, 'execution', 'execution.progress')], 2).map((e: { seq: number }) => e.seq), [1]);
+});
+
 test('a state change is said in the state words the app has; anything else is its raw type', () => {
   assert.equal(eventWords(ev(1, 'mission', 'mission.state_changed', { to: 'EXECUTING' })), 'Mission: Executing');
   assert.equal(eventWords(ev(1, 'mission', 'mission.updated', { to: 'EXECUTING' })), 'mission.updated');
