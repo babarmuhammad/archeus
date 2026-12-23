@@ -375,7 +375,25 @@ def _wrapped_spans(text):
             i += 1
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
-    return spans
+    return _widened(text, spans)
+
+
+def _widened(text, spans):
+    """*spans*, each run on to the end of any secret that the lines as they stand hold across
+    its end. A joined match can take in the name that opens the next line (`secret:`, the
+    digits of a bot token, `redis-cli`), and the value after it would match nothing."""
+    if not spans:
+        return spans
+    whole = sorted((m.start(), m.end()) for rx in (SECRET, _SCOPED) for m in rx.finditer(text))
+    out, k = [], 0
+    for a, b in spans:
+        if out and a < out[-1][1]:
+            a, b = out[-1][0], max(b, out.pop()[1])
+        while k < len(whole) and whole[k][0] < b:
+            b = max(b, whole[k][1])
+            k += 1
+        out.append((a, b))
+    return out
 
 
 def redact(text):
