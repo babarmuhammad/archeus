@@ -16,6 +16,8 @@ intent._asked (test_gaps27_core_intent_calls_metrics_a), worker expiry
 (test_gaps3_core_policy_worker).
 """
 
+import os
+
 import pytest
 
 from archeus.core.domain.actions import Action
@@ -86,6 +88,8 @@ def test_a_deny_for_secrets_also_covers_the_dot_slash_spelling():
     assert R.matches(deny, act('write_repo', paths=['./secrets/key'])) is True
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='only Windows drops a trailing dot: elsewhere '
+                                            '`secrets.` is another directory')
 def test_a_deny_for_secrets_covers_the_trailing_dot_spelling():
     deny = rule('USER', 'write_repo', 'DENY', match={'paths': ['secrets/**']})
     assert R.matches(deny, act('write_repo', paths=['secrets./key'])) is True

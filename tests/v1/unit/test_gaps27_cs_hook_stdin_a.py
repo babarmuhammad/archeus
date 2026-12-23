@@ -312,15 +312,16 @@ def test_logbash_redacts_a_secret_before_it_is_logged(bash_log, monkeypatch):
     assert '[redacted]' in text
 
 
-def test_logbash_denied_branch_records_tool_command_and_reason(bash_log, monkeypatch):
+def test_logbash_denied_branch_records_tool_command_and_reason(bash_log, monkeypatch, tmp_path):
     _, denials = bash_log
-    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_name': 'Read',
+    cwd = str(tmp_path)     # record() is reached only for a folder that exists
+    _utf8(monkeypatch, _json({'cwd': cwd, 'tool_name': 'Read',
                               'tool_input': {'file_path': '/p/.env'},
                               'permission_decision_reason': 'deny rule'}))
     assert logbash_hook.main(['--denied']) == 0
-    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_name': 'Bash', 'tool_input': 'str'}))
+    _utf8(monkeypatch, _json({'cwd': cwd, 'tool_name': 'Bash', 'tool_input': 'str'}))
     assert logbash_hook.main(['--denied']) == 0
-    assert denials == [('/p', 'Read', '/p/.env', 'deny rule'), ('/p', 'Bash', '', '')]
+    assert denials == [(cwd, 'Read', '/p/.env', 'deny rule'), (cwd, 'Bash', '', '')]
 
 
 def test_logbash_logs_a_bom_prefixed_command(bash_log, monkeypatch):
@@ -379,11 +380,11 @@ def test_logbash_scrubs_a_token_before_it_lands(bash_log, monkeypatch):
     assert '[redacted]' in text
 
 
-def test_logbash_denied_still_records_a_non_dict_tool_input(bash_log, monkeypatch):
+def test_logbash_denied_still_records_a_non_dict_tool_input(bash_log, monkeypatch, tmp_path):
     _, denials = bash_log
-    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_name': 'Bash', 'tool_input': ['pytest']}))
+    _utf8(monkeypatch, _json({'cwd': str(tmp_path), 'tool_name': 'Bash', 'tool_input': ['pytest']}))
     assert logbash_hook.main(['--denied']) == 0
-    assert denials == [('/p', 'Bash', '', '')]
+    assert denials == [(str(tmp_path), 'Bash', '', '')]
 
 
 @pytest.mark.parametrize('payload', [{'tool_input': {}}, {'tool_input': {'command': '   '}}])

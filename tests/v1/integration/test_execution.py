@@ -732,18 +732,13 @@ def test_T106r6_a_legacy_naive_limit_releases_at_its_local_time_as_before_r5(x):
 
 @pytest.mark.parametrize('until', ['9999-12-31T23:59:59', '1900-01-01T00:00:00'])
 def test_T106r7_a_legacy_value_the_platform_cannot_make_releases_without_raising(x, until):
-    """A naive legacy row outside the platform's range raises OSError from timestamp()
-    on Windows outside 1970-2038: the tick must not raise on it, or Core stops on
-    every boot (T-106 r7). Where the platform can make the instant, the rule decides."""
+    """A naive legacy row outside `instants.instant`'s range (the range Windows converts
+    to local time, the same on every system) counts as come: the tick releases it and
+    must not raise, or Core stops on every boot (T-106 r7)."""
     acc = x.account('Work')
     _stored_limit(x, acc, until)
-    now = time.time()
-    _tick_at(x, now)
-    try:
-        due = datetime.fromisoformat(until).timestamp() <= now
-    except (OverflowError, OSError):
-        due = True
-    assert x.one(entities.Account, id=acc).health == ('AVAILABLE' if due else 'LIMITED')
+    _tick_at(x, time.time())
+    assert x.one(entities.Account, id=acc).health == 'AVAILABLE'
 
 
 def test_T106r7_a_reset_at_the_instant_now_holds_the_default_window(x):

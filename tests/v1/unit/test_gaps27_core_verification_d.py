@@ -25,7 +25,6 @@ fallback (test_gaps_core_verification_evidence.py), the state table invariants
 """
 
 import json
-import ntpath
 import os
 from types import SimpleNamespace as NS
 
@@ -49,13 +48,13 @@ def test_a_program_path_with_no_workspace_given_is_no_argv_and_no_crash():
     assert evidence.argv_of('no-such-tool-r47-xyz', None) is None
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='a backslash is a path separator only on Windows; '
+                                            'a POSIX command line reads it as an escape')
 def test_a_windows_program_path_keeps_its_backslashes(tmp_path, monkeypatch):
     # evidence.py:61: shlex.split(posix=True) eats the backslash of
     # `scripts\run.bat`, so the program loses its directory and is looked up on
     # PATH as `scriptsrun.bat`, which is never found: the command becomes an error
     # check. A project's own script is kept as written (evidence.py:66-67).
-    # ntpath.dirname makes the Windows separator the one this test reads on every OS.
-    monkeypatch.setattr(evidence.os.path, 'dirname', ntpath.dirname)
     assert evidence.argv_of('scripts\\run.bat test', str(tmp_path)) == \
         ['scripts\\run.bat', 'test']
 

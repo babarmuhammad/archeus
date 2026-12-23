@@ -12,6 +12,7 @@ import json
 import os
 import stat
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -201,14 +202,16 @@ def test_nothing_in_paths_deletes_or_moves():
 def _fake_lstat(monkeypatch, target, kind, when=lambda: True):
     """os.lstat as it is, except that *target* is a junction, a symlink or a file
     (while *when* holds)."""
-    real_lstat = os.lstat
+    real_lstat, want = os.lstat, os.path.normcase(target())
     fake = {'junction': SimpleNamespace(st_mode=stat.S_IFDIR | 0o777,
                                         st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT),
             'symlink': SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_file_attributes=0),
             'file': SimpleNamespace(st_mode=stat.S_IFREG | 0o666, st_file_attributes=0)}[kind]
 
     def lstat(p, *a, **kw):
-        if when() and os.path.normcase(os.path.abspath(p)) == os.path.normcase(target()):
+        # POSIX realpath walks with os.lstat itself: only the code under test is lied to
+        if (sys._getframe(1).f_globals['__name__'] != 'posixpath' and when()
+                and os.path.normcase(os.path.abspath(p)) == want):
             return fake
         return real_lstat(p, *a, **kw)
     monkeypatch.setattr(os, 'lstat', lstat)
