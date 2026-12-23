@@ -100,8 +100,8 @@ def _bg_scan_cli(project_path, proj_folder):
         try:
             from . import notify
             if failed:
-                notify.job_finished(f'Memory update failed — {name}: {failed[:120]}',
-                                    'error', _time.time() - started)
+                notify.send(f'Memory update failed — {name}: {failed[:120]}',
+                            'See the archeus log for the error.')
             elif did_work:
                 notify.job_finished(f'{did_work} — {name}', 'done',
                                     _time.time() - started)

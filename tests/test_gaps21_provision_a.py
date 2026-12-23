@@ -103,7 +103,7 @@ def test_main_yes_prints_one_ok_or_err_line_per_step(monkeypatch, capsys):
         return [('work', 'plugins', 'p@m: boom', False),
                 ('work', 'agents', 'a.md', True)]
     monkeypatch.setattr(p, 'apply', fake_apply)
-    assert p.main(['--yes']) == 0
+    assert p.main(['--yes']) == 1         # one step failed
     assert seen['d']['accounts'][0]['name'] == 'work'
     lines = capsys.readouterr().out.splitlines()
     assert any(line.startswith('  ERR work') and line.endswith('p@m: boom') for line in lines)

@@ -108,9 +108,13 @@ def judged(parsed, objections, homes):
 
 
 def check(parsed):
-    """Core's own rule beyond the schema: an acceptance names nothing missing."""
+    """Core's own rules beyond the schema: an acceptance names nothing missing, and a
+    request for changes names a problem, or the work is redone with nothing to go by."""
     if parsed.get('verdict') == 'accept' and parsed.get('requirements_missing'):
         return ['an accepting review lists missing requirements']
+    if (parsed.get('verdict') == 'changes_requested'
+            and not any(parsed.get(k) for k in (*OBJECTION_LISTS, 'risks'))):
+        return ['a review that asks for changes names none']
     return []
 
 
