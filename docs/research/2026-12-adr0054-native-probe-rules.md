@@ -237,6 +237,38 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 
 ## 5. N-c: origin of a pipe client (client PID, Job membership)
 
+### 5.0 Replaced by N-c2 (Q480, 2026-12-23)
+
+The older text below is kept for the record and is not run. Since Q474 the host opens both ends of the pipe and hands the client end to the relay, so `GetNamedPipeClientProcessId` always names the host and N-c's rules cannot separate a right program from a wrong one.
+
+**Purpose of N-c2.** Product code will rest on one claim: the program Core chose, and no other, holds the client end of the pipe. N-c2 checks that claim for the way the handle is handed over.
+
+**What makes it decidable.** The server end of a pipe reports `ERROR_BROKEN_PIPE` (109) only when no handle to the client end is left in any process. So if the host closes its own copy, the chosen program ends, and the server end breaks while every other program the probe started is still alive, none of them held the pipe. This covers every process on the machine, not only the ones that the probe asks.
+
+**Setup.**
+1. One AppContainer profile, zero capability SIDs, `archeus.probe.nc2.<random>`; a kill-on-close Job; the pipe opened by the probe as in N-d.
+2. While the client end is inheritable, the probe launches two children with inheritance on, both suspended, both in the container and the Job: the chosen one, whose handle list holds the client end, and a bystander, whose handle list does not. Both are told the handle's number.
+3. The probe closes its own copy of the client end, then resumes both.
+4. The bystander writes one marker to that handle number and returns the Windows error. It then stays alive.
+5. The chosen program writes its own marker, removes inheritance from the handle, starts a grandchild with inheritance on, and ends. The grandchild tries the handle number too, returns the error and stays alive.
+6. The server reads until the pipe breaks or 10 s pass, then records which of the three processes are alive.
+7. Control, in the same run and on a second pipe: the same steps, except that the bystander's handle list does hold the client end. The server must *not* see a broken pipe while the bystander lives, and must see it once the bystander is ended.
+8. Cleanup and snapshot.
+
+**PASS, all of these:** the server read the chosen program's marker and nothing else; it got error 109 within 10 s of the chosen program's end while the bystander and the grandchild were alive (exit code 259 for both); the bystander's and the grandchild's writes failed with a recorded error; both children's tokens are AppContainer tokens with this profile's SID; the control behaved as step 7 says; profile deleted, snapshot equal.
+
+**FAIL, any one:** a marker of the bystander or of the grandchild arrived; the pipe did not break within 10 s although the chosen program had ended, the host's copy was closed and the control worked.
+
+**INCONCLUSIVE:** everything else, by name: a child that could not start or ended early, an API error outside the ones above, a control that did not behave as step 7 says, a cleanup difference.
+
+**What each outcome changes.** PASS: the claim holds for this way of launching on this Windows build. It binds the probe; product code needs its own test of the same property. FAIL: the handle is not handed over this way, and the owner decides. Neither result switches anything on.
+
+**Preconditions.** Section 2, and the owner's word for one run, naming the helper: a small program of the probe's own, compiled on the test machine as in Q475. N-c2 does not need N-b, which stays required: N-b shows that another container cannot *open* the pipe, N-c2 that no other program is *given* it.
+
+**Status:** rules only. The script is not written and nothing has run. `tools/pv20_appc/nc_probe.py` belongs to the older text and is not to be run.
+
+### 5.1 The older N-c
+
 **Purpose.** Settles ADR-0054 open point 1 (`ADR-0054.md:86`) and risk R3 (build plan `:197`): can Core attribute a pipe client to the execution. This probe tests the PID and Job parts, and the PID-reuse check from Core's held handle plus creation time that A-ACE-1206 authorises. It does not force a PID reuse.
 
 **Preconditions.** Section 2, plus:
