@@ -23,7 +23,7 @@ Size: S = under one hour of haiku work, M = one to three hours, L = more than th
 | docs/quickstart.md | new user | five steps: install, launch, pick project, context, session | launch and project list exist in V1 (`POST /v1/sessions`, `GET /v1/projects`) but no operator flow [P22 rows 8, 32] | stale | M | rewrite | steps describe the old TUI screens |
 | docs/cli.md | daily user, developer | old verbs: workspace status, recall, review, sync-accounts, statusline | old verbs still shipped; V1 verbs (core, status, terms, approve, pause, route, estop, pair, sessions, resume, handoff, verify, decide, automation, devices, tui, gui, executions, doctor, wait, top, memory) in `archeus/cli/main.py` | stale | M | update | has a V1 section already; the V1 verbs need full entries |
 | docs/tui.md | daily user | old TUI screens, notifications, logs, loops, key bindings | V1 TUI in `archeus/cli/tui/` (`app.py` key help at lines 328-332); keys differ | stale | L | rewrite | 307 lines of old-app key bindings; V1 keys must be listed from `app.py` |
-| docs/desktop.md | daily user | old PyQt desktop app, 32 palettes, 8 skins, 4 worlds | V1 `archeus gui` is a tray window on Core's app (`archeus/cli/gui.py`); V1 themes are in `clients/app/src/styles/tokens.css` [P22 row 51] | wrong | L | rewrite | calls the old app "the desktop app" with a theme set V1 does not have |
+| docs/desktop.md | daily user | old PyQt desktop app, 32 palettes, 8 skins, 4 worlds | V1 `archeus gui` is a tray window on Core's app (`archeus/cli/gui.py`); V1 themes are in `clients/app/src/styles/tokens.css` [P22 row 51] | stale | L | none | fyq1762: true for the released app but for the sidebar list, now fixed; note links the V1 guide |
 | docs/plugin.md | daily user | Claude Code plugin: skills, updating | plugin is old app; no V1 plugin route verified | stale | S | update | keep if the plugin still ships with V1 |
 | docs/projects.md | daily user | project health, workspace status, hiding | projects list and create exist; hide and health not in V1 [P22 rows 32, 59] | stale | M | update | workspace status is an old verb |
 | docs/sessions.md | daily user | session management, flow graph, usage analytics, launch control | list, detail, resume, handoff exist; export, archive, rename, prompt history missing [P22 rows 1-12] | stale | M | rewrite | half the features are old-only; say which ones V1 has |
@@ -40,11 +40,11 @@ Size: S = under one hour of haiku work, M = one to three hours, L = more than th
 | docs/accounts.md | daily user | multiple accounts, automatic rotation, what does not rotate | accounts list and state covered [P22 row 13]; rotation covered by router [P22 row 17]; sync and terminal login missing [P22 row 14] | stale | M | update | rotation text can stay; add V1 account registration |
 | docs/context-handoff.md | daily user | context hand-off between sessions | handoff routes covered [P22 row 10] | unchecked | S | update | check the mechanism text against `POST /v1/sessions/{id}/handoff` |
 | docs/configuration.md | daily user | settings, per-project files, global CLAUDE.md, Notion MCP | global CLAUDE.md editor missing [P22 row 29]; settings split partial | stale | M | update | the global CLAUDE.md section has no V1 route |
-| docs/harnesses.md | daily user | "More than one CLI": Claude Code, Codex, pi | V1 has only `archeus/harnesses/claude_code`; Codex planned for P23; pi has no plan [P22 row 21] | wrong | M | rewrite | says three CLIs work; only one does in V1 |
+| docs/harnesses.md | daily user | "More than one CLI": Claude Code, Codex, pi | V1 has only `archeus/harnesses/claude_code`; Codex planned for P23; pi has no plan [P22 row 21] | stale | M | none | fyq1762: true for the released app, Harnesses tabs text fixed; note says V1 runs Claude Code only |
 | docs/providers.md | daily user, developer | model providers, OpenAI-shaped backends, local models | provider proxy partial in `archeus/node/broker.py`; owner call [P22 row 18] | stale | L | rewrite | 158 lines describing the old failover proxy |
 | docs/plan-execute.md | daily user | plan, then execute, OmniRoute | missions plan, start and edit routes exist [P22 row 49] | stale | M | rewrite | OmniRoute is an old-app provider path |
 | docs/reference.md | developer | files, layout, session encoding | V1 homes in `archeus/core/homes.py`; `~/.claude/archeus.json` and `.archeus/memory` are old | stale | S | update | paths for both apps |
-| docs/api.md | developer | archeus GUI API, GET and POST routes of the old app | V1 API is `archeus/api/routes.py` (102 route paths); `tests/test_fyq855_gen_api_docs_write.py` shows a generator path | wrong | L | rewrite | documents the old `gui_api.py` routes, not V1 |
+| docs/api.md | developer | archeus GUI API, GET and POST routes of the old app | V1 API is `archeus/api/routes.py` (102 route paths); `tests/test_fyq855_gen_api_docs_write.py` shows a generator path | stale | L | none | fyq1762: generated from the released app's routes, as it should be; V1's reference is `docs/architecture/api-reference.md`; note added in the generator |
 | docs/compare.md | prospect | archeus versus `/resume`, CLAUDE.md, multiplexers | comparison of the old app's features | stale | S | update | claims are about the old app |
 | docs/credits.md | visitor | credits, visual identity, built-on list | not a V1 feature | current | S | update | add V1 dependencies when they are added; no other change |
 | www/app/page.tsx (home) | visitor | landing page | not read in depth | unchecked | M | update | check product claims against V1 |
@@ -75,11 +75,11 @@ Each has a V1 feature to cover. Size is the expected work for a new page.
 | new guide | V1 feature it covers | size | note |
 |---|---|---|---|
 | First run | `archeus core` (`archeus/cli/main.py` core), `archeus gui`, `archeus pair`, first project (`POST /v1/projects`) | M | replaces the old tour in getting-started |
-| Accounts and usage | `GET /v1/accounts`, `POST /v1/accounts`, `GET /v1/usage`, router fallback and `GET /v1/route-decisions` | M | rotation is covered; registration and usage views are not |
+| Accounts and usage | `GET /v1/accounts`, `POST /v1/accounts`, `GET /v1/usage`, router fallback and `GET /v1/route-decisions` | M | done (fyq1762): `docs/v1/accounts.md` |
 | Missions and approvals | `/v1/missions` (plan, start, pause, review, verify), `/v1/approvals` and `archeus approve` / `decide` / `wait` | L | biggest gap; the approval flow is the daily safety path |
 | Slash commands (P28) | P28 "Scorciatoie / nella chat", 62 % done in the roadmap | S, after P28 | wait for P28 to finish; write from the built commands only |
 | Safety and command allow-list | `/v1/policies`, `/v1/policies/rules`, `/v1/policies/simulate`, `archeus estop`, resource policies | M | the allow-list text must match the fyq968 and fyq969 work |
-| Automations | `/v1/automations`, simulate and state routes, `archeus automation` | M | replaces the old loops guide |
+| Automations | `/v1/automations`, simulate and state routes, `archeus automation` | M | done (fyq1762): `docs/v1/automations.md` |
 | Sessions and executions | `archeus sessions`, `resume`, `handoff`, `executions`, `GET /v1/executions/{id}/stream` | M | the operator flow is not built [P22 row 9]; write what exists |
 | Memory and knowledge | `/v1/knowledge` (confirm, reject, consolidate), `/v1/world/graph`, `archeus memory` | M | lessons review queue is not a screen yet [P22 row 24] |
 | Pairing and devices | `archeus pair`, `archeus devices`, `--remote-host` on `archeus core` | S | small and self-contained |
@@ -92,8 +92,8 @@ Table rows: 51 (31 guides in `docs/` and `README.md`, 15 site and blog rows, 5 h
 | status | rows |
 |---|---|
 | current | 5 |
-| stale | 31 |
-| wrong | 3 |
+| stale | 34 |
+| wrong | 0 |
 | missing | 1 |
 | unchecked | 11 |
 
