@@ -814,7 +814,6 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
     plan = active_plan(tx.conn, mission_id)
     if (mission.state != 'REVIEWING' or plan is None or _asked(mission) != asked
             or (plan.entity.id, len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen)):
-        # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
         _end_answered(tx, actor=actor, answered=answered,
                       reason='superseded: the mission, its plan or its reviews changed '
                              'during the call')
