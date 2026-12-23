@@ -41,7 +41,7 @@ def plan(helper):
         'profile: %s<random>, zero capability SIDs; one kill-on-close job' % PROFILE_PREFIX,
         'helper: %s (SHA-256 checked, staged into the profile folder)' % (helper or '<--helper>'),
         'compile it first: %SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe -nologo '
-        '-optimize+ tools\\pv20_appc\\nc2_helper.cs',
+        '-optimize+ -out:%TEMP%\\nc2_helper.exe tools\\pv20_appc\\nc2_helper.cs',
         'main pipe: the probe opens both ends; chosen (handle list holds the client end) and '
         'bystander (does not) are created suspended in the job; the probe closes its copy, resumes',
         'chosen writes a marker, removes inheritance, starts a grandchild and ends (wait %ss); '
@@ -286,9 +286,10 @@ def run_nc2(b, helper, helper_sha256, record):
             held += ends.get('processes', [])
         if job is not None:
             for pid in attempt('list job', lambda: b.job_pids(job)) or ():
-                handle = attempt('open process', lambda p=pid: b.open_process(p))
-                if handle is not None:
-                    held.append(handle)
+                try:
+                    held.append(b.open_process(pid))
+                except OSError:
+                    pass        # it ended since the list was read; one still alive keeps the profile
             attempt('close job', lambda: b.close_job(job))
         # a running program keeps its file, and then the profile folder cannot be deleted
         for proc in procs:

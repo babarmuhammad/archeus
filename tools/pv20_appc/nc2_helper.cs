@@ -5,7 +5,7 @@
 // and ends; without it (the control), just ends.
 // bystander and grandchild: then stay alive until the probe's Job ends them.
 // Exit codes of chosen: 0 done, 101 inheritance not removed, 102 grandchild not started, 103 write failed.
-// Build: %SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -optimize+ nc2_helper.cs
+// Build: %SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe -nologo -optimize+ -out:%TEMP%\nc2_helper.exe nc2_helper.cs
 using System; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading;
 static class Helper {
   [StructLayout(LayoutKind.Sequential)] struct StartupInfo {

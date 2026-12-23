@@ -361,6 +361,21 @@ def test_a_failing_step_is_recorded_and_everything_is_cleaned_up(tmp_path, helpe
         assert 'resume' not in names(b)
 
 
+def test_a_process_that_ends_while_the_job_is_listed_costs_nothing(tmp_path, helper):
+    class Gone(Fake):
+        def job_pids(self, job):
+            return super().job_pids(job) | {9999}
+
+        def open_process(self, pid):
+            if pid == 9999:
+                raise OSError(87, 'no such process')
+            return super().open_process(pid)
+
+    (tmp_path / 'root').mkdir(exist_ok=True)
+    rec = P.run_nc2(Gone(tmp_path / 'root'), str(helper), P.sha256_of(helper), {})
+    assert (rec['verdict'], rec['reasons']) == (PASS, [])
+
+
 def test_a_child_that_did_not_join_the_job_is_ended(tmp_path, helper):
     b, _ = run(tmp_path, helper, raise_at='assign')
     assert 'terminate' in names(b)
