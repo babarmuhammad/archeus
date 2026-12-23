@@ -322,6 +322,10 @@ FYQ1594 = {
 FYQ1740 = {
     ('POST', '/v1/tasks/{id}/cancel', 'control', 'required'),
 }
+#: P22 row 19: the model catalogue and each account's offers, a read
+FYQ1769 = {
+    ('GET', '/v1/models', 'observe', None),
+}
 #: P21 slice F (p21-design-gate D7): the command bar's search, a read under the
 #: same `observe` as the three lists it cuts; slice C (D3, D14): a mission's trace,
 #: a read like its timeline; slice D Health (D2, D12): metrics_daily's rows,
@@ -343,7 +347,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | T150 | P28 | FYQ1594 | FYQ1740)
+              | P18 | P195 | P20 | P21 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1769)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node
