@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:  # a script-path run cannot import archeus. withou
 
 from archeus.node.appcontainer_spec import launch_spec  # noqa: E402
 from archeus.node.pipe_transport import PipeTransport  # noqa: E402
+from tools.pv20_appc.na_probe import child_env  # noqa: E402
 from tools.pv20_appc import nd0_probe as N0  # noqa: E402
 from tools.pv20_appc.nd0_probe import (DOC, FAIL, INCONCLUSIVE, PASS,  # noqa: E402
                                        ProbeStepError, owner_commit, sha256_of, source_intact,
@@ -95,13 +96,6 @@ def parse_helper(text, exit_code):
     if text:
         return int(text) if re.fullmatch(r'\d+', text) else None
     return None if exit_code >= 0xC0000000 else exit_code
-
-
-def child_env(root):
-    sysroot = os.environ.get('SystemRoot', r'C:\Windows')
-    tmp = str(root / 'tmp')
-    return {'PATH': os.path.join(sysroot, 'System32'), 'SYSTEMROOT': sysroot,
-            'TEMP': tmp, 'TMP': tmp}
 
 
 def plan(helper, helper_sha):

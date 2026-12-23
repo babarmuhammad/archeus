@@ -333,9 +333,11 @@ def test_record_holds_no_real_sid_and_no_path(tmp_path, monkeypatch):
     assert all(v is True for v in rec['deleted'].values())
 
 
-def test_child_env_is_the_four_allowed_keys_and_nothing_else(tmp_path):
+def test_child_env_is_the_allowed_keys_and_every_folder_is_the_containers(tmp_path):
     env = P.child_env(tmp_path)
-    assert set(env) == set(ENV_ALLOWLIST) == {'PATH', 'SYSTEMROOT', 'TEMP', 'TMP'}
+    assert set(env) == set(ENV_ALLOWLIST) == {'PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE',
+                                              'APPDATA', 'LOCALAPPDATA'}
+    assert {v for k, v in env.items() if k not in ('PATH', 'SYSTEMROOT')} == {str(tmp_path / 'tmp')}
 
 
 def test_the_helper_source_is_not_changed_by_a_run(tmp_path, monkeypatch):

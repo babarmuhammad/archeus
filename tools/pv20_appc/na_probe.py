@@ -57,7 +57,7 @@ def child_env(root):
     sysroot = os.environ.get('SystemRoot', r'C:\Windows')
     tmp = str(root / 'tmp')
     return {'PATH': os.path.join(sysroot, 'System32'), 'SYSTEMROOT': sysroot,
-            'TEMP': tmp, 'TMP': tmp}
+            'TEMP': tmp, 'TMP': tmp, 'USERPROFILE': tmp, 'APPDATA': tmp, 'LOCALAPPDATA': tmp}
 
 
 def same_identity(observed, sid):
@@ -148,7 +148,7 @@ def run_na(b, curl, record):
     obs['attempt_seen'] = any(e['id'] == 1002 and e['pid'] == pid for e in events)
     obs['control_seen'] = any(e['id'] == 1002 and e['pid'] == os.getpid() for e in events)
     obs['completed'] = sum(1 for e in events if e['id'] == 1033 and e['owner'] == pid)
-    record['trace'] = [e for e in events if {e['pid'], e['owner']} & {pid, os.getpid()}][:40]
+    record['trace'] = [e for e in events if {e['pid'], e['owner']} & ({pid, os.getpid()} - {None})][:40]
     record['pids'] = {'probe': os.getpid(), 'curl': pid}
     after = b.snapshot()
     record['exemption_list_read'] = bool(before['loopback'].strip())

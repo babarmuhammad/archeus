@@ -9,7 +9,9 @@ import os
 from archeus.node import broker
 
 CAPABILITIES = ()
-ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP')
+#: the three home folders: without them Windows refuses to start the container (error 203,
+#: N-a run 1). The caller points them into the container's own profile folder
+ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA')
 
 
 def pipe_path(b, nonce):

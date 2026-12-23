@@ -25,6 +25,7 @@ from pathlib import Path
 
 from archeus.node import attest
 from archeus.node.appcontainer_spec import launch_spec
+from tools.pv20_appc.na_probe import child_env
 from tools.pv20_appc.nd0_probe import (DOC, FAIL, INCONCLUSIVE, PASS, ProbeStepError,
                                        owner_commit, sha256_of)
 
@@ -60,13 +61,6 @@ def plan(helper):
         'native path only with --run, %s set to the probe-rules doc commit (%s), --helper and '
         '--helper-sha256, and --nb-record reading PASS' % (OWNER_ENV, DOC),
     ]
-
-
-def child_env(root):
-    sysroot = os.environ.get('SystemRoot', r'C:\Windows')
-    tmp = str(root / 'tmp')
-    return {'PATH': os.path.join(sysroot, 'System32'), 'SYSTEMROOT': sysroot,
-            'TEMP': tmp, 'TMP': tmp}
 
 
 def same_identity(observed, sid):

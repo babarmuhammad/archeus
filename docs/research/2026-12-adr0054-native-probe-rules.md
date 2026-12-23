@@ -128,6 +128,8 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 > - FAIL also when the trace shows a completed connect of curl.
 > - INCONCLUSIVE when the trace is missing, lost events, or does not show both connects. Any other curl exit stays INCONCLUSIVE.
 
+> **Run 1, 2026-12-23: INCONCLUSIVE, no fact about loopback.** `CreateProcessW` failed with 203 (a variable was not found) before curl started. The environment lacked the three home folders (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`) that the runs of N-d0 and N-d had. They are added now, pointing into the profile folder, here, in N-b, in N-c and in the launch spec of the product, which had the same gap. No rule changed. A second run needs the owner's word (section 8.2).
+
 **Purpose.** Settles ADR-0054 open point 6 (`ADR-0054.md:91`): an execution cannot reach a TCP port Archeus opens. This is the no-loopback rule of ADR-0054 Decision 3 (`:31`). It is a re-run of T-064 (`BOARD.md:842`) on a fresh profile.
 
 **Preconditions.** Section 2. No slice needed. No owner item beyond A-ADR54-1206.
