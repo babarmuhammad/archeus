@@ -107,6 +107,7 @@
     ],
     "session": [
       "brief",
+      "transcript",
       "lineage",
       "relations"
     ],
@@ -189,6 +190,10 @@
     "brief": {
       "label": "Brief",
       "key": "b"
+    },
+    "transcript": {
+      "label": "Transcript",
+      "key": "s"
     },
     "lineage": {
       "label": "Lineage",

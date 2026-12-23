@@ -97,7 +97,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'req.api.missions.resume', 'req.api.missions.resume_all',
                        'req.api.work.cancel_task', 'req.api.work.edit_plan', 'resources.register_account', 'resources.set_account_enabled',
                        'resources.set_mission_resources', 'resources.set_resource_policy',
-                       'sessions.close', 'sessions.link',
+                       'sessions.archive', 'sessions.close', 'sessions.link', 'sessions.rename',
                        'verification.abandon_integration',
                        'world.ack_digest',
                        'world.create_project', 'world.declare_constraint'], targets
@@ -242,6 +242,12 @@ P12 = {
     ('GET', '/v1/executions/{id}/checkpoints', 'observe', None),
     ('POST', '/v1/executions/{id}/handoff', 'control', 'required'),
 }
+#: P22: a session's own curation, and its stored transcript
+P22 = {
+    ('POST', '/v1/sessions/{id}/rename', 'control', 'required'),
+    ('POST', '/v1/sessions/{id}/archive', 'control', 'required'),
+    ('GET', '/v1/sessions/{id}/transcript', 'observe', None),
+}
 #: P13 (p13-design-gate §21): reads, the two human decisions, one abandon; no
 #: route takes checks, a revision or a verdict
 P13 = {
@@ -351,7 +357,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768)
+              | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

@@ -15,6 +15,7 @@ provider session is looked for.
 
 import logging
 import os
+import sys
 from datetime import datetime, timezone
 
 from ...harnesses import sessions as SA
@@ -24,11 +25,16 @@ from ...infra.paths import is_absolute
 from ..application import sessions as S
 from ..application.world import Conflict
 from ..domain import entities
-from ..homes import scrub_shape
-from ..redact import redact
+from ..homes import scrub_shape, scrub_text
+from ..redact import after, last_mark, redact, scrub
 from ..world.inspection import path_key
 
 log = logging.getLogger('archeus.sessions')
+
+#: a stored transcript as the API serves it: messages a page, characters a message,
+#: the newest messages kept, and the largest file read at all
+TRANSCRIPT_PAGE, TRANSCRIPT_CHARS, TRANSCRIPT_TURNS = 100, 20000, 5000
+TRANSCRIPT_BYTES = 256 * 1024 * 1024
 
 
 class Refused(Conflict):
@@ -220,6 +226,50 @@ class SessionService:
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],
                                              'the context handed over from session %s'
                                              % source_session_id))
+
+    def transcript(self, session_id, offset, homes):
+        """One page of the stored provider session's user and assistant text.
+        Read-only: nothing is observed or marked lost on the way. The path comes
+        from the adapter and the stored session, never from the caller."""
+        s, home = self._session(session_id)
+        out = {'status': 'ok', 'messages': [], 'offset': offset, 'next_offset': None,
+               'total': 0, 'omitted': 0}
+        a = self.adapters.get(s.harness_id)
+        if a is None:
+            return dict(out, status='unreadable')
+        if not s.provider_session_ref:
+            return dict(out, status='none')
+        try:
+            got = a.locate(s.provider_session_ref, home, s.cwd)
+            if got is None:
+                return dict(out, status='gone')
+            with open(got.transcript_path, 'rb') as f:       # the readers answer [] for unreadable
+                if os.fstat(f.fileno()).st_size > TRANSCRIPT_BYTES:
+                    return dict(out, status='too_large')
+            # ponytail: every page reads the whole file; index offsets if long sessions page slowly
+            turns = a.turns(got.transcript_path, sys.maxsize)
+        except FileNotFoundError:
+            return dict(out, status='gone')
+        except Exception:
+            log.exception('session %s: its transcript could not be read', s.id)
+            return dict(out, status='unreadable')
+        omitted = max(0, len(turns) - TRANSCRIPT_TURNS)
+        state, page = None, []
+        for i, (role, text) in enumerate(turns):
+            n = i - omitted
+            if n >= offset + TRANSCRIPT_PAGE:
+                break
+            if n < offset:                  # a key opened earlier stays masked here
+                state = after(state, 'json', last_mark(text), text)
+                continue
+            clean, state = scrub(text, state, 'json')
+            clean = scrub_shape(scrub_text(clean, homes))
+            page.append({'role': role, 'text': clean[:TRANSCRIPT_CHARS],
+                         'cut': len(clean) > TRANSCRIPT_CHARS})
+        total = len(turns) - omitted
+        end = offset + len(page)
+        return dict(out, messages=page, total=total, omitted=omitted,
+                    next_offset=end if end < total else None)
 
     def _vanish(self, s, why):
         try:

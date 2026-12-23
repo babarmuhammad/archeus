@@ -332,6 +332,10 @@ class endpoints:
         return _path('/v1/sessions/{id}/brief', id_)
 
     @staticmethod
+    def session_transcript(id_, *, offset=None):
+        return _path('/v1/sessions/{id}/transcript', id_) + _q((('offset', offset),))
+
+    @staticmethod
     def create_session():
         return _path('/v1/sessions')
 
@@ -350,6 +354,14 @@ class endpoints:
     @staticmethod
     def close_session(id_):
         return _path('/v1/sessions/{id}/close', id_)
+
+    @staticmethod
+    def rename_session(id_):
+        return _path('/v1/sessions/{id}/rename', id_)
+
+    @staticmethod
+    def archive_session(id_):
+        return _path('/v1/sessions/{id}/archive', id_)
 
     @staticmethod
     def list_checkpoints(id_):

@@ -823,12 +823,23 @@ TYPES = {
         'effort': {'type': 'string', 'nullable': True},
         'handoff_from_session_id': {'type': 'string', 'nullable': True},
         'last_seen_seq': {'type': 'integer'}, 'launch_seq': {'type': 'integer'},
-        'launched_seq': {'type': 'integer'}},
+        'launched_seq': {'type': 'integer'},
+        'title': {'type': 'string', 'nullable': True},
+        'archived_at': {'type': 'string', 'nullable': True}},
         'required': ['id', 'harness_id', 'mode', 'state', 'workspace_id', 'cwd',
                      'last_seen_seq']},
     'SessionList': {'type': 'object', 'properties': {
         'sessions': {'type': 'array', 'items': {'ref': 'Session'}}},
         'required': ['sessions']},
+    'SessionTranscript': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'none', 'gone', 'unreadable', 'too_large']},
+        'messages': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'role': {'type': 'string', 'enum': ['user', 'assistant']},
+            'text': {'type': 'string'}, 'cut': {'type': 'boolean'}},
+            'required': ['role', 'text', 'cut']}},
+        'offset': {'type': 'integer'}, 'next_offset': {'type': 'integer', 'nullable': True},
+        'total': {'type': 'integer'}, 'omitted': {'type': 'integer'}},
+        'required': ['status', 'messages', 'offset', 'next_offset', 'total', 'omitted']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
         'mission': {'type': 'object', 'nullable': True}, 'changes': {'type': 'object'},
@@ -1362,6 +1373,12 @@ HANDOFF_SESSION = {'type': 'object', 'properties': {
     'required': ['request_id', 'harness_id', 'idempotency_key']}
 LINK_SESSION = {'type': 'object', 'properties': {
     'mission_id': ID_NULL, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
+RENAME_SESSION = {'type': 'object', 'properties': {
+    'title': {'type': 'string', 'maxLength': 200, 'nullable': True}, 'idempotency_key': KEY},
+    'required': ['title', 'idempotency_key']}
+ARCHIVE_SESSION = {'type': 'object', 'properties': {
+    'archived': {'type': 'boolean'}, 'idempotency_key': KEY},
+    'required': ['archived', 'idempotency_key']}
 CLOSE_SESSION = {'type': 'object', 'properties': {
     'reason': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 #: P15: pairing (p15-design-gate §6). Unknown fields are refused, so neither

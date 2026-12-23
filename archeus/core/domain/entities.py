@@ -1362,9 +1362,9 @@ class Session(Entity):
     _ID = 'session'
     _STATE = ('state', 'session')
     _TEXT = ('harness_id', 'cwd')
-    _ONE_LINE = ('cwd', 'transcript_path')
-    _MAX_LEN = {'cwd': 4096, 'transcript_path': 4096}
-    _WRITE_CAP = ('cwd', 'transcript_path')
+    _ONE_LINE = ('cwd', 'transcript_path', 'title')
+    _MAX_LEN = {'cwd': 4096, 'transcript_path': 4096, 'title': 200}
+    _WRITE_CAP = ('cwd', 'transcript_path', 'title')
     _REFS = {'workspace_id': 'workspace', 'account_id': 'account', 'project_id': 'project',
              'mission_id': 'mission',
              'handoff_from_session_id': 'session', 'execution_id': 'execution',
@@ -1379,7 +1379,7 @@ class Session(Entity):
               'context_package_id': 'str', 'last_request': 'str', 'launch_seq': 'int',
               'launched_seq': 'int', 'launch_claimed_seq': 'int', 'launch_error': 'str',
               'started_at': 'str', 'last_active_at': 'str', 'closed_reason': 'str',
-              'state': 'str'}
+              'title': 'str', 'archived_at': 'str', 'state': 'str'}
     id: str
     harness_id: str
     workspace_id: str
@@ -1415,6 +1415,9 @@ class Session(Entity):
     started_at: str = None
     last_active_at: str = None
     closed_reason: str = None
+    # the user's own curation: Archeus's records only, never the harness's files
+    title: str = None
+    archived_at: str = None
     state: str = None
 
     def _check(self):

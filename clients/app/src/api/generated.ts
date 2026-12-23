@@ -1269,6 +1269,8 @@ export interface Session {
   last_seen_seq: number;
   launch_seq?: number;
   launched_seq?: number;
+  title?: string | null;
+  archived_at?: string | null;
   [field: string]: unknown;
 }
 
@@ -1291,6 +1293,19 @@ export interface SessionOutcome {
   duplicate?: boolean;
   launch?: Record<string, unknown> | null;
   [field: string]: unknown;
+}
+
+export interface SessionTranscript {
+  status: 'ok' | 'none' | 'gone' | 'unreadable' | 'too_large';
+  messages: Array<{
+    role: 'user' | 'assistant';
+    text: string;
+    cut: boolean;
+  }>;
+  offset: number;
+  next_offset: number | null;
+  total: number;
+  omitted: number;
 }
 
 export interface Simulation {
@@ -1765,6 +1780,16 @@ export interface CloseSessionRequest {
   idempotency_key: string;
 }
 
+export interface RenameSessionRequest {
+  title: string | null;
+  idempotency_key: string;
+}
+
+export interface ArchiveSessionRequest {
+  archived: boolean;
+  idempotency_key: string;
+}
+
 export interface HandoffExecutionRequest {
   idempotency_key: string;
 }
@@ -1932,6 +1957,7 @@ export const paths = {
   listSessions: (query: { project?: string; mission?: string; state?: Session['state'] } = {}) => '/v1/sessions' + qs(query),
   getSession: (id: string) => '/v1/sessions/' + seg(id),
   sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
+  sessionTranscript: (id: string, query: { offset?: number } = {}) => '/v1/sessions/' + seg(id) + '/transcript' + qs(query),
   listCheckpoints: (id: string) => '/v1/executions/' + seg(id) + '/checkpoints',
   listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + seg(id) + '/messages' + qs(query),
   listCommands: () => '/v1/chat/commands',
@@ -2105,6 +2131,8 @@ export const api = {
     send<Session>('GET', paths.getSession(id)),
   sessionBrief: (send: Send, id: string) =>
     send<SessionBrief>('GET', paths.sessionBrief(id)),
+  sessionTranscript: (send: Send, id: string, query: { offset?: number } = {}) =>
+    send<SessionTranscript>('GET', paths.sessionTranscript(id, query)),
   createSession: (send: Send, body: CreateSessionRequest) =>
     send<SessionOutcome>('POST', '/v1/sessions', body),
   resumeSession: (send: Send, id: string, body: ResumeSessionRequest) =>
@@ -2115,6 +2143,10 @@ export const api = {
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/link', body),
   closeSession: (send: Send, id: string, body: CloseSessionRequest) =>
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/close', body),
+  renameSession: (send: Send, id: string, body: RenameSessionRequest) =>
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/rename', body),
+  archiveSession: (send: Send, id: string, body: ArchiveSessionRequest) =>
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/archive', body),
   listCheckpoints: (send: Send, id: string) =>
     send<CheckpointList>('GET', paths.listCheckpoints(id)),
   handoffExecution: (send: Send, id: string, body: HandoffExecutionRequest) =>
