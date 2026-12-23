@@ -1,5 +1,6 @@
-"""A journalled AppContainer launch (ADR-0054): intent, profile, suspended create, Job,
-ownership, watchdog, seed re-check, one resume; then a verified ending or a quarantine.
+"""A journalled AppContainer launch (ADR-0054): intent, profile, suspended create inside the
+Job, membership read-back, ownership, watchdog, seed re-check, one resume; then a verified
+ending or a quarantine.
 
 Every Win32 effect goes through the injected bindings; this module makes none itself.
 
@@ -7,9 +8,11 @@ Every Win32 effect goes through the injected bindings; this module makes none it
         binding that reuses one would let this launch delete somebody else's profile
     delete_profile(name)
     profile_exists(name) -> True or False
-    create_suspended(argv, env, cwd, sid) -> child with pid, create_time, stdin, stdout,
-        stderr; raises only when it leaves no process behind
-    assign(job, child), is_in_job(job, child), resume(child)
+    create_suspended(job, argv, env, cwd, sid) -> child with pid, create_time, stdin, stdout,
+        stderr; raises only when it leaves no process behind. The child is in job from its
+        first instant (natively the job-list attribute of the process creation, never a
+        later assignment)
+    is_in_job(job, child), resume(child)
     wait(child, timeout) -> exit code, or None while it runs
     terminate(child), close_process(child)
     terminate_job(job), job_active_processes(job)
@@ -17,14 +20,24 @@ Every Win32 effect goes through the injected bindings; this module makes none it
         is none, and a raise when it cannot be read
 
 The caller owns the Job from its creation to its close; nothing here closes it.
+Precondition, not checked (no binding reads a Job's limits): the Job is KILL_ON_JOB_CLOSE
+and Core holds its only handle (unnamed, not inheritable), as
+isolation.WindowsBoundary.create_job makes it. A dying Core then takes the child with it.
 
-Whatever `resource_reader` mxc_reconcile is given must look the
-`appcontainer-profile:` entries up with profile_exists. No reader does yet, so after a Core
-crash such a journal is quarantined and its profile stays.
-
-ponytail: a Core crash between create_suspended and assign leaves a suspended child that
-no journal names by pid (the journal stays unverified, never clean). Closing that window
-needs bindings that create the child inside the Job.
+What a Core crash leaves, by the last thing done:
+    intent only                 nothing on the host
+    profile made                the profile
+    child created, up to the    the profile, and a suspended child that no record names; it
+    ownership record            ends only because the Job closes with its last handle
+    ownership, and resumed      the profile; the recorded child ends the same way
+    profile deleted, no         nothing
+    completion yet
+A journal without an ownership record is quarantined and its resources are never looked
+up, so a profile made by then stays. With one, profile_reader answers for the profile: a
+sweep that finds the process gone and the profile there quarantines the journal for good.
+No boundary passes that reader to mxc_reconcile yet. Before one does, a clean answer has to
+be recorded: the profile is the execution's and the journal one generation's, so a later
+generation's profile would turn an earlier clean journal into a quarantined one.
 """
 
 import hashlib
@@ -34,6 +47,7 @@ import os
 import threading
 import time
 
+from ..infra.paths import VERIFY_KEY
 from . import appcontainer_spec, isolation, mxc_ledger
 from .local import (_MXC_CLAIMS, _MXC_CLAIMS_LOCK, _MXC_LIVE, _MXC_LIVE_LOCK,
                     MXC_QUIESCENCE_WAIT_S, JournalledLaunch)
@@ -41,8 +55,37 @@ from .local import (_MXC_CLAIMS, _MXC_CLAIMS_LOCK, _MXC_LIVE, _MXC_LIVE_LOCK,
 log = logging.getLogger(__name__)
 
 
+_PROFILE_TAG = 'appcontainer-profile:'
+
+
 class LaunchError(RuntimeError):
     pass
+
+
+def _profile_of(journal):
+    """The profile name of the execution whose journal this is, None when the name is not one
+    mxc_ledger.journal_name writes."""
+    base, _, seq = str(journal).rpartition('-p')
+    if base.startswith('verify_'):
+        vid, _, attempt = base[len('verify_'):].rpartition('_')
+        base = '%s%s.%s' % (VERIFY_KEY, vid, attempt)
+    try:
+        if mxc_ledger.journal_name(base, int(seq)) != journal:
+            return None
+    except ValueError:
+        return None
+    return isolation.profile_name(base)
+
+
+def profile_reader(profile_exists):
+    """A resource_reader for mxc_reconcile: True only when everything the record owns is that
+    execution's own profile and profile_exists says False. It deletes nothing."""
+    def read(journal, owner):
+        name, owned = _profile_of(journal), owner['owned']
+        return (name is not None and bool(owned)
+                and all(entry == _PROFILE_TAG + name for entry in owned)
+                and profile_exists(name) is False)
+    return read
 
 
 class AppContainerLaunch(JournalledLaunch):
@@ -65,7 +108,7 @@ class AppContainerLaunch(JournalledLaunch):
         self.broker, self.watchdog, self.seed_recheck = broker, watchdog, seed_recheck
         self.clock, self.pause, self.quiescence_wait = clock, pause, quiescence_wait
         self.profile = isolation.profile_name(execution_id)
-        self._tag = 'appcontainer-profile:' + self.profile
+        self._tag = _PROFILE_TAG + self.profile
         self.process = self.job = self.end_state = None
         self.verdict = self.facts = self._quiet_why = None
         self._started = self._ended = self._quiescent = False
@@ -117,9 +160,9 @@ class AppContainerLaunch(JournalledLaunch):
         sid, _root = b.create_profile(self.profile)
         self._profile_made = True
         self._check()
-        self.process = child = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid)
+        self.process = child = b.create_suspended(self.job, spec['argv'], spec['env'],
+                                                  spec['cwd'], sid)
         self._check()
-        b.assign(self.job, child)
         if b.is_in_job(self.job, child) is not True:
             raise LaunchError('child not in Job, not resumed')
         self.ledger.append(self.journal, 'ownership', pid=child.pid,
@@ -238,14 +281,14 @@ class AppContainerLaunch(JournalledLaunch):
             self._closed = True
 
     def _quarantine(self, why):
-        """Names the child: one that never reached the Job has no ownership record."""
+        """Names the child: one that failed the Job read-back has no ownership record."""
         if self.process is not None:
             why = 'child pid %s created %s; %s' % (self.process.pid, self.process.create_time,
                                                    why)
         super()._quarantine(why)
 
     def _stop_child(self):
-        """A child that never reached the Job is not ended by it. Neither call proves
+        """A child that is not in the Job is not ended by it. Neither call proves
         anything (ending an exited process fails): the read-back does."""
         for call in (lambda: self._b.terminate(self.process),
                      lambda: self._b.wait(self.process, self.quiescence_wait)):
