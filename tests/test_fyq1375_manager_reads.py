@@ -109,7 +109,9 @@ def test_collect_reads_a_backlog_past_one_budget_before_the_process_is_dropped(t
     assert p['events'] == lines
 
 
-def test_hooks_read_the_whole_backlog_before_answering_a_request(tmp_path):
+def test_hooks_read_the_whole_backlog_before_answering_a_request(tmp_path, monkeypatch):
+    # a request past its hold is answered behind the backlog (F4): the clock stands still here
+    monkeypatch.setattr(M, 'time', SimpleNamespace(monotonic=lambda: 1000.0, time=time.time))
     exec_dir = str(tmp_path / 'exec')
     lines = 13000
     _write_stream(os.path.join(exec_dir, 'stream.jsonl'), lines)
