@@ -634,7 +634,7 @@ function Evidence({ id, m, plan }: { id: string; m: Mission; plan?: MissionPlan 
                     {!x.independent ? <p className="hint">Not an independent review: no other resource was free, or no agent had done the work.</p> : null}
                     {(x.requirements_missing as string[] | undefined)?.length ? <p>Missing: {(x.requirements_missing as string[]).join('; ')}</p> : null}
                     {x.dropped?.map((d, i) => <p key={i}>Dropped, not confirmed: {d.objection} ({d.reason})</p>)}
-                    {m.state === 'REVIEWING' && x.dropped?.length && !(x.requirements_missing as string[] | undefined)?.length && !(x.regressions as string[] | undefined)?.length ? <p className="hint">No objection was confirmed. The decision is yours.</p> : null}
+                    {m.state === 'REVIEWING' && (!plan?.plan || x.plan_id === plan.plan.id) && x.dropped?.length && !(x.requirements_missing as string[] | undefined)?.length && !(x.regressions as string[] | undefined)?.length ? <p className="hint">No objection was confirmed. The decision is yours.</p> : null}
                   </li>
                 ))}
               </ul>
