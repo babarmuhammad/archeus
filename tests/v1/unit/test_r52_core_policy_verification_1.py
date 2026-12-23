@@ -125,7 +125,12 @@ def windows(monkeypatch):
     _platform(monkeypatch, 'nt')
 
 
-@pytest.mark.parametrize('segment', ['..', '.. ', '..  ', '.. .'])
+def test_a_parent_step_is_not_inside_the_base():
+    assert R.inside('a/../secret', 'a/**') is False
+    assert R.inside('a/..', '@workspace/**') is False
+
+
+@pytest.mark.parametrize('segment', ['.. ', '..  ', '.. .'])
 def test_a_parent_step_in_any_windows_spelling_is_not_inside_the_base(windows, segment):
     assert R.inside('a/%s/secret' % segment, 'a/**') is False
     assert R.inside('a/%s' % segment, '@workspace/**') is False

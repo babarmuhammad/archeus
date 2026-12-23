@@ -34,10 +34,15 @@ def test_a_device_name_is_not_a_plain_file_inside_a_base(windows, path):
 
 
 @pytest.mark.parametrize('path', [
-    'base/../x', 'base/.. /x', 'base/a\\..\\..\\x', 'base/.. .', '../base/x',
+    'base/../x', 'base/a\\..\\..\\x', '../base/x',
     'C:foo', 'C:/base/x', '//server/share/x', '/base/x', 'base/x\x00y',
 ])
-def test_a_traversal_drive_unc_or_nul_is_never_inside_a_base(windows, path):
+def test_a_traversal_drive_unc_or_nul_is_never_inside_a_base(path):
+    assert R.inside(path, 'base/**') is False
+
+
+@pytest.mark.parametrize('path', ['base/.. /x', 'base/.. .'])
+def test_a_dot_space_parent_step_is_never_inside_a_base_on_windows(windows, path):
     assert R.inside(path, 'base/**') is False
 
 

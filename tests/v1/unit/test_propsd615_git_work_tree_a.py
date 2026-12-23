@@ -96,6 +96,9 @@ def test_a_work_tree_that_cannot_be_proven_inside_the_workspace_is_refused(tmp_p
     # elsewhere `C:/outside` is a relative path, a folder inside the workspace
     if os.name == 'nt':
         refuses('git --work-tree=C:/outside checkout -f HEAD', ctx)
+    else:
+        (action,) = classified('git --work-tree=C:/outside checkout -f HEAD', ctx)
+        assert (action.action_class, action.paths) == ('write_repo', ('.',))
     refuses('git --work-tree=../outside checkout -f HEAD', ctx)
     # the workspace's own parent, spelled as an absolute path: one level up is not the workspace
     refuses('git --work-tree=%s checkout -f HEAD' % os.path.dirname(inside), ctx)
