@@ -26,7 +26,6 @@ valid merely because it exists.
 import functools
 import hashlib
 import json
-import re
 from dataclasses import replace
 from datetime import timedelta, timezone
 
@@ -1170,17 +1169,14 @@ def retire_rule(tx, *, actor, rule_id):
     return {'id': rule_id, 'version': row.version, 'retired_at': row.entity.retired_at}
 
 
-#: How long an ALLOW rule may decide nothing before it is called unused (Q430).
+#: How long an ALLOW rule may match nothing before it is called unused (Q430).
 UNUSED_AFTER = timedelta(days=30)
-#: An item's `deciding_rule` and `decision` as a recorded body spells them: the two keys are
-#: neighbours in the sorted JSON. Read as text because SQLite 3.31 may have no json1.
-_ALLOWED_BY = re.compile(r'"deciding_rule": "([^"]+)", "decision": "ALLOW"')
 
 
 def allow_rule_use(conn, now):
     """{rule id: {last_used_at, unused}} for every live user ALLOW rule. A use is a recorded
-    decision with an item the rule decided with ALLOW (a simulation records none); a rule
-    never used counts from its creation."""
+    decision the rule matched, whatever was decided and even when another rule covered it
+    (Q447; a simulation records none); a rule never used counts from its creation."""
     live = {r.entity.id: r.created_at for r in rows.where(conn, entities.PolicyRule)
             if r.entity.retired_at is None and r.entity.decision == 'ALLOW'
             and r.entity.source == 'user'}
@@ -1192,7 +1188,9 @@ def allow_rule_use(conn, now):
     for at, body in conn.execute(
             'SELECT created_at, body FROM policy_decisions WHERE created_at >= ?',
             (min(live.values()),)):
-        for rule_id in _ALLOWED_BY.findall(body):
+        # parsed here because SQLite 3.31 may have no json1
+        for rule in json.loads(body).get('matched_rules') or ():
+            rule_id = rule['id']
             if rule_id in live and at > last.get(rule_id, ''):
                 last[rule_id] = at
     cut = _parse(now) - UNUSED_AFTER

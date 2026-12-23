@@ -1,6 +1,7 @@
 """fyq1691 (Q430): an ALLOW rule nobody has used for 30 days is named, and the person retires
 all the named ones in one action. Rules never retire by themselves."""
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -55,6 +56,18 @@ def test_a_rule_that_decided_an_item_is_used(x):
     _use(x)
     got = _rules(x)[rid]
     assert got['unused'] is False and got['last_used_at'] > _ago(1)
+
+
+def test_a_rule_that_matched_but_was_covered_is_used_too(x):
+    first, second = _old_rule(x), _old_rule(x)
+    _use(x)
+    with x.db.read() as r:
+        (body,) = [row[0] for row in r.execute('SELECT body FROM policy_decisions')]
+    deciders = {i['deciding_rule'] for i in json.loads(body)['items']}
+    assert len(deciders & {first, second}) == 1         # one of the two only matched
+    got = _rules(x)
+    assert [got[first]['unused'], got[second]['unused']] == [False, False]
+    assert _retire(x, first, second)['retired'] == []
 
 
 def test_an_old_rule_nobody_used_is_unused_and_says_never(x):

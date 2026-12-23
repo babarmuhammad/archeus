@@ -216,9 +216,9 @@ both are events with before/after (domain-model §10). Decisions snapshot the ru
 used, so a retired rule never changes what an old decision says.
 
 **Unused ALLOW rules** (owner Q430): no rule retires or expires by itself; an end date the user
-gave (`expires_at`) still applies. A rule was **used** when a recorded decision has an item whose
-`deciding_rule` is the rule and whose `decision` is ALLOW (a simulation records none; a rule that
-only matched, or whose item asked or was denied, was not used). `GET /v1/policies` gives each live
+gave (`expires_at`) still applies. A rule was **used** when a recorded decision has it among its
+`matched_rules`, whatever was decided and even when another rule covered it (owner Q447; a
+simulation records none). Every recorded decision has kept them since P9. `GET /v1/policies` gives each live
 user ALLOW rule `last_used_at` (null: never) and `unused` (no use for 30 days, counted from the
 last use, or from the rule's creation when never used). Retiring them is one user action naming
 the rules shown; Core judges each again and skips one used since. The read scans the decisions
