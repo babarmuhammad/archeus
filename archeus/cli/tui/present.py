@@ -81,6 +81,17 @@ def task_cancel(mission, in_force, tasks, key):
     return {'why': why, 'confirm': confirm}
 
 
+def handback_said(e, task):
+    """Q321: what an attempt's incomplete end-of-work report holds, in words; None when it
+    holds nothing. Core counts every attempt of the plan in force, not only the last."""
+    if not e.get('report_status') or e.get('handback_waiver'):
+        return None
+    return ('Attempt %s of %s ended %s (goal, decisions taken, next steps). The mission cannot '
+            'be marked Done, your Accept included, until you waive the report with a reason.'
+            % (e['attempt'], task, 'without its report'
+               if e['report_status'] == 'report_missing' else 'with an incomplete report'))
+
+
 # ── connecting an account ──
 
 _LOGINS = {

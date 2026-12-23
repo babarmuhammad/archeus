@@ -28,7 +28,7 @@ import {
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, stepUpBlocked, taskCancel, technical } from '../state/present.ts';
+import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
 import { Conversation } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
@@ -673,9 +673,45 @@ function Evidence({ id, m, plan }: { id: string; m: Mission; plan?: MissionPlan 
           }
         </Loadable>
         {m.state === 'REVIEWING' && gone.length ? <p>Cancelled and not done: {gone.map((t) => `${t.key} · ${t.title}`).join('; ')}. Accept the result without them, request changes, or reject.</p> : null}
+        {m.state === 'REVIEWING' ? plan?.plan?.tasks.map((t) => <Handbacks key={t.id} mission={id} task={t} />) : null}
         {m.state === 'REVIEWING' ? <UserReview id={id} /> : null}
       </Section>
     </>
+  );
+}
+
+/** Q321: an incomplete hand-back holds the accept; this is where it is waived. Core
+ * completes a mission whose result was already accepted once the last one is waived. */
+function Handbacks({ mission, task }: { mission: string; task: Task }) {
+  const ex = useRead<ExecutionList>(paths.listTaskExecutions(task.id));
+  return (
+    <>
+      {ex.data?.executions.map((e) => {
+        const said = handbackSaid(e, `${task.key} · ${task.title}`);
+        return said ? <Waiver key={e.id} mission={mission} task={task.id} id={e.id} said={said} /> : null;
+      })}
+    </>
+  );
+}
+
+function Waiver({ mission, task, id, said }: { mission: string; task: string; id: string; said: string }) {
+  const [reason, setReason] = useState('');
+  return (
+    <div className="form" data-handback={id}>
+      <p className="warn">{said}</p>
+      <label>
+        Why you accept it without the report (recorded)
+        <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <ActionButton
+        label="Waive the report"
+        scope="approve"
+        disabled={reason.trim() ? null : 'Say why first.'}
+        sig={reason}
+        run={(key) => api.waiveExecutionHandback(send(), id, { reason, idempotency_key: key })}
+        reread={[paths.listTaskExecutions(task), paths.getMission(mission), paths.listReviews(mission), paths.listMissions(), paths.attentionItems()]}
+      />
+    </div>
   );
 }
 

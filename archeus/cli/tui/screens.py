@@ -1676,6 +1676,7 @@ def evidence(app, doc, m, mp):
             doc.add('  ' + app.st.paint('Cancelled and not done: ') + T(app, '; '.join(
                 '%s · %s' % (t['key'], clean_title(t['title'])) for t in gone) + '.'))
             doc.hint('Accept the result without them, request changes, or reject.')
+        handbacks(app, doc, m, mp)
         doc.hint('Your review is recorded as a review of its own; accepting completes the '
                  'mission (P13).')
         reread, path = reread_mission(m['id']), endpoints.review_mission(m['id'])
@@ -1690,6 +1691,25 @@ def evidence(app, doc, m, mp):
                     confirm={'accept': 'Accept the result: the mission completes. It cannot be '
                                        'undone.',
                              'reject': 'Reject the result. It cannot be undone.'}.get(verdict))
+
+
+def handbacks(app, doc, m, mp):
+    """Q321: an incomplete hand-back holds the accept; here it is waived with a reason."""
+    for t in ((mp or {}).get('plan') or {}).get('tasks') or ():
+        xl = doc.load(endpoints.list_task_executions(t['id']), 'the executions')
+        for e in (xl or {}).get('executions') or ():
+            said = P.handback_said(e, '%s · %s' % (t['key'], clean_title(t['title'])))
+            if not said:
+                continue
+            doc.hint(said)
+            doc.add('    ' + T(app, 'attempt %s' % e['attempt']), acts=[Act(
+                'W', 'Waive the report', 'approve',
+                lambda k, v, eid=e['id']: app.core.post(
+                    endpoints.waive_execution_handback(eid),
+                    {'reason': v['reason'], 'idempotency_key': k}),
+                fields=[('reason', 'Why you accept it without the report (recorded)', True)],
+                reread=[endpoints.list_task_executions(t['id']), endpoints.list_reviews(m['id'])]
+                + reread_mission(m['id']), ident='waive:' + e['id'])])
 
 
 def why(app, doc, m, mp):

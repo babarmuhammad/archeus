@@ -55,6 +55,13 @@ export function taskCancel(mission: string, inForce: boolean, tasks: readonly Pl
   return { why, confirm };
 }
 
+/** Q321: what an attempt's incomplete end-of-work report holds, in words; null when it holds
+ * nothing. Core counts every attempt of the plan in force, not only the last. */
+export function handbackSaid(e: { attempt: number; report_status?: unknown; handback_waiver?: unknown }, task: string): string | null {
+  if (!e.report_status || e.handback_waiver) return null;
+  return `Attempt ${e.attempt} of ${task} ended ${e.report_status === 'report_missing' ? 'without its report' : 'with an incomplete report'} (goal, decisions taken, next steps). The mission cannot be marked Done, your Accept included, until you waive the report with a reason.`;
+}
+
 // ── connecting an account ──
 
 /** Where each harness keeps a login: its home variable, its program, how it asks, and

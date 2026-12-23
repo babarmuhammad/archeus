@@ -226,8 +226,10 @@ changes are too large to show in full, all objections are kept.
 
 An agent is asked to end its work with a short report (goal, decisions taken,
 next steps). If that report is missing or incomplete, the mission is not marked
-Done, even after an accept, until the report is waived. There is no button for
-the waiver yet.
+Done, even after an accept, until you waive the report. On the **Evidence** tab
+the mission names the attempt: write why and press **Waive the report** (in the
+terminal client, **W**). If the result was already accepted, the mission is then
+Done.
 
 If the review cannot be completed, the mission also waits for you. Attention
 says "The model review stopped: you decide".

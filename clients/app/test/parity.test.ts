@@ -19,6 +19,7 @@ const FN: Record<string, Fn> = {
   resourceLine: pr.resourceLine, statusLine: pr.statusLine, explainState: pr.explainState, ago: pr.ago,
   inventoryLines: pr.inventoryLines as Fn, consumptionText: pr.consumptionText, consumersText: pr.consumersText as Fn,
   usageText: pr.usageText as Fn,
+  handbackSaid: pr.handbackSaid as Fn,
   next: cn.next, freshness: cn.freshness, canCommand: cn.canCommand,
   explain: cm.explain, decideBody: cm.decideBody, retryable: cm.retryable,
   keyAfter: ((p: string, o: 'ok' | 'refused' | 'network') => cm.keyAfter(p, o, () => 'NEW')) as Fn,
