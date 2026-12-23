@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { CONTROL_SECTIONS } from '../src/nav/table.ts';
 import { editor, typed } from '../src/state/instructions.ts';
 import { staleBy } from '../src/data/invalidation.ts';
+import { keep, NOW_READS } from '../src/data/snapshot.ts';
+import { paths } from '../src/api/generated.ts';
 
 const disk = { text: 'a\n', hash: 'h1' };
 
@@ -34,4 +36,9 @@ test('unsaved text asks before the page closes and is never stored', () => {
   const src = readFileSync(new URL('../src/surfaces/Instructions.tsx', import.meta.url), 'utf8');
   assert.match(src, /'beforeunload'/);
   assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|console\./);
+});
+
+test('the offline snapshot never keeps the file', () => {
+  assert.ok(!NOW_READS.some((p) => p.includes('claude-md')));
+  assert.equal(keep(paths.getClaudeMd('acc_1'), { text: 'mine' }, 1), undefined);
 });

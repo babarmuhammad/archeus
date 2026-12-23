@@ -201,9 +201,13 @@ def _write(tx, actor, account_id, path, current, data, restored):
     if len(data) > MAX_BYTES:
         raise ValueError('CLAUDE.md holds at most %d KiB' % (MAX_BYTES // 1024))
     try:
+        mode = None if current is None else stat.S_IMODE(os.stat(path).st_mode)
+        # the person locked it; a rename would get round that on POSIX, and on Windows
+        # would fail and leave a read-only copy of the new text behind
+        if mode is not None and not mode & stat.S_IWUSR:
+            _refuse('CLAUDE.md is read-only: nothing was written')
         if current is not None:
             _keep(account_id, current)          # first: no kept version, no write
-        mode = None if current is None else stat.S_IMODE(os.stat(path).st_mode)
         _replace(path, data, mode, expected=_sha(current))
     except OSError as e:
         _refuse('CLAUDE.md was not written: %s' % (e.strerror or type(e).__name__))

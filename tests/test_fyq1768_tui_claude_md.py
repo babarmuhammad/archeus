@@ -31,3 +31,18 @@ def test_the_file_and_its_versions_show_and_restore_names_what_it_was_based_on()
     text = '\n'.join(app.frame())
     assert 'Mine' in text and 'keep it' in text and '\x1b' not in text
     assert '1,234 bytes' in text and 'Other' not in text
+
+
+def test_restore_asks_first_and_sends_the_version_and_the_hash_it_saw():
+    core = _Core()
+    core.post = lambda path, body: core.sent.append((path, body)) or {}
+    app = A.App(core, Style(False, 'dark', False), size=lambda: (200, 300), stream=False)
+    app.signal('stream_open')
+    app.go({'view': 'control', 'section': 'instructions'})
+    app.frame()
+    app.press(next(a for x in app._doc.lines for a in x['acts'] if a['label'] == 'Restore'))
+    assert not core.sent                    # asked first
+    app.handle(('char', 'y'))
+    ((path, body),) = core.sent
+    assert path == endpoints.restore_claude_md('acc_1')
+    assert (body['base_hash'], body['version']) == ('h1', VID)

@@ -284,3 +284,15 @@ def test_the_text_reaches_no_event_log_error_or_database(api, archeus_home, capl
     for name in ('archeus.db', 'archeus.db-wal'):
         p = archeus_home / name
         assert not p.exists() or CANARY.encode() not in p.read_bytes(), name
+
+
+def test_a_read_only_file_leaves_no_stray_copy(api):
+    api.file.write_bytes(b'locked\n')
+    api.file.chmod(0o444)
+    try:
+        status, said = api.save('new\n')
+        assert [p.name for p in api.home.iterdir()] == ['CLAUDE.md'], (status, said)
+        assert status == 409 and 'read-only' in said['detail']['why'], said
+        assert api.file.read_bytes() == b'locked\n'
+    finally:
+        api.file.chmod(0o644)
