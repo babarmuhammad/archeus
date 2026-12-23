@@ -15,6 +15,7 @@ provider session is looked for.
 
 import logging
 import os
+import shutil
 import sys
 import threading
 import time
@@ -305,7 +306,7 @@ class SessionService:
         if s.deleted_at:
             if deletable and s.provider_session_ref:
                 try:
-                    again = self._own_file(s) is not None
+                    again = any(self._own_files(s))
                 except SA.NotRemovable as e:
                     raise Refused('nothing was deleted: %s' % e)
         elif not deletable:
@@ -318,21 +319,31 @@ class SessionService:
                        expected_version=expected_version, again=again)
         if out.pop('already', False):
             return out
+        begun = False
         try:
-            path = self._own_file(s)
-            if path is not None:
-                if self.clock() - os.stat(path).st_mtime < RECENT_S:
-                    raise SA.NotRemovable('it was written to a moment ago: close its terminal '
-                                          'first, then delete')
-                os.remove(path)
+            path, sides = self._own_files(s)
+            found = sides + ([path] if path else [])        # its file last: it makes a retry
+            if found and self.clock() - max(map(SA.newest, found)) < RECENT_S:
+                raise SA.NotRemovable('it was written to a moment ago: close its terminal '
+                                      'first, then delete')
+            for p in found:
+                if os.path.isdir(p):
+                    begun = True
+                    shutil.rmtree(p)
+                else:
+                    os.remove(p)
+                    begun = True
         except Exception as e:
             why = str(e) if isinstance(e, SA.NotRemovable) else \
                 'its conversation file could not be removed (in use or not permitted)'
+            if begun:
+                why = 'only a part was removed (a file is in use or not permitted): close its ' \
+                      'terminal, then delete again'
             log.warning('session %s: not deleted', s.id, exc_info=True)
             self._do(S.settle_delete, self.system, session_id=session_id, error=why)
-            raise Refused('nothing was deleted: %s' % why)
+            raise Refused(why if begun else 'nothing was deleted: %s' % why)
         return self._do(S.settle_delete, self.system, session_id=session_id,
-                        file='already_gone' if path is None else 'removed')
+                        file='removed' if found else 'already_gone')
 
     def _row(self, session_id):
         with self.db.read() as r:
@@ -342,8 +353,9 @@ class SessionService:
             raise NotFound(session_id)
         return row.entity, row.version
 
-    def _own_file(self, s):
-        """The conversation file of *s*; None when no account home holds it."""
+    def _own_files(self, s):
+        """(the conversation file of *s*, or None when no account home holds it; what is
+        kept beside it)."""
         with self.db.read() as r:
             accounts = [x.entity for x in rows.where(r, entities.Account)]
         home = None
@@ -353,13 +365,15 @@ class SessionService:
                 raise SA.NotRemovable('the account of this session is not known')
             home = account.home_ref
         homes = [None] + [a.home_ref for a in accounts if a.harness_id == s.harness_id]
-        return self.adapters[s.harness_id].own_file(s.provider_session_ref, home, s.cwd, homes)
+        a, ref = self.adapters[s.harness_id], s.provider_session_ref
+        path = a.own_file(ref, home, s.cwd, homes)
+        return path, a.own_sides(ref, home, s.cwd) if hasattr(a, 'own_sides') else []
 
     def _settle_from_disk(self, s):
         """Settle a delete whose result was never written: record the file that is gone;
         never remove one here."""
         try:
-            gone = self._own_file(s) is None
+            gone = not any(self._own_files(s))
         except Exception:
             log.warning('session %s: its file could not be checked', s.id, exc_info=True)
             gone = False

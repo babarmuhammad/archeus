@@ -80,7 +80,7 @@ def test_delete_through_the_confirmation_takes_the_session_off_the_list(archeus_
         said = spy(app)
         press(app, 'D')
         assert app.mode['kind'] == 'confirm' and s['id'] in app.mode['act']['confirm']
-        assert 'subagents and tool results stay' in app.mode['act']['confirm']
+        assert 'subagents and tool results are removed too' in app.mode['act']['confirm']
         assert 'Close its terminal first.' in app.mode['act']['confirm']
         press(app, 'n')
         assert not said.posts and os.path.isfile(provider)
