@@ -1,0 +1,86 @@
+"""P22 (inventory rows 2, 3, 5): rename, archive and restore a session, and read
+its stored transcript. Archive and rename are Archeus's own records; the
+harness's files are only ever read."""
+
+import os
+
+from archeus.harnesses.fake import FakeHarness  # noqa: F401  (the fixture's ports)
+from archeus.harnesses.sessions import FakeSessions
+
+from v1.integration.test_execution_http import _observe_token, _post
+from v1.integration.test_sessions_http import _register, core  # noqa: F401
+
+
+def _get(tc, sid, offset=None, token=None):
+    path = '/v1/sessions/%s/transcript' % sid
+    if offset is not None:
+        path += '?offset=%d' % offset
+    return tc.http('GET', path, **({'token': token} if token else {}))
+
+
+def test_rename_sets_clears_and_bounds_the_title(core, tmp_path):
+    s = _register(core, tmp_path)
+    path = '/v1/sessions/%s/rename' % s['id']
+    assert _post(core, path, {'title': '  Fix the login  '}).json()['title'] == 'Fix the login'
+    assert core.http('GET', '/v1/sessions').json()['sessions'][0]['title'] == 'Fix the login'
+    assert _post(core, path, {'title': ''}).json()['title'] is None
+    assert _post(core, path, {'title': 'x' * 201}).status == 400
+    assert _post(core, path, {'title': 'a\nb'}).status in (400, 409)
+    home = os.path.expanduser('~')
+    got = _post(core, path, {'title': 'in %s sk-ant-api03-%s' % (home, 'A' * 40)}).json()['title']
+    assert home not in got and 'A' * 40 not in got
+
+
+def test_archive_and_restore_touch_only_archeus_records(core, tmp_path):
+    s = _register(core, tmp_path)
+    provider = FakeSessions('fake_a').path(s['provider_session_ref'])
+    with open(provider, 'rb') as f:
+        before = f.read()
+    path = '/v1/sessions/%s/archive' % s['id']
+    got = _post(core, path, {'archived': True}).json()
+    assert got['archived_at'] and got['state'] == 'OPEN'
+    assert _post(core, path, {'archived': True}).json()['archived_at'] == got['archived_at']
+    assert _post(core, path, {'archived': False}).json()['archived_at'] is None
+    assert _post(core, path, {}).status == 400
+    with open(provider, 'rb') as f:
+        assert f.read() == before
+    types = [e['type'] for e in core.client().events(0)]
+    assert types.count('session.archived') == 2
+
+
+def test_rename_and_archive_need_control(core, tmp_path):
+    s = _register(core, tmp_path)
+    obs = _observe_token(core)
+    for path, body in (('rename', {'title': 't'}), ('archive', {'archived': True})):
+        assert _post(core, '/v1/sessions/%s/%s' % (s['id'], path), body, token=obs).status == 403
+
+
+def test_the_transcript_is_paged_redacted_and_cut(core, tmp_path):
+    home = os.path.expanduser('~')
+    turns = [('user', 'see %s and sk-ant-api03-%s' % (os.path.join(home, 'x.txt'), 'B' * 40)),
+             ('assistant', 'y' * 30000)]
+    turns += [('user', 'turn %d' % i) for i in range(2, 130)]
+    s = _register(core, tmp_path, turns=turns)
+    first = _get(core, s['id'], token=_observe_token(core)).json()
+    assert first['status'] == 'ok' and first['total'] == 130 and first['omitted'] == 0
+    assert len(first['messages']) == 100 and first['next_offset'] == 100
+    said, long = first['messages'][0], first['messages'][1]
+    assert home not in said['text'] and 'B' * 40 not in said['text'] and not said['cut']
+    assert long['cut'] and len(long['text']) == 20000
+    last = _get(core, s['id'], offset=100).json()
+    assert [m['text'] for m in last['messages']][-1] == 'turn 129' and last['next_offset'] is None
+
+
+def test_a_private_key_begun_on_an_earlier_page_stays_masked(core, tmp_path):
+    turns = [('user', 'hello')] * 99
+    turns += [('user', '-----BEGIN PRIVATE KEY-----'), ('user', 'QUJD' * 16)]
+    s = _register(core, tmp_path, turns=turns)
+    assert 'QUJDQUJD' not in _get(core, s['id'], offset=100).body.decode()
+
+
+def test_a_missing_transcript_says_it_is_gone_and_changes_nothing(core, tmp_path):
+    s = _register(core, tmp_path)
+    os.remove(FakeSessions('fake_a').path(s['provider_session_ref']))
+    got = _get(core, s['id']).json()
+    assert got['status'] == 'gone' and got['messages'] == [] and got['next_offset'] is None
+    assert core.http('GET', '/v1/sessions/%s' % s['id']).json()['state'] == 'OPEN'

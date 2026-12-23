@@ -840,6 +840,16 @@ def session_brief(req):
         return 200, sessions.preview_brief(conn, req.params['id'], homes=h)
 
 
+def session_transcript(req):
+    try:
+        offset = max(0, int(_one(req.query, 'offset') or 0))
+    except ValueError:
+        raise Refused(400, 'bad_request') from None
+    with req.api.db.read() as conn:
+        homes = _read_homes(req, conn)
+    return 200, req.api.sessions.transcript(req.params['id'], offset, homes)
+
+
 def create_session(req):
     b = dict(req.body)
     key, launch = b.pop('idempotency_key'), b.pop('launch', None)
@@ -881,6 +891,16 @@ def close_session(req):
     if req.body.get('reason'):
         kw['reason'] = req.body['reason']
     return 200, req.run(sessions.close, kw)
+
+
+def rename_session(req):
+    return 200, req.run(sessions.rename, {'session_id': req.params['id'],
+                                          'title': req.body['title']})
+
+
+def archive_session(req):
+    return 200, req.run(sessions.archive, {'session_id': req.params['id'],
+                                           'archived': req.body['archived']})
 
 
 def list_checkpoints(req):
@@ -1401,6 +1421,8 @@ ROUTES = (
     Route('GET', '/v1/sessions/{id}', get_session, 'observe', None, None, 'Session'),
     Route('GET', '/v1/sessions/{id}/brief', session_brief, 'observe', None, None,
           'SessionBrief'),
+    Route('GET', '/v1/sessions/{id}/transcript', session_transcript, 'observe', None, None,
+          'SessionTranscript'),
     Route('POST', '/v1/sessions', create_session, 'control', 'required',
           schemas.CREATE_SESSION, 'SessionOutcome'),
     Route('POST', '/v1/sessions/{id}/resume', resume_session, 'control', 'required',
@@ -1411,6 +1433,10 @@ ROUTES = (
           schemas.LINK_SESSION, 'Session'),
     Route('POST', '/v1/sessions/{id}/close', close_session, 'control', 'required',
           schemas.CLOSE_SESSION, 'Session'),
+    Route('POST', '/v1/sessions/{id}/rename', rename_session, 'control', 'required',
+          schemas.RENAME_SESSION, 'Session'),
+    Route('POST', '/v1/sessions/{id}/archive', archive_session, 'control', 'required',
+          schemas.ARCHIVE_SESSION, 'Session'),
     Route('GET', '/v1/executions/{id}/checkpoints', list_checkpoints, 'observe', None, None,
           'CheckpointList'),
     Route('POST', '/v1/executions/{id}/handoff', handoff_execution, 'control', 'required',
@@ -1501,7 +1527,8 @@ _NAMED = {
         'POST /v1/executions/{id}/stop', 'POST /v1/estop', 'POST /v1/rearm',
         'POST /v1/sessions/{id}/handoff', 'POST /v1/executions/{id}/handoff',
         'POST /v1/sessions', 'POST /v1/sessions/{id}/resume', 'POST /v1/sessions/{id}/link',
-        'POST /v1/sessions/{id}/close',
+        'POST /v1/sessions/{id}/close', 'POST /v1/sessions/{id}/rename',
+        'POST /v1/sessions/{id}/archive',
         'POST /v1/plans/{id}/edit', 'POST /v1/approvals/{id}/decide',
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
         'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',
@@ -1527,6 +1554,7 @@ PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'autho
 #: The query parameters each GET route reads (for the docs and the client).
 QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions': ('project', 'mission', 'state'),
+         '/v1/sessions/{id}/transcript': ('offset',),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),

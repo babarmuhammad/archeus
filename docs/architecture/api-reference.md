@@ -94,11 +94,14 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/sessions` | observe | — | `project`, `mission`, `state` | — | `SessionList` |
 | GET | `/v1/sessions/{id}` | observe | — | — | — | `Session` |
 | GET | `/v1/sessions/{id}/brief` | observe | — | — | — | `SessionBrief` |
+| GET | `/v1/sessions/{id}/transcript` | observe | — | `offset` | — | `SessionTranscript` |
 | POST | `/v1/sessions` | control | required | — | `CreateSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/resume` | control | required | — | `ResumeSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/handoff` | control | required | — | `HandoffSessionRequest` | `SessionOutcome` |
 | POST | `/v1/sessions/{id}/link` | control | required | — | `LinkSessionRequest` | `Session` |
 | POST | `/v1/sessions/{id}/close` | control | required | — | `CloseSessionRequest` | `Session` |
+| POST | `/v1/sessions/{id}/rename` | control | required | — | `RenameSessionRequest` | `Session` |
+| POST | `/v1/sessions/{id}/archive` | control | required | — | `ArchiveSessionRequest` | `Session` |
 | GET | `/v1/executions/{id}/checkpoints` | observe | — | — | — | `CheckpointList` |
 | POST | `/v1/executions/{id}/handoff` | control | required | — | `HandoffExecutionRequest` | `ExecutionStopped` |
 | GET | `/v1/conversations/{id}/messages` | observe | — | `after` | — | `MessageList` |
@@ -1926,6 +1929,8 @@ interface Session {
   last_seen_seq: number;
   launch_seq?: number;
   launched_seq?: number;
+  title?: string | null;
+  archived_at?: string | null;
   [field: string]: unknown;
 }
 ```
@@ -1960,6 +1965,23 @@ interface SessionOutcome {
   duplicate?: boolean;
   launch?: Record<string, unknown> | null;
   [field: string]: unknown;
+}
+```
+
+### `SessionTranscript`
+
+```ts
+interface SessionTranscript {
+  status: 'ok' | 'none' | 'gone' | 'unreadable' | 'too_large';
+  messages: Array<{
+    role: 'user' | 'assistant';
+    text: string;
+    cut: boolean;
+  }>;
+  offset: number;
+  next_offset: number | null;
+  total: number;
+  omitted: number;
 }
 ```
 
@@ -2667,6 +2689,24 @@ interface LinkSessionRequest {
 ```ts
 interface CloseSessionRequest {
   reason?: string | null;
+  idempotency_key: string;
+}
+```
+
+### `RenameSessionRequest`
+
+```ts
+interface RenameSessionRequest {
+  title: string | null;
+  idempotency_key: string;
+}
+```
+
+### `ArchiveSessionRequest`
+
+```ts
+interface ArchiveSessionRequest {
+  archived: boolean;
   idempotency_key: string;
 }
 ```

@@ -20,7 +20,7 @@ from ...infra.eventlog import outbox
 from ..domain import entities, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
-from ..homes import scrub_text
+from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 from ..sessions import continuity, render
 from . import authorization, lifecycle
@@ -178,6 +178,31 @@ def link(tx, *, actor, session_id, mission_id):
         return view_of(s)
     tx.update(entities.Session, s.id, {'mission_id': mission_id}, actor=actor)
     _event(tx, 'session.linked', s, actor, {'from': s.mission_id, 'to': mission_id})
+    return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
+
+
+def rename(tx, *, actor, session_id, title):
+    """The user's own name for a session; blank goes back to none."""
+    _user(actor)
+    s = lifecycle.load(tx, entities.Session, session_id).entity
+    title = (title or '').strip() or None
+    if title is not None:
+        title = scrub_shape(scrub_text(redact(title), _live_homes(tx)))
+    if title != s.title:
+        tx.update(entities.Session, s.id, {'title': title}, actor=actor)
+        _event(tx, 'session.renamed', s, actor, {'title': title})
+    return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
+
+
+def archive(tx, *, actor, session_id, archived):
+    """Out of the normal list, or back in it. The state and the provider
+    session are not touched."""
+    _user(actor)
+    s = lifecycle.load(tx, entities.Session, session_id).entity
+    if archived != (s.archived_at is not None):
+        tx.update(entities.Session, s.id, {'archived_at': _now() if archived else None},
+                  actor=actor)
+        _event(tx, 'session.archived', s, actor, {'archived': archived})
     return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
 
 
