@@ -295,6 +295,10 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 
 **After the run.** A result that is not PASS keeps the CLI's output and debug log on the test machine; they hold synthetic values only. No rerun without the owner's word. A PASS is bound to this CLI version: the variable is not documented, so another version is checked again before use.
 
+**Result, 2026-12-23: PASS.** One run under these rules, at commit `05e50f0a3`, on Windows build 26300 with CLI 2.1.357. Exit 0 and the fixed answer in 4.7 s; one request on the pipe and one upstream, with the broker's token only; no TCP attempt by the three processes of the tree; no event lost. The container's control connect was recorded and did not complete (Windows error 10060, a timeout). The profile was deleted and the snapshot was equal.
+
+What it does not show: more than one turn or one request at a time, tool calls, a long streamed answer, another CLI version, or product code. N-a, N-b and N-c had not run.
+
 ### 6.1 Earlier text of this section
 
 **Keep apart from N-a.** N-a tests the container reaching the host (host to container, the host listener). N-d tests whether the CLI can talk to the broker at all without TCP. Do not reuse N-a's result as a pass for N-d.
