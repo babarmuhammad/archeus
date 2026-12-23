@@ -2246,8 +2246,14 @@ def session_insp(app, doc, kind, sid, tab):
     _header(app, doc, x.get('title') or 'Session', 'session', x['state'], path,
             T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']))
     doc.add('  ' + resources(app, x))
+    if x.get('deleted_at'):
+        doc.hint('This session was deleted. Archeus keeps this record of it for the missions '
+                 'that used it.')
+        return
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
     reread = [endpoints.list_sessions()]
+    if x.get('delete_error'):
+        doc.hint('The last delete did not happen: ' + clean_title(x['delete_error']))
     if x['state'] != 'LOST' and x['mode'] != 'headless':
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
             'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
@@ -2264,6 +2270,14 @@ def session_insp(app, doc, kind, sid, tab):
         'title': v.get('title') or None, 'idempotency_key': k}),
         fields=[('title', 'Name (empty goes back to none)', False)],
         reread=reread, ident='rename:' + sid)
+    doc.act('D', 'Delete', 'admin', lambda k, v: app.core.post(endpoints.delete_session(sid), {
+        'expected_version': x.get('version'), 'idempotency_key': k}),
+        confirm='Delete “%s” (%s)? Its conversation file on this computer is removed; files '
+                'of its subagents and tool results stay here. Close its terminal first. This '
+                'cannot be undone. Missions and their history stay.'
+                % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id']),
+        disabled='Close the session first.' if x['state'] == 'OPEN' else None,
+        reread=reread, ident='delete:' + sid)
     harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
     doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
         'request_id': k, 'harness_id': v['harness'],

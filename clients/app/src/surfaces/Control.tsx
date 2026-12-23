@@ -882,8 +882,14 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
                 ['Continues session (id)', x.handoff_from_session_id],
               ]}
             />
-            <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
-            <SessionCuration key={x.id} x={x} />
+            {x.deleted_at ? (
+              <p className="hint" role="status">This session was deleted. Archeus keeps this record of it for the missions that used it.</p>
+            ) : (
+              <>
+                <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
+                <SessionCuration key={x.id} x={x} />
+              </>
+            )}
           </header>
           <Tabs label="Session" current={current} onSelect={onTab} tabs={INSPECTOR_TABS.session.map((t) => ({ id: t, label: TAB_LABEL[t] }))} />
           <div role="tabpanel" id={`panel-${current}`} aria-labelledby={`tab-${current}`} className="panel">

@@ -1315,6 +1315,10 @@ export interface Session {
   launched_seq?: number;
   title?: string | null;
   archived_at?: string | null;
+  deleting_at?: string | null;
+  deleted_at?: string | null;
+  delete_error?: string | null;
+  version?: number;
   [field: string]: unknown;
 }
 
@@ -1846,6 +1850,11 @@ export interface ArchiveSessionRequest {
   idempotency_key: string;
 }
 
+export interface DeleteSessionRequest {
+  expected_version: number;
+  idempotency_key: string;
+}
+
 export interface HandoffExecutionRequest {
   idempotency_key: string;
 }
@@ -2213,6 +2222,8 @@ export const api = {
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/rename', body),
   archiveSession: (send: Send, id: string, body: ArchiveSessionRequest) =>
     send<Session>('POST', '/v1/sessions/' + seg(id) + '/archive', body),
+  deleteSession: (send: Send, id: string, body: DeleteSessionRequest) =>
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/delete', body),
   listCheckpoints: (send: Send, id: string) =>
     send<CheckpointList>('GET', paths.listCheckpoints(id)),
   handoffExecution: (send: Send, id: string, body: HandoffExecutionRequest) =>

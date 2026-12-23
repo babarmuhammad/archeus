@@ -863,7 +863,11 @@ TYPES = {
         'last_seen_seq': {'type': 'integer'}, 'launch_seq': {'type': 'integer'},
         'launched_seq': {'type': 'integer'},
         'title': {'type': 'string', 'nullable': True},
-        'archived_at': {'type': 'string', 'nullable': True}},
+        'archived_at': {'type': 'string', 'nullable': True},
+        'deleting_at': {'type': 'string', 'nullable': True},
+        'deleted_at': {'type': 'string', 'nullable': True},
+        'delete_error': {'type': 'string', 'nullable': True},
+        'version': {'type': 'integer'}},
         'required': ['id', 'harness_id', 'mode', 'state', 'workspace_id', 'cwd',
                      'last_seen_seq']},
     'SessionList': {'type': 'object', 'properties': {
@@ -1417,6 +1421,9 @@ RENAME_SESSION = {'type': 'object', 'properties': {
 ARCHIVE_SESSION = {'type': 'object', 'properties': {
     'archived': {'type': 'boolean'}, 'idempotency_key': KEY},
     'required': ['archived', 'idempotency_key']}
+DELETE_SESSION = {'type': 'object', 'properties': {
+    'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
+    'required': ['expected_version', 'idempotency_key']}
 CLOSE_SESSION = {'type': 'object', 'properties': {
     'reason': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 #: P15: pairing (p15-design-gate §6). Unknown fields are refused, so neither

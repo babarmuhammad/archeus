@@ -952,6 +952,11 @@ def archive_session(req):
                                            'archived': req.body['archived']})
 
 
+def delete_session(req):
+    return 200, req.api.sessions.delete(_device(req), session_id=req.params['id'],
+                                        expected_version=req.body['expected_version'])
+
+
 def list_checkpoints(req):
     with req.api.db.read() as conn:
         h = lambda: _read_homes(req, conn)
@@ -1498,6 +1503,8 @@ ROUTES = (
           schemas.RENAME_SESSION, 'Session'),
     Route('POST', '/v1/sessions/{id}/archive', archive_session, 'control', 'required',
           schemas.ARCHIVE_SESSION, 'Session'),
+    Route('POST', '/v1/sessions/{id}/delete', delete_session, 'admin', 'required',
+          schemas.DELETE_SESSION, 'Session'),
     Route('GET', '/v1/executions/{id}/checkpoints', list_checkpoints, 'observe', None, None,
           'CheckpointList'),
     Route('POST', '/v1/executions/{id}/handoff', handoff_execution, 'control', 'required',
@@ -1589,7 +1596,7 @@ _NAMED = {
         'POST /v1/sessions/{id}/handoff', 'POST /v1/executions/{id}/handoff',
         'POST /v1/sessions', 'POST /v1/sessions/{id}/resume', 'POST /v1/sessions/{id}/link',
         'POST /v1/sessions/{id}/close', 'POST /v1/sessions/{id}/rename',
-        'POST /v1/sessions/{id}/archive',
+        'POST /v1/sessions/{id}/archive', 'POST /v1/sessions/{id}/delete',
         'POST /v1/plans/{id}/edit', 'POST /v1/approvals/{id}/decide',
         'POST /v1/verifications/{id}/decide', 'POST /v1/missions/{id}/review',
         'POST /v1/tasks/{id}/integration/abandon', 'POST /v1/executions/{id}/handback/waive',

@@ -11,7 +11,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | # | Area | Feature | Where in the old app | V1 equivalent | Status | Size to port | Recommendation | Reason | Checked |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Sessions list and search | Session list across all accounts for a project (open, filter) | claude_sessions/web/app.js TABS 'sessions'; gui_api.py session_meta, sessions.py | GET /v1/sessions, GET /v1/sessions/{id} | partial | M | port | list and detail routes exist; the SPA list and filters are not built | - |
-| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | POST /v1/sessions/{id}/rename, POST /v1/sessions/{id}/archive (also restores); both screens | partial | S | port | deleting or archiving local transcripts is a data-retention call | Rename, archive and restore built (fyq1767). Delete is still missing: the owner wants it, with a confirmation (Q469). |
+| 2 | Sessions list and search | Rename, archive, restore, delete a session | gui_api.py session_archive, session_restore, session_delete, archived; session_menu.py | POST /v1/sessions/{id}/rename, POST /v1/sessions/{id}/archive (also restores), POST /v1/sessions/{id}/delete; both screens | covered | S | port | deleting or archiving local transcripts is a data-retention call | Rename, archive and restore built (fyq1767). Delete built (fyq1771), with a confirmation (Q469): it removes the one conversation file and keeps Archeus's record, hidden from the lists. A pi session cannot be deleted, only archived. |
 | 3 | Sessions list and search | Export a session transcript | gui_api.py session_export | Export in the session's Transcript tab of the app, built from the transcript read | covered | S | port | a file export; no data decision involved | Built (fyq1767): Markdown, secrets and home folders masked. App only. |
 | 4 | Sessions list and search | Session tags and changed files | gui_api.py tags_get, tags_set, changed_files | none | missing | S | leave | only the legacy list uses them; V1 history is the event log | - |
 | 5 | Sessions list and search | Transcript view | gui_api.py transcript; transcript.py, transcripts.py | GET /v1/sessions/{id}/transcript; Transcript tab in both screens | covered | M | port | live stream exists; reading a stored transcript is not a route | Built (fyq1767): 100 messages a page, the newest 5,000 kept. |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | claude_code harness adapter spawn | partial | S | owner | spawn path exists; whether a terminal window is still wanted is the user's call | - |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered, row 2 partial; fyq1773: row 25 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 13 |
-| partial | 36 |
+| covered | 14 |
+| partial | 35 |
 | missing | 12 |
 | all rows | 61 |
 
@@ -99,7 +99,6 @@ Port rows by size: S 10, M 13, L 3.
 
 ## Decisions the owner has to make
 
-- Rename, archive, restore, delete a session: gui_api.py session_archive, session_restore, session_delete, archived. Deleting or archiving local transcripts is a data-retention call.
 - Prompt history: gui_api.py prompt_history. No V1 read of prompt history was found; keep or drop is the user's call.
 - Provider profiles and failover proxy (add, save, delete, serve, stop): failover.py. A separate proxy service; the user decides whether it stays a sidecar or moves into Core.
 - Codex and pi harness screens: codex.py. P23 owns Codex; pi has no V1 plan yet.
