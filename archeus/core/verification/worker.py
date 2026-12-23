@@ -747,13 +747,13 @@ class VerifyWorker:
         objections = [(k, x) for k in reviewer.OBJECTION_LISTS for x in found[k]]
         answered, dropped = None, []
         if (c.parsed['verdict'] == 'changes_requested' and objections and patch
-                and not getattr(patch, 'cut', False) and c.model):
+                and not getattr(patch, 'cut', False) and c.models):
             # the review's call ends first: its slot may be the account's only one
             self._do(_end_answered, answered=[c])
-            # Q449: never by the model that wrote the review; with that model unknown, or no
+            # Q449: never by a model that took part in the review; with those unknown, or no
             # other free (the call ends unavailable), every objection is kept
             checked = self.calls.run(
-                forbidden={'models': [c.model]},
+                forbidden={'models': sorted(c.models)},
                 **dict(ask, prompt=reviewer.check_prompt(patch, objections, homes),
                        schema=reviewer.CHECK_SCHEMA, check=lambda parsed: []))
             answered = [checked] if checked.state == 'ok' else []     # another state ended itself

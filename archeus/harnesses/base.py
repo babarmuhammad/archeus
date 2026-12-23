@@ -214,7 +214,7 @@ class CallResult:
     usage: Mapping = field(default_factory=dict)
     error: Optional[str] = None
     detail: str = ''
-    model: Optional[str] = None         # the model that answered, when the harness says so
+    models: tuple = ()                  # every model that took part, when the harness says so
 
 
 CALL_ERRORS = ('unavailable', 'model_unavailable', 'timeout', 'failed')

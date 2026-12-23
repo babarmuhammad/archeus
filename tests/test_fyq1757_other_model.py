@@ -3,7 +3,7 @@
 import pytest
 
 from archeus.core.routing import router as R
-from archeus.harnesses.calls import _answered
+from archeus.harnesses.calls import _took_part
 
 CLAUDE = [{'id': i, 'tier': t} for i, t in (
     ('haiku', 'small'), ('sonnet', 'mid'), ('opus', 'large'), ('fable', 'large'),
@@ -38,10 +38,13 @@ def test_no_bar_leaves_the_harness_its_default():
     assert _pick(CLAUDE, []) is None
 
 
-@pytest.mark.parametrize('envelope,model', [
-    ({'modelUsage': {'claude-haiku-5-5': {'outputTokens': 9},
-                     'claude-opus-5-6': {'outputTokens': 179}}}, 'claude-opus-5-6'),
-    ({'modelUsage': {}}, None), ({'modelUsage': {'x': {'outputTokens': 'many'}}}, None),
-    ({'modelUsage': ['x']}, None), ({}, None), (None, None)])
-def test_the_model_that_answered_is_the_one_with_the_most_output(envelope, model):
-    assert _answered(envelope) == model
+@pytest.mark.parametrize('envelope,models', [
+    ({'modelUsage': {'claude-haiku-5-5': {'outputTokens': 400},
+                     'claude-opus-5-6': {'outputTokens': 179}}}, ('claude-haiku-5-5', 'claude-opus-5-6')),
+    ({'modelUsage': {}}, ()), ({'modelUsage': ['x']}, ()), ({}, ()), (None, ())])
+def test_every_model_that_took_part_is_reported(envelope, models):
+    assert _took_part(envelope) == models
+
+
+def test_a_busy_helper_does_not_let_the_reviewer_check_itself():
+    assert _pick(CLAUDE, ['claude-haiku-5-5', 'claude-opus-5-6']) == 'sonnet'
