@@ -2133,7 +2133,7 @@ interface Transition {
 
 ```ts
 interface Usage {
-  by: 'account' | 'mission' | 'pass';
+  by: 'account' | 'mission' | 'pass' | 'project' | 'day';
   rows: Array<{
     calls: number;
     tokens_in: number | null;

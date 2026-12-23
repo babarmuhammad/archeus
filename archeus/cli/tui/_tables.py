@@ -44,6 +44,8 @@ CONTROL_SECTIONS = [{'id': 'autonomy', 'label': 'Autonomy'},
  {'id': 'resources', 'label': 'Resources'},
  {'id': 'sessions', 'label': 'Sessions'},
  {'id': 'devices', 'label': 'Clients'},
+ {'id': 'usage', 'label': 'Usage'},
+ {'id': 'logs', 'label': 'Logs'},
  {'id': 'appearance', 'label': 'Appearance'},
  {'id': 'about', 'label': 'About'}]
 

@@ -148,15 +148,16 @@ def by_pass(conn):
             if g['pass'] is not None]
 
 
-USAGE_BY = ('account', 'mission', 'pass')
+USAGE_BY = ('account', 'mission', 'pass', 'project', 'day')
 
 
 def usage(conn, by, public=lambda key: key):
-    """The usage ledger summed by `account`, `mission` or `pass`, as `by_pass` does for
+    """The usage ledger summed by `account`, `mission`, `project`, `day` or `pass`, as `by_pass` does for
     each learning pass (same figures, `None` when nothing was reported, `complete` only
     while every row is the harness's own total). An account is the registered one, else
     the harness's own `account_ref`; a mission is the execution's, else the mission an own
-    call is about. A row that names none is kept under the key None, never dropped.
+    call is about; a project is that mission's, else the one the own call was routed for
+    or is about; a day is the UTC date the row was written. A row that names none is kept under the key None, never dropped.
     *public* maps an account key to what the caller shows, before rows are grouped,
     so two keys shown alike are one row."""
     if by == 'pass':
@@ -164,12 +165,24 @@ def usage(conn, by, public=lambda key: key):
     if by not in USAGE_BY:
         raise ValueError('by is one of %s: %r' % (', '.join(USAGE_BY), by))
     missions = {r.entity.id: r.entity.mission_id for r in rows.where(conn, entities.Execution)}
-    sources = {r.entity.id: r.entity.source for r in rows.where(conn, entities.RouteDecision)}
+    decisions = {r.entity.id: r.entity for r in rows.where(conn, entities.RouteDecision)}
 
     def mission(u):
-        s = sources[u.route_decision_id]
+        s = decisions[u.route_decision_id].source
         return missions.get(u.execution_id) or (s.id if s and s.kind == 'mission' else None)
 
+    if by == 'day':
+        days = {r.entity.id: r.created_at[:10] for r in rows.where(conn, entities.UsageLedger)}
+        return _sum(conn, by, lambda u: days[u.id])
+    if by == 'project':
+        projects = {r.entity.id: r.entity.project_id for r in rows.where(conn, entities.Mission)}
+
+        def project(u):
+            d = decisions[u.route_decision_id]
+            return (projects.get(mission(u)) or d.project_id
+                    or (d.source.id if d.source and d.source.kind == 'project' else None))
+
+        return _sum(conn, by, project)
     key = (lambda u: u.account_id or u.account_ref) if by == 'account' else mission
     return _sum(conn, by, (lambda u: public(key(u))) if by == 'account' else key)
 

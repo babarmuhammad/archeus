@@ -959,8 +959,69 @@ def control(app, doc):
                                           s['id'] == cur) for s in CONTROL_SECTIONS)
             + app.st.paint('   [Tab] next section', 'text-2'))
     {'autonomy': autonomy, 'automations': automations, 'resources': resources_section,
-     'sessions': sessions, 'devices': devices, 'appearance': appearance,
+     'sessions': sessions, 'devices': devices, 'usage': usage, 'logs': logs,
+     'appearance': appearance,
      'about': about}[cur](app, doc)
+
+
+def usage(app, doc):
+    """The SPA's Usage page (fyq1766), its three main groupings one under another."""
+    al = doc.load(endpoints.list_accounts(), 'the accounts') or {'accounts': []}
+    pl = doc.load(endpoints.list_projects(), 'the projects') or {'projects': []}
+    names = {'account': {x['id']: x.get('label') for x in al['accounts']},
+             'project': {x['id']: x.get('name') for x in pl['projects']}, 'day': {}}
+    for by, title in (('account', 'Usage by account'), ('project', 'Usage by project'),
+                      ('day', 'Usage by day (UTC)')):
+        doc.h(title + fresh(app, endpoints.usage_by(by=by)))
+        u = doc.load(endpoints.usage_by(by=by), 'the usage')
+        if u is None:
+            continue
+        if not u['rows']:
+            doc.empty('No usage recorded yet.')
+        rows = u['rows']
+        if by == 'day':             # newest first, the unattributed row last
+            rows = sorted(rows, key=lambda r: r['day'] or '', reverse=True)
+        for r in rows:
+            name = 'not attributed' if r[by] is None else names[by].get(r[by]) or r[by]
+            figures = ['%d calls' % r['calls']]
+            for key, label in (('tokens_in', 'tokens in'), ('tokens_out', 'tokens out'),
+                               ('cache_read', 'cache read'), ('cache_write', 'cache write'),
+                               ('cost_usd', 'cost')):
+                v = r[key]
+                said = ('unknown' if v is None else
+                        '$%.4f' % v if key == 'cost_usd' else '{:,}'.format(v))
+                figures.append('%s %s%s' % (label, '' if r['complete'] or v is None
+                                            else 'at least ', said))
+            doc.add('  ' + T(app, name, bold=True))
+            doc.add('    ' + T(app, ' · '.join(figures), 'text-2'))
+
+
+def logs(app, doc):
+    """The SPA's Logs page (fyq1766): the newest entries, never their payload."""
+    doc.h('Logs')
+    doc.act('R', 'Show newer', 'observe', lambda k, v: None,
+            reread=[endpoints.sync(), endpoints.events()], ident='logs:newer')
+    sy = doc.load(endpoints.sync(), 'this client')
+    if sy is None:
+        return
+    # to the end from 50 back, so what arrived since the head was read is shown too
+    path = endpoints.events(after=max(0, sy['floor_seq'] - 1, sy['head_seq'] - 50), limit=1000)
+    got = doc.load(path, 'the log')
+    if got is None:
+        return
+    # progress ticks (up to one a second per running attempt) would bury what was done
+    events = [e for e in got['events'] if e['type'] != 'execution.progress']
+    if not events:
+        doc.empty('Nothing has been recorded yet.')
+    for e in reversed(events):
+        kind, to = e['subject']['kind'], e['payload'].get('to')
+        said = e['type']
+        if said.endswith('.state_changed') and isinstance(to, str):
+            said = '%s: %s' % (kind.replace('_', ' ').capitalize(), P.badge(kind, to)['label'])
+        doc.add('  ' + T(app, said) + '  '
+                + T(app, '%s · by %s · %s' % (kind.replace('_', ' '), e['actor']['kind'],
+                                             ago(app, e['at'])), 'text-2'),
+                target=open_(kind, e['subject']['id']) if kind in INSPECTOR_TABS else None)
 
 
 def autonomy(app, doc):

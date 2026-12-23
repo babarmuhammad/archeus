@@ -64,7 +64,7 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 out, 5 it ended in a state you did not ask for (with
                                 the default, FAILED, BLOCKED or CANCELLED). A final state
                                 always ends the wait. FAILED is not final: it may replan
-       archeus top --once [--by account|mission|pass]
+       archeus top --once [--by account|mission|pass|project|day]
                                 the tokens and cost the usage ledger holds, per account
                                 (default), mission or learning pass: one table, read once
                                 (a figure nobody reported is `-`; `complete` is `no` while

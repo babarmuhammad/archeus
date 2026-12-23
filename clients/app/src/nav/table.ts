@@ -83,6 +83,14 @@ export const CONTROL_SECTIONS = [
     "label": "Clients"
   },
   {
+    "id": "usage",
+    "label": "Usage"
+  },
+  {
+    "id": "logs",
+    "label": "Logs"
+  },
+  {
     "id": "appearance",
     "label": "Appearance"
   },

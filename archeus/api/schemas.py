@@ -152,7 +152,7 @@ TYPES = {
     # T-1098: the usage ledger summed by account, mission or learning pass; a figure nothing
     # reported is null, never 0, and `complete` is false while any row is a partial figure
     'Usage': {'type': 'object', 'properties': {
-        'by': {'type': 'string', 'enum': ['account', 'mission', 'pass']},
+        'by': {'type': 'string', 'enum': ['account', 'mission', 'pass', 'project', 'day']},
         'rows': {'type': 'array', 'items': {'type': 'object', 'open': True, 'properties': {
             'calls': {'type': 'integer'},
             'tokens_in': {'type': 'integer', 'nullable': True},
