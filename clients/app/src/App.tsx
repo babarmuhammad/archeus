@@ -422,6 +422,7 @@ function View({ route }: { route: Route }) {
       return <WorkView project={route.project} />;
     case 'world':
       if (route.graph) return <GraphView focus={route.graph === 'world' ? null : route.graph} modules={route.modules} />;
+      if (route.review) return <WorldView review={{ project: route.project }} />;
       return route.project ? <ProjectPage id={route.project} /> : <WorldView />;
     case 'attention':
       return <AttentionView />;

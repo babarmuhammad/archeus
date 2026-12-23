@@ -81,7 +81,7 @@ Each has a V1 feature to cover. Size is the expected work for a new page.
 | Safety and command allow-list | `/v1/policies`, `/v1/policies/rules`, `/v1/policies/simulate`, `archeus estop`, resource policies | M | the allow-list text must match the fyq968 and fyq969 work |
 | Automations | `/v1/automations`, simulate and state routes, `archeus automation` | M | done (fyq1762): `docs/v1/automations.md` |
 | Sessions and executions | `archeus sessions`, `resume`, `handoff`, `executions`, `GET /v1/executions/{id}/stream` | M | the operator flow is not built [P22 row 9]; write what exists |
-| Memory and knowledge | `/v1/knowledge` (confirm, reject, consolidate), `/v1/world/graph`, `archeus memory` | M | lessons review queue is not a screen yet [P22 row 24] |
+| Memory and knowledge | `/v1/knowledge` (confirm, reject, consolidate), `/v1/world/graph`, `archeus memory` | M | the review queue is in `docs/v1/knowledge.md` (fyq1786); extract and decay are not built [P22 row 24] |
 | Pairing and devices | `archeus pair`, `archeus devices`, `--remote-host` on `archeus core` | S | small and self-contained |
 | V1 CLI reference | every verb in `VERBS` (`archeus/cli/main.py`) with flags and exit codes | M | this is the per-verb help row above |
 

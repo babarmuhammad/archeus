@@ -230,6 +230,8 @@ class App:
         if route.get('view') == 'object':
             if self.route.get('view') != 'object':
                 self.under = self.route
+        if route.get('view') != 'object' and not route.get('review'):
+            self.ui.pop('review', None)      # the next review starts from what waits then
         self.route, self.cursor, self.dirty = dict(route), 0, True
         self.ui.pop('focus_ref', None)
 
@@ -240,7 +242,7 @@ class App:
         r = self.route
         if r['view'] == 'object':
             self.go(self.under)
-        elif r.get('project'):
+        elif r.get('project') or r.get('review'):
             self.go({'view': r['view']})
 
     # ── one frame ──
@@ -337,7 +339,7 @@ class App:
         if self.status:
             return self.st.paint(self.status[0], 'state.blocked' if self.status[2] else 'text')
         where = 'Esc back  ' if self.route['view'] == 'object' or self.route.get('project') \
-            else ''
+            or self.route.get('review') else ''
         return self.st.paint('↑↓ move  ⏎ open  %s? help  : command  q quit' % where, 'text-2')
 
     def overlay(self, lines, width, height):
@@ -429,6 +431,13 @@ class App:
             states = SC.KNOWLEDGE_STATES
             cur = self.ui.get('knowledge_state', '')
             self.ui['knowledge_state'] = states[(states.index(cur) + 1) % len(states)]
+        elif c == 'p' and self.route.get('review'):
+            body = self.read(endpoints.list_projects())['data'] or {}
+            ids = [None] + [x['id'] for x in body.get('projects') or ()]
+            cur = self.ui.get('review', {}).get('project')
+            self.ui['review'] = {'project': ids[(ids.index(cur) + 1) % len(ids)
+                                                if cur in ids else 0]}
+            self.cursor = 0
         else:
             d = next((d for d in DESTINATIONS if d['tui'] == c), None)
             if d:

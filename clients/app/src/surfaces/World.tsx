@@ -16,18 +16,24 @@ import { useWide } from '../graph/wide.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
 import { NewSession } from './NewSession.tsx';
+import { Review } from './Review.tsx';
 
-export function WorldView() {
+export function WorldView({ review }: { review?: { project?: string } }) {
   const p = useRead<ProjectList>(paths.listProjects());
-  const [kind, setKind] = useState<'projects' | 'knowledge'>('projects');
+  const [kind, setKind] = useState<'projects' | 'knowledge'>(review ? 'knowledge' : 'projects');
+  const shown = review ? 'knowledge' : kind;
+  function select(k: string) {
+    setKind(k as typeof kind);
+    if (review) location.hash = '#/world';
+  }
   const changed = useChanged();
   return (
     <div className="view">
       <h1 tabIndex={-1}>World</h1>
       <WorldGraphLink />
-      <Tabs label="World" current={kind} onSelect={(k) => setKind(k as typeof kind)} tabs={[{ id: 'projects', label: 'Projects' }, { id: 'knowledge', label: 'Knowledge' }]} />
-      <div role="tabpanel" id={`panel-${kind}`} aria-labelledby={`tab-${kind}`}>
-        {kind === 'projects' ? (
+      <Tabs label="World" current={shown} onSelect={select} tabs={[{ id: 'projects', label: 'Projects' }, { id: 'knowledge', label: 'Knowledge' }]} />
+      <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
+        {shown === 'projects' ? (
           <>
             <Fresh snap={p} />
             <Loadable snap={p} what="the projects">
@@ -56,6 +62,8 @@ export function WorldView() {
             </Loadable>
             <NewProject />
           </>
+        ) : review ? (
+          <Review key={review.project ?? ''} project={review.project} />
         ) : (
           <KnowledgeList />
         )}
@@ -223,8 +231,12 @@ function KnowledgeList() {
   const [state, setState] = useState<string>('');
   const s = useRead<KnowledgeList>(paths.listKnowledge(state ? { state: state as KnowledgeItem['state'] } : {}));
   const changed = useChanged();
+  const waiting = useRead<KnowledgeList>(paths.listKnowledge({ state: 'CANDIDATE' }));
   return (
     <>
+      <p>
+        <a href="#/world/review">To review{waiting.data ? ` · ${waiting.data.knowledge.length}` : ''}</a>
+      </p>
       <label className="filter">
         State
         <select value={state} onChange={(e) => setState(e.target.value)}>
@@ -413,7 +425,7 @@ function Forget({ id }: { id: string }) {
 }
 
 /** Where a knowledge item came from: the object it was learnt from, named. */
-function SourceRef({ k }: { k: KnowledgeDetail }) {
+export function SourceRef({ k }: { k: KnowledgeDetail }) {
   const ref = k.source_ref as { kind: string; id: string } | null | undefined;
   if (!ref) return <>{String(k.source_kind ?? '—')}</>;
   return (

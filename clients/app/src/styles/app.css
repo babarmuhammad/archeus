@@ -56,6 +56,11 @@ h3 {
   margin: var(--space-4) 0 var(--space-2);
 }
 
+/* the item under review is what the page is about */
+[data-review] h3 {
+  font: 600 var(--type-title-2);
+}
+
 a {
   color: var(--text);
   text-decoration: underline;

@@ -12,7 +12,7 @@ export const phoneTabs = () => DESTINATIONS.filter((d) => d.phone === 'tab');
 // ── routes (hash-based, D7) ──
 
 export type Route =
-  | { view: Destination['id']; section?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string }
+  | { view: Destination['id']; section?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string; review?: boolean }
   | { view: 'object'; kind: string; id: string; tab?: string; under: Destination['id'] };
 
 /** The route a hash names; the two bootstrap fragments (`launch=`, `pair=`)
@@ -35,6 +35,7 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
     if (!c || !d || dot(c) || dot(d)) return { view: 'world', graph: 'world' };
     return e === 'modules' ? { view: 'world', graph: { kind: c, id: d }, modules: f ?? '' } : { view: 'world', graph: { kind: c, id: d } };
   }
+  if (a === 'world' && b === 'review') return c && !dot(c) ? { view: 'world', review: true, project: c } : { view: 'world', review: true };
   if ((a === 'world' || a === 'work') && b && !dot(b)) return { view: a, project: b };
   if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy' };
   const known = DESTINATIONS.find((x) => x.id === a);
@@ -48,6 +49,7 @@ export function href(r: Route): string {
     const base = `#/world/graph/${encodeURIComponent(r.graph.kind)}/${encodeURIComponent(r.graph.id)}`;
     return r.modules === undefined ? base : `${base}/modules${r.modules ? '/' + encodeURIComponent(r.modules) : ''}`;
   }
+  if (r.view === 'world' && r.review) return r.project ? `#/world/review/${encodeURIComponent(r.project)}` : '#/world/review';
   if ((r.view === 'world' || r.view === 'work') && r.project) return `#/${r.view}/${encodeURIComponent(r.project)}`;
   if (r.view === 'control') return `#/control/${encodeURIComponent(r.section ?? 'autonomy')}`;
   return `#/${r.view}`;

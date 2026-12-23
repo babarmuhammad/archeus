@@ -657,7 +657,110 @@ def work(app, doc):
 
 # ── World ────────────────────────────────────────────────────────────────────
 
+def review(app, doc):
+    """One candidate after another (the SPA's Review.tsx). The order is fixed
+    when the review starts; `app.ui['review']` holds it until the screen is left."""
+    doc.title = 'To review'
+    st = app.ui.setdefault('review', {})
+    app.read(endpoints.list_projects())
+    pid = st.get('project')
+    doc.add('  ' + app.st.paint('Project: ', 'text-2')
+            + (ref_label(app, 'project', pid) if pid else app.st.paint('all', 'text-2'))
+            + app.st.paint('   [p] next project', 'text-2'))
+    if 'order' not in st:
+        kl = doc.load(endpoints.list_knowledge(state='CANDIDATE', project=pid),
+                      'what waits for review')
+        if kl is None:
+            return
+        rows = sorted(kl['knowledge'], key=lambda k: str(k.get('observed_at')))  # ties: Core's order
+        st.update(order=[k['id'] for k in rows], pos=0, skipped=0, said='')
+
+    def advance(kid, word, state=''):
+        if st['pos'] < len(st['order']) and st['order'][st['pos']] == kid:
+            st['pos'] += 1
+            st['skipped'] += word == 'Skipped.'
+            st['said'] = '%s %d left.' % (word, len(st['order']) - st['pos'])
+
+    k = None
+    while k is None and st['pos'] < len(st['order']):
+        kid = st['order'][st['pos']]
+        got = doc.load(endpoints.get_knowledge(kid), 'the knowledge item')
+        if got is None:
+            break
+        if got['state'] == 'CANDIDATE':
+            k = got
+        else:
+            advance(kid, '“%s” was already decided (%s); passed over.'
+                    % (clean_title(str(got.get('title') or '')), got['state'].lower()))
+    if st['said']:
+        doc.para(st['said'])
+    if st['pos'] >= len(st['order']):
+        if not st['order']:
+            return doc.empty('Nothing waits to be reviewed.')
+        doc.h('None is left')
+        if st['skipped']:
+            doc.hint('1 was skipped; it comes back in the next review.' if st['skipped'] == 1
+                     else '%d were skipped; they come back in the next review.' % st['skipped'])
+        return
+    kid = st['order'][st['pos']]
+    left = len(st['order']) - st['pos']
+    doc.hint('%d to review' % left)
+    if k is not None:
+        _review_item(app, doc, k)
+        control = app.can('control')
+        reread = [endpoints.get_knowledge(kid), endpoints.list_knowledge(),
+                  endpoints.attention_items()]
+        if control:
+            for key, label, word, path in (
+                    ('C', 'Confirm', 'Confirmed.', endpoints.confirm_knowledge),
+                    ('R', 'Reject', 'Rejected.', endpoints.reject_knowledge)):
+                doc.act(key, label, 'control', functools.partial(
+                    lambda path, key, v: app.core.post(path(kid), {
+                        'expected_version': int(k['version']), 'idempotency_key': key}), path),
+                    reread=reread, done=lambda out, v, word=word: advance(kid, word),
+                    sent='%s %d left.' % (word, left - 1), ident='%s:%s' % (label, kid))
+        elif control is False:
+            doc.hint('This client does not hold the “control” scope, so it can skip but not '
+                     'decide.')
+    doc.act('S', 'Skip', 'observe', lambda key, v: advance(kid, 'Skipped.'),
+            sent='Skipped. %d left.' % (left - 1), ident='skip:' + kid)
+    doc.hint('A confirmed item can be retracted on its page. A rejected item cannot be brought '
+             'back. Skip leaves it for the next review.')
+
+
+def _review_item(app, doc, k):
+    doc.h(clean_title(str(k.get('title') or k['id'])))
+    doc.para(str(k.get('text') or ''))
+    pid, ref = k.get('project_id'), k.get('source_ref')
+    doc.kv([('Type', T(app, str(k.get('type') or '').lower())),
+            ('Project', ref_label(app, 'project', pid) if pid else app.st.paint('all projects')),
+            ('Source', T(app, str(k.get('source_kind') or '—')) + ('  ' + ref_label(
+                app, ref['kind'], ref['id']) if ref else '')),
+            ('Observed', T(app, ago(app, k.get('observed_at'))))])
+    doc.add('  ' + app.st.paint('Open its page', 'text'), target=open_('knowledge_item', k['id']))
+    links = [(k['supersedes_id'], True)] if k.get('supersedes_id') else []
+    for r in k.get('relations') or ():
+        if (r.get('rel') == 'contradicts' and not r.get('valid_until')
+                and r.get('src_kind') == r.get('dst_kind') == 'knowledge_item'):
+            other = r['dst_id'] if r['src_id'] == k['id'] else r['src_id']
+            if other not in [i for i, _ in links]:
+                links.append((other, False))
+    for other, replaces in links:
+        o = app.read(endpoints.get_knowledge(other))['data']
+        if not o or o.get('state') != 'CONFIRMED':   # only a confirmed item is in use
+            continue
+        doc.h('It would replace this confirmed item' if replaces
+              else 'Marked as contradicting this confirmed item')
+        doc.add('  ' + T(app, o.get('title')), target=open_('knowledge_item', other))
+        doc.para(str(o.get('text') or ''))
+        if replaces:
+            doc.hint('Confirming ends this one. Retracting the new item later does not bring it '
+                     'back.')
+
+
 def world(app, doc):
+    if app.route.get('review'):
+        return review(app, doc)
     if app.route.get('project'):
         return project_page(app, doc, app.route['project'])
     tab = app.ui.get('world', 'projects')
@@ -753,6 +856,11 @@ def knowledge_list(app, doc):
     kl = doc.load(path, 'the knowledge')
     if kl is None:
         return
+    # counted from the list already read; another state's list says nothing of them
+    waiting = sum(k['state'] == 'CANDIDATE' for k in kl['knowledge'])
+    if waiting or state not in ('', 'CANDIDATE'):
+        doc.add('  ' + app.st.paint('To review' + (' · %d' % waiting if waiting else ''), 'text'),
+                target=go(view='world', review=True))
     if not kl['knowledge']:
         doc.empty('Nothing known yet.')
     for k in kl['knowledge']:
@@ -769,6 +877,11 @@ def knowledge_list(app, doc):
 def attention(app, doc):
     doc.fresh(endpoints.attention_items())
     attention_items(app, doc)
+    a = app.read(endpoints.attention_items())['data']
+    with guarded(app, doc, 'the review link'):
+        if a and any(i['kind'] == 'knowledge' for i in a['items']):
+            doc.add('  ' + app.st.paint('Review what Archeus learned, one by one', 'text'),
+                    target=go(view='world', review=True))
 
 
 def attention_items(app, doc, limit=None):
