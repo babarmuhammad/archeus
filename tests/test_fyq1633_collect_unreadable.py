@@ -80,3 +80,19 @@ def test_an_unreadable_stream_past_the_grace_ends_on_the_observed_exit(monkeypat
     m.clock.t += 90
     assert m._watch(e, None, False) is True
     assert m.events == [('collect_no_output', 0)]
+
+
+# ── fyq1733 (Codex designr104 #1): the same rule after a restart of Core ──
+
+def test_a_gone_process_with_an_unreadable_stream_ends_after_the_grace_too(monkeypatch):
+    m, e = _mgr(monkeypatch)
+    p = m._procs.pop('exe_1')
+    e.context = None
+    m._fresh = lambda *a: dict(p)
+    m._replaying = lambda p, offset: None
+    assert m._collect_gone(e, p['adapter'], p['handle']) is True
+    assert m.events == [] and 'exe_1' in m._procs      # retried by _watch, on its clock
+    m._watch(e, None, False)
+    m.clock.t += 90
+    assert m._watch(e, None, False) is True
+    assert m.events == [('collect_no_output', 0)]

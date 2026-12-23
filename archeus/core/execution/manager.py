@@ -1905,17 +1905,21 @@ class ExecutionManager:
         st = adapter.status(handle)
         p = self._fresh(adapter, handle, e.process_seq, e.stream_offset, e.usage)
         if st.state != 'exited' or st.exit_code is None:
-            if e.state in ('STOPPING', 'HANDING_OFF'):
-                self._collect(e, p, base.ProcStatus('exited', None))
+            if e.state not in ('STOPPING', 'HANDING_OFF', 'PAUSING'):
+                self._tombstone(e)
+                self._do(X.lost, execution_id=e.id,
+                         reason='Core restarted; the process is gone and left no exit')
                 return True
-            if e.state == 'PAUSING':
-                self._collect(e, p, base.ProcStatus('exited', None))
-                return True
-            self._tombstone(e)
-            self._do(X.lost, execution_id=e.id,
-                     reason='Core restarted; the process is gone and left no exit')
-            return True
-        self._collect(e, p, st)
+            st = base.ProcStatus('exited', None)
+        try:
+            self._collect(e, p, st)
+        except OSError as err:
+            # _watch retries it on its clock and then ends it without output (Q358); a new
+            # start here on every pass would never reach that limit
+            log.warning('execution %s: exit output unreadable after a restart: %s', e.id, err)
+            self._replaying(p, e.stream_offset)
+            p['context'] = e.context
+            self._procs[e.id] = p
         return True
 
 
