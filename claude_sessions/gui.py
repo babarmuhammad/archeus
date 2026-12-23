@@ -287,7 +287,7 @@ def _api_provider_delete(q, body):
     s = load_settings()
     _c.put_provider(s, pid, None)
     for k in ('provider_active', 'headless_provider_id'):
-        if s.get(k) == pid:
+        if str(s.get(k) or '') == pid:
             s[k] = ''
     save_settings(s)
     return {'ok': True}
@@ -363,8 +363,8 @@ def state_payload():
         # readable by anything that reaches the page, and a key that is never
         # sent cannot be read back out of it.
         'providers': [_public_profile(p) for p in _c.provider_profiles(s)],
-        'provider_active': s.get('provider_active', ''),
-        'headless_provider_id': s.get('headless_provider_id', ''),
+        'provider_active': str(s.get('provider_active') or ''),
+        'headless_provider_id': str(s.get('headless_provider_id') or ''),
         'headless_harness': s.get('headless_harness', ''),
         'headless_harness_model': s.get('headless_harness_model', ''),
         # Which agent CLI each account belongs to, and what that CLI can do.

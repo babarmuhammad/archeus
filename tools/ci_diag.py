@@ -49,7 +49,8 @@ def total(t):
 
 def show(path):
     recs = []
-    with open(path, encoding='utf-8') as f:
+    # a killed run can cut the last character in half
+    with open(path, encoding='utf-8', errors='replace') as f:
         for line in f:
             try:
                 rec = json.loads(line)

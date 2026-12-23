@@ -180,7 +180,7 @@ def _ignore_new_bak(project_path, bak, existed):
     if existed:
         return
     try:
-        rel = os.path.relpath(bak, project_path).replace('\\', '/')
+        rel = os.path.relpath(bak, project_path).replace(os.sep, '/')
     except ValueError:
         return
     _c.exclude_created(project_path, bak, existed)
@@ -195,9 +195,12 @@ def _ignore_new_bak(project_path, bak, existed):
         sidecar_existed = os.path.lexists(path)
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            _c.write_atomic(path, json.dumps({'baks': keep + [rel]}, indent=2) + '\n')
+            written = _c.write_atomic(path, json.dumps({'baks': keep + [rel]}, indent=2) + '\n')
         except OSError as e:
             _c.log.warning('could not record %s in %s: %s', rel, path, e)
+            return
+        if not written:
+            _c.log.warning('could not record %s in %s', rel, path)
             return
     _c.exclude_created(project_path, path, sidecar_existed)
 
@@ -1388,6 +1391,9 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         # through ui.run_with_progress*, so it needs the quota guard by hand.
         from . import quota
         env, blocked = quota.preflight(argv, None)
+        from .proc import _CMD_REFUSED, _cmd_unsafe
+        if _cmd_unsafe(argv):
+            blocked = _CMD_REFUSED
         if blocked:
             print(f"\n  {blocked}")
             print(f"  Falling back to standard scaffold...")

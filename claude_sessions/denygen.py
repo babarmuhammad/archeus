@@ -51,7 +51,7 @@ def scan_heavy(project_path, max_depth=2):
     locks = {_fold(f) for f in LOCK_FILES}
 
     def _rel(p):
-        return os.path.relpath(p, root).replace('\\', '/')
+        return os.path.relpath(p, root).replace(os.sep, '/')
 
     def _walk(path, depth):
         try:

@@ -676,6 +676,7 @@ def new_profile(**over):
     p.update({k: v for k, v in over.items() if k in PROFILE_FIELDS})
     if not p.get('id'):
         p['id'] = uuid.uuid4().hex[:8]
+    p['id'] = str(p['id'])      # a hand-edited number must match what the page sends
     return p
 
 
@@ -702,7 +703,7 @@ def provider_profile(pid, s=None):
     if not pid:
         return None
     for p in provider_profiles(s):
-        if p['id'] == pid:
+        if p['id'] == str(pid):
             return p
     return None
 
@@ -723,7 +724,7 @@ def put_provider(s, pid, prof):
         raise ValueError('"providers" in the settings file is not a list: correct it there first')
     out, found = [], False
     for p in raw:
-        if pid and isinstance(p, dict) and p.get('id') == pid:
+        if pid and isinstance(p, dict) and p.get('id') and str(p['id']) == str(pid):
             found = True
             if prof is not None:
                 out.append({**p, **prof})
@@ -1045,7 +1046,7 @@ def _created_rel(project_path, path):
     the project that git positively reports as untracked. '' otherwise, including when
     git cannot say."""
     try:
-        rel = os.path.relpath(path, project_path).replace('\\', '/')
+        rel = os.path.relpath(path, project_path).replace(os.sep, '/')
     except ValueError:
         return ''
     if rel in ('', '.') or rel.split('/')[0] == '..' or os.path.isdir(path):

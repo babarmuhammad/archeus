@@ -468,8 +468,10 @@ def state(repo, max_age=STATE_TTL, refresh=True):
     stamp = _index_stamp(repo)
     fresh = (isinstance(hit, dict) and hit.get('idx') == stamp
              and _recent(hit.get('at'), max_age))
+    failed = False
     if not fresh and refresh:
         f = _fields(repo)
+        failed = f is None
         if f is not None:
             hit = dict(f, at=time.time(), idx=stamp)
             # re-read: another process may have saved other repos while git ran
@@ -481,7 +483,8 @@ def state(repo, max_age=STATE_TTL, refresh=True):
         fresh = False
     return {'branch': head_branch(repo), 'dirty': hit.get('dirty', 0),
             'ahead': hit.get('ahead', 0), 'behind': hit.get('behind', 0),
-            'head': hit.get('head', ''), 'stale': not fresh}
+            'head': hit.get('head', ''), 'stale': not fresh,
+            **({'failed': True} if failed else {})}
 
 
 def remember(measured):

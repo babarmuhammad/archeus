@@ -419,6 +419,11 @@ def _mcp_run(args, label, crumbs=('ARCHEUS', 'MCP'), cfgdir=None):
     claude = get_claude_exe()
     if not claude:
         return None, False
+    # server names come from a project's .mcp.json, and a .cmd shim reads them as cmd text
+    from .proc import _CMD_REFUSED, _cmd_unsafe
+    if _cmd_unsafe([claude, 'mcp', *args]):
+        flash(_CMD_REFUSED, ok=False, secs=3)
+        return None, False
     try:
         return run_with_progress([claude, 'mcp', *args], crumbs, label, timeout=60,
                                  env=_c.account_env(cfgdir))

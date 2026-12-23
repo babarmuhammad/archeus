@@ -375,11 +375,11 @@ def run(project_path, proj_folder, project_name):
             args += ['--model', _value('model', model)]
         if perm:
             args += ['--permission-mode', _value('permission mode', perm)]
+        add_dirs = project_add_dirs(target_folder)
     except RuntimeError as e:
         flash(str(e), ok=False, secs=3)
         return False
     args += project_settings_args(target_folder)
-    add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     from .proc import _cmd_unsafe
