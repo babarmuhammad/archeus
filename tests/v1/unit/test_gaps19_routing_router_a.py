@@ -39,7 +39,7 @@ def test_projected_load_equal_to_the_ceiling_is_refused_one_under_passes(monkeyp
     assert why is None and 'fallbackable' not in c
 
 
-@pytest.mark.parametrize('window,constrained', [(95.0, True), (94.9, False)])
+@pytest.mark.parametrize('window,constrained', [(85.0, True), (84.9, False)])
 def test_constrained_is_inclusive_at_ceiling_minus_near(window, constrained):
     why, c = _alloc(window=window, req={'subject': 'task'})
     assert why is None

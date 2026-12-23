@@ -22,6 +22,8 @@ from v1.integration.test_routing import Rig
 
 
 SKIPPED = {'/v1/events/stream': 'Raw SSE bytes checked by _raw_stream in the same sweep.'}
+#: read with `control` (Q479); swept for leaks like the rest
+CONTROL = {'/v1/sessions/{id}/transcript'}
 WALKED = {
     '/v1/health': None, '/v1/version': None, '/v1/missions': None,
     '/v1/missions/{id}': 'mission', '/v1/missions/{id}/plan': 'mission',
@@ -59,7 +61,8 @@ def test_T144_observe_route_coverage():
     observed = {r.path for r in routes.ROUTES if r.method == 'GET' and r.scope == 'observe'}
     assert not (WALKED.keys() & SKIPPED.keys())
     assert all(SKIPPED.values())
-    assert observed == WALKED.keys() | SKIPPED.keys()
+    assert observed == (WALKED.keys() | SKIPPED.keys()) - CONTROL
+    assert CONTROL <= {r.path for r in routes.ROUTES if r.method == 'GET' and r.scope == 'control'}
 
 
 def test_T5_authored_mission_plan_and_project_root_round_trip(db, tmp_path):
@@ -609,7 +612,8 @@ def test_S01_S11_http_stored_row_leak_sweep(archeus_home, tmp_path, monkeypatch)
             policy=did, approval=approval['id'], verification=vid, automation=auto, run=run_id)
         walked = set()
         for registered in routes.ROUTES:
-            if registered.method != 'GET' or registered.scope != 'observe':
+            if registered.method != 'GET' or (registered.scope != 'observe'
+                                              and registered.path not in CONTROL):
                 continue
             template = registered.path
             if template in SKIPPED:
