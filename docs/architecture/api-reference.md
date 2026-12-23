@@ -106,6 +106,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/sessions/{id}/close` | control | required | — | `CloseSessionRequest` | `Session` |
 | POST | `/v1/sessions/{id}/rename` | control | required | — | `RenameSessionRequest` | `Session` |
 | POST | `/v1/sessions/{id}/archive` | control | required | — | `ArchiveSessionRequest` | `Session` |
+| POST | `/v1/sessions/{id}/delete` | admin | required | — | `DeleteSessionRequest` | `Session` |
 | GET | `/v1/executions/{id}/checkpoints` | observe | — | — | — | `CheckpointList` |
 | POST | `/v1/executions/{id}/handoff` | control | required | — | `HandoffExecutionRequest` | `ExecutionStopped` |
 | GET | `/v1/conversations/{id}/messages` | observe | — | `after` | — | `MessageList` |
@@ -2019,6 +2020,9 @@ interface Session {
   launched_seq?: number;
   title?: string | null;
   archived_at?: string | null;
+  deleted_at?: string | null;
+  delete_error?: string | null;
+  version?: number;
   [field: string]: unknown;
 }
 ```
@@ -2815,6 +2819,15 @@ interface RenameSessionRequest {
 ```ts
 interface ArchiveSessionRequest {
   archived: boolean;
+  idempotency_key: string;
+}
+```
+
+### `DeleteSessionRequest`
+
+```ts
+interface DeleteSessionRequest {
+  expected_version: number;
   idempotency_key: string;
 }
 ```

@@ -1,5 +1,5 @@
 // P22: what a user does with a session's record: name it, take it out of the
-// list, read what was said, and save that to a file.
+// list, delete it, read what was said, and save that to a file.
 import { useRef, useState } from 'react';
 import { api, paths, type Session, type SessionTranscript } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
@@ -50,6 +50,16 @@ export function SessionCuration({ x }: { x: Session }) {
           reread={reread}
         />
       </details>
+      <ActionButton
+        label="Delete session"
+        scope="admin"
+        kind="danger"
+        disabled={x.state === 'OPEN' ? 'Close the session first.' : null}
+        confirm={`Delete “${sessionTitle(x)}” (${x.id})? Its conversation file on this computer is removed. This cannot be undone. Missions and their history stay.`}
+        run={(key) => api.deleteSession(send(), x.id, { expected_version: x.version!, idempotency_key: key })}
+        reread={reread}
+      />
+      {x.delete_error ? <p className="unavailable" role="status">The last delete did not happen: {x.delete_error}</p> : null}
     </>
   );
 }

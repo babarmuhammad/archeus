@@ -1,7 +1,17 @@
 """P22: the TUI keeps archived sessions apart, offers to archive or restore one,
 and shows the first page of its transcript."""
-from archeus.cli._api import endpoints
+import os
 
+from archeus.cli._api import endpoints
+from archeus.core import engine, ports, runtime
+from archeus.harnesses.sessions import FakeSessions
+
+from v1.integration.test_execution_http import _post
+from v1.integration.test_sessions_http import _register
+from v1.judge.http import TempCore
+from v1.judge.support import JudgeTerminal, session_adapters
+
+from .conftest import app_on, plain, press, spy
 from .test_acceptance import _StubApp
 
 
@@ -42,3 +52,38 @@ def test_the_transcript_tab_shows_the_messages_and_an_archived_session_offers_re
     assert 'hello' in text and '\x1b[2J' not in text and 'web app shows the rest' in text
     labels = [a['label'] for a in app._doc.acts]
     assert 'Restore to the list' in labels, text
+
+
+def test_delete_asks_first_names_the_session_and_a_deleted_one_offers_nothing():
+    app = _app({'view': 'object', 'kind': 'session', 'id': 'ses_old'}, **{
+        endpoints.get_session('ses_old'): _session('ses_old', title='Login bug', version=3)})
+    act = next(a for a in app._doc.acts if a['label'] == 'Delete')
+    assert act['scope'] == 'admin' and 'Login bug' in act['confirm'] \
+        and 'cannot be undone' in act['confirm']
+    gone = _app({'view': 'object', 'kind': 'session', 'id': 'ses_old'}, **{
+        endpoints.get_session('ses_old'): _session('ses_old', deleted_at='2026-12-23T00:00:00Z')})
+    assert gone._doc.acts == [] and 'was deleted' in _text(gone)
+
+
+def test_delete_through_the_confirmation_takes_the_session_off_the_list(archeus_home, tmp_path):
+    tc = TempCore(archeus_home, ports=runtime.Ports(
+        brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), sessions=session_adapters(),
+        terminal=JudgeTerminal(archeus_home))).start()
+    try:
+        s = _register(tc, tmp_path)
+        provider = FakeSessions('fake_a').path(s['provider_session_ref'])
+        assert _post(tc, '/v1/sessions/%s/close' % s['id']).status == 200
+        app = app_on(tc)
+        app.go({'view': 'object', 'kind': 'session', 'id': s['id']})
+        app.frame()
+        said = spy(app)
+        press(app, 'D')
+        assert app.mode['kind'] == 'confirm' and s['id'] in app.mode['act']['confirm']
+        press(app, 'n')
+        assert not said.posts and os.path.isfile(provider)
+        press(app, 'D', 'y')
+        assert not os.path.exists(provider) and 'was deleted' in plain(app)
+        app.go({'view': 'control', 'section': 'sessions'})
+        assert s['id'] not in plain(app) and 'No session is known' in plain(app)
+    finally:
+        tc.stop(kill=True)

@@ -35,6 +35,29 @@ def _plain_ref(ref):
             and os.path.basename(ref) == ref and '..' not in ref)
 
 
+class NotRemovable(Exception):
+    """Why a conversation file may not be removed: plain words, never a path."""
+
+
+def _own_file(root, *parts):
+    """The plain file `<root>/<parts>`, reached through no link below *root*; None when
+    it is not there. What a delete removes, so anything unsure raises."""
+    if not os.path.isdir(root):
+        raise NotRemovable('its account folder is not there')
+    path = os.path.join(root, *parts)
+    # both sides resolve *root*, which may itself be a link; anything below it may not
+    if os.path.normcase(os.path.realpath(path)) != os.path.normcase(
+            os.path.join(os.path.realpath(root), *parts)):
+        raise NotRemovable('the way to its conversation file goes through a link')
+    try:
+        mode = os.lstat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if not stat.S_ISREG(mode):
+        raise NotRemovable('what is stored where its conversation file belongs is not a file')
+    return path
+
+
 @dataclass(frozen=True)
 class SessionSpec:
     """What to launch: a new session (`resume_ref` None) or a resume, on one home."""
@@ -104,6 +127,11 @@ class FakeSessions:
     def locate(self, ref, home, cwd):
         p = self.path(ref) if _plain_ref(ref) else ''
         return Located(p) if p and os.path.isfile(p) else None
+
+    def own_file(self, ref, home, cwd):
+        if not _plain_ref(ref) or ':' in ref:
+            raise NotRemovable('its stored reference does not name one file')
+        return _own_file(self._dir(), '%s.jsonl' % ref)
 
     def launch_argv(self, spec):
         ref = spec.resume_ref or str(uuid.uuid4())
@@ -175,6 +203,13 @@ class ClaudeCodeSessions:
         except (FileNotFoundError, NotADirectoryError):
             return None                 # not there; any other OSError means unknown
         return Located(p) if stat.S_ISREG(mode) else None
+
+    def own_file(self, ref, home, cwd):
+        from claude_sessions import paths, store
+        enc = paths.encode_component(cwd)
+        if not (_plain_ref(ref) and store.is_encoded(ref) and store.is_encoded(enc)):
+            raise NotRemovable('its stored reference does not name one file')
+        return _own_file(self._home(home), 'projects', enc, '%s.jsonl' % ref)
 
     def launch_argv(self, spec):
         from claude_sessions import paths

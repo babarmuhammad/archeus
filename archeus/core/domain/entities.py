@@ -1379,7 +1379,8 @@ class Session(Entity):
               'context_package_id': 'str', 'last_request': 'str', 'launch_seq': 'int',
               'launched_seq': 'int', 'launch_claimed_seq': 'int', 'launch_error': 'str',
               'started_at': 'str', 'last_active_at': 'str', 'closed_reason': 'str',
-              'title': 'str', 'archived_at': 'str', 'state': 'str'}
+              'title': 'str', 'archived_at': 'str', 'deleting_at': 'str',
+              'deleted_at': 'str', 'delete_error': 'str', 'state': 'str'}
     id: str
     harness_id: str
     workspace_id: str
@@ -1418,6 +1419,10 @@ class Session(Entity):
     # the user's own curation: Archeus's records only, never the harness's files
     title: str = None
     archived_at: str = None
+    # deleting the conversation: asked, then done or why not. The row itself stays
+    deleting_at: str = None
+    deleted_at: str = None
+    delete_error: str = None
     state: str = None
 
     def _check(self):

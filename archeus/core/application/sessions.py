@@ -16,6 +16,7 @@ writes the headless session an execution ran in.
 import time
 
 from ...infra.artifacts import store as artifacts
+from ...infra.db.writer import check_expected
 from ...infra.eventlog import outbox
 from ..domain import entities, ids
 from ..domain.events import new_event
@@ -24,6 +25,8 @@ from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 from ..sessions import continuity, render
 from . import authorization, lifecycle
+from .executions import LIVE
+from .world import Conflict
 
 
 def _now():
@@ -49,6 +52,14 @@ def _fire(tx, s, trigger, actor, reason, fields=None):
     row, _ev = lifecycle.fire(tx, entities.Session, s.id, trigger, actor=actor, reason=reason,
                               fields=fields)
     return row.entity
+
+
+def _kept(s):
+    """*s*, when it is neither deleted nor being deleted."""
+    if s.deleted_at or s.deleting_at:
+        raise Conflict('session %s %s' % (s.id, 'was deleted' if s.deleted_at
+                                          else 'is being deleted'))
+    return s
 
 
 def _mission_in_scope(tx, mission_id, workspace_id, project_id):
@@ -149,7 +160,7 @@ def close(tx, *, actor, session_id, reason='closed by the user'):
 
 def reopen(tx, *, actor, session_id):
     _user(actor)
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    s = _kept(lifecycle.load(tx, entities.Session, session_id).entity)
     s = _fire(tx, s, 'reopen', actor, 'reopened by the user', {'closed_reason': None})
     return view_of(s)
 
@@ -171,7 +182,7 @@ def reappeared(tx, *, actor, session_id, transcript_path=None):
 def link(tx, *, actor, session_id, mission_id):
     """Continue a mission in this session (§17: its own workspace and project)."""
     _user(actor)
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    s = _kept(lifecycle.load(tx, entities.Session, session_id).entity)
     if mission_id is not None:
         _mission_in_scope(tx, mission_id, s.workspace_id, s.project_id)
     if s.mission_id == mission_id:
@@ -184,7 +195,7 @@ def link(tx, *, actor, session_id, mission_id):
 def rename(tx, *, actor, session_id, title):
     """The user's own name for a session; blank goes back to none."""
     _user(actor)
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    s = _kept(lifecycle.load(tx, entities.Session, session_id).entity)
     title = (title or '').strip() or None
     if title is not None:
         title = scrub_shape(scrub_text(redact(title), _live_homes(tx)))
@@ -198,11 +209,57 @@ def archive(tx, *, actor, session_id, archived):
     """Out of the normal list, or back in it. The state and the provider
     session are not touched."""
     _user(actor)
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    s = _kept(lifecycle.load(tx, entities.Session, session_id).entity)
     if archived != (s.archived_at is not None):
         tx.update(entities.Session, s.id, {'archived_at': _now() if archived else None},
                   actor=actor)
         _event(tx, 'session.archived', s, actor, {'archived': archived})
+    return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
+
+
+def request_delete(tx, *, actor, session_id, expected_version):
+    """The intent, recorded before the file is touched. *expected_version* is the row
+    the person saw: the confirmation of this session as it was. Refuses whatever
+    could still be using the conversation."""
+    _user(actor)
+    row = lifecycle.load(tx, entities.Session, session_id)
+    s = row.entity
+    if s.deleted_at:
+        return dict(view_of(s), already=True)
+    _kept(s)
+    if expected_version is None:
+        raise ValueError('a delete names the version of the session it saw')
+    check_expected(s.id, expected_version, row.version)
+    if s.state == 'OPEN':
+        raise Conflict('the session is open: close it first')
+    if s.launch_seq > s.launched_seq:
+        raise Conflict('the session is being opened in a terminal')
+    ref = s.provider_session_ref
+    for e in (r.entity for r in tx.where(entities.Execution)):
+        if e.state in LIVE and (e.id == s.execution_id or e.session_id == s.id or (
+                ref and e.harness_id == s.harness_id
+                and (e.adapter_state or {}).get('session') == ref)):
+            raise Conflict('an execution is still using this session')
+    if ref and any(o.id != s.id and o.harness_id == s.harness_id and o.state == 'OPEN'
+                   and (o.provider_session_ref or '').casefold() == ref.casefold()
+                   for o in (r.entity for r in tx.where(entities.Session))):
+        raise Conflict('another open session uses the same conversation')
+    tx.update(entities.Session, s.id, {'deleting_at': _now(), 'delete_error': None}, actor=actor)
+    _event(tx, 'session.delete_requested', s, actor, {})
+    return dict(view_of(lifecycle.load(tx, entities.Session, s.id).entity), already=False)
+
+
+def settle_delete(tx, *, actor, session_id, file=None, error=None):
+    """What became of a requested delete: *file* is 'removed' or 'already_gone', else
+    *error* says why it was kept. Settled once."""
+    _core(actor)
+    s = lifecycle.load(tx, entities.Session, session_id).entity
+    if s.deleting_at:
+        got = {'deleting_at': None}
+        got.update({'deleted_at': _now()} if file else {'delete_error': error})
+        tx.update(entities.Session, s.id, got, actor=actor)
+        _event(tx, 'session.deleted' if file else 'session.delete_failed', s, actor,
+               {'file': file} if file else {'reason': error})
     return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
 
 
@@ -290,7 +347,7 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
     _user(actor)
     if not request_id:
         raise ValueError('a resume names its request id')
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    s = _kept(lifecycle.load(tx, entities.Session, session_id).entity)
     if s.last_request == request_id:
         return dict(view_of(s), duplicate=True, brief=None, artifact_sha=None)
     if s.mode == 'headless':
@@ -338,6 +395,7 @@ def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=
     got = tx.where(entities.Session, handoff_from_session_id=src.id, handoff_request=request_id)
     if got:
         return dict(view_of(got[0].entity), duplicate=True)
+    _kept(src)
     _account_of(tx, account_id, harness_id)
     same = harness_id == src.harness_id
     model = _vocabulary(model, models, 'model', harness_id) or (
@@ -411,7 +469,8 @@ def listing(conn, *, project_id=None, mission_id=None, state=None):
     from ...infra.db import rows
     eq = {k: v for k, v in (('project_id', project_id), ('mission_id', mission_id),
                             ('state', state)) if v is not None}
-    got = [r.entity for r in rows.listed(conn, entities.Session, **eq)]
+    got = [r.entity for r in rows.listed(conn, entities.Session, **eq)
+           if not r.entity.deleted_at]
     got.sort(key=lambda s: (s.last_active_at or '', s.id), reverse=True)
     return [view_of(s) for s in got]
 

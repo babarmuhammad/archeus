@@ -368,6 +368,10 @@ class endpoints:
         return _path('/v1/sessions/{id}/archive', id_)
 
     @staticmethod
+    def delete_session(id_):
+        return _path('/v1/sessions/{id}/delete', id_)
+
+    @staticmethod
     def list_checkpoints(id_):
         return _path('/v1/executions/{id}/checkpoints', id_)
 
