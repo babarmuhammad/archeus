@@ -55,6 +55,23 @@ project both taught. You can still retract it.
 If a new item says it replaces an old one, the old one stays in use until you
 confirm the new one.
 
+## Go through what waits
+
+**To review** shows the proposals one at a time, oldest first, with the whole
+text, its type, project, source and when it was observed. An item that would
+replace a confirmed one, or is marked as contradicting one, shows that item
+beside it.
+
+- **In the app:** open **World**, **Knowledge**, then **To review**. Press
+  **Confirm** (C), **Reject** (R) or **Skip** (S).
+- **In the terminal app:** open World, its **Knowledge** tab, then
+  **To review**. The keys are `C`, `R` and `S`; `p` changes the project.
+
+A confirmed item can be retracted on its page. A rejected item cannot be
+brought back. A skipped item comes back in the next review. An item decided
+elsewhere while you review is named and passed over, and one that arrives in
+the meantime waits for the next review.
+
 ## Who sees it
 
 - **Planning.** When Archeus plans a mission it chooses the confirmed items that

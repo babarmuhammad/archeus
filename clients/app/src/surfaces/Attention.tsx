@@ -281,7 +281,7 @@ function KnowledgeProposal({ item }: { item: AttentionItem }) {
     <div>
       <p>
         Remember: <strong><Prose text={item.reason} /></strong> ({item.reason_code.toLowerCase()}) ·{' '}
-        <a href={objectHref('knowledge_item', item.ref.id)}>Provenance</a>
+        <a href={objectHref('knowledge_item', item.ref.id)}>Provenance</a> · <a href="#/world/review">Review all that wait</a>
       </p>
       <div className="row">
         <ActionButton label="Confirm" scope="control" kind="primary" run={(key) => api.confirmKnowledge(send(), item.ref.id, { idempotency_key: key })} reread={[paths.attentionItems(), paths.listKnowledge()]} />

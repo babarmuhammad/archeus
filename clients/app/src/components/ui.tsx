@@ -198,6 +198,7 @@ export function useMe() {
  * connection is not live. Core still judges every press. */
 export function ActionButton({
   label,
+  shortcut,
   scope,
   run,
   reread = [],
@@ -209,6 +210,8 @@ export function ActionButton({
   sig,
 }: {
   label: string;
+  /** the single key that presses it, shown on the button and not part of its name */
+  shortcut?: string;
   scope: 'observe' | 'control' | 'approve' | 'admin';
   run: (key: string) => Promise<unknown>;
   reread?: string[];
@@ -286,10 +289,12 @@ export function ActionButton({
         disabled={!!why || busy}
         aria-disabled={!!why || busy}
         title={why ?? undefined}
+        aria-keyshortcuts={shortcut}
         aria-describedby={err ? errId : undefined}
         onClick={() => (confirm ? dialog.current?.showModal() : void once(running, go))}
       >
         {busy ? `${label}…` : label}
+        {shortcut ? <kbd aria-hidden="true"> {shortcut}</kbd> : null}
       </button>
       {why ? <span className="why">{why}</span> : null}
       {err ? (
