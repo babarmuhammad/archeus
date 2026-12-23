@@ -688,16 +688,19 @@ def test_execution_output_not_available_says_so():
     assert 'No output yet' in said(doc)
 
 
-@pytest.mark.parametrize('state,want', [('OPEN', ['A', 'C', 'H', 'N', 'R']), ('CLOSED', ['A', 'H', 'N', 'R']),
-                                        ('LOST', ['A', 'H', 'N'])], ids=('open', 'closed', 'lost'))
+@pytest.mark.parametrize('state,want', [('OPEN', ['A', 'C', 'D', 'H', 'N', 'R']),
+                                        ('CLOSED', ['A', 'D', 'H', 'N', 'R']),
+                                        ('LOST', ['A', 'D', 'H', 'N'])], ids=('open', 'closed', 'lost'))
 def test_session_inspector_commands_follow_the_machine(state, want):
     # screens.py:1512-1519: Resume in every state but LOST (a closed session
-    # reopens), Close only while OPEN, Hand off, Archive and Rename (P22) always.
+    # reopens), Close only while OPEN, Hand off, Archive and Rename (P22) always;
+    # Delete is always shown, and disabled while OPEN.
     s = {'id': 's1', 'state': state, 'mode': 'chat', 'harness_id': 'h1',
          'account_id': 'ac1', 'lineage': [], 'targets': []}
     app, core = make_app({endpoints.get_session('s1'): s})
     doc = render(app, SC.session_insp, 'session', 's1', 'lineage')
     assert keys(doc) == want
+    assert bool(act(doc, 'D')['disabled']) == (state == 'OPEN')
     if 'C' in want:
         act(doc, 'C')['run']('key-1', {})
         assert core.posts[-1] == (endpoints.close_session('s1'), {'idempotency_key': 'key-1'})
