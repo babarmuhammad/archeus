@@ -33,7 +33,7 @@ INV = 'clients/app/src/data/rules.ts'
 GRAPH = 'archeus/core/application/graph.py'
 NAV = 'clients/app/src/nav/table.ts'
 ANN = 'clients/app/src/a11y/announce.ts'
-CTRL = 'clients/app/src/surfaces/Control.tsx'
+NEWS = 'clients/app/src/surfaces/NewSession.tsx'
 STREAM = 'clients/app/src/api/stream.ts'
 CSS = 'clients/app/src/styles/app.css'
 PJSON = 'clients/app/tokens/presentation.json'
@@ -82,11 +82,9 @@ MUTATIONS = [
     ('M09', 'a recently seen client is shown as connected', [(PRESENT,
      "      return 'seen in the last minute';",
      "      return `connected (${p.connections} streams)`;")], [T_PRESENT]),
-    ('M10', "a session row wears its mission's state", [(CTRL,
-     '            <StateBadge machine="session" state={x.state} />\n'
-     '            <span className="title">{sessionTitle(x)}</span>',
-     '            <StateBadge machine="mission" state={x.state} />\n'
-     '            <span className="title">{sessionTitle(x)}</span>')], [T_SHELL]),
+    ('M10', "a session row wears its mission's state", [(NEWS,
+     ': <StateBadge machine="session" state={x.state} />;',
+     ': <StateBadge machine="mission" state={x.state} />;')], [T_SHELL]),
     # ── the graph's list form: authoritative edges only ──
     ('M11', 'a hand-off edge points the wrong way', [(GRAPH,
      "_edge(out, me, 'Execution.handoff_from', 'execution', e.handoff_from)",
