@@ -447,6 +447,8 @@ def test_stopping_a_session_twice_is_quiet_the_second_time(tmp_path, clock, monk
     gone and says so, and kill_tree is called only once."""
     alive = [True]
     monkeypatch.setattr(proc, 'pid_alive', lambda pid: alive[0] if pid == 4242 else False)
+    # a real process may own the number 4242: with its create time stop() would signal it
+    monkeypatch.setattr(proc, 'process_create_time', lambda pid: None)
     killed = []
     monkeypatch.setattr(proc, 'kill_tree', lambda p: (killed.append(p.pid), alive.__setitem__(0, False)))
     cfg = str(tmp_path)

@@ -86,9 +86,6 @@ def test_a_bare_secret_line_in_requirements_is_not_stored_as_a_name(tmp_path):
     assert SECRET.lower() not in _stored(obs, payload).lower()
 
 
-@pytest.mark.xfail(strict=True, reason="inspection.py:180-184 _dependencies follows a manifest "
-                   "symlink (os.path.isfile and open both follow it) and reads a file outside "
-                   "the repository; its dependencies are then stored as this repository's")
 def test_a_manifest_symlinked_from_outside_the_repository_is_not_read(tmp_path):
     outside = tmp_path / 'outside'
     outside.mkdir()
