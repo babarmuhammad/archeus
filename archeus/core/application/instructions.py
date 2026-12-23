@@ -15,7 +15,6 @@ import hashlib
 import os
 import re
 import stat
-import tempfile
 import time
 
 from ...infra import paths
@@ -169,14 +168,15 @@ def _stored_bytes(account_id, version):
 def _replace(path, data, mode, expected=None):
     """*data* at *path*, whole or not at all; with *expected*, only while the
     file still has that hash."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.claude-md-', suffix='.tmp')
+    tmp = os.path.join(os.path.dirname(path), '.claude-md-%d.tmp' % time.time_ns())
+    # made with the mode it will have (less the umask): Archeus changes no file's mode
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
+                 0o600 if mode is None else mode)
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        if mode is not None:
-            os.chmod(tmp, mode)
         if expected is not None and _sha(_read(path)) != expected:
             _refuse('CLAUDE.md changed while it was being saved; nothing was written',
                     changed=True)
