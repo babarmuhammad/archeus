@@ -337,8 +337,8 @@ class SessionService:
             why = str(e) if isinstance(e, SA.NotRemovable) else \
                 'its conversation file could not be removed (in use or not permitted)'
             if begun:
-                why = 'only a part was removed (a file is in use or not permitted): close its ' \
-                      'terminal, then delete again'
+                why = 'the delete stopped part way: some of its files may already be gone (one ' \
+                      'is in use or not permitted). Close its terminal, then delete again'
             log.warning('session %s: not deleted', s.id, exc_info=True)
             self._do(S.settle_delete, self.system, session_id=session_id, error=why)
             raise Refused(why if begun else 'nothing was deleted: %s' % why)

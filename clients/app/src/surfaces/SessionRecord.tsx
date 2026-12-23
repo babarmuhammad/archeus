@@ -55,7 +55,7 @@ export function SessionCuration({ x }: { x: Session }) {
         scope="admin"
         kind="danger"
         disabled={x.state === 'OPEN' ? 'Close the session first.' : null}
-        confirm={`Delete “${sessionTitle(x)}” (${x.id})? Its conversation file on this computer is removed; the files of its subagents and tool results are removed too. Close its terminal first. This cannot be undone. Missions and their history stay.`}
+        confirm={`Delete “${sessionTitle(x)}” (${x.id})? Its conversation file on this computer is removed; so is the folder of the same name (subagents, tool results and anything else in it). Close its terminal first. This cannot be undone. Missions and their history stay.`}
         run={(key) => api.deleteSession(send(), x.id, { expected_version: x.version!, idempotency_key: key })}
         reread={reread}
       />
