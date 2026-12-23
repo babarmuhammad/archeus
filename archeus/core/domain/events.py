@@ -169,7 +169,7 @@ TYPES = (
      'an account moved along its health machine (payload: from, to, trigger, reason)'),
     ('account.instructions_saved', 'account', 'user', False,
      "the user wrote an account's global CLAUDE.md (payload: hash, size, restored)"),
-    ('project.hidden', 'project', 'user', False,
+    ('project.hidden', 'project', 'system', False,
      'a project left the lists or came back (payload: hidden)'),
     ('project.instructions_saved', 'project', 'user', False,
      "the user wrote a project's CLAUDE.md (payload: hash, size, restored)"),

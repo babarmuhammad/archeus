@@ -19,6 +19,10 @@ _DEVICE = re.compile(r'(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00b9\u00
                      r' *([.:].*)?$', re.I)
 
 
+def _home():
+    return os.path.expanduser('~')
+
+
 def split_typed(raw, isdir):
     """(folder to list, start of the name being typed) for a typed path."""
     if raw.endswith(('\\', '/')) or isdir(raw):
@@ -106,8 +110,7 @@ def suggest(text):
     text is a folder, why nothing is offered, and *cut* when not every entry was looked at."""
     text = text.strip()
     if not text:
-        home = os.path.expanduser('~')
-        return _answer([home] + (drive_roots(lambda d: not _remote(d[:2]) and os.path.isdir(d))
+        return _answer([_home()] + (drive_roots(lambda d: not _remote(d[:2]) and os.path.isdir(d))
                                  if os.name == 'nt' else []))
     raw = os.path.expanduser(text)      # variables stay as typed: their values are not ours to show
     why = _refusal(raw)

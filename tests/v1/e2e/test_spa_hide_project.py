@@ -20,9 +20,7 @@ def test_a_folder_is_picked_by_keyboard_and_a_project_hidden(browser, core, tmp_
         (home / name).mkdir(parents=True)
     subprocess.run(['git', 'init', '-q', str(home / 'alpha')], check=True)
     (home / 'alfile.txt').write_text('x')
-    monkeypatch.setenv('HOME', str(home))
-    monkeypatch.setenv('USERPROFILE', str(home))
-    monkeypatch.setattr(folders, 'drive_roots', lambda *a: [])
+    monkeypatch.setattr(folders, '_home', lambda: str(home))
     check = Checks()
     context, page, errors = _open(browser, core, viewport={'width': width, 'height': 900})
 

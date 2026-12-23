@@ -48,6 +48,15 @@ def no_update_fetch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_folder_roots(tmp_path_factory, monkeypatch):
+    """The whole-table tests call every route, `GET /v1/folders` with no text among them:
+    it names no real home folder and probes no drive."""
+    from archeus.infra import folders
+    monkeypatch.setattr(folders, '_home', lambda: str(tmp_path_factory.getbasetemp()))
+    monkeypatch.setattr(folders, 'drive_roots', lambda *a: [])
+
+
+@pytest.fixture(autouse=True)
 def no_installed_runtime_stage(monkeypatch):
     """No test stages the real install (owner, T-040). The guard sits on `_plan`,
     the first thing every `stage` does however it was imported, so it fails before

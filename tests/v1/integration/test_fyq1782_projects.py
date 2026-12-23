@@ -109,6 +109,16 @@ def test_suggestions_are_folders_only(core, tree):
     assert 'alfile' not in str(whole)
 
 
+def test_a_suggestion_read_is_neither_logged_nor_put_in_an_event(core, tree, caplog):
+    events = len(core.client().events(0))
+    with caplog.at_level('DEBUG'):
+        assert _folders(core, str(tree / 'al')).json()['dirs']
+        # the server writes its line after it has answered
+        _wait(lambda: 'GET /v1/folders' in caplog.text, 'the request to be logged')
+    assert 'alpha' not in caplog.text.lower() and 'text=' not in caplog.text
+    assert len(core.client().events(0)) == events
+
+
 def test_a_long_list_is_cut_and_says_how_many_more(core, tmp_path):
     for i in range(15):
         (tmp_path / 'many' / ('d%02d' % i)).mkdir(parents=True)
@@ -125,7 +135,7 @@ def test_the_entries_looked_at_are_bounded(tree, monkeypatch):
 def test_an_empty_text_answers_the_home_folder_and_the_drives(monkeypatch):
     from archeus.infra import folders
     home = os.path.abspath(os.sep + 'pinned-home')
-    monkeypatch.setattr(folders.os.path, 'expanduser', lambda _p: home)
+    monkeypatch.setattr(folders, '_home', lambda: home)
     monkeypatch.setattr(folders, 'drive_roots', lambda *a: ['Q:\\'])
     assert folders.suggest('  ')['dirs'] == [home] + (['Q:\\'] if os.name == 'nt' else [])
 
