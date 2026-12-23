@@ -30,6 +30,7 @@ import { canCommand } from '../data/connection.ts';
 import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
+import { SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
@@ -631,29 +632,40 @@ function PolicyForm({ a }: { a: Account }) {
 function Sessions() {
   const s = useRead<SessionList>(paths.listSessions());
   const changed = useChanged();
+  const rows = (of: Session[]) => (
+    <ul className="rows">
+      {[...of].reverse().map((x) => (
+        <li key={x.id} className="row-item" data-session={x.id} {...thread(changed('session', x.id))}>
+          <a className="row-link" href={objectHref('session', x.id)}>
+            <StateBadge machine="session" state={x.state} />
+            <span className="title">{sessionTitle(x)}</span>
+            <Changed on={changed('session', x.id)} />
+            <span className="status">{x.title ? `${x.harness_id} · ${x.mode}` : x.mode}</span>
+            <Resources r={x} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <Section title="Sessions" actions={<Fresh snap={s} />}>
       <p className="hint">A session is one provider conversation on one harness and account. It is not a mission: a mission may continue across several sessions and harnesses.</p>
       <Loadable snap={s} what="the sessions">
-        {(l) =>
-          l.sessions.length ? (
-            <ul className="rows">
-              {[...l.sessions].reverse().map((x) => (
-                <li key={x.id} className="row-item" data-session={x.id} {...thread(changed('session', x.id))}>
-                  <a className="row-link" href={objectHref('session', x.id)}>
-                    <StateBadge machine="session" state={x.state} />
-                    <span className="title">{x.harness_id} session</span>
-                    <Changed on={changed('session', x.id)} />
-                    <span className="status">{x.mode}</span>
-                    <Resources r={x} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>No session is known to Archeus yet.</Empty>
-          )
-        }
+        {(l) => {
+          const kept = l.sessions.filter((x) => !x.archived_at);
+          const archived = l.sessions.filter((x) => x.archived_at);
+          return (
+            <>
+              {kept.length ? rows(kept) : <Empty>{archived.length ? 'Every session is archived.' : 'No session is known to Archeus yet.'}</Empty>}
+              {archived.length ? (
+                <details className="details">
+                  <summary>Archived ({archived.length})</summary>
+                  {rows(archived)}
+                </details>
+              ) : null}
+            </>
+          );
+        }}
       </Loadable>
     </Section>
   );
@@ -668,7 +680,7 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
       {(x) => (
         <div className="inspector-body">
           <header className="insp-head">
-            <h1 tabIndex={-1}>Session</h1>
+            <h1 tabIndex={-1}>{x.title || 'Session'}</h1>
             <div className="meta">
               <StateBadge machine="session" state={x.state} />
               <span>{x.mode}</span>
@@ -686,10 +698,12 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
               ]}
             />
             <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
+            <SessionCuration key={x.id} x={x} />
           </header>
           <Tabs label="Session" current={current} onSelect={onTab} tabs={INSPECTOR_TABS.session.map((t) => ({ id: t, label: TAB_LABEL[t] }))} />
           <div role="tabpanel" id={`panel-${current}`} aria-labelledby={`tab-${current}`} className="panel">
             {current === 'brief' && <Brief id={id} />}
+            {current === 'transcript' && <Transcript key={x.id} x={x} />}
             {current === 'lineage' && (
               <ol className="list">
                 {[...(x.lineage ?? []), x.id, ...(x.targets ?? [])].map((y) => (

@@ -1252,10 +1252,20 @@ def sessions(app, doc):
         return
     if not sl['sessions']:
         doc.empty('No session is known to Archeus yet.')
-    for x in reversed(sl['sessions']):
-        doc.add('  ' + app.st.badge('session', x['state']) + '  ' + T(app, x['id']) + '  '
+    def row(x):
+        doc.add('  ' + app.st.badge('session', x['state']) + '  '
+                + T(app, x.get('title') or x['id']) + '  '
                 + T(app, x['mode'], 'text-2') + '  ' + resources(app, x),
                 target=open_('session', x['id']))
+
+    archived = [x for x in reversed(sl['sessions']) if x.get('archived_at')]
+    for x in reversed(sl['sessions']):
+        if not x.get('archived_at'):
+            row(x)
+    if archived:
+        doc.h('Archived')
+        for x in archived:
+            row(x)
 
 
 def pairing_left(code):
@@ -1915,6 +1925,11 @@ def session_insp(app, doc, kind, sid, tab):
     if x['state'] == 'OPEN':
         doc.act('C', 'Close', 'control', lambda k, v: app.core.post(endpoints.close_session(sid), {
             'idempotency_key': k}), reread=reread, ident='close:' + sid)
+    archived = bool(x.get('archived_at'))
+    doc.act('A', 'Restore to the list' if archived else 'Archive', 'control',
+            lambda k, v: app.core.post(endpoints.archive_session(sid), {
+                'archived': not archived, 'idempotency_key': k}),
+            reread=reread, ident='archive:%s:%s' % (archived, sid))
     harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
     doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
         'request_id': k, 'harness_id': v['harness'],
@@ -1930,6 +1945,8 @@ def session_insp(app, doc, kind, sid, tab):
              'of the current state. This session is not changed.')
     if tab == 'brief':
         session_brief(app, doc, sid)
+    elif tab == 'transcript':
+        session_transcript(app, doc, sid)
     elif tab == 'lineage':
         for y in (x.get('lineage') or []) + [x] + (x.get('targets') or []):
             me = y['id'] == x['id']
@@ -1939,6 +1956,27 @@ def session_insp(app, doc, kind, sid, tab):
                     target=None if me else open_('session', y['id']))
     else:
         relations(app, doc, 'session', sid)
+
+
+def session_transcript(app, doc, sid):
+    t = doc.load(endpoints.session_transcript(sid), 'the transcript')
+    if t is None:
+        return
+    if t['status'] != 'ok':
+        doc.empty({'none': 'Core holds no transcript for this session.',
+                   'gone': 'The transcript is gone: the harness no longer has this session’s file.',
+                   'too_large': 'The transcript file is too large to read here.'}.get(
+                       t['status'], 'The transcript could not be read.'))
+        return
+    if not t['total']:
+        doc.empty('Nothing has been said in this session.')
+    for m in t['messages']:
+        doc.add('  ' + app.st.paint('You' if m['role'] == 'user' else 'Assistant', 'text', bold=True))
+        for line in m['text'].split('\n'):
+            doc.add('    ' + T(app, line))
+    if t['next_offset'] is not None:
+        doc.hint('The first %d of %d messages. The web app shows the rest and exports them.'
+                 % (len(t['messages']), t['total']))
 
 
 def session_brief(app, doc, sid):
