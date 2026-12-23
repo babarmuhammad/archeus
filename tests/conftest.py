@@ -72,6 +72,19 @@ def _restart_handoff_latch_per_test():
 
 
 @pytest.fixture(autouse=True)
+def _headless_flag_per_test():
+    # a worker entry point run by a test leaves this thread silent, and every later
+    # progress test then takes the headless branch
+    def _clear():
+        memory = sys.modules.get('claude_sessions.memory')
+        if memory is not None:
+            memory._tls.silent = False
+    _clear()
+    yield
+    _clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_ambient_claude_env(monkeypatch):
     for var in _AMBIENT:
         monkeypatch.delenv(var, raising=False)

@@ -1,4 +1,5 @@
 """N-d0 probe script: fakes only. No Win32 call is made by any test."""
+import os
 import hashlib
 import json
 import re
@@ -201,7 +202,8 @@ def test_child_env_is_confined_to_the_probe_root(tmp_path, monkeypatch):
     for key in ('USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP',
                 'CLAUDE_CONFIG_DIR'):
         assert env[key].startswith(str(root)), key
-    assert env['PATH'] == str(root / 'bin') + ';' + r'C:\Windows\System32'
+    assert env['PATH'] == os.pathsep.join(
+        [str(root / 'bin'), os.path.join(r'C:\Windows', 'System32')])
     assert env['SystemRoot'] == r'C:\Windows'
 
 

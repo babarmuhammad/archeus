@@ -168,9 +168,6 @@ def test_a_symlink_to_a_hostile_file_inside_the_bundle_is_read_through_the_link(
     assert 'skills/helper/link.md' in [f[1] for f in findings]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: skillscan.py:534-540 - a symlink whose target lies outside the bundle is read '
-                          'and nothing is flagged; skills.py:381 copytree then copies the target content')
 def test_a_symlink_out_of_the_bundle_to_benign_looking_content_is_flagged(tmp_path):
     outside = tmp_path / 'outside'
     outside.mkdir()

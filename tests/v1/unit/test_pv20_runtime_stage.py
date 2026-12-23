@@ -461,11 +461,19 @@ def _swap(monkeypatch, which, when):
                 'tmp': os.path.dirname(p) == runtime and
                 os.path.basename(p).startswith('.tmp-')}[which]
 
+    busy = []
+
     def fake(p, *a, **k):
-        on.extend([True] if not on and when(p, done) else [])
-        st = real_lstat(p, *a, **k)
-        if not on or not target(os.path.normcase(os.path.abspath(p))):
-            return st
+        if busy:        # POSIX realpath, under paths.runtime_dir(), walks with os.lstat
+            return real_lstat(p, *a, **k)
+        busy.append(True)
+        try:
+            on.extend([True] if not on and when(p, done) else [])
+            st = real_lstat(p, *a, **k)
+            if not on or not target(os.path.normcase(os.path.abspath(p))):
+                return st
+        finally:
+            busy.clear()
         return SimpleNamespace(st_mode=st.st_mode, st_ino=st.st_ino, st_dev=st.st_dev,
                                st_size=st.st_size, st_mtime_ns=st.st_mtime_ns,
                                st_nlink=st.st_nlink, st_file_attributes=REPARSE)

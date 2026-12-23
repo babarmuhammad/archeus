@@ -22,6 +22,7 @@ not replaced), config.save_settings. Symlink probes skip when os.symlink is refu
 """
 
 import os
+import subprocess
 import re
 import shutil
 import sys
@@ -209,6 +210,24 @@ def test_install_over_a_symlinked_dest_refuses_and_leaves_the_link_target_alone(
     got = skills.install_skill(str(src), str(root))
 
     assert got == ''
+    assert (outside / 'keep.txt').read_text(encoding='utf-8') == 'mine'
+
+
+@pytest.mark.real_process
+@pytest.mark.skipif(os.name != 'nt', reason='junctions are Windows only')
+def test_install_over_a_junction_dest_refuses_and_leaves_the_target_alone(tmp_path):
+    outside = tmp_path / 'outside'
+    _write(outside / 'keep.txt', 'mine')
+    root = tmp_path / 'skills'
+    root.mkdir()
+    # a junction needs no privilege, and os.path.islink says False for one
+    made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(root / 'deck'), str(outside)],
+                          capture_output=True)
+    assert made.returncode == 0, made.stderr
+    src = _skill(tmp_path / 'src', 'deck')
+
+    assert skills.install_skill(str(src), str(root)) == ''
+    assert os.path.samefile(str(root / 'deck'), str(outside))
     assert (outside / 'keep.txt').read_text(encoding='utf-8') == 'mine'
 
 

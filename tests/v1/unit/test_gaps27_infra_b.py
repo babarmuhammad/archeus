@@ -96,7 +96,9 @@ class _InterleavedOs:
         return os.fsync(fd)
 
 
-@pytest.mark.xfail(strict=True, reason="store.py:36 the tmp name is per thread (pid + thread id), so two real threads no longer collide, but the probe runs its second writer in the first writer's own thread and they still share one tmp name. A per-call name fixes that, and breaks the passing test_gaps_infra_artifacts_store.py:227, which pins that a retry reuses the tmp left by a crash")
+# on POSIX the first writer's rename fails, finds the same bytes published and succeeds;
+# Windows cannot rename a file the other writer still holds open
+@pytest.mark.xfail(os.name == 'nt', strict=True, reason="store.py put(): the tmp name is per thread (pid + thread id), so two real threads no longer collide, but the probe runs its second writer in the first writer's own thread and they share one tmp name. A per-call name fixes that, and breaks test_gaps_infra_artifacts_store.py, which pins that a retry reuses the tmp left by a crash")
 def test_two_writers_of_the_same_bytes_in_one_process_both_succeed(tmp_path, monkeypatch):
     data = b'the same bytes from two writers'
     home = str(tmp_path / 'home')

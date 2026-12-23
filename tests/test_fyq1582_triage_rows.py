@@ -156,22 +156,22 @@ def test_a_target_that_grows_after_its_stat_is_refused(tmp_path, monkeypatch):
 
 # F10 ------------------------------------------------------------------------------
 
-def _arm_csp(csp, arm='a'):
+def _arm_csp(monkeypatch, csp, arm='a'):
     if RUN not in sys.path:
         sys.path.insert(0, RUN)
     import importlib
     mod = importlib.import_module('a0c_common')
-    mod.product_csp = lambda: csp
+    monkeypatch.setattr(mod, 'product_csp', lambda: csp)
     return mod.arm_csp(arm)
 
 
-def test_arm_a_refuses_when_the_token_is_already_in_script_src():
+def test_arm_a_refuses_when_the_token_is_already_in_script_src(monkeypatch):
     csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'"
     with pytest.raises(SystemExit):
-        _arm_csp(csp)
+        _arm_csp(monkeypatch, csp)
 
 
-def test_arm_a_does_not_match_the_anchor_in_another_directive():
+def test_arm_a_does_not_match_the_anchor_in_another_directive(monkeypatch):
     csp = "script-src-elem 'self'; style-src 'self' x; default-src 'self'"
     with pytest.raises(SystemExit):
-        _arm_csp(csp)
+        _arm_csp(monkeypatch, csp)

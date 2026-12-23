@@ -115,10 +115,31 @@ def test_an_action_class_outside_the_table_is_refused_before_any_rule_is_read():
         engine.evaluate_item(Action(action_class='no_such_class', target='t'), _ctx())
 
 
-@pytest.mark.parametrize('segment', ['..', '.. ', '..  ', '.. .'])
-def test_a_parent_step_in_any_windows_spelling_is_not_inside_the_base(segment):
+def _platform(monkeypatch, name):
+    # the module reads os.name for the platform, so both branches run on every system
+    monkeypatch.setattr(R, 'os', SimpleNamespace(name=name))
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    _platform(monkeypatch, 'nt')
+
+
+def test_a_parent_step_is_not_inside_the_base():
+    assert R.inside('a/../secret', 'a/**') is False
+    assert R.inside('a/..', '@workspace/**') is False
+
+
+@pytest.mark.parametrize('segment', ['.. ', '..  ', '.. .'])
+def test_a_parent_step_in_any_windows_spelling_is_not_inside_the_base(windows, segment):
     assert R.inside('a/%s/secret' % segment, 'a/**') is False
     assert R.inside('a/%s' % segment, '@workspace/**') is False
+
+
+@pytest.mark.parametrize('segment', ['.. ', '..  ', '.. .'])
+def test_on_posix_dots_with_spaces_are_an_ordinary_name(monkeypatch, segment):
+    _platform(monkeypatch, 'posix')
+    assert R.inside('a/%s/secret' % segment, 'a/**') is True
 
 
 def test_a_single_dot_segment_stays_inside_its_base():

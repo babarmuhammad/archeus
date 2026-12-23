@@ -424,7 +424,9 @@ def install_skill(src_dir, dest_root):
     if os.path.normcase(os.path.realpath(src_dir)) == os.path.normcase(os.path.realpath(dest)):
         return dest
     staged = None
-    if os.path.lexists(dest) and not os.path.isdir(dest):
+    # a linked skill is the person's own checkout: a copy must not quietly replace the link
+    from .agents import _linked
+    if _linked(dest) or (os.path.lexists(dest) and not os.path.isdir(dest)):
         return ''
     try:
         os.makedirs(dest_root, exist_ok=True)

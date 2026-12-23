@@ -111,7 +111,8 @@ def test_a_symlink_to_a_file_is_still_renamed_as_one_object(tmp_path):
     migrate._move(str(src_link), str(dst), moved, failed)
 
     assert os.path.islink(str(dst))
-    assert os.readlink(str(dst)) == str(target)
+    # Windows reports the target in its extended form, \\?\ in front
+    assert os.readlink(str(dst)).removeprefix('\\\\?\\') == str(target)
     assert target.read_text(encoding='utf-8') == 'precious bytes'
     assert failed == []
     assert moved == [(str(src_link), str(dst))]

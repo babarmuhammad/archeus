@@ -88,7 +88,8 @@ def test_status_reaps_a_boolean_or_future_timestamp(tmp_path):
 
 def test_logbash_denied_record_on_disk_redacts_a_token_in_a_url(tmp_path, monkeypatch):
     monkeypatch.setattr(store, 'workdir', lambda cwd: str(tmp_path))
-    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_name': 'WebFetch',
+    # a cwd that exists: the hook records nothing for one that does not
+    _utf8(monkeypatch, _json({'cwd': str(tmp_path), 'tool_name': 'WebFetch',
                               'tool_input': {'url': 'https://x.example/a?k=sk-abcdef1234567890abcdef'},
                               'permission_decision_reason': 'deny rule'}))
     assert logbash_hook.main(['--denied']) == 0

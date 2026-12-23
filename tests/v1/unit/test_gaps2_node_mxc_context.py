@@ -40,6 +40,7 @@ goes unexercised:
     registration, or the profile reads busy until Core restarts.
 """
 
+import errno
 import dataclasses
 import os
 import threading
@@ -420,7 +421,8 @@ def test_a_child_that_could_never_be_started_leaves_no_registration(case, monkey
     nothing will ever end this launch from inside. Its launch is ended here and the
     registration is dropped; left registered, the profile reads busy until Core restarts."""
     def no_thread(self):
-        raise OSError(11, 'can not start new threads')
+        # EAGAIN is 11 on Linux and Windows, 35 on macOS
+        raise OSError(errno.EAGAIN, 'can not start new threads')
     monkeypatch.setattr(MxcChild, 'start', no_thread)
     with pytest.raises(base.SpawnFailed) as caught:
         isolated(case)

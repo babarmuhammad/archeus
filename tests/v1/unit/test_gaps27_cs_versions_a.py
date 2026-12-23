@@ -28,6 +28,7 @@ USERPROFILE too, so expanduser cannot reach the real account). urlopen, proc.run
 threading.Thread, shutil.which and the clock are faked. No subprocess, no socket.
 """
 
+from types import SimpleNamespace
 import http.client
 import json
 import os
@@ -439,6 +440,8 @@ def test_a_bom_before_a_project_table_followed_by_another_table_still_reads(tmp_
 
 def test_console_scripts_names_only_our_exe_and_dedupes(tmp_path, monkeypatch):
     """versions.py:556-568 — only `archeus.exe` (any case), existing, deduped."""
+    # the .exe in Scripts is Windows' layout; the shim runs that branch on every system
+    monkeypatch.setattr(versions, 'os', SimpleNamespace(name='nt', path=os.path))
     scripts = tmp_path / 'Scripts'
     scripts.mkdir()
     exe = scripts / 'archeus.exe'

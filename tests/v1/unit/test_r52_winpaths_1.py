@@ -7,6 +7,8 @@ device name (CON, NUL, COM1, ...) is the device, whatever the extension, so it i
 never a plain file inside a base.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from archeus.core import homes
@@ -16,17 +18,38 @@ _DEVICES = ['base/CON', 'base/con.txt', 'base/NUL.log', 'base/AUX ', 'base/COM1'
             'base/lpt9.dat', 'base/PRN.', 'base/sub/NUL']
 
 
+def _platform(monkeypatch, name):
+    # the module reads os.name for the platform, so both branches run on every system
+    monkeypatch.setattr(R, 'os', SimpleNamespace(name=name))
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    _platform(monkeypatch, 'nt')
+
+
 @pytest.mark.parametrize('path', _DEVICES)
-def test_a_device_name_is_not_a_plain_file_inside_a_base(path):
+def test_a_device_name_is_not_a_plain_file_inside_a_base(windows, path):
     assert R.inside(path, 'base/**') is False
 
 
 @pytest.mark.parametrize('path', [
-    'base/../x', 'base/.. /x', 'base/a\\..\\..\\x', 'base/.. .', '../base/x',
+    'base/../x', 'base/a\\..\\..\\x', '../base/x',
     'C:foo', 'C:/base/x', '//server/share/x', '/base/x', 'base/x\x00y',
 ])
 def test_a_traversal_drive_unc_or_nul_is_never_inside_a_base(path):
     assert R.inside(path, 'base/**') is False
+
+
+@pytest.mark.parametrize('path', ['base/.. /x', 'base/.. .'])
+def test_a_dot_space_parent_step_is_never_inside_a_base_on_windows(windows, path):
+    assert R.inside(path, 'base/**') is False
+
+
+@pytest.mark.parametrize('path', _DEVICES + ['base/.. .', 'base/.. /x'])
+def test_on_posix_device_and_dot_space_names_are_ordinary(monkeypatch, path):
+    _platform(monkeypatch, 'posix')
+    assert R.inside(path, 'base/**') is True
 
 
 def test_a_plain_name_under_the_base_is_inside():
