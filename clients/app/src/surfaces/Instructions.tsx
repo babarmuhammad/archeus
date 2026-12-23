@@ -1,0 +1,197 @@
+// An account's global CLAUDE.md (fyq1768): read it, edit it, bring an earlier
+// version back. The text stays in memory on this screen. Unsaved edits outlive
+// leaving the section, and closing the page asks first.
+import { useEffect, useReducer, useState } from 'react';
+import { paths, api, type AccountList, type ClaudeMd } from '../api/generated.ts';
+import { store, useRead } from '../data/cache.ts';
+import { explain } from '../data/commands.ts';
+import { send } from '../data/core.ts';
+import { editor, typed, type Draft } from '../state/instructions.ts';
+import { ago } from '../state/present.ts';
+import { ActionButton, Empty, Fresh, Loadable, Section, Skeleton, useMe } from '../components/ui.tsx';
+
+const drafts = new Map<string, Draft>(); // by account id
+addEventListener('beforeunload', (e) => {
+  if (drafts.size) e.preventDefault();
+});
+store.subscribeConn(() => {
+  if (store.conn.conn === 'unauthenticated' || store.conn.conn === 'revoked') drafts.clear();
+});
+
+export function Instructions() {
+  const { me, can } = useMe();
+  if (!me) return <Skeleton what="this client" />;
+  if (!can('admin')) return <Empty>This client does not hold the “admin” scope, so it cannot read or change a CLAUDE.md.</Empty>;
+  return <Accounts />;
+}
+
+function Accounts() {
+  const s = useRead<AccountList>(paths.listAccounts());
+  const [picked, setPicked] = useState('');
+  return (
+    <Loadable snap={s} what="the accounts">
+      {(l) => {
+        const claude = l.accounts.filter((a) => a.harness_id === 'claude_code');
+        const id = claude.some((a) => a.id === picked) ? picked : claude[0]?.id;
+        if (!id) return <Empty>No Claude Code account is registered. Add one under Resources.</Empty>;
+        return (
+          <>
+            <div className="form">
+              <label>
+                Account
+                <select value={id} onChange={(e) => setPicked(e.target.value)}>
+                  {claude.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                      {drafts.has(a.id) ? ' (unsaved changes)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <File key={id} id={id} />
+          </>
+        );
+      }}
+    </Loadable>
+  );
+}
+
+function File({ id }: { id: string }) {
+  const path = paths.getClaudeMd(id);
+  const s = useRead<ClaudeMd>(path);
+  // the file is edited outside Archeus too: read it again on opening and on coming back
+  useEffect(() => {
+    const again = () => void store.fetch(path);
+    again();
+    addEventListener('focus', again);
+    return () => removeEventListener('focus', again);
+  }, [path]);
+  return (
+    <Section title="Global CLAUDE.md" actions={<Fresh snap={s} />}>
+      <p className="hint">Claude Code reads this file in every session of this account. Saving keeps what was there as an earlier version.</p>
+      {s.data && s.error ? (
+        <p className="unavailable" role="alert">
+          the file cannot be read now: {explain(s.error)}
+        </p>
+      ) : null}
+      <Loadable snap={s} what="the file">
+        {(d) => <Editor id={id} path={path} disk={d} />}
+      </Loadable>
+    </Section>
+  );
+}
+
+function Editor({ id, path, disk }: { id: string; path: string; disk: ClaudeMd }) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const put = (d: Draft | null) => {
+    if (d) drafts.set(id, d);
+    else drafts.delete(id);
+    redraw();
+  };
+  const e = editor(disk, drafts.get(id));
+
+  async function save(key: string) {
+    const out = await api.saveClaudeMd(send(), id, { base_hash: e.base, text: e.text, idempotency_key: key });
+    await store.fetch(path);
+    // what was typed while it saved stays, now based on what was saved
+    const now = drafts.get(id);
+    put(!now || now.text === e.text ? null : { text: now.text, base: out.hash });
+  }
+
+  return (
+    <div className="instructions">
+      {!disk.exists ? <Empty>This account has no CLAUDE.md yet. Saving creates it.</Empty> : null}
+      {e.changedElsewhere ? (
+        <div className="unavailable" role="alert">
+          <p>The file changed on disk after you started editing. Your edits are kept here and nothing has been written.</p>
+          <details>
+            <summary>Show the file as it is now</summary>
+            <pre tabIndex={0}>{disk.text}</pre>
+          </details>
+          <div className="row">
+            <button type="button" className="btn secondary" onClick={() => put({ text: e.text, base: disk.hash })}>
+              Keep my edits, to save over it
+            </button>
+            <button type="button" className="btn secondary" onClick={() => put(null)}>
+              Discard my edits
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <label>
+        Contents
+        <textarea rows={18} spellCheck={false} value={e.text} onChange={(x) => put(typed(disk, drafts.get(id), x.target.value))} />
+      </label>
+      <div className="row">
+        <ActionButton
+          label="Save"
+          scope="admin"
+          kind="primary"
+          disabled={e.changedElsewhere ? 'The file changed on disk: choose what to keep above.' : !e.dirty ? 'Nothing to save.' : null}
+          sig={`${e.base}\n${e.text}`}
+          run={save}
+          reread={[path]}
+        />
+        {e.dirty && !e.changedElsewhere ? (
+          <>
+            <button type="button" className="btn secondary" onClick={() => put(null)}>
+              Discard my edits
+            </button>
+            <span className="hint" role="status">
+              Unsaved changes
+            </span>
+          </>
+        ) : null}
+      </div>
+      <Versions id={id} path={path} disk={disk} dirty={e.dirty} />
+    </div>
+  );
+}
+
+function Versions({ id, path, disk, dirty }: { id: string; path: string; disk: ClaudeMd; dirty: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <h3>Earlier versions</h3>
+      {disk.versions.length ? (
+        <ul className="list">
+          {disk.versions.map((v) => (
+            <li key={v.id} data-version={v.id}>
+              <div className="row">
+                <time dateTime={v.at} title={v.at}>
+                  Replaced {ago(v.at)}
+                </time>
+                <span className="hint">{v.size.toLocaleString('en-US')} bytes</span>
+                <button type="button" className="btn secondary" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
+                  {open === v.id ? 'Hide' : 'View'}
+                </button>
+                <ActionButton
+                  label="Restore"
+                  scope="admin"
+                  disabled={dirty ? 'Save or discard your edits first.' : null}
+                  confirm="Put this version back? The file as it is now is kept as an earlier version, so you can undo it. Machine-written blocks stay as they are now."
+                  sig={`${disk.hash} ${v.id}`}
+                  run={(key) => api.restoreClaudeMd(send(), id, { base_hash: disk.hash, version: v.id, idempotency_key: key })}
+                  reread={[path]}
+                />
+              </div>
+              {open === v.id ? <Version id={id} version={v.id} /> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>No earlier version yet: one is kept each time you save over the file.</Empty>
+      )}
+    </>
+  );
+}
+
+function Version({ id, version }: { id: string; version: string }) {
+  const s = useRead<ClaudeMd>(paths.getClaudeMd(id, { version }));
+  return (
+    <Loadable snap={s} what="that version">
+      {(d) => <pre tabIndex={0}>{d.version?.text}</pre>}
+    </Loadable>
+  );
+}

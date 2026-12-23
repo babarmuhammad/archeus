@@ -54,6 +54,8 @@ function words(r: Refusal): string {
       return `This client does not hold the “${String(d.scope)}” scope.`;
     case 'not_permitted':
       return `Not permitted: ${String(d.why ?? '')}`;
+    case 'conflict':
+      return d.why ? String(d.why) : '409 conflict';
     case 'version_conflict':
       return 'This changed since you opened it. It has been read again — act on what is there now.';
     case 'guard_failed':

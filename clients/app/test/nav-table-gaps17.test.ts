@@ -12,7 +12,7 @@ const usedTabs = new Set(tabLists.flat());
 test('the control sections are in the fixed order', () => {
   assert.deepEqual(
     CONTROL_SECTIONS.map((s) => s.id),
-    ['autonomy', 'automations', 'resources', 'sessions', 'devices', 'usage', 'logs', 'appearance', 'about'],
+    ['autonomy', 'automations', 'resources', 'sessions', 'devices', 'instructions', 'usage', 'logs', 'appearance', 'about'],
   );
 });
 

@@ -959,9 +959,58 @@ def control(app, doc):
                                           s['id'] == cur) for s in CONTROL_SECTIONS)
             + app.st.paint('   [Tab] next section', 'text-2'))
     {'autonomy': autonomy, 'automations': automations, 'resources': resources_section,
-     'sessions': sessions, 'devices': devices, 'usage': usage, 'logs': logs,
+     'sessions': sessions, 'devices': devices, 'instructions': instructions,
+     'usage': usage, 'logs': logs,
      'appearance': appearance,
      'about': about}[cur](app, doc)
+
+
+def instructions(app, doc):
+    """The SPA's CLAUDE.md page (fyq1768), read and restore: a terminal line editor
+    would not keep a multi-line file, so editing is done in the app."""
+    doc.h('Global CLAUDE.md')
+    doc.hint('Claude Code reads this file in every session of its account. Edit it in the '
+             'app; an earlier version can be put back here.')
+    al = doc.load(endpoints.list_accounts(), 'the accounts')
+    if al is None:
+        return
+    claude = [x for x in al['accounts'] if x.get('harness_id') == 'claude_code']
+    if not claude:
+        doc.empty('No Claude Code account is registered.')
+    for a in claude:
+        aid = a['id']
+        path = endpoints.get_claude_md(aid)
+        doc.h(str(a.get('label')) + fresh(app, path))
+        got = doc.load(path, 'the file')
+        if got is None:
+            continue
+        if not got['exists']:
+            doc.empty('This account has no CLAUDE.md yet.')
+        for line in got['text'].split('\n'):
+            doc.add('  ' + T(app, line))
+        if got['versions']:
+            doc.add('  ' + T(app, 'Earlier versions', bold=True))
+        for v in got['versions']:
+            vid, shown = v['id'], app.ui.get('claude_md_version') == v['id']
+
+            def view(k, values, vid=None if shown else vid):
+                app.ui['claude_md_version'] = vid
+
+            def put_back(k, values, aid=aid, vid=vid, base=got['hash']):
+                return app.core.post(endpoints.restore_claude_md(aid), {
+                    'base_hash': base, 'version': vid, 'idempotency_key': k})
+            doc.add('    ' + T(app, 'replaced %s · %s bytes' % (ago(app, v['at']),
+                                                               '{:,}'.format(v['size']))),
+                    acts=[Act('V', 'Hide' if shown else 'View', 'admin', view,
+                              sent='Hidden.' if shown else 'Shown.', ident='claude-md-view:' + vid),
+                          Act('R', 'Restore', 'admin', put_back, reread=[path],
+                              confirm='Put this version back? The file as it is now is kept as '
+                                      'an earlier version, so you can undo it.',
+                              ident='claude-md-restore:' + vid)])
+            if shown:
+                old = doc.load(endpoints.get_claude_md(aid, version=vid), 'that version')
+                for line in ((old or {}).get('version') or {}).get('text', '').split('\n'):
+                    doc.add('      ' + T(app, line, 'text-2'))
 
 
 def usage(app, doc):

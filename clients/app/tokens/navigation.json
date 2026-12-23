@@ -69,6 +69,10 @@
       "label": "Clients"
     },
     {
+      "id": "instructions",
+      "label": "CLAUDE.md"
+    },
+    {
       "id": "usage",
       "label": "Usage"
     },
