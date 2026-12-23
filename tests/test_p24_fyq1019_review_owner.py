@@ -23,6 +23,7 @@ def test_a_review_dropped_on_a_state_change_is_not_a_success(monkeypatch):
     monkeypatch.setattr(worker, '_asked', lambda m: 'asked')
     monkeypatch.setattr(worker.C, 'end_call', lambda tx, **kw: ended.append(kw))
     monkeypatch.setattr(worker.V, 'record_review', lambda tx, **kw: None)
+    monkeypatch.setattr(worker.V, 'discarded_review', lambda tx, **kw: None)
     tx = SimpleNamespace(conn=None, where=lambda cls, **kw: [object()])
     called = SimpleNamespace(route_decision_id='R1', attempts=1, account_ref=None, usage=None)
     worker._record_review(tx, actor=None, missions=None, mission_id='M1', called=called,

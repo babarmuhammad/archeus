@@ -498,8 +498,11 @@ def openable(path):
 # a huge node_modules or vendor tree still holds, raise it if that is held too often.
 _GLOB_CAP = 200000
 _GLOB_MATCH_CAP = 2000
-#: a `**` walk reads the whole tree below its base; past this it is held, not judged on a part
+#: a `**` walk reads the whole tree below its base; past this it is held, not judged on a part.
+#: Entries in hidden folders do not count against it (Q462), only against _GLOB_CAP
 _GLOB_STAR_CAP = 2000
+#: a pattern part that starts with `.` may name a hidden folder, so everything counts
+_HIDDEN_PART = re.compile(r'(?:^|[/{,\[])\.(?![./]|$)')
 
 
 class WalkWaits(Exception):
@@ -555,20 +558,25 @@ def _glob_outside(base, pattern, workdir, walk=None):
     top = os.path.join(workdir, base)
     levels = None if '**' in pattern else _fold(pattern).count('/') + 1
     cap = _GLOB_CAP if levels else _GLOB_STAR_CAP
+    everything = bool(levels or _HIDDEN_PART.search(_fold(pattern)))
     if walk is not None and walk[0] <= 0:
         raise WalkWaits('the Glob entries of this tick pass are spent')
-    found, seen = [], 0
+    found, seen, shown = [], 0, 0
     # ponytail: reports every outside entry in reach, not only pattern matches (fail-closed);
     # match them with the pattern if a Glob on a large tree is held too often.
     for dirpath, dirs, files in os.walk(top, onerror=_scan_error):
         n = len(dirs) + len(files)
         seen += n
+        # hidden folders are walked all the same: a link out of the workspace may be in one
+        if everything or not any(p.startswith('.') for p in dirpath[len(top):].split(os.sep)):
+            shown += n
         if walk is not None:
             walk[0] -= n
-        if seen > cap:
+        if shown > cap or seen > _GLOB_CAP:
             if walk is not None:
                 walk[0] = max(walk[0], 0)
-            raise ValueError('a glob over more than %d entries' % cap)
+            raise ValueError('a glob over more than %d entries'
+                             % (cap if shown > cap else _GLOB_CAP))
         if walk is not None and walk[0] < 0:
             walk[0] = 0
             raise WalkWaits('the Glob entries of this tick pass are spent')

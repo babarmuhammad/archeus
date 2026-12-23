@@ -68,7 +68,7 @@ def test_an_unreadable_waiting_list_leaves_each_waiting_mission_a_note(
     def where(*a, **kw):
         if a[1] is W.entities.Mission:
             reads.append(1)
-            if len(reads) <= W.MAX_ATTEMPTS:
+            if len(reads) <= W.MAX_ATTEMPTS + 1:     # a read error gets one more (Q446)
                 raise OSError('rig: unreadable')
         return rows.where(*a, **kw)
 

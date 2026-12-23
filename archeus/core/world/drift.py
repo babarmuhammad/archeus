@@ -45,6 +45,8 @@ def _edges_finding(c, payload, bad):
 
 #: specifier syntax that can cross a major version; `^19.3` and `~=1.9` stay on theirs
 _RANGE = re.compile(r'[<>|]|!=|\s-\s')
+#: what marks a specifier `_may_match` could not read as one that may still hold a version
+_RANGE_SYNTAX = re.compile(r'[<>|^~*]|!=|\s-\s|^\s*[xX]\s*$')
 
 
 def _versioned_part(spec):
@@ -76,6 +78,62 @@ def _pins(spec, version):
     `19` is pinned by `^19.3.0`)? No resolver: an open range pins nothing."""
     got = _version_of(spec)
     return got is not None and (got == version or got.startswith(version + '.'))
+
+
+_CLAUSE = re.compile(r'(\^|~=|~>|~|>=|<=|!=|===|==|>|<|=)?v?(\d+(?:\.\d+){0,5})(?:\.[xX*])*')
+
+
+def _padded(parts):
+    return tuple(parts) + (0,) * (6 - len(parts))
+
+
+def _bump(parts, i):
+    return _padded(parts[:i] + [parts[i] + 1])
+
+
+def _bounds(op, version):
+    """[low, high) holding every release the clause allows: never narrower, so `>` and `<=`,
+    which npm and PEP 440 read differently at the edge, include it (`high` None: no upper)."""
+    v = [int(x) for x in version.split('.')]
+    low, last = _padded(v), len(v) - 1
+    if op == '!=':
+        return _padded([]), None        # it only removes, so it is not judged
+    if op in ('>=', '>'):
+        return low, None
+    if op == '<':
+        return _padded([]), low
+    if op == '<=':
+        return _padded([]), _bump(v, last)
+    if op == '^':
+        return low, _bump(v, next((i for i, n in enumerate(v) if n), last))
+    if op in ('~', '~>'):
+        return low, _bump(v, min(last, 1))
+    if op == '~=':
+        return low, _bump(v, max(last - 1, 0))
+    return low, _bump(v, last)          # exact or `1.x`: the releases of what is written
+
+
+def _may_match(spec, version):
+    """False only when *spec* surely allows no release of *version*. Exact versions and `^ ~
+    >= < x || a - b` forms are judged; a range holding anything else may match."""
+    if not spec:
+        return False
+    want = _bounds('=', version) if re.fullmatch(r'\d+(\.\d+){0,5}', version) else None
+    alternatives = []
+    for alt in re.split(r'\|\|?', spec):
+        hyphen = re.fullmatch(r'\s*v?([\d.]+)\s+-\s+v?([\d.]+)\s*', alt)
+        alt = '>=%s <=%s' % hyphen.groups() if hyphen else alt
+        clauses = [_CLAUSE.fullmatch(t) for t in
+                   re.split(r'[\s,]+', re.sub(r'([<>=~^])\s+', r'\1', alt).strip())]
+        if want is None or not all(clauses):
+            return bool(_RANGE_SYNTAX.search(spec))     # not understood: only a range is unsure
+        alternatives.append([_bounds(*m.groups()) for m in clauses])
+    for bounds in alternatives:
+        low = max([want[0]] + [b[0] for b in bounds])
+        high = min([want[1]] + [b[1] for b in bounds if b[1] is not None])
+        if low < high:
+            return True
+    return False
 
 
 def evaluate(payload, constraints):
@@ -123,8 +181,7 @@ def evaluate(payload, constraints):
                     out.append(_finding(c, 'satisfied'))
                 elif payload.get('manifests_unread'):   # it may hold the pin
                     out.append(_finding(c, 'unchecked', 'a manifest could not be read'))
-                elif all(_version_of(d['spec']) is None and _RANGE.search(d['spec'] or '')
-                         for d in found):
+                elif any(_may_match(d['spec'], v) for d in found):
                     out.append(_finding(c, 'unchecked', '%s is declared as the range %r, '
                                         'which pins no version' % (want, declared)))
                 else:

@@ -123,7 +123,7 @@ def test_the_token_is_the_digest_of_exactly_the_id_version_pairs():
     ('19.3', 'satisfied'),      # a release of 19.3
     ('19.3.0', 'satisfied'),    # the version itself
     ('1', 'violated'),          # '19.3.0' starts with '1' but is not a 1.x release
-    ('19.3.1', 'violated'),     # a different release of 19.3
+    ('19.3.1', 'unchecked'),    # ^19.3.0 may resolve to it (Q450)
     ('3.0', 'violated'),        # digits inside the version are not the version
 ])
 def test_a_pin_is_the_version_itself_or_a_release_of_it(version, status):
@@ -141,12 +141,11 @@ def test_a_range_pins_nothing_and_neither_does_an_unpinned_spec():
         {'name': 'weird', 'spec': 'latest', 'manifest': 'pyproject.toml'}])
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '2.0'})])
-    assert f['status'] == 'unchecked'            # a range: neither clause is a pin
+    assert f['status'] == 'violated'             # no version is >=2.0 and ~=1.9.3 (Q450)
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'liberty', 'version': '1.9.3'}, i=2)])
-    assert f['status'] == 'unchecked'             # not a wrong version either
-    assert f['reason'] == ("liberty is declared as the range '>=2.0, ~=1.9.3', "
-                           "which pins no version")
+    assert f['status'] == 'violated'
+    assert f['reason'] == "liberty is declared as '>=2.0, ~=1.9.3', not 1.9.3"
     (f,) = drift.evaluate(p, [_c('framework_pinned',
                                  {'package': 'loose', 'version': '1'}, i=3)])
     assert f['status'] == 'violated'              # a spec-less requirement pins nothing

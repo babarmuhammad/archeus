@@ -192,11 +192,7 @@ class VerifyWorker:
     def _review_due(self, conn, m, plan):
         if _rows(conn, entities.Review, plan_id=plan.entity.id):
             return False
-        failed = [r for r in rows.where(conn, entities.RouteDecision, purpose='review')
-                  if r.entity.source is not None and r.entity.source.id == m.id
-                  and r.created_at >= plan.created_at
-                  and r.entity.outcome is not None and r.entity.outcome.get('state') != 'ok']
-        return len(failed) < V.REVIEW_CALL_ATTEMPTS
+        return V.review_stopped(conn, m.id, plan) is None
 
     def _accept(self, mission_id):
         return self._do(_accept_waived, missions=self.missions, mission_id=mission_id)
@@ -739,7 +735,7 @@ class VerifyWorker:
         c = self.calls.run(forbidden=used, **ask)
         if c.state == 'unavailable':
             # no independent resource is free: the review runs anyway (§14.3)
-            used, c = None, self.calls.run(**ask)
+            c = self.calls.run(**ask)
         if c.state != 'ok':
             return True             # the call ended itself; counted by `_review_due`
         with self.db.read() as conn:
@@ -754,14 +750,19 @@ class VerifyWorker:
                 and not getattr(patch, 'cut', False)):
             # the review's call ends first: its slot may be the account's only one
             self._do(_end_answered, answered=[c])
-            checked = self.calls.run(**dict(
-                ask, prompt=reviewer.check_prompt(patch, objections, homes),
-                schema=reviewer.CHECK_SCHEMA, check=lambda parsed: [],
-                **({'forbidden': used} if used else {})))
+            # Q449: never by who did the work or wrote the review; with no other resource
+            # free the call ends unavailable and every objection is kept
+            checked = self.calls.run(
+                forbidden={'accounts': sorted({*used['accounts'], res['account']})},
+                **dict(ask, prompt=reviewer.check_prompt(patch, objections, homes),
+                       schema=reviewer.CHECK_SCHEMA, check=lambda parsed: []))
             answered = [checked] if checked.state == 'ok' else []     # another state ended itself
             if answered:
                 kept, dropped = reviewer.judged(checked.parsed, objections, homes)
                 found.update(kept)
+                with self.db.read() as conn:
+                    by = reviewer.resource_of(conn, checked.route_decision_id)
+                res = dict(res, check=by)
         self._do(_record_review, missions=self.missions, mission_id=m.id, called=c,
                  verdict=c.parsed['verdict'],
                  summary=scrub_text(redact(c.parsed.get('summary') or ''), homes),
@@ -817,6 +818,7 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
         _end_answered(tx, actor=actor, answered=answered,
                       reason='superseded: the mission, its plan or its reviews changed '
                              'during the call')
+        V.discarded_review(tx, actor=actor, mission=mission, plan_id=plan_id)
         return None
     _end_answered(tx, actor=actor, answered=answered)
     return V.record_review(tx, actor=actor, missions=missions, mission_id=mission_id,

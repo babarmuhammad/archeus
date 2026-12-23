@@ -532,7 +532,7 @@ def test_a_newer_event_that_starts_no_round_does_not_skip_this_one(rig):
     rig.fire('mission.updated', Ref('mission', mid), payload={'fields': ['priority']})
     rig.ends_as('unavailable')
     assert rig.worker.plan(mid, seq, 'the mission changed') == 'call:unavailable'
-    assert len(rig.calls.seen) == 1
+    assert len(rig.calls.seen) == 2                 # the one retry (Q446)
 
 
 def test_the_replan_budget_is_judged_before_the_planner_is_asked(rig):
