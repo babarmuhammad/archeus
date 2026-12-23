@@ -102,6 +102,12 @@ def _run_cancellable(cmd, input_text=None, capture_output=True, text=True,
             from . import memory as _mem
             _mem.last_call_error = r.error
             return ''
+        if r.returncode is None and not r.timed_out:
+            # never started: a refused value, or no such program
+            from . import memory as _mem
+            _mem.last_call_error = r.error
+            if job is not None:
+                job['last_subprocess_error'] = {'code': None, 'output': r.error}
         if r.timed_out and job is not None:
             job.setdefault('messages', []).append({'ok': False, 'text': r.error})
         return r.stdout if r.returncode == 0 else ''
@@ -120,6 +126,8 @@ def _subprocess_error_detail():
     err = job and job.get('last_subprocess_error')
     if not err:
         return ''
+    if err['code'] is None:
+        return err['output'][:400]
     return 'claude exited %s: %s' % (err['code'], (err['output'] or '(no output)')[:400])
 
 
@@ -1994,8 +2002,11 @@ def api_hooks_template(q, body):
 def api_hooks_toggle(q, body):
     """Enable or disable one hook, without deleting it."""
     from . import hooks
+    problems = []
     ok = hooks.set_hook_enabled(body['event'], body['index'],
-                                bool(body.get('enabled')), body.get('cfgdir'))
+                                bool(body.get('enabled')), body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 
@@ -2031,9 +2042,12 @@ def api_hooks_label(q, body):
 
 def api_hooks_remove(q, body):
     from . import hooks
+    problems = []
     ok = hooks.remove_hook(body['event'], body['index'],
                            body.get('enabled', True) is not False,
-                           body.get('cfgdir'))
+                           body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 

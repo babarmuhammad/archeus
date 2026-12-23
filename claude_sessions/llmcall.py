@@ -105,6 +105,11 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
     `events.record` the one-line error — because the unattended callers have
     nothing above them that would record it."""
     from . import proc as _proc
+    refused = _proc._cmd_value_refused(cmd)
+    if refused:
+        from . import events
+        events.record('subprocess', refused, detail=str(cmd[0]))
+        return Result(None, '', '', refused, False)
     try:
         # CREATE_NO_WINDOW: a captured child shows nothing in its console,
         # so the window is pure flicker. See proc.no_window_flags.

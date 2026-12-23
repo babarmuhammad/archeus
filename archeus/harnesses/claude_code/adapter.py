@@ -215,7 +215,12 @@ class ClaudeCodeAdapter:
                 or (spec.effort and not _plain_arg(spec.effort)):
             raise base.SpawnFailed('a session ref, model or effort is not a plain value: Claude Code '
                                    'would read it as an option')
-        a = [self._find(), '-p', '--output-format', 'stream-json', '--verbose',
+        exe = self._find()
+        refused = proc._cmd_value_refused([exe, '--model', spec.model or '',
+                                           '--effort', spec.effort or ''])
+        if refused:
+            raise base.SpawnFailed(refused)
+        a = [exe, '-p', '--output-format', 'stream-json', '--verbose',
              '--max-turns', str(MAX_TURNS.get(_size(spec.task_contract.get('estimate', 3)), 60)),
              '--settings', self._settings(spec)]
         a += sources.flag_argv((spec.inventory or {}).get('flags') or sources.DEFAULT_FLAGS,
