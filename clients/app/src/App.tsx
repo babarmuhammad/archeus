@@ -426,7 +426,7 @@ function View({ route }: { route: Route }) {
     case 'attention':
       return <AttentionView />;
     case 'control':
-      return <ControlView section={route.section ?? 'autonomy'} />;
+      return <ControlView section={route.section ?? 'autonomy'} query={route.query} />;
   }
 }
 

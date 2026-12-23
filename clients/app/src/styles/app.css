@@ -1666,6 +1666,22 @@ label {
   color: var(--text-2);
 }
 
+/* a list's filters sit side by side, so the list starts on the first screen */
+.form.filters {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: none;
+}
+
+.filters label {
+  flex: 1 1 9rem;
+  max-width: 20rem;
+}
+
+.filters label:first-child {
+  flex-basis: 16rem;
+}
+
 label.check {
   flex-direction: row;
   align-items: center;

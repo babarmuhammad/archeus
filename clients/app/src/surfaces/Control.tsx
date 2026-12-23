@@ -35,6 +35,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
+import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
@@ -51,7 +52,7 @@ import { Usage } from './Usage.tsx';
 import { Relations } from '../components/Relations.tsx';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 
-export function ControlView({ section }: { section: string }) {
+export function ControlView({ section, query }: { section: string; query?: string }) {
   const cur = CONTROL_SECTIONS.find((s) => s.id === section)?.id ?? 'autonomy';
   return (
     <div className="view">
@@ -66,7 +67,7 @@ export function ControlView({ section }: { section: string }) {
       {cur === 'autonomy' && <Autonomy />}
       {cur === 'automations' && <Automations />}
       {cur === 'resources' && <ResourcesSection />}
-      {cur === 'sessions' && <Sessions />}
+      {cur === 'sessions' && <Sessions query={query} />}
       {cur === 'devices' && <Devices />}
       {cur === 'instructions' && <Instructions />}
       {cur === 'usage' && <Usage />}
@@ -779,23 +780,59 @@ function PolicyForm({ a }: { a: Account }) {
 
 // ── sessions (P12, §6.9): infrastructure; continuity is reconstruction ──
 
-function Sessions() {
+function Sessions({ query = '' }: { query?: string }) {
   const s = useRead<SessionList>(paths.listSessions());
+  const ps = useRead<ProjectList>(paths.listProjects());
+  const ms = useRead<MissionList>(paths.listMissions());
+  const as = useRead<AccountList>(paths.listAccounts());
   const changed = useChanged();
+  const [f, setF] = useState(() => readFilters(query));
+  const [shown, setShown] = useState(PAGE);
+  const here = (next: Filters) => href({ view: 'control', section: 'sessions', query: writeFilters(next) });
+  useEffect(() => {
+    // Back, a link or a reload changed the address; an older hashchange still in the queue must not undo typing
+    if (location.hash === here(readFilters(query))) setF(readFilters(query));
+  }, [query]);
+  const set = (patch: Partial<Filters>) => {
+    const next = { ...f, ...patch };
+    setF(next);
+    setShown(PAGE);
+    location.replace(here(next));
+  };
+  const project = (id: string) => ps.data?.projects.find((p) => p.id === id)?.name;
+  const account = (id: string) => as.data?.accounts.find((a) => a.id === id)?.label;
+  const names = { project, mission: (id: string) => ms.data?.missions.find((m) => m.id === id)?.title };
+  const projectWord = (id: string) => (id === 'none' ? 'no project' : (project(id) ?? (ps.data ? 'a project not listed here' : '…')));
+  const accountWord = (id: string) => (id === 'none' ? 'the tool’s own' : String(account(id) ?? (as.data ? 'an account not registered here' : '…')));
   const rows = (of: Session[]) => (
     <ul className="rows">
-      {[...of].reverse().map((x) => (
+      {of.map((x) => (
         <li key={x.id} className="row-item" data-session={x.id} {...thread(changed('session', x.id))}>
           <a className="row-link" href={objectHref('session', x.id)}>
             <SessionState x={x} />
             <span className="title">{sessionTitle(x)}</span>
             <Changed on={changed('session', x.id)} />
-            <span className="status">{x.mode}</span>
+            <span className="status">
+              {projectWord(x.project_id ?? 'none')} · {x.mode} · used {ago(x.last_active_at as string | null)}
+            </span>
             <Resources r={x} />
           </a>
         </li>
       ))}
     </ul>
+  );
+  const select = (key: keyof Filters, label: string, options: [string, string][]) => (
+    <label>
+      {label}
+      <select value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+        <option value="">any</option>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
   return (
     <Section title="Sessions" actions={<Fresh snap={s} />}>
@@ -803,22 +840,121 @@ function Sessions() {
       <NewSession />
       <Loadable snap={s} what="the sessions">
         {(l) => {
-          const kept = l.sessions.filter((x) => !x.archived_at);
-          const archived = l.sessions.filter((x) => x.archived_at);
+          if (!l.sessions.length) return <Empty>No session is known to Archeus yet.</Empty>;
+          // what the sessions themselves hold, plus what the address asks for
+          const values = (of: (x: Session) => string, chosen: string) => [...new Set([...l.sessions.map(of), ...(chosen ? [chosen] : [])])];
+          const named = (of: (x: Session) => string, chosen: string, word: (id: string) => string) =>
+            values(of, chosen)
+              .map((v): [string, string] => [v, word(v)])
+              .sort((a, b) => a[1].localeCompare(b[1]));
+          const found = findSessions(l.sessions, f, names);
+          const page = found.filter((x) => !x.archived_at || f.state === 'archived');
+          const archived = f.state === 'archived' ? [] : found.filter((x) => x.archived_at);
+          const on = [
+            f.q.trim() && `search “${f.q.trim()}”`,
+            f.project && `project ${projectWord(f.project)}`,
+            f.tool && `tool ${f.tool}`,
+            f.account && `account ${accountWord(f.account)}`,
+            f.state && `state ${STATE_CHOICES.find((c) => c[0] === f.state)?.[1] ?? f.state}`,
+          ].filter(Boolean);
           return (
             <>
-              {kept.length ? rows(kept) : <Empty>{archived.length ? 'Every session is archived.' : 'No session is known to Archeus yet.'}</Empty>}
+              <div className="form filters">
+                <label>
+                  Search (title, project, mission)
+                  <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+                </label>
+                {select('project', 'Project', named((x) => x.project_id ?? 'none', f.project, projectWord))}
+                {select('tool', 'Tool', named((x) => x.harness_id, f.tool, (v) => v))}
+                {select('account', 'Account', named((x) => x.account_id ?? 'none', f.account, accountWord))}
+                {select('state', 'State', STATE_CHOICES)}
+              </div>
+              {ps.error || ms.error ? <p className="warn" role="status">Project or mission names could not be read, so a search may miss them.</p> : null}
+              <p className="hint" role="status" data-count="">
+                {found.length} of {l.sessions.length}
+              </p>
+              {filtering(f) ? (
+                <button type="button" className="btn secondary" onClick={() => set(FILTERS)}>
+                  Clear filters
+                </button>
+              ) : null}
+              {!found.length ? <Empty>No session matches {on.join(', ')}. “Clear filters” shows them all.</Empty> : null}
+              {page.length ? rows(page.slice(0, shown)) : found.length && !filtering(f) ? <Empty>Every session is archived.</Empty> : null}
               {archived.length ? (
-                <details className="details">
+                <details className="details" open={filtering(f)}>
                   <summary>Archived ({archived.length})</summary>
-                  {rows(archived)}
+                  {rows(archived.slice(0, shown))}
                 </details>
+              ) : null}
+              {page.length > shown || archived.length > shown ? (
+                <button type="button" className="btn secondary" onClick={() => setShown(shown + PAGE)}>
+                  Show more
+                </button>
               ) : null}
             </>
           );
         }}
       </Loadable>
     </Section>
+  );
+}
+
+/** Which mission this session continues: said, chosen, changed or taken back.
+ * Core judges every one of them. */
+function SessionMission({ x }: { x: Session }) {
+  const { can } = useMe();
+  const ms = useRead<MissionList>(paths.listMissions());
+  const [chosen, setChosen] = useState('');
+  const choices = missionChoices(ms.data?.missions ?? [], x).filter((m) => m.id !== x.mission_id);
+  // taking it back is one of the choices: one command, one button
+  const back = !!x.mission_id;
+  const picked = choices.some((m) => m.id === chosen) || (back && chosen === 'none') ? chosen : '';
+  return (
+    <div className="form" data-link="">
+      <p>
+        {x.mission_id ? (
+          <>
+            This session continues <a href={objectHref('mission', x.mission_id)}><RefLabel kind="mission" id={x.mission_id} /></a>.
+          </>
+        ) : (
+          'This session is not for a mission.'
+        )}
+      </p>
+      {!can('control') ? (
+        <p className="hint">This client does not hold the “control” scope.</p>
+      ) : (
+        <>
+          {ms.error && !ms.data ? <p className="unavailable" role="alert">The missions could not be read.</p> : null}
+          {choices.length || back ? (
+            <>
+              <label>
+                Mission
+                <select value={picked} onChange={(e) => setChosen(e.target.value)}>
+                  <option value="">choose…</option>
+                  {back ? <option value="none">Not for a mission</option> : null}
+                  {choices.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ActionButton
+                label={back ? 'Change' : 'Continue mission'}
+                scope="control"
+                disabled={picked ? null : 'Choose a mission.'}
+                run={(key) => api.linkSession(send(), x.id, { mission_id: picked === 'none' ? null : picked, idempotency_key: key })}
+                sig={tupleKey(x.id, picked)}
+                onDone={() => setChosen('')}
+                reread={[paths.listSessions(), paths.getSession(x.id)]}
+              />
+            </>
+          ) : ms.data ? (
+            <p className="hint">No unfinished mission of this session’s project to continue.</p>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -853,6 +989,7 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
               <p className="hint" role="status">This session was deleted. Archeus keeps this record of it for the missions that used it.</p>
             ) : (
               <>
+                <SessionMission key={`mission-${x.id}`} x={x} />
                 <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
                 <SessionCuration key={x.id} x={x} />
               </>
