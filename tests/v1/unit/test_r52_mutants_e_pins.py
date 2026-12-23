@@ -1,7 +1,9 @@
 """Pins for the T-2219 and T-2220 fixes that their probes do not guard (tools/mutate_r52_e.py).
 """
 
+import ntpath
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,7 +46,9 @@ def test_fake_write_refuses_an_absolute_path_without_opening_it(monkeypatch):
 def test_fake_write_refuses_a_drive_relative_path_without_opening_it(monkeypatch):
     opened = []
     monkeypatch.setitem(fake_agent.__dict__, 'open', _refused_open(opened))
-    monkeypatch.setattr(fake_agent.os, 'makedirs', lambda *a, **k: None)
+    # drive letters are Windows': ntpath reads one on every system
+    monkeypatch.setattr(fake_agent, 'os', SimpleNamespace(
+        path=ntpath, getcwd=os.getcwd, makedirs=lambda *a, **k: None))
     fake_agent.write({'file_path': 'C:outside.txt', 'content': 'x'})
     assert opened == []
 

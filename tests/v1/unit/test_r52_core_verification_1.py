@@ -7,6 +7,8 @@ test_verification_weakening.py, which names the diff walk, the weakening finding
 the caps; these are the helpers under them.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from archeus.core.verification import evidence
@@ -48,7 +50,8 @@ def test_a_long_path_is_cut_by_bytes_and_says_how_much_it_dropped():
     assert evidence._render_path('tests/short.py') == 'tests/short.py'
 
 
-def test_a_windows_command_keeps_its_backslash_path_and_its_quoted_argument():
+def test_a_windows_command_keeps_its_backslash_path_and_its_quoted_argument(monkeypatch):
+    monkeypatch.setattr(evidence, 'os', SimpleNamespace(name='nt'))
     assert evidence._split('C:\\tools\\run.exe "a b" c') == ['C:\\tools\\run.exe', 'a b', 'c']
 
 
