@@ -11,6 +11,8 @@ import weakref
 
 import pytest
 
+from archeus.core.domain import ids
+from archeus.infra.paths import VERIFY_KEY
 from archeus.node import appcontainer_native as N
 from archeus.node import isolation, win32_mxc
 from archeus.node import win32_appcontainer as w32
@@ -20,7 +22,7 @@ from .test_appcontainer_launch import Fake
 REAL_BOUNDARY = isolation.WindowsBoundary    # before any fixture replaces it
 REAL_API = w32.api
 EXE = 'C:\\app\\claude.exe'
-NAME = 'archeus.exec.e1'
+NAME = isolation.profile_name(ids.new_id('execution'))
 SID = 'S-1-15-2-1'
 HR_EXISTS, HR_ABSENT, HR_DENIED = 0x800700B7, 0x80070002, 0x80070005
 CONTRACT = ('create_profile', 'delete_profile', 'profile_exists', 'create_suspended', 'is_in_job',
@@ -205,13 +207,19 @@ class Windows:
         created._obj.high, created._obj.low = 0x01DB0000, 0x89ABCDEF
         return 1
 
+    def used(self, handle):
+        if handle not in self.open:
+            self.wrong.append('used after its close: %r' % handle)
+
     def do_TerminateProcess(self, refuse, process, code):
+        self.used(process)
         if refuse:
             return 0
         self.running = False
         return 1
 
     def do_WaitForSingleObject(self, refuse, process, ms):
+        self.used(process)
         self.seen['wait_ms'] = ms
         return 0xFFFFFFFF if refuse else self.answers.get('wait', 0)
 
@@ -386,6 +394,17 @@ def test_a_failure_at_any_call_leaves_no_process_and_no_handle(world, at, how):
     assert not world.running
     if 'child' in world.seen:
         assert world.names.index('TerminateProcess') < world.names.index('WaitForSingleObject')
+        assert world.seen['wait_ms'] == 5000
+
+
+@pytest.mark.parametrize('answer', [0x102, 0xFFFFFFFF])
+def test_a_child_that_cannot_be_stopped_is_named_in_the_error(world, answer):
+    world.broken[GOOD.index('GetProcessTimes')] = 'refuse'
+    world.broken[GOOD.index('GetProcessTimes') + 1] = 'refuse'      # TerminateProcess
+    world.answers['wait'] = answer
+    with pytest.raises(RuntimeError, match='process 4242 .* left'):
+        create()
+    world.assert_nothing_left()                     # no handle; the process ends with the Job
 
 
 def test_the_creation_time_is_read_from_the_childs_own_handle(world):
@@ -431,6 +450,17 @@ def test_wait_answers_none_while_it_runs_and_raises_when_it_cannot_tell(world):
     world.answers['wait'] = 0xFFFFFFFF
     with pytest.raises(win32_mxc.Win32Error):
         bindings.wait(child, 1)
+    world.answers['wait'] = 0
+    world.broken[len(world.calls) + 1] = 'refuse'   # GetExitCodeProcess
+    with pytest.raises(win32_mxc.Win32Error):
+        bindings.wait(child, 1)
+
+
+def test_no_job_is_not_a_question_about_a_job(world):
+    child, before = create(), len(world.calls)      # Windows would answer for any Job
+    with pytest.raises(ValueError):
+        N.NativeBindings().is_in_job(None, child)
+    assert len(world.calls) == before
 
 
 def test_terminate_in_job_and_their_failures(world):
@@ -454,8 +484,10 @@ def test_close_process_closes_every_handle_once(world):
     world.assert_nothing_left()
     for call in (lambda: bindings.wait(child, 0), lambda: bindings.terminate(child),
                  lambda: bindings.resume(child), lambda: bindings.is_in_job(55, child)):
+        before = len(world.calls)
         with pytest.raises(RuntimeError, match='closed'):
             call()
+        assert len(world.calls) == before
 
 
 @pytest.mark.parametrize('at', [0, 1])
@@ -515,12 +547,23 @@ PROFILE_BREAKS = [(method, i, how) for method, order in PROFILE_CALLS.items()
 
 
 @pytest.mark.parametrize('method, at, how', PROFILE_BREAKS)
-def test_a_failure_at_any_profile_call_frees_everything_and_deletes_nothing(world, method, at, how):
+def test_a_failure_at_any_profile_call_frees_everything_and_leaves_no_profile(world, method, at, how):
     world.broken[at] = how
     with pytest.raises((Boom, win32_mxc.Win32Error)):
         getattr(N.NativeBindings(), method)(NAME)
     world.assert_nothing_left()
-    assert 'DeleteAppContainerProfile' not in world.names
+    # only what this very call made is deleted: after its own successful create
+    made = method == 'create_profile' and at > 0
+    assert world.names.count('DeleteAppContainerProfile') == made
+
+
+def test_a_profile_that_could_not_be_deleted_again_is_named(world):
+    world.broken[1] = 'refuse'                      # ConvertSidToStringSidW
+    world.broken[3] = 'refuse'                      # DeleteAppContainerProfile, after FreeSid
+    with pytest.raises(RuntimeError, match='profile .* left'):
+        N.NativeBindings().create_profile(NAME)
+    assert world.names[2:] == ['FreeSid', 'DeleteAppContainerProfile']
+    world.assert_nothing_left()
 
 
 @pytest.mark.parametrize('method', PROFILE_CALLS)
@@ -558,12 +601,20 @@ def test_deleting_a_profile_that_is_already_gone_is_not_a_failure(world):
     assert world.names == ['DeleteAppContainerProfile']
 
 
-@pytest.mark.parametrize('name', ['somebody.elses.profile', NAME + '\0x', ''])
+@pytest.mark.parametrize('name', [
+    'somebody.elses.profile', NAME + '\0x', '', 'archeus.exec.', NAME.upper(), NAME + '\\..\\b',
+    NAME + '\n', NAME + '.0', 'archeus.exec.e1', 'archeus.verify.' + NAME.rpartition('.')[2] + '.0'])
 @pytest.mark.parametrize('method', ['create_profile', 'delete_profile'])
 def test_only_an_archeus_profile_is_created_or_deleted(world, method, name):
     with pytest.raises(ValueError):
         getattr(N.NativeBindings(), method)(name)
     assert world.calls == []
+
+
+def test_a_verifiers_profile_is_archeuss_too(world):
+    key = '%s%s.2' % (VERIFY_KEY, ids.new_id('verification'))
+    N.NativeBindings().delete_profile(isolation.profile_name(key))
+    assert world.names == ['DeleteAppContainerProfile']
 
 
 # ── the Job and the pid ──

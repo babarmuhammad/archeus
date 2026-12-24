@@ -1881,7 +1881,8 @@ ISOLATION = 'archeus/node/isolation.py'
 PROFILE_ALLOWED = {
     ISOLATION: ('create_profile', 'delete_profile'),
     'archeus/node/win32_appcontainer.py': ('SIGNATURES',),
-    # slice 5b: the launch's binding contract; both refuse a name that is not Archeus's
+    # slice 5b: the launch's binding contract; both refuse any name but one that
+    # isolation.profile_name writes for an execution or a verification
     'archeus/node/appcontainer_native.py': ('create_profile', 'delete_profile'),
     'tools/pv20_appc/na_probe.py': ('native_bindings',),
     'tools/pv20_appc/nd0_probe.py': ('native_bindings',),

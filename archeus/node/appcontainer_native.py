@@ -9,8 +9,10 @@ import errno
 import math
 import ntpath
 import os
+import re
 import subprocess
 
+from ..core.domain import ids
 from . import appcontainer_spec, isolation
 from . import win32_appcontainer as w32
 from .win32_mxc import (BOOL, DWORD, HANDLE, PTR, SIZE, FileTime, ProcessInformation,
@@ -43,8 +45,10 @@ def _hresult(name, hr):
 
 
 def _own_profile(name):
-    # create and delete take a name from the caller: never somebody else's profile
-    if not isolation.is_stale_profile(name) or '\0' in name:
+    # create and delete take a name from the caller: only one that isolation.profile_name
+    # writes for an execution or a verification
+    m = re.fullmatch(r'archeus\.(?:exec\.exe_(\w+)|verify\.ver_(\w+)\.\d+)', str(name), re.ASCII)
+    if not (m and name == name.lower() and ids.is_ulid((m.group(1) or m.group(2)).upper())):
         raise ValueError('not an Archeus profile name')
     return name
 
@@ -109,16 +113,22 @@ class NativeBindings:
         _own_profile(name)
         api = w32.api()
         sid = PTR()
+        _hresult('CreateAppContainerProfile',
+                 api.CreateAppContainerProfile(name, name, name, None, 0, c.byref(sid)))
         try:
-            _hresult('CreateAppContainerProfile',
-                     api.CreateAppContainerProfile(name, name, name, None, 0, c.byref(sid)))
-            text = _sid_text(api, sid)
-            hr, root = _folder_of(api, text)
-            _hresult('GetAppContainerFolderPath', hr)
-            return text, root
-        finally:
-            if sid.value:
+            try:
+                text = _sid_text(api, sid)
+                hr, root = _folder_of(api, text)
+                _hresult('GetAppContainerFolderPath', hr)
+            finally:
                 api.FreeSid(sid)
+            return text, root
+        except BaseException as err:    # the caller is told of no profile: leave none
+            try:
+                self.delete_profile(name)
+            except Exception as left:
+                raise RuntimeError('the profile %s was left behind: %s' % (name, left)) from err
+            raise
 
     def delete_profile(self, name):
         _own_profile(name)
@@ -215,7 +225,7 @@ class NativeBindings:
                    'CreateProcessW')
             undo.callback(api.CloseHandle, info.process)
             undo.callback(api.CloseHandle, info.thread)
-            undo.callback(self._abandon, api, info.process)
+            undo.callback(self._abandon, api, info.process, info.pid)
 
             times = [FileTime() for _ in range(4)]
             _check(api.GetProcessTimes(info.process, *(c.byref(t) for t in times)),
@@ -236,13 +246,16 @@ class NativeBindings:
             api.CloseHandle(handle)
 
     @staticmethod
-    def _abandon(api, process):
+    def _abandon(api, process, pid):
         api.TerminateProcess(process, 1)
-        api.WaitForSingleObject(process, ABANDON_WAIT_MS)
+        if api.WaitForSingleObject(process, ABANDON_WAIT_MS) != WAIT_OBJECT_0:
+            raise RuntimeError('the suspended process %d was left in its Job' % pid)
 
     # ── the child ──
 
     def is_in_job(self, job, proc):
+        if not job:                     # Windows would answer whether it is in any Job
+            raise ValueError('no Job to ask about')
         result = BOOL()
         _check(w32.api().IsProcessInJob(proc.handle(), job, c.byref(result)), 'IsProcessInJob')
         return bool(result.value)
