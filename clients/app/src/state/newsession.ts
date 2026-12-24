@@ -10,6 +10,17 @@ export interface Choice {
   folder: string;
 }
 
+/** The project's session defaults as Core says they apply now. */
+export type Defaults = Partial<Record<'harness_id' | 'account_id' | 'model' | 'effort', string>>;
+
+/** The form's choice: what the person picked, else the project's default. The
+ * default account, model and effort belong to the default tool only. */
+export function chosen(touched: Partial<Choice>, now: Defaults, firstTool: string): Choice {
+  const harness = touched.harness ?? now.harness_id ?? firstTool;
+  const own = harness === now.harness_id ? now : {};
+  return { harness, account: touched.account ?? own.account_id ?? '', model: touched.model ?? own.model ?? '', effort: touched.effort ?? own.effort ?? '', folder: touched.folder ?? '' };
+}
+
 export const startable = (l: Harness[]) => l.filter((h) => h.installed && h.capabilities.includes('interactive'));
 
 export const accountsFor = (l: Account[], harness: string) => l.filter((a) => a.harness_id === harness && a.health !== 'DISABLED');

@@ -436,7 +436,12 @@ TYPES = {
         'root_paths': {'type': 'array', 'items': {'type': 'string'}},
         'repositories': {'type': 'array', 'items': {'ref': 'Repository'}},
         'version': {'type': 'integer'},
-        'hidden_at': {'type': 'string', 'nullable': True}},
+        'hidden_at': {'type': 'string', 'nullable': True},
+        'resource_preferences': {'type': 'object', 'nullable': True},
+        'session_defaults': {'type': 'object', 'nullable': True},
+        'session_defaults_now': {'type': 'object'},
+        'defaults_notes': {'type': 'array', 'items': {'type': 'string'}},
+        'session_notes': {'type': 'array', 'items': {'type': 'string'}}},
         'required': ['id', 'name', 'state', 'root_paths', 'version']},
     'FolderSuggestions': {'type': 'object', 'properties': {
         'dirs': {'type': 'array', 'items': {'type': 'string'}}, 'more': {'type': 'integer'},
@@ -1540,6 +1545,13 @@ ARCHIVE_SESSION = {'type': 'object', 'properties': {
 HIDE_PROJECT = {'type': 'object', 'properties': {
     'hidden': {'type': 'boolean'}, 'idempotency_key': KEY},
     'required': ['hidden', 'idempotency_key']}
+PROJECT_DEFAULTS = {'type': 'object', 'properties': {
+    'resource_preferences': {'type': 'object', 'nullable': True, 'properties': {
+        k: MISSION_RESOURCES['properties'][k] for k in entities.PROJECT_PREFERENCE_KEYS}},
+    'session_defaults': {'type': 'object', 'nullable': True, 'properties': {
+        'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S}},
+    'expected_version': _INT, 'idempotency_key': KEY},
+    'required': ['expected_version', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {
     'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}

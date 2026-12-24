@@ -95,6 +95,12 @@ Choose a tool and, if you want, an account, a model and an effort. What you leav
 alone is the tool's own default. Only installed tools are offered, and the button
 needs the `control` scope. A project with no folder cannot start a session.
 
+A project's page has **Defaults** (needs `admin`), where you choose the tool,
+account, model and effort its new sessions start with. **New session** opens with
+them already picked; what you change there is for that session only. A default
+that is no longer offered is ignored, and the form says so. In the terminal
+client an empty answer takes the default and `-` takes the tool's own.
+
 If the window could not be opened, the session shows **Launch failed** with the
 reason and a **Resume** button. While no window ever opened for the session, Resume
 starts it as new, with the same tool, account, model, effort and folder. A hand-off

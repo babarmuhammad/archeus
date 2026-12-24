@@ -1,11 +1,11 @@
 // Start a new session of a coding tool in a terminal window on the computer
 // that runs Archeus. Core opens the window and records how it went.
 import { useState } from 'react';
-import { api, paths, type AccountList, type HarnessList, type Project, type ProjectList, type Session, type SessionOutcome } from '../api/generated.ts';
+import { api, paths, type Account, type AccountList, type Harness, type HarnessList, type Project, type ProjectList, type Session, type SessionOutcome } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
-import { accountsFor, effortsFor, launchBody, launchProblem, startable, whyNot, type Choice } from '../state/newsession.ts';
+import { accountsFor, chosen as choose, effortsFor, launchBody, launchProblem, startable, whyNot, type Choice, type Defaults } from '../state/newsession.ts';
 import { ActionButton, StateBadge, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
 import { sessionTitle } from './SessionRecord.tsx';
@@ -28,34 +28,61 @@ export function NewSession({ project }: { project?: Project }) {
   return can('control') ? <Form fixed={project} /> : null;
 }
 
-const NONE: Choice = { harness: '', account: '', model: '', effort: '', folder: '' };
+const select = (label: string, value: string, change: (v: string) => void, options: [string, string][], empty?: string) => (
+  <label>
+    {label}
+    <select value={value} onChange={(e) => change(e.target.value)}>
+      {empty !== undefined ? <option value="">{empty}</option> : null}
+      {options.map(([v, text]) => (
+        <option key={v} value={v}>
+          {text}
+        </option>
+      ))}
+    </select>
+  </label>
+);
+
+/** Tool, account, model and effort, for a new session and for a project's
+ * default. `set` gets what was picked; picking a tool forgets the rest. */
+export function ToolFields({ choice, set, tools, accounts, noTool }: { choice: Choice; set: (patch: Partial<Choice>) => void; tools: Harness[]; accounts: Account[]; noTool?: string }) {
+  const tool = tools.find((h) => h.id === choice.harness);
+  return (
+    <>
+      {select('Tool', choice.harness, (v) => set({ harness: v }), tools.map((h) => [h.id, h.id]), noTool)}
+      {select('Account', choice.account, (v) => set({ account: v }), accountsFor(accounts, choice.harness).map((a) => [a.id, String(a.label)]), 'the tool’s own')}
+      {select('Model', choice.model, (v) => set({ model: v, effort: '' }), (tool?.models ?? []).map((m) => [String(m.id), String(m.id)]), 'the tool’s default')}
+      {select('Effort', choice.effort, (v) => set({ effort: v }), effortsFor(tool, choice.model).map((e) => [e, e]), 'the tool’s default')}
+    </>
+  );
+}
+
+const Notes = ({ list }: { list?: string[] }) => (
+  <>
+    {(list ?? []).map((why) => (
+      <p key={why} className="warn">
+        {why}
+      </p>
+    ))}
+  </>
+);
 
 function Form({ fixed }: { fixed?: Project }) {
   const ps = useRead<ProjectList>(fixed ? null : paths.listProjects());
   const hs = useRead<HarnessList>(paths.listHarnesses());
   const as = useRead<AccountList>(paths.listAccounts());
   const [chosen, setChosen] = useState('');
-  const [pick, setPick] = useState(NONE);
+  const [touched, setTouched] = useState<Partial<Choice>>({});
   const [sent, setSent] = useState<SessionOutcome | null>(null);
   const projects = (ps.data?.projects ?? []).filter((p) => p.state !== 'ARCHIVED' && !p.hidden_at);
   const project = fixed ?? projects.find((p) => p.id === chosen) ?? (projects.length === 1 ? projects[0] : undefined);
+  const detail = useRead<Project>(project ? paths.getProject(project.id) : null);
   const tools = startable(hs.data?.harnesses ?? []);
-  const tool = tools.find((h) => h.id === pick.harness) ?? tools[0];
-  const choice = { ...pick, harness: tool?.id ?? '' };
-  const set = (patch: Partial<Choice>) => setPick({ ...pick, ...patch });
-  const select = (label: string, value: string, change: (v: string) => void, options: [string, string][], empty?: string) => (
-    <label>
-      {label}
-      <select value={value} onChange={(e) => change(e.target.value)}>
-        {empty !== undefined ? <option value="">{empty}</option> : null}
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  const picked = choose(touched, (detail.data?.session_defaults_now ?? {}) as Defaults, tools[0]?.id ?? '');
+  const tool = tools.find((h) => h.id === picked.harness) ?? tools[0];
+  const choice = { ...picked, harness: tool?.id ?? '' };
+  const set = (patch: Partial<Choice>) => setTouched(patch.harness === undefined ? { ...touched, ...patch } : { harness: patch.harness, folder: touched.folder });
+  // a press before the defaults are read would start without them
+  const reading = project && !detail.data && !detail.error ? 'Reading the project’s defaults…' : null;
   return (
     <details className="form" data-new-session="">
       <summary>New session</summary>
@@ -64,20 +91,18 @@ function Form({ fixed }: { fixed?: Project }) {
       </p>
       {fixed ? null : select('Project', project?.id ?? '', (v) => {
         setChosen(v);
-        set({ folder: '' });
+        setTouched({});
       }, projects.map((p) => [p.id, p.name]), 'choose…')}
       {project && project.root_paths.length > 1
         ? select('Folder', choice.folder || project.root_paths[0]!, (v) => set({ folder: v }), project.root_paths.map((p) => [p, p]))
         : null}
-      {select('Tool', choice.harness, (v) => set({ harness: v, account: '', model: '', effort: '' }), tools.map((h) => [h.id, h.id]))}
-      {select('Account', choice.account, (v) => set({ account: v }), accountsFor(as.data?.accounts ?? [], choice.harness).map((a) => [a.id, String(a.label)]), 'the tool’s own')}
-      {select('Model', choice.model, (v) => set({ model: v, effort: '' }), (tool?.models ?? []).map((m) => [String(m.id), String(m.id)]), 'the tool’s default')}
-      {select('Effort', choice.effort, (v) => set({ effort: v }), effortsFor(tool, choice.model).map((e) => [e, e]), 'the tool’s default')}
+      <Notes list={detail.data?.session_notes} />
+      <ToolFields choice={choice} set={set} tools={tools} accounts={as.data?.accounts ?? []} />
       <ActionButton
         label="Start session"
         scope="control"
         kind="primary"
-        disabled={whyNot(project, tool)}
+        disabled={whyNot(project, tool) ?? reading}
         run={(key) => api.createSession(send(), launchBody(project!, choice, key))}
         sig={tupleKey(project?.id ?? '', choice.folder, choice.harness, choice.account, choice.model, choice.effort)}
         onDone={(out) => setSent(out as SessionOutcome)}

@@ -103,6 +103,18 @@ def _live_titles(conn):
     return out
 
 
+def insert_mission(tx, m, actor):
+    """(mission, row). The one place a new mission is stored, so every creator takes
+    its project's resource preferences here (ADR-0041 §4): copied, so a later change
+    of the project's does not reach it, and each entry marked `from_project`."""
+    got = m.project_id and tx.get(entities.Project, m.project_id).entity.resource_preferences
+    if got:
+        marks = [{'key': k, 'id': i} for k, v in got.items()
+                 for i in (v if isinstance(v, (list, tuple)) else (v,))]
+        m = replace(m, resource_preferences=dict(got, from_project=marks))
+    return m, tx.insert(m, actor=actor)
+
+
 def create_mission(tx, *, actor, title, objective, project_id=None,
                    workspace_id=ids.GLOBAL_WORKSPACE, success_criteria=(), max_replans=2,
                    origin='api', origin_ref=None, cause=()):
@@ -123,7 +135,7 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
     if len(twins) == 1:
         log.warning('mission %s title %r folds to the same key as live mission %s',
                     m.id, title, twins[0])
-    row = tx.insert(m, actor=actor)
+    m, row = insert_mission(tx, m, actor)
     e = tx.append(new_event('mission.created', Ref('mission', m.id), actor,
                             payload={'title': title}, workspace=workspace_id,
                             project=project_id, cause_chain=cause))

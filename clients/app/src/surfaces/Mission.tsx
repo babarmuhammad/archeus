@@ -72,11 +72,13 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
   );
 }
 
-type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {
+export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {
   max_cost_band?: string | null;
   max_parallel?: number | null;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
   directives?: { key: string; id: string; message_id: string }[];
+  /** the entries copied from the project when the mission was made (ADR-0041 §4) */
+  from_project?: { key: string; id: string }[];
 };
 
 function MissionDetails({ m }: { m: Mission }) {
@@ -101,10 +103,11 @@ function MissionDetails({ m }: { m: Mission }) {
 }
 
 /** The router preferences a mission carries, in words; accounts by label. */
-function PrefsText({ p }: { p: Prefs }) {
+export function PrefsText({ p }: { p: Prefs }) {
   const parts: ReactNode[] = [];
   const list = (k: keyof Prefs) => ((p[k] as string[] | null | undefined) ?? []).filter(Boolean);
-  const said = (k: string, id: string) => ((p.directives ?? []).some((d) => d.key === k && d.id === id) ? ' (from your message)' : '');
+  const has = (from: Prefs['from_project'], k: string, id: string) => (from ?? []).some((d) => d.key === k && d.id === id);
+  const said = (k: string, id: string) => (has(p.directives, k, id) ? ' (from your message)' : has(p.from_project, k, id) ? ' (from the project)' : '');
   for (const [k, word] of [['preferred_harnesses', 'prefers'], ['forbidden_harnesses', 'never']] as const)
     for (const h of list(k)) parts.push(`${word} ${h}${said(k, h)}`);
   for (const [k, word] of [['preferred_accounts', 'prefers account'], ['forbidden_accounts', 'never account']] as const)
@@ -115,7 +118,7 @@ function PrefsText({ p }: { p: Prefs }) {
           {said(k, a)}
         </>,
       );
-  if (p.max_cost_band) parts.push(`cost ceiling ${p.max_cost_band}`);
+  if (p.max_cost_band) parts.push(`cost ceiling ${p.max_cost_band}${said('max_cost_band', p.max_cost_band)}`);
   if (!parts.length) return <>none</>;
   return (
     <>
@@ -254,6 +257,35 @@ function Outcome({ m }: { m: Mission }) {
   );
 }
 
+const PREF_LISTS = ['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const;
+export type PrefsForm = Record<(typeof PREF_LISTS)[number] | 'max_cost_band', string>;
+export const listed = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
+
+/** The preference fields a mission and a project's defaults share. */
+export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; setF: (f: F) => void; bands: readonly string[] }) {
+  return (
+    <>
+      {PREF_LISTS.map((k) => (
+        <label key={k}>
+          {k.replace('_', ' ')} (comma-separated ids)
+          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+        </label>
+      ))}
+      <label>
+        Cost ceiling
+        <select value={f.max_cost_band} onChange={(e) => setF({ ...f, max_cost_band: e.target.value })}>
+          <option value="">none</option>
+          {bands.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
 /** Preferences the router reads (P10): separate harness and account lists and
  * a cost ceiling — never a merged "model" picker; the router still decides. */
 function ResourcePreferences({ m }: { m: Mission }) {
@@ -269,7 +301,6 @@ function ResourcePreferences({ m }: { m: Mission }) {
       max_parallel: String(p.max_parallel ?? ''),
     };
   });
-  const list = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
   if (!open)
     return (
       <button type="button" className="btn link" onClick={() => setOpen(true)}>
@@ -279,21 +310,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
       <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
-      {(['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const).map((k) => (
-        <label key={k}>
-          {k.replace('_', ' ')} (comma-separated ids)
-          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-        </label>
-      ))}
-      <label>
-        Cost ceiling
-        <select value={f.max_cost_band} onChange={(e) => setF({ ...f, max_cost_band: e.target.value })}>
-          <option value="">none</option>
-          <option value="low">low</option>
-          <option value="medium">medium</option>
-          <option value="high">high</option>
-        </select>
-      </label>
+      <PrefsFields f={f} setF={setF} bands={['low', 'medium', 'high']} />
       <label>
         Workers at once, 1 to 10 (empty: 3)
         <input type="number" min={1} max={10} step={1} value={f.max_parallel} onChange={(e) => setF({ ...f, max_parallel: e.target.value })} />
@@ -305,10 +322,10 @@ function ResourcePreferences({ m }: { m: Mission }) {
           api.setMissionResources(send(), m.id, {
             idempotency_key: key,
             expected_version: m.version,
-            preferred_harnesses: list(f.preferred_harnesses),
-            forbidden_harnesses: list(f.forbidden_harnesses),
-            preferred_accounts: list(f.preferred_accounts),
-            forbidden_accounts: list(f.forbidden_accounts),
+            preferred_harnesses: listed(f.preferred_harnesses),
+            forbidden_harnesses: listed(f.forbidden_harnesses),
+            preferred_accounts: listed(f.preferred_accounts),
+            forbidden_accounts: listed(f.forbidden_accounts),
             max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | 'high' | null,
             max_parallel: f.max_parallel ? Number(f.max_parallel) : null,
           })

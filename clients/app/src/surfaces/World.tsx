@@ -18,6 +18,7 @@ import { FolderField } from '../components/FolderField.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
 import { NewSession } from './NewSession.tsx';
 import { Review } from './Review.tsx';
+import { ProjectDefaults } from './ProjectDefaults.tsx';
 
 export function WorldView({ review }: { review?: { project?: string } }) {
   const p = useRead<ProjectList>(paths.listProjects());
@@ -163,6 +164,7 @@ export function ProjectPage({ id }: { id: string }) {
             {x.hidden_at ? <p className="hint">Hidden: it is left out of the lists and pickers. Nothing else changed.</p> : null}
             <HideProject project={x} />
             <NewSession key={x.id} project={x} />
+            <ProjectDefaults key={'defaults:' + x.id} project={x} />
             {(x.repositories ?? []).map((r) => (
               <Section key={r.id} title={`${r.kind} · ${r.path}`} changed={changed('repository', r.id)}>
                 <div className="facts">
