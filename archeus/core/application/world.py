@@ -7,7 +7,8 @@ of a project's repositories runs inside `create_project` so that an
 idempotent replay is a replay: the key's hash covers what the client asked
 for (name, roots), never what the filesystem said at the time.
 
-Who may call what is the route scope's (admin for `create_project`, D7);
+Who may call what is the route scope's (admin for `create_project`, D7, and
+for `add_folder`);
 the inspection and assessment commands are the world worker's, acting as
 Core's system principal.
 """
@@ -17,6 +18,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
+from ...infra import folders
 from ...infra.db import rows
 from ...infra.eventlog import outbox
 from ..domain import entities, guards, ids
@@ -87,18 +89,78 @@ MAX_ROOTS = 64
 
 def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE):
     root_paths = tuple(root_paths)
-    if len(root_paths) > MAX_ROOTS:
-        raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
-    if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
-        raise ValueError('a project root is not absolute')
-    if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
-        raise ValueError('a project root needs a drive on Windows')
+    _count_roots(len(root_paths))
+    _check_roots(root_paths)
     unique = {}
     for p in root_paths:
         unique.setdefault(inspection.portable_key(p), p)
     root_paths = tuple(unique.values())
     p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
                          root_paths=root_paths)                 # the guards run before any walk
+    found = _discover(tx, root_paths, workspace_id)
+    prow = tx.insert(p, actor=actor)
+    tx.append(new_event('project.created', Ref('project', p.id), actor,
+                        payload={'name': name, 'repositories': len(found)},
+                        workspace=workspace_id, project=p.id))
+    return {'project': view(prow),
+            'repositories': _register(tx, actor, found, p.id, workspace_id)}
+
+
+def add_folder(tx, *, actor, project_id, path, expected_version):
+    """One more root, last: instructions and missions use the first."""
+    if actor.kind != 'user_device':
+        raise A.NotPermitted('only a user device adds a folder to a project')
+    e = _project(tx.conn, project_id).entity
+    if e.state == 'ARCHIVED':
+        raise ValueError('an archived project takes no new folder')
+    # an update loads the row as stored, which skips the entity's own guard
+    if entities.CONTROL.search(path):
+        raise ValueError('a folder has no control character or line break')
+    why = folders.refused(path)             # before anything looks at the path
+    if why:
+        raise ValueError(why)
+    path = os.path.normpath(path)
+    new = _folder_key(path)
+    for root in e.root_paths:
+        old = _folder_key(root)
+        if new == old:
+            raise ValueError('that folder is already in this project')
+        if inspection._within(new, old):
+            raise ValueError('that folder is inside a folder of this project')
+        if inspection._within(old, new):
+            raise ValueError('that folder contains a folder of this project')
+    _count_roots(len(e.root_paths) + 1)
+    out = tx.update(entities.Project, e.id, {'root_paths': e.root_paths + (path,)},
+                    actor=actor, expected_version=expected_version)      # stale: no walk
+    found = _discover(tx, (path,), e.workspace_id)
+    tx.append(new_event('project.folder_added', Ref('project', e.id), actor,
+                        payload={'path': path, 'repositories': len(found)},
+                        workspace=e.workspace_id, project=e.id))
+    return {'project': view(out),
+            'repositories': _register(tx, actor, found, e.id, e.workspace_id)}
+
+
+def _folder_key(path):
+    """`portable_key`, or the text alone for a stored root that may not be looked at."""
+    if folders.unlookable(path):
+        return os.path.normcase(os.path.normpath(path)).casefold()
+    return inspection.portable_key(path)
+
+
+def _count_roots(n):
+    if n > MAX_ROOTS:
+        raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
+
+
+def _check_roots(root_paths):
+    if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
+        raise ValueError('a project root is not absolute')
+    if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
+        raise ValueError('a project root needs a drive on Windows')
+
+
+def _discover(tx, root_paths, workspace_id):
+    """[(path, kind)] of the repositories under *root_paths*, none of them taken."""
     found = inspection.discover(list(root_paths))
     keys = [inspection.portable_key(path) for path, _kind in found]
     same = [path for (path, _kind), k in zip(found, keys) if keys.count(k) > 1]
@@ -114,20 +176,20 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
              for (path, _kind), k in zip(found, keys) for e in known.get(k, ())]
     if taken:
         raise Conflict('repository already registered', {'repositories': taken})
-    prow = tx.insert(p, actor=actor)
-    tx.append(new_event('project.created', Ref('project', p.id), actor,
-                        payload={'name': name, 'repositories': len(found)},
-                        workspace=workspace_id, project=p.id))
+    return found
+
+
+def _register(tx, actor, found, project_id, workspace_id):
     repos_out = []
     for path, kind in found:
         r = entities.Repository(id=ids.new_id('repository'), workspace_id=workspace_id,
-                                project_id=p.id, path=path, path_key=inspection.portable_key(path),
+                                project_id=project_id, path=path, path_key=inspection.portable_key(path),
                                 kind=kind)
         repos_out.append(view(tx.insert(r, actor=actor)))
         tx.append(new_event('repository.registered', Ref('repository', r.id), actor,
                             payload={'path': path, 'kind': kind},
-                            workspace=workspace_id, project=p.id))
-    return {'project': view(prow), 'repositories': repos_out}
+                            workspace=workspace_id, project=project_id))
+    return repos_out
 
 
 def set_hidden(tx, *, actor, project_id, hidden):

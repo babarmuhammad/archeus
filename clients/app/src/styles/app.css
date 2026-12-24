@@ -527,6 +527,10 @@ h1:focus {
   margin-bottom: var(--space-3);
 }
 
+.section > header h2 {
+  overflow-wrap: anywhere; /* a repository's title is its path */
+}
+
 .section > header .actions {
   margin-left: auto;
 }

@@ -800,20 +800,25 @@ def world(app, doc):
             doc.add('  ' + app.st.paint('[h] %s hidden projects (%d)'
                                         % ('Leave out' if show else 'Show', hidden), 'text-2'))
 
-    def folders(text):
-        return app.core.get(endpoints.folder_suggestions(text=text))[0]
-
     doc.act('N', 'New project', 'admin',
             lambda key, v: app.core.post(endpoints.create_project(), {'name': v['name'],
                                                          'root_paths': [os.path.expanduser(v['path'])],
                                                          'idempotency_key': key}),
             fields=[('name', 'Name', True),
                     ('path', 'Root path on the computer running Archeus', True)],
-            reread=[endpoints.list_projects()], suggest={'path': folders})
+            reread=[endpoints.list_projects()], suggest={'path': functools.partial(folders, app)})
 
 
 HIDE_SAYS = ('It leaves the lists and pickers only. Its missions, sessions, files and rules go '
              'on, and anything that needs you is still shown.')
+
+
+def folders(app, text):
+    return app.core.get(endpoints.folder_suggestions(text=text))[0]
+
+
+WIDENS_SAYS = ('Archeus and its agents may work in that folder too: sessions can be started in '
+               'it and its repositories are watched. Missions still run in the first folder.')
 
 
 def hide_act(app, x, pid):
@@ -924,6 +929,13 @@ def project_page(app, doc, pid):
     if x.get('hidden_at'):
         doc.hint('Hidden: it is left out of the lists and pickers. Nothing else changed.')
     doc.act(**hide_act(app, x, pid))
+    doc.act('F', 'Add a folder', 'admin',
+            lambda key, v: app.core.post(endpoints.add_project_folder(pid), {
+                'path': os.path.expanduser(v['path']), 'expected_version': x.get('version'),
+                'idempotency_key': key}),
+            fields=[('path', 'Folder on the computer running Archeus', True)],
+            confirm=WIDENS_SAYS, reread=[endpoints.list_projects(), endpoints.get_project(pid)],
+            suggest={'path': functools.partial(folders, app)}, ident='folder:' + pid)
     new_session(app, doc, x)
     project_defaults(app, doc, x, pid)
     for r in x.get('repositories') or []:

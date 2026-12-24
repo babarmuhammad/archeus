@@ -415,6 +415,13 @@ def create_project(req):
                                                'root_paths': req.body['root_paths']})
 
 
+def add_project_folder(req):
+    # no loopback check, unlike create_project: owner decision, any `admin` device
+    return 200, req.run(world.add_folder, {'project_id': req.params['id'],
+                                           'path': req.body['path'],
+                                           'expected_version': req.body['expected_version']})
+
+
 def hide_project(req):
     return 200, req.run(world.set_hidden, {'project_id': req.params['id'],
                                            'hidden': req.body['hidden']})
@@ -1529,6 +1536,8 @@ ROUTES = (
     Route('GET', '/v1/projects/{id}', get_project, 'observe', None, None, 'Project'),
     Route('POST', '/v1/projects', create_project, 'admin', 'required', schemas.CREATE_PROJECT,
           'ProjectCreated'),
+    Route('POST', '/v1/projects/{id}/folders', add_project_folder, 'admin', 'required',
+          schemas.ADD_FOLDER, 'ProjectCreated'),
     Route('POST', '/v1/projects/{id}/hide', hide_project, 'control', 'required',
           schemas.HIDE_PROJECT, 'Project'),
     Route('POST', '/v1/projects/{id}/defaults', set_project_defaults, 'admin', 'required',
@@ -1760,7 +1769,7 @@ _NAMED = {
         'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
         'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
         'POST /v1/devices/{id}/revoke', 'POST /v1/devices/pair/withdraw',
-        'POST /v1/projects', 'POST /v1/provider-terms/{id}',
+        'POST /v1/projects', 'POST /v1/projects/{id}/folders', 'POST /v1/provider-terms/{id}',
         'POST /v1/projects/{id}/hide', 'GET /v1/folders',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',

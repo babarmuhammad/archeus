@@ -1843,6 +1843,12 @@ export interface CreateProjectRequest {
   idempotency_key: string;
 }
 
+export interface AddProjectFolderRequest {
+  path: string;
+  expected_version: number;
+  idempotency_key: string;
+}
+
 export interface HideProjectRequest {
   hidden: boolean;
   idempotency_key: string;
@@ -2389,6 +2395,8 @@ export const api = {
     send<Project>('GET', paths.getProject(id)),
   createProject: (send: Send, body: CreateProjectRequest) =>
     send<ProjectCreated>('POST', '/v1/projects', body),
+  addProjectFolder: (send: Send, id: string, body: AddProjectFolderRequest) =>
+    send<ProjectCreated>('POST', '/v1/projects/' + seg(id) + '/folders', body),
   hideProject: (send: Send, id: string, body: HideProjectRequest) =>
     send<Project>('POST', '/v1/projects/' + seg(id) + '/hide', body),
   setProjectDefaults: (send: Send, id: string, body: SetProjectDefaultsRequest) =>

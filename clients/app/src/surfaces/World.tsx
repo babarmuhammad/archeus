@@ -147,6 +147,28 @@ function HideProject({ project }: { project: Project }) {
   );
 }
 
+const WIDENS_SAYS = 'Archeus and its agents may work in that folder too: sessions can be started in it and its repositories are watched. Missions still run in the first folder.';
+
+function AddFolder({ project }: { project: Project }) {
+  const [path, setPath] = useState('');
+  return (
+    <details className="form">
+      <summary>Add a folder</summary>
+      <FolderField label="Folder on the computer running Archeus" value={path} onChange={setPath} />
+      <ActionButton
+        label="Add folder"
+        scope="admin"
+        disabled={path.trim() ? null : 'Give a folder.'}
+        confirm={WIDENS_SAYS}
+        run={(key) => api.addProjectFolder(send(), project.id, { path, expected_version: project.version, idempotency_key: key })}
+        sig={tupleKey(path)}
+        reread={[paths.listProjects(), paths.getProject(project.id)]}
+        onDone={() => setPath('')}
+      />
+    </details>
+  );
+}
+
 export function ProjectPage({ id }: { id: string }) {
   const p = useRead<Project>(paths.getProject(id));
   const changed = useChanged();
@@ -163,6 +185,7 @@ export function ProjectPage({ id }: { id: string }) {
             </p>
             {x.hidden_at ? <p className="hint">Hidden: it is left out of the lists and pickers. Nothing else changed.</p> : null}
             <HideProject project={x} />
+            <AddFolder key={'folder:' + x.id} project={x} />
             <NewSession key={x.id} project={x} />
             <ProjectDefaults key={'defaults:' + x.id} project={x} />
             {(x.repositories ?? []).map((r) => (

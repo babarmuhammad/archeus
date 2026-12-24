@@ -108,6 +108,12 @@ def _refusal(raw):
     return None
 
 
+def refused(raw):
+    """Why a folder a person typed may not be looked at, from its text and then the links
+    along it, or None."""
+    return _refusal(raw) or _leads_away(os.path.normpath(raw))
+
+
 def _answer(dirs=(), more=0, exists=False, reason=None, cut=False):
     return {'dirs': list(dirs), 'more': more, 'exists': exists, 'reason': reason, 'cut': cut}
 
@@ -120,13 +126,10 @@ def suggest(text):
         return _answer([_home()] + (drive_roots(lambda d: not _remote(d[:2]) and os.path.isdir(d))
                                  if os.name == 'nt' else []))
     raw = os.path.expanduser(text)      # variables stay as typed: their values are not ours to show
-    why = _refusal(raw)
+    why = refused(raw)
     if why:
         return _answer(reason=why)
     path = os.path.normpath(raw)
-    why = _leads_away(path)
-    if why:
-        return _answer(reason=why)
     exists = os.path.isdir(path)        # the path whose links were read, never the raw text
     base, partial = split_typed(raw, lambda _raw: exists)
     base, partial = os.path.normpath(base), partial.lower()
