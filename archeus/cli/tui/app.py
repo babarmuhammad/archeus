@@ -230,6 +230,9 @@ class App:
         if 'pairing' in self.ui and not (route.get('view') == 'control'
                                          and route.get('section') == 'devices'):
             self.hide_pairing()
+        if not route.get('trees'):       # worktrees are read again on coming back to them
+            self.ui.pop('trees_listed', None)
+            self.ui.pop('trees_compared', None)
         if route.get('view') == 'object':
             if self.route.get('view') != 'object':
                 self.under = self.route

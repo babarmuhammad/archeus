@@ -42,7 +42,7 @@ from . import isolation as isolation_mod
 from .attest import _finite
 from .staging import _entry, _present
 from . import staging
-from . import linkscan
+from . import gitfiles, linkscan
 from .win32_mxc import INVALID_HANDLE, Win32Api
 from . import mxc, mxc_cancel, mxc_ledger, mxc_native, mxc_outcome, mxc_resources, mxc_watchdog
 
@@ -1505,16 +1505,26 @@ class LocalNode:
         return text
 
     @staticmethod
-    def tree_git(workdir, args, *, timeout, max_bytes):
-        """One read-only question about a worktree, nothing refreshed or written and no
-        file read from outside it: (text, whether it was cut at *max_bytes*), or None
-        when git cannot tell."""
-        r = _project_git(workdir, ['--no-optional-locks', '-c', 'core.excludesFile=',
-                                   '-c', 'core.quotePath=false',
-                                   '-c', 'diff.orderFile=/dev/null', *args],
-                         timeout=timeout, max_bytes=max_bytes)
-        cut = getattr(r, 'cut', False)
-        return None if r is None or (r.returncode and not cut) else (r.stdout, cut)
+    def tree_session(workdir, body, *, timeout, deadline, expect):
+        """Read-only questions about one worktree under one frozen configuration,
+        nothing refreshed or written and no file read from outside it. *body* gets
+        ``ask(args, max_bytes=None, text=None, codes=(0,))``, answering (stdout,
+        whether it was cut at *max_bytes*) or None; its result is returned, or None
+        when git could not be run at all, the time ran out, or the folder's git and
+        common directories are not *expect*."""
+        def run(call):
+            def ask(args, max_bytes=None, text=None, codes=(0,)):
+                r = call(['--no-optional-locks', '-c', 'core.excludesFile=',
+                          '-c', 'core.quotePath=false', '-c', 'diff.orderFile=/dev/null',
+                          '-c', 'diff.suppressBlankEmpty=false', '-c', 'diff.autoRefreshIndex=false',
+                          '-c', 'diff.submodule=short', *args], max_bytes, text)
+                cut = getattr(r, 'cut', False)
+                if r.returncode not in codes and not cut:
+                    return None
+                return r.stdout.decode('utf-8', 'replace'), cut
+            return body(ask)
+        return _project_git(workdir, [], timeout=timeout, deadline=deadline, expect=expect,
+                            session=run)
 
     @staticmethod
     def branch_exists(root, branch):
@@ -2090,7 +2100,8 @@ def _project_git_text(root, args, timeout=60):
     return None if r is None or r.returncode else r.stdout
 
 
-def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
+def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=None, expect=None,
+                 session=None):
     """A Git call in a project's own repository that runs none of its code: no
     hook, fsmonitor, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
@@ -2121,11 +2132,15 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                   'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):
             argv += ['-c', c]
-        def run(argv, cwd, cap=None):
+        def run(argv, cwd, cap=None, text=stdin):
+            # with a *deadline* each process gets only the time that is left of it
+            left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+            if left <= 0:
+                raise subprocess.TimeoutExpired(argv, 0)
             if cap is not None:
-                return proc.run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=cap)
-            data = None if stdin is None else stdin.encode('utf-8', 'surrogateescape')
-            return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=timeout,
+                return proc.run_capped(argv, cwd=cwd, env=env, timeout=left, max_bytes=cap)
+            data = None if text is None else text.encode('utf-8', 'surrogateescape')
+            return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=left,
                                   input=data, stdin=None if data is not None else subprocess.DEVNULL,
                                   creationflags=proc.no_window_flags)
         try:
@@ -2155,6 +2170,14 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                 pins = []
                 for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
                     pins += ['-c', name.strip() + '=']
+                if expect is not None:
+                    # the folder's own files were judged before: git must have found the same
+                    found = (argv[-2].partition('=')[2], env['GIT_COMMON_DIR'])
+                    if not all(map(os.path.samefile, found, expect)):
+                        return None
+                if session is not None:
+                    return session(lambda a, cap=None, text=None:
+                                   run(argv + pins + list(a), root, cap, text))
                 r = run(argv + pins + list(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')
@@ -2207,13 +2230,26 @@ def _frozen_config(root, argv, env, run, empty):
         if r.returncode != 1:
             raise OSError('include in the repository configuration: %s' % path)
 
+    def unincluded(path):
+        """Held, then read as text: refused before any git process could open
+        what an include names."""
+        hold(path)
+        if gitfiles.includes(path):
+            raise OSError('include in the repository configuration: %s' % path)
+
     try:
+        dirs = gitfiles.git_dirs(root)
+        for path in gitfiles.configs(dirs):
+            unincluded(path)
+
         def rev_parse(flag):
             r = run(argv + ['rev-parse', '--path-format=absolute', flag], root)
             if r.returncode or not r.stdout.strip():
                 raise OSError('not a repository: %s' % root)
             return r.stdout.decode('utf-8', 'replace').strip()
         gitdir, common = rev_parse('--git-dir'), rev_parse('--git-common-dir')
+        if dirs and not all(map(os.path.samefile, (gitdir, common), dirs)):
+            raise OSError('git found another repository than the files name: %s' % root)
         main = os.path.join(common, 'config')
         hold(main)
         no_includes(main)
