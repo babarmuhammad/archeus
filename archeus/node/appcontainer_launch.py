@@ -49,7 +49,7 @@ up, so a profile made by then stays. With one, profile_reader answers for the pr
 sweep that finds the process gone and the profile there quarantines the journal for good.
 A clean answer is recorded as a disposal and not asked again: the profile is the
 execution's and the journal one generation's, so a later generation may bring it back.
-No boundary passes that reader to mxc_reconcile yet.
+appcontainer_boundary passes that reader to mxc_reconcile; nothing builds it yet.
 """
 
 import hashlib

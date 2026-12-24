@@ -610,6 +610,8 @@ def test_an_existing_profile_is_refused_and_never_deleted(world):
 PROFILE_CALLS = {
     'create_profile': ['CreateAppContainerProfile', 'ConvertSidToStringSidW', 'LocalFree',
                        'GetAppContainerFolderPath', 'CoTaskMemFree', 'FreeSid'],
+    'derive_sid': ['DeriveAppContainerSidFromAppContainerName', 'ConvertSidToStringSidW',
+                   'LocalFree', 'FreeSid'],
     'profile_exists': ['DeriveAppContainerSidFromAppContainerName', 'ConvertSidToStringSidW',
                        'LocalFree', 'FreeSid', 'GetAppContainerFolderPath', 'CoTaskMemFree'],
 }
@@ -642,6 +644,12 @@ def test_a_profile_that_could_not_be_deleted_again_is_named(world):
 def test_the_profile_calls_are_the_ones_broken_above(world, method):
     getattr(N.NativeBindings(), method)(NAME)
     assert world.names == PROFILE_CALLS[method]
+
+
+def test_derive_sid_only_derives(world):
+    assert N.NativeBindings().derive_sid(NAME) == SID
+    assert world.names == PROFILE_CALLS['derive_sid']
+    world.assert_nothing_left()
 
 
 @pytest.mark.parametrize('hr, answer', [(0, True), (HR_ABSENT, False)])
@@ -768,7 +776,7 @@ def test_the_contract_has_the_fakes_names_and_signatures():
         assert ('%s(' % name) in importlib.import_module(
             'archeus.node.appcontainer_launch').__doc__
     public = {n for n in vars(N.NativeBindings) if not n.startswith('_')}
-    assert public == set(CONTRACT)
+    assert public == set(CONTRACT) | {'derive_sid'}     # the boundary's call, not the launch's
 
 
 def test_off_windows_the_class_raises_one_plain_error(world, monkeypatch):

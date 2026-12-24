@@ -57,7 +57,60 @@ def _same(a, b):
     return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
 
 
-class MxcBoundary:
+class CoreHeld:
+    """What a boundary takes from Core whatever contains the process: the check on earlier
+    process generations in `self.ledger`, and the Job through `self.jobs`."""
+
+    def _generations(self, key):
+        """The journals of *key*'s process generations, in order, each with its ops (empty
+        when it cannot be read): the names run from `-p1` and stop at the first absent."""
+        if self.ledger is None:
+            raise IsolationUnavailable('mxc_ledger', 'no ledger')
+        journals, out = self.ledger.journals(), []
+        for n in itertools.count(1):
+            name = mxc_ledger.journal_name(key, n)
+            if name not in journals:
+                return out
+            records, invalid = mxc_ledger.read_records(journals[name], name)
+            out.append((name, [] if invalid else [r['op'] for r in records]))
+
+    def _require_ended(self, key):
+        unresolved = [n for n, ops in self._generations(key) if ops[-1:] != ['completion']]
+        if unresolved:
+            raise IsolationUnavailable('generation_unresolved',
+                                       '%s did not end with a completion' % unresolved[0])
+
+    # ── the Job: the existing Win32 code ──
+
+    def create_job(self, execution_id):
+        return self.jobs.create_job(execution_id)
+
+    def job_facts(self, handle):
+        return self.jobs.job_facts(handle)
+
+    def job_active_processes(self, job):
+        return self.jobs.job_active_processes(job)
+
+    def assign_job(self, job, process_handle):
+        return self.jobs.assign_job(job, process_handle)
+
+    def terminate_job(self, job):
+        return self.jobs.terminate_job(job)
+
+    def close_job(self, job):
+        return self.jobs.close_job(job)
+
+    def process_started(self, pid):
+        return self.jobs.process_started(pid)
+
+    def open_inherited(self, path, mode):
+        return self.jobs.open_inherited(path, mode)
+
+    def close_handle(self, handle):
+        return self.jobs.close_handle(handle)
+
+
+class MxcBoundary(CoreHeld):
     id = 'mxc'
     #: what `Isolation.request` hands `base.spawn`: the MXC transport owns the child's stdio
     context = MxcIsolationContext
@@ -105,26 +158,10 @@ class MxcBoundary:
     def derive_sid(self, execution_id):
         return MARKER + iso.validated_profile(execution_id)
 
-    def _generations(self, key):
-        """The journals of *key*'s process generations, in order, each with its ops (empty
-        when it cannot be read): the names run from `-p1` and stop at the first absent."""
-        if self.ledger is None:
-            raise IsolationUnavailable('mxc_ledger', 'no ledger')
-        journals, out = self.ledger.journals(), []
-        for n in itertools.count(1):
-            name = mxc_ledger.journal_name(key, n)
-            if name not in journals:
-                return out
-            records, invalid = mxc_ledger.read_records(journals[name], name)
-            out.append((name, [] if invalid else [r['op'] for r in records]))
-
     def create_profile(self, execution_id):
         name = iso.validated_profile(execution_id)
         key = iso.principal(execution_id).key
-        unresolved = [n for n, ops in self._generations(key) if ops[-1:] != ['completion']]
-        if unresolved:
-            raise IsolationUnavailable('generation_unresolved',
-                                       '%s did not end with a completion' % unresolved[0])
+        self._require_ended(key)
         existed = key in self._reserved
         self._reserved[key] = []
         return {'profile': name, 'sid': self.derive_sid(key), 'created': True,
@@ -174,35 +211,6 @@ class MxcBoundary:
 
     def capability_grants(self):
         return ()
-
-    # ── the Job: the existing Win32 code ──
-
-    def create_job(self, execution_id):
-        return self.jobs.create_job(execution_id)
-
-    def job_facts(self, handle):
-        return self.jobs.job_facts(handle)
-
-    def job_active_processes(self, job):
-        return self.jobs.job_active_processes(job)
-
-    def assign_job(self, job, process_handle):
-        return self.jobs.assign_job(job, process_handle)
-
-    def terminate_job(self, job):
-        return self.jobs.terminate_job(job)
-
-    def close_job(self, job):
-        return self.jobs.close_job(job)
-
-    def process_started(self, pid):
-        return self.jobs.process_started(pid)
-
-    def open_inherited(self, path, mode):
-        return self.jobs.open_inherited(path, mode)
-
-    def close_handle(self, handle):
-        return self.jobs.close_handle(handle)
 
     # ── the launch ──
 
