@@ -32,7 +32,8 @@ def test_create_read_by_part_save_and_restore(browser, core, tmp_path, monkeypat
 
     box.fill('# mine\nfirst\n')
     save.click()
-    page.get_by_text('No earlier version yet').wait_for()
+    page.get_by_text('Nothing to save.').wait_for()
+    assert page.get_by_text('No earlier version yet').is_visible()
     assert file.read_bytes() == b'# mine\nfirst\n'
 
     file.write_text('# mine\nfirst\n' + BLOCK + 'see @docs/a.md\n', encoding='utf-8', newline='\n')
