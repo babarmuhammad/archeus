@@ -26,9 +26,10 @@ def saved(tc, tmp_path, files, ref='abc-123', home='Claude-Home'):
     cwd.mkdir(exist_ok=True)
     account = _post(tc, '/v1/accounts', {'harness_id': 'fake_a', 'label': ref,
                                          'auth_kind': 'api_key', 'home_ref': str(home)})
-    # a session is recorded only if it is there: under the fake adapter, or under Claude
-    # Code's once an earlier call put that one in
-    FakeSessions('fake_a').write(ref, [])
+    # recorded under the fake adapter: Claude Code's, which an earlier call put in, says the
+    # tool is not installed on a computer without Claude Code
+    tc.core.api.sessions.adapters['fake_a'] = fake = FakeSessions('fake_a')
+    fake.write(ref, [])
     folder = home / 'projects' / paths.encode_component(str(cwd))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / ('%s.jsonl' % ref)).write_text('', encoding='utf-8')
