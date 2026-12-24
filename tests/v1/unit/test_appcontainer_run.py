@@ -301,8 +301,133 @@ def test_a_cancel_before_the_wait_closes_everything(tmp_path, taken):
     host = Host(program)
     run, launch, _ = start(tmp_path, host)
     assert run.cancel()['reason'] == 'cancelled'
-    with pytest.raises(mxc_native.MxcUnavailable):
+    with pytest.raises(mxc_native.MxcUnavailable, match='cancelled'):
         run.wait()
+    settled(host, before)
+
+
+def test_a_fault_reported_after_the_last_look_is_never_a_completion(tmp_path, taken):
+    go = threading.Event()
+
+    def program(ends, killed):
+        go.wait(WAIT)
+        ends.stdout.write(b'x' * 1500)
+        return 0
+    before = set(threading.enumerate())
+    host = Host(program)
+    run, launch, _ = start(tmp_path, host, output_limit=1000)
+    real = launch.exited
+
+    def exited():
+        go.set()                    # inside the watch, after it looked for a fault
+        host.thread.join(WAIT)
+        for name in ('stdout', 'stderr'):
+            run._threads[name].join(WAIT)
+        return real()
+    launch.exited = exited
+    with pytest.raises(mxc_native.MxcUnavailable, match='output limit'):
+        run.wait()
+    assert launch.end_state['state'] == mxc_ledger.DEAD_UNVERIFIED
+    assert 'completion' not in [r['op'] for r in rows(launch)]
+    settled(host, before)
+
+
+def test_a_launch_ended_underneath_after_the_exit_is_not_the_exit(tmp_path, taken):
+    before = set(threading.enumerate())
+    host = Host(lambda ends, killed: 0)
+    run, launch, _ = start(tmp_path, host)
+    real = launch.exited
+
+    def exited():
+        code = real()
+        if code is not None:
+            launch.cancel(reason='elsewhere')
+        return code
+    launch.exited = exited
+    with pytest.raises(mxc_native.MxcUnavailable, match='underneath'):
+        run.wait()
+    settled(host, before)
+
+
+class Stuck:
+    """A sink whose first call does not return until `release`."""
+
+    def __init__(self):
+        self.entered, self.release, self.calls = threading.Event(), threading.Event(), []
+
+    def __call__(self, name, data):
+        self.calls.append(name)
+        self.entered.set()
+        self.release.wait(WAIT * 3)
+        self.calls.append('returned')
+
+
+def writes_both(wrote):
+    def program(ends, killed):
+        ends.stdout.write(b'out')
+        ends.stderr.write(b'err')
+        wrote.set()
+        killed.wait(WAIT)
+        return 1
+    return program
+
+
+def waiting(run, stop):
+    raised = []
+
+    def drain():
+        try:
+            run.wait(cancelled=stop.is_set)
+        except Exception as err:
+            raised.append(err)
+    thread = threading.Thread(target=drain)
+    thread.start()
+    return thread, raised
+
+
+@pytest.mark.parametrize('how', ['deadline', 'cancelled'])
+def test_the_job_ends_while_a_sink_hangs_and_the_wait_returns(tmp_path, monkeypatch, caplog,
+                                                              how):
+    monkeypatch.setattr(R, 'JOIN_S', 0.5)
+    wrote, stop, sink = threading.Event(), threading.Event(), Stuck()
+    before = set(threading.enumerate())
+    host = Host(writes_both(wrote))
+    run, launch, _ = start(tmp_path, host, sink=sink,
+                           timeout=1 if how == 'deadline' else 30)
+    thread, raised = waiting(run, stop)
+    try:
+        assert sink.entered.wait(WAIT) and wrote.wait(WAIT)
+        if how == 'cancelled':
+            stop.set()
+        assert host.killed.wait(WAIT), 'the Job lives while the sink hangs'
+        thread.join(WAIT)
+        assert not thread.is_alive() and launch.end_state is not None
+        assert 'still blocked after the launch ended' in caplog.text
+        assert isinstance(raised[0], TimeoutError if how == 'deadline'
+                          else mxc_native.MxcUnavailable)
+    finally:
+        sink.release.set()
+        thread.join(WAIT)
+    settled(host, before)
+    assert sink.calls == ['stdout', 'returned'] or sink.calls == ['stderr', 'returned']
+
+
+def test_no_callback_runs_once_the_wait_has_returned(tmp_path, taken):
+    wrote, stop, sink = threading.Event(), threading.Event(), Stuck()
+    before = set(threading.enumerate())
+    host = Host(writes_both(wrote))
+    run, _, _ = start(tmp_path, host, sink=sink)
+    thread, _ = waiting(run, stop)
+    try:
+        assert sink.entered.wait(WAIT) and wrote.wait(WAIT)
+        stop.set()
+        assert host.killed.wait(WAIT)
+        thread.join(0.3)
+        assert thread.is_alive(), 'the wait returned with a callback still running'
+    finally:
+        sink.release.set()
+        thread.join(WAIT)
+    assert not thread.is_alive() and len(sink.calls) == 2       # one call, and it returned
     settled(host, before)
 
 

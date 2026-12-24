@@ -13,6 +13,7 @@ from archeus.node import appcontainer_boundary as B
 from archeus.node import appcontainer_launch as L
 from archeus.node import isolation as iso
 from archeus.node import mxc_context, mxc_ledger, staging
+from archeus.node.appcontainer_run import AppContainerRun
 from archeus.node.mxc_context import MxcIsolationContext
 from archeus.node.pv20_switches import Pv20Switches
 from archeus.node.win32_mxc import Win32Error
@@ -607,6 +608,132 @@ def test_a_refused_start_on_the_real_transport_leaves_no_thread_and_no_pipe(
         assert set(threading.enumerate()) <= before
     finally:
         rig.broker.close()
+
+
+def refused_early(tmp_path, boundary, req, profile, why):
+    env = environment(tmp_path, req.state_dir)
+    kw = dict(cwd=req.workspace, env=env, profile=profile, job='j', stdin=None, stdout=None,
+              timeout_ms=30000)
+    if why == 'environment':
+        env['TEMP'] = str(tmp_path)
+    elif why == 'cwd':
+        kw['cwd'] = req.grant_for('runtime').path
+    elif why == 'generation':
+        journal(boundary, req.execution_id)
+    elif why == 'deadline':
+        kw['timeout_ms'] = None
+    elif why == 'unavailable':
+        boundary.switches = Pv20Switches()
+    with pytest.raises((iso.IsolationUnavailable, staging.StageError)) as err:
+        boundary.launch(['C:\\a.exe'], **kw)
+    return err.value
+
+
+EARLY = {'environment': 'TEMP', 'cwd': 'run_cwd', 'generation': 'generation_unresolved',
+         'deadline': 'run_timeout', 'unavailable': 'not available'}
+
+
+@pytest.mark.parametrize('why', EARLY)
+def test_an_early_refusal_gives_the_grant_and_the_pipe_back(tmp_path, why):
+    host = Machine()
+    rig = Rig()
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=rig.transport)
+    profile = authority.establish(req).profile
+    rig.broker.issue(binding(execution_id=req.execution_id, principal=profile, limits=LIMITS))
+    try:
+        assert EARLY[why] in str(refused_early(tmp_path, boundary, req, profile, why))
+        assert rig.pairs[0].closed and rig.broker.reach(req.execution_id) is None
+        assert host.created is None
+    finally:
+        rig.broker.close()
+
+
+def confined(tmp_path, host=None, **over):
+    """(boundary, launch_confined's arguments) over an established verifier identity."""
+    host = host or Machine()
+    boundary = make(tmp_path, bindings=host, watchdog=host, **over)
+    req = verify_request(tmp_path)
+    sid = boundary.derive_sid(req.execution_id)
+    for g in req.grants:
+        boundary.jobs._part.acl[_key(g.path)] = [(0, sid, MASK[g.access], 3)]
+    profile = iso.Isolation(FakeNode(), boundary=boundary,
+                            plan=lambda spec: req).establish(req).profile
+    env = environment(tmp_path, req.grant_for('scratch').path, req.grant_for('toolchain').path)
+    for name in [n for n in env if n.startswith(('ARCHEUS', 'GIT', 'CLAUDE'))]:
+        del env[name]
+    for name in ('stdin', 'out.log'):
+        (tmp_path / name).write_bytes(b'')
+    return boundary, dict(cwd=req.workspace, env=env, profile=profile, job='j', timeout=30,
+                          stdin_path=str(tmp_path / 'stdin'),
+                          out_path=str(tmp_path / 'out.log'))
+
+
+def test_a_confined_check_never_touches_a_grant(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+    host = Machine()
+    transport = Transport(host.log)
+    boundary, kw = confined(tmp_path, host, transport=transport)
+    child = boundary.launch_confined(['C:\\a.exe'], **kw)
+    assert child.wait(10) == 0
+    kw['env']['TEMP'] = str(tmp_path)
+    with pytest.raises(staging.StageError):
+        boundary.launch_confined(['C:\\a.exe'], **kw)
+    assert not {'reach', 'pair', 'serve', 'revoke', 'close'} & set(host.log)
+
+
+@pytest.mark.parametrize('timeout', [float('nan'), float('inf')])
+def test_a_confined_deadline_that_is_no_number_is_refused_by_name(tmp_path, monkeypatch,
+                                                                  timeout):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+    host = Machine()
+    boundary, kw = confined(tmp_path, host)
+    with pytest.raises(iso.IsolationUnavailable, match='run_timeout'):
+        boundary.launch_confined(['C:\\a.exe'], **{**kw, 'timeout': timeout})
+    assert host.created is None
+
+
+@pytest.mark.parametrize('fails', ['the run', 'the confined child'])
+def test_a_started_child_that_nobody_would_drain_is_ended(tmp_path, monkeypatch, fails):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+
+    def program(ends, killed):
+        killed.wait(10)
+        return 1
+    host = Machine(program)
+    boundary, kw = confined(tmp_path, host)
+    if fails == 'the run':
+        def refuse(*a, **k):
+            raise OSError('no run')
+        monkeypatch.setattr(B, 'AppContainerRun', refuse)
+    else:
+        kw['stdin_path'] = str(tmp_path / 'absent')
+    with pytest.raises(OSError):
+        boundary.launch_confined(['C:\\a.exe'], **kw)
+    assert host.killed.is_set() and host.profiles == set()
+    assert all(f.closed for f in host.parents)
+
+
+def test_a_confined_check_whose_output_was_given_up_is_no_verdict(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+    monkeypatch.setitem(AppContainerRun.__init__.__kwdefaults__, 'drain_s', 1)
+
+    def program(ends, killed):
+        ends.stdout.write(b'checked')
+        host.held.append(ends.stderr)
+        return 0
+    host = Machine(program)
+    boundary, kw = confined(tmp_path, host)
+    child = boundary.launch_confined(['C:\\a.exe'], **kw)
+    assert child.wait(20) == 1
+    assert child.fault == 'stream_incomplete: stderr was still held open'
+
+
+def test_without_bindings_nothing_is_reconciled_or_written(tmp_path):
+    boundary = make(tmp_path, bindings=None)
+    name = journal(boundary, new_execution_id())
+    before = boundary.ledger.journal(name)
+    assert boundary.reconcile() == {}
+    assert boundary.ledger.journal(name) == before
 
 
 def test_no_grant_means_no_pipe(tmp_path):

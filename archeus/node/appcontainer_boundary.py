@@ -12,6 +12,10 @@ A launch takes only the folders this Core verified for that identity, and reads 
 links and access list, right before the child is resumed. The pipe is optional: with a
 `pipe_transport.PipeTransport` whose broker holds a grant the child gets the client end,
 otherwise it has no way to a model.
+
+PATH must name read-only grants or folders under SystemRoot. Core's own PATH, which
+`base._isolated_env` builds today, is refused, so no execution starts until the card that wires
+the launch gives it the staged PATH.
 """
 import logging
 import math
@@ -60,6 +64,7 @@ class AppContainerBoundary(CoreHeld):
         self.transport, self.timeout_ms = transport, timeout_ms
         self._identities = {}           # profile -> (principal key, sid, {path: access})
         self._complete = None not in (bindings, jobs, ledger, process_reader, watchdog)
+        self._bound = bindings is not None
         self.bindings, self.jobs = _Part(bindings), _Part(jobs)
         self.ledger, self.process_reader, self.watchdog = ledger, process_reader, watchdog
 
@@ -68,7 +73,8 @@ class AppContainerBoundary(CoreHeld):
             and self._complete
 
     def reconcile(self):
-        if self.ledger is None or self.process_reader is None:
+        # without bindings no profile can be read, and that would quarantine for good
+        if not self._bound or self.ledger is None or self.process_reader is None:
             return {}
         return local.mxc_reconcile(self.ledger, self.process_reader,
                                    appcontainer_launch.profile_reader(self.bindings.profile_exists))
@@ -170,30 +176,33 @@ class AppContainerBoundary(CoreHeld):
             raise
 
     def _run(self, argv, cwd, env, profile, job, timeout_ms, limits, *, confined):
-        if not self.available():
-            raise IsolationUnavailable('appcontainer', 'the boundary is not available')
-        if profile not in self._identities:
+        if profile not in self._identities:     # no key, so no grant to give back
             raise IsolationUnavailable('profile_unknown', '%s was not established' % profile)
-        if type(timeout_ms) is not int or timeout_ms <= 0:
-            raise IsolationUnavailable('run_timeout', 'no process deadline was given')
         key, sid, grants = self._identities[profile]
-        self._require_ended(key)
-        writable = [p for p, access in grants.items() if access == 'rw']
-        readonly = [p for p, access in grants.items() if access == 'rx']
-        if _norm(cwd) not in map(_norm, writable):
-            raise IsolationUnavailable('run_cwd', 'the working directory is not a writable grant')
-        spec = appcontainer_spec.launch_spec(argv, cwd, env)
-        spec['env'] = self._environment(spec['env'], writable, readonly)
-
-        def recheck():
-            lost = [p for p, access in grants.items() if not self._holds(p, sid, access)]
-            if lost:
-                raise IsolationUnavailable('grant_lost', 'no longer as verified: %s' % lost)
-
         broker = None if confined or self.transport is None else self.transport.broker
-        address = None if broker is None else broker.reach(key)
-        pair = None if address is None else self.transport.pair(address)
+        pair = None
         try:
+            if not self.available():
+                raise IsolationUnavailable('appcontainer', 'the boundary is not available')
+            if type(timeout_ms) is not int or timeout_ms <= 0:
+                raise IsolationUnavailable('run_timeout', 'no process deadline was given')
+            self._require_ended(key)
+            writable = [p for p, access in grants.items() if access == 'rw']
+            readonly = [p for p, access in grants.items() if access == 'rx']
+            if _norm(cwd) not in map(_norm, writable):
+                raise IsolationUnavailable('run_cwd',
+                                           'the working directory is not a writable grant')
+            spec = appcontainer_spec.launch_spec(argv, cwd, env)
+            spec['env'] = self._environment(spec['env'], writable, readonly)
+
+            def recheck():
+                lost = [p for p, access in grants.items() if not self._holds(p, sid, access)]
+                if lost:
+                    raise IsolationUnavailable('grant_lost',
+                                               'no longer as verified: %s' % lost)
+
+            address = None if broker is None else broker.reach(key)
+            pair = None if address is None else self.transport.pair(address)
             launch = appcontainer_launch.AppContainerLaunch(
                 self.bindings, spec=spec, execution_id=key,
                 process_seq=len(self._generations(key)) + 1, ledger=self.ledger,
@@ -202,21 +211,27 @@ class AppContainerBoundary(CoreHeld):
             if pair is not None:        # before the start: the child may ask at once
                 self.transport.serve(address, launch.requester)
             launch.start(job=job)
-        except BaseException:
-            if pair is not None:        # a start refused before it began ran no ending
-                for close in (lambda: broker.revoke(key), pair.close):
-                    try:
-                        close()
-                    except Exception:
-                        log.warning('the pipe of %s was not closed', profile, exc_info=True)
+            try:
+                return AppContainerRun(launch, timeout=timeout_ms / 1000,
+                                       output_limit=limits.get('output_limit', STREAM_BYTES),
+                                       total_limit=limits.get('total_limit'))
+            except BaseException:
+                launch.cancel(reason='the run could not be set up')
+                raise
+        except BaseException:           # most refusals come before a launch that would end it
+            if broker is not None:
+                self._give_back(broker, key, pair)
             raise
-        try:
-            return AppContainerRun(launch, timeout=timeout_ms / 1000,
-                                   output_limit=limits.get('output_limit', STREAM_BYTES),
-                                   total_limit=limits.get('total_limit'))
-        except BaseException:
-            launch.cancel(reason='the run could not be set up')
-            raise
+
+    @staticmethod
+    def _give_back(broker, key, pair):
+        """The grant and its pipe; never raises over the refusal."""
+        for close in (lambda: broker.revoke(key), pair.close if pair is not None else None):
+            try:
+                if close is not None:
+                    close()
+            except Exception:
+                log.warning('the pipe of %s was not closed', key, exc_info=True)
 
     def _environment(self, env, writable, readonly):
         """`local.mxc_env`'s check of the folder variables and of PATH: one entry that is no

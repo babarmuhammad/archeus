@@ -9,7 +9,9 @@ is shared here.
 An exit of the child's own ends in this order: the child has exited, both streams are read
 to their end (or stay silent for `drain_s`, which `incomplete` then names), the launch is
 told to end. Everything else ends the launch first. Either way the Job's end is what frees a
-thread still blocked, and no callback runs once `wait` has returned.
+thread still blocked. No callback starts once the run is sealed, and `wait` joins the threads,
+so it returns after the one in flight has. A callback that has not returned `JOIN_S` after the
+launch ended is left running on its daemon thread, with a warning.
 """
 import logging
 import os
@@ -79,20 +81,24 @@ class AppContainerRun:
         try:
             self._start()
             code = self._watch(deadline, cancelled)
+            # a reader that has ended has said all it will; one given up as `incomplete`
+            # may still fail during the ending, over output that is a survivor's
+            if self._fault is not None:
+                raise self._fault
             state = self._end(_EXITED, code)
             if state is None or state['reason'] != _EXITED:
                 raise mxc_native.MxcUnavailable('the launch was ended underneath the run')
             if self._fault is not None:
                 raise self._fault
         except BaseException as err:
-            self._seal()
+            self._sealed = True     # not under the lock: a hung sink must not keep the Job
             self._end(self.stop_reason or str(err) or type(err).__name__, None)
             if (not isinstance(err, Exception)
                     or isinstance(err, (OSError, mxc_native.MxcUnavailable, staging.StageError))):
                 raise
             raise mxc_native.MxcUnavailable('the run failed: %s' % type(err).__name__) from err
         finally:
-            self._seal()
+            self._sealed = True
         self._code = code
         return code
 
@@ -158,10 +164,6 @@ class AppContainerRun:
                 log.warning('%s: still blocked after the launch ended: %s', self.launch.journal,
                             ', '.join(left))
             self._close_files()
-
-    def _seal(self):
-        with self._io:
-            self._sealed = True
 
     def _close_files(self):
         with self._files_lock:
