@@ -565,20 +565,21 @@ class SessionService:
             out['lines'].append({'kind': kind, 'text': text[:DIFF_LINE_CHARS]})
         return out
 
-    def delete(self, actor, *, session_id, expected_version):
+    def delete(self, actor, *, session_id, expected_version, only_entry=False):
         """Remove the harness's one conversation file and mark the record deleted:
-        intent, then the file, then the result. A replayed request is judged again,
+        intent, then the file, then the result. A record whose conversation another
+        record names goes alone, in the first step. A replayed request is judged again,
         never answered from a stored intent, so no idempotency key is taken."""
         with self._lock:
             if session_id in self._deleting:
                 raise Refused('session %s is being deleted' % session_id)
             self._deleting.add(session_id)
         try:
-            return self._delete(actor, session_id, expected_version)
+            return self._delete(actor, session_id, expected_version, only_entry)
         finally:
             self._deleting.discard(session_id)
 
-    def _delete(self, actor, session_id, expected_version):
+    def _delete(self, actor, session_id, expected_version, only_entry):
         s, version = self._row(session_id)
         if s.deleting_at:               # nobody is deleting it: its result was never written
             settled = self._settle_from_disk(s)
@@ -588,22 +589,24 @@ class SessionService:
             if settled['deleted_at']:
                 return settled
         deletable = hasattr(self.adapters.get(s.harness_id), 'own_file')
-        again = False
+        # why its file cannot go; the command says it only where the file would
+        again, why = False, None
         if s.deleted_at:
             if deletable and s.provider_session_ref:
                 try:
                     again = any(self._own_files(s))
                 except SA.NotRemovable as e:
-                    raise Refused('nothing was deleted: %s' % e)
+                    again, why = True, 'nothing was deleted: %s' % e
         elif not deletable:
-            raise Refused('Archeus cannot delete a %s conversation; archive the session '
-                          'instead' % s.harness_id)
+            why = ('Archeus cannot delete a %s conversation; archive the session '
+                   'instead' % s.harness_id)
         elif not s.provider_session_ref and not S.never_opened(s):
-            raise Refused('Archeus does not know which file holds this conversation; '
-                          'archive the session instead')
+            why = ('Archeus does not know which file holds this conversation; '
+                   'archive the session instead')
         out = self._do(S.request_delete, actor, session_id=session_id,
-                       expected_version=expected_version, again=again)
-        if out.pop('already', False):
+                       expected_version=expected_version, again=again,
+                       only_entry=only_entry, unremovable=why)
+        if out.pop('already', False) or out.get('only_entry'):
             return out
         begun = False
         try:

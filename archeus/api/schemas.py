@@ -988,6 +988,7 @@ TYPES = {
         'deleting_at': {'type': 'string', 'nullable': True},
         'deleted_at': {'type': 'string', 'nullable': True},
         'delete_error': {'type': 'string', 'nullable': True},
+        'shared_conversation': {'type': 'boolean'}, 'only_entry': {'type': 'boolean'},
         'version': {'type': 'integer'}},
         'required': ['id', 'harness_id', 'mode', 'state', 'workspace_id', 'cwd',
                      'last_seen_seq']},
@@ -1594,7 +1595,8 @@ PROJECT_DEFAULTS = {'type': 'object', 'properties': {
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {
-    'expected_version': {'type': 'integer'}, 'idempotency_key': KEY},
+    'expected_version': {'type': 'integer'}, 'only_entry': {'type': 'boolean'},
+    'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
 APPLY_DISK_CLEANUP = {'type': 'object', 'properties': {
     'preview_id': _S,

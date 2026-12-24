@@ -69,8 +69,8 @@ any other: you can search for it, resume it and link it to a mission. It goes to
 the project whose folder holds it. Adding twice gives the one session. Adding
 starts nothing and changes nothing in the account's folder.
 
-- It needs the **control** permission. A conversation in no project's folder can
-  be added only by an administrator (**admin**).
+- It needs the **control** permission, also for a conversation whose folder is in
+  no project. Opening a new session outside every project still needs **admin**.
 - Only the chosen account's own folder is read, and only file names, sizes, times
   and the start of each file. Links are not followed. Secrets and home folders are
   masked in titles and folders.

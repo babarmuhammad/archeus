@@ -35,7 +35,7 @@ import { canCommand } from '../data/connection.ts';
 import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
+import { ONLY_ENTRY, SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
 import { modeName } from '../state/newsession.ts';
 import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
@@ -1077,6 +1077,8 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
   const s = useRead<Session & { lineage?: string[]; targets?: string[] }>(paths.getSession(id));
   const current = tab && INSPECTOR_TABS.session.includes(tab) ? tab : 'brief';
   const changed = useChanged();
+  // held here: the deleted record draws no buttons to hold it
+  const [onlyEntry, setOnlyEntry] = useState('');
   return (
     <Loadable snap={s} what="the session">
       {(x) => (
@@ -1101,12 +1103,12 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
               ]}
             />
             {x.deleted_at ? (
-              <p className="hint" role="status">This session was deleted. Archeus keeps this record of it for the missions that used it.</p>
+              <p className="hint" role="status">This session was deleted. Archeus keeps this record of it for the missions that used it.{onlyEntry === x.id ? ` ${ONLY_ENTRY}` : ''}</p>
             ) : (
               <>
                 <SessionMission key={`mission-${x.id}`} x={x} />
                 <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
-                <SessionCuration key={x.id} x={x} />
+                <SessionCuration key={x.id} x={x} onOnlyEntry={() => setOnlyEntry(x.id)} />
               </>
             )}
           </header>

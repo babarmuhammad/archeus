@@ -120,8 +120,8 @@ def test_another_record_of_the_same_conversation_keeps_the_file(core, tmp_path, 
     if closed:
         assert _post(core, '/v1/sessions/%s/close' % other).status == 200
     got = _delete(core, s)
-    assert got.status == 409 and other in got.json()['detail']['why'], got.body
-    assert os.path.isfile(_file(s))
+    assert got.status == 200 and got.json()['only_entry'], got.body
+    assert os.path.isfile(_file(s)) and _listed(core) == [other]
 
 
 def test_a_file_written_a_moment_ago_is_kept_and_one_that_came_back_is_deleted_again(core,

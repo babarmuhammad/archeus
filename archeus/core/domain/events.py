@@ -81,7 +81,7 @@ TYPES = (
     ('session.delete_failed', 'session', 'system', False,
      'a delete did not finish: its conversation file was kept (payload: reason)'),
     ('session.deleted', 'session', 'user', False,
-     'a session was deleted (payload: file — removed or already_gone)'),
+     'a session was deleted (payload: file — removed, already_gone or kept)'),
     ('session.observed', 'session', 'system', False,
      'a provider ref, transcript or launch outcome of a session was recorded'),
     ('artifact.recorded', 'artifact_record', 'system', False,

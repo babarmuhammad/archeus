@@ -11,6 +11,7 @@ import { objectHref } from '../nav/destinations.ts';
 import { readTranscript, transcriptMarkdown, transcriptNote } from '../state/transcript.ts';
 
 export const sessionTitle = (x: Session) => x.title || `${x.harness_id} session`;
+export const ONLY_ENTRY = 'Removed this entry only. The conversation stays, because another entry uses it.';
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
@@ -21,7 +22,7 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function SessionCuration({ x }: { x: Session }) {
+export function SessionCuration({ x, onOnlyEntry }: { x: Session; onOnlyEntry: () => void }) {
   const [title, setTitle] = useState(x.title ?? '');
   const archived = !!x.archived_at;
   const reread = [paths.listSessions()];
@@ -55,9 +56,14 @@ export function SessionCuration({ x }: { x: Session }) {
         scope="admin"
         kind="danger"
         disabled={x.state === 'OPEN' ? 'Close the session first.' : null}
-        confirm={`Delete “${sessionTitle(x)}” (${x.id})? Its conversation file on this computer is removed; so is the folder of the same name (subagents, tool results and anything else in it). Close its terminal first. This cannot be undone. Missions and their history stay.`}
-        run={(key) => api.deleteSession(send(), x.id, { expected_version: x.version!, idempotency_key: key })}
-        reread={reread}
+        confirm={`Delete “${sessionTitle(x)}” (${x.id})? ${
+          x.shared_conversation
+            ? 'Only this entry is removed. The conversation stays, because another entry uses it.'
+            : 'Its conversation file on this computer is removed; so is the folder of the same name (subagents, tool results and anything else in it). Close its terminal first.'
+        } This cannot be undone. Missions and their history stay.`}
+        run={(key) => api.deleteSession(send(), x.id, { expected_version: x.version!, only_entry: !!x.shared_conversation, idempotency_key: key })}
+        onDone={(out) => (out as Session).only_entry && onOnlyEntry()}
+        reread={[...reread, paths.getSession(x.id)]}
       />
       {x.delete_error ? <p className="unavailable" role="status">The last delete did not finish: {x.delete_error}</p> : null}
     </>

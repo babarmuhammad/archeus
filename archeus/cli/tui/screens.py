@@ -2245,14 +2245,12 @@ def outside_sessions(app, doc):
                 'harness_id': harness, 'account_id': chosen['account'],
                 'provider_session_ref': c['ref'], 'project_id': c['project_id'],
                 'idempotency_key': key})
-        why = None if c['project_id'] or app.can('admin') else \
-            'Its folder is in no project, so only an administrator can add it.'
         held = c['held_by']
         doc.add('  ' + T(app, c['title'] or '(no title)', bold=True) + '  '
                 + T(app, c['project'] or 'no project', 'text-2') + '  '
                 + T(app, 'used ' + ago(app, c['last_used']), 'text-2'),
                 acts=[] if held is not None else [
-                    Act('A', 'Add to Archeus', 'control', add, disabled=why,
+                    Act('A', 'Add to Archeus', 'control', add,
                         done=lambda out, _v: app.open('session', out['id']),
                         reread=[path, endpoints.list_sessions()], ident='outside:add:' + c['ref'])])
         doc.add('    ' + T(app, c['folder'], 'text-2'))
@@ -3158,6 +3156,9 @@ def execution_insp(app, doc, kind, eid, tab):
         relations(app, doc, 'execution', eid)
 
 
+ONLY_ENTRY = 'Removed this entry only. The conversation stays, because another entry uses it.'
+
+
 def session_insp(app, doc, kind, sid, tab):
     path = endpoints.get_session(sid)
     x = doc.load(path, 'the session')
@@ -3177,6 +3178,8 @@ def session_insp(app, doc, kind, sid, tab):
     if x.get('deleted_at'):
         doc.hint('This session was deleted. Archeus keeps this record of it for the missions '
                  'that used it.')
+        if app.ui.get('only_entry') == sid:
+            doc.hint(ONLY_ENTRY)
         return
     session_mission(app, doc, x)
     # the request id is the idempotency key: a retry sends the same body (p17 §8, fyq1548)
@@ -3206,14 +3209,21 @@ def session_insp(app, doc, kind, sid, tab):
         'title': v.get('title') or None, 'idempotency_key': k}),
         fields=[('title', 'Name (empty goes back to none)', False)],
         reread=reread, ident='rename:' + sid)
+    shared = bool(x.get('shared_conversation'))
+    goes = ('Only this entry is removed. The conversation stays, because another entry uses it.'
+            if shared else
+            'Its conversation file on this computer is removed; so is the folder of the same '
+            'name (subagents, tool results and anything else in it). Close its terminal first.')
+
+    def deleted(out, _v):
+        if out.get('only_entry'):
+            app.ui['only_entry'] = sid
     doc.act('D', 'Delete', 'admin', lambda k, v: app.core.post(endpoints.delete_session(sid), {
-        'expected_version': x.get('version'), 'idempotency_key': k}),
-        confirm='Delete “%s” (%s)? Its conversation file on this computer is removed; so '
-                'is the folder of the same name (subagents, tool results and anything else in '
-                'it). Close its terminal first. This cannot be undone. Missions and their history stay.'
-                % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id']),
+        'expected_version': x.get('version'), 'only_entry': shared, 'idempotency_key': k}),
+        confirm='Delete “%s” (%s)? %s This cannot be undone. Missions and their history stay.'
+                % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id'], goes),
         disabled='Close the session first.' if x['state'] == 'OPEN' else None,
-        reread=reread, ident='delete:' + sid)
+        done=deleted, reread=reread + [path], ident='delete:' + sid)
     fields = [('harness', 'Target harness (required): %s' % (', '.join(tools) or '—'), True),
               ('account', 'Account (optional)', False),
               ('model', 'Model (optional, in that harness’s own names)', False),

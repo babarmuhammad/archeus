@@ -2249,6 +2249,8 @@ interface Session {
   deleting_at?: string | null;
   deleted_at?: string | null;
   delete_error?: string | null;
+  shared_conversation?: boolean;
+  only_entry?: boolean;
   version?: number;
   [field: string]: unknown;
 }
@@ -3195,6 +3197,7 @@ interface ArchiveSessionRequest {
 ```ts
 interface DeleteSessionRequest {
   expected_version: number;
+  only_entry?: boolean;
   idempotency_key: string;
 }
 ```

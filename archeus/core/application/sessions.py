@@ -278,15 +278,31 @@ def archive(tx, *, actor, session_id, archived):
     return view_of(lifecycle.load(tx, entities.Session, s.id).entity)
 
 
-def request_delete(tx, *, actor, session_id, expected_version, again=False):
+def _shared(s, records):
+    """Does another record that is not deleted name the conversation of *s*? One
+    whose delete is not settled yet counts: its file may stay. Whatever the account:
+    accounts can share one folder, and keeping a file loses nothing."""
+    ref = (s.provider_session_ref or '').casefold()
+    return bool(ref) and any(
+        o.id != s.id and not o.deleted_at and o.harness_id == s.harness_id
+        and (o.provider_session_ref or '').casefold() == ref for o in records)
+
+
+def request_delete(tx, *, actor, session_id, expected_version, again=False,
+                   only_entry=False, unremovable=None):
     """The intent, recorded before the file is touched. *expected_version* is the row
     the person saw: the confirmation of this session as it was. Refuses whatever
     could still be using the conversation. *again*: it was deleted and its file is
-    back."""
+    back.
+
+    While another record names the same conversation only this one is deleted, here
+    and whole (Q485). *only_entry*: the person was told so, and the file must not go
+    if that record is gone by now. *unremovable*: why this file could not be removed."""
     _user(actor)
     row = lifecycle.load(tx, entities.Session, session_id)
     s = row.entity
-    if s.deleted_at and not again:
+    shared = _shared(s, (r.entity for r in tx.where(entities.Session)))
+    if s.deleted_at and (shared or not again):
         return dict(view_of(s), already=True)
     if s.deleting_at:
         raise Conflict('session %s is being deleted' % s.id)
@@ -303,10 +319,18 @@ def request_delete(tx, *, actor, session_id, expected_version, again=False):
                 ref and e.harness_id == s.harness_id
                 and str((e.adapter_state or {}).get('session')).casefold() == ref.casefold())):
             raise Conflict('an execution is still using this session')
-    for o in (r.entity for r in tx.where(entities.Session)):
-        if ref and o.id != s.id and not o.deleted_at and o.harness_id == s.harness_id \
-                and (o.provider_session_ref or '').casefold() == ref.casefold():
-            raise Conflict('session %s names the same conversation' % o.id)
+    if shared:
+        tx.update(entities.Session, s.id, {'deleted_at': _now(), 'delete_error': None},
+                  actor=actor)
+        _event(tx, 'session.delete_requested', s, actor, {})
+        _event(tx, 'session.deleted', s, actor, {'file': 'kept'})
+        return dict(view_of(lifecycle.load(tx, entities.Session, s.id).entity),
+                    already=False, only_entry=True)
+    if only_entry:
+        raise Conflict('the other entry that used this conversation is gone, so this delete '
+                       'would now remove the conversation: confirm it again')
+    if unremovable:
+        raise Conflict(unremovable)
     tx.update(entities.Session, s.id, {'deleting_at': _now(), 'deleted_at': None,
                                        'delete_error': None}, actor=actor)
     _event(tx, 'session.delete_requested', s, actor, {})
@@ -540,6 +564,9 @@ def view(conn, session_id):
         raise lifecycle.NotFound(session_id)
     out = view_of(row.entity)
     out['version'] = row.version
+    # what a delete would do now, for its confirmation; the delete decides again
+    out['shared_conversation'] = _shared(row.entity, (
+        r.entity for r in rows.where(conn, entities.Session)))
     out['targets'] = [r.entity.id for r in rows.where(
         conn, entities.Session, handoff_from_session_id=session_id)]
     lineage, cur = [], row.entity

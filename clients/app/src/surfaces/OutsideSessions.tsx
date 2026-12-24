@@ -110,7 +110,6 @@ function Chooser() {
 }
 
 function Found({ asked, harness, page, onAdded }: { asked: Ask; harness: string; page: (offset: number) => void; onAdded: (x: { id: string; title: string }) => void }) {
-  const { can } = useMe();
   const path = paths.outsideConversations(asked.account, { folder: asked.folder || undefined, q: asked.q || undefined, offset: asked.offset || undefined, deleted: asked.deleted || undefined });
   const found = useRead<OutsideConversations>(path);
   return (
@@ -136,7 +135,6 @@ function Found({ asked, harness, page, onAdded }: { asked: Ask; harness: string;
                       {c.held_by != null ? <span className="warn">Already in Archeus under the account “{c.held_by}”.</span> : <ActionButton
                         label="Add to Archeus"
                         scope="control"
-                        disabled={c.project_id || can('admin') ? null : 'Its folder is in no project, so only an administrator can add it.'}
                         run={(key) => api.createSession(send(), { harness_id: harness, account_id: asked.account, provider_session_ref: c.ref, project_id: c.project_id, idempotency_key: key })}
                         sig={c.ref}
                         onDone={(out) => onAdded({ id: (out as SessionOutcome).id, title: c.title || '(no title)' })}

@@ -57,7 +57,7 @@ def test_choose_an_account_see_them_and_add_one():
         assert words in said, words
     adds = [a for x in app._doc.lines for a in x['acts'] if a['label'] == 'Add to Archeus']
     assert len(adds) == 2               # the held one offers nothing
-    assert adds[0]['disabled'] is None and 'administrator' in adds[1]['disabled']
+    assert adds[0]['disabled'] is None and adds[1]['disabled'] is None    # Q490
     app.execute(adds[0], {})
     (path, body), = app.sent
     assert body.pop('idempotency_key') and path == endpoints.create_session()

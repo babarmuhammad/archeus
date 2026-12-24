@@ -248,13 +248,12 @@ def test_without_control_it_is_403(x):
     assert x.add('abc', token=token).status == 403
 
 
-def test_a_folder_in_no_project_is_added_by_an_admin_only(x):
+def test_a_folder_in_no_project_is_added_with_control(x):
     loose = x.tmp / 'loose'
     loose.mkdir()
     x.make('abc', cwd=loose)
     assert x.listing()['conversations'][0]['project_id'] is None
-    assert x.add('abc', project=False, token=x.token('observe', 'control')).status == 403
-    r = x.add('abc', project=False)
+    r = x.add('abc', project=False, token=x.token('observe', 'control'))
     assert r.status == 200 and r.json()['project_id'] is None, r.body
 
 

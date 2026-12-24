@@ -1020,8 +1020,11 @@ def create_session(req):
     b = {k: v for k, v in b.items() if v is not None}
     if isinstance(b.get('project_id'), str) and not b['project_id'].strip():
         del b['project_id']                                           # blank is no project (Q372)
-    if 'project_id' not in b and 'admin' not in req.principal['scopes']:
-        raise Refused(403, 'scope_required', {'scope': 'admin'})      # Q372
+    # outside every project only admin opens or names a session (Q372); adding a
+    # conversation the account holds needs control only (Q490)
+    if ('project_id' not in b and (launch or not b.get('provider_session_ref'))
+            and 'admin' not in req.principal['scopes']):
+        raise Refused(403, 'scope_required', {'scope': 'admin'})
     svc = req.api.sessions
     if launch:
         b.pop('provider_session_ref', None)
@@ -1071,7 +1074,8 @@ def archive_session(req):
 
 def delete_session(req):
     return 200, req.api.sessions.delete(_device(req), session_id=req.params['id'],
-                                        expected_version=req.body['expected_version'])
+                                        expected_version=req.body['expected_version'],
+                                        only_entry=bool(req.body.get('only_entry')))
 
 
 def list_checkpoints(req):
