@@ -570,6 +570,49 @@ export function templateText(t: { title?: unknown; objective?: unknown; success_
   return `Start a mission “${String(t.title ?? '')}”: ${String(t.objective ?? '')}${n ? ` (${n} success ${n === 1 ? 'criterion' : 'criteria'})` : ''}`;
 }
 
+/** What a person typed for a new scheduled automation (fyq1793). */
+export interface AutomationDraft { name: string; project: string; count: string; unit: 's' | 'm' | 'h' | 'd' | string; title: string; objective: string; criteria: string }
+
+/** The create command a draft stands for, and why it cannot be sent yet: Core's
+ * period bounds (matcher.py: a minute to 7 days). Core judges the rest. */
+export function automationForm(d: AutomationDraft) {
+  const count = d.count.trim();
+  const seconds = /^[0-9]{1,6}$/.test(count) ? Number(count) * (own({ m: 60, h: 3600, d: 86400 }, d.unit) ?? 0) : 0;
+  const [name, title, objective] = [d.name.trim(), d.title.trim(), d.objective.trim()];
+  const why = !name ? 'Give the automation a name.'
+    : seconds < 60 || seconds > 7 * 86400 ? 'How often is a whole number of minutes, hours or days: from 1 minute to 7 days.'
+    : !title ? 'Give the mission a title.'
+    : !objective ? 'Say what the mission should do.'
+    : null;
+  return {
+    why,
+    body: {
+      name,
+      project_id: d.project || null,
+      trigger: { kind: 'schedule', every: `${Number(count)}${d.unit}` },
+      template: { title, objective, success_criteria: d.criteria.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, check: 'human' })) },
+    },
+  };
+}
+
+const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** Core's simulate answer in words. `refused` and a hit's `denied` are Core's. */
+export function simulationText(s: { days: number; examined?: number; scheduled?: number; refused?: unknown; matched: Record<string, unknown>[] }): string[] {
+  if (s.refused) return [`Core could not try it: ${String(s.refused)}`, 'Nothing was started.'];
+  const tail = 'Nothing was started. The depth and hourly limits are not tried.';
+  if (typeof s.scheduled === 'number') return [`If it had been on for the last ${s.days} days it would have come due ${times(s.scheduled, 'time')}.`, tail];
+  const n = s.matched.length;
+  if (!n) return [`In the last ${s.days} days it would have fired on no event (${s.examined ?? 0} of that type looked at).`, tail];
+  // 1000 is Core's cap on the hits it returns (outbox.MAX_LIMIT)
+  const head = `In the last ${s.days} days it would have fired on ${n >= 1000 ? 'at least ' : ''}${n} of ${times(s.examined ?? n, 'event')}:`;
+  const rows = s.matched.slice(0, 20).map((m) => {
+    const x = (m.subject ?? {}) as { kind?: unknown; id?: unknown };
+    return `Event ${String(m.seq)} · ${String(m.at ?? '').slice(0, 10)} · ${String(x.kind ?? '?')} ${String(x.id ?? '')}${m.denied ? ' (an agent’s own run produced it: nothing would start)' : ''}`;
+  });
+  return [head, ...rows, ...(n > 20 ? [`…and ${n - 20} more.`] : []), tail];
+}
+
 /** Why a run fired (`{type, where: {key: {test, value}}}`, or a schedule's
  * `{schedule: {every, due_at}}`) in words. */
 export function firedText(w: { type?: unknown; where?: Record<string, { test: Test; value: unknown }> | null; schedule?: { every?: unknown; due_at?: unknown } }): string {

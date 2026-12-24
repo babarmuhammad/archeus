@@ -27,6 +27,8 @@ const FN: Record<string, Fn> = {
   keyAfter: ((p: string, o: 'ok' | 'refused' | 'network') => cm.keyAfter(p, o, () => 'NEW')) as Fn,
   staleBy: ((f: { event: string; data?: unknown }, p: string) => staleBy(f)(p)) as Fn,
   stateSentence: stateSentence as Fn,
+  triggerText: pr.triggerText as Fn, templateText: pr.templateText as Fn,
+  automationForm: pr.automationForm as Fn, simulationText: pr.simulationText as Fn,
 };
 
 const { cases } = JSON.parse(readFileSync(new URL('./fixtures/parity.json', import.meta.url), 'utf-8')) as {

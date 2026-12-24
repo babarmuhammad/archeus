@@ -176,13 +176,15 @@ def guarded(app, doc, what):
 
 
 def Act(key, label, scope, run, *, reread=(), confirm=None, disabled=None, fields=(),
-        done=None, ident=None, sent=None, suggest=None):
+        done=None, ident=None, sent=None, suggest=None, draft=None):
     """One Core command offered on screen (the SPA's ActionButton): *run* gets
     the action's idempotency key and the values of its *fields*. *suggest*: a field's
-    name to the function answering folder suggestions for what is typed in it."""
+    name to the function answering folder suggestions for what is typed in it. *draft*:
+    field name to what each prompt starts with."""
     return {'key': key, 'label': label, 'scope': scope, 'run': run, 'reread': list(reread),
             'confirm': confirm, 'disabled': disabled, 'fields': list(fields), 'done': done,
-            'ident': ident or label, 'sent': sent, 'suggest': suggest or {}}
+            'ident': ident or label, 'sent': sent, 'suggest': suggest or {},
+            'draft': {} if draft is None else draft}
 
 
 # ── shared pieces ────────────────────────────────────────────────────────────
@@ -1529,13 +1531,76 @@ def unused_rules(app, doc, rules):
             confirm='Retire these rules: the policy stops applying them.')
 
 
+def _said_rows(app, doc, rows, indent=4):
+    """`Doc.kv` whose values wrap: a mission's words are longer than a line."""
+    from .view import wrap
+    w = max(len(k) for k, _ in rows)
+    at = indent + w + 2
+    for k, v in rows:
+        for i, line in enumerate(wrap(v, doc.width - 2, at)):
+            head = ' ' * indent + T(app, k.ljust(w), 'text-2') + '  ' if not i else ' ' * at
+            doc.add(head + T(app, line[at:]))
+
+
+def _try(app, aid):
+    def done(out, _values):
+        app.ui.setdefault('automation_tried', {})[aid] = P.simulation_text(out)
+    return Act('T', 'Try it', 'observe',
+               lambda k, v: app.core.get(endpoints.simulate_automation(aid))[0],
+               done=done, ident='try:' + aid, sent='Tried — nothing was started.')
+
+
+_PERIOD_UNITS = {'m': 'm', 'minute': 'm', 'minutes': 'm', 'h': 'h', 'hour': 'h', 'hours': 'h',
+                 'd': 'd', 'day': 'd', 'days': 'd'}
+
+
+def _new_automation(app, doc):
+    """`N` creates a scheduled automation, as Draft (fyq1793)."""
+    listed = (app.read(endpoints.list_projects())['data'] or {}).get('projects') or []
+    projects = [x for x in listed if not x.get('hidden_at')]
+    draft = app.ui.setdefault('automation_draft', {})
+
+    def run(key, v):
+        draft.clear()
+        draft.update(v)                     # a refusal keeps what was typed
+        ref = (v.get('project') or '').strip()
+        found = [x['id'] for x in projects if ref in (x['id'], x.get('name'))]
+        unit = (v.get('unit') or '').strip().lower()
+        form = P.automation_form({
+            'name': v.get('name') or '', 'project': found[0] if ref and len(found) == 1 else '',
+            'count': v.get('count') or '', 'unit': _PERIOD_UNITS.get(unit, unit),
+            'title': v.get('title') or '', 'objective': v.get('objective') or '',
+            'criteria': (v.get('criteria') or '').replace(';', '\n')})
+        why = ('Name exactly one project, or give its id.' if ref and len(found) != 1
+               else form['why'])
+        if why:
+            raise CoreError(400, 'invalid_request', {'why': why})
+        return app.core.post(endpoints.create_automation(),
+                             dict(form['body'], idempotency_key=key))
+
+    doc.act('N', 'New automation', 'admin', run, draft=draft,
+            done=lambda out, v: draft.clear(), reread=[endpoints.list_automations()],
+            sent='Created as Draft — nothing happens until you turn it on (E).',
+            fields=[('name', 'Name', True),
+                    ('project', 'Project, by name or id', False),
+                    ('count', 'How often: a number (first run one period after turning on)',
+                     True),
+                    ('unit', 'Of what: minutes, hours or days', True),
+                    ('title', 'Mission title', True),
+                    ('objective', 'Mission objective', True),
+                    ('criteria', 'True at the end, checked by you (separate with ;)', False)])
+    doc.hint('N makes a scheduled automation. A trigger on an event is written with the command '
+             'line (`archeus automation create`).')
+
+
 def automations(app, doc):
     al = doc.load(endpoints.list_automations(), 'the automations')
     if al is None:
         return
+    _new_automation(app, doc)
     if not al['automations']:
-        doc.empty('No automation yet. One is written with the CLI (`archeus automation`) or by '
-                  'an admin client.')
+        doc.empty('No automation yet.')
+    tried = app.ui.get('automation_tried') or {}
     for a in al['automations']:
         reread = [endpoints.list_automations()]
 
@@ -1554,17 +1619,24 @@ def automations(app, doc):
             acts.append(Act('X', 'Archive', 'admin', set_state('archive'), reread=reread,
                             confirm='Archive this automation: it never fires again. It cannot '
                                     'be undone.', ident='archive:' + a['id']))
+        if a['state'] != 'ARCHIVED':
+            acts.append(_try(app, a['id']))
         doc.add()
         doc.add('  ' + T(app, a['name'], 'text', bold=True) + '  '
                 + app.st.badge('automation', a['state']), acts=acts)
-        doc.kv([('When', T(app, json.dumps(a['trigger'])))]
-               + ([('Waiting', T(app, a['waiting']))] if a.get('waiting') else [])
-               + ([('Next run', T(app, ago(app, a['next_run_at'])))]
-                  if a['state'] == 'ENABLED' and a.get('next_run_at') and not a.get('waiting')
-                  else [])
-               + [('Archeus will', T(app, json.dumps(a['template']))),
-                ('Depth limit · rate limit', T(app, '%s · %s per hour' % (
-                    a.get('max_depth', '—'), a.get('rate_limit', '—'))))], indent=4)
+        _said_rows(app, doc, [('When', P.trigger_text(a['trigger']))]
+                   + ([('Waiting', a['waiting'])] if a.get('waiting') else [])
+                   + ([('Next run', ago(app, a['next_run_at']))]
+                      if a['state'] == 'ENABLED' and a.get('next_run_at') and not a.get('waiting')
+                      else [])
+                   + [('Archeus will', P.template_text(a['template'])),
+                      ('Depth limit · rate limit', '%s · %s per hour' % (
+                          a.get('max_depth', '—'), a.get('rate_limit', '—')))])
+        if a['state'] == 'DRAFT':
+            doc.hint('Draft: nothing happens until you turn it on.', 4)
+        if a['id'] in tried:
+            for line in tried[a['id']]:
+                doc.para(line, 4)
         runs = (app.read(endpoints.get_automation(a['id']))['data'] or {}).get('runs') or []
         if not runs:
             doc.hint('It has not fired yet.', indent=4)

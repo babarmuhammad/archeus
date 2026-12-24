@@ -1,14 +1,16 @@
 // Control (p16-design-gate §6.11, §6.12, §6.9): how much Archeus may do and
 // with what. Every change is an admin command Core judges; nothing here
 // evaluates a policy, orders a route or starts a session by itself.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   paths,
   api,
   type Account,
   type AccountList,
   type Attention,
+  type Automation,
   type AutomationList,
+  type AutomationSimulation,
   type CreateRuleRequest,
   type DeviceList,
   type Health,
@@ -38,7 +40,7 @@ import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
 import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
-import { accountAdded, accountForm, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
+import { accountAdded, accountForm, automationForm, simulationText, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type PolicyDraft } from '../state/policy.ts';
 import { byTool, catalogueNote, offerWords } from '../state/models.ts';
 import { LINK, MACHINE } from './Attention.tsx';
@@ -360,6 +362,7 @@ function Automations() {
   const s = useRead<AutomationList>(paths.listAutomations());
   const changed = useChanged();
   return (
+    <>
     <Loadable snap={s} what="the automations">
       {(l) =>
         l.automations.length ? (
@@ -374,21 +377,126 @@ function Automations() {
                     ['Depth limit · rate limit', `${String(a.max_depth ?? '—')} · ${String(a.rate_limit ?? '—')} per hour`],
                   ]}
                 />
+                {a.state === 'DRAFT' ? <p className="hint">Draft: nothing happens until you turn it on.</p> : null}
                 <div className="row">
                   {a.state === 'ENABLED' ? <ActionButton label="Disable" scope="admin" run={(key) => api.setAutomationState(send(), a.id, { action: 'disable', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations()]} /> : null}
                   {['DRAFT', 'DISABLED', 'SUSPENDED'].includes(a.state) ? <ActionButton label="Enable" scope="admin" run={(key) => api.setAutomationState(send(), a.id, { action: 'enable', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations(), paths.attentionItems()]} /> : null}
                   {['ENABLED', 'DISABLED'].includes(a.state) ? <ActionButton label="Archive" scope="admin" confirm="Archive this automation: it never fires again. It cannot be undone." kind="danger" run={(key) => api.setAutomationState(send(), a.id, { action: 'archive', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations()]} /> : null}
                 </div>
+                {a.state !== 'ARCHIVED' ? <TryAutomation a={a} /> : null}
                 <Details rows={[['Automation id', a.id], ['Project id', a.project_id]]} />
                 <AutomationRuns id={a.id} />
               </Section>
             ))}
           </>
         ) : (
-          <Empty>No automation yet. One is written with the CLI (`archeus automation`) or by an admin client.</Empty>
+          <Empty>No automation yet. Create a scheduled one below.</Empty>
         )
       }
     </Loadable>
+    <NewAutomation all={s.data?.automations} />
+    </>
+  );
+}
+
+/** What it would do, from Core's simulate route: nothing is started. */
+function TryAutomation({ a }: { a: Automation }) {
+  const [said, setSaid] = useState<string[] | null>(null);
+  return (
+    <div>
+      <ActionButton label="Try it" scope="observe" run={() => api.simulateAutomation(send(), a.id)} onDone={(out) => setSaid(simulationText(out as AutomationSimulation))} />
+      {said ? (
+        <div role="status" data-tried="">
+          {said.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const NO_AUTOMATION = { name: '', project: '', count: '1', unit: 'd', title: '', objective: '', criteria: '' };
+
+/** A scheduled automation, created as Draft (fyq1793). An event trigger is the command line's. */
+function NewAutomation({ all }: { all: Automation[] | undefined }) {
+  const projects = (useRead<ProjectList>(paths.listProjects()).data?.projects ?? []).filter((x) => !x.hidden_at);
+  const [d, setD] = useState(NO_AUTOMATION);
+  const [made, setMade] = useState<string | null>(null);
+  // said until it is turned on; a list not read again yet does not hold it
+  const draft = made !== null && (all?.find((a) => a.id === made)?.state ?? 'DRAFT') === 'DRAFT';
+  const form = automationForm(d);
+  const hint = useId();
+  const set = (patch: Partial<typeof NO_AUTOMATION>) => {
+    setD({ ...d, ...patch });
+    setMade(null);
+  };
+  const fields = (
+    <form className="form" data-new-automation="" onSubmit={(e) => e.preventDefault()}>
+      <label>
+        Name
+        <input value={d.name} onChange={(e) => set({ name: e.target.value })} />
+      </label>
+      <label>
+        Project (optional)
+        <select value={d.project} onChange={(e) => set({ project: e.target.value })}>
+          <option value="">No project</option>
+          {projects.map((x) => (
+            <option key={x.id} value={x.id}>{x.name}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        How often: every
+        <input inputMode="numeric" aria-describedby={hint} value={d.count} onChange={(e) => set({ count: e.target.value })} />
+      </label>
+      <label>
+        Unit
+        <select value={d.unit} onChange={(e) => set({ unit: e.target.value })}>
+          <option value="m">minutes</option>
+          <option value="h">hours</option>
+          <option value="d">days</option>
+        </select>
+      </label>
+      <p className="hint" id={hint}>The first run is one period after you turn it on, not at a clock time.</p>
+      <label>
+        Mission title
+        <input value={d.title} onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      <label>
+        Mission objective
+        <textarea rows={3} value={d.objective} onChange={(e) => set({ objective: e.target.value })} />
+      </label>
+      <label>
+        What must be true at the end (optional, one per line, checked by you)
+        <textarea rows={3} value={d.criteria} onChange={(e) => set({ criteria: e.target.value })} />
+      </label>
+      <p className="hint">A trigger on an event is written with the command line (`archeus automation create`).</p>
+      <ActionButton
+        label="Create automation"
+        scope="admin"
+        kind="primary"
+        disabled={form.why}
+        sig={Object.values(d).join('\0')}
+        run={(key) => api.createAutomation(send(), { ...form.body, idempotency_key: key })}
+        onDone={(out) => {
+          setD(NO_AUTOMATION);
+          setMade((out as { id: string }).id);
+        }}
+        reread={[paths.listAutomations()]}
+      />
+    </form>
+  );
+  return (
+    <Section title="New automation">
+      {all?.length === 0 ? fields : (
+        <details>
+          <summary>Create a scheduled automation…</summary>
+          {fields}
+        </details>
+      )}
+      {draft ? <p role="status">Created as Draft. Nothing happens until you turn it on: press Enable.</p> : null}
+    </Section>
   );
 }
 

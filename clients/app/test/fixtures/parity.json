@@ -3882,6 +3882,688 @@
     "PAUSED"
    ],
    "out": "Stop every execution of this mission now. Their processes are killed; the mission stays paused, and resuming it dispatches the work again."
+  },
+  {
+   "fn": "triggerText",
+   "args": [
+    {
+     "kind": "schedule",
+     "every": "1d"
+    }
+   ],
+   "out": "Every day"
+  },
+  {
+   "fn": "triggerText",
+   "args": [
+    {
+     "kind": "schedule",
+     "every": "90s"
+    }
+   ],
+   "out": "Every 90 seconds"
+  },
+  {
+   "fn": "triggerText",
+   "args": [
+    {
+     "kind": "schedule"
+    }
+   ],
+   "out": "Every —"
+  },
+  {
+   "fn": "triggerText",
+   "args": [
+    {
+     "type": "mission.failed",
+     "where": {
+      "project_id": "p",
+      "ok": true,
+      "n": 2,
+      "gone": null,
+      "path": {
+       "glob": "src/*"
+      },
+      "kind": {
+       "not_glob": "doc*"
+      }
+     }
+    }
+   ],
+   "out": "When a mission.failed event happens, where project id is p and ok is true and n is 2 and gone is null and path matches src/* and kind does not match doc*"
+  },
+  {
+   "fn": "triggerText",
+   "args": [
+    {}
+   ],
+   "out": "When a recorded event happens"
+  },
+  {
+   "fn": "templateText",
+   "args": [
+    {
+     "title": "Fix it",
+     "objective": "Tests pass",
+     "success_criteria": [
+      {}
+     ]
+    }
+   ],
+   "out": "Start a mission “Fix it”: Tests pass (1 success criterion)"
+  },
+  {
+   "fn": "templateText",
+   "args": [
+    {
+     "title": "x"
+    }
+   ],
+   "out": "Start a mission “x”: "
+  },
+  {
+   "fn": "templateText",
+   "args": [
+    {
+     "title": "t",
+     "objective": "o",
+     "success_criteria": [
+      {},
+      {}
+     ]
+    }
+   ],
+   "out": "Start a mission “t”: o (2 success criteria)"
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "",
+     "count": "2",
+     "unit": "h",
+     "title": "t",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": null,
+    "body": {
+     "name": "n",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "2h"
+     },
+     "template": {
+      "title": "t",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "prj_1",
+     "count": "007",
+     "unit": "d",
+     "title": "t",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": null,
+    "body": {
+     "name": "n",
+     "project_id": "prj_1",
+     "trigger": {
+      "kind": "schedule",
+      "every": "7d"
+     },
+     "template": {
+      "title": "t",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "",
+     "count": "8",
+     "unit": "d",
+     "title": "t",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": "How often is a whole number of minutes, hours or days: from 1 minute to 7 days.",
+    "body": {
+     "name": "n",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "8d"
+     },
+     "template": {
+      "title": "t",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "",
+     "count": "10",
+     "unit": "weeks",
+     "title": "t",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": "How often is a whole number of minutes, hours or days: from 1 minute to 7 days.",
+    "body": {
+     "name": "n",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "10weeks"
+     },
+     "template": {
+      "title": "t",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": "",
+     "project": "",
+     "count": "2",
+     "unit": "h",
+     "title": "t",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": "Give the automation a name.",
+    "body": {
+     "name": "",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "2h"
+     },
+     "template": {
+      "title": "t",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "",
+     "count": "2",
+     "unit": "h",
+     "title": " ",
+     "objective": "o",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": "Give the mission a title.",
+    "body": {
+     "name": "n",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "2h"
+     },
+     "template": {
+      "title": "",
+      "objective": "o",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "automationForm",
+   "args": [
+    {
+     "name": " n ",
+     "project": "",
+     "count": "2",
+     "unit": "h",
+     "title": "t",
+     "objective": "",
+     "criteria": "a\n\n b "
+    }
+   ],
+   "out": {
+    "why": "Say what the mission should do.",
+    "body": {
+     "name": "n",
+     "project_id": null,
+     "trigger": {
+      "kind": "schedule",
+      "every": "2h"
+     },
+     "template": {
+      "title": "t",
+      "objective": "",
+      "success_criteria": [
+       {
+        "text": "a",
+        "check": "human"
+       },
+       {
+        "text": "b",
+        "check": "human"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "scheduled": 360,
+     "matched": []
+    }
+   ],
+   "out": [
+    "If it had been on for the last 30 days it would have come due 360 times.",
+    "Nothing was started. The depth and hourly limits are not tried."
+   ]
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "scheduled": 1,
+     "matched": []
+    }
+   ],
+   "out": [
+    "If it had been on for the last 30 days it would have come due 1 time.",
+    "Nothing was started. The depth and hourly limits are not tried."
+   ]
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "examined": 0,
+     "matched": [],
+     "refused": "no such type"
+    }
+   ],
+   "out": [
+    "Core could not try it: no such type",
+    "Nothing was started."
+   ]
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "examined": 4,
+     "matched": []
+    }
+   ],
+   "out": [
+    "In the last 30 days it would have fired on no event (4 of that type looked at).",
+    "Nothing was started. The depth and hourly limits are not tried."
+   ]
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "examined": 1,
+     "matched": [
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      }
+     ]
+    }
+   ],
+   "out": [
+    "In the last 30 days it would have fired on 1 of 1 event:",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Nothing was started. The depth and hourly limits are not tried."
+   ]
+  },
+  {
+   "fn": "simulationText",
+   "args": [
+    {
+     "days": 30,
+     "examined": 30,
+     "matched": [
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      },
+      {
+       "seq": 7,
+       "at": "2026-12-20T10:00:00Z",
+       "subject": {
+        "kind": "mission",
+        "id": "msn_1"
+       },
+       "denied": true
+      }
+     ]
+    }
+   ],
+   "out": [
+    "In the last 30 days it would have fired on 22 of 30 events:",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "Event 7 · 2026-12-20 · mission msn_1 (an agent’s own run produced it: nothing would start)",
+    "…and 2 more.",
+    "Nothing was started. The depth and hourly limits are not tried."
+   ]
   }
  ]
 }
