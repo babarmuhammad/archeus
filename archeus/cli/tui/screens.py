@@ -72,7 +72,7 @@ SHAPE_ERRORS = (ArithmeticError, AttributeError, LookupError, TypeError, ValueEr
 TAIL = 200
 TIMELINE_PAGES = 8              # the first page plus the newest older pages; the middle ones are dropped
 # ponytail: a dropped middle page leaves a gap with no marker; add one if a long timeline is read this way
-KNOWLEDGE_STATES = ('', 'CANDIDATE', 'CONFIRMED', 'SUPERSEDED', 'RETRACTED', 'EXPIRED')
+KNOWLEDGE_STATES = P.KNOWLEDGE_STATES
 
 
 def dest(id_):
@@ -767,6 +767,9 @@ def world(app, doc):
         return review(app, doc)
     if app.route.get('trees'):
         return worktrees_page(app, doc, app.route['trees'])
+    if app.route.get('related'):
+        doc.title = 'Relationships'
+        return relations(app, doc, 'project', app.route['related'])
     if app.route.get('project'):
         return project_page(app, doc, app.route['project'])
     tab = app.ui.get('world', 'projects')
@@ -1114,6 +1117,7 @@ def project_page(app, doc, pid):
             suggest={'path': functools.partial(folders, app)}, ident='folder:' + pid)
     new_session(app, doc, x)
     project_defaults(app, doc, x, pid)
+    known(app, doc, pid)
     for r in x.get('repositories') or []:
         doc.h(r['kind'] + ' · ' + r['path'])
         doc.add('  ' + app.st.badge('architecture', r['architecture_state'])
@@ -1163,22 +1167,68 @@ def clean_title(s):
     return clean(s)
 
 
+def known(app, doc, pid):
+    """What Archeus believes about one project and what waits for the person
+    (World.tsx Known)."""
+    path = endpoints.list_knowledge(project=pid)
+    doc.h('What Archeus knows' + fresh(app, path))
+    got = doc.load(path, 'the knowledge')
+    if got is None:
+        return
+    items = got['knowledge']
+    if not items:
+        doc.empty('Nothing known yet.')
+    else:
+        def number(x, lead='  '):
+            n, words, state, type_ = x
+            doc.add(lead + app.st.paint(words, 'text' if n else 'text-2'), target=go(
+                view='world', knowledge={'project': pid, 'state': state, 'type': type_})
+                if n else None)
+
+        totals, types = P.known_numbers(items, app.now_ms())
+        for x in totals:
+            number(x)
+        for t, nums in types:
+            for x in nums:
+                number(x, '    ' + app.st.paint(t.lower() + ': ', 'text-2'))
+        if any(k['state'] == 'CANDIDATE' for k in items):
+            doc.add('  ' + app.st.paint('Review what waits', 'text'),
+                    target=go(view='world', review=True, project=pid))
+    doc.hint('Rules that hold everywhere are not counted here.')
+    # the terminal draws no graph: the same edges, as the Relations tab lists them
+    doc.add('  ' + app.st.paint('Show its relationships', 'text'),
+            target=go(view='world', related=pid))
+
+
 def knowledge_list(app, doc):
-    state = app.ui.get('knowledge_state', '')
-    path = endpoints.list_knowledge(state=state or None)
-    doc.add('  ' + app.st.paint('State: %s   [F] next filter' % (state.lower() or 'all'),
-                                'text-2') + fresh(app, path))
+    state, type_ = app.ui.get('knowledge_state', ''), app.ui.get('knowledge_type', '')
+    pid = app.ui.get('knowledge_project', '')
+    one = pid if pid not in ('', P.NO_PROJECT) else None
+    path = endpoints.list_knowledge(state='CONFIRMED' if state == 'PAST' else state or None,
+                                    **{k: v for k, v in (('project', one), ('type', type_)) if v})
+    said = P.PAST_WORDS if state == 'PAST' else state.lower() or 'all'
+    doc.add('  ' + app.st.paint('State: %s   [F] next filter' % said, 'text-2') + fresh(app, path))
+    if one:
+        app.read(endpoints.list_projects())
+    doc.add('  ' + app.st.paint('Project: ', 'text-2')
+            + (ref_label(app, 'project', one) if one else app.st.paint(
+                P.NO_PROJECT_WORDS if pid else 'All projects', 'text-2'))
+            + app.st.paint('   [p] next project', 'text-2'))
+    doc.add('  ' + app.st.paint('Type: %s   [t] next type' % (type_.lower() or 'all'), 'text-2'))
     kl = doc.load(path, 'the knowledge')
     if kl is None:
         return
-    # counted from the list already read; another state's list says nothing of them
-    waiting = sum(k['state'] == 'CANDIDATE' for k in kl['knowledge'])
-    if waiting or state not in ('', 'CANDIDATE'):
+    items = P.filter_items(kl['knowledge'], pid, state, type_, app.now_ms())
+    # counted from the list already read; a narrower list says nothing of the rest
+    whole = state in ('', 'CANDIDATE') and not type_ and pid != P.NO_PROJECT
+    waiting = sum(k['state'] == 'CANDIDATE' for k in items) if whole else 0
+    if waiting or not whole:
         doc.add('  ' + app.st.paint('To review' + (' · %d' % waiting if waiting else ''), 'text'),
-                target=go(view='world', review=True))
-    if not kl['knowledge']:
-        doc.empty('Nothing known yet.')
-    for k in kl['knowledge']:
+                target=go(view='world', review=True, **({'project': one} if one else {})))
+    if not items:
+        doc.empty('Nothing matches these filters.' if state or type_ or pid
+                  else 'Nothing known yet.')
+    for k in items:
         inactive = k['state'] in ('SUPERSEDED', 'RETRACTED', 'EXPIRED')
         doc.add('  ' + app.st.badge('knowledge_item', k['state']) + '  '
                 + T(app, k['title'], 'text-2' if inactive else 'text') + '  '

@@ -12,7 +12,7 @@ export const phoneTabs = () => DESTINATIONS.filter((d) => d.phone === 'tab');
 // ── routes (hash-based, D7) ──
 
 export type Route =
-  | { view: Destination['id']; section?: string; query?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string; review?: boolean }
+  | { view: Destination['id']; section?: string; query?: string; project?: string; graph?: 'world' | { kind: string; id: string }; modules?: string; review?: boolean; knowledge?: boolean }
   | { view: 'object'; kind: string; id: string; tab?: string; under: Destination['id'] };
 
 /** The route a hash names; the two bootstrap fragments (`launch=`, `pair=`)
@@ -20,8 +20,8 @@ export type Route =
 export function parse(hash: string, under: Destination['id'] = 'now'): Route {
   const h = hash.replace(/^#/, '');
   if (!h.startsWith('/')) return { view: 'now' };
-  // a Control list's filters ride after `?`, cut off before the path is split and decoded
-  const at = h.startsWith('/control/') ? h.indexOf('?') : -1;
+  // a list's filters ride after `?`, cut off before the path is split and decoded
+  const at = h.startsWith('/control/') || h.startsWith('/world/knowledge') ? h.indexOf('?') : -1;
   const query = at < 0 ? '' : h.slice(at + 1);
   let parts: string[];
   try {
@@ -38,6 +38,7 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
     if (!c || !d || dot(c) || dot(d)) return { view: 'world', graph: 'world' };
     return e === 'modules' ? { view: 'world', graph: { kind: c, id: d }, modules: f ?? '' } : { view: 'world', graph: { kind: c, id: d } };
   }
+  if (a === 'world' && b === 'knowledge') return { view: 'world', knowledge: true, ...(query ? { query } : {}) };
   if (a === 'world' && b === 'review') return c && !dot(c) ? { view: 'world', review: true, project: c } : { view: 'world', review: true };
   if ((a === 'world' || a === 'work') && b && !dot(b)) return { view: a, project: b };
   if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy', ...(query ? { query } : {}) };
@@ -52,6 +53,7 @@ export function href(r: Route): string {
     const base = `#/world/graph/${encodeURIComponent(r.graph.kind)}/${encodeURIComponent(r.graph.id)}`;
     return r.modules === undefined ? base : `${base}/modules${r.modules ? '/' + encodeURIComponent(r.modules) : ''}`;
   }
+  if (r.view === 'world' && r.knowledge) return `#/world/knowledge${r.query ? '?' + r.query : ''}`;
   if (r.view === 'world' && r.review) return r.project ? `#/world/review/${encodeURIComponent(r.project)}` : '#/world/review';
   if ((r.view === 'world' || r.view === 'work') && r.project) return `#/${r.view}/${encodeURIComponent(r.project)}`;
   if (r.view === 'control') return `#/control/${encodeURIComponent(r.section ?? 'autonomy')}${r.query ? '?' + r.query : ''}`;
