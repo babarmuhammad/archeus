@@ -1121,8 +1121,23 @@ def control(app, doc):
     {'autonomy': autonomy, 'automations': automations, 'resources': resources_section,
      'sessions': sessions, 'devices': devices, 'instructions': instructions,
      'usage': usage, 'logs': logs,
-     'appearance': appearance,
+     'appearance': appearance, 'help': help_section,
      'about': about}[cur](app, doc)
+
+
+def help_section(app, doc):
+    doc.h('Places')
+    for line in app.place_lines(doc.width - 2):
+        doc.add(app.st.paint(line))
+    doc.h('In Control')
+    for s in CONTROL_SECTIONS:
+        doc.hint('%s  %s' % (s['label'], s['blurb']))
+    doc.h('Keys')
+    for line in app.key_lines(doc.width - 2):
+        doc.add(app.st.paint(line))
+    doc.hint('An upper-case letter runs the command shown beside it. On an object, its '
+             'letters open its tabs: ? lists them there.')
+    doc.hint('Command line: archeus --help lists the commands.')
 
 
 def instructions(app, doc):

@@ -1,5 +1,7 @@
 // "To review" (P22 row 24): the order of one review, its keys and its words.
 // Pure; surfaces/Review.tsx draws it.
+import { pressed } from '../nav/keys.ts';
+
 
 export interface Queue {
   order: string[];
@@ -34,13 +36,11 @@ export function said(how: How, left: number, title = '', state = ''): string {
 
 export type Decision = 'confirm' | 'reject' | 'skip';
 
-const KEYS: Record<string, Decision> = { c: 'confirm', r: 'reject', s: 'skip' };
-
 export function reviewKey(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; repeat?: boolean; target: unknown }): Decision | null {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null; // a held key would decide items nobody read
   const t = e.target as { isContentEditable?: boolean; matches?: (s: string) => boolean } | null;
   if (t?.isContentEditable || t?.matches?.('input, textarea, select')) return null;
-  return KEYS[e.key.toLowerCase()] ?? null;
+  return pressed('review', e.key.toLowerCase()) ?? null;
 }
 
 interface Link {

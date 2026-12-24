@@ -16,6 +16,7 @@ import { Chips, type Chip } from '../state/chips.ts';
 import { ownText } from '../state/text.ts';
 import { announce } from '../a11y/announce.ts';
 import { timeline } from '../state/timeline.ts';
+import { pressed } from '../nav/keys.ts';
 
 /** A state as glyph + label. When the state changes while on screen (never
  * because it first appeared) the glyph plays one 160 ms transform/opacity step
@@ -345,8 +346,9 @@ export function Tabs({
   const idx = Math.max(0, tabs.findIndex((t) => t.id === current));
   function key(e: React.KeyboardEvent) {
     const n = tabs.length;
-    const to = { ArrowRight: (idx + 1) % n, ArrowLeft: (idx - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
-    if (to === undefined) return;
+    const move = pressed('tabs', e.key);
+    if (!move) return;
+    const to = { next: (idx + 1) % n, previous: (idx - 1 + n) % n, first: 0, last: n - 1 }[move];
     e.preventDefault();
     onSelect(tabs[to].id);
     refs.current[to]?.focus();

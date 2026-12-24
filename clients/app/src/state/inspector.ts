@@ -1,6 +1,8 @@
 // The inspector's width (rulebook §15, design system §5): 360–560 px, chosen by
 // the user with a thin divider and remembered in this browser only. Nothing is
 // sent to Core; a missing or refusing storage leaves the default width.
+import { pressed } from '../nav/keys.ts';
+
 
 export const INSPECTOR_MIN = 360;
 export const INSPECTOR_MAX = 560;
@@ -31,14 +33,14 @@ export function saveWidth(storage: Pick<Storage, 'setItem'> | null, w: number) {
 /** The width a key asks for on the divider (window-splitter pattern): the
  * divider is the inspector's left edge, so ← widens it and → narrows it. */
 export function keyWidth(w: number, key: string): number | null {
-  switch (key) {
-    case 'ArrowLeft':
+  switch (pressed('width', key)) {
+    case 'wider':
       return clampWidth(w + INSPECTOR_STEP);
-    case 'ArrowRight':
+    case 'narrower':
       return clampWidth(w - INSPECTOR_STEP);
-    case 'Home':
+    case 'min':
       return INSPECTOR_MIN;
-    case 'End':
+    case 'max':
       return INSPECTOR_MAX;
     default:
       return null;

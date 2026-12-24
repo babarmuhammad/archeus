@@ -409,7 +409,7 @@ test('the graph key handler leaves Ctrl, Cmd and Alt chords to the browser', () 
   const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
   const onKey = view.slice(view.indexOf('const onKey = '), view.indexOf('const { walk: w, command }'));
   assert.match(onKey, /if \(e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey\) return;/);
-  assert.ok(onKey.indexOf('e.ctrlKey') < onKey.indexOf("e.key === 'f'"), 'the guard runs before the drill key');
+  assert.ok(onKey.indexOf('e.ctrlKey') < onKey.indexOf("=== 'drill'"), 'the guard runs before the drill key');
 });
 
 // fyq448 (T-9290 s2): a zoom or a move to another screen changes devicePixelRatio

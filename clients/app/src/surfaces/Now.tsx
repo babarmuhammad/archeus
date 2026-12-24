@@ -25,6 +25,7 @@ import { own } from '../state/own.ts';
 import { MissionRow } from './Work.tsx';
 import type { Attention as AttentionT } from '../api/generated.ts';
 import { NOW_READS, asOf, type Kept } from '../data/snapshot.ts';
+import { pressed } from '../nav/keys.ts';
 
 // the messages a stream frame said arrived (message id → the frame's seq),
 // waiting for the re-read that brings them; each is handled once
@@ -450,15 +451,16 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           }}
           onKeyDown={(e) => {
             if (!rows.length) return;
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            const what = pressed('composer', e.key);
+            if (what === 'next' || what === 'previous') {
               e.preventDefault();
-              const to = stepActive(rows, sel, e.key === 'ArrowDown' ? 1 : -1);
+              const to = stepActive(rows, sel, what === 'next' ? 1 : -1);
               setAt(to);
               if (rows[to]) setSay(`${rows[to].name}: ${rows[to].description.en}, ${rows[to].class}`);
-            } else if (e.key === 'Enter' && sel >= 0) {
+            } else if (what === 'pick' && sel >= 0) {
               e.preventDefault();
               pick(sel);
-            } else if (e.key === 'Escape') {
+            } else if (what === 'dismiss') {
               e.preventDefault();
               setMenuClosed(true);
             }

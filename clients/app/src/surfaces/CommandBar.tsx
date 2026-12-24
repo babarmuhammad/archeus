@@ -39,7 +39,10 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
   const found = useRead<SearchResult>(live && needle ? paths.searchTitles({ q: needle }) : null).data;
   const hits = paletteHits(
     {
-      destinations: DESTINATIONS.map((d) => ({ id: d.id, label: d.label, to: href({ view: d.id }) })),
+      destinations: [
+        ...DESTINATIONS.map((d) => ({ id: d.id, label: d.label, to: href({ view: d.id }) })),
+        { id: 'help', label: 'Help (keys, shortcuts)', to: href({ view: 'control', section: 'help' }) },
+      ],
       missions: found?.missions ?? read<MissionList>(paths.listMissions())?.missions ?? [],
       projects: found?.projects ?? read<ProjectList>(paths.listProjects())?.projects.filter((x) => !x.hidden_at) ?? [],
       knowledge: found?.knowledge ?? ((read<KnowledgeList>(paths.listKnowledge())?.knowledge ?? []) as { id: string; title?: string | null }[]),

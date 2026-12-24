@@ -36,9 +36,9 @@ class FakeCache:
         return self.data.get(key)
 
 
-DESTS = [{'id': 'now', 'tui': '1', 'label': 'Now'},
-         {'id': 'mission', 'tui': '2', 'label': 'Missions'},
-         {'id': 'attention', 'tui': '!', 'label': 'Attention'}]
+DESTS = [{'id': 'now', 'tui': '1', 'label': 'Now', 'blurb': 'What changed'},
+         {'id': 'mission', 'tui': '2', 'label': 'Missions', 'blurb': 'Every mission'},
+         {'id': 'attention', 'tui': '!', 'label': 'Attention', 'blurb': 'What waits on you'}]
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +51,7 @@ def make_app(**kw):
     a = object.__new__(A.App)
     base = dict(st=FakeSt(), cache=FakeCache(), route={'view': 'now'}, under={'view': 'now'},
                 clock=lambda: 0.0, mode=None, status=None, why_not=lambda act: None,
-                actions=lambda: [], ui={}, conn={'conn': 'live'}, cursor=0, dirty=False)
+                actions=lambda: [], size=lambda: (80, 24), ui={}, conn={'conn': 'live'}, cursor=0, dirty=False)
     base.update(kw)
     for k, v in base.items():
         setattr(a, k, v)
@@ -132,7 +132,7 @@ def test_overlay_confirm_wraps_to_width_minus_two_and_always_ends_with_the_cance
 def test_help_lines_base_shape_has_no_tabs_or_commands_on_a_plain_route():
     out = make_app().help_lines()
     assert out[0] == '<text*>Keys'
-    assert out[1] == '  ' + '   '.join('%s %s' % (d['tui'], d['label']) for d in DESTS)
+    assert out[1:4] == ['  %s %s  %s' % (d['tui'], d['label'], d['blurb']) for d in DESTS]
     assert not any(x.startswith('  Tabs:') or x.startswith('  Commands') for x in out)
     assert out[-1] == '<text-2>Any key closes this.'
 

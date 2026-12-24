@@ -12,7 +12,7 @@ const usedTabs = new Set(tabLists.flat());
 test('the control sections are in the fixed order', () => {
   assert.deepEqual(
     CONTROL_SECTIONS.map((s) => s.id),
-    ['autonomy', 'automations', 'resources', 'sessions', 'devices', 'instructions', 'usage', 'logs', 'appearance', 'about'],
+    ['autonomy', 'automations', 'resources', 'sessions', 'devices', 'instructions', 'usage', 'logs', 'appearance', 'help', 'about'],
   );
 });
 
@@ -24,7 +24,7 @@ test('every control section has a unique id and a non-empty label', () => {
 
 test('the devices section is labelled Clients and keeps its id', () => {
   const devices = CONTROL_SECTIONS.find((s) => s.id === 'devices');
-  assert.deepEqual(devices, { id: 'devices', label: 'Clients' });
+  assert.deepEqual(devices, { id: 'devices', label: 'Clients', blurb: 'Phones and computers paired with this one' });
 });
 
 test('the inspector has tabs for exactly the thirteen object kinds', () => {

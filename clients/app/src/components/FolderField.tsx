@@ -7,6 +7,7 @@ import { useConn } from '../data/cache.ts';
 import { canCommand } from '../data/connection.ts';
 import { send } from '../data/core.ts';
 import { useMe } from './ui.tsx';
+import { pressed } from '../nav/keys.ts';
 
 /** Let typing settle before Core is asked. */
 const WAIT_MS = 150;
@@ -64,17 +65,18 @@ export function FolderField({ label, value, onChange }: { label: string; value: 
         onBlur={() => setFocus(false)}
         onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
-          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && dirs.length) {
+          const what = pressed('folder', e.key);
+          if ((what === 'next' || what === 'previous') && dirs.length) {
             e.preventDefault();
             setShut(false);
-            const step = e.key === 'ArrowDown' ? 1 : -1;
+            const step = what === 'next' ? 1 : -1;
             setAt(sel < 0 && step < 0 ? dirs.length - 1 : (sel + step + dirs.length) % dirs.length);
-          } else if (e.key === 'Enter' && sel >= 0) {
+          } else if (what === 'take' && sel >= 0) {
             e.preventDefault();
             take(dirs[sel]);
-          } else if (e.key === 'Tab' && sel >= 0) {
+          } else if (what === 'complete' && sel >= 0) {
             take(dirs[sel]); // focus moves on as usual
-          } else if (e.key === 'Escape' && open) {
+          } else if (what === 'dismiss' && open) {
             e.preventDefault();
             setShut(true);
           }

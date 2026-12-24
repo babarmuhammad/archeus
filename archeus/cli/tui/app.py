@@ -20,7 +20,10 @@ from . import sync as S
 from ._tables import DESTINATIONS, INSPECTOR_TABS, TABS
 from .view import Style, clean
 
-RESERVED = ('q', '?', ':', 'g', 'j', 'k', '[', ']')
+#: the keys no tab and no command may take, each with what it does; the help lists them
+RESERVED = {'q': 'quit', '?': 'help', ':': 'go to or tell Archeus',
+            'g': 'next item that needs you', 'j': 'down', 'k': 'up',
+            '[': 'page up', ']': 'page down'}
 STATUS_S = 4                    # a status-line message lasts 4 s (design system §15)
 SETTLE_MS = 4000                # "Back — read again" stays up this long (as the SPA)
 REREAD_MS = 2000                # a failed read of a transient error is asked again after this
@@ -374,11 +377,25 @@ class App:
         keep = max(0, min(len(lines), height) - len(box))
         return lines[:keep] + box
 
+    def place_lines(self, width):
+        from .view import wrap
+        return [x for d in DESTINATIONS
+                for x in wrap('%s %s  %s' % (d['tui'], d['label'], d['blurb']), width, 2)]
+
+    def key_lines(self, width):
+        from .view import wrap
+        out = ['']
+        for pair in ('%s %s' % kv for kv in RESERVED.items()):
+            if out[-1] and len(out[-1]) + 3 + len(pair) > width - 2:    # a pair is not split
+                out.append('')
+            out[-1] += ('   ' if out[-1] else '') + pair
+        return ['  ' + x for x in out] + wrap('↑↓ move   ⏎ open   Tab next section   Esc back',
+                                              width, 2)
+
     def help_lines(self):
+        width = self.size()[0] - 2
         out = [self.st.paint('Keys', 'text', bold=True)]
-        out.append('  ' + '   '.join('%s %s' % (d['tui'], d['label']) for d in DESTINATIONS))
-        out.append('  ↑↓ or j k move   ⏎ open   [ ] page   Tab next section   Esc back')
-        out.append('  g next item that needs you   : go to or tell Archeus   ? help   q quit')
+        out += [self.st.paint(x) for x in self.place_lines(width) + self.key_lines(width)]
         if self.route['view'] == 'object':
             tabs = INSPECTOR_TABS.get(self.route['kind'], ['detail'])
             out.append('  Tabs: ' + '   '.join('%s %s' % (TABS[t]['key'], TABS[t]['label'])
@@ -387,6 +404,7 @@ class App:
         if acts:
             out.append('  Commands (upper case): ' + '   '.join(
                 '%s %s' % (a['key'], a['label']) for a in acts))
+        out.append(self.st.paint('  Command line: archeus --help', 'text-2'))
         out.append(self.st.paint('Any key closes this.', 'text-2'))
         return out
 
