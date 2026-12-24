@@ -24,7 +24,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 12 | Resume and hand-off | Checkpoints and checkpoint diff | gui_api.py checkpoints, checkpoint_diff; checkpoints.py | GET /v1/sessions/{id}/file-versions and /diff; Versions tab (Saved file versions) in both screens | covered | M | port | reads the file versions Claude Code saved; restores nothing | Built (fyq1780): control only, secrets and home folders masked, bounded. The execution’s Checkpoints are a different thing. |
 | 13 | Accounts and usage | Accounts list, state and health | gui_api.py accounts_get; accounts.py; app.js Accounts page | GET /v1/accounts, POST /v1/accounts/{id}/state; Control > Accounts | covered | S | leave | already in V1 Control | routes.py:1268 GET /v1/accounts; routes.py:1271 is POST /v1/accounts/{id}/state, not GET; V1 column corrected. Covered kept. |
 | 14 | Accounts and usage | Add account, account sync, terminal login | gui_api.py accounts_post, accounts_sync, accounts_terminal | POST /v1/accounts (register_account) exists; sync and terminal login are not routes | partial | M | port | registration exists; the provisioning sync and login flow are not | - |
-| 15 | Accounts and usage | Usage per account, window, project and day | usage.py; gui_api.py usage_daily, usage_plan, usage_projects, usage_project; app.js Usage & cost | GET /v1/usage | partial | M | port | one usage route exists; per-day and per-project views are not verified | - |
+| 15 | Accounts and usage | Usage per account, window, project and day | usage.py; gui_api.py usage_daily, usage_plan, usage_projects, usage_project; app.js Usage & cost | GET /v1/usage; Control > Usage in the app and the terminal; the windows of each account under Resources | covered | M | port | by account, project and day in both, by mission in the app; only what Archeus itself used | Checked in the P22 merge after fyq1787: Usage.tsx, `usage` in cli/tui/screens.py. |
 | 16 | Accounts and usage | Client usage and client project usage | gui_api.py client_usage, client_project; client_state | none | missing | S | leave | fold into the usage view; no separate screen needed | - |
 | 17 | Accounts and usage | Account rotation on limit with notice | limit_hook.py; quota.py; rotate.py; gui_api.py rotate_state | router fallback; GET /v1/route-decisions; state/notify.ts | covered | S | leave | V1 router does the rotation; notification path exists in the SPA | - |
 | 18 | Accounts and usage | Provider profiles and failover proxy (add, save, delete, serve, stop) | failover.py; gateway.py; proxy_base.py; omniroute.py; ui.py _failover_menu; gui_api.py provider_* | archeus/node/broker.py provider_proxy path; GET /v1/provider-terms | partial | L | owner | a separate proxy service; the user decides whether it stays a sidecar or moves into Core | archeus/node/broker.py:159, 225, 283: provider_proxy upstream kind exists. Partial confirmed; add, save, serve and stop of profiles are not routes. |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; fyq1782: row 32 covered; fyq1786: row 24 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785; fyq1789: row 55 covered; fyq1787: rows 1 and 9 covered)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; fyq1782: row 32 covered; fyq1786: row 24 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785; fyq1789: row 55 covered; fyq1787: rows 1 and 9 covered; row 15 covered by fyq1766)
 
 | Status | Rows |
 |---|---|
-| covered | 27 |
-| partial | 23 |
+| covered | 28 |
+| partial | 22 |
 | missing | 11 |
 | all rows | 61 |
 
