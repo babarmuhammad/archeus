@@ -62,15 +62,27 @@ There is no command that adds an account.
 ## Sign in
 
 On the computer running Core, press **Sign in** beside an account (in the
-terminal app, `G`). A terminal window opens with the tool's own sign-in for that
-account's folder. In Claude Code, type `/login`, sign in, then exit. Codex runs
+terminal app, `G`). Archeus opens a terminal window there with the tool's own
+sign-in for that account's folder, or for the tool's default login when the
+account has no folder of its own. If no window appears, your system did not let
+Archeus open one. In Claude Code, type `/login`, sign in, then exit. Codex runs
 `codex login`, and pi asks when it starts. When you are done, press **Check
 login again** where the account shows it.
 
-Archeus never sees, reads or stores your password, code or token. The window gets
-none of the API keys or tokens that Core was started with. A second press while
-the window is likely open opens no second one: close the window, wait a few
-seconds, then press again.
+Archeus never sees, reads or stores your password, code or token. Of Core's
+environment the window gets only what a terminal and a browser sign-in need (such
+as `PATH`, your home and temporary folders and the display), the account's folder
+variable, and your proxy and certificate settings (`HTTP_PROXY`, `HTTPS_PROXY`,
+`NO_PROXY`, `ALL_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`,
+`SSL_CERT_DIR`). A proxy address that holds a password goes along with them.
+Nothing else of it is handed over.
+
+On macOS, Terminal starts your own shell, so the window has what your shell
+profile sets, not what Core was started with. Archeus removes only the tools' own
+key variables there (such as `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`).
+
+A second press while the window is likely open opens no second one: close the
+window, wait a few seconds, then press again.
 
 The button is for subscription sign-ins. It is not offered for an API key or a
 provider account, or on another device. It needs the tool installed and the

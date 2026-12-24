@@ -684,11 +684,12 @@ function ResourcesSection() {
 function SignIn({ a }: { a: Account }) {
   const { me, local } = useMe();
   const [said, setSaid] = useState('');
+  useEffect(() => setSaid(''), [a.health]); // the account changed since that press
   if (!me) return null;
   if (!local) return <p className="hint">Sign in on the computer running Archeus: its window opens there.</p>;
   return (
     <>
-      <ActionButton label="Sign in" scope="admin" run={() => api.signInAccount(send(), a.id, {})} onDone={(out) => setSaid((out as SignInOpened).text)} />
+      <ActionButton label="Sign in" scope="admin" run={() => { setSaid(''); return api.signInAccount(send(), a.id, {}); }} onDone={(out) => setSaid((out as SignInOpened).text)} />
       {said ? <p role="status">{said}</p> : null}
     </>
   );
@@ -697,9 +698,13 @@ function SignIn({ a }: { a: Account }) {
 /** An account whose login was not found: log in to its folder, then ask Core to look again. */
 function CheckLogin({ a }: { a: Account }) {
   const [still, setStill] = useState(false);
+  const { local } = useMe();
   return (
     <>
-      <p className="hint">No login was found. Log in to this account’s folder, then check again.</p>
+      <p className="hint">
+        No login was found. {local && a.auth_kind === 'subscription_oauth' ? 'Press Sign in, then check again.' : 'Log in to this account’s folder, then check again.'}
+        {a.harness_id === 'pi' ? ' A pi account is found only if it has a folder of its own.' : null}
+      </p>
       <ActionButton
         label="Check login again"
         scope="admin"

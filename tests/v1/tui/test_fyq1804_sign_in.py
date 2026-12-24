@@ -2,6 +2,7 @@
 import pytest
 
 from archeus.cli._api import endpoints
+from archeus.cli.tui.client import CoreError
 
 from .test_add_account import _app, _text
 
@@ -36,3 +37,33 @@ def test_on_another_device_the_button_is_not_offered_and_the_screen_says_why():
     app = _app(origin='paired', accounts=[_account()])
     assert not _sign_in(app)
     assert 'Sign in on the computer running Archeus' in _text(app)
+
+
+def test_a_missing_login_names_the_sign_in_button():
+    app = _app(accounts=[_account(health='UNAUTHENTICATED')])
+    assert 'Press G to sign in, then C on its line' in _text(app)
+
+
+def test_the_status_goes_at_a_new_press_and_when_the_account_changes():
+    account = _account(health='UNAUTHENTICATED')
+    app = _app(accounts=[account], answer={'text': 'Opening a window.'})
+    app.press(_sign_in(app)[0])
+    app.frame()
+    assert 'Opening a window.' in _text(app)
+
+    def refused(path, body):
+        raise CoreError(409, 'conflict', {'why': 'already opening'})
+    app.core.post = refused
+    app.press(_sign_in(app)[0])
+    app.frame()
+    assert 'Opening a window.' not in _text(app)
+
+    app.core.post = lambda path, body: {'text': 'Opening a window.'}
+    app.press(_sign_in(app)[0])
+    app.frame()
+    assert 'Opening a window.' in _text(app)
+    account['health'] = 'AVAILABLE'
+    app.frame()
+    account['health'] = 'UNAUTHENTICATED'          # gone for good, not only hidden
+    app.frame()
+    assert 'Opening a window.' not in _text(app)

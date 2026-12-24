@@ -1,6 +1,7 @@
 """Row 14 (Q500): open the tool's own sign-in for one account's folder. The terminal is a
 recorder and the programs are made up: no tool, sign-in or window is ever started."""
 
+import builtins
 import os
 import sys
 
@@ -15,8 +16,10 @@ from claude_sessions import config, harnesses, proc
 from v1.judge.http import TUNNEL, HttpClient, TempCore, request
 
 SECRETS = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN',
-           'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GH_TOKEN', 'AWS_SECRET_ACCESS_KEY',
-           'ARCHEUS_HOOK_TOKEN', 'DB_PASSWORD', 'GOOGLE_APPLICATION_CREDENTIALS')
+           'OPENAI_API_KEY', 'ARCHEUS_HOOK_TOKEN', 'GH_PAT', 'AWS_BEARER_TOKEN_BEDROCK',
+           'AWS_ACCESS_KEY_ID', 'ANTHROPIC_CUSTOM_HEADERS', 'MYSQL_PWD', 'NPM_CONFIG__AUTH',
+           'SECRET_KEY_BASE', 'ZORBLAX_QUUX')
+NEEDED = ('HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE')
 VAR = {'claude_code': 'CLAUDE_CONFIG_DIR', 'codex': 'CODEX_HOME', 'pi': 'PI_CODING_AGENT_DIR'}
 ARGS = {'claude_code': [], 'codex': ['login'], 'pi': []}
 LEGACY = {'claude_code': 'claude', 'codex': 'codex', 'pi': 'pi'}
@@ -54,6 +57,10 @@ def x(archeus_home, tmp_path, monkeypatch):
     monkeypatch.setattr(harnesses, 'disabled', set)
     for name in SECRETS:
         monkeypatch.setenv(name, 'fake-' + name)
+    for name in NEEDED:
+        monkeypatch.setenv(name, 'needed-' + name)
+    for name in VAR.values():
+        monkeypatch.delenv(name, raising=False)
     term = Recorder()
     tc = TempCore(archeus_home, remote_hosts=(TUNNEL,), ports=runtime.Ports(
         brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), terminal=term,
@@ -95,41 +102,120 @@ def test_core_hands_the_terminal_the_tool_the_folder_and_no_key_of_its_own(x, ha
     account_id, home = x.account(harness)
     r = _press(x, account_id)
     assert r.status == 200, r.body
-    assert r.json()['account_id'] == account_id and 'terminal window opened' in r.json()['text']
+    assert r.json()['account_id'] == account_id
+    assert r.json()['text'].startswith('Opening a terminal window')
     assert str(x.tmp) not in r.body.decode()
     (got,) = x.term.opened
     assert got['argv'] == [x.exe[LEGACY[harness]]] + ARGS[harness]
     assert got['cwd'] == os.path.expanduser('~')
     assert got['env'][VAR[harness]] == home
-    assert not set(SECRETS) & set(got['env'])
     assert not [v for v in got['env'].values() if v.startswith('fake-')]
+    assert {n: got['env'][n] for n in NEEDED} == {n: 'needed-' + n for n in NEEDED}
+    # an allow list: nothing but what a terminal and a browser sign-in need, and the folder
+    assert {k for k in got['env'] if k != VAR[harness]} == {
+        k for k in os.environ if SV._window_env(k)}
+    assert got['env']['PATH'] == os.environ['PATH']
 
 
-def test_on_macos_the_folder_and_the_dropped_names_travel_on_the_command_line(x, monkeypatch):
+WINDOWS_NEEDS = ('PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC TEMP TMP USERPROFILE USERNAME '
+                 'HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES '
+                 'PROGRAMFILES(X86) PROGRAMW6432 COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) '
+                 'COMMONPROGRAMW6432 OS PROCESSOR_ARCHITECTURE Path ProgramFiles').split()
+POSIX_NEEDS = ('PATH HOME USER LOGNAME SHELL LANG LANGUAGE LC_ALL LC_CTYPE TERM TMPDIR DISPLAY '
+               'WAYLAND_DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS').split()
+BOTH_NEED = ('HTTP_PROXY HTTPS_PROXY NO_PROXY ALL_PROXY http_proxy https_proxy no_proxy '
+             'all_proxy NODE_EXTRA_CA_CERTS SSL_CERT_FILE SSL_CERT_DIR').split()
+
+
+@pytest.mark.parametrize('windows,needs', [(True, WINDOWS_NEEDS), (False, POSIX_NEEDS)])
+def test_the_window_s_environment_is_an_allow_list(windows, needs):
+    assert not [n for n in needs + BOTH_NEED if not SV._window_env(n, windows)]
+    others = SECRETS + tuple(VAR.values()) + ('ANTHROPIC_BASE_URL', 'PYTHONPATH', 'ARCHEUS_HOME',
+                                             'SSH_AUTH_SOCK', 'npm_config__auth')
+    assert not [n for n in others if SV._window_env(n, windows)]
+    assert not SV._window_env('Path', False)            # only Windows ignores case
+
+
+def _on_macos(x, monkeypatch, account_id):
     # Terminal.app opens its own shell: it gets none of the environment handed to the opener
-    account_id, home = x.account('codex')
     with monkeypatch.context() as m:
         m.setattr(sys, 'platform', 'darwin')
         x.core.sessions.sign_in(account_id)
-    argv = x.term.opened[0]['argv']
-    assert argv[0] == '/usr/bin/env' and argv[-2:] == [x.exe['codex'], 'login']
-    assert argv[-3] == 'CODEX_HOME=' + home
-    assert {argv[i + 1] for i, a in enumerate(argv) if a == '-u'} >= set(SECRETS)
-    assert not [a for a in argv if 'fake-' in a]
+    argv = x.term.opened[-1]['argv']
+    assert argv[0] == '/usr/bin/env' and not [a for a in argv if 'fake-' in a]
+    return argv, {argv[i + 1] for i, a in enumerate(argv) if a == '-u'}
 
 
-@pytest.mark.skipif(sys.platform == 'darwin', reason='macOS hands the folder on the line')
-@pytest.mark.parametrize('harness', ['claude_code', 'codex'])
-def test_an_account_with_no_folder_of_its_own_gets_the_folder_its_login_is_read_from(
-        x, monkeypatch, harness):
-    home = str(x.tmp / 'default login')        # not there yet: the first sign-in makes it
-    monkeypatch.setattr(config, 'config_dir', home)
-    monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: home)
+def _pops():
+    return {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
+
+
+def test_on_macos_the_folder_and_the_dropped_names_travel_on_the_command_line(x, monkeypatch):
+    account_id, home = x.account('codex')
+    argv, unset = _on_macos(x, monkeypatch, account_id)
+    assert argv[-3:] == ['CODEX_HOME=' + home, x.exe['codex'], 'login']
+    assert unset == _pops()
+
+
+def _default(x, harness):
     r = x.http('POST', '/v1/accounts', body={
         'harness_id': harness, 'label': 'd', 'auth_kind': 'subscription_oauth',
         'idempotency_key': 'add-default'})
-    assert _press(x, r.json()['id']).status == 200
-    assert x.term.opened[0]['env'][VAR[harness]] == home
+    assert r.status == 200, r.body
+    return r.json()['id']
+
+
+def test_on_macos_a_default_login_unsets_the_folder_variable(x, monkeypatch):
+    monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: str(x.tmp / 'default'))
+    argv, unset = _on_macos(x, monkeypatch, _default(x, 'codex'))
+    assert unset == _pops() | {'CODEX_HOME'} and not [a for a in argv if a.startswith('CODEX_HOME=')]
+
+
+@pytest.mark.skipif(sys.platform == 'darwin', reason='macOS hands the folder on the line')
+@pytest.mark.parametrize('harness', sorted(VAR))
+def test_a_default_login_gets_no_folder_variable_as_its_runs_get_none(x, monkeypatch, harness):
+    monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: str(x.tmp / 'default'))
+    assert _press(x, _default(x, harness)).status == 200
+    assert not set(VAR.values()) & set(x.term.opened[0]['env'])
+
+
+@pytest.mark.skipif(sys.platform == 'darwin', reason='macOS hands the folder on the line')
+@pytest.mark.parametrize('harness', sorted(VAR))
+def test_a_folder_variable_of_core_s_own_stays_only_where_the_login_is_read_from_it(
+        x, monkeypatch, harness):
+    # Claude Code and Codex runs and login checks inherit Core's variable; pi's are pinned
+    # to its default folder (`PiCaller.default_account`)
+    monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: str(x.tmp / 'default'))
+    account_id = _default(x, harness)
+    for name in VAR.values():
+        monkeypatch.setenv(name, str(x.tmp / 'core own'))
+    assert _press(x, account_id).status == 200
+    env = x.term.opened[0]['env']
+    assert {k: env[k] for k in VAR.values() if k in env} == (
+        {} if harness == 'pi' else {VAR[harness]: str(x.tmp / 'core own')})
+
+
+@pytest.mark.skipif(sys.platform == 'darwin', reason='macOS hands the folder on the line')
+def test_the_folder_is_expanded_as_the_login_check_expands_it(x, monkeypatch):
+    monkeypatch.setenv('TEAM', 'elsewhere')
+    home = x.tmp / 'a $TEAM %TEAM% b'
+    home.mkdir()
+    r = x.http('POST', '/v1/accounts', body={
+        'harness_id': 'claude_code', 'label': 'v', 'auth_kind': 'subscription_oauth',
+        'home_ref': str(home), 'idempotency_key': 'add-vars'})
+    assert _press(x, r.json()['id']).status == 200, 'the folder as written is the one there'
+    assert x.term.opened[0]['env']['CLAUDE_CONFIG_DIR'] == str(home)
+
+
+@pytest.mark.parametrize('folder,promised', [(None, False), ('named', True)])
+def test_the_check_is_promised_to_a_pi_account_only_when_it_has_a_folder(
+        x, monkeypatch, folder, promised):
+    monkeypatch.setattr(harnesses, 'home_dir', lambda hid=None: str(x.tmp / 'default'))
+    account_id = _stored(x, monkeypatch, harness_id='pi', health='UNAUTHENTICATED',
+                         home_ref=str(x.tmp) if folder else None)
+    r = _press(x, account_id)
+    assert r.status == 200, r.body
+    assert ('Check login again' in r.json()['text']) is promised
 
 
 @pytest.mark.parametrize('kind', ['api_key', 'provider_proxy'])
@@ -171,18 +257,26 @@ def _stored(x, monkeypatch, **changed):
                                     r'\\?\C:\x', r'\\.\pipe\x'])
 def test_a_network_or_device_folder_is_refused_from_its_text(x, monkeypatch, folder):
     account_id = _stored(x, monkeypatch, home_ref=folder)
-    seen = []
+    seen, fixture = [], folder.replace('/', '\\')
+
+    def guard(real):
+        def call(path, *a, **kw):
+            if str(path).replace('/', '\\').startswith(fixture):     # never the real call
+                seen.append(str(path))
+                raise AssertionError('the folder was looked up')
+            return real(path, *a, **kw)
+        return call
     with monkeypatch.context() as m:
-        for name in ('isdir', 'exists', 'isfile'):
-            real = getattr(os.path, name)
-            m.setattr(os.path, name, lambda p, real=real: seen.append(str(p)) or real(p))
-        for name in ('stat', 'lstat', 'readlink'):
-            real = getattr(os, name)
-            m.setattr(os, name, lambda p, *a, real=real, **k: seen.append(str(p)) or real(p, *a, **k))
+        for name in ('isdir', 'isfile', 'exists', 'lexists', 'islink', 'realpath', 'getmtime',
+                     'getsize', 'samefile'):
+            m.setattr(os.path, name, guard(getattr(os.path, name)))
+        for name in ('stat', 'lstat', 'readlink', 'listdir', 'scandir', 'open', 'access', 'chdir'):
+            m.setattr(os, name, guard(getattr(os, name)))
+        m.setattr(builtins, 'open', guard(builtins.open))
+        m.setattr(folders, '_remote', guard(folders._remote))
         with pytest.raises(SV.Refused, match='network or device'):
             x.core.sessions.sign_in(account_id)
-    assert not [p for p in seen if 'server.invalid' in p or p.startswith(('\\\\', '//'))]
-    assert x.term.opened == []
+    assert seen == [] and x.term.opened == []
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='drive letters')
@@ -220,6 +314,7 @@ def test_a_second_press_opens_nothing_while_the_window_is_likely_open(x, monkeyp
         r = _press(x, account_id)
         return r.status, len(x.term.opened)
     assert again() == (409, 1)
+    assert 'already opening' in _press(x, account_id).json()['detail']['why']
     now[0] += 3600                      # the tool is still running in its window
     assert again() == (409, 1)
     x.term.opened[0]['window'].ended = True

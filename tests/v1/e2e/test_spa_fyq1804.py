@@ -54,10 +54,11 @@ def test_sign_in_is_pressed_beside_the_account(browser, rig, name, view):
     row = _row(page, 'Work')
     button = row.get_by_role('button', name='Sign in', exact=True)
     button.wait_for()
+    row.get_by_text('No login was found. Press Sign in, then check again.').wait_for()
     keyed = _row(page, 'Keyed')
     assert not keyed.get_by_role('button', name='Sign in', exact=True).count()
     button.click()
-    row.get_by_role('status').filter(has_text='A terminal window opened').wait_for()
+    row.get_by_role('status').filter(has_text='Opening a terminal window').wait_for()
     assert 'Check login again' in row.get_by_role('status').inner_text()
     (launch,) = rig.terminal.launches()
     assert len(launch['argv']) >= 1 and 'CLAUDE_CONFIG_DIR' in launch['env_keys']
@@ -66,7 +67,8 @@ def test_sign_in_is_pressed_beside_the_account(browser, rig, name, view):
         row.scroll_into_view_if_needed()
         page.screenshot(path=os.path.join(SHOTS, name + '.png'))
     button.click()
-    row.get_by_text('already opened').wait_for()
+    row.get_by_text('already opening').wait_for()
+    assert not row.get_by_role('status').filter(has_text='Opening a terminal window').count()
     assert len(rig.terminal.launches()) == 1
     assert all('409' in e for e in errors), errors          # the refused second press
     context.close()

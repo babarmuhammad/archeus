@@ -67,11 +67,31 @@ OUTSIDE_PAGE, OUTSIDE_FILES, OUTSIDE_SECONDS, OUTSIDE_TITLE = 100, 20000, 5, 200
 SIGN_IN = {'claude_code': ('claude', 'Claude Code', 'Type /login in it, sign in, then exit.'),
            'codex': ('codex', 'Codex', 'Follow the sign-in, then close the window.'),
            'pi': ('pi', 'pi', 'Sign in when pi asks, then exit.')}
-_SECRET = re.compile(r'(?i)(_KEY|APIKEY|TOKEN|SECRET|PASSWORD|CREDENTIALS)$')
+#: all the window is given of Core's environment: what a terminal and a browser sign-in
+#: need. An allow list, because the names of secrets cannot be guessed
+_PROXY_ENV = frozenset(('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY'))
+_CERT_ENV = frozenset(('NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'))
+_WINDOWS_ENV = frozenset((
+    'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP',
+    'USERPROFILE', 'USERNAME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
+    'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMMONPROGRAMFILES',
+    'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'OS', 'PROCESSOR_ARCHITECTURE'))
+_POSIX_ENV = frozenset((
+    'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'TERM', 'TMPDIR',
+    'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS'))
 #: macOS and most Linux terminals are started through a launcher that ends at once, so
 #: the window cannot be watched: a second press this soon opens no second one
 SIGN_IN_AGAIN_S = 15
 _clock = time.monotonic
+
+
+def _window_env(name, windows=os.name == 'nt'):
+    """May the sign-in window have Core's variable *name*?"""
+    if name.upper() in _PROXY_ENV:
+        return True
+    if windows:
+        return name.upper() in _WINDOWS_ENV | _CERT_ENV
+    return name in _POSIX_ENV | _CERT_ENV or name.startswith(('LC_', 'XDG_'))
 
 
 class Refused(Conflict):
@@ -739,7 +759,7 @@ class SessionService:
         """Open the tool's own sign-in, for this account's folder, in a terminal window.
         Program, arguments and folder are chosen here, never by the client; no login file
         is read. Refusals carry no path: they are shown on every screen."""
-        from claude_sessions import config, harnesses
+        from claude_sessions import harnesses
         with self.db.read() as r:
             a = queries.get_account(r, account_id)
         if a['node_id']:
@@ -750,10 +770,13 @@ class SessionService:
             raise Refused('Archeus has no sign-in to open for this tool.')
         tool, name, then = SIGN_IN[a['harness_id']]
         ref = a['home_ref']
-        # no folder of its own: the one its login is read from
-        folder = (os.path.expanduser(os.path.expandvars(ref)) if ref
-                  else config.resolve_config_dir(None) if tool == 'claude'
-                  else harnesses.home_dir(tool))
+        var = harnesses.descriptor(tool)['home_env']
+        # an account with no folder of its own gets no variable, as its runs get none: they
+        # inherit Core's, except pi's, which are pinned to pi's default folder
+        own = os.environ.get(var, '') if tool != 'pi' else ''
+        # expanded as the login check and the runs expand it: the user only, no variables
+        given = os.path.expanduser(ref) if ref else own if own.strip() else None
+        folder = given or harnesses.home_dir(tool)
         if folders.unlookable(folder):
             raise Refused('That account’s folder is on a network or device path, so no '
                           'sign-in is opened for it.')
@@ -762,32 +785,33 @@ class SessionService:
         argv = [] if tool in harnesses.disabled() else harnesses.login_argv(tool)
         if not argv:
             raise Refused('%s is not installed on this computer, or it is switched off.' % name)
-        env = config.account_env(folder, tool)
-        popped = {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
-        popped |= {k for k in env if _SECRET.search(k)}
-        for k in popped:
-            env.pop(k, None)
+        env = {k: v for k, v in os.environ.items() if _window_env(k)}
+        if given:
+            env[var] = given
         if sys.platform == 'darwin':
-            # Terminal.app runs its own shell, which gets none of `env`: say it on the line
-            var = harnesses.descriptor(tool)['home_env']
-            argv = ['/usr/bin/env', *[x for k in sorted(popped) for x in ('-u', k)],
-                    '%s=%s' % (var, env[var]), *argv]
+            # Terminal.app runs the user's own shell, which gets none of `env`: the folder
+            # is said on the line, and the tools' own keys are unset there
+            unset = {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
+            argv = ['/usr/bin/env',
+                    *[x for k in sorted(unset if given else unset | {var}) for x in ('-u', k)],
+                    *(['%s=%s' % (var, given)] if given else []), *argv]
         with self._window_lock:
             window, at = self._windows.get(account_id, (None, None))
             poll = getattr(window, 'poll', None)
             if at is not None and (_clock() - at < SIGN_IN_AGAIN_S or (poll and poll() is None)):
-                raise Refused('A sign-in window was already opened for this account. Finish '
-                              'there, or close it, then press again.')
+                raise Refused('Archeus is already opening a sign-in window for this account. '
+                              'Finish there, or close it, then press again.')
             window, err = self.node.open_terminal(
                 argv, cwd=os.path.expanduser('~'), env=env, title='%s sign-in' % name)
             if err:
                 raise Refused('No terminal window could be opened: %s'
                               % scrub_shape(redact(err)))
             self._windows[account_id] = window, _clock()
+        # pi's check looks for the account's own folder, so without one it cannot succeed
         again = (' Then press “Check login again” on this account.'
-                 if a['health'] == 'UNAUTHENTICATED' else '')
+                 if a['health'] == 'UNAUTHENTICATED' and (ref or tool != 'pi') else '')
         return {'account_id': account_id,
-                'text': 'A terminal window opened on the computer running Archeus. %s%s'
+                'text': 'Opening a terminal window on the computer running Archeus. %s%s'
                         % (then, again)}
 
     # ── boot ──

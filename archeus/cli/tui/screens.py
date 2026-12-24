@@ -2030,12 +2030,20 @@ def resources_section(app, doc):
                     acts=_check_again(app, x) + _sign_in(app, x))
             if x['auth_kind'] == 'subscription_oauth' and not _here(app):
                 doc.hint('Sign in on the computer running Archeus: its window opens there.', 4)
-            elif x['id'] in app.ui.get('signed_in', ()):
-                doc.hint(app.ui['signed_in'][x['id']], 4)
+            said = app.ui.get('signed_in', {}).get(x['id'])
+            if said and said[1] != x['health']:        # the account changed since that press
+                del app.ui['signed_in'][x['id']]
+            elif said:
+                doc.hint(said[0], 4)
             if x['health'] == 'UNAUTHENTICATED':
-                doc.hint('%s. Log in to this account’s folder, then press C on its line.' % (
+                how = ('Press G to sign in, then C on its line.'
+                       if x['auth_kind'] == 'subscription_oauth' and _here(app)
+                       else 'Log in to this account’s folder, then press C on its line.')
+                if x['harness_id'] == 'pi':
+                    how += ' A pi account is found only if it has a folder of its own.'
+                doc.hint('%s. %s' % (
                     'Checked again: still no login found'
-                    if x['id'] in app.ui.get('account_still', ()) else 'No login was found'), 4)
+                    if x['id'] in app.ui.get('account_still', ()) else 'No login was found', how), 4)
             if rp is None:            # no policy row: Core keeps it out of routing
                 doc.kv([('Policy', T(app, 'none set, so not routed (%s)'
                                      % x.get('why_not', 'policy_missing')))], indent=4)
@@ -2240,11 +2248,15 @@ def _sign_in(app, x):
         return []
     path = endpoints.sign_in_account(x['id'])
 
-    def done(out, _v):
-        app.ui.setdefault('signed_in', {})[x['id']] = out['text']
+    def run(_key, _v):
+        app.ui.get('signed_in', {}).pop(x['id'], None)      # not the last press's words
+        return app.core.post(path, {})
 
-    return [Act('G', 'Sign in', 'admin', lambda _key, _v: app.core.post(path, {}), done=done,
-                ident='sign-in:' + x['id'], sent='Window opened.',
+    def done(out, _v):
+        app.ui.setdefault('signed_in', {})[x['id']] = out['text'], x['health']
+
+    return [Act('G', 'Sign in', 'admin', run, done=done,
+                ident='sign-in:' + x['id'], sent='Opening a window.',
                 reread=[endpoints.list_accounts()])]
 
 
