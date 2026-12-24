@@ -21,6 +21,9 @@ NOT_INCLUDED = ('the transcript of any session', 'tool calls and their output',
                 'earlier briefs', 'any approval as a permission: every action is judged again')
 
 
+_HEADING = re.compile(r'(?m)^(?= {0,3}#{1,6}(?:\s|$))')
+
+
 def _cap(text, cap, keep='head'):
     text = _CONTROL.sub('', text)
     text = redact(text)
@@ -146,7 +149,9 @@ def handoff(source, state, turns):
         return _capped(out, [''] + _footer(state['context'], state['as_of_seq']), ARTIFACT_CAP)
     body = ['## The conversation so far (text turns only, the last %d)' % TURNS, '']
     for role, text in turns[-TURNS:]:
-        body += ['### %s' % ('User' if role == 'user' else 'Assistant'), '', text.strip(), '']
+        # a turn's own '## …' line is quoted: never read as one of this artifact's headings
+        quoted = _HEADING.sub('> ', '\n'.join(text.strip().splitlines()))
+        body += ['### %s' % ('User' if role == 'user' else 'Assistant'), '', quoted, '']
     tail = _cap('\n'.join(body), ARTIFACT_CAP, keep='tail')
     return '\n'.join(out) + tail + '\n\n---\nDerived from the source session\'s text turns; ' \
         'tool calls, tool output and thinking were left out.'

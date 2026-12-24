@@ -1141,9 +1141,12 @@ TYPES = {
     'AutomationSimulation': {'type': 'object', 'properties': {
         'automation_id': {'type': 'string'}, 'days': {'type': 'integer'},
         'examined': {'type': 'integer'},
-        'matched': {'type': 'array', 'items': {'type': 'object'}},
+        'matched': {'type': 'array', 'items': {'type': 'object', 'open': True, 'properties': {
+            'denied': {'type': 'boolean'}}}},
         # a schedule: how many times it would have come due in the window
-        'scheduled': {'type': 'integer'}},
+        'scheduled': {'type': 'integer'},
+        # why it could not be tried at all
+        'refused': {'type': 'string'}},
         'required': ['automation_id', 'days', 'examined', 'matched']},
     'AutomationExplanation': {'type': 'object', 'properties': {
         'run': {'ref': 'AutomationRun'}, 'automation': {'type': 'object'},

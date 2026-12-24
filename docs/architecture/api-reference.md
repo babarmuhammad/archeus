@@ -328,8 +328,12 @@ interface AutomationSimulation {
   automation_id: string;
   days: number;
   examined: number;
-  matched: Record<string, unknown>[];
+  matched: {
+    denied?: boolean;
+    [field: string]: unknown;
+  }[];
   scheduled?: number;
+  refused?: string;
 }
 ```
 

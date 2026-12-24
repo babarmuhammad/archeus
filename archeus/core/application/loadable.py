@@ -203,7 +203,7 @@ def available(f):
         managed = any(i['source'] == 'managed' for i in mine)
         copies = [sources.plugin_contents(h, name) for _l, h in installed.get(name, ())]
         for c in copies:
-            unreadable += [('plugin %s: %s' % (_clean(name), rel), err)
+            unreadable += [('plugin %s: %s' % (_clean(name)[:sources.NAME_MAX], rel), err)
                            for rel, err in c['errors']]
         hooks, mcp, skills, differ = _merged(copies)
         hooks_of[name] = hooks

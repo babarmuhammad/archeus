@@ -671,7 +671,7 @@ def _parse_result(out):
         cost = float(d.get('total_cost_usd') or 0.0)
     except (TypeError, ValueError, OverflowError):
         cost = 0.0
-    if not math.isfinite(cost):
+    if not math.isfinite(cost) or isinstance(d.get('total_cost_usd'), bool):
         cost = 0.0
     return str(d.get('result') or '').strip(), cost, str(d.get('session_id') or '')
 

@@ -318,6 +318,7 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     opted_plugins = sorted({n for _o, k, n in opt_ins if k == 'plugin'})
     opted_mcp = sorted({(o, n) for o, k, n in opt_ins if k == 'mcp'})
     pinned = {n: d for o, k, n, d in pins if (o, k) == ('project', 'mcp')}
+    unread = home is None and not isolated and 'user' in opted_sources
     if home is None:
         # with no recorded folder the CLI falls back to the default login: its settings
         # are another login's, and no list or inventory has read them
@@ -368,6 +369,9 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
             add(tag, 'mcp_server', m, 'excluded')
         return p, bool(got['skills'])
 
+    if unread:
+        add('user', 'settings', 'settings.json', 'excluded',
+            reason='no login folder is recorded for this account')
     # the three sources' settings files: hooks, enabled plugins, permissions
     for src in SOURCES:
         for rel in files[src] if roots[src] else ():

@@ -2290,6 +2290,8 @@ def sessions(app, doc):
     if any((app.cache.get(p) or {}).get('data') is None
            for p in (endpoints.list_projects(), endpoints.list_missions())):
         doc.hint('Project or mission names could not be read, so a search may miss them.')
+    if (app.cache.get(endpoints.list_accounts()) or {}).get('data') is None:
+        doc.hint('Account names could not be read, so a filter by account may miss them.')
 
     def find(_key, v):
         typed = {k: (x or '').strip() for k, x in v.items()}
@@ -2312,8 +2314,12 @@ def sessions(app, doc):
         ('account', 'Account (name, or none for the tool’s own)', False),
         ('state', 'State (%s)' % ', '.join(SESSION_STATES.values()), False)],
         ident='sessions:find', sent='Filtered.')
+    def clear(_key, _v):
+        app.ui.pop('sessions_shown', None)
+        app.ui.pop('sessions', None)
+
     if f:
-        doc.act('X', 'Clear filters', 'observe', lambda k, v: app.ui.pop('sessions', None),
+        doc.act('X', 'Clear filters', 'observe', clear,
                 ident='sessions:clear', sent='Filters cleared.')
     found = _find_sessions(sl['sessions'], f, projects, missions)
     doc.add('  ' + T(app, '%d of %d' % (len(found), len(sl['sessions'])), 'text-2'))

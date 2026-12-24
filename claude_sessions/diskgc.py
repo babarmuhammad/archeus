@@ -236,9 +236,13 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply, found=None):
 def _remove(path, cfgdir):
     """Delete, but only from inside the account directory this sweep is for.
     True only when the file is gone, so the caller counts what was really freed."""
-    root = os.path.normcase(os.path.realpath(cfgdir)) + os.sep
-    # the link itself is removed, not its target: only the directory part is resolved
-    target = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    try:
+        root = os.path.normcase(os.path.realpath(cfgdir)) + os.sep
+        # the link itself is removed, not its target: only the directory part is resolved
+        target = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    except OSError as err:     # an unreachable drive: this file is kept, the run goes on
+        _c.log.warning('diskgc: could not remove %s: %s', path, err)
+        return False
     if not os.path.normcase(target).startswith(root):
         _c.log.error('diskgc: refusing to delete outside %s: %s', cfgdir, path)
         return False
