@@ -59,7 +59,8 @@ FRESH = {('archeus/core/knowledge/passes.py', 'knowledge'),
          ('archeus/core/knowledge/passes.py', 'consolidate'),
          ('archeus/core/missions/intent.py', '_brain'),
          ('archeus/core/planning/worker.py', '_plan'),
-         ('archeus/core/verification/worker.py', '_review')}
+         ('archeus/core/verification/worker.py', '_review'),
+         ('archeus/core/world/review.py', '_run')}
 
 
 def _fresh(v):
@@ -138,9 +139,9 @@ def test_every_own_call_runs_in_a_fresh_directory_with_no_tools():
              if isinstance(n, (ast.Attribute, ast.Name))
              and 'fresh_call_dir' in (getattr(n, 'attr', None), getattr(n, 'id', None))}
     assert named == FRESH, named
-    # three passes, intent, planner, review, and CallSpec itself: a scan that
+    # three passes, intent, planner, two reviews, and CallSpec itself: a scan that
     # stops finding them reports clean
-    assert len(seen) >= 7, seen
+    assert len(seen) >= 8, seen
 
 
 def test_the_knowledge_pass_runs_outside_the_repository_on_its_facts(db, tmp_path):
