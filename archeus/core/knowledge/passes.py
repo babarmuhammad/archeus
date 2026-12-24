@@ -259,6 +259,8 @@ class Passes:
     def knowledge(self, inspection_id):
         i = self._read(lambda c: rows.get(c, entities.RepositoryInspection, inspection_id)).entity
         repo = self._read(lambda c: rows.get(c, entities.Repository, i.repository_id)).entity
+        if repo.removed_at:
+            return 'removed'
         project = self._read(lambda c: rows.get(c, entities.Project, repo.project_id)).entity
         homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
         facts = _facts_or_hold(i, repo, homes)

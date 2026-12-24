@@ -121,8 +121,16 @@ and its other first-folder settings stay where they were. What is already runnin
 
 It is refused when the path is not a whole path, is a network or device address, is not a folder,
 holds no git repository, is already in the project, is inside one of its folders or contains one,
-holds a repository that is already registered, or the project is archived or full. A folder cannot
-be removed or moved yet.
+holds a repository that is already registered, or the project is archived or full.
+
+A project with more than one folder lists them under **Folders** (in the terminal app, the folder
+rows of its page: `M` and `X`). **Make this the first folder** moves it to the front and keeps the
+order of the others: new missions run there, and its instructions are the ones read. **Remove
+folder** takes a folder out of the project. Nothing on disk is touched; Archeus stops watching and
+using its repositories and keeps their history, and adding the folder again, to this project or
+another, takes that history up again. The first folder cannot be removed: make another one first.
+Both need the `admin` scope and are refused, naming the mission, while a mission that has not ended
+works there (for the first folder: any mission of the project). A running session is not stopped.
 
 ## Connect an account
 

@@ -306,7 +306,7 @@ def test_attention_scrubs_error_and_preserves_authored_reasons(homes, monkeypatc
         entities.Mission: row(id='m', project_id=None, state='PLANNING',
                               planning_blocked={'questions': [HOME]}),
         entities.KnowledgeItem: row(id='k', type='fact', title=HOME, project_id=None),
-        entities.Repository: row(id='r', path=HOME, project_id=None),
+        entities.Repository: row(id='r', path=HOME, project_id=None, removed_at=None),
         entities.Automation: row(id='a', name=HOME, project_id=None),
         entities.Account: row(id='u', label=HOME)}
     error = row(id='v', subject=SimpleNamespace(kind='mission', id='m'),

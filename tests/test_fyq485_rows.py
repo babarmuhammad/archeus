@@ -94,7 +94,8 @@ def test_pending_reads_repository_heads_outside_the_read_snapshot(home, monkeypa
     db = _Db(writer)
     w = W.World(db, actor=None)
     repo = SimpleNamespace(id='r1', path='/repo', project_id='p1', architecture_state='UNKNOWN',
-                           last_revision=None, evaluated_against=None, last_inspection_id=None)
+                           last_revision=None, evaluated_against=None, last_inspection_id=None,
+                           removed_at=None)
 
     def where(conn, cls, **kw):
         if cls is entities.Repository:

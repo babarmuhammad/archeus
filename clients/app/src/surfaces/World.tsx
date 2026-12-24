@@ -178,6 +178,36 @@ function AddFolder({ project }: { project: Project }) {
   );
 }
 
+const REMOVE_FOLDER_SAYS = 'Archeus stops watching this folder and no longer lists or uses its repositories. Nothing on disk is touched, and their history is kept. A running session is not stopped.';
+const FIRST_FOLDER_SAYS = 'New missions will run in this folder, and its instructions are the ones read. A running session is not stopped.';
+
+function Folders({ project }: { project: Project }) {
+  if (project.root_paths.length < 2) return null;
+  const body = (path: string, key: string) => ({ path, expected_version: project.version, idempotency_key: key });
+  const reread = [paths.listProjects(), paths.getProject(project.id), paths.getProjectClaudeMd(project.id), paths.getLoadedClaudeMd(project.id)];
+  return (
+    <details className="form">
+      <summary>Folders</summary>
+      <p className="hint">New missions run in the first folder, and its instructions are the ones read. To remove it, make another folder the first one.</p>
+      <ul className="list">
+        {project.root_paths.map((root, i) => (
+          <li key={root}>
+            <span className="mono">{root}</span>
+            {i === 0 ? ' (first)' : (
+              <div className="facts">
+                <ActionButton label="Make this the first folder" scope="admin" confirm={FIRST_FOLDER_SAYS} reread={reread}
+                  run={(key) => api.setFirstProjectFolder(send(), project.id, body(root, key))} />
+                <ActionButton label="Remove folder" scope="admin" confirm={REMOVE_FOLDER_SAYS} reread={reread}
+                  run={(key) => api.removeProjectFolder(send(), project.id, body(root, key))} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ProjectPage({ id }: { id: string }) {
   const p = useRead<Project>(paths.getProject(id));
   const changed = useChanged();
@@ -195,6 +225,7 @@ export function ProjectPage({ id }: { id: string }) {
             {x.hidden_at ? <p className="hint">Hidden: it is left out of the lists and pickers. Nothing else changed.</p> : null}
             <HideProject project={x} />
             <AddFolder key={'folder:' + x.id} project={x} />
+            <Folders key={'folders:' + x.id} project={x} />
             <NewSession key={x.id} project={x} />
             <ProjectDefaults key={'defaults:' + x.id} project={x} />
             <Known project={x.id} />

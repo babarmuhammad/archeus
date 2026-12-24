@@ -132,6 +132,10 @@ TYPES = (
      'max_items) — T-1093'),
     ('project.folder_added', 'project', 'user', False,
      'a folder joined an existing project (payload: path, repositories)'),
+    ('project.folder_removed', 'project', 'user', False,
+     'a folder left a project; nothing on disk is touched (payload: path, repositories)'),
+    ('project.first_folder_changed', 'project', 'user', False,
+     'another folder of a project became its first one (payload: path)'),
     ('repository.registered', 'repository', 'system', False, 'a repository joined a project'),
     ('repository.review_requested', 'repository', 'user', False,
      "the user asked for a review of a worktree's changes (payload: tree, of, rules: whether "

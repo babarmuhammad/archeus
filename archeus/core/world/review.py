@@ -164,6 +164,8 @@ def _run(passes, e):
     ended, calls, repo, homes = passes._read(gather)
     if any(p['request'] == e.seq for p in ended):
         return 'already ended'
+    if repo.removed_at:
+        return _end(passes, e, 'unreadable')
     # events are handled in order, so a call for this repository made since the ask and
     # named by no end is this ask's own, cut off by a restart: it is not made again
     named = {p['route_decision_id'] for p in ended}

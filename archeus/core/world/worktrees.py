@@ -668,7 +668,7 @@ def recorded(conn, repo_id):
     """(folder, live executions, open sessions) from Core's records."""
     from ...infra.db import rows
     repo = rows.get(conn, entities.Repository, repo_id)
-    if repo is None:
+    if repo is None or repo.entity.removed_at:
         raise lifecycle.NotFound(repo_id)
     live = [s for s in states.states('execution') if s not in states.terminal('execution')]
     executions = [(r.entity.workdir, {'id': r.entity.id, 'mission_id': r.entity.mission_id,

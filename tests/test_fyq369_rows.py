@@ -172,8 +172,8 @@ def test_commands_are_found_through_a_symlinked_repository(monkeypatch, tmp_path
     _link(str(real), str(link))
     other = tmp_path / 'other'
     other.mkdir()
-    repos = [SimpleNamespace(entity=SimpleNamespace(id='r0', path=str(other))),
-             SimpleNamespace(entity=SimpleNamespace(id='r1', path=str(link)))]
+    repos = [SimpleNamespace(entity=SimpleNamespace(id='r0', path=str(other), removed_at=None)),
+             SimpleNamespace(entity=SimpleNamespace(id='r1', path=str(link), removed_at=None))]
 
     def where(conn, cls, **eq):
         if cls is entities.Repository:
