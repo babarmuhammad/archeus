@@ -1,6 +1,7 @@
 """The native AppContainer bindings (fyq1790). No test here reaches Windows: api() is a recorder
 that raises on a function it was not told about, the three Job and pid readings go to a recording
 boundary (or to isolation's own bindings, each replaced), and WinDLL refuses."""
+import contextlib
 import ctypes as c
 import errno
 import importlib
@@ -298,8 +299,8 @@ def world(monkeypatch):
 ENV = {'b': '2', 'A': '1'}
 
 
-def create(env=ENV, argv=(EXE, '-p', 'a b'), job=55, cwd='C:\\work'):
-    return N.NativeBindings().create_suspended(job, argv, env, cwd, SID)
+def create(env=ENV, argv=(EXE, '-p', 'a b'), job=55, cwd='C:\\work', **extra):
+    return N.NativeBindings().create_suspended(job, argv, env, cwd, SID, **extra)
 
 
 # ── the launch ──
@@ -412,6 +413,77 @@ def test_the_creation_time_is_read_from_the_childs_own_handle(world):
     assert world.seen['times_of'] == world.seen['child'][0]
     assert child.create_time == 0x01DB0000 << 32 | 0x89ABCDEF
     assert Boundary.log == []                       # never looked up by pid
+
+
+# ── the extra handle: Core's end of the execution's pipe (fyq1792) ──
+
+EXTRA = 900
+BEFORE = GOOD.index('CreateProcessW')
+WITH_EXTRA = (GOOD[:BEFORE] + ['SetHandleInformation', 'CreateProcessW', 'SetHandleInformation']
+              + GOOD[BEFORE + 1:])
+
+
+def test_the_extra_handle_is_the_fourth_and_inheritable_for_the_creation_only(world):
+    world.open.add(EXTRA)
+    create(extra=EXTRA)
+    assert world.names == WITH_EXTRA
+    handles = world.seen['entries'][2]
+    assert list((win32_mxc.HANDLE * 4).from_buffer_copy(handles[1])) == [
+        *world.seen['process']['std'], EXTRA]
+    assert handles[2] == 4 * c.sizeof(c.c_void_p)
+    assert [x for x in world.seen['inheritable'] if x[0] == EXTRA] == [(EXTRA, 1, 1),
+                                                                     (EXTRA, 1, 0)]
+    assert EXTRA in world.open                      # the caller's: never closed here
+
+
+def test_without_the_option_the_child_gets_three_and_nothing_else_changes(world):
+    create()
+    assert world.seen['entries'][2][2] == 3 * c.sizeof(c.c_void_p)
+
+
+@pytest.mark.parametrize('bad', [0, -1, True, '7', 7.0])
+def test_a_bad_extra_handle_makes_no_call(world, bad):
+    with pytest.raises(ValueError):
+        create(extra=bad)
+    assert world.calls == []
+
+
+EXTRA_BREAKS = ([(i, 'raise') for i in range(len(WITH_EXTRA))]
+                + [(i, 'refuse') for i, name in enumerate(WITH_EXTRA)
+                   if name not in RELEASES + ('open_stream',)])
+
+
+@pytest.mark.parametrize('at, how', EXTRA_BREAKS,
+                         ids=['%d-%s-%s' % (i, WITH_EXTRA[i], h) for i, h in EXTRA_BREAKS])
+def test_a_failure_with_the_extra_handle_leaves_it_private_and_open(world, at, how):
+    world.open.add(EXTRA)
+    world.broken[at] = how
+    with pytest.raises((Boom, win32_mxc.Win32Error)):
+        create(extra=EXTRA)
+    assert world.open == {EXTRA} and not world.running
+    assert (world.memory, world.lists, world.wrong) == ({}, set(), [])
+    # a restore Windows refuses (or a recorder that raises before it) is the one way the
+    # flag stays: then the call fails, the child is ended and the caller closes the handle
+    if at != BEFORE + 2:
+        flags = [f for h, _, f in world.seen.get('inheritable', []) if h == EXTRA]
+        assert not flags or flags[-1] == 0
+
+
+@pytest.mark.parametrize('refused', [None, BEFORE + 2])
+def test_the_pair_closes_the_lent_handle_exactly_once(world, refused):
+    from archeus.node import appcontainer_pipe
+    world.open.update({EXTRA, 901})
+    pair = appcontainer_pipe.PipePair(world, 901, EXTRA)
+    if refused:
+        world.broken[refused] = 'refuse'            # the restore
+    with contextlib.suppress(win32_mxc.Win32Error):
+        with pair.client() as handle:
+            create(extra=handle)
+    pair.close()
+    pair.close()
+    assert [a for n, a in world.calls if n == 'CloseHandle' and a[0] in (EXTRA, 901)] == [
+        (EXTRA,), (901,)]
+    assert not world.wrong
 
 
 # ── the child ──

@@ -9,9 +9,13 @@ Every Win32 effect goes through the injected bindings; this module makes none it
         any raise the profile it made itself is gone, or named in the error
     delete_profile(name)
     profile_exists(name) -> True or False
-    create_suspended(job, argv, env, cwd, sid) -> child with pid, create_time, stdin, stdout,
-        stderr; raises only when it leaves no process behind, or names in the error the one
-        it could not stop, suspended and in job. The child is in job from its first instant
+    create_suspended(job, argv, env, cwd, sid, extra=None) -> child with pid, create_time,
+        stdin, stdout, stderr. It inherits those three and, when given, the handle `extra`,
+        which is inheritable only inside this call and stays the caller's to close. One
+        exception: when Windows refuses to make it private again the call raises and it is
+        still inheritable, so the caller closes it before any other process creation. Raises only
+        when it leaves no process behind, or names in the error the one it could not stop,
+        suspended and in job. The child is in job from its first instant
         (natively the job-list attribute of the process creation, never a later assignment)
     is_in_job(job, child), resume(child)
     wait(child, timeout) -> exit code, or None while it runs

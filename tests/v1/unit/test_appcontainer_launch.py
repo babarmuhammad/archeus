@@ -55,7 +55,7 @@ class Fake:
         self._hit('profile_exists')
         return name in self.profiles
 
-    def create_suspended(self, job, argv, env, cwd, sid):
+    def create_suspended(self, job, argv, env, cwd, sid, extra=None):
         self._hit('create_suspended')
         self.created, self.running = (argv, env, cwd, sid), True
         self.born_in, self.in_job_members = job, int(bool(self.in_job))

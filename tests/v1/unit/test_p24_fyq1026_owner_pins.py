@@ -26,8 +26,8 @@ def test_the_child_path_holds_no_child_writable_directory(tmp_path):
     assert str(root / 'bin') not in P.child_env(root, 1)['PATH']
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: pipe_acl is prose, not an ACE set a checker can '
-                   'compare; no deny set means no NULL DACL or AppContainer-SID check')
+@pytest.mark.xfail(strict=True, reason='OWNER: pipe_acl states the one admitted entry but no '
+                   'forbidden principals')
 def test_the_pipe_acl_states_its_forbidden_principals_as_data():
     acl = spec.pipe_acl()
     assert isinstance(acl.get('forbid_sids'), tuple) and acl['forbid_sids']
