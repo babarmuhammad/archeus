@@ -16,7 +16,7 @@ HARNESSES = [
 def _app(route, scopes=('observe', 'control'), project=PROJECT, launch=None):
     launch = launch or {'launched': True, 'error': None, 'launch_seq': 1}
     session = {'id': 'ses_1', 'harness_id': 'fake_a', 'mode': 'interactive_attached',
-               'state': 'OPEN', 'cwd': '/work/one', 'version': 1,
+               'state': 'OPEN', 'cwd': '/work/one', 'project_id': 'prj_1', 'version': 1,
                'launch_error': launch['error']}
     app = _StubApp({
         endpoints.get_project('prj_1'): project,
