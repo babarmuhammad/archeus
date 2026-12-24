@@ -1881,6 +1881,9 @@ ISOLATION = 'archeus/node/isolation.py'
 PROFILE_ALLOWED = {
     ISOLATION: ('create_profile', 'delete_profile'),
     'archeus/node/win32_appcontainer.py': ('SIGNATURES',),
+    # slice 5b: the launch's binding contract; both refuse any name but one that
+    # isolation.profile_name writes for an execution or a verification
+    'archeus/node/appcontainer_native.py': ('create_profile', 'delete_profile'),
     'tools/pv20_appc/na_probe.py': ('native_bindings',),
     'tools/pv20_appc/nd0_probe.py': ('native_bindings',),
 }
@@ -2203,6 +2206,15 @@ class TestPhaseAContainment:
         assert _boundary_violations(ast.parse(acl), W32)
         call = 'def f(api):\n    api.CreateAppContainerProfile(a)\n'
         assert _boundary_violations(ast.parse(call), W32)
+
+    def test_the_native_bindings_may_create_and_delete_in_those_two_methods_only(self):
+        rel = 'archeus/node/appcontainer_native.py'
+        for name in ('create_profile', 'delete_profile'):
+            ok = 'def %s(self, api, n):\n    api.DeleteAppContainerProfile(n)\n' % name
+            assert _boundary_violations(ast.parse(ok), rel) == []
+        for name in ('profile_exists', 'create_suspended'):
+            bad = 'def %s(self, api, n):\n    api.CreateAppContainerProfile(n)\n' % name
+            assert _boundary_violations(ast.parse(bad), rel)
 
     def test_a_probe_may_create_its_profile_in_native_bindings_only(self):
         probe = ('def native_bindings():\n'

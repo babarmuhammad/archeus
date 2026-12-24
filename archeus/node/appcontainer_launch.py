@@ -5,13 +5,14 @@ ending or a quarantine.
 Every Win32 effect goes through the injected bindings; this module makes none itself.
 
     create_profile(name) -> (sid, root)     raises when the profile already exists: a
-        binding that reuses one would let this launch delete somebody else's profile
+        binding that reuses one would let this launch delete somebody else's profile. After
+        any raise the profile it made itself is gone, or named in the error
     delete_profile(name)
     profile_exists(name) -> True or False
     create_suspended(job, argv, env, cwd, sid) -> child with pid, create_time, stdin, stdout,
-        stderr; raises only when it leaves no process behind. The child is in job from its
-        first instant (natively the job-list attribute of the process creation, never a
-        later assignment)
+        stderr; raises only when it leaves no process behind, or names in the error the one
+        it could not stop, suspended and in job. The child is in job from its first instant
+        (natively the job-list attribute of the process creation, never a later assignment)
     is_in_job(job, child), resume(child)
     wait(child, timeout) -> exit code, or None while it runs
     terminate(child), close_process(child)
