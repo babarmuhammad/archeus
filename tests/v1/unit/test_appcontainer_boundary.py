@@ -1,16 +1,26 @@
 """AppContainerBoundary over fake bindings and a fake access list: no test here reaches Windows."""
+import contextlib
 import os
+import threading
+from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
+from archeus.core.domain import ids
+from archeus.node import broker as B_
 from archeus.node import appcontainer_boundary as B
+from archeus.node import appcontainer_launch as L
 from archeus.node import isolation as iso
-from archeus.node import mxc_ledger
+from archeus.node import mxc_context, mxc_ledger, staging
+from archeus.node.mxc_context import MxcIsolationContext
 from archeus.node.pv20_switches import Pv20Switches
 from archeus.node.win32_mxc import Win32Error
 
 from .test_pv20_isolation import (FakeBoundary, FakeNode, make_satisfying_request,
                                   new_execution_id, os_tripwire)  # noqa: F401
+from .test_appcontainer_run import Host, Sink
+from .test_pipe_transport import LIMITS, Rig, binding
 
 OPEN = Pv20Switches(**{name: True for name in Pv20Switches.__dataclass_fields__})
 ME = 'S-1-5-21-1-2-3-1001'
@@ -268,7 +278,341 @@ def test_a_boundary_given_nothing_refuses_and_reconciles_nothing():
             getattr(boundary, member)(eid)
 
 
-def test_it_has_no_launch_and_no_capability(tmp_path):
+def test_it_has_no_capability_and_the_mxc_context(tmp_path):
     boundary = make(tmp_path)
-    assert not hasattr(boundary, 'launch') and not hasattr(boundary, 'launch_confined')
+    assert boundary.context is MxcIsolationContext
     assert boundary.id == 'appcontainer' and boundary.capability_grants() == ()
+
+
+# ── the launch ──
+
+#: every name base._isolated_env and base._verifier_env build, but the broker's three and
+#: ARCHEUS_HOOK_CMD
+CORE_NAMES = (
+    'TEMP', 'TMP', 'CLAUDE_CONFIG_DIR', 'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA',
+    'HOMEDRIVE', 'HOMEPATH', 'ARCHEUS_EXECUTION_ID', 'ARCHEUS_HOME', 'ARCHEUS_HOOK_TOKEN',
+    'GIT_CONFIG_NOSYSTEM', 'GIT_TERMINAL_PROMPT', 'GIT_ASKPASS', 'GIT_CONFIG_COUNT',
+    'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'SystemRoot', 'windir', 'SystemDrive', 'ComSpec',
+    'PATH')
+
+
+def environment(tmp_path, folder, path=None):
+    system = tmp_path / 'system'
+    system.mkdir(exist_ok=True)
+    env = {name: 'x' for name in CORE_NAMES}
+    env.update(dict.fromkeys(('TEMP', 'TMP', 'CLAUDE_CONFIG_DIR', 'USERPROFILE', 'HOME',
+                              'APPDATA', 'LOCALAPPDATA'), folder))
+    env['HOMEDRIVE'], env['HOMEPATH'] = os.path.splitdrive(folder)
+    env['SystemRoot'] = str(system)
+    env['PATH'] = str(system) if path is None else path
+    return env
+
+
+class Machine(Host):
+    """The launch's bindings and the boundary's: the profile the launch makes and deletes."""
+
+    def __init__(self, program=lambda ends, killed: 0, **kw):
+        super().__init__(program, **kw)
+
+    def derive_sid(self, name):
+        return 'S-1-15-2-' + name.rpartition('.')[2]
+
+
+@pytest.fixture(autouse=True)
+def no_process_lookup(monkeypatch):
+    monkeypatch.setattr(mxc_context, 'base_create_time', lambda pid: 7)
+
+
+def launchable(tmp_path, host=None, **over):
+    host = host or Machine()
+    boundary = make(tmp_path, bindings=host, watchdog=host, **over)
+    req = make_satisfying_request(new_execution_id(), str(tmp_path / 'x'))
+    sid = boundary.derive_sid(req.execution_id)
+    for g in req.grants:
+        boundary.jobs._part.acl[_key(g.path)] = [(0, sid, MASK[g.access], 3)]
+    authority = iso.Isolation(FakeNode(), boundary=boundary, plan=lambda spec: req)
+    return authority, boundary, req, host
+
+
+def launch(tmp_path, boundary, authority, req, env=None, **kw):
+    profile = authority.establish(req).profile
+    env = environment(tmp_path, req.state_dir) if env is None else env
+    return boundary.launch(['C:\\a.exe'], cwd=req.workspace, env=env, profile=profile,
+                           job=authority.held_job(req.execution_id), stdin=None, stdout=None,
+                           **{'timeout_ms': 30000, **kw})
+
+
+def finish(run):
+    sink = Sink()
+    run.process.attach(sink, lambda size: b'')
+    return run.wait(), sink.data
+
+
+def test_a_run_that_exits_writes_its_completion_and_the_next_one_is_admitted(tmp_path):
+    authority, boundary, req, host = launchable(tmp_path)
+    assert finish(launch(tmp_path, boundary, authority, req))[0] == 0
+    name = mxc_ledger.journal_name(req.execution_id, 1)
+    records, _ = mxc_ledger.read_records(boundary.ledger.journal(name), name)
+    assert records[-1]['op'] == 'completion' and host.profiles == set()
+    assert finish(launch(tmp_path, boundary, authority, req))[0] == 0
+    assert boundary.ledger.journal(mxc_ledger.journal_name(req.execution_id, 2))
+
+
+def test_an_unfinished_generation_starts_nothing(tmp_path):
+    authority, boundary, req, host = launchable(tmp_path)
+    profile = authority.establish(req).profile
+    journal(boundary, req.execution_id)
+    with pytest.raises(iso.IsolationUnavailable, match='generation_unresolved'):
+        boundary.launch(['C:\\a.exe'], cwd=req.workspace,
+                        env=environment(tmp_path, req.state_dir), profile=profile, job='j',
+                        stdin=None, stdout=None, timeout_ms=1000)
+    assert host.created is None
+
+
+def test_the_child_gets_exactly_the_names_core_built(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARCHEUS_TEST_OF_CORES_OWN', 'secret')
+    authority, boundary, req, host = launchable(tmp_path)
+    env = environment(tmp_path, req.state_dir)
+    env['ARCHEUS_HOOK_TOKEN'], env['UNKNOWN'] = 'hook_abc', 'secret'
+    env['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:1'
+    finish(launch(tmp_path, boundary, authority, req, env))
+    built = host.created[1]
+    assert built['ARCHEUS_HOOK_TOKEN'] == 'hook_abc'
+    assert set(built) == set(CORE_NAMES)
+
+
+@pytest.mark.parametrize('name', ['TEMP', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'HOMEPATH'])
+def test_a_folder_variable_outside_the_writable_folders_starts_nothing(tmp_path, name):
+    authority, boundary, req, host = launchable(tmp_path)
+    env = environment(tmp_path, req.state_dir)
+    env[name] = str(tmp_path)
+    with pytest.raises(staging.StageError):
+        launch(tmp_path, boundary, authority, req, env)
+    assert host.created is None
+
+
+def test_the_path_names_only_read_only_stages_and_the_system_folder(tmp_path):
+    authority, boundary, req, host = launchable(tmp_path)
+    env = environment(tmp_path, req.state_dir)
+    good = [req.grant_for('runtime').path, env['SystemRoot']]
+    env['PATH'] = os.pathsep.join(good)
+    finish(launch(tmp_path, boundary, authority, req, env))
+    assert host.created[1]['PATH'] == os.pathsep.join(good)
+    host.created = None
+    for outside in (str(tmp_path), req.workspace):
+        env['PATH'] = os.pathsep.join(good + [outside])
+        with pytest.raises(staging.StageError, match='PATH'):
+            launch(tmp_path, boundary, authority, req, env)
+    assert host.created is None
+
+
+@pytest.mark.parametrize('change', ['link', 'entry'])
+def test_a_granted_folder_that_changed_is_not_resumed(tmp_path, change):
+    host = Machine()
+    authority, boundary, req, host = launchable(tmp_path, host)
+    outside = tmp_path / 'outside.txt'
+    outside.write_text('x')
+    folder = req.grant_for('hook').path
+
+    def spoil():
+        if change == 'link':
+            os.link(outside, os.path.join(folder, 'second-name'))
+        else:
+            boundary.jobs._part.acl[_key(folder)] = []
+    host.at['create_suspended'] = spoil
+    with pytest.raises(iso.IsolationUnavailable, match='grant_lost'):
+        launch(tmp_path, boundary, authority, req)
+    assert 'resume' not in host.log and all(f.closed for f in host.parents)
+
+
+def test_nothing_is_created_without_a_deadline_a_profile_or_the_switch(tmp_path):
+    authority, boundary, req, host = launchable(tmp_path)
+    with pytest.raises(iso.IsolationUnavailable, match='run_timeout'):
+        launch(tmp_path, boundary, authority, req, timeout_ms=None)
+    with pytest.raises(iso.IsolationUnavailable, match='profile_unknown'):
+        boundary.launch(['C:\\a.exe'], cwd=req.workspace, env={}, profile='other', job='j',
+                        stdin=None, stdout=None, timeout_ms=1000)
+    boundary.switches = Pv20Switches()
+    with pytest.raises(iso.IsolationUnavailable):
+        boundary.launch(['C:\\a.exe'], cwd=req.workspace, env={}, profile='other', job='j',
+                        stdin=None, stdout=None, timeout_ms=1000)
+    assert host.created is None
+
+
+def test_the_context_runs_it_and_the_stream_file_has_the_output(tmp_path):
+    big = b'#' * (1 << 20)          # many times what a pipe buffer holds
+
+    def program(ends, killed):
+        view = memoryview(ends.stdin.read(100) + big)
+        while view:
+            view = view[ends.stdout.write(view):]
+        ends.stderr.write(b'|err')
+        return 0
+    authority, boundary, req, host = launchable(tmp_path, Machine(program))
+    paths = SimpleNamespace(prompt=str(tmp_path / 'prompt'), stream=str(tmp_path / 'stream'))
+    (tmp_path / 'prompt').write_bytes(b'hello')
+    context = boundary.context(authority, replace(req, limits=(('timeout_s', 30),)))
+    child, _ = context.launch(['C:\\a.exe'], cwd=req.workspace,
+                              env=environment(tmp_path, req.state_dir), paths=paths)
+    assert child.wait(10) == 0 and child.fault is None
+    with open(paths.stream, 'rb') as f:
+        assert sorted(f.read()) == sorted(b'hello|err' + big)
+
+
+def verify_request(tmp_path):
+    def d(name):
+        (tmp_path / name).mkdir(exist_ok=True)
+        return str(tmp_path / name)
+    checkout = d('checkout')
+    grants = (iso.Grant(checkout, 'rw', 'checkout'), iso.Grant(d('scratch'), 'rw', 'scratch'),
+              iso.Grant(d('toolchain'), 'rx', 'toolchain'))
+    return iso.IsolationRequest(
+        execution_id=iso.Principal('verify', ids.new_id('verification'), 0).key,
+        workspace=checkout, grants=grants, core_state=d('core_state'), state_dir='',
+        mailbox='', response='', sentinel='', spawn_config='', broker='')
+
+
+@pytest.mark.parametrize('outside', [False, True])
+def test_a_confined_check_gives_its_exit_code_and_output_through_run_confined(
+        tmp_path, monkeypatch, outside):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))
+
+    def program(ends, killed):
+        ends.stdout.write(b'checked')
+        return 3
+    host = Machine(program)
+    boundary = make(tmp_path, bindings=host, watchdog=host)
+    req = verify_request(tmp_path)
+    sid = boundary.derive_sid(req.execution_id)
+    for g in req.grants:
+        boundary.jobs._part.acl[_key(g.path)] = [(0, sid, MASK[g.access], 3)]
+    authority = iso.Isolation(FakeNode(), boundary=boundary, plan=lambda spec: req)
+    scratch, tools = req.grant_for('scratch').path, req.grant_for('toolchain').path
+    env = environment(tmp_path, scratch,
+                      os.pathsep.join([tools, str(tmp_path)]) if outside else tools)
+    for name in [n for n in env if n.startswith(('ARCHEUS', 'GIT', 'CLAUDE'))]:
+        del env[name]
+    for name in ('stdin', 'out.log'):       # run_confined's caller creates both
+        (tmp_path / name).write_bytes(b'')
+    result = authority.run_confined(
+        req, ['C:\\a.exe'], env=env, timeout=30, out_path=str(tmp_path / 'out.log'),
+        stdin_path=str(tmp_path / 'stdin'), record=lambda r: None, keep=100)
+    if outside:
+        assert result['error'].startswith('launch_failed') and host.created is None
+    else:
+        assert result['error'] is None, result['error']
+        assert (result['exit_code'], result['output']) == (3, b'checked')
+
+
+class Broker:
+    def __init__(self, log, address):
+        self.log, self.address = log, address
+
+    def reach(self, key):
+        self.log.append('reach')
+        return self.address
+
+    def revoke(self, key):
+        self.log.append('revoke')
+
+
+class Pair:
+    def __init__(self, log):
+        self.log, self.closed = log, False
+
+    @contextlib.contextmanager
+    def client(self):
+        yield 99
+
+    def close(self):
+        self.log.append('close')
+        self.closed = True
+
+
+class Transport:
+    def __init__(self, log, address='p1'):
+        self.log, self.broker = log, Broker(log, address)
+        self.one = Pair(log)
+
+    def pair(self, address):
+        self.log.append('pair')
+        return self.one
+
+    def serve(self, address, requester):
+        self.log.append('serve')
+
+
+def test_the_pipe_is_served_before_the_start(tmp_path):
+    host = Machine()
+    transport = Transport(host.log)
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
+    run = launch(tmp_path, boundary, authority, req)
+    wanted = ['reach', 'pair', 'serve', 'create_profile', 'create_suspended', 'resume']
+    assert [c for c in host.log if c in wanted] == wanted
+    assert host.extra == 99 and host.created[1]['ARCHEUS_PIPE_HANDLE'] == '99'
+    finish(run)
+    assert transport.one.closed and 'revoke' in host.log
+
+
+@pytest.mark.parametrize('step', ['create_profile', 'create_suspended', 'is_in_job', 'resume'])
+def test_a_refused_start_closes_the_pair_and_leaves_nothing(tmp_path, step):
+    host = Machine(fail=step)
+    transport = Transport(host.log)
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
+    before = set(threading.enumerate())
+    with pytest.raises(iso.IsolationUnavailable):
+        launch(tmp_path, boundary, authority, req)
+    assert transport.one.closed and all(f.closed for f in host.parents)
+    host.killed.set()
+    for t in set(threading.enumerate()) - before:
+        t.join(10)
+    assert set(threading.enumerate()) <= before
+
+
+def test_a_start_refused_before_it_began_closes_the_pair(tmp_path):
+    host = Machine()
+    transport = Transport(host.log)
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
+    profile = authority.establish(req).profile
+    with pytest.raises(L.LaunchError, match='Job'):
+        boundary.launch(['C:\\a.exe'], cwd=req.workspace,
+                        env=environment(tmp_path, req.state_dir), profile=profile, job=None,
+                        stdin=None, stdout=None, timeout_ms=1000)
+    assert transport.one.closed and 'revoke' in host.log and host.created is None
+
+
+@pytest.mark.parametrize('step', ['serve', 'create_suspended', 'resume', 'no job'])
+def test_a_refused_start_on_the_real_transport_leaves_no_thread_and_no_pipe(
+        tmp_path, monkeypatch, step):
+    host = Machine(fail=step)
+    rig = Rig()
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=rig.transport)
+    profile = authority.establish(req).profile
+    rig.broker.issue(binding(execution_id=req.execution_id, principal=profile, limits=LIMITS))
+    if step == 'serve':
+        def refuse(*a):
+            raise B_.BrokerUnavailable('refused')
+        monkeypatch.setattr(rig.transport, 'serve', refuse)
+    before = set(threading.enumerate())
+    try:
+        with pytest.raises(Exception):
+            boundary.launch(['C:\\a.exe'], cwd=req.workspace,
+                            env=environment(tmp_path, req.state_dir), profile=profile,
+                            job=None if step == 'no job' else 'j', stdin=None, stdout=None,
+                            timeout_ms=30000)
+        assert rig.pairs[0].closed and rig.broker.reach(req.execution_id) is None
+        host.killed.set()
+        for t in set(threading.enumerate()) - before:
+            t.join(10)
+        assert set(threading.enumerate()) <= before
+    finally:
+        rig.broker.close()
+
+
+def test_no_grant_means_no_pipe(tmp_path):
+    host = Machine()
+    transport = Transport(host.log, address=None)
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
+    finish(launch(tmp_path, boundary, authority, req))
+    assert 'pair' not in host.log and 'revoke' not in host.log
+    assert 'ARCHEUS_PIPE_HANDLE' not in host.created[1]

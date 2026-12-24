@@ -9,9 +9,15 @@ import os
 from archeus.node import broker
 
 CAPABILITIES = ()
-#: the three home folders: without them Windows refuses to start the container (error 203,
-#: N-a run 1). The caller points them into the container's own profile folder
-ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA')
+#: what base._isolated_env and base._verifier_env build, without the broker's three loopback
+#: variables (ADR-0054 decision 3) and the fake harness's ARCHEUS_HOOK_CMD. Without the three
+#: home folders Windows refuses to start the container (error 203, N-a run 1).
+#: appcontainer_boundary checks where the folders point
+ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
+                 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'CLAUDE_CONFIG_DIR', 'WINDIR', 'SYSTEMDRIVE',
+                 'COMSPEC', 'ARCHEUS_EXECUTION_ID', 'ARCHEUS_HOME', 'ARCHEUS_HOOK_TOKEN',
+                 'GIT_CONFIG_NOSYSTEM', 'GIT_TERMINAL_PROMPT', 'GIT_ASKPASS',
+                 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')
 
 
 #: FILE_GENERIC_READ | FILE_GENERIC_WRITE: what GR and GW of pipe_sddl are expected to map to
