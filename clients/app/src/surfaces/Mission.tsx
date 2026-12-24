@@ -75,6 +75,8 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
 export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {
   max_cost_band?: string | null;
   max_parallel?: number | null;
+  /** when they were last set */
+  since?: number;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
   directives?: { key: string; id: string; message_id: string }[];
   /** the entries copied from the project when the mission was made (ADR-0041 §4) */
@@ -251,7 +253,7 @@ function Outcome({ m }: { m: Mission }) {
             ['Resource preferences', <PrefsText p={(m.resource_preferences ?? {}) as Prefs} />],
           ]}
         />
-        <ResourcePreferences m={m} />
+        <RoutingPreferences m={m} />
       </Section>
     </>
   );
@@ -286,10 +288,35 @@ export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; set
   );
 }
 
+/** A save replaces every preference, so a form filled before they were set elsewhere (a choice
+ * made in the chat) cannot be saved: it would silently take that choice back. */
+function RoutingPreferences({ m }: { m: Mission }) {
+  const since = ((m.resource_preferences ?? {}) as Prefs).since ?? 0;
+  const [filled, setFilled] = useState<number | null>(null);
+  if (filled === null)
+    return (
+      <button type="button" className="btn link" onClick={() => setFilled(since)}>
+        Set routing preferences…
+      </button>
+    );
+  return (
+    <>
+      {since !== filled ? (
+        <p className="warn" role="status">
+          The preferences changed while this form was open.{' '}
+          <button type="button" className="btn link" onClick={() => setFilled(since)}>
+            Show the current ones
+          </button>
+        </p>
+      ) : null}
+      <ResourcePreferences key={filled} m={m} old={since !== filled} done={() => setFilled(null)} />
+    </>
+  );
+}
+
 /** Preferences the router reads (P10): separate harness and account lists and
  * a cost ceiling — never a merged "model" picker; the router still decides. */
-function ResourcePreferences({ m }: { m: Mission }) {
-  const [open, setOpen] = useState(false);
+function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done: () => void }) {
   const [f, setF] = useState(() => {
     const p = (m.resource_preferences ?? {}) as Prefs;
     return {
@@ -301,12 +328,6 @@ function ResourcePreferences({ m }: { m: Mission }) {
       max_parallel: String(p.max_parallel ?? ''),
     };
   });
-  if (!open)
-    return (
-      <button type="button" className="btn link" onClick={() => setOpen(true)}>
-        Set routing preferences…
-      </button>
-    );
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
       <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
@@ -318,6 +339,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
       <ActionButton
         label="Save preferences"
         scope="admin"
+        disabled={old ? 'The preferences changed since this form was filled.' : null}
         run={(key) =>
           api.setMissionResources(send(), m.id, {
             idempotency_key: key,
@@ -331,7 +353,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
           })
         }
         reread={[paths.getMission(m.id)]}
-        onDone={() => setOpen(false)}
+        onDone={done}
       />
     </form>
   );
