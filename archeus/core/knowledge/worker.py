@@ -6,6 +6,7 @@ once, handler outside any transaction) that turns five facts into passes.
 | `repository_inspection.state_changed` to COMPLETED | the project's initial knowledge pass, once per project |
 | `meeting.imported` | decision candidates from the notes |
 | `mission.state_changed` to COMPLETED or FAILED | lessons, once per mission |
+| `repository.review_requested` (the user's ask) | one review of a worktree's changes (`world.review`) |
 | `provider_terms.decided` permitting headless use | every pass still gated by ADR-0021, again |
 | `project.consolidation_requested` (the user's ask) | one consolidation, CONSOLIDATIONS_PER_DAY per project |
 
@@ -28,6 +29,7 @@ from ...node.isolation import IsolationClosed
 from ..application import calls as C
 from ..domain import entities
 from ..redact import redact
+from ..world import review
 
 log = logging.getLogger('archeus.core')
 
@@ -96,6 +98,8 @@ class Knowledge:
             return self._once('lesson', 'mission', e.subject.id, self.passes.lessons)
         if e.type == 'project.consolidation_requested':
             return self._consolidate(e.subject.id, e.payload['max_items'], e.at)
+        if e.type == 'repository.review_requested':
+            return 'review:%s' % review.run(self.passes, e)
         if e.type == 'provider_terms.decided' and e.payload.get('headless') == 'permitted':
             return self._rerun_gated()
         return ''

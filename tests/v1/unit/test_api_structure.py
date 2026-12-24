@@ -97,6 +97,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'req.api.missions.resume', 'req.api.missions.resume_all',
                        'req.api.work.cancel_task', 'req.api.work.edit_plan', 'resources.register_account', 'resources.set_account_enabled',
                        'resources.set_mission_resources', 'resources.set_resource_policy',
+                       'reviews.request_review',
                        'sessions.archive', 'sessions.close', 'sessions.link', 'sessions.rename',
                        'verification.abandon_integration',
                        'world.ack_digest',
@@ -387,6 +388,13 @@ FYQ1788 = {('POST', '/v1/projects/{id}/defaults', 'admin', 'required')}   # ADR-
 FYQ1796 = {('GET', '/v1/projects/{id}/claude-md/loaded', 'admin', None)}
 
 
+FYQ1791 = {('GET', '/v1/repositories/{id}/worktrees', 'control', None),
+           ('GET', '/v1/repositories/{id}/worktrees/diff', 'control', None)}
+
+#: P22 row 48 (fyq1795): the user's ask for a review of a worktree's changes
+FYQ1795 = {('POST', '/v1/repositories/{id}/worktrees/review', 'control', 'required')}
+
+
 def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     """L2, and P9's E4 / P10's / P11's / P12's / P13's / P14's / P15's boundary:
     no `retry` (P12 did not build it, p12-design-gate D17), no event append or
@@ -396,7 +404,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788 | FYQ1796)
+              | FYQ1788 | FYQ1791 | FYQ1795 | FYQ1796)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

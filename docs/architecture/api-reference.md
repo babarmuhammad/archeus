@@ -59,6 +59,9 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/world/graph` | observe | — | `focus`, `depth`, `limit` | — | `WorldGraph` |
 | GET | `/v1/repositories/{id}/graph` | observe | — | `focus`, `depth`, `limit` | — | `RepositoryGraph` |
 | GET | `/v1/repositories/{id}/inspections` | observe | — | `limit` | — | `InspectionList` |
+| GET | `/v1/repositories/{id}/worktrees` | control | — | — | — | `WorktreeList` |
+| GET | `/v1/repositories/{id}/worktrees/diff` | control | — | `tree`, `of` | — | `WorktreeDiff` |
+| POST | `/v1/repositories/{id}/worktrees/review` | control | required | — | `ReviewWorktreeRequest` | `WorktreeReviewRequested` |
 | GET | `/v1/digest` | observe | — | — | — | `Digest` |
 | POST | `/v1/digest/ack` | control | — | — | `AckDigestRequest` | `Acked` |
 | GET | `/v1/context/{id}` | observe | — | — | — | `ContextPackage` |
@@ -2130,6 +2133,33 @@ interface Review {
 }
 ```
 
+### `ReviewDone`
+
+```ts
+interface ReviewDone {
+  at: string;
+  head: string;
+  summary: string;
+  moved: boolean | null;
+  findings: ReviewFinding[];
+  notes: string[];
+}
+```
+
+### `ReviewFinding`
+
+```ts
+interface ReviewFinding {
+  file: string;
+  line: number | null;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  confidence: number;
+  summary: string;
+  detail: string;
+}
+```
+
 ### `ReviewList`
 
 ```ts
@@ -2604,6 +2634,113 @@ interface Worker {
 }
 ```
 
+### `Worktree`
+
+```ts
+interface Worktree {
+  id: string;
+  name: string;
+  path: string;
+  branch: string;
+  head: string;
+  main: boolean;
+  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'windows_only';
+  behind_links: string[];
+  detached: boolean;
+  unborn: boolean;
+  locked: boolean;
+  changed: number | null;
+  changed_cut: boolean;
+  ahead: number | null;
+  behind: number | null;
+  against: string | null;
+  executions: {
+    id: string;
+    mission_id: string;
+    state: string;
+  }[];
+  sessions: {
+    id: string;
+    state: string;
+    title: string;
+  }[];
+}
+```
+
+### `WorktreeDiff`
+
+```ts
+interface WorktreeDiff {
+  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main' | 'missing' | 'alternates' | 'windows_only';
+  of: 'working' | 'staged' | 'branch';
+  lines: Array<{
+    kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
+    text: string;
+  }>;
+  omitted: number;
+  cut_lines: number;
+  files_omitted: number;
+  cut: boolean;
+  head: string;
+  review?: WorktreeReview | null;
+  files: Array<{
+    name: string;
+    shown: boolean;
+    kind: 'changed' | 'new' | 'deleted' | 'untracked' | 'conflicted' | 'submodule' | 'mode' | 'not_text' | 'behind_link';
+  }>;
+}
+```
+
+### `WorktreeList`
+
+```ts
+interface WorktreeList {
+  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable' | 'alternates';
+  trees: Worktree[];
+  overlaps: {
+    a: string;
+    b: string;
+    count: number;
+    files: string[];
+  }[];
+  overlaps_unknown: string[];
+  trees_cut: boolean;
+  time_cut: boolean;
+  new_files_counted: boolean;
+  bounds: {
+    trees: number;
+    files: number;
+    seconds: number;
+  };
+}
+```
+
+### `WorktreeReview`
+
+```ts
+interface WorktreeReview {
+  state: 'pending' | 'ok' | 'capped' | 'stopped' | 'gated' | 'unavailable' | 'failed' | 'invalid' | 'nothing' | 'unreadable';
+  says: string;
+  at: string;
+  review: ReviewDone | null;
+  withheld: {
+    at: string;
+    says: string;
+  } | null;
+}
+```
+
+### `WorktreeReviewRequested`
+
+```ts
+interface WorktreeReviewRequested {
+  repository_id: string;
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
+  seq: number;
+}
+```
+
 ### `WorldGraph`
 
 ```ts
@@ -2798,6 +2935,16 @@ interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
   spec?: Record<string, unknown> | null;
+  idempotency_key: string;
+}
+```
+
+### `ReviewWorktreeRequest`
+
+```ts
+interface ReviewWorktreeRequest {
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
   idempotency_key: string;
 }
 ```

@@ -66,7 +66,7 @@ from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, live, loadable, optins, sessions
-from ..core.application import instructions, updates, verification
+from ..core.application import instructions, reviews, updates, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
@@ -74,6 +74,7 @@ from ..infra import folders
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
+from ..core.world import worktrees
 from ..core.domain import entities, ids
 from ..infra.artifacts import store as artifacts
 from ..infra.eventlog import outbox
@@ -455,6 +456,32 @@ def list_inspections(req):
         raise Invalid('limit', 'is 1..500')
     with req.api.db.read() as conn:
         return 200, {'inspections': world_status.inspections(conn, req.params['id'], limit)}
+
+
+def repository_worktrees(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        path, executions_, sessions_ = worktrees.recorded(conn, req.params['id'])
+    return 200, worktrees.listing(req.params['id'], path, executions_, sessions_, shown)
+
+
+def repository_worktree_diff(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        path = worktrees.recorded(conn, req.params['id'])[0]
+    tree, of = _one(req.query, 'tree') or '', _one(req.query, 'of') or ''
+    got = worktrees.diff(req.params['id'], path, tree, of, shown)
+    with req.api.db.read() as conn:
+        got['review'] = reviews.view(conn, req.params['id'], tree, of, got, shown,
+                                     'admin' in req.principal['scopes'])
+    return 200, got
+
+
+def review_worktree(req):
+    b = req.body
+    return 200, req.run(reviews.request_review, {
+        'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of'],
+        'rules': 'admin' in req.principal['scopes']})       # the scope that reads a CLAUDE.md
 
 
 def _graph_bounds(req, default_depth):
@@ -1526,6 +1553,12 @@ ROUTES = (
           'RepositoryGraph'),
     Route('GET', '/v1/repositories/{id}/inspections', list_inspections, 'observe', None, None,
           'InspectionList'),
+    Route('GET', '/v1/repositories/{id}/worktrees', repository_worktrees, 'control', None,
+          None, 'WorktreeList'),
+    Route('GET', '/v1/repositories/{id}/worktrees/diff', repository_worktree_diff, 'control',
+          None, None, 'WorktreeDiff'),
+    Route('POST', '/v1/repositories/{id}/worktrees/review', review_worktree, 'control',
+          'required', schemas.WORKTREE_REVIEW, 'WorktreeReviewRequested'),
     Route('GET', '/v1/digest', digest, 'observe', None, None, 'Digest'),
     Route('POST', '/v1/digest/ack', ack_digest, 'control', None, schemas.ACK, 'Acked'),
     # ── context (P5) ──
@@ -1749,6 +1782,8 @@ _NAMED = {
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript', 'GET /v1/accounts/{id}/conversations',
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
+        'GET /v1/repositories/{id}/worktrees', 'GET /v1/repositories/{id}/worktrees/diff',
+        'POST /v1/repositories/{id}/worktrees/review',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
@@ -1778,6 +1813,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions/{id}/file-versions/diff': ('file', 'from_v', 'to_v'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
+         '/v1/repositories/{id}/worktrees/diff': ('tree', 'of'),
          '/v1/opt-ins/available': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),
          '/v1/projects/{id}/claude-md': ('version',),

@@ -188,6 +188,12 @@ def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
         return ''
     if clean is not None:
         ta, tb = clean(ta), clean(tb)
+    name = os.path.basename(path)
+    return unified(ta, tb, name + "@v%s" % a, name + "@v%s" % b)
+
+
+def unified(ta, tb, name_a, name_b):
+    """Unified diff of two whole texts, in bounded time; '' when they are the same."""
     import io
     # newline='\n' only: splitlines() also breaks on form feed and U+2028, which made a
     # content line look unterminated
@@ -201,8 +207,7 @@ def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
         if l.endswith('\n'):
             return prefix + l
         return prefix + l + '\n\\ No newline at end of file\n'
-    out = [f'--- {render.clean(os.path.basename(path) + "@v%s" % a)}\n',
-           f'+++ {render.clean(os.path.basename(path) + "@v%s" % b)}\n']
+    out = [f'--- {render.clean(name_a)}\n', f'+++ {render.clean(name_b)}\n']
     for g in groups:
         out.append('@@ -%s +%s @@\n' % (_hunk_range(g[0][1], g[-1][2]),
                                        _hunk_range(g[0][3], g[-1][4])))

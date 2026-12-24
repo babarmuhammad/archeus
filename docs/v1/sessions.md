@@ -271,3 +271,50 @@ To see usage:
 ```
 archeus top --once [--by account|mission|pass]
 ```
+
+## Worktrees of a repository
+
+A project's page lists, for each of its repositories, its git worktrees: each
+one's name and branch, how many files changed, how many commits it is ahead of
+and behind the main worktree (the main one: against its upstream), whether an
+execution or an open session works there, and which worktrees changed the same
+files. In the terminal, choose Worktrees on the project's page. When there are
+more than 32, the most recently used are listed.
+
+Open a worktree to read its changes in one of three ways: the working tree (not
+staged, with new files named), what is staged, or the branch's commits against
+the main worktree. It is read only: nothing is merged, removed or refreshed.
+Secrets and home folders are masked, and reading needs the `control` scope.
+
+**Review these changes**, under a comparison, makes one model call of Archeus's
+own, without tools, on the masked text you see (at most 60,000 characters). The
+project's `CLAUDE.md` (at most 8,000) goes with it only when the asking device
+holds `admin`, the scope that reading it needs, because an answer can quote it; a
+review made with it is likewise read only with `admin`, and another device is told
+that it exists and when, and sees the newest one made without it. It lists what the model is at least
+80% sure of, by severity, with file and line. That is a machine's opinion, not an
+approval, and nothing it says starts, approves or changes anything. The answer
+says what was not sent. It needs the `control` scope, an account you have
+permitted for Archeus's own calls, and is made at most 10 times a day for each
+project. The last review of each worktree and comparison is kept as long as
+Core's events are (180 days), says when the changes have moved since, and
+nothing is written into the repository.
+
+The list does not count new files that were never added, so they are also not in
+its count of shared files. The working tree comparison finds them itself,
+leaving out ignored files, folders that are links and folders that hold another
+`.git`. It does not compare submodules; the staged and branch comparisons show a
+changed submodule pointer.
+
+Nothing outside the repository is shown. A folder inside a worktree that is a
+junction or link is named and not looked into. A worktree that is gone, bare, on
+a network path, behind a link, or that git cannot read says so. So does a
+repository whose git folder holds a link, or that borrows objects from another
+one (`objects/info/alternates`). A repository whose own git settings include
+another file is not read. A network path is never looked at. Lists and diffs are
+bounded, and say where they stopped.
+
+Git runs with the repository's own settings only, so none of your global git
+settings apply: a checkout that relies on a global line-ending setting can show
+files as changed. This works on Windows; elsewhere the page says Archeus reads
+worktrees on Windows only for now.
