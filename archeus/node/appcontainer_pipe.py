@@ -155,7 +155,25 @@ def open_pair(name):
         return PipePair(api, server, client)
 
 
-class PipePair:
+class _Closed:
+    """Closes a handle once. A refusal is final, the handle is not ours to name again, so
+    every later close raises it too: whoever closes last must not take it for clean."""
+    _refusal = None
+
+    def _shut(self, handle):
+        if handle is not None:
+            try:
+                _check(self._api.CloseHandle(handle), 'CloseHandle')
+            except Exception as err:
+                self._refusal = err
+                raise
+
+    def _still_refused(self):
+        if self._refusal is not None:
+            raise PipeRefused('a handle of the pipe was not closed') from self._refusal
+
+
+class PipePair(_Closed):
     def __init__(self, api, server, client):
         self._api, self._client, self._lent = api, client, False
         self._lock = threading.Lock()
@@ -176,11 +194,7 @@ class PipePair:
             if mine:
                 with self._lock:
                     handle, self._client = self._client, None
-                self._close(handle)
-
-    def _close(self, handle):
-        if handle is not None:
-            _check(self._api.CloseHandle(handle), 'CloseHandle')
+                self._shut(handle)
 
     def close(self):
         """Both ends, each once. A lent client end is left to its borrower: a creation may
@@ -190,12 +204,13 @@ class PipePair:
             if not self._lent:
                 handle, self._client = self._client, None
         try:
-            self._close(handle)
+            self._shut(handle)
         finally:
             self.server.close()
+        self._still_refused()
 
 
-class PipeStream(io.RawIOBase):
+class PipeStream(_Closed, io.RawIOBase):
     """The server end. Every read and write is overlapped and issued under the lock, so
     close() cancels all that exist and no new one starts; the handle is closed by close()
     when none is running and otherwise by the last one out."""
@@ -279,13 +294,12 @@ class PipeStream(io.RawIOBase):
 
     def _release(self):
         handle, self._handle = self._handle, None
-        if handle is not None:
-            _check(self._api.CloseHandle(handle), 'CloseHandle')
+        self._shut(handle)
 
     def close(self):
         with self._lock:
             if self._handle is None:
-                return
+                return self._still_refused()
             self._ending = True
             if not self._running:
                 self._release()

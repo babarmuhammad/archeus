@@ -83,7 +83,8 @@ class PipeTransport:
 
     def _end(self, endpoint):
         """Never raises: one pipe that Windows will not close must not keep the next grant
-        open. The launch closes its pair again, and there a refusal counts."""
+        open. The pair raises the refusal again when the launch closes it, and there it counts;
+        only the log has it when the last read was still to return then, or no launch came."""
         with self._lock:
             channel = endpoint.channel
         if channel is not None:

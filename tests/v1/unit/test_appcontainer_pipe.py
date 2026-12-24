@@ -460,6 +460,16 @@ def test_a_pair_closed_unused_closes_each_end_once(world, P):
     world.assert_nothing_left()
 
 
+@pytest.mark.parametrize('end', ['client', 'server'])
+def test_a_refused_close_is_told_to_everyone_who_closes_after(world, P, end):
+    pair = P.open_pair(NAME)
+    world.broken[len(world.calls) + (end == 'server')] = 'refuse'
+    for _ in range(3):              # the first may be the broker's, which only logs it
+        with pytest.raises((P.Win32Error, P.PipeRefused)):
+            pair.close()
+    assert not world.open and not world.wrong
+
+
 def test_a_close_while_the_handle_is_lent_leaves_it_to_the_borrower(world, P):
     pair = P.open_pair(NAME)
     with pair.client() as handle:

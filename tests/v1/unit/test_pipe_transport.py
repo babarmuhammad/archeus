@@ -1,17 +1,19 @@
 """The broker's transport over an execution's one pipe (ADR-0054 slice 5b), joined with the real
 broker, channel and launch. The pair of handles and every Win32 effect are fakes."""
 import contextlib
+import json
 import logging
 import threading
 
 import pytest
 
 from archeus.node import broker as B
+from archeus.node import mxc_ledger
 from archeus.node import pipe_channel as wire
 from archeus.node import pipe_transport as P
 from archeus.node.appcontainer_launch import PIPE_VARIABLE
 from v1.unit.test_appcontainer_launch import Fake, make as launch_of
-from v1.unit.test_broker_gaps import UPSTREAM_KEY, Resp, binding, request
+from v1.unit.test_broker_gaps import MODEL, UPSTREAM_KEY, Resp, binding, request
 from v1.unit.test_pipe_channel import WAIT, Relay
 
 pytestmark = pytest.mark.filterwarnings('error::pytest.PytestUnhandledThreadExceptionWarning')
@@ -259,6 +261,36 @@ def test_a_pair_that_will_not_close_still_stops_answering(rig):
     r.transport.serve(address, lambda: 'archeus.exec.e1')
     r.broker.revoke('e1')
     assert r.pairs[0].server.closed
+
+
+def test_the_launch_is_no_clean_end_when_the_broker_met_the_refusal_first(rig, tmp_path):
+    r, f = rig(), Fake()
+    r.refuses = True
+    _, _, address = r.issue()
+    launch = launch_of(tmp_path, f, broker=r.broker, pipe=r.transport.pair(address))
+    r.transport.serve(address, launch.requester)
+    launch.start(job='job')
+    launch.cancel()
+    assert launch.end_state['state'] == mxc_ledger.DEAD_UNVERIFIED and f.profiles
+
+
+def test_a_request_as_long_as_the_grant_allows_and_two_at_once_get_through(rig):
+    both = threading.Barrier(2, timeout=WAIT)
+
+    def send(*a):
+        both.wait()                 # neither is answered before the other arrived
+        return Resp(chunks=[b'ok'])
+    limits = B.BrokerLimits(max_requests=9, max_body=3000)
+    r = rig(send=send)
+    token, _, _, address = r.broker.issue(binding(
+        execution_id='e1', principal='archeus.exec.e1', limits=limits))
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    body = json.dumps({'model': MODEL, 'pad': ''}).encode()
+    body = body[:-2] + b'x' * (3000 - len(body)) + body[-2:]
+    relay = r.pairs[0].server
+    for sid in (1, 2):
+        relay.ask(sid, request(token=token, body=body).read())
+    assert [status(relay.answer(sid)[0]) for sid in (1, 2)] == [b'200', b'200']
 
 
 def test_a_pipe_that_will_not_close_does_not_keep_the_other_grants(rig, caplog):
