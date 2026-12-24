@@ -793,7 +793,8 @@ def test_a_core_without_an_activation_joins_its_workers_under_the_budget(quiet_c
     core.exec = SimpleNamespace(stop=lambda: None,
                                 join=lambda t: timeouts.append(t) or False)
     core.stop()
-    assert len(timeouts) == 1 and 0.0 <= timeouts[0] <= runtime.QUIESCE_S
+    # (now + limit) - now can be one rounding step above the limit
+    assert len(timeouts) == 1 and 0.0 <= timeouts[0] <= runtime.QUIESCE_S + 1e-6
 
 
 def test_no_listener_is_bound_after_the_activation_closed(candidate, quiet_core):

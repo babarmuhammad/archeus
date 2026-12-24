@@ -4,7 +4,6 @@ temporary user home with stubbed executables; the terminal only records."""
 
 import os
 import shutil
-import tempfile
 import threading
 import time
 
@@ -39,7 +38,7 @@ def x(db, tmp_path, monkeypatch):
     monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(user / '.claude'))
     monkeypatch.setattr(config, 'config_dir', str(user / '.claude'))
     for var in ('ARCHEUS_HOME', 'CLAUDE_CONFIG_DIR'):
-        assert os.path.realpath(os.environ[var]).startswith(os.path.realpath(tempfile.gettempdir()))
+        assert os.path.realpath(os.environ[var]).startswith(os.path.realpath(tmp_path))
     for a in (ClaudeCodeSessions(), PiSessions()):
         assert a._home(None).startswith(str(user))
     rig = Rig(db)
