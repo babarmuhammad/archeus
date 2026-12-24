@@ -149,12 +149,13 @@ def test_each_driver_key_is_emptied_by_its_own_pin_before_the_requested_argument
     """local.py:1919 — `pins += ['-c', name.strip() + '=']` for every enumerated key, in
     enumeration order, before `list(args)`. The spellings are kept, and a driver named
     only by its key is emptied even though the repository sets it to a command."""
-    keys = b'filter.lfs.clean\nmerge.x.driver\ndiff.y.textconv\n'
+    keys = b'filter.lfs.clean\0merge.x.driver\0diff.y.textconv\0'
     calls = _fake(monkeypatch, lambda argv: _reply(argv, drivers=(0, keys)))
     local._project_git(_root(tmp_path), ['status', '--porcelain'])
     final = calls[-1][0]
-    assert final[-8:] == ['-c', 'filter.lfs.clean=', '-c', 'merge.x.driver=', '-c',
-                          'diff.y.textconv=', 'status', '--porcelain']
+    assert final[-10:] == ['-c', 'filter.lfs.clean=', '-c', 'merge.x.driver=', '-c',
+                           'diff.y.textconv=', 'status', '--ignore-submodules=dirty',
+                           '--untracked-files=normal', '--porcelain']
 
 
 # ── 5 · the complete base pin vector (local.py:1883) ────────────────────────
@@ -180,7 +181,8 @@ def test_the_base_argv_pins_every_repository_setting_and_no_windows_metadata(tmp
             assert got.startswith(want) and len(got) > len(want)
         else:
             assert got == want
-    assert final[24:] == ['status', '--porcelain']
+    assert final[24:] == ['status', '--ignore-submodules=dirty', '--untracked-files=normal',
+                          '--porcelain']
     assert not any(a.startswith('--git-dir') or a.startswith('--work-tree') for a in final)
     assert 'GIT_COMMON_DIR' not in kw['env']
 
@@ -239,7 +241,7 @@ def test_the_capped_final_call_keeps_the_whole_pin_and_env_and_metadata_stays_un
     r = local._project_git(_root(tmp_path), ['status'], max_bytes=64)
     assert r is not None and r.stdout == 'x'
     (argv, _cwd, env, timeout, max_bytes), = capped
-    assert argv[-1] == 'status' and max_bytes == 64 and timeout == 60
+    assert argv[-3] == 'status' and max_bytes == 64 and timeout == 60
     assert env == calls[-1][1]['env']
     assert all('max_bytes' not in kw for _, kw in calls)
 

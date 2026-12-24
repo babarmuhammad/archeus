@@ -14,6 +14,8 @@ SENTINELS = {k: 'SYNTH-SENTINEL-' + k for k in PLATFORM}
 LEAK_KEY = 'ARCHEUS_T1224_MUST_NOT_FORWARD'
 LEAK_VALUE = 'SYNTH-SENTINEL-LEAK'
 
+#: what every `status` is sent as: out of nested repositories, new files never hidden
+STATUS = ['status', '--ignore-submodules=dirty', '--untracked-files=normal']
 VERSION_OK = 'git version 2.49.0'
 ATTRS = b'.git/info/attributes\n'
 PINS = ('core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=',
@@ -275,7 +277,7 @@ def test_a_child_that_cannot_start_or_times_out_leaves_nothing_behind(seam, repo
     assert local._project_git(repo, ['status', '--porcelain']) is None
     assert set(seam.kinds()) == {'version', 'include', 'attrs', 'drivers', 'command'}
     assert seam.capped == []
-    assert seam.command_call().argv[-2:] == ['status', '--porcelain']
+    assert seam.command_call().argv[-4:] == [*STATUS, '--porcelain']
     assert local._VERSION[seam.exe] == VERSION_OK
 
 
@@ -313,7 +315,7 @@ def test_the_windows_guard_runs_inside_the_pinned_environment(seam, repo):
     assert call.kw['capture_output'] is True and call.kw['stdin'] is subprocess.DEVNULL
     assert call.kw['creationflags'] == local.proc.no_window_flags
     assert call.argv == pinned_argv(seam.exe, empty, none) + [
-        '--git-dir=' + seam.gitdir, '--work-tree=' + repo] + ['status', '--porcelain']
+        '--git-dir=' + seam.gitdir, '--work-tree=' + repo, *STATUS, '--porcelain']
     assert LEAK_KEY not in call.env
     assert call.env['HOME'] == empty and call.env['PATH'] == os.path.dirname(seam.exe)
 
@@ -330,9 +332,10 @@ def test_the_stdout_of_a_clean_command_is_empty_and_of_a_failed_one_none(
     assert local._project_git_text(repo, ['status', '--porcelain']) == text
     assert local.LocalNode.git_dirty(repo) is dirty
     assert local.LocalNode.git_dirty(repo, tracked_only=True) is dirty
-    assert [user_args(c) for c in seam.ran if c.kind == 'command'] == [
-        ['status', '--porcelain'], ['status', '--porcelain=v1'],
-        ['status', '--porcelain=v1', '--untracked-files=no']]
+    asked = [user_args(c) for c in seam.ran if c.kind == 'command']
+    assert [a for a in asked if a[0] == 'status'] == [
+        [*STATUS, '--porcelain'], [*STATUS, '--porcelain=v1'],
+        [*STATUS, '--porcelain=v1', '--untracked-files=no']]
 
 
 @pytest.mark.parametrize('raw, cached', [
@@ -396,7 +399,7 @@ def test_max_bytes_and_timeout_reach_run_capped_with_the_same_pin(
         assert set(seam.kinds()) == {'version', 'include', 'attrs', 'drivers'}
         call = seam.capped[0]
         assert call.max_bytes == 4096 and call.timeout == want
-        assert call.argv[-2:] == ['status', '--porcelain']
+        assert call.argv[-4:] == [*STATUS, '--porcelain']
         assert call.env == expected_pin_env(
             seam.temp_dirs[0], seam.exe, extra={'GIT_COMMON_DIR': seam.gitdir})
         assert call.cwd == repo

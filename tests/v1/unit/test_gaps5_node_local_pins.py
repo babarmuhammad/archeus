@@ -12,7 +12,7 @@ EXE_A = '/synth/bin/git-a'
 EXE_B = '/synth/bin/git-b'
 SYNTH_ENV = {'SYSTEMROOT': '/synth/systemroot', 'TEMP': '/synth/temp'}
 ARGS = ['status', '--porcelain']
-SENT = ['status', '--ignore-submodules=dirty', '--porcelain']
+SENT = ['status', '--ignore-submodules=dirty', '--untracked-files=normal', '--porcelain']
 
 
 def _c(rc, stdout=b'', stderr=b'', cut=None):
@@ -244,7 +244,7 @@ def test_a_driver_lookup_with_no_matches_allows_the_pinned_call(tmp_path, monkey
 def test_multiple_driver_keys_each_get_a_command_line_neutralization_before_the_caller_args(
         tmp_path, monkeypatch):
     h = Harness(monkeypatch, tmp_path)
-    h.answers['drivers'] = _c(0, b'filter.a.clean\n  merge.b.process  \ndiff.c.textconv\n')
+    h.answers['drivers'] = _c(0, b'filter.a.clean\0merge.b.process\0diff.c.textconv\0')
     r = local._project_git(h.root, ARGS)
     assert r is not None and r.returncode == 0
     final = [c for c in h.calls if c.stage == 'final'][0]
@@ -253,14 +253,14 @@ def test_multiple_driver_keys_each_get_a_command_line_neutralization_before_the_
     assert final.argv == F + ['-c', 'filter.a.clean=', '-c', 'merge.b.process=',
                               '-c', 'diff.c.textconv='] + SENT
     drivers = [c for c in h.calls if c.stage == 'drivers'][0]
-    assert drivers.argv == F + ['config', '--name-only', '--get-regexp',
+    assert drivers.argv == F + ['config', '-z', '--name-only', '--get-regexp',
                                local._DRIVER_KEYS]
 
 
 def test_hostile_repository_signing_and_merge_options_cannot_remove_the_command_line_pins(
         tmp_path, monkeypatch):
     h = Harness(monkeypatch, tmp_path)
-    h.answers['drivers'] = _c(0, b'merge.default.driver\nfilter.evil.process\n')
+    h.answers['drivers'] = _c(0, b'merge.default.driver\0filter.evil.process\0')
     r = local._project_git(h.root, ARGS)
     assert r is not None and r.returncode == 0
     argv = [c for c in h.calls if c.stage == 'final'][0].argv
@@ -271,7 +271,7 @@ def test_hostile_repository_signing_and_merge_options_cannot_remove_the_command_
         assert same_key and all(o == pin for o in same_key)
     assert 'merge.default.driver=' in opts
     assert 'filter.evil.process=' in opts
-    assert argv[-3:] == SENT
+    assert argv[-4:] == SENT
     drivers = [c for c in h.calls if c.stage == 'drivers'][0].argv
     assert 'merge.default=text' in drivers
     assert 'commit.gpgsign=false' in drivers and 'tag.gpgSign=false' in drivers

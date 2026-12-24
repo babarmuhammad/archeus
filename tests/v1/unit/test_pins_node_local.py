@@ -539,7 +539,9 @@ def _reads(answers, seen):
         return answers[sub]
     return (lambda root, args, timeout=60, stdin=None, max_bytes=None: answer(None, args,
                                                                                stdin=stdin),
-            lambda root, args, timeout=60: answer(None, args))
+            # no repository inside
+            lambda root, args, timeout=60: '' if args == ['ls-files', '--stage', '-z']
+            else answer(None, args))
 
 
 def _state(head, diff, others):

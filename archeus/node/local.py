@@ -1452,6 +1452,12 @@ class LocalNode:
             top = run('add', ['rev-parse', '--show-cdup']).strip()
             run('add', ['update-index', '--add', '--remove', '--replace', '-z', '--stdin'],
                 ''.join(top + name + '\0' for name in names))
+            # a name git takes for `.git` is passed over with exit code 0
+            held = set(run('add', ['ls-files', '-z', '--full-name', '--', top or '.']).split('\0'))
+            left = [e[3:].rstrip('/') for e in changed.split('\0') if e and 'D' not in e[:2]]
+            left = [n for n in left if n not in held and os.path.lexists(os.path.join(workdir, top, n))]
+            if left:
+                raise OSError('git snapshot refused: %d files would be left out' % len(left))
         # `status` can call a file modified that `add` then stages nothing for: a
         # rewrite with the same content changes its size under core.autocrlf
         staged = _project_git(workdir, ['diff', '--cached', '--quiet'])
@@ -2117,11 +2123,13 @@ def _nested(workdir):
     while todo:
         at = todo.pop()
         out = _project_git_text(at, ['ls-files', '--stage', '-z'])
-        if out is None or '\ufffd' in out:
+        if out is None:
             return None
-        for entry in out.split('\0'):
-            path = os.path.join(at, entry.partition('\t')[2])
-            if entry.startswith('160000 ') and os.path.lexists(os.path.join(path, '.git')):
+        for name in {e.partition('\t')[2] for e in out.split('\0') if e.startswith('160000 ')}:
+            if '\ufffd' in name:
+                return None
+            path = os.path.join(at, name)
+            if os.path.lexists(os.path.join(path, '.git')):
                 found.append(path)
                 todo.append(path)
         if len(found) > NESTED_MAX:
@@ -2146,7 +2154,8 @@ def _own_git(args):
     while args[at].startswith('-'):         # git's own options; `-c` alone takes a value here
         at += 2 if args[at] == '-c' else 1
     own = {'diff': ('--no-ext-diff', '--no-textconv', '--submodule=short', _STAY_OUT),
-           'status': (_STAY_OUT,)}.get(args[at], ())
+           # a repository can hide its new files: `status.showUntrackedFiles`
+           'status': (_STAY_OUT, '--untracked-files=normal')}.get(args[at], ())
     return [*args[:at + 1], *own, *args[at + 1:]]
 
 
@@ -2209,12 +2218,11 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                 # Another writer can create that file after this check, so the command is pinned
                 # as well: a filter, merge or diff driver runs only if the repository configuration
                 # defines it, and each such driver is emptied on the command line.
-                drivers = run(argv + ['config', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
+                drivers = run(argv + ['config', '-z', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
                 if drivers.returncode not in (0, 1):
                     return None
                 pins = []
-                for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
-                    name = name.strip()
+                for name in filter(None, drivers.stdout.decode('utf-8', 'replace').split('\0')):
                     if '=' in name or '\ufffd' in name:    # `-c` could not name it
                         return None
                     # git 2.54 runs hooks the configuration names, whatever core.hooksPath says

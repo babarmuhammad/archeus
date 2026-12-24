@@ -12,10 +12,10 @@ from archeus.node.local import LocalNode
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='the guarded call needs Windows')
 
 
-def git(root, *args):
+def git(root, *args, stdin=None):
     return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
                           cwd=str(root), check=True, capture_output=True, text=True,
-                          env=dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+                          input=stdin, env=dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
                           ).stdout
 
 
@@ -79,6 +79,19 @@ def test_a_hook_named_in_the_configuration_is_switched_off(planted, monkeypatch)
     assert local._project_git(str(root), ['branch', 'x']).returncode == 0
     at = seen[-1].index('hook.my lint.enabled=false')
     assert seen[-1][at - 1] == '-c' and seen[-1][-2:] == ['branch', 'x']
+
+
+@pytest.mark.parametrize('mark', ['\r', '\x0c', '\u2028', '\x85'])
+@pytest.mark.parametrize('kind,key', [('hook', 'command'), ('filter', 'clean')])
+def test_a_name_holding_a_line_end_is_switched_off_whole(planted, monkeypatch, mark, kind, key):
+    root, _ = planted
+    name = '%s.a%sb.%s' % (kind, mark, key)
+    git(root, 'config', name, 'false')
+    seen, run = [], subprocess.run
+    monkeypatch.setattr(local.subprocess, 'run', lambda argv, **kw: seen.append(argv) or run(argv, **kw))
+    assert local._project_git(str(root), ['branch', 'x']).returncode == 0
+    off = '%s.a%sb.enabled=false' % (kind, mark) if kind == 'hook' else name + '='
+    assert off in seen[-1]
 
 
 @pytest.mark.parametrize('key', ['filter.a=b.clean', 'hook.a=b.command'])
@@ -216,6 +229,42 @@ def test_a_worktree_with_work_inside_a_nested_repository_is_kept(nest, tmp_path)
     assert (tree / 'sub' / 'f.txt').read_text() == 'work\n'
 
 
+def test_new_files_count_whatever_the_configuration_hides(nest, tmp_path):
+    root, sub, _, _ = nest
+    tree = tmp_path / 'tree'
+    git(root, 'worktree', 'add', '-qb', 'side', str(tree))
+    git(root, 'clone', '-q', str(sub), str(tree / 'sub'))
+    for d in (root, tree / 'sub'):
+        git(d, 'config', 'status.showUntrackedFiles', 'no')
+    assert LocalNode.git_dirty(str(tree)) is False
+    (tree / 'sub' / 'new.txt').write_text('work\n')
+    assert LocalNode.git_dirty(str(tree)) is True
+    assert LocalNode.git_dirty(str(tree), tracked_only=True) is False
+    assert LocalNode.remove_worktree(str(root), str(tree)) is False
+    assert (tree / 'sub' / 'new.txt').read_text() == 'work\n'
+    (tree / 'sub' / 'new.txt').unlink()
+    (tree / 'top.txt').write_text('work\n')
+    assert LocalNode.git_dirty(str(tree)) is True
+
+
+def test_a_conflicted_nested_repository_is_listed_once(nest):
+    root, sub, _, _ = nest
+    oid = git(sub, 'rev-parse', 'HEAD').strip()
+    git(root, 'rm', '-q', '--cached', 'sub')
+    git(root, 'update-index', '-z', '--index-info', stdin=''.join(
+        '160000 %s %d\tsub\0' % (oid, stage) for stage in (1, 2, 3)))
+    assert local._nested(str(root)) == [os.path.join(str(root), 'sub')]
+
+
+def test_a_name_git_cannot_say_is_no_obstacle_beside_nested_repositories(nest):
+    root, sub, _, _ = nest
+    git(sub, 'commit', '-qam', 'inside')
+    (root / 'odd\ufffd.txt').write_text('odd\n')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-qm', 'odd')
+    assert LocalNode.git_dirty(str(root)) is False
+
+
 def test_a_merge_where_a_nested_repository_is_filled_in_is_refused(nest):
     root, sub, plant, ran = nest
     git(root, 'checkout', '-qb', 'side')
@@ -282,6 +331,16 @@ def test_a_snapshot_never_leaves_a_file_out_silently(nest, monkeypatch):
         return r
     monkeypatch.setattr(local, '_project_git', broken)
     with pytest.raises(OSError, match='not UTF-8'):
+        LocalNode.git_snapshot(str(root), 'wip')
+    assert git(root, 'rev-parse', 'HEAD') == head
+
+
+def test_a_name_git_refuses_stops_the_snapshot(nest):
+    root, sub, _, _ = nest
+    head = git(root, 'rev-parse', 'HEAD')
+    (root / 'folder').mkdir()
+    (root / 'folder' / 'git~1').write_text('kept out\n')     # git takes it for a name of .git
+    with pytest.raises(OSError, match='left out'):
         LocalNode.git_snapshot(str(root), 'wip')
     assert git(root, 'rev-parse', 'HEAD') == head
 
