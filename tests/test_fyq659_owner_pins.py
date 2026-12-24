@@ -4,7 +4,9 @@ A strict xfail flips to a failure once the owner rules and the fix lands, which 
 the pin to be updated in the same change.
 """
 
+import itertools
 import os
+import time
 
 import pytest
 
@@ -56,6 +58,8 @@ def test_repeated_refresh_of_a_corrupt_manifest_keeps_one_sidecar(monkeypatch, t
     monkeypatch.setattr(workspace, '_gather_live', lambda *a, **k: {
         'repo': {}, 'file_hashes': {}, 'claude_md_files': [], 'sessions': []})
     monkeypatch.setattr(workspace, 'save_manifest', lambda *a, **k: False)   # the write keeps failing
+    ticks = itertools.count(time.time_ns(), 1000)       # Windows' own clock can stand still between two
+    monkeypatch.setattr(workspace.time, 'time_ns', lambda: next(ticks))
 
     for _ in range(2):
         workspace.update_manifest(str(project), None, 'test')
