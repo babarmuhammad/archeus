@@ -1060,8 +1060,11 @@ TYPES = {
                                              'unavailable', 'failed', 'invalid', 'nothing',
                                              'unreadable']},
         'says': {'type': 'string'}, 'at': {'type': 'string'},
-        'review': {'ref': 'ReviewDone', 'nullable': True}},
-        'required': ['state', 'says', 'at', 'review']},
+        'review': {'ref': 'ReviewDone', 'nullable': True},
+        'withheld': {'type': 'object', 'nullable': True, 'properties': {
+            'at': {'type': 'string'}, 'says': {'type': 'string'}},
+            'required': ['at', 'says']}},
+        'required': ['state', 'says', 'at', 'review', 'withheld']},
     'WorktreeDiff': {'type': 'object', 'properties': {
         'status': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
                                               'unreadable', 'timed_out', 'unborn', 'main',

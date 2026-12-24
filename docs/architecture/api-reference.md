@@ -2674,6 +2674,10 @@ interface WorktreeReview {
   says: string;
   at: string;
   review: ReviewDone | null;
+  withheld: {
+    at: string;
+    says: string;
+  } | null;
 }
 ```
 

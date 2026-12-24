@@ -1047,10 +1047,15 @@ def review_block(app, doc, asked):
                 doc.add(' ' * indent + T(app, part, role))
     if asked['says']:
         say(asked['says'], 'text-2')
+    w = asked['withheld']
+    if w:
+        say('%s Made %s.' % (w['says'], ago(app, w['at'])), 'text-2')
     r = asked['review']
     if not r:
         return
-    if asked['state'] != 'ok':
+    if w:
+        doc.hint('The newest review made without the rules:')
+    elif asked['state'] != 'ok':
         doc.hint('The review before that:')
     say(r['summary'])
     for f in r['findings']:

@@ -184,12 +184,14 @@ def test_two_presses_make_one_call(rig):
 
 
 def test_the_cap_is_said_and_the_last_review_stays(rig):
-    rig.ask()
-    rig.answered()
+    from archeus.core.application.reviews import REVIEWS_PER_DAY as cap
+    for _ in range(cap):
+        rig.ask()
+        assert rig.answered()['state'] == 'ok'
     rig.ask()
     got = rig.answered()
-    assert got['state'] == 'capped' and '1 review a day' in got['says']
-    assert len(got['review']['findings']) == 2 and len(sent(rig.caller)) == 1
+    assert got['state'] == 'capped' and '%d reviews a day' % cap in got['says']
+    assert len(got['review']['findings']) == 2 and len(sent(rig.caller)) == cap
 
 
 def test_the_emergency_stop_sends_nothing(rig):
@@ -250,6 +252,7 @@ def test_changes_that_moved_say_the_review_is_of_an_earlier_state(rig):
 
 
 def test_a_call_cut_off_is_not_made_again(rig):
+    rig.cap(1)                              # so the next ask shows the cut-off one counted
     rig.caller.broken.append(IsolationClosed('closing'))
     rig.ask()
     got = rig.answered()
@@ -359,3 +362,61 @@ def test_which_files_were_read_comes_from_the_list_not_from_the_notes(rig, monke
     assert 'Files only named, their text not sent: 5.' in notes
     (_spec, prompt), = sent(rig.caller)
     assert 'sub\nrun.sh\nbin\nlink/x\nbig.txt' in prompt
+
+
+WITHHELD = ('This review was made with the project\u2019s rules; reading it needs the admin '
+            'scope.')
+
+
+def _as(rig, token):
+    """(the raw body, its review) of the comparison as the device of *token* reads it."""
+    r = rig.tc.http('GET', '/v1/repositories/%s/worktrees/diff?tree=%s&of=working'
+                    % (rig.rid, TREE), token=token)
+    assert r.status == 200, r.body
+    return json.dumps(r.json()), r.json()['review']
+
+
+def _terminal(review):
+    from v1.tui.test_fyq1795_review import _at, _text
+    return ' '.join(_text(_at(review)).split())
+
+
+def test_a_review_made_with_the_rules_is_read_only_with_admin(rig):
+    rig.caller._replies['review'] = [
+        {'parsed': ANSWER}, {'parsed': {'findings': [finding(summary='Plain one')]}},
+        {'parsed': {'findings': [finding(summary='Ruled again')]}},
+        {'error': 'failed', 'detail': 'Quoted from the rules'}]
+    control = _control_token(rig.tc)
+    of_the_answer = ('Off by one', 'Small thing', 'Key in the log', 'The last row is lost',
+                     'problems found', 'CLAUDE.md was sent', 'below 80')
+    rig.ask()
+    at = rig.answered()['at']
+    raw, got = _as(rig, control)
+    assert got['review'] is None and got['withheld'] == {'at': at, 'says': WITHHELD}
+    assert (got['state'], got['says']) == ('ok', '')
+    text = _terminal(got)
+    for word in of_the_answer:
+        assert word not in raw and word not in text, word
+    assert WITHHELD in text and 'Made ' in text
+    assert rig.get()['withheld'] is None and rig.get()['review']['findings']
+    # asking again, without the rules, is open to it; neither route carries the other's answer
+    pressed = rig.ask(token=control)
+    for word in of_the_answer:
+        assert word not in pressed.body.decode('utf-8'), word
+    rig.answered()
+    _raw, got = _as(rig, control)
+    assert got['withheld'] is None and [f['summary'] for f in got['review']['findings']] == [
+        'Plain one']
+    rig.ask()
+    rig.answered()
+    raw, got = _as(rig, control)
+    assert 'Ruled again' not in raw and got['withheld']['says'] == WITHHELD
+    assert [f['summary'] for f in got['review']['findings']] == ['Plain one']
+    text = _terminal(got)
+    assert 'Ruled again' not in text and 'Plain one' in text
+    assert 'The newest review made without the rules:' in text
+    # why a ruled call failed can quote what it was given
+    rig.ask()
+    assert 'Quoted from the rules' in rig.answered()['says']
+    raw, got = _as(rig, control)
+    assert got['state'] == 'failed' and 'Quoted from the rules' not in raw

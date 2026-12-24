@@ -470,7 +470,8 @@ def repository_worktree_diff(req):
     tree, of = _one(req.query, 'tree') or '', _one(req.query, 'of') or ''
     got = worktrees.diff(req.params['id'], path, tree, of, shown)
     with req.api.db.read() as conn:
-        got['review'] = reviews.view(conn, req.params['id'], tree, of, got, shown)
+        got['review'] = reviews.view(conn, req.params['id'], tree, of, got, shown,
+                                     'admin' in req.principal['scopes'])
     return 200, got
 
 

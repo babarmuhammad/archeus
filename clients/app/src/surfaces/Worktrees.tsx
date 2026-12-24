@@ -5,6 +5,7 @@ import { api, paths, type Worktree, type WorktreeDiff, type WorktreeList, type W
 import { store, useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { objectHref } from '../nav/destinations.ts';
+import { ago } from '../state/present.ts';
 import { ActionButton, Empty, Loadable, RefLabel, StateBadge, useMe } from '../components/ui.tsx';
 import { DiffLines } from './SessionRecord.tsx';
 
@@ -136,9 +137,11 @@ function Reviewed({ asked }: { asked: WorktreeReview }) {
   return (
     <section aria-label="Review">
       {asked.says ? <p className={asked.state === 'pending' ? 'hint' : 'unavailable'} role="status">{asked.says}</p> : null}
+      {asked.withheld ? <p className="hint" role="status">{asked.withheld.says} Made {ago(asked.withheld.at)}.</p> : null}
       {r ? (
         <>
-          {asked.state === 'ok' ? null : <p className="hint">The review before that:</p>}
+          {asked.withheld ? <p className="hint">The newest review made without the rules:</p>
+            : asked.state === 'ok' ? null : <p className="hint">The review before that:</p>}
           <p role="status">{r.summary}</p>
           <ul className="saved-files">
             {r.findings.map((f, i) => (

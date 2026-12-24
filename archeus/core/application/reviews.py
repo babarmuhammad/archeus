@@ -20,9 +20,9 @@ from . import lifecycle
 
 OF = ('working', 'staged', 'branch')
 REQUESTED, ENDED = 'repository.review_requested', 'repository.review_ended'
-#: review calls one project may make per UTC day, as a consolidation; one that
+#: review calls one project may make per UTC day (owner, Q493); one that
 #: reached no model (gated, unavailable, stopped) does not count
-REVIEWS_PER_DAY = 1
+REVIEWS_PER_DAY = 10
 
 SAYS = {
     'pending': 'Asked. Archeus is working on it.',
@@ -37,6 +37,10 @@ SAYS = {
     'nothing': 'There is nothing readable to review in this comparison, so nothing was sent.',
     'unreadable': 'The changes could not be read, so nothing was sent.',
 }
+#: shown in place of a review made with the rules to a device that may not read them:
+#: the answer can quote them
+WITHHELD = ('This review was made with the project\u2019s rules; reading it needs the admin '
+            'scope.')
 
 
 def _capped(n):
@@ -52,24 +56,29 @@ def events(conn, repo_id):
 
 
 def _latest(conn, repo_id, tree, of):
-    """(the newest request's (seq, at) or None, how it ended or None, the newest `ok` end).
-    A request the knowledge consumer has passed with no end written has failed."""
-    asked, ends, ok = None, {}, None
+    """(the newest request's (seq, at, rules) or None, how it ended or None, the newest `ok`
+    end, the newest `ok` end of a request without the rules). A request the knowledge
+    consumer has passed with no end written has failed."""
+    asked, ends, ok, plain, ruled = None, {}, None, None, {}
     # read before the events: an end is written before the cursor passes its request
     passed = consumers.cursor(conn, 'knowledge')
     for seq, at, type_, p in events(conn, repo_id):
         if (p['tree'], p['of']) != (tree, of):
             continue
         if type_ == REQUESTED:
-            asked = (seq, at)
+            ruled[seq] = p.get('rules', True)
+            asked = (seq, at, ruled[seq])
         else:
             ends[p['request']] = (at, p)
             if p['state'] == 'ok':
                 ok = (at, p)
+                # a request no longer kept counts as one with the rules
+                if not ruled.get(p['request'], True):
+                    plain = ok
     ended = ends.get(asked[0]) if asked else None
     if asked and not ended and passed >= asked[0]:
         ended = (asked[1], {'state': 'failed'})
-    return asked, ended, ok
+    return asked, ended, ok, plain
 
 
 def request_review(tx, *, actor, repository_id, tree, of, rules):
@@ -82,7 +91,7 @@ def request_review(tx, *, actor, repository_id, tree, of, rules):
     if not re.fullmatch('[0-9a-f]{24}', tree):
         raise ValueError('a worktree is named by its id')
     repo = lifecycle.load(tx, entities.Repository, repository_id).entity
-    asked, ended, _ok = _latest(tx.conn, repo.id, tree, of)
+    asked, ended, _ok, _plain = _latest(tx.conn, repo.id, tree, of)
     if asked and not ended:
         seq = asked[0]
     else:
@@ -142,19 +151,23 @@ def _said(r, now):
             'notes': [x for x in notes if x]}
 
 
-def view(conn, repo_id, tree, of, now, homes):
+def view(conn, repo_id, tree, of, now, homes, admin):
     """What the comparison *now* (a `worktrees.diff` answer) shows beside it: how the last
-    ask stands, and the last review there is; None when none was ever asked."""
-    asked, ended, ok = _latest(conn, repo_id, tree, of)
+    ask stands, and the last review there is; None when none was ever asked. Without
+    *admin* nothing of an answer to a request that carried the rules is in it."""
+    asked, ended, ok, plain = _latest(conn, repo_id, tree, of)
     if asked is None:
         return None
     shown = lambda s: scrub_shape(scrub_text(redact(s), homes))
     state = ended[1]['state'] if ended else 'pending'
     says = _capped(REVIEWS_PER_DAY) if state == 'capped' else SAYS.get(state, SAYS['failed'])
-    if ended and state != 'ok':
+    if ended and state != 'ok' and (admin or not asked[2]):
         why = (_blob(ended[1]) or {}).get('reason')
         if why and state in ('unavailable', 'failed'):
             says = '%s %s' % (says, shown(why))
+    withheld = None
+    if not admin and ok != plain:
+        withheld, ok = {'at': ok[0], 'says': WITHHELD}, plain
     review = _blob(ok[1]) if ok else None
     if review is not None:
         for f in review['findings']:
@@ -162,4 +175,4 @@ def view(conn, repo_id, tree, of, now, homes):
                 f[key] = shown(f[key])
         review = dict(_said(review, now), at=ok[0])
     return {'state': state, 'says': says, 'at': ended[0] if ended else asked[1],
-            'review': review}
+            'review': review, 'withheld': withheld}

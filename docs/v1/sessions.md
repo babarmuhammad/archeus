@@ -255,11 +255,13 @@ Secrets and home folders are masked, and reading needs the `control` scope.
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The
 project's `CLAUDE.md` (at most 8,000) goes with it only when the asking device
-holds `admin`, the scope that reading it needs, because an answer can quote it. It lists what the model is at least
+holds `admin`, the scope that reading it needs, because an answer can quote it; a
+review made with it is likewise read only with `admin`, and another device is told
+that it exists and when, and sees the newest one made without it. It lists what the model is at least
 80% sure of, by severity, with file and line. That is a machine's opinion, not an
 approval, and nothing it says starts, approves or changes anything. The answer
 says what was not sent. It needs the `control` scope, an account you have
-permitted for Archeus's own calls, and is made at most once a day for each
+permitted for Archeus's own calls, and is made at most 10 times a day for each
 project. The last review of each worktree and comparison is kept as long as
 Core's events are (180 days), says when the changes have moved since, and
 nothing is written into the repository.

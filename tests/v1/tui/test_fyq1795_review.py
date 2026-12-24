@@ -24,7 +24,7 @@ def _acts(app):
 
 
 def test_the_action_is_offered_and_the_findings_are_read():
-    app = _at({'state': 'ok', 'says': '', 'at': 'x', 'review': DONE})
+    app = _at({'state': 'ok', 'says': '', 'at': 'x', 'review': DONE, 'withheld': None})
     text = _text(app)
     for said in ('1 problem found', 'high \u00b7 bug \u00b7 confidence 90 \u00b7 a.py:3',
                  'Off by one', 'The last row is lost.', 'The text of 1 file was sent.'):
@@ -37,10 +37,10 @@ def test_the_action_is_offered_and_the_findings_are_read():
 
 def test_asked_and_working_and_a_state_are_said():
     app = _at({'state': 'pending', 'says': 'Asked. Archeus is working on it.', 'at': 'x',
-               'review': None})
+               'review': None, 'withheld': None})
     assert 'Asked. Archeus is working on it.' in _text(app)
     assert _acts(app)['Review these changes']['disabled']
-    app = _at({'state': 'capped', 'says': 'Ask again tomorrow.', 'at': 'x', 'review': DONE})
+    app = _at({'state': 'capped', 'says': 'Ask again tomorrow.', 'at': 'x', 'review': DONE, 'withheld': None})
     text = _text(app)
     assert 'Ask again tomorrow.' in text and 'The review before that:' in text
 
