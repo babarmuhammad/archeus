@@ -185,6 +185,7 @@ def Api(resources=None, db=None):
                                estop='executions.estop', rearm='executions.rearm',
                                stop_execution='executions.stop_execution',
                                stop_mission='executions.stop_mission'),
+                           sessions=SimpleNamespace(offers=lambda harness: {}),
                            static=SimpleNamespace(root_file=lambda name: (200, {'file': name})),
                            sse=SimpleNamespace(close_device=lambda d: None),
                            origin=SimpleNamespace(local_host=lambda h: h == LOCAL_HOST,

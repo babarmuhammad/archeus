@@ -5,7 +5,7 @@ import { api, paths, type AccountList, type HarnessList, type Project, type SetP
 import { useRead } from '../data/cache.ts';
 import { tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
-import { chosen, startable, type Choice, type Defaults } from '../state/newsession.ts';
+import { chosen, modeName, startable, type Choice, type Defaults } from '../state/newsession.ts';
 import { AccountName, ActionButton, Empty, KV, Section, useMe } from '../components/ui.tsx';
 import { listed, PrefsFields, PrefsText, type Prefs, type PrefsForm } from './Mission.tsx';
 import { ToolFields } from './NewSession.tsx';
@@ -35,6 +35,9 @@ export function ProjectDefaults({ project }: { project: Project }) {
   const session = (project.session_defaults ?? {}) as Defaults;
   // the form starts from what still applies: a saved choice that is gone is not sent again
   const usable = (project.session_defaults_now ?? {}) as Defaults;
+  const hs = useRead<HarnessList>(paths.listHarnesses());
+  const mode = session.permission_mode;
+  const modeSaid = mode ? (modeName(hs.data?.harnesses.find((h) => h.id === session.harness_id), mode) ?? mode) : 'the account’s own';
   const set = !!(project.resource_preferences || project.session_defaults);
   return (
     <Section title="Defaults">
@@ -49,7 +52,7 @@ export function ProjectDefaults({ project }: { project: Project }) {
                 session.harness_id ? (
                   <>
                     {session.harness_id} · account {session.account_id ? <AccountName id={session.account_id} /> : 'the tool’s own'} · model {session.model ?? 'the tool’s default'} · effort{' '}
-                    {session.effort ?? 'the tool’s default'}
+                    {session.effort ?? 'the tool’s default'} · permission mode {modeSaid}
                   </>
                 ) : (
                   'none'
@@ -101,7 +104,7 @@ function Form({ project, prefs, session, done }: { project: Project; prefs: Pref
     preferred_accounts: listed(f.preferred_accounts),
     forbidden_accounts: listed(f.forbidden_accounts),
   };
-  const sessions = choice.harness ? { harness_id: choice.harness, account_id: choice.account || null, model: choice.model || null, effort: choice.effort || null } : {};
+  const sessions = choice.harness ? { harness_id: choice.harness, account_id: choice.account || null, model: choice.model || null, effort: choice.effort || null, permission_mode: choice.mode || null } : {};
   return (
     <form className="form" onSubmit={(e) => e.preventDefault()}>
       <p className="hint">A ceiling here can only be low or medium. A mission’s own preferences can change what it starts with.</p>

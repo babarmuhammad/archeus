@@ -882,7 +882,7 @@ RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbid
                             'max_tokens', 'max_cost_usd', 'max_parallel', 'from_project')
 #: what a project may set for its missions (ADR-0041 §4): the lists and the ceiling
 PROJECT_PREFERENCE_KEYS = RESOURCE_PREFERENCE_KEYS[:5]
-SESSION_DEFAULT_KEYS = ('harness_id', 'account_id', 'model', 'effort')
+SESSION_DEFAULT_KEYS = ('harness_id', 'account_id', 'model', 'effort', 'permission_mode')
 #: how many of a mission's workers run at once: its `max_parallel`, else the default (owner Q431)
 PARALLEL_DEFAULT, PARALLEL_MAX = 3, 10
 #: T-1101: a mission's spend cap, None (the default) for no cap; a number >= 0
@@ -1384,7 +1384,8 @@ class Session(Entity):
     _TYPED = {'id': 'str', 'harness_id': 'str', 'workspace_id': 'str', 'cwd': 'str',
               'mode': 'str', 'account_id': 'str', 'project_id': 'str', 'mission_id': 'str',
               'provider_session_ref': 'str', 'transcript_path': 'str', 'model': 'str',
-              'effort': 'str', 'handoff_from_session_id': 'str', 'handoff_request': 'str',
+              'effort': 'str', 'permission_mode': 'str',
+              'handoff_from_session_id': 'str', 'handoff_request': 'str',
               'handoff_artifact_sha': 'str', 'execution_id': 'str', 'last_seen_seq': 'int',
               'context_package_id': 'str', 'last_request': 'str', 'launch_seq': 'int',
               'launched_seq': 'int', 'launch_claimed_seq': 'int', 'launch_error': 'str',
@@ -1404,6 +1405,7 @@ class Session(Entity):
     # what a resume reopens on, in the harness's own vocabulary (ADR-0023)
     model: str = None
     effort: str = None
+    permission_mode: str = None     # how it asks; None: the account's own
     # lineage: the session this one was handed off from, and the request that did it
     handoff_from_session_id: str = None
     handoff_request: str = None

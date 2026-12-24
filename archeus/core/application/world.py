@@ -144,7 +144,7 @@ def set_hidden(tx, *, actor, project_id, hidden):
 # ── a project's defaults (ADR-0041 §4) ────────────────────────────────────
 
 def set_project_defaults(tx, *, actor, project_id, expected_version, resource_preferences=None,
-                         session_defaults=None, harnesses=(), models=(), efforts=()):
+                         session_defaults=None, harnesses=(), models=(), efforts=(), modes=()):
     """Replace a part that is given ({} clears it); a part not given stays.
     `harnesses`, `models`, `efforts`: what Core offers now, asked by the caller.
     Only a user device: an inherited preference lifts `last_resort` for its missions."""
@@ -156,7 +156,7 @@ def set_project_defaults(tx, *, actor, project_id, expected_version, resource_pr
         changed['resource_preferences'] = _preferences(tx, resource_preferences, harnesses)
     if session_defaults is not None:
         changed['session_defaults'] = _session_defaults(tx, session_defaults, harnesses,
-                                                        models, efforts)
+                                                        models, efforts, modes)
     out = tx.update(entities.Project, e.id, changed, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('project.defaults_changed', Ref('project', e.id), actor,
@@ -195,8 +195,8 @@ def _preferences(tx, got, harnesses):
     return out or None
 
 
-def _session_defaults(tx, got, harnesses, models, efforts):
-    from .sessions import _account_of, _vocabulary      # sessions imports Conflict from here
+def _session_defaults(tx, got, harnesses, models, efforts, modes):
+    from .sessions import _account_of, _mode, _vocabulary      # sessions imports Conflict from here
     _keys(got, entities.SESSION_DEFAULT_KEYS)
     got = {k: v for k, v in got.items() if v}
     if not got:
@@ -210,13 +210,16 @@ def _session_defaults(tx, got, harnesses, models, efforts):
     _account_of(tx, account, harness)
     _vocabulary(got.get('model'), models, 'model', harness)
     _vocabulary(got.get('effort'), efforts, 'effort', harness)
+    if not _mode(got.get('permission_mode'), None, got.get('model'), modes, harness):
+        got.pop('permission_mode', None)
     return got
 
 
-def defaults_now(conn, project, tools, offered):
+def defaults_now(conn, project, tools, offered, modes=lambda harness: ()):
     """What the stored defaults of *project* mean today: which session defaults New
     session starts with, and a sentence for each thing that is gone. `tools` are the
-    installed ones; `offered(harness, account)` is (models, efforts), or it raises."""
+    installed ones; `offered(harness, account)` is (models, efforts), or it raises;
+    `modes(harness)` lists its permission modes."""
     def account(i, harness=None):
         row = rows.get(conn, entities.Account, i)
         if row is None or (harness and row.entity.harness_id != harness):
@@ -249,6 +252,10 @@ def defaults_now(conn, project, tools, offered):
                 if now.get(key) and now[key] not in have:
                     said.append('%s %s is no longer offered, so New session uses the tool’s '
                                 'default.' % (key.capitalize(), now.pop(key)))
+            mode = now.get('permission_mode')
+            if mode and mode not in [m['id'] for m in modes(harness)]:
+                said.append('Permission mode %s is not offered, so New session uses the '
+                            'account’s own.' % now.pop('permission_mode'))
     return {'defaults_notes': notes, 'session_notes': said, 'session_defaults_now': now}
 
 

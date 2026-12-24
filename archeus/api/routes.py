@@ -405,7 +405,8 @@ def get_project(req):
     tools = [h['id'] for h in req.api.resources.harnesses() if h['installed']]
     with req.api.db.read() as conn:
         return 200, dict(p, **world.defaults_now(
-            conn, p, tools, lambda h, a: req.api.sessions.adapter(h, account_id=a)[1:]))
+            conn, p, tools, lambda h, a: req.api.sessions.adapter(h, account_id=a)[1:],
+            lambda h: req.api.sessions.modes(h, [])))
 
 
 def create_project(req):
@@ -431,6 +432,7 @@ def set_project_defaults(req):
     if sd.get('harness_id') in kw['harnesses']:
         _a, kw['models'], kw['efforts'] = req.api.sessions.adapter(
             sd['harness_id'], account_id=sd.get('account_id') or None)
+        kw['modes'] = req.api.sessions.modes(sd['harness_id'], kw['models'])
     return 200, req.run(world.set_project_defaults, kw)
 
 
@@ -765,7 +767,8 @@ def list_harnesses(req):
     """Each harness with its O7 start breaker, None when closed (T-106)."""
     hs, now = req.api.resources.harnesses(), time.time()
     with req.api.db.read() as conn:
-        return 200, {'harnesses': [dict(h, breaker=resources.breaker(conn, h['id'], now))
+        return 200, {'harnesses': [dict(h, breaker=resources.breaker(conn, h['id'], now),
+                                        **req.api.sessions.offers(h))
                                    for h in hs]}
 
 
@@ -937,6 +940,11 @@ def rearm(req):
 
 # ── sessions and checkpoints (P12, p12-design-gate §19) ──
 
+def _here(req):
+    """Asked from this computer (`_loopback`'s test, as a question)."""
+    return auth.loopback_peer(req.peer) and req.api.origin.local_host(req.headers.get('Host'))
+
+
 def _device(req):
     from ..core.domain.values import Ref
     return Ref('user_device', req.principal['principal_id'])
@@ -1017,6 +1025,7 @@ def resume_session(req):
     return 200, req.api.sessions.resume(
         _device(req), session_id=req.params['id'], request_id=b['request_id'],
         model=b.get('model'), effort=b.get('effort'),
+        permission_mode=b.get('permission_mode'), here=_here(req),
         deliver_brief=bool(b.get('deliver_brief')), key=b['idempotency_key'])
 
 
@@ -1025,7 +1034,8 @@ def handoff_session(req):
     return 200, req.api.sessions.handoff(
         _device(req), source_session_id=req.params['id'], request_id=b['request_id'],
         harness_id=b['harness_id'], account_id=b.get('account_id'), model=b.get('model'),
-        effort=b.get('effort'), reason=b.get('reason') or '', key=b['idempotency_key'])
+        effort=b.get('effort'), permission_mode=b.get('permission_mode'), here=_here(req),
+        reason=b.get('reason') or '', key=b['idempotency_key'])
 
 
 def link_session(req):

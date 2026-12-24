@@ -5,7 +5,7 @@ import { api, paths, type Account, type AccountList, type Harness, type HarnessL
 import { useRead } from '../data/cache.ts';
 import { tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
-import { accountsFor, chosen as choose, effortsFor, launchBody, launchProblem, startable, whyNot, type Choice, type Defaults } from '../state/newsession.ts';
+import { accountsFor, chosen as choose, effortsFor, launchBody, launchProblem, modeProblem, pickableModes, startable, whyNot, type Choice, type Defaults } from '../state/newsession.ts';
 import { ActionButton, StateBadge, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
 import { sessionTitle } from './SessionRecord.tsx';
@@ -42,16 +42,35 @@ const select = (label: string, value: string, change: (v: string) => void, optio
   </label>
 );
 
-/** Tool, account, model and effort, for a new session and for a project's
+/** Tool, account, model, effort and permission mode, for a new session and for a project's
  * default. `set` gets what was picked; picking a tool forgets the rest. */
 export function ToolFields({ choice, set, tools, accounts, noTool }: { choice: Choice; set: (patch: Partial<Choice>) => void; tools: Harness[]; accounts: Account[]; noTool?: string }) {
   const tool = tools.find((h) => h.id === choice.harness);
+  const modes = pickableModes(tool);
+  const picked = modes.find((m) => m.id === choice.mode);
   return (
     <>
       {select('Tool', choice.harness, (v) => set({ harness: v }), tools.map((h) => [h.id, h.id]), noTool)}
       {select('Account', choice.account, (v) => set({ account: v }), accountsFor(accounts, choice.harness).map((a) => [a.id, String(a.label)]), 'the tool’s own')}
+      {tool?.presets?.length ? (
+        <div className="row" role="group" aria-label="Presets">
+          <span className="hint">Presets</span>
+          {tool.presets.map((p) => (
+            <button key={p.name} type="button" className="btn secondary" title={`${p.meaning}: ${p.model}, ${p.effort}`} onClick={() => set({ model: p.model, effort: p.effort })}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {select('Model', choice.model, (v) => set({ model: v, effort: '' }), (tool?.models ?? []).map((m) => [String(m.id), String(m.id)]), 'the tool’s default')}
       {select('Effort', choice.effort, (v) => set({ effort: v }), effortsFor(tool, choice.model).map((e) => [e, e]), 'the tool’s default')}
+      {modes.length ? select('Permissions', choice.mode, (v) => set({ mode: v }), modes.map((m) => [m.id, m.name]), 'the account’s own') : null}
+      {picked ? <p className="hint">{picked.meaning}</p> : null}
+      {modeProblem(tool, choice.mode, choice.model) ? (
+        <p className="warn" role="status">
+          {modeProblem(tool, choice.mode, choice.model)}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -102,9 +121,9 @@ function Form({ fixed }: { fixed?: Project }) {
         label="Start session"
         scope="control"
         kind="primary"
-        disabled={whyNot(project, tool) ?? reading}
+        disabled={whyNot(project, tool) ?? modeProblem(tool, choice.mode, choice.model) ?? reading}
         run={(key) => api.createSession(send(), launchBody(project!, choice, key))}
-        sig={tupleKey(project?.id ?? '', choice.folder, choice.harness, choice.account, choice.model, choice.effort)}
+        sig={tupleKey(project?.id ?? '', choice.folder, choice.harness, choice.account, choice.model, choice.effort, choice.mode)}
         onDone={(out) => setSent(out as SessionOutcome)}
         reread={[paths.listSessions()]}
       />

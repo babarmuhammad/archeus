@@ -90,12 +90,55 @@ def _vocabulary(value, offered, what, harness_id):
     return value or None
 
 
+# ── permission modes ────────────────────────────────────────────────────────
+
+#: they let a tool go on without its permission checks: never started (owner Q491)
+NEVER_MODES = ('bypassPermissions', 'dontAsk')
+#: the modes a device elsewhere may start on a text the tool reads at once: they ask first
+ASKING_MODES = ('default', 'plan')
+
+
+def _permission(value, modes, harness_id):
+    """*value* if *harness_id* offers it (`modes`, as its adapter lists them), else
+    refused; None when nothing was asked for."""
+    if value in NEVER_MODES:
+        raise ValueError('permission mode %s is not offered: the tool would go on without '
+                         'its permission checks' % value)
+    if value and value not in [m['id'] for m in modes]:
+        raise ValueError('%s does not offer permission mode %r' % (harness_id, value))
+    return value or None
+
+
+def _mode(picked, kept, model, modes, harness_id):
+    """What the session holds: the picked mode, else the one it had; `account` is none.
+    A mode that does not work with *model* is refused here, before anything starts:
+    the tool would start in another one and not say so."""
+    mode = _permission(picked or kept, modes, harness_id)
+    if mode == 'account':
+        return None
+    if model and any(m['id'] == mode and model in m['not_for'] for m in modes):
+        raise ValueError('%s mode does not work with %s: choose another mode or another model'
+                         % (mode, model))
+    return mode
+
+
+def _asks_first(mode, picked, kept):
+    """A device elsewhere starts a tool on a text: no person is at the terminal yet, so
+    *mode* must not let the tool act by itself, nor drop an asking mode it had."""
+    if mode in ASKING_MODES or (mode is None and not (picked and kept in ASKING_MODES)):
+        return
+    raise authorization.NotPermitted(
+        'the tool would act on the brief before anyone is at its terminal: from another '
+        'device pick %s, or do this on this computer' % ' or '.join(
+            'manual' if m == 'default' else m for m in ASKING_MODES))
+
+
 # ── creating a session ──────────────────────────────────────────────────────
 
 def open_session(tx, *, actor, harness_id, cwd, mode, workspace_id=ids.GLOBAL_WORKSPACE,
                  project_id=None, mission_id=None, account_id=None, provider_session_ref=None,
                  transcript_path=None, model=None, effort=None, models=(), efforts=(),
-                 launch=False, title=None, used_at=None, derived=None):
+                 permission_mode=None, modes=(), launch=False, title=None, used_at=None, derived=None):
     """A new Session: `manual` (the user registers one they started),
     `interactive_attached` with `launch` (Archeus opens it in a terminal after
     this commits). Its cursor starts at now: it has seen nothing before."""
@@ -128,6 +171,7 @@ def open_session(tx, *, actor, harness_id, cwd, mode, workspace_id=ids.GLOBAL_WO
         provider_session_ref=provider_session_ref, transcript_path=transcript_path,
         model=_vocabulary(model, models, 'model', harness_id),
         effort=_vocabulary(effort, efforts, 'effort', harness_id),
+        permission_mode=_mode(permission_mode, None, model, modes, harness_id),
         last_seen_seq=outbox.head(tx.conn), launch_seq=1 if launch else 0,
         started_at=_now(), last_active_at=used_at or _now(), title=title or None)
     tx.insert(s, actor=actor)
@@ -369,7 +413,7 @@ def never_opened(s):
 
 
 def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=None,
-           effort=None):
+           effort=None, permission_mode=None, modes=(), with_brief=False, here=False):
     """Resume a user's session: reopen it if closed, read the world now, the
     brief since its own cursor, a fresh context package, and ask for a launch.
     The same request id twice changes nothing (D10)."""
@@ -397,16 +441,19 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
         s = _fire(tx, s, 'reopen', actor, 'resumed by the user', {'closed_reason': None})
     model = _vocabulary(model, models, 'model', s.harness_id) or s.model
     effort = _vocabulary(effort, efforts, 'effort', s.harness_id) or s.effort
+    mode = _mode(permission_mode, s.permission_mode, model, modes, s.harness_id)
+    if not here and (with_brief or (never_opened(s) and s.handoff_artifact_sha)):
+        _asks_first(mode, permission_mode, s.permission_mode)
     head = outbox.head(tx.conn)
     ctx = continuity.package(tx, actor, s)
     b = continuity.brief(tx.conn, s, ctx, head=head, homes=_live_homes(tx))
     sha = artifacts.put(render.brief(b).encode('utf-8'))
     tx.update(entities.Session, s.id, {
         'last_seen_seq': head, 'context_package_id': ctx['package_id'],
-        'last_active_at': _now(), 'model': model, 'effort': effort,
+        'last_active_at': _now(), 'model': model, 'effort': effort, 'permission_mode': mode,
         'launch_seq': s.launch_seq + 1, 'last_request': request_id, **started}, actor=actor)
     _event(tx, 'session.resumed', s, actor, {
-        'request': request_id, 'model': model, 'effort': effort,
+        'request': request_id, 'model': model, 'effort': effort, 'permission_mode': mode,
         'package': ctx['package_id'], 'rebuilt': ctx['rebuilt'],
         'changes': b['changes']['count'], 'brief': sha})
     s = lifecycle.load(tx, entities.Session, s.id).entity
@@ -416,7 +463,8 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
 # ── hand-off (§10.2) ────────────────────────────────────────────────────────
 
 def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=None,
-            model=None, effort=None, reason='', turns=None, models=(), efforts=()):
+            model=None, effort=None, reason='', turns=None, models=(), efforts=(),
+            permission_mode=None, modes=(), here=False):
     """A new Session on *harness_id* that continues *source_session_id*, with a
     Core-rendered artifact; the source row is not written (ADR-0023). `turns`
     are the source's text turns, read by the source's adapter — used only when
@@ -437,6 +485,10 @@ def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=
         src.model if same and src.model in models else None)
     effort = _vocabulary(effort, efforts, 'effort', harness_id) or (
         src.effort if same and src.effort in efforts else None)
+    kept = src.permission_mode if same else None
+    mode = _mode(permission_mode, kept, model, modes, harness_id)
+    if not here:        # a hand-off always opens with a text
+        _asks_first(mode, permission_mode, src.permission_mode)
     head = outbox.head(tx.conn)
     if src.mission_id is not None:
         ctx = continuity.package(tx, actor, src)
@@ -457,6 +509,7 @@ def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=
         cwd=src.cwd, mode='interactive_attached', account_id=account_id,
         project_id=src.project_id, mission_id=src.mission_id, model=model, effort=effort,
         handoff_from_session_id=src.id, handoff_request=request_id, handoff_artifact_sha=sha,
+        permission_mode=mode,
         context_package_id=ctx['package_id'], last_seen_seq=head, launch_seq=1,
         started_at=_now(), last_active_at=_now())
     tx.insert(t, actor=actor)

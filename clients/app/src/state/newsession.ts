@@ -7,18 +7,20 @@ export interface Choice {
   account: string;
   model: string;
   effort: string;
+  /** how it asks for permission; '' is the account's own */
+  mode: string;
   folder: string;
 }
 
 /** The project's session defaults as Core says they apply now. */
-export type Defaults = Partial<Record<'harness_id' | 'account_id' | 'model' | 'effort', string>>;
+export type Defaults = Partial<Record<'harness_id' | 'account_id' | 'model' | 'effort' | 'permission_mode', string>>;
 
 /** The form's choice: what the person picked, else the project's default. The
  * default account, model and effort belong to the default tool only. */
 export function chosen(touched: Partial<Choice>, now: Defaults, firstTool: string): Choice {
   const harness = touched.harness ?? now.harness_id ?? firstTool;
   const own = harness === now.harness_id ? now : {};
-  return { harness, account: touched.account ?? own.account_id ?? '', model: touched.model ?? own.model ?? '', effort: touched.effort ?? own.effort ?? '', folder: touched.folder ?? '' };
+  return { harness, account: touched.account ?? own.account_id ?? '', model: touched.model ?? own.model ?? '', effort: touched.effort ?? own.effort ?? '', mode: touched.mode ?? own.permission_mode ?? '', folder: touched.folder ?? '' };
 }
 
 export const startable = (l: Harness[]) => l.filter((h) => h.installed && h.capabilities.includes('interactive'));
@@ -29,6 +31,25 @@ export function effortsFor(h: Harness | undefined, model: string): string[] {
   const all = (h?.efforts ?? []) as string[];
   const own = h?.models.find((m) => m.id === model)?.efforts as string[] | undefined;
   return own ? all.filter((e) => own.includes(e)) : all;
+}
+
+type Mode = NonNullable<Harness['permission_modes']>[number];
+
+/** The modes to pick from, as Core lists them for the tool; the account's own
+ * (`account`) is the empty choice. */
+export const pickableModes = (h: Harness | undefined): Mode[] => (h?.permission_modes ?? []).filter((m) => m.id !== 'account');
+
+/** Core's name for a session's mode; null for a tool that has none. */
+export function modeName(h: Harness | undefined, id: string | null | undefined): string | null {
+  const all = h?.permission_modes ?? [];
+  if (!all.length) return null;
+  return all.find((m) => m.id === (id || 'account'))?.name ?? String(id);
+}
+
+/** Why Core will refuse this pair, said before the press. */
+export function modeProblem(h: Harness | undefined, mode: string, model: string): string | null {
+  const m = pickableModes(h).find((x) => x.id === mode);
+  return m && m.not_for.includes(model) ? `${m.name} mode does not work with ${model}: choose another mode or another model.` : null;
 }
 
 export function whyNot(project: Place | undefined, tool: Harness | undefined): string | null {
@@ -48,6 +69,7 @@ export function launchBody(project: Place, pick: Choice, key: string): CreateSes
     account_id: pick.account || null,
     model: pick.model || null,
     effort: pick.effort || null,
+    permission_mode: pick.mode || null,
     idempotency_key: key,
   };
 }

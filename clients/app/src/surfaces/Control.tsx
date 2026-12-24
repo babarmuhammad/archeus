@@ -35,6 +35,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
+import { modeName } from '../state/newsession.ts';
 import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
@@ -1093,7 +1094,26 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
   const [account, setAccount] = useState('');
   const [model, setModel] = useState('');
   const [reason, setReason] = useState('');
+  // '' keeps what the session holds; a mode belongs to the tool it was picked for
+  const [again, setAgain] = useState('');
+  const [mode, setMode] = useState('');
+  const tool = (id: string) => (h.data?.harnesses ?? []).find((y) => y.id === id);
+  const own = tool(x.harness_id);
   const reread = [paths.listSessions()];
+  const modeSelect = (label: string, value: string, set: (v: string) => void, of: ReturnType<typeof tool>, empty: string) =>
+    of?.permission_modes?.length ? (
+      <label>
+        {label}
+        <select value={value} onChange={(e) => set(e.target.value)}>
+          <option value="">{empty}</option>
+          {of.permission_modes.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}: {m.meaning}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
   return (
     <div className="session-actions">
       {later ? (
@@ -1101,8 +1121,10 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           Continued on <a href={objectHref('session', later)}>{next.data ? `the ${next.data.harness_id} session` : 'a later session'}</a>.
         </p>
       ) : null}
+      {modeName(own, x.permission_mode) ? <p className="hint">Permissions: {modeName(own, x.permission_mode)}</p> : null}
+      {resumable ? modeSelect('Permissions for the resume', again, setAgain, own, 'as before') : null}
       {resumable ? (
-        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, idempotency_key: key })} reread={reread} />
+        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, permission_mode: again || null, idempotency_key: key })} sig={tupleKey(x.id, again)} reread={reread} />
       ) : null}
       {x.state === 'OPEN' ? <ActionButton label="Close" scope="control" run={(key) => api.closeSession(send(), x.id, { idempotency_key: key })} reread={reread} /> : null}
       {!resumable && !later ? (
@@ -1115,7 +1137,13 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
         <p className="hint">A new session starts on the harness you choose, with what Core renders of the current state. This session is not changed.</p>
         <label>
           Target harness (required)
-          <select value={harness} onChange={(e) => setHarness(e.target.value)}>
+          <select
+            value={harness}
+            onChange={(e) => {
+              setHarness(e.target.value);
+              setMode('');
+            }}
+          >
             <option value="">choose…</option>
             {(h.data?.harnesses ?? []).map((y) => (
               <option key={y.id} value={y.id}>
@@ -1136,12 +1164,13 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           Reason
           <input value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
+        {modeSelect('Permissions', mode, setMode, tool(harness), harness === x.harness_id ? 'as this session' : 'the account’s own')}
         <ActionButton
           label="Hand off"
           scope="control"
           disabled={harness ? null : 'Choose the target harness.'}
-          run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
-          sig={tupleKey(x.id, harness, account, model, reason)}
+          run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode: mode || null, idempotency_key: key })}
+          sig={tupleKey(x.id, harness, account, model, reason, mode)}
           reread={reread}
         />
       </details>

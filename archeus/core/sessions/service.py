@@ -153,6 +153,21 @@ class SessionService:
         models = [m if isinstance(m, str) else m.id for m in caps.models]
         return a, models, list(caps.efforts)
 
+    def modes(self, harness_id, models):
+        """The permission modes of *harness_id*; empty for a tool that has none."""
+        got = getattr(self.adapters.get(harness_id), 'permission_modes', None)
+        return list(got(models)) if got else []
+
+    def offers(self, harness):
+        """What the screens offer with the tool of one harness view."""
+        a = self.adapters.get(harness['id'])
+        if a is None or not harness['installed']:
+            return {'permission_modes': [], 'presets': []}
+        presets = getattr(a, 'presets', None)
+        return {'permission_modes': self.modes(a.id, [m['id'] for m in harness['models']]),
+                'presets': list(presets(harness['models'], harness['efforts']))
+                if presets else []}
+
     # ── the world, before a command ──
 
     def _locate(self, s, home, adapter):
@@ -213,18 +228,20 @@ class SessionService:
                                           account_id=kw.get('account_id'))
         if ref is not None:
             self._adopt(a, kw)
-        return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts, **kw)
+        return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts,
+                        modes=self.modes(a.id, models), **kw)
 
     def launch(self, actor, key=None, **kw):
         """A new interactive session in a terminal."""
         kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], account_id=kw.get('account_id'))
         out = self._do(S.open_session, actor, key, mode='interactive_attached', launch=True,
-                       models=models, efforts=efforts, **kw)
+                       models=models, efforts=efforts, modes=self.modes(a.id, models), **kw)
         return dict(out, launch=self._launch(out['id']))
 
     def resume(self, actor, *, session_id, request_id, model=None, effort=None,
-               deliver_brief=False, key=None):
+               permission_mode=None, deliver_brief=False, here=False, key=None):
+        """*here*: asked from this computer, where a person can be at the terminal."""
         s, home = self._session(session_id)
         a, models, efforts = self.adapter(s.harness_id, need=('interactive', 'resume'),
                                           home=home)
@@ -244,7 +261,9 @@ class SessionService:
                 self._do(S.reappeared, self.system, session_id=s.id,
                          transcript_path=got.transcript_path)
         out = self._do(S.resume, actor, key, session_id=session_id, request_id=request_id,
-                       models=models, efforts=efforts, model=model, effort=effort)
+                       models=models, efforts=efforts, model=model, effort=effort,
+                       permission_mode=permission_mode, modes=self.modes(a.id, models),
+                       with_brief=deliver_brief, here=here)
         if out['duplicate']:
             return out
         sha = out['artifact_sha'] if deliver_brief else None
@@ -255,7 +274,8 @@ class SessionService:
         return dict(out, launch=self._launch(session_id, sha, what))
 
     def handoff(self, actor, *, source_session_id, request_id, harness_id, account_id=None,
-                model=None, effort=None, reason='', key=None):
+                model=None, effort=None, permission_mode=None, reason='', here=False,
+                key=None):
         src, home = self._session(source_session_id)
         a, models, efforts = self.adapter(harness_id, account_id=account_id)
         turns = None
@@ -269,7 +289,8 @@ class SessionService:
         out = self._do(S.handoff, actor, key, source_session_id=source_session_id,
                        request_id=request_id, harness_id=harness_id, account_id=account_id,
                        model=model, effort=effort, reason=reason, turns=turns, models=models,
-                       efforts=efforts)
+                       efforts=efforts, permission_mode=permission_mode,
+                       modes=self.modes(a.id, models), here=here)
         if out['duplicate']:
             return out
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],
@@ -686,7 +707,8 @@ class SessionService:
             # new when created, and again while no window ever opened (no ref then);
             # any other launch follows a resume, which is what `last_request` records
             spec = SA.SessionSpec(session_id=s.id, cwd=s.cwd, home=home, model=s.model,
-                                  effort=s.effort, resume_ref=s.provider_session_ref
+                                  effort=s.effort, permission_mode=s.permission_mode,
+                                  resume_ref=s.provider_session_ref
                                   if s.last_request else None, opening=first)
             got = a.launch_argv(spec)
             _proc, err = self.node.open_terminal(got.argv, cwd=s.cwd, env=got.env,

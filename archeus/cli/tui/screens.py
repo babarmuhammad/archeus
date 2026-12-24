@@ -841,6 +841,7 @@ def project_defaults(app, doc, x, pid):
     """What the project's new missions and sessions start with (ADR-0041 §4)."""
     labels = _labels(app)
     prefs, sd = x.get('resource_preferences') or {}, x.get('session_defaults') or {}
+    modes = tool_modes(app).get(sd.get('harness_id')) or [] if sd.get('permission_mode') else []
     words = []
     for key, word in (('preferred_harnesses', 'prefers'), ('forbidden_harnesses', 'never'),
                       ('preferred_accounts', 'prefers account'),
@@ -853,8 +854,9 @@ def project_defaults(app, doc, x, pid):
              'change missions that already exist.')
     doc.kv([('Missions', T(app, ' · '.join(words) or 'nothing set')),
             ('Sessions', T(app, ' · '.join(
-                '%s %s' % (name, labels.get(sd[k], sd[k]))
-                for k, name in zip(SESSION_KEYS, ('tool', 'account', 'model', 'effort'))
+                '%s %s' % (name, mode_name(modes, sd[k]) if k == 'permission_mode'
+                           else labels.get(sd[k], sd[k]))
+                for k, name in zip(SESSION_KEYS, SESSION_NAMES)
                 if sd.get(k)) or 'nothing set'))])
     for why in (x.get('defaults_notes') or []) + (x.get('session_notes') or []):
         doc.add('  ' + T(app, why, 'state.attention'))
@@ -875,9 +877,11 @@ def project_defaults(app, doc, x, pid):
         if tool != usable.get('harness_id'):
             usable = {}                     # another tool keeps none of the old one's choices
         session = {}
-        for k, n in zip(SESSION_KEYS, ('tool', 'account', 'model', 'effort')):
+        for k, n in zip(SESSION_KEYS, SESSION_NAMES):
             value = typed.get(n) or usable.get(k)
             if value and value != '-':
+                if k == 'permission_mode':
+                    value = mode_id(tool_modes(app).get(tool) or [], value)
                 session[k] = named.get(value, value) if k == 'account_id' else value
         if 'harness_id' not in session:
             session = {}
@@ -891,7 +895,9 @@ def project_defaults(app, doc, x, pid):
                ('tool', 'New session tool (empty: as now; -: none)', False),
                ('account', 'New session account (empty: as now; -: the tool’s own)', False),
                ('model', 'New session model (empty: as now; -: the tool’s default)', False),
-               ('effort', 'New session effort (empty: as now; -: the tool’s default)', False)]
+               ('effort', 'New session effort (empty: as now; -: the tool’s default)', False),
+               ('mode', 'New session permission mode (empty: as now; -: the account’s own)',
+                False)]
     reread = [endpoints.get_project(pid)]
     doc.act('D', 'Set defaults', 'admin', save, fields=fields, reread=reread,
             ident='defaults:' + pid)
@@ -1864,7 +1870,28 @@ def session_badge(app, x):
     return app.st.badge('session', x['state'])
 
 
-SESSION_KEYS = ('harness_id', 'account_id', 'model', 'effort')
+SESSION_KEYS = ('harness_id', 'account_id', 'model', 'effort', 'permission_mode')
+SESSION_NAMES = ('tool', 'account', 'model', 'effort', 'mode')
+
+
+def mode_list(modes):
+    return ', '.join('%s (%s)' % (m['id'], m['meaning']) for m in modes)
+
+
+def tool_modes(app):
+    """{tool: its permission modes}, as Core lists them."""
+    return {h['id']: h.get('permission_modes') or [] for h in _rows(
+        app.read(endpoints.list_harnesses())['data'], 'harnesses') or ()}
+
+
+def mode_id(modes, typed):
+    """The id of a mode typed by its name (`manual`), else *typed* as it is."""
+    return next((m['id'] for m in modes
+                 if str(typed).casefold() == str(m.get('name')).casefold()), typed)
+
+
+def mode_name(modes, held):
+    return next((m['name'] for m in modes if m['id'] == held), held)
 
 
 def new_session(app, doc, project=None):
@@ -1896,6 +1923,16 @@ def new_session(app, doc, project=None):
             ', '.join(map(str, h.get('efforts') or [])) or '—',
             ', '.join(str(a.get('label')) for a in accounts
                       if a.get('harness_id') == h.get('id')) or '—')))
+        if h.get('permission_modes'):
+            doc.hint(clean_title('%s · permission modes: %s'
+                                 % (h.get('id'), mode_list(h['permission_modes']))))
+            for m in h['permission_modes']:
+                if m.get('not_for'):
+                    doc.hint(clean_title('%s does not work with %s'
+                                         % (m['id'], ', '.join(m['not_for']))))
+        if h.get('presets'):
+            doc.hint(clean_title('%s · presets: %s' % (h.get('id'), '; '.join(
+                '%s: %s, %s' % (x['name'], x['model'], x['effort']) for x in h['presets']))))
     # a project's page preselects its defaults: an empty answer takes them, `-` the tool's own.
     # With the project typed in the sessions list they are read when it is sent
     now = (project or {}).get('session_defaults_now') or {}
@@ -1917,9 +1954,15 @@ def new_session(app, doc, project=None):
     if len(roots) > 1:
         fields.append(('folder', 'Folder (empty: %s)' % roots[0], False))
     fields += [('tool', 'Tool (empty: %s)' % (usual or '—'), False),
-               ('account', 'Account (%s)' % empty('account_id', 'the tool’s own'), False),
-               ('model', 'Model (%s)' % empty('model', 'the tool’s default'), False),
+               ('account', 'Account (%s)' % empty('account_id', 'the tool’s own'), False)]
+    if any(h.get('presets') for h in tools):
+        fields.append(('preset', 'Preset: a name fills an empty model and effort (empty: none)',
+                       False))
+    fields += [('model', 'Model (%s)' % empty('model', 'the tool’s default'), False),
                ('effort', 'Effort (%s)' % empty('effort', 'the tool’s default'), False)]
+    if any(h.get('permission_modes') for h in tools):
+        fields.append(('mode', 'Permission mode (%s)'
+                       % empty('permission_mode', 'the account’s own'), False))
 
     def run(key, v):
         typed = {k: (x or '').strip() for k, x in v.items()}
@@ -1942,11 +1985,27 @@ def new_session(app, doc, project=None):
         account = pick('account', 'account_id')
         account = next((a['id'] for a in accounts
                         if a.get('harness_id') == tool and a.get('label') == account), account)
-        return app.core.post(endpoints.create_session(), {
+        preset = {}
+        if typed.get('preset'):
+            offers = next((h.get('presets') or [] for h in tools if h.get('id') == tool), [])
+            preset = next((x for x in offers
+                           if x['name'].casefold() == typed['preset'].casefold()), None)
+            if preset is None:
+                raise CoreError(400, 'invalid_request', {'why': '%s offers no preset of that '
+                                                         'name.' % tool})
+        body = {
             'harness_id': tool, 'cwd': typed.get('folder') or p['root_paths'][0], 'launch': True,
             'project_id': p['id'], 'account_id': account or None,
-            'model': pick('model', 'model'), 'effort': pick('effort', 'effort'),
-            'idempotency_key': key})
+            'idempotency_key': key}
+        for name in ('model', 'effort'):
+            body[name] = pick(name, name) if typed.get(name) else (preset.get(name)
+                                                                   or pick(name, name))
+        if any(h.get('permission_modes') for h in tools):
+            mode = pick('mode', 'permission_mode')
+            body['permission_mode'] = mode and mode_id(
+                next((h.get('permission_modes') or [] for h in tools if h.get('id') == tool), []),
+                mode)
+        return app.core.post(endpoints.create_session(), body)
 
     doc.act('N', 'New session', 'control', run, fields=fields, disabled=disabled,
             done=lambda out, _v: app.open('session', out['id']),
@@ -2968,6 +3027,11 @@ def session_insp(app, doc, kind, sid, tab):
             T(app, x['id']) + app.st.paint(' · ') + T(app, x['mode']),
             badge=session_badge(app, x) if x.get('launch_error') else None)
     doc.add('  ' + resources(app, x))
+    tools = tool_modes(app)
+    modes = tools.get(x.get('harness_id')) or []
+    if modes:
+        doc.add('  ' + app.st.paint('Permissions: ')
+                + T(app, mode_name(modes, x.get('permission_mode') or 'account')))
     if x.get('launch_error'):
         doc.para(clean_title(launch_problem(x['launch_error'])), role='state.blocked')
     if x.get('deleted_at'):
@@ -2983,6 +3047,13 @@ def session_insp(app, doc, kind, sid, tab):
         doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
             'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
             reread=reread, ident='resumes:' + sid)
+        if modes:
+            doc.act('P', 'Resume with permissions', 'control', lambda k, v: app.core.post(
+                endpoints.resume_session(sid), {
+                    'request_id': k, 'deliver_brief': True, 'idempotency_key': k,
+                    'permission_mode': mode_id(modes, (v.get('mode') or '').strip()) or None}),
+                fields=[('mode', 'Permission mode (empty: as before): %s' % mode_list(modes),
+                         False)], reread=reread, ident='resumemode:' + sid)
     if x['state'] == 'OPEN':
         doc.act('C', 'Close', 'control', lambda k, v: app.core.post(endpoints.close_session(sid), {
             'idempotency_key': k}), reread=reread, ident='close:' + sid)
@@ -3003,17 +3074,25 @@ def session_insp(app, doc, kind, sid, tab):
                 % (clean_title(x.get('title') or '%s session' % x.get('harness_id')), x['id']),
         disabled='Close the session first.' if x['state'] == 'OPEN' else None,
         reread=reread, ident='delete:' + sid)
-    harnesses = [h['id'] for h in (app.read(endpoints.list_harnesses())['data'] or {}).get('harnesses', [])]
-    doc.act('H', 'Hand off', 'control', lambda k, v: app.core.post(endpoints.handoff_session(sid), {
-        'request_id': k, 'harness_id': v['harness'],
-        'account_id': v.get('account') or None, 'model': v.get('model') or None,
-        'reason': v.get('reason') or None, 'idempotency_key': k}),
-        fields=[('harness', 'Target harness (required): %s' % (', '.join(harnesses) or '—'),
-                 True),
-                ('account', 'Account (optional)', False),
-                ('model', 'Model (optional, in that harness’s own names)', False),
-                ('reason', 'Reason', False)],
-        reread=reread, ident='handoffs:' + sid)
+    fields = [('harness', 'Target harness (required): %s' % (', '.join(tools) or '—'), True),
+              ('account', 'Account (optional)', False),
+              ('model', 'Model (optional, in that harness’s own names)', False),
+              ('reason', 'Reason', False)]
+    offered = ['%s: %s' % (h, ', '.join(m['id'] for m in ms)) for h, ms in tools.items() if ms]
+    if offered:
+        fields.append(('mode', 'Permission mode (empty: as here, on the same harness) · %s'
+                       % '; '.join(offered), False))
+
+    def hand_off(k, v):
+        body = {'request_id': k, 'harness_id': v['harness'],
+                'account_id': v.get('account') or None, 'model': v.get('model') or None,
+                'reason': v.get('reason') or None, 'idempotency_key': k}
+        if (v.get('mode') or '').strip():
+            body['permission_mode'] = mode_id(tools.get(v['harness']) or [], v['mode'].strip())
+        return app.core.post(endpoints.handoff_session(sid), body)
+
+    doc.act('H', 'Hand off', 'control', hand_off, fields=fields, reread=reread,
+            ident='handoffs:' + sid)
     doc.hint('Hand off: a new session starts on the harness you choose, with what Core renders '
              'of the current state. This session is not changed.')
     if tab == 'brief':
