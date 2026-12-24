@@ -921,6 +921,7 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
     exe, env = argv[0], kw['env']
     empty, none = env['HOME'], env['GIT_CONFIG_GLOBAL']
     pins = ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
+            'core.excludesFile=' + none,
             'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
             'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0',
             'maintenance.auto=false', 'core.longpaths=true')

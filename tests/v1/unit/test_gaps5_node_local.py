@@ -18,7 +18,7 @@ LEAK_VALUE = 'SYNTH-SENTINEL-LEAK'
 STATUS = ['status', '--ignore-submodules=dirty', '--untracked-files=normal']
 VERSION_OK = 'git version 2.49.0'
 ATTRS = b'.git/info/attributes\n'
-PINS = ('core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=',
+PINS = ('core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=', 'core.excludesFile=',
         'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
         'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0',
         'maintenance.auto=false', 'core.longpaths=true')
@@ -26,7 +26,7 @@ PINS = ('core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=',
 
 def pinned_argv(exe, empty, none):
     argv = [exe, '--no-replace-objects']
-    for c in (PINS[0] + empty, PINS[1], PINS[2] + none) + PINS[3:]:
+    for c in (PINS[0] + empty, PINS[1], PINS[2] + none, PINS[3] + none) + PINS[4:]:
         argv += ['-c', c]
     return argv
 

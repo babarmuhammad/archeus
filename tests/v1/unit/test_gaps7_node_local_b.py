@@ -169,9 +169,10 @@ def test_the_base_argv_pins_every_repository_setting_and_no_windows_metadata(tmp
     local._project_git(_root(tmp_path), ['status', '--porcelain'])
     final, kw = calls[-1]
     assert final[0] == EXE(tmp_path) and final[1] == '--no-replace-objects'
-    assert final[2:24:2] == ['-c'] * 11
-    values = final[3:24:2]
+    assert final[2:26:2] == ['-c'] * 12
+    values = final[3:26:2]
     expected = ['core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=',
+                'core.excludesFile=',
                 'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
                 'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0',
                 'maintenance.auto=false', 'core.longpaths=true']
@@ -181,7 +182,7 @@ def test_the_base_argv_pins_every_repository_setting_and_no_windows_metadata(tmp
             assert got.startswith(want) and len(got) > len(want)
         else:
             assert got == want
-    assert final[24:] == ['status', '--ignore-submodules=dirty', '--untracked-files=normal',
+    assert final[26:] == ['status', '--ignore-submodules=dirty', '--untracked-files=normal',
                           '--porcelain']
     assert not any(a.startswith('--git-dir') or a.startswith('--work-tree') for a in final)
     assert 'GIT_COMMON_DIR' not in kw['env']

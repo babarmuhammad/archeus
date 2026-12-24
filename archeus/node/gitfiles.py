@@ -13,6 +13,7 @@ from ..infra import folders
 #: what git takes for the content of a HEAD
 _HEAD = re.compile(rb'ref:\s*refs/|[0-9a-fA-F]{40}')
 _BYTES = 1024 * 1024
+BORROWED_MAX = 32
 _ADMINISTRATORS = 'S-1-5-32-544'
 
 
@@ -124,8 +125,32 @@ def _common(gitdir, judged):
     named = os.path.join(gitdir, 'commondir')
     common = judged(_pointer(gitdir, named)) if os.path.isfile(named) else gitdir
     if all(os.path.exists(judged(os.path.join(common, d))) for d in ('objects', 'refs')):
+        _borrowed(os.path.join(common, 'objects'), judged)
         return common
     return None
+
+
+def _borrowed(objects, judged):
+    """git reads the object folders `info/alternates` names, and those that they name:
+    each is judged before git is started. What Core would not read as git does is refused."""
+    todo, seen = [objects], set()
+    while todo:
+        at = todo.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        if len(seen) > BORROWED_MAX:
+            raise OSError('the repository borrows objects from too many folders')
+        names = judged(os.path.join(at, 'info', 'alternates'))
+        if not os.path.isfile(names):
+            continue
+        with open(names, 'rb') as f:
+            text = f.read(_BYTES + 1).decode('utf-8', 'surrogateescape')
+        for line in text.split('\n'):
+            if len(text) > _BYTES or line.startswith('"') or '\0' in line:
+                raise OSError('a list of borrowed objects Core does not read: %s' % names)
+            if line and not line.startswith('#'):
+                todo.append(judged(os.path.normpath(os.path.join(at, line))))
 
 
 def _as_git(*paths):

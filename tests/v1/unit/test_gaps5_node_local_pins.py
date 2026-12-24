@@ -172,7 +172,8 @@ class Harness:
         none = os.path.join(self.empty, 'none')
         argv = [exe or self.exe0, '--no-replace-objects']
         for c in ('core.hooksPath=' + self.empty, 'core.fsmonitor=false',
-                  'core.attributesFile=' + none, 'merge.default=text',
+                  'core.attributesFile=' + none, 'core.excludesFile=' + none,
+                  'merge.default=text',
                   'merge.verifySignatures=false', 'commit.gpgsign=false', 'tag.gpgSign=false',
                   'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):

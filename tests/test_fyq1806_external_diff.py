@@ -441,3 +441,104 @@ def test_a_nested_repository_that_is_not_judged_makes_the_answer_unknown(nest):
     assert LocalNode.end_state(str(root)) is None
     with pytest.raises(OSError):
         LocalNode.git_snapshot(str(root), 'wip')
+
+
+def opened(monkeypatch, call):
+    """What git said while *call* ran."""
+    said, run = [], subprocess.run
+
+    def spy(argv, **kw):
+        r = run(argv, **kw)
+        said.append(r.stderr or b'')
+        return r
+    monkeypatch.setattr(local.subprocess, 'run', spy)
+    try:
+        call()
+    except OSError:
+        pass
+    return b'junk' in b''.join(said)
+
+
+def include_junk(root, sub):
+    (root.parent / 'junk').write_text('[not a configuration\n')
+    with open(sub / '.git' / 'config', 'a') as f:
+        f.write('[include]\n\tpath = %s\n' % (root.parent / 'junk').as_posix())
+
+
+@pytest.mark.parametrize('name', ['end_state', 'diff_stat', 'dirty', 'snapshot'])
+@pytest.mark.parametrize('gone', ['refs', 'objects'])
+def test_a_nested_folder_git_half_takes_for_a_repository_is_refused(nest, monkeypatch, name, gone):
+    # Core finds the outer repository from there, git still reads the inner configuration
+    root, sub, _, _ = nest
+    os.rename(sub / '.git' / gone, sub / '.git' / 'away')
+    include_junk(root, sub)
+    assert not opened(monkeypatch, lambda: LOOKING[name](str(root)))
+
+
+def test_a_repository_filled_in_while_the_others_are_judged_is_refused(nest, monkeypatch):
+    root, sub, _, _ = nest
+    git(root, 'clone', '-q', str(sub), 'two')
+    git(root, 'add', 'two')
+    git(root, 'commit', '-qm', 'two')
+    include_junk(root, root / 'two')
+    os.rename(root / 'two' / '.git', root.parent / 'later')
+    real = local._frozen_config
+
+    def freeze(at, *args):
+        if os.path.basename(str(at)) == 'sub' and (root.parent / 'later').exists():
+            os.rename(root.parent / 'later', root / 'two' / '.git')
+        return real(at, *args)
+    monkeypatch.setattr(local, '_frozen_config', freeze)
+    assert not opened(monkeypatch, lambda: LocalNode.git_dirty(str(root)))
+    assert not (root.parent / 'later').exists()
+
+
+def test_two_commits_are_compared_whatever_is_nested(nest):
+    root, sub, _, _ = nest
+    write = root / 'b.txt'
+    before = LocalNode.git_head(str(root))
+    write.write_text('new\n')
+    git(root, 'add', 'b.txt')
+    git(root, 'commit', '-qm', 'b')
+    after = LocalNode.git_head(str(root))
+    include_junk(root, sub)
+    assert LocalNode.git_numstat(str(root), before, after) == [('1', '0', 'b.txt')]
+    assert '+new' in LocalNode.git_diff(str(root), before, after)
+    assert LocalNode.git_changes(str(root), before, after) == [('A', 'b.txt')]
+    assert LocalNode.git_changes(str(root), before) is None      # looks at the files
+
+
+@pytest.mark.parametrize('inner', [False, True])
+def test_an_ignore_file_the_configuration_names_hides_nothing(nest, inner):
+    root, sub, _, _ = nest
+    git(sub, 'commit', '-qam', 'inside')
+    git(root, 'commit', '-qam', 'moved')
+    at = sub if inner else root
+    (root.parent / 'ignore').write_text('new*\n')
+    git(at, 'config', 'core.excludesFile', (root.parent / 'ignore').as_posix())
+    (at / 'new.txt').write_text('x')
+    assert LocalNode.git_dirty(str(root)) is True
+
+
+@pytest.mark.parametrize('inner', [False, True])
+@pytest.mark.parametrize('chained', [False, True])
+def test_objects_borrowed_from_another_computer_are_refused(nest, monkeypatch, inner, chained):
+    from archeus.infra import folders
+    root, sub, _, _ = nest
+    git(sub, 'commit', '-qam', 'inside')
+    git(root, 'commit', '-qam', 'moved')
+    near, far = root.parent / 'near', root.parent / 'far'
+    for folder in (near, far):
+        (folder / 'info').mkdir(parents=True)
+    names = (sub if inner else root) / '.git' / 'objects' / 'info' / 'alternates'
+    names.write_bytes(('%s\n' % near.as_posix()).encode())
+    assert LocalNode.git_dirty(str(root)) is False               # borrowed on this computer
+    (near / 'info' / 'alternates' if chained else names).write_bytes(
+        ('# a word\n%s\n' % far.as_posix()).encode())
+    real, asked = folders._away, []
+    monkeypatch.setattr(folders, '_away', lambda p: 'far' in str(p) or real(p))
+    monkeypatch.setattr(local.subprocess, 'run', (lambda run: lambda argv, **kw: (
+        asked.append(argv), run(argv, **kw))[1])(subprocess.run))
+    assert LocalNode.git_dirty(str(root)) is None
+    if not inner:
+        assert not [a for a in asked if 'version' not in a]

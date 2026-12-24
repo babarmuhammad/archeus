@@ -87,9 +87,6 @@ DANGLING_SENTINEL = '<dangling e-stop link>'
 NESTED_MAX = 32
 #: a nested repository counts by its commit; whether it is dirty Core asks itself (`_nested`)
 _STAY_OUT = '--ignore-submodules=dirty'
-#: the commands that read the commit of each nested repository, which opens its configuration:
-#: it is judged and held like the outer one while they run
-_READS_HEADS_INSIDE = ('status', 'diff', 'commit', 'update-index', 'merge')
 CORE_GIT_NAME, CORE_GIT_EMAIL = 'Archeus', 'archeus@localhost'
 #: the tail of a check's output kept as evidence (p13-design-gate §8.2)
 CHECK_OUTPUT_KEEP = 256 * 1024
@@ -2183,6 +2180,26 @@ def _nested(workdir):
     return found
 
 
+def _reads_inside(args):
+    """Whether git reads the commit of each nested repository for *args*, which opens its
+    configuration: always, except to compare two commits."""
+    at = _subcommand(args)
+    if args[at] == 'diff':
+        named = args[at + 1:args.index('--') if '--' in args else None]
+        return len([a for a in named if not a.startswith('-')]) < 2
+    return args[at] in ('status', 'commit', 'update-index', 'merge')
+
+
+def _own_dirs(path):
+    """The git directories of the repository that *path* itself is. A `.git` that Core does
+    not take for one is refused: git would still open the configuration in it."""
+    dirs, dot = gitfiles.git_dirs(path), os.path.join(path, '.git')
+    if dirs is None or not os.path.isfile(dot) and not (
+            os.path.isdir(dot) and os.path.samefile(dirs[0], dot)):
+        raise OSError('a nested folder that is not a repository of its own: %s' % path)
+    return dirs
+
+
 def _filled_in(root, staged):
     """The folders of the filled-in repositories that *staged*, an `ls-files --stage -z`,
     records in *root*."""
@@ -2253,7 +2270,7 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                    GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0', GIT_NO_LAZY_FETCH='1')
         argv = [exe, '--no-replace-objects']
         for c in ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
-                  'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
+                  'core.excludesFile=' + none, 'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
                   'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):
             argv += ['-c', c]
@@ -2303,14 +2320,24 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                     # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
                     pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
                              if name.startswith('hook.') else name + '=']
-                if args[_subcommand(args)] in _READS_HEADS_INSIDE:
-                    staged = run(argv + ['ls-files', '--stage', '-z'], root, text=None)
-                    if staged.returncode:
-                        return None
-                    for path in [*_filled_in(root, staged.stdout.decode('utf-8', 'replace')), *inside]:
+                if _reads_inside(args):
+                    pinned = argv
+
+                    def nested():
+                        out = run(pinned + ['ls-files', '--stage', '-z'], root, text=None)
+                        if out.returncode:
+                            raise OSError('the index cannot be listed: %s' % root)
+                        paths = _filled_in(root, out.stdout.decode('utf-8', 'replace'))
+                        return {path: _own_dirs(path) for path in [*paths, *inside]}
+                    found = nested()
+                    for path in found:
                         common = env['GIT_COMMON_DIR']
-                        held.enter_context(_frozen_config(path, plain, env, run, empty))
+                        held.enter_context(_frozen_config(path, plain, env, run, empty, _JUDGED))
                         env['GIT_COMMON_DIR'] = common
+                    # ponytail: a writer still at work can add one between here and git's own
+                    # look; only a git that is not given the folder would close that
+                    if found and nested() != found:
+                        raise OSError('a nested repository changed while it was judged')
                 r = run(argv + pins + _own_git(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')
@@ -2341,6 +2368,9 @@ def _frozen_ask(root, argv, env, run, empty, expect):
     return ask
 
 
+#: what was judged of nested configurations, by path and content
+_JUDGED = {}
+
 _GENERIC_READ, _FILE_SHARE_READ, _OPEN_EXISTING, _FILE_ATTRIBUTE_NORMAL = 0x80000000, 1, 3, 0x80
 #: keys whose files Git would read in addition to the repository's own configuration
 _INCLUDE_KEYS = r'^include(if\..*)?\.path$'
@@ -2363,7 +2393,7 @@ def _frozen_config(root, argv, env, run, empty, judged=None):
     write or delete sharing until the guarded Git call has exited, so no key can be
     added between the driver enumeration and Git reading it. The metadata paths are
     read from the repository's files, pinned on the command line, and GIT_COMMON_DIR
-    is set. *judged* keeps what was judged, by content, across one session's calls.
+    is set. *judged* keeps what was judged, by path and content, across calls.
     Yields the pinned argv; any failure raises, and the caller refuses."""
     if sys.platform != 'win32':
         raise OSError('the configuration freeze needs Windows')
@@ -2403,6 +2433,8 @@ def _frozen_config(root, argv, env, run, empty, judged=None):
         on = config(path, '--bool', '--get',
                     'extensions.worktreeconfig').stdout.strip() == b'true'
         if judged is not None:
+            if len(judged) > 1000:
+                judged.clear()
             judged[seen] = on
         return on
 
