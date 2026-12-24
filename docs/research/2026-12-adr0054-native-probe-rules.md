@@ -587,6 +587,15 @@ Cleanup: the folder of the control is removed as a tree, because .NET may leave 
 
 The self check is not repeated: the code it tries has not changed. An unclear or bad result is not repeated without the owner's word.
 
+**Result of the second run, 2026-12-24: PASS.** One run under these rules, at commit `b00d7af5c`, on Windows build 26300, helper SHA-256 `58fe3c7edb8749d5196ea8232ed53136754a05fe2e3f896f00dd8444c0f26d41`.
+
+- In the container: reading and writing the hard link, reading O by its own path and reading it through the junction were refused with 5. The plain file in W was read and written, and the host saw that marker. None was in O.
+- The control outside the container did all six accesses at its first start, and the host saw both markers. So the refusals come from the container.
+- The gate listed the hard link and nothing else. `recheck_execution` and `scan_grants` refused W with the link and with the junction alone, and passed the clean folder.
+- Everything was removed. The snapshot and the access list of the probe root were unchanged.
+
+What it shows: on this Windows build, for a W whose entry was set when W was created, a hard link or a junction inside W gives this container nothing more than O's own list allows, and the gate sees both. The gate stays a hard refusal. What it does not show: a grant applied to a folder that already holds a link, another Windows build, and that an AppContainer start is protected (no caller runs these checks there yet). Why the first control did not end is not known; it did not happen again from a folder of its own.
+
 ## 8. Session order and stop rules
 
 ### 8.1 Order
