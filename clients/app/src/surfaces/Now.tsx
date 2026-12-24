@@ -751,7 +751,7 @@ const pickFields = (body: Record<string, unknown>, keys: string[]) => Object.fro
 
 type RememberCard = { says: string; scope: string };
 
-/** A remembered preference is a candidate until its card is confirmed (T-151 G4).
+/** A remembered preference, or a lesson from /feedback, is a candidate until its card is confirmed (T-151 G4).
  * Confirm is one call to POST /v1/knowledge/{id}/confirm; the item keeps the scope the card named. */
 function ChatRemember({ id, card, conversation }: { id: string; card: RememberCard; conversation: string }) {
   const k = useRead<KnowledgeDetail>(paths.getKnowledge(id));
@@ -764,9 +764,9 @@ function ChatRemember({ id, card, conversation }: { id: string; card: RememberCa
           <ActionButton label="Confirm" scope="control" run={(key) => api.confirmKnowledge(send(), id, { idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getKnowledge(id), paths.listKnowledge()]} />
         </div>
       ) : k.data ? (
-        <p className="hint">This preference is {String(k.data.state ?? 'unknown').toLowerCase()}.</p>
+        <p className="hint">This {k.data.type === 'LESSON' ? 'lesson' : 'preference'} is {String(k.data.state ?? 'unknown').toLowerCase()}.</p>
       ) : k.error ? (
-        <p className="hint">This preference could not be loaded.</p>
+        <p className="hint">What this card proposes could not be loaded.</p>
       ) : null}
     </article>
   );

@@ -776,6 +776,8 @@ def test_the_client_end_goes_to_the_one_creation_and_is_closed_before_the_child_
     pipe = Pipe(fake)
     launch = make(tmp_path, fake, pipe=pipe).start(job='job')
     assert (fake.extra, pipe.lent) == (77, 1)
+    assert fake.created[1] == {'PATH': 'p', L.PIPE_VARIABLE: '77'}      # or it holds what it cannot name
+    assert L.PIPE_VARIABLE not in LAUNCH['env']
     steps = [c for c in fake.log if c in ORDER + ['client_closed']]
     assert steps == ORDER[:2] + ['client_closed'] + ORDER[2:]
     assert 'pipe_closed' not in fake.log
@@ -844,6 +846,21 @@ def test_the_requester_is_the_execution_the_grant_is_bound_to(tmp_path):
     launch.wait()
     with pytest.raises(L.LaunchError):
         launch.requester()
+
+
+@pytest.mark.parametrize('step', ['revoke', 'pipe_closed', 'terminate_job'])
+def test_an_ending_launch_answers_for_nobody_before_the_child_is_gone(tmp_path, step):
+    fake, got = Fake(), []
+    launch = make(tmp_path, fake, pipe=Pipe(fake), broker=Broker(fake)).start(job='job')
+
+    def ask():
+        assert fake.running and not fake.closed
+        with pytest.raises(L.LaunchError):
+            launch.requester()
+        got.append(step)
+    fake.at[step] = ask
+    launch.close()
+    assert got == [step]
 
 
 def test_a_membership_that_cannot_be_read_answers_for_nobody(tmp_path):

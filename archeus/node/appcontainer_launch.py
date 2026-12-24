@@ -25,8 +25,10 @@ Every Win32 effect goes through the injected bindings; this module makes none it
         is none, and a raise when it cannot be read
 
 `pipe` is an appcontainer_pipe.PipePair. From the start on it is this launch's: its client end
-is lent to the one process creation, and the ending closes it. Closing it again is harmless,
-so a caller whose launch never started closes it itself.
+is lent to the one process creation, which finds its value in PIPE_VARIABLE; the program there
+removes the variable and the inheritance before it starts another. The ending closes the pipe.
+It is not closed when the start was refused before it began, nor when the ending was
+interrupted: the caller closes the pipe again once the launch is over, which is harmless.
 
 The caller owns the Job from its creation to its close; nothing here closes it.
 Precondition, not checked (no binding reads a Job's limits): the Job is KILL_ON_JOB_CLOSE
@@ -49,7 +51,6 @@ execution's and the journal one generation's, so a later generation may bring it
 No boundary passes that reader to mxc_reconcile yet.
 """
 
-import functools
 import hashlib
 import logging
 import math
@@ -66,6 +67,8 @@ log = logging.getLogger(__name__)
 
 
 _PROFILE_TAG = 'appcontainer-profile:'
+#: the handle's value, for the program it is lent to; not in the digest, known only at creation
+PIPE_VARIABLE = 'ARCHEUS_PIPE_HANDLE'
 
 
 class LaunchError(RuntimeError):
@@ -172,13 +175,14 @@ class AppContainerLaunch(JournalledLaunch):
         sid, _root = b.create_profile(self.profile)
         self._profile_made = True
         self._check()
-        create = functools.partial(b.create_suspended, self.job, spec['argv'], spec['env'],
-                                   spec['cwd'], sid)
         if self.pipe is None:
-            self.process = create()
+            self.process = b.create_suspended(self.job, spec['argv'], spec['env'], spec['cwd'],
+                                              sid)
         else:
-            with self.pipe.client() as handle:
-                self.process = create(extra=handle)     # ours before the handle's close can fail
+            with self.pipe.client() as handle:      # ours before the handle's close can fail
+                self.process = b.create_suspended(
+                    self.job, spec['argv'], {**spec['env'], PIPE_VARIABLE: str(handle)},
+                    spec['cwd'], sid, extra=handle)
             self._given = True
         child = self.process
         self._check()

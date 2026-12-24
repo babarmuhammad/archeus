@@ -55,7 +55,7 @@ ROWS = (
     Row('idea', (), 'CREATE', '<text>', None, True, '',
         'Capture an idea', "Registra un'idea"),
     Row('feedback', (), 'CREATE', '<text>', None, True, '',
-        'Propose a lesson, to confirm on its card', 'Proponi una lezione, da confermare'),
+        'Propose a lesson, for you to confirm', 'Proponi una lezione, da confermare'),
     Row('remember', (), 'CREATE', '<text>', None, True, '',
         'Remember a preference, after a confirm card', 'Ricorda una preferenza'),
     Row('tell', (), 'CREATE', '<text>', None, False, 'waits for P28-S3',

@@ -12,6 +12,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.policy.engine import PolicyEngine
 from v1.integration.test_intent import brain, make  # noqa: F401  (fixture)
 from v1.integration.test_t151_cancel_resume import _card_types
+from v1.integration.test_t151_remember import _mission as _mission_in, _project as _known_project
 
 
 def _fields(idea):
@@ -56,7 +57,10 @@ def test_feedback_command_proposes_a_lesson_and_asks_no_brain(make):
     assert (k.type, k.title, k.state, k.origin) == ('LESSON', 'be brief', 'CANDIDATE', 'explicit')
     assert (fb.signal, fb.text, fb.subject.kind, fb.promoted_knowledge_id) == (
         'correction', 'be brief', 'message', k.id)
-    assert _card_types(reply) == ['knowledge'] and 'not confirmed yet' in reply['text']
+    (card,) = reply['cards']
+    assert (card['type'], card['ref']['id'], card['scope']) == ('knowledge', k.id, 'all projects')
+    assert card['says'] == reply['text'] == 'Learn "be brief" for all projects? Confirm on the card.'
+    assert k.project_id is None
     assert (it.kind, it.via, it.resolution) == ('feedback', 'grammar', 'answered')
     assert not r.all(entities.RouteDecision)
 
@@ -66,6 +70,30 @@ def test_a_long_feedback_keeps_its_whole_text(make):
     r.say('/feedback ' + said)
     (k,) = r.all(entities.KnowledgeItem)
     assert k.title == said[:200].strip() and k.text == said.strip()
+
+
+def test_feedback_in_a_missions_thread_is_a_lesson_for_that_missions_project(make, tmp_path):
+    r = make([brain()])
+    pid = _known_project(r, tmp_path, 'Alpha')
+    mid = _mission_in(r, project_id=pid)
+    r.run(post_message, text='/feedback be brief', conversation_id=mid)
+    r.settle()
+    (k,), (fb,) = r.all(entities.KnowledgeItem), r.all(entities.Feedback)
+    assert (k.type, k.project_id) == ('LESSON', pid)
+    assert (fb.subject.kind, fb.subject.id, fb.project_id) == ('mission', mid, pid)
+    reply = [m for m in r.all(entities.Message) if m.author == 'archeus'][-1]
+    assert reply.text == 'Learn "be brief" for Alpha? Confirm on the card.'
+    assert reply.cards[0]['scope'] == 'Alpha'
+
+
+@pytest.mark.parametrize('text', ['x' * 2049, '\u00e8' * 1025])
+def test_feedback_too_long_for_a_lesson_is_kept_and_says_what_the_lesson_holds(make, text):
+    r = make([brain()])
+    reply, _ = r.say('/feedback ' + text)
+    (k,), (fb,) = r.all(entities.KnowledgeItem), r.all(entities.Feedback)
+    assert fb.text == text and k.title == text[:200]
+    assert text.startswith(k.text) and len(k.text.encode('utf-8')) == 2048
+    assert 'The lesson keeps the first 2048 bytes' in reply['text']
 
 
 def test_feedback_command_without_text_is_refused_and_writes_nothing(make):

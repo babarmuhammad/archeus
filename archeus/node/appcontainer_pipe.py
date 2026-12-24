@@ -1,7 +1,7 @@
 """Core's pipe to one isolated execution, both ends opened by Core (ADR-0054 slice 5b; owner
 Q474, Q475, Q487). The container cannot open it by name: its one program is given the handle.
 
-Nothing uses this yet and none of it has run natively: every test replaces
+No production code launches with it yet and none of it has run natively: every test replaces
 win32_appcontainer.api(). The launch is
 
     with pair.client() as handle:           # once; Core's copy is closed on the way out
