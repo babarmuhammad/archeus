@@ -844,13 +844,19 @@ def list_harnesses(req):
 
 def list_updates(req):
     """P22-42: installed versions and the stored result of the last check."""
-    return 200, updates.report()
+    return 200, req.api.sessions.offer_updates(updates.report())
 
 
 def check_updates(req):
     """The one request that asks the release feeds; no transaction is open."""
     updates.check()
-    return 200, updates.report()
+    return 200, req.api.sessions.offer_updates(updates.report())
+
+
+def run_update(req):
+    """A terminal window with the tool's own updater, on this computer only (fyq1811)."""
+    _loopback(req)
+    return 200, req.api.sessions.update_tool(req.params['id'])
 
 
 def preview_disk_cleanup(req):
@@ -1649,6 +1655,8 @@ ROUTES = (
     Route('GET', '/v1/updates', list_updates, 'observe', None, None, 'UpdateList'),
     Route('POST', '/v1/updates/check', check_updates, 'control', None, schemas.EMPTY,
           'UpdateList'),
+    Route('POST', '/v1/updates/{id}/run', run_update, 'admin', None, schemas.EMPTY,
+          'UpdateOpened'),
     Route('POST', '/v1/disk-cleanup/preview', preview_disk_cleanup, 'control', None, schemas.EMPTY,
           'DiskPreview'),
     Route('POST', '/v1/disk-cleanup/apply', apply_disk_cleanup, 'admin', 'required',
@@ -1843,7 +1851,7 @@ _NAMED = {
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/projects/{id}/defaults',
         'POST /v1/opt-ins', 'POST /v1/automations',
-        'POST /v1/updates/check',
+        'POST /v1/updates/check', 'POST /v1/updates/{id}/run',
         'POST /v1/disk-cleanup/preview', 'POST /v1/disk-cleanup/apply',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',
         # unclear against §3.6, so privileged

@@ -300,6 +300,10 @@ class endpoints:
         return _path('/v1/updates/check')
 
     @staticmethod
+    def run_update(id_):
+        return _path('/v1/updates/{id}/run', id_)
+
+    @staticmethod
     def preview_disk_cleanup():
         return _path('/v1/disk-cleanup/preview')
 

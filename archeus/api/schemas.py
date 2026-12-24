@@ -865,9 +865,14 @@ TYPES = {
                                             'check_failed', 'not_installed', 'unknown',
                                             'no_check']},
         'status': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True},
-        'programs': {'type': 'array', 'items': {'type': 'string'}}},
+        'programs': {'type': 'array', 'items': {'type': 'string'}},
+        # present only when the tool's updater can be run: the words to confirm it with
+        'confirm': {'type': 'string'}},
         'required': ['id', 'name', 'installed', 'newest', 'checked_at', 'state', 'status',
                      'command']},
+    # fyq1811: what to do in the window that just opened; no program or argument
+    'UpdateOpened': {'type': 'object', 'properties': {
+        'tool': {'type': 'string'}, 'text': {'type': 'string'}}, 'required': ['tool', 'text']},
     'UpdateList': {'type': 'object', 'properties': {
         'tools': {'type': 'array', 'items': {'ref': 'UpdateRow'}},
         'checking': {'type': 'boolean'}},

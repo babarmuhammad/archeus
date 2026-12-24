@@ -28,7 +28,8 @@ from ...infra.artifacts import store as artifacts
 from ...infra import folders
 from ...infra.db import rows
 from ...infra.paths import is_absolute
-from ..application import queries
+from ..application import queries, updates
+from ..application.executions import LIVE
 from ..application import sessions as S
 from ..application.world import Conflict
 from ..domain import entities
@@ -94,6 +95,25 @@ def _window_env(name, windows=os.name == 'nt'):
     if windows:
         return name.upper() in _WINDOWS_ENV | _CERT_ENV
     return name in _POSIX_ENV | _CERT_ENV or name.startswith(('LC_', 'XDG_'))
+
+
+def _bare_env():
+    return {k: v for k, v in os.environ.items() if _window_env(k)}
+
+
+def _on_macos(argv, var='', given=None):
+    """Terminal.app runs the user's own shell, which gets none of our environment: the
+    folder is said on the line, and the tools' own keys are unset there."""
+    from claude_sessions import harnesses
+    unset = {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
+    if var and not given:
+        unset |= {var}
+    return ['/usr/bin/env', *[x for k in sorted(unset) for x in ('-u', k)],
+            *(['%s=%s' % (var, given)] if given else []), *argv]
+
+
+def _count(n, word):
+    return '%d %s%s' % (n, word, '' if n == 1 else 's')
 
 
 class Refused(Conflict):
@@ -787,34 +807,77 @@ class SessionService:
         argv = [] if tool in harnesses.disabled() else harnesses.login_argv(tool)
         if not argv:
             raise Refused('%s is not installed on this computer, or it is switched off.' % name)
-        env = {k: v for k, v in os.environ.items() if _window_env(k)}
+        env = _bare_env()
         if given:
             env[var] = given
         if sys.platform == 'darwin':
-            # Terminal.app runs the user's own shell, which gets none of `env`: the folder
-            # is said on the line, and the tools' own keys are unset there
-            unset = {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
-            argv = ['/usr/bin/env',
-                    *[x for k in sorted(unset if given else unset | {var}) for x in ('-u', k)],
-                    *(['%s=%s' % (var, given)] if given else []), *argv]
-        with self._window_lock:
-            window, at = self._windows.get(account_id, (None, None))
-            poll = getattr(window, 'poll', None)
-            if at is not None and (_clock() - at < SIGN_IN_AGAIN_S or (poll and poll() is None)):
-                raise Refused('Archeus is already opening a sign-in window for this account. '
-                              'Finish there, or close it, then press again.')
-            window, err = self.node.open_terminal(
-                argv, cwd=os.path.expanduser('~'), env=env, title='%s sign-in' % name)
-            if err:
-                raise Refused('No terminal window could be opened: %s'
-                              % scrub_shape(redact(err)))
-            self._windows[account_id] = window, _clock()
+            argv = _on_macos(argv, var, given)
+        self._open_window(account_id, argv, env, '%s sign-in' % name,
+                          'Archeus is already opening a sign-in window for this account. '
+                          'Finish there, or close it, then press again.')
         # pi's check looks for the account's own folder, so without one it cannot succeed
         again = (' Then press “Check login again” on this account.'
                  if a['health'] == 'UNAUTHENTICATED' and (ref or tool != 'pi') else '')
         return {'account_id': account_id,
                 'text': 'Opening a terminal window on the computer running Archeus. %s%s'
                         % (then, again)}
+
+    # ── a tool's own updater (fyq1811) ──
+
+    def update_tool(self, tool):
+        """Open *tool*'s own updater in a terminal window, for the person to read and
+        answer: Core picks program and arguments, and nothing is captured."""
+        name, argv, why = updates.updater(tool)
+        if why:
+            raise Refused(why)
+        if sys.platform == 'darwin':
+            argv = _on_macos(argv)
+        self._open_window(
+            'update:' + tool, argv, _bare_env(), '%s update' % name,
+            'Archeus is already opening an update window for %s. Finish there, or close it, '
+            'then press again.' % name, keep_open=True)
+        return {'tool': tool,
+                'text': 'Opening a terminal window on the computer running Archeus. Close the '
+                        'window when it is done, then press Check for updates.'}
+
+    def offer_updates(self, report):
+        """Give each tool whose updater can be run the words to confirm it with."""
+        for row in report['tools']:
+            tool = row['id']
+            if tool not in updates.TOOLS or row['state'] not in updates.RUNNABLE:
+                continue
+            with self.db.read() as r:
+                live = [e for state in LIVE
+                        for e in rows.listed(r, entities.Execution, state=state)
+                        if e.harness_id == tool]
+            said = ('A terminal window opens on the computer running Archeus and runs: %s. '
+                    % row['command'])
+            if live:        # every live execution is a session, and belongs to a mission
+                said += ('%s is still running in %s of %s: they may be interrupted, or keep the '
+                         'old version until they are started again. '
+                         % (row['name'], _count(len(live), 'session'),
+                            _count(len({e.mission_id for e in live}), 'mission')))
+            # `OPEN` is a listed session, not a live one: a terminal is never supervised
+            if row['state'] == 'no_check':
+                said = ('Archeus does not check for newer versions of %s; its own updater says '
+                        'whether there is one. %s' % (row['name'], said))
+            row['confirm'] = said + ('Sessions you opened in a terminal are not counted: Archeus '
+                                     'cannot see whether they still run.')
+        return report
+
+    def _open_window(self, key, argv, env, title, again, **kw):
+        """One window per *key*: *again* refuses a second press while it is likely open."""
+        with self._window_lock:
+            window, at = self._windows.get(key, (None, None))
+            poll = getattr(window, 'poll', None)
+            if at is not None and (_clock() - at < SIGN_IN_AGAIN_S or (poll and poll() is None)):
+                raise Refused(again)
+            window, err = self.node.open_terminal(
+                argv, cwd=os.path.expanduser('~'), env=env, title=title, **kw)
+            if err:
+                raise Refused('No terminal window could be opened: %s'
+                              % scrub_shape(redact(err)))
+            self._windows[key] = window, _clock()
 
     # ── boot ──
 

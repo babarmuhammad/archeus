@@ -2062,10 +2062,18 @@ def _tool_setup(app, doc):
     if not rows:
         doc.empty('The list of tools could not be read.')
     for x in rows:
-        doc.add('  ' + T(app, x['name'], bold=True) + '  ' + T(app, P.TOOL_STATES[x['state']]))
+        u, here = x['update'], _here(app)
+        offered = u and u.get('confirm')
+        # no release list for this tool: no update is claimed
+        label = 'Run its updater' if offered and u['state'] == 'no_check' else 'Update'
+        doc.add('  ' + T(app, x['name'], bold=True) + '  ' + T(app, P.TOOL_STATES[x['state']]),
+                acts=_update(app, x['id'], label, offered) if offered and here else [])
+        if offered and not here:
+            doc.hint('%s on the computer running Archeus: its window opens there.' % label, 4)
+        elif offered and x['id'] in app.ui.get('updating', ()):
+            doc.add('    ' + T(app, app.ui['updating'][x['id']]), acts=[_check_updates(app)])
         doc.hint(x['why'], 4)
         doc.hint('Next: ' + x['next'], 4)
-        u = x['update']
         if u:
             doc.hint('Version %s · newest known %s · %s%s' % (
                 u['installed'] or '—', u['newest'] or '—', u['status'],
@@ -2076,6 +2084,27 @@ def _tool_setup(app, doc):
             doc.hint('Archeus can: ' + ', '.join(x['can']), 4)
         for line in x['accounts']:
             doc.hint('Account ' + line, 4)
+
+
+def _update(app, tool, label, confirm):
+    """The tool's own updater in a window on this computer (fyq1811)."""
+    path = endpoints.run_update(tool)
+
+    def done(out, _v):
+        app.ui.setdefault('updating', {})[tool] = out['text']
+
+    def run(_key, _v):
+        app.ui.get('updating', {}).pop(tool, None)      # said again only if this one opens
+        return app.core.post(path, {})
+
+    return [Act('U', label, 'admin', run, done=done, confirm=confirm, ident='update:' + tool,
+                sent='Window opened.', reread=[])]
+
+
+def _check_updates(app):
+    return Act('U', 'Check for updates', 'control',
+               lambda k, v: app.core.post(endpoints.check_updates(), {}),
+               reread=[endpoints.list_updates()])
 
 
 def resources_section(app, doc):
@@ -2904,9 +2933,8 @@ def _versions(app, doc):
                 doc.add('    ' + app.st.paint('update with ', 'text-2') + T(app, x['command']))
         if u['checking']:
             doc.add('  ' + app.st.paint('A check is still running.', 'text-2'))
-    doc.act('U', 'Check for updates', 'control',
-            lambda k, v: app.core.post(endpoints.check_updates(), {}),
-            reread=[endpoints.list_updates()])
+    a = _check_updates(app)
+    doc.act(a['key'], a['label'], a['scope'], a['run'], reread=a['reread'])
 
 
 def _size(n):

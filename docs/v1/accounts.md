@@ -35,8 +35,32 @@ for, what it can do with the tool and the tool's accounts. The version and updat
 state are the ones **Control → About** lists. Nothing is checked on the internet
 until you press **Check for updates** there, and until then it says **not checked
 yet**. The answer does not ask your provider whether a sign-in still works, and
-limits and budgets are applied when work is given out, not here. Archeus installs,
-updates and signs in to nothing from this list.
+limits and budgets are applied when work is given out, not here. Archeus installs
+and signs in to nothing from this list.
+
+## Update a tool
+
+When a newer version of Claude Code is known, the list offers **Update** (in the
+terminal app, `U` on the tool's line) on the computer running Archeus. Archeus has
+no release list for Codex or pi, so for an installed one it offers **Run its
+updater** instead, and says that the tool's own updater tells you whether there
+is a newer version (`codex update`, `pi update`). It asks
+first and says the command. When missions are running on that tool, it also says
+how many sessions of how many missions: they may be interrupted, or keep the old
+version until they are started again. Sessions you opened in a terminal are not
+counted, because Archeus cannot see whether they still run. Then one terminal
+window opens there and runs that command, for you to read and answer:
+`claude update`, or `npm install -g @anthropic-ai/claude-code@latest` (or
+`@stable`) when npm installed Claude Code.
+Archeus does not read or answer what the window says. Close the window when it is
+done, then press **Check for updates**, which reads the installed version again.
+
+The window gets only what **Sign in** (below) hands a window of Core's
+environment, and no account folder. A second press while it is likely open opens
+no second one.
+
+Archeus does not install a missing tool; the list names the programs it looks
+for. It does not update itself this way either.
 
 ## Add an account
 

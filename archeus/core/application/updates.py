@@ -12,6 +12,8 @@ import re
 import threading
 from datetime import datetime, timezone
 
+from ...infra.paths import is_absolute
+
 #: under the terminal client's 10 s request timeout
 DEADLINE_S = 8
 _lock = threading.Lock()
@@ -21,6 +23,11 @@ _codex = (None, '')
 
 _UNREACHED = 'could not reach the release list'
 _NO_VERSION = 'got an answer with no plain version'
+#: the tools a person may update from the screens, as `claude_sessions.harnesses` names them
+TOOLS = {'claude_code': 'claude', 'codex': 'codex', 'pi': 'pi'}
+#: a newer version is known, or there is no release list to know it from (`no_check`:
+#: Codex, pi) and the tool's own updater says
+RUNNABLE = ('update_available', 'no_check')
 
 
 def wait(seconds):
@@ -32,8 +39,11 @@ def wait(seconds):
 
 
 def check():
-    """One request per feed, shared by every caller that arrives while it runs."""
-    global _worker
+    """One request per feed, shared by every caller that arrives while it runs. The
+    installed versions are read again too: an updater may leave the program's time."""
+    from claude_sessions import versions
+    global _worker, _codex
+    _codex, versions._installed = (None, ''), None
     with _lock:
         if _worker is None or not _worker.is_alive():
             _worker = threading.Thread(target=_fetch, name='archeus-update-check', daemon=True)
@@ -111,30 +121,67 @@ def _codex_version(exe):
     return ver
 
 
-def _claude_command(versions):
+def _command(tool):
+    """The updater's program name and arguments: what is shown is what is run."""
+    from claude_sessions import versions
+    if tool != 'claude_code':
+        return (TOOLS[tool], 'update')
     if versions.install_mode() == 'npm':
-        return 'npm install -g @anthropic-ai/claude-code@' + (
-            'stable' if versions._channel() == 'stable' else 'latest')
-    return 'claude update'
+        return ('npm', 'install', '-g', '@anthropic-ai/claude-code@' + (
+            'stable' if versions._channel() == 'stable' else 'latest'))
+    return ('claude', 'update')
+
+
+def _tool_row(tool):
+    """One harness's row; None when it is switched off."""
+    from claude_sessions import config, harnesses, pi, versions
+    hid = TOOLS[tool]
+    if hid in harnesses.disabled():
+        return None
+    programs = harnesses.descriptor(hid)['exe_names']
+    if tool == 'claude_code':
+        claude = bool(config.get_claude_exe())
+        return _row(tool, 'Claude Code', claude, versions.installed_version() if claude else '',
+                    ' '.join(_command(tool)) if claude else None,
+                    versions._read_cache(versions._cache_path()), versions._channel(),
+                    programs=programs)
+    name, version = {'codex': ('Codex', _codex_version), 'pi': ('pi', pi._version)}[tool]
+    exe = harnesses.exe(hid)
+    return _row(tool, name, bool(exe), version(exe) if exe else '', ' '.join(_command(tool)),
+                programs=programs)
+
+
+def updater(tool):
+    """(name, argv, '') to update *tool* now, the program as an absolute path; or
+    (name, None, why not). Nothing of it comes from the caller but the tool's id."""
+    from claude_sessions import harnesses, proc
+    if tool not in TOOLS:
+        return '', None, 'Archeus has no updater to run for that.'
+    name = harnesses.descriptor(TOOLS[tool])['label']
+    row = _tool_row(tool)
+    if row is None:
+        return name, None, '%s is switched off in Archeus’s settings.' % name
+    if row['state'] == 'not_installed':
+        return name, None, '%s is not installed on this computer.' % name
+    if row['state'] not in RUNNABLE:
+        return name, None, ('No newer version of %s is known, so its updater is not run.'
+                            % name)
+    program, *args = _command(tool)
+    # never `shutil.which`: it looks in the current folder first
+    path = proc.which('npm') if program == 'npm' else harnesses.exe(TOOLS[tool])
+    if not path:
+        return name, None, 'npm, which installed %s, was not found on this computer.' % name
+    if not is_absolute(path):       # on Windows with its drive too
+        return name, None, ('The program set for %s is not a full path, so it is not run.'
+                            % name)
+    return name, [path, *args], ''
 
 
 def report():
-    from claude_sessions import config, harnesses, pi, versions
-    off = harnesses.disabled()
+    from claude_sessions import versions
     own = {'pipx': 'pipx upgrade archeus', 'pip': 'pip install -U archeus',
            'checkout': 'git pull'}.get(versions.self_install_mode())
-    claude = bool(config.get_claude_exe())
-    tools = [
-        _row('archeus', 'Archeus', True, versions.self_installed(), own,
-             versions._read_cache(versions._self_cache_path())),
-        _row('claude_code', 'Claude Code', claude, versions.installed_version() if claude else '',
-             _claude_command(versions) if claude else None,
-             versions._read_cache(versions._cache_path()), versions._channel(),
-             programs=harnesses.descriptor('claude')['exe_names'])]
-    for id_, name, version, command in (('codex', 'Codex', _codex_version, 'codex update'),
-                                        ('pi', 'pi', pi._version, 'pi update')):
-        if id_ not in off:
-            exe = harnesses.exe(id_)
-            tools.append(_row(id_, name, bool(exe), version(exe) if exe else '', command,
-                              programs=harnesses.descriptor(id_)['exe_names']))
+    tools = [_row('archeus', 'Archeus', True, versions.self_installed(), own,
+                  versions._read_cache(versions._self_cache_path()))]
+    tools += [row for row in map(_tool_row, TOOLS) if row]
     return {'tools': tools, 'checking': not wait(0)}

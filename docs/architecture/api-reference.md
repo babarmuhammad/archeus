@@ -89,6 +89,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/models` | observe | — | — | — | `ModelList` |
 | GET | `/v1/updates` | observe | — | — | — | `UpdateList` |
 | POST | `/v1/updates/check` | control | — | — | `CheckUpdatesRequest` | `UpdateList` |
+| POST | `/v1/updates/{id}/run` | admin | — | — | `RunUpdateRequest` | `UpdateOpened` |
 | POST | `/v1/disk-cleanup/preview` | control | — | — | `PreviewDiskCleanupRequest` | `DiskPreview` |
 | POST | `/v1/disk-cleanup/apply` | admin | required | — | `ApplyDiskCleanupRequest` | `DiskResult` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
@@ -2596,6 +2597,15 @@ interface UpdateList {
 }
 ```
 
+### `UpdateOpened`
+
+```ts
+interface UpdateOpened {
+  tool: string;
+  text: string;
+}
+```
+
 ### `UpdateRow`
 
 ```ts
@@ -2609,6 +2619,7 @@ interface UpdateRow {
   status: string;
   command: string | null;
   programs?: string[];
+  confirm?: string;
 }
 ```
 
@@ -3163,6 +3174,13 @@ interface DecideProviderTermsRequest {
 
 ```ts
 interface CheckUpdatesRequest {
+}
+```
+
+### `RunUpdateRequest`
+
+```ts
+interface RunUpdateRequest {
 }
 ```
 

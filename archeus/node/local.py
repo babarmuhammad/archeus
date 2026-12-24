@@ -1259,10 +1259,11 @@ class LocalNode:
     # ── a user's terminal (p12-design-gate §14.4) ──
 
     @staticmethod
-    def open_terminal(argv, *, cwd, env, title=''):
+    def open_terminal(argv, *, cwd, env, title='', keep_open=False):
         """Open a user's session in a new terminal window: (process | None,
         error). Launched, never supervised — the user drives it (§14.3)."""
-        return proc.spawn_terminal(argv, cwd=cwd, env=env, title=title, detach=False)
+        return proc.spawn_terminal(argv, cwd=cwd, env=env, title=title, keep_open=keep_open,
+                                   detach=False)
 
     @staticmethod
     def diff_stat(workdir):
