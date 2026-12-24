@@ -132,7 +132,8 @@ function Found({ asked, harness, page, onAdded }: { asked: Ask; harness: string;
                         {c.project ?? 'no project'} · used {ago(c.last_used)} · <span className="mono">{c.folder}</span>
                       </span>
                       {c.folder_gone ? <span className="warn">Its folder is no longer there: it can be added, not resumed.</span> : null}
-                      <ActionButton
+                      {c.folder_unchecked ? <span className="hint">Its folder is on a network drive or behind a link to one, so it was not checked.</span> : null}
+                      {c.held_by != null ? <span className="warn">Already in Archeus under the account “{c.held_by}”.</span> : <ActionButton
                         label="Add to Archeus"
                         scope="control"
                         disabled={c.project_id || can('admin') ? null : 'Its folder is in no project, so only an administrator can add it.'}
@@ -140,7 +141,7 @@ function Found({ asked, harness, page, onAdded }: { asked: Ask; harness: string;
                         sig={c.ref}
                         onDone={(out) => onAdded({ id: (out as SessionOutcome).id, title: c.title || '(no title)' })}
                         reread={[paths.listSessions(), path]}
-                      />
+                      />}
                     </div>
                   </li>
                 ))}

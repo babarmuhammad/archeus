@@ -95,18 +95,26 @@ def _vocabulary(value, offered, what, harness_id):
 def open_session(tx, *, actor, harness_id, cwd, mode, workspace_id=ids.GLOBAL_WORKSPACE,
                  project_id=None, mission_id=None, account_id=None, provider_session_ref=None,
                  transcript_path=None, model=None, effort=None, models=(), efforts=(),
-                 launch=False, title=None, used_at=None, once=False):
+                 launch=False, title=None, used_at=None, derived=None):
     """A new Session: `manual` (the user registers one they started),
     `interactive_attached` with `launch` (Archeus opens it in a terminal after
     this commits). Its cursor starts at now: it has seen nothing before."""
     _user(actor)
     if mode not in ('manual', 'interactive_attached'):
         raise ValueError('a user registers or launches a manual or interactive session')
-    if once:        # adding a listed conversation twice gives the one record
-        for o in (r.entity for r in tx.where(entities.Session)):
-            if not o.deleted_at and o.harness_id == harness_id and (
-                    o.provider_session_ref or '').casefold() == provider_session_ref.casefold():
+    if derived:     # a listed conversation: what Core read from its file
+        cwd, title, used_at, transcript_path = (
+            derived[k] for k in ('cwd', 'title', 'used_at', 'transcript_path'))
+        same = [o for o in (r.entity for r in tx.where(entities.Session))
+                if not o.deleted_at and o.harness_id == harness_id
+                and (o.provider_session_ref or '').casefold() == provider_session_ref.casefold()]
+        for o in same:      # adding it twice gives the one record
+            if o.account_id in (account_id, None):
                 return view_of(o)
+        if same:
+            holder = tx.get(entities.Account, same[0].account_id).entity
+            raise Conflict('this conversation is already recorded for the account %r'
+                           % holder.label)
     if project_id is not None:
         lifecycle.load(tx, entities.Project, project_id)
     if mission_id is not None:

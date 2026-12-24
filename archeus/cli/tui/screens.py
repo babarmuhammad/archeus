@@ -2054,16 +2054,22 @@ def outside_sessions(app, doc):
                 'idempotency_key': key})
         why = None if c['project_id'] or app.can('admin') else \
             'Its folder is in no project, so only an administrator can add it.'
+        held = c['held_by']
         doc.add('  ' + T(app, c['title'] or '(no title)', bold=True) + '  '
                 + T(app, c['project'] or 'no project', 'text-2') + '  '
                 + T(app, 'used ' + ago(app, c['last_used']), 'text-2'),
-                acts=[Act('A', 'Add to Archeus', 'control', add, disabled=why,
-                          done=lambda out, _v: app.open('session', out['id']),
-                          reread=[path, endpoints.list_sessions()],
-                          ident='outside:add:' + c['ref'])])
+                acts=[] if held is not None else [
+                    Act('A', 'Add to Archeus', 'control', add, disabled=why,
+                        done=lambda out, _v: app.open('session', out['id']),
+                        reread=[path, endpoints.list_sessions()], ident='outside:add:' + c['ref'])])
         doc.add('    ' + T(app, c['folder'], 'text-2'))
         if c['folder_gone']:
             doc.hint('Its folder is no longer there: it can be added, not resumed.', indent=4)
+        if c['folder_unchecked']:
+            doc.hint('Its folder is on a network drive or behind a link to one, so it was not '
+                     'checked.', indent=4)
+        if held is not None:
+            doc.hint('Already in Archeus under the account “%s”.' % held, indent=4)
     if got['next_offset'] is not None:
         doc.act('J', 'Next page', 'observe',
                 lambda k, v: app.ui.__setitem__('outside', dict(chosen,

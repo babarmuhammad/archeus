@@ -87,6 +87,12 @@ def _leads_away(path, hops=32):
     return None
 
 
+def unlookable(path):
+    """Why a path Archeus was only told about may not be looked at, judged by its
+    text and then by the links along it, or None."""
+    return _away(path) or _leads_away(path)
+
+
 def _refusal(raw):
     """Why the typed text is not looked into, from the text alone."""
     if '\0' in raw or len(raw) > 4096:

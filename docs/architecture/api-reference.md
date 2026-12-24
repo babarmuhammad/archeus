@@ -1528,6 +1528,8 @@ interface OutsideConversations {
     folder: string;
     last_used: string;
     folder_gone: boolean;
+    folder_unchecked: boolean;
+    held_by: string | null;
     project_id: string | null;
     project: string | null;
   }>;

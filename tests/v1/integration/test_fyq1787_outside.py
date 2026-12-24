@@ -2,6 +2,7 @@
 account's own folder and added as sessions. Every account folder here is a
 temporary one the test made."""
 
+import builtins
 import json
 import os
 import subprocess
@@ -14,7 +15,8 @@ from archeus.core.sessions import service as SV
 from archeus.harnesses import base
 from archeus.harnesses.fake import FakeHarness
 from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions
-from claude_sessions import paths
+from archeus.infra import folders
+from claude_sessions import launch, paths
 
 from v1.integration.test_execution_http import _post
 from v1.integration.test_session_delete import _link_folder
@@ -199,7 +201,9 @@ def test_the_bound_is_said_and_the_list_comes_in_pages(x, monkeypatch):
     assert got['cut'] and len(got['conversations']) == 5
 
 
-def test_adding_makes_one_record_and_leaves_the_account_folder_as_it_was(x):
+def test_adding_makes_one_record_and_leaves_the_account_folder_as_it_was(x, monkeypatch):
+    # the last step builds a launch line; no coding tool need be installed for it
+    monkeypatch.setattr(launch, 'get_claude_exe', lambda: 'claude')
     sub = x.work / 'sub'
     sub.mkdir()
     x.make('abc', 'Trim the sails', cwd=sub)
@@ -277,3 +281,192 @@ def test_a_tool_that_cannot_list_and_an_account_folder_that_is_not_there(x):
         assert x.listing()['status'] == status
     r = x.tc.http('GET', '/v1/accounts/acc_%s/conversations' % ('0' * 26))
     assert r.status == 404, r.body
+
+
+# ── what a review found ──
+
+WINDOWS = pytest.mark.skipif(os.name != 'nt', reason='drive letters are Windows ones')
+
+
+def record(x, ref, cwd, **kw):
+    return _post(x.tc, '/v1/sessions', dict({'harness_id': 'claude_code', 'cwd': str(cwd),
+                                             'provider_session_ref': ref}, **kw))
+
+
+def records(x):
+    return x.tc.http('GET', '/v1/sessions').json()['sessions']
+
+
+def second_account(x, label='other'):
+    home = x.tmp / label
+    home.mkdir()
+    r = _post(x.tc, '/v1/accounts', {'harness_id': 'claude_code', 'label': label,
+                                     'auth_kind': 'subscription_oauth', 'home_ref': str(home)})
+    assert r.status == 200, r.body
+    return home, r.json()['id']
+
+
+def test_a_first_record_over_a_megabyte_is_still_listed(x):
+    x.make('big', 'Look at this screenshot ' + 'A' * (3 * 1024 * 1024))
+    (got,) = x.listing()['conversations']
+    assert got['title'].startswith('Look at this screenshot')
+    assert x.add('big').status == 200
+
+
+def test_a_long_opening_text_is_cut_before_anything_masks_it(x):
+    p = x.make('long', 'Look ' + 'word ' * 600_000)
+    title, _cwd = Claude().head(str(p))
+    assert len(title) <= 4000
+
+
+@WINDOWS
+def test_a_folder_in_another_letter_case_is_listed_and_added(x):
+    cwd = str(x.work)
+    p = x.make('abc')
+    text = p.read_text(encoding='utf-8').replace(json.dumps(cwd)[1:-1],
+                                                json.dumps(cwd[0].swapcase() + cwd[1:])[1:-1])
+    p.write_text(text, encoding='utf-8')
+    assert x.refs() == ['abc']
+    assert x.add('abc').status == 200
+
+
+def test_one_name_in_two_folders_is_one_row_and_the_add_takes_that_one(x):
+    newer = x.work / 'newer'
+    newer.mkdir()
+    x.make('dup', 'The older one', 1_700_000_000)
+    x.make('dup', 'The newer one', 1_700_000_900, cwd=newer)
+    (got,) = x.listing()['conversations']
+    assert got['title'] == 'The newer one'
+    r = x.add('dup')
+    assert r.status == 200 and r.json()['cwd'] == str(newer), r.body
+
+
+def test_a_newer_copy_that_is_no_conversation_of_its_folder_does_not_hide_one(x):
+    p = x.make('dup', 'The real one', 1_700_000_000)
+    copy = x.home / 'projects' / 'copied-here'
+    copy.mkdir()
+    (copy / 'dup.jsonl').write_bytes(p.read_bytes())
+    assert x.refs() == ['dup']
+    assert x.add('dup').json()['cwd'] == str(x.work)
+
+
+def test_the_same_reference_in_two_accounts_is_said_not_answered_with_the_others(x):
+    x.make('abc')
+    mine = x.add('abc').json()
+    home, other = second_account(x)
+    conversation(home, x.work, 'abc', 'The same', 1_700_000_000)
+    first, x.account = x.account, other
+    (got,) = x.listing()['conversations']
+    assert got['held_by'] == 'mine'
+    r = x.add('abc')
+    assert r.status == 409 and 'mine' in r.json()['detail']['why'], r.body
+    assert [s['id'] for s in records(x)] == [mine['id']]
+    x.account = first
+    assert x.listing()['conversations'] == [] and x.add('abc').json()['id'] == mine['id']
+
+
+def test_an_empty_reference_is_no_reference(x):
+    r = record(x, '', x.work, project_id=x.project)
+    assert r.status == 200 and r.json()['provider_session_ref'] is None, r.body
+
+
+def test_a_reference_with_neither_folder_nor_account_is_refused(x, monkeypatch):
+    default = x.tmp / 'unregistered'
+    conversation(default, x.work, 'abc', 'Not registered', 1_700_000_000)
+    monkeypatch.setattr(Claude, '_home', lambda self, home: home or str(default))
+    r = _post(x.tc, '/v1/sessions', {'harness_id': 'claude_code', 'project_id': x.project,
+                                     'provider_session_ref': 'abc'})
+    assert r.status == 400 and 'account' in r.json()['detail']['why'], r.body
+    assert records(x) == []
+
+
+def test_a_retry_after_the_conversation_went_on_is_the_same_answer(x):
+    p = x.make('abc')
+    body = {'harness_id': 'claude_code', 'account_id': x.account, 'project_id': x.project,
+            'provider_session_ref': 'abc', 'idempotency_key': 'press-1'}
+    first = _post(x.tc, '/v1/sessions', body)
+    assert first.status == 200, first.body
+    with open(p, 'a', encoding='utf-8') as f:
+        f.write(json.dumps({'type': 'ai-title', 'title': 'A new name'}) + '\n')
+    again = _post(x.tc, '/v1/sessions', body)
+    assert again.status == 200 and again.json()['id'] == first.json()['id'], again.body
+
+
+def test_an_add_the_scan_did_not_reach_says_so(x, monkeypatch):
+    x.make('a', mtime=1_700_000_000)
+    x.make('b', mtime=1_700_000_900)
+    monkeypatch.setattr(SV, 'OUTSIDE_FILES', 0)
+    r = x.add('a')
+    assert r.status == 409 and 'too many' in r.json()['detail']['why'], r.body
+
+
+def free_drive():
+    """A drive letter nothing is mounted on, from the system's bitmask: no drive is asked."""
+    import ctypes
+    used = ctypes.windll.kernel32.GetLogicalDrives()
+    return next(c for c in 'QRSTUVWXYZ' if not used & 1 << (ord(c) - ord('A')))
+
+
+def forbid(monkeypatch, away, *, link=None):
+    """Every call that would look past *away* (a test on the path's text) records and raises."""
+    touched = []
+
+    def guard(module, name, test):
+        real = getattr(module, name)
+
+        def call(*args, **kw):
+            path = args[0] if args else kw.get('path', '.')
+            if isinstance(path, (str, os.PathLike)) and test(os.path.normcase(os.fspath(path))):
+                touched.append((name, os.fspath(path)))
+                raise AssertionError('looked at %s with %s' % (path, name))
+            return real(*args, **kw)
+        monkeypatch.setattr(module, name, call)
+    for module, names in ((os, ('stat', 'scandir', 'listdir', 'open', 'access')),
+                          (os.path, ('realpath', 'isdir', 'exists', 'getsize')),
+                          (builtins, ('open',))):
+        for name in names:
+            guard(module, name, away)
+    # a link itself may be read about; nothing under it
+    under = (lambda p: p.startswith(link + os.sep)) if link else away
+    guard(os, 'lstat', under)
+    guard(os, 'readlink', under)
+    return touched
+
+
+@WINDOWS
+def test_a_folder_on_a_mapped_network_drive_is_listed_and_never_looked_at(x, monkeypatch):
+    letter = free_drive()
+    monkeypatch.setattr(folders, '_remote', lambda drive: drive.upper() == letter + ':')
+    conversation(x.home, letter + ':\\team\\proj', 'abc', 'On the share', 1_700_000_000)
+    touched = forbid(monkeypatch, lambda p: p.startswith(letter.lower() + ':'))
+    (got,) = x.listing()['conversations']
+    assert got['folder_unchecked'] and not got['folder_gone']
+    r = x.add('abc')                    # in no project's folder, and said without looking
+    assert r.status == 400 and 'outside the project' in r.json()['detail']['why'], r.body
+    r = x.add('abc', project=False)
+    assert r.status == 200, r.body
+    monkeypatch.setattr(x.tc.core.sessions, '_launch', lambda *a: {'launched': True})
+    r = _post(x.tc, '/v1/sessions/%s/resume' % r.json()['id'], {'request_id': 'r1'})
+    assert r.status == 200, r.body
+    assert touched == []
+
+
+def test_a_link_in_projects_that_leads_to_a_share_is_never_followed(x, monkeypatch):
+    other = x.tmp / 'other-work'
+    other.mkdir()
+    elsewhere = x.tmp / 'elsewhere'
+    conversation(elsewhere, other, 'far', 'Far away', 1_700_000_000)
+    x.make('mine')
+    name = paths.encode_component(str(other))
+    link = x.home / 'projects' / name
+    _link_folder(link, elsewhere / 'projects' / name)
+    at = os.path.normcase(str(link))
+    real = folders._target
+    monkeypatch.setattr(folders, '_target', lambda p: '\\\\host\\share'
+                        if os.path.normcase(p) == at else real(p))
+    touched = forbid(monkeypatch, lambda p: p == at or p.startswith(at + os.sep), link=at)
+    got = x.listing()
+    assert [c['ref'] for c in got['conversations']] == ['mine'] and got['links'] == 1
+    r = record(x, 'far', other, account_id=x.account)
+    assert r.status in (400, 409), r.body
+    assert touched == []

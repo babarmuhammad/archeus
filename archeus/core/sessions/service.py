@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 
 from ...harnesses import sessions as SA
 from ...infra.artifacts import store as artifacts
+from ...infra import folders
 from ...infra.db import rows
 from ...infra.paths import is_absolute
 from ..application import sessions as S
@@ -198,12 +199,14 @@ class SessionService:
             p = rows.get(r, entities.Project, project_id)
         if p is None:
             raise ValueError('project %r is unknown' % project_id)
-        if not _within(path_key(cwd), map(path_key, p.entity.root_paths)):
+        # one only being recorded that may not be looked at is compared as text
+        here = os.path.normcase(cwd) if not exists and folders.unlookable(cwd) else path_key(cwd)
+        if not _within(here, map(path_key, p.entity.root_paths)):
             raise ValueError('cwd %r is outside the project' % cwd)
         return cwd
 
     def register(self, actor, key=None, **kw):
-        ref = kw.get('provider_session_ref')
+        ref = kw['provider_session_ref'] = kw.get('provider_session_ref') or None
         if ref is None:
             kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], need=(),
@@ -227,7 +230,7 @@ class SessionService:
                                           home=home)
         unopened = S.never_opened(s)      # nothing to look for: it is launched as new
         if s.mode != 'headless' and s.last_request != request_id and not unopened:
-            if not os.path.isdir(s.cwd):
+            if not folders.unlookable(s.cwd) and not os.path.isdir(s.cwd):
                 raise Refused('its folder is no longer there, so this session cannot '
                               'be resumed')
             got = self._locate(s, home, a)
@@ -279,31 +282,52 @@ class SessionService:
         """The named conversation must be one the adapter finds in that account.
         Without a cwd its folder, title and last use are read from the account:
         a listed folder is masked, so no screen can send it back."""
-        ref, home = kw['provider_session_ref'], self._home(kw.get('account_id'))
-        cwd, path = kw.get('cwd'), None
+        ref, cwd = kw['provider_session_ref'], kw.get('cwd')
+        if cwd is None and not kw.get('account_id'):
+            raise ValueError('name the account that holds the conversation, or its folder')
+        home, derived = self._home(kw.get('account_id')), None
         try:
             if cwd is None and hasattr(a, 'outside'):
-                found, _links, _cut = a.outside(home, OUTSIDE_FILES,
-                                                self.clock() + OUTSIDE_SECONDS, self.clock)
-                for mtime, name, at in found:
-                    head = a.head(at) if name == ref else None
-                    if head:
-                        kw['title'], cwd = head
-                        kw['used_at'], kw['once'], path = _iso(mtime), True, at
-                        break
-                if path is None:
+                found, _links, cut = a.outside(home, OUTSIDE_FILES,
+                                               self.clock() + OUTSIDE_SECONDS, self.clock)
+                hit = self._newest(a, home, [c for c in found if c[1] == ref])
+                if hit is None and cut:
+                    raise Refused('that account has too many conversations to look through in '
+                                  'time, so this one was not reached')
+                if hit is None:
                     raise ValueError('that account holds no such conversation')
+                mtime, _ref, title, cwd = hit
+                derived = {'title': title, 'used_at': _iso(mtime)}
             if cwd is not None:
                 cwd = self._checked_cwd(cwd, kw.get('project_id'), exists=False)
             got = a.locate(ref, home, cwd) if cwd is not None else None
-        except ValueError:
+        except ValueError:          # `Refused` is one
             raise
         except Exception:
             log.exception('the conversation to add could not be checked')
             raise Refused('the conversation could not be checked')
         if got is None:
             raise ValueError('that account holds no such conversation')
-        kw['cwd'], kw['transcript_path'] = cwd, got.transcript_path
+        if derived:     # not part of the request: a retry may read the file differently
+            kw['cwd'] = None
+            kw['derived'] = dict(derived, cwd=cwd, transcript_path=got.transcript_path)
+        else:
+            kw['cwd'], kw['transcript_path'] = cwd, got.transcript_path
+
+    @staticmethod
+    def _newest(a, home, files):
+        """(mtime, ref, title, cwd) of the newest of one name's *files*, newest first,
+        that `locate` would resume, or None."""
+        for mtime, ref, path in files:
+            try:
+                head = a.head(path)
+                got = a.locate(ref, home, head[1]) if head else None
+            except (OSError, ValueError):
+                continue
+            # the same name under another folder is not the one `locate` would resume
+            if got is not None and os.path.normcase(got.transcript_path) == os.path.normcase(path):
+                return (mtime, ref, *head)
+        return None
 
     def outside(self, account_id, homes, *, folder='', word='', offset=0, deleted=False):
         """One page of the conversations in a registered account's own folder that
@@ -316,11 +340,18 @@ class SessionService:
                 from ..application.lifecycle import NotFound
                 raise NotFound(account_id)
             account = row.entity
-            known = {}
+            labels = {x.entity.id: x.entity.label for x in rows.where(r, entities.Account)}
+            # this account's records (and those of none) by name: all deleted? Another
+            # account's live record keeps the row, which says who holds it
+            mine, held = {}, {}
             for s in (x.entity for x in rows.where(r, entities.Session)):
-                if s.harness_id == account.harness_id and s.provider_session_ref:
-                    k = s.provider_session_ref.casefold()
-                    known[k] = known.get(k, True) and s.deleted_at is not None
+                if s.harness_id != account.harness_id or not s.provider_session_ref:
+                    continue
+                k = s.provider_session_ref.casefold()
+                if s.account_id in (account_id, None):
+                    mine[k] = mine.get(k, True) and s.deleted_at is not None
+                elif s.deleted_at is None:
+                    held[k] = labels.get(s.account_id)
             projects = [(path_key(root), p.id, p.name)
                         for p in (x.entity for x in rows.where(r, entities.Project))
                         if p.state != 'ARCHIVED' for root in p.root_paths]
@@ -339,35 +370,36 @@ class SessionService:
         except OSError:
             log.exception('account %s: its conversations could not be listed', account_id)
             return dict(out, status='unreadable')
-        out['deleted'] = len({ref for _m, ref, _p in found if known.get(ref.casefold())})
-        pool = [c for c in found if known.get(c[1].casefold()) is (True if deleted else None)]
+        names = {}              # one name is one conversation, however many folders hold it
+        for c in found:
+            names.setdefault(c[1].casefold(), []).append(c)
+        out['deleted'] = sum(1 for k in names if mine.get(k))
+        pool = [(k, files) for k, files in names.items()
+                if mine.get(k) is (True if deleted else None)]
         folder, word = folder.casefold(), word.casefold()
         until, i, page = self.clock() + OUTSIDE_SECONDS, offset, out['conversations']
         while i < len(pool) and len(page) < OUTSIDE_PAGE:
             if self.clock() >= until:
                 out['cut'] = True
                 break
-            mtime, ref, path = pool[i]
+            k, files = pool[i]
             i += 1
-            try:
-                head = a.head(path)
-                if head is None:
-                    continue
-                title, cwd = head
-                got = a.locate(ref, home, cwd)
-            except (OSError, ValueError):
+            hit = self._newest(a, home, files)
+            if hit is None:
                 continue
-            # the same name under another folder is not the one `locate` would resume
-            if got is None or got.transcript_path != path:
-                continue
+            mtime, ref, title, cwd = hit
             title = scrub_shape(scrub_text(redact(title), homes))[:OUTSIDE_TITLE]
             shown = _shown_path(cwd, '', homes)
             if folder not in shown.casefold() or word not in title.casefold():
                 continue
-            here = path_key(cwd)
+            # a folder that may lead off this machine is neither resolved nor looked at
+            away = folders.unlookable(cwd)
+            here = os.path.normcase(os.path.normpath(cwd)) if away else path_key(cwd)
             project = next((p for p in projects if _within(here, [p[0]])), (None, None, None))
             page.append({'ref': ref, 'title': ' '.join(title.split()), 'folder': shown,
-                         'last_used': _iso(mtime), 'folder_gone': not os.path.isdir(cwd),
+                         'last_used': _iso(mtime),
+                         'folder_gone': not away and not os.path.isdir(cwd),
+                         'folder_unchecked': bool(away), 'held_by': held.get(k),
                          'project_id': project[1], 'project': project[2]})
         out['next_offset'] = i if i < len(pool) else None
         return out
