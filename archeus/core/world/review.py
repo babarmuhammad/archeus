@@ -7,7 +7,6 @@ data, the call has no tools, and nothing in the answer does anything but be show
 import hashlib
 import json
 import logging
-import re
 import secrets
 
 from ...infra import paths
@@ -30,19 +29,22 @@ MIN_CONFIDENCE = 80
 RULES_CHARS, FINDINGS_SHOWN, NAMES_SENT = 8000, 50, 200
 SUMMARY_CHARS, DETAIL_CHARS = 300, 2000
 _SIGN = {'add': '+', 'del': '-', 'context': ' ', 'hunk': '', 'note': '## '}
-_FILE = re.compile(r'(.*) \((?:new file|deleted|changed)\)')
-_NAMED = ('New file, not tracked yet: ', 'In a merge conflict: ')
+#: the kinds of `diff()`'s files whose text may be sent; every other one is only named
+_READ = ('changed', 'new', 'deleted')
 
 
 def compared_hash(d):
     """What the comparison was, the parts of it that were left out included."""
-    got = [[x['kind'], x['text']] for x in d['lines']]
+    # notes are Core's own words: a change of wording is not a change of the files
+    got = [[x['kind'], x['text']] for x in d['lines'] if x['kind'] != 'note']
+    got.append([[f['name'], f['kind'], f['shown']] for f in d['files']])
     got.append([d['omitted'], d['files_omitted'], d['cut']])
     return hashlib.sha256(json.dumps(got).encode('utf-8')).hexdigest()
 
 
-def cut_changes(lines, limit):
-    """(the text sent, lines left out, files whose text is in it, files only named)."""
+def cut_changes(lines, files, limit):
+    """(the text sent, lines left out, files whose text is in it, files only named).
+    *files* is `diff()`'s own list, in the order of its lines."""
     out, size = [], 0
     for line in lines:
         text = _SIGN.get(line['kind'], '## ') + line['text']
@@ -50,21 +52,22 @@ def cut_changes(lines, limit):
             break
         out.append(text)
         size += len(text) + 1
-    content, named, current = [], [], None
-    for n, line in enumerate(lines):
-        sent = n < len(out)
-        if line['kind'] in ('add', 'del', 'context', 'hunk'):
-            if sent and current is not None and current not in content:
-                content.append(current)
+    content, at = [], 0
+    for f in files:
+        if not (f['shown'] and f['kind'] in _READ):
             continue
-        head = _FILE.fullmatch(line['text'])
-        if head:
-            current = head[1]
-            named.append(current)
-        else:
-            named += [line['text'][len(p):] for p in _NAMED if line['text'].startswith(p)]
+        if len(out) < len(lines):       # cut here too: is the start of its text still in?
+            head = f['name'] + ' ('
+            at = next((n for n in range(at, len(lines)) if lines[n]['kind'] == 'note'
+                       and lines[n]['text'].startswith(head)), len(lines))
+            first = next((n for n in range(at, len(lines))
+                          if lines[n]['kind'] in ('add', 'del', 'context')), len(lines))
+            if first >= len(out):
+                continue
+        content.append(f['name'])
+    named = dict.fromkeys(f['name'] for f in files)
     return ('\n'.join(out), len(lines) - len(out), content,
-            [n for n in dict.fromkeys(named) if n not in content])
+            [n for n in named if n not in content])
 
 
 def build_prompt(changes, rules, named_only, left, files_omitted):
@@ -185,10 +188,12 @@ def _run(passes, e):
     if got['status'] != 'ok':
         return _end(passes, e, 'unreadable')
     from claude_sessions.review import FINDINGS_SCHEMA, MAX_DIFF_CHARS
-    changes, left, content, named_only = cut_changes(got['lines'], MAX_DIFF_CHARS)
+    changes, left, content, named_only = cut_changes(got['lines'], got['files'], MAX_DIFF_CHARS)
     if not any(x['kind'] in ('add', 'del') for x in got['lines'][:len(got['lines']) - left]):
         return _end(passes, e, 'nothing')
-    rules, rules_sent = passes._read(lambda c: _rules(c, repo.project_id, homes))
+    # the answer can quote the rules, so they go only when the asker may read them
+    rules, rules_sent = passes._read(lambda c: _rules(c, repo.project_id, homes)) \
+        if e.payload.get('rules') else ('', 'not_admin')
     left += got['omitted']
     c = passes.calls.run(
         purpose='review', source={'kind': 'repository', 'id': repo_id},

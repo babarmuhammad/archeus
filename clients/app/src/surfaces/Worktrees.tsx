@@ -14,6 +14,7 @@ const STATE: Record<string, string> = {
   network: 'On a network path, so it is not looked into.',
   link: 'Behind a junction or link, so it is not looked into.',
   unreadable: 'Git could not read it.',
+  windows_only: 'Archeus reads worktrees on Windows only for now.',
   timed_out: 'Not read: the time limit was reached.',
 };
 const LIST_STATUS: Record<string, string> = {
@@ -21,8 +22,10 @@ const LIST_STATUS: Record<string, string> = {
   network: 'This repository is on a network path, or one of its stores is, so it is not looked into.',
   link: 'This repository is behind a junction or link, so it is not looked into.',
   unreadable: 'Git’s records of this repository could not be read.',
+  alternates: 'This repository borrows objects from another one (alternates), so it is not looked into.',
 };
 const NO_DIFF: Record<string, string> = {
+  ...LIST_STATUS,
   ...STATE,
   unborn: 'It has no commit yet, so there is no branch to compare.',
   main: 'This is the main worktree: there is nothing to compare its branch with.',
@@ -67,6 +70,7 @@ function List({ repo }: { repo: string }) {
                 Read again
               </button>
             </p>
+            <p className="hint">New files not added yet are not counted here; a worktree’s working tree comparison names them.</p>
             {d.trees.length < 2 ? <Empty>This repository has no other worktree.</Empty> : null}
             <ul className="saved-files">
               {d.trees.map((t) => (
@@ -79,7 +83,7 @@ function List({ repo }: { repo: string }) {
                 </li>
               ))}
             </ul>
-            {d.trees_cut ? <p className="hint">Only the first {d.bounds.trees} worktrees are listed.</p> : null}
+            {d.trees_cut ? <p className="hint">Only the {d.bounds.trees} most recently used worktrees are listed.</p> : null}
             {d.time_cut ? <p className="hint">Reading stopped at {d.bounds.seconds} seconds, so some worktrees are not read.</p> : null}
             {d.overlaps_unknown.length ? <p className="hint">Git could not say what {d.overlaps_unknown.length === 1 ? 'one worktree' : `${d.overlaps_unknown.length} worktrees`} changed, so shared files may be missing.</p> : null}
           </>
@@ -103,6 +107,7 @@ function Facts({ t, list }: { t: Worktree; list: WorktreeList }) {
       <p className="hint">{words.join(' · ')}</p>
       <p className="hint mono">{t.path}</p>
       {STATE[t.state] ? <p className="unavailable">{STATE[t.state]}</p> : null}
+      {t.behind_links.length ? <p className="hint">Behind a link, not looked at: <span className="mono">{t.behind_links.join(', ')}</span></p> : null}
       {t.executions.map((e) => (
         <p key={e.id}>
           Archeus works here: <a href={objectHref('execution', e.id)}><RefLabel kind="execution" id={e.id} /></a> <StateBadge machine="execution" state={e.state} />
@@ -196,7 +201,7 @@ function Compared({ repo, tree, of }: { repo: string; tree: string; of: Of }) {
             {d.omitted ? <p className="hint">{d.omitted} more lines of this diff are not shown.</p> : null}
             {d.lines.length ? (
               <>
-                <p className="hint">A review is one model call of Archeus’s own, without tools, on this masked text and the project’s CLAUDE.md.</p>
+                <p className="hint">A review is one model call of Archeus’s own, without tools, on this masked text. The project’s CLAUDE.md goes with it when this device holds the “admin” scope.</p>
                 <ActionButton
                   label="Review these changes"
                   scope="control"

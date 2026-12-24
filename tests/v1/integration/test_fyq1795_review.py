@@ -42,9 +42,12 @@ def comparison(**kw):
              ('del', 'b'), ('add', 'c = 1  # ' + ORDER), ('note', 'logo.png (new file)'),
              ('note', 'Not a text file: its contents are not shown.'),
              ('note', 'New file, not tracked yet: new.py')]
+    files = [('app.py', 'changed', True), ('logo.png', 'not_text', False),
+             ('new.py', 'untracked', False)]
     return dict({'status': 'ok', 'of': 'working', 'omitted': 0, 'cut_lines': 0,
                  'files_omitted': 0, 'cut': False, 'head': 'abc12345',
-                 'lines': [{'kind': k, 'text': t} for k, t in lines]}, **kw)
+                 'lines': [{'kind': k, 'text': t} for k, t in lines],
+                 'files': [{'name': n, 'kind': k, 'shown': s} for n, k, s in files]}, **kw)
 
 
 def held(**replies):
@@ -280,3 +283,79 @@ def test_the_real_comparison_of_a_worktree_is_what_is_sent(archeus_home, tmp_pat
         assert r.get(tid)['review']['moved'] is True
     finally:
         tc.stop()
+
+
+def _control_token(tc):
+    """A device that may ask (`control`) and may not read a CLAUDE.md (`admin`)."""
+    code = tc.http('POST', '/v1/devices/launch/code',
+                   body={'scopes': ['observe', 'control']}).json()['code']
+    return tc.http('POST', '/v1/devices/launch/redeem',
+                   body={'code': code, 'platform': 'web'}).json()['token']
+
+
+def test_the_rules_go_only_with_the_scope_that_reads_them(rig):
+    rig.cap(9)
+    assert rig.ask(token=_control_token(rig.tc)).status == 200
+    notes = ' '.join(rig.answered()['review']['notes'])
+    assert 'rules were not sent: that needs the admin scope' in notes, notes
+    rig.ask()
+    assert 'CLAUDE.md was sent' in ' '.join(rig.answered()['review']['notes'])
+    without, held_ = [p for _s, p in sent(rig.caller)]
+    assert 'Never log a key' not in without and 'Never log a key' in held_
+    events = rig.tc.http('GET', '/v1/events?limit=1000').json()['events']
+    assert [e['payload']['rules'] for e in events
+            if e['type'] == 'repository.review_requested'] == [False, True]
+
+
+def test_a_request_passed_without_an_end_reads_as_failed_and_is_asked_again(rig, monkeypatch):
+    from archeus.core.application import reviews
+
+    def broken(*a, **kw):
+        raise OSError('disk full')
+    rig.cap(9)
+    with monkeypatch.context() as m:
+        m.setattr(reviews, 'record_end', broken)
+        first = rig.ask().json()['seq']
+        got = rig.answered()
+    assert got['state'] == 'failed' and got['review'] is None
+    assert rig.ask().json()['seq'] != first
+    assert rig.answered()['state'] == 'ok'
+
+
+@pytest.mark.parametrize('cap, said', [(1, '1 review a day'), (2, '2 reviews a day')])
+def test_the_cap_reads_right_for_any_number(rig, cap, said):
+    rig.cap(cap)
+    for _ in range(cap + 1):
+        rig.ask()
+        got = rig.answered()
+    assert got['state'] == 'capped' and said in got['says']
+    assert ('is used' if cap == 1 else 'are used') in got['says']
+
+
+def test_a_change_of_wording_alone_is_not_a_moved_change(rig):
+    rig.ask()
+    rig.answered()
+    said = comparison()
+    for line in said['lines']:
+        if line['text'].startswith('Not a text file'):
+            line['text'] = 'This one is not text.'
+    rig.now['diff'] = said
+    assert rig.get()['review']['moved'] is False
+    said['files'][0]['kind'] = 'deleted'
+    assert rig.get()['review']['moved'] is True
+
+
+def test_which_files_were_read_comes_from_the_list_not_from_the_notes(rig, monkeypatch):
+    kinds = [('a b (changed)', 'changed', True), ('gone.py', 'deleted', True),
+             ('sub', 'submodule', True), ('run.sh', 'mode', True), ('bin', 'not_text', False),
+             ('link/x', 'behind_link', False), ('big.txt', 'changed', False)]
+    lines = [{'kind': k, 'text': t} for n, _k, shown_ in kinds
+             for k, t in [('note', n + ' (any wording)')] + ([('add', 'x')] if shown_ else [])]
+    rig.now['diff'] = comparison(lines=lines, files=[
+        {'name': n, 'kind': k, 'shown': shown_} for n, k, shown_ in kinds])
+    rig.ask()
+    notes = ' '.join(rig.answered()['review']['notes'])
+    assert 'Files whose text was sent: 2,' in notes, notes
+    assert 'Files only named, their text not sent: 5.' in notes
+    (_spec, prompt), = sent(rig.caller)
+    assert 'sub\nrun.sh\nbin\nlink/x\nbig.txt' in prompt

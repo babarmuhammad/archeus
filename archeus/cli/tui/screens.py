@@ -910,6 +910,9 @@ TREE_STATE = {'bare': 'Bare: it has no files of its own.', 'gone': 'The folder i
               'network': 'On a network path, so it is not looked into.',
               'link': 'Behind a junction or link, so it is not looked into.',
               'unreadable': 'Git could not read it.',
+              'windows_only': 'Archeus reads worktrees on Windows only for now.',
+              'alternates': 'This repository borrows objects from another one (alternates), so '
+                            'it is not looked into.',
               'timed_out': 'Not read: the time limit was reached.',
               'unborn': 'It has no commit yet, so there is no branch to compare.',
               'main': 'This is the main worktree: there is nothing to compare its branch with.'}
@@ -934,12 +937,14 @@ def worktrees_page(app, doc, rid):
         doc.empty({'missing': 'The repository folder is gone.',
                    'network': 'This repository is on a network path, or one of its stores is, '
                               'so it is not looked into.',
-                   'link': 'This repository is behind a junction or link, so it is not looked '
-                           'into.'}.get(d['status'],
+                   'link': TREE_STATE['link'].replace('Behind', 'This repository is behind'),
+                   'alternates': TREE_STATE['alternates']}.get(d['status'],
                                         'Git\u2019s records of this repository could not be read.'))
         return
     doc.hint('Read only: nothing is merged or removed here. Secrets and home folders are '
              'masked. Enter shows what changed.')
+    doc.hint('New files not added yet are not counted here; a worktree\u2019s working tree '
+             'comparison names them.')
     if len(d['trees']) < 2:
         doc.empty('This repository has no other worktree.')
     names = {t['id']: t['name'] for t in d['trees']}
@@ -964,6 +969,8 @@ def worktrees_page(app, doc, rid):
         doc.hint(t['path'], indent=4)
         if t['state'] in TREE_STATE:
             doc.hint(TREE_STATE[t['state']], indent=4)
+        if t.get('behind_links'):
+            doc.hint('Behind a link, not looked at: ' + ', '.join(t['behind_links']), indent=4)
         for e in t['executions']:
             doc.add('    Archeus works here  ' + app.st.badge('execution', e['state']),
                     target=open_('execution', e['id']))
@@ -979,7 +986,7 @@ def worktrees_page(app, doc, rid):
                             ', '.join(o['files']), ' and %d more' % more if more else ''),
                          indent=4)
     if d['trees_cut']:
-        doc.hint('Only the first %d worktrees are listed.' % d['bounds']['trees'])
+        doc.hint('Only the %d most recently used worktrees are listed.' % d['bounds']['trees'])
     if d['time_cut']:
         doc.hint('Reading stopped at %d seconds, so some worktrees are not read.'
                  % d['bounds']['seconds'])
@@ -1018,7 +1025,8 @@ def worktrees_page(app, doc, rid):
     if x['lines']:
         asked = x.get('review') or {}
         doc.hint('A review is one model call of Archeus\u2019s own, without tools, on this masked '
-                 'text and the project\u2019s CLAUDE.md.')
+                 'text. The project\u2019s CLAUDE.md goes with it when this device holds the '
+                 '\u201cadmin\u201d scope.')
         doc.act('V', 'Review these changes', 'control',
                 lambda key, v: app.core.post(endpoints.review_worktree(rid), {
                     'tree': chosen, 'of': of, 'idempotency_key': key}),
@@ -1066,8 +1074,6 @@ def diff_lines(app, doc, lines):
 
 
 def project_page(app, doc, pid):
-    app.ui.pop('trees_listed', None)
-    app.ui.pop('trees_compared', None)
     x = doc.load(endpoints.get_project(pid), 'the project')
     if x is None:
         return

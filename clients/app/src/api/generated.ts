@@ -1703,7 +1703,8 @@ export interface Worktree {
   branch: string;
   head: string;
   main: boolean;
-  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out';
+  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'windows_only';
+  behind_links: string[];
   detached: boolean;
   unborn: boolean;
   locked: boolean;
@@ -1725,7 +1726,7 @@ export interface Worktree {
 }
 
 export interface WorktreeDiff {
-  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main';
+  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main' | 'missing' | 'alternates' | 'windows_only';
   of: 'working' | 'staged' | 'branch';
   lines: Array<{
     kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
@@ -1735,12 +1736,17 @@ export interface WorktreeDiff {
   cut_lines: number;
   files_omitted: number;
   cut: boolean;
-  head?: string;
+  head: string;
   review?: WorktreeReview | null;
+  files: Array<{
+    name: string;
+    shown: boolean;
+    kind: 'changed' | 'new' | 'deleted' | 'untracked' | 'conflicted' | 'submodule' | 'mode' | 'not_text' | 'behind_link';
+  }>;
 }
 
 export interface WorktreeList {
-  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable';
+  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable' | 'alternates';
   trees: Worktree[];
   overlaps: {
     a: string;
@@ -1751,6 +1757,7 @@ export interface WorktreeList {
   overlaps_unknown: string[];
   trees_cut: boolean;
   time_cut: boolean;
+  new_files_counted: boolean;
   bounds: {
     trees: number;
     files: number;

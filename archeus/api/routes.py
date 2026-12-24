@@ -477,7 +477,8 @@ def repository_worktree_diff(req):
 def review_worktree(req):
     b = req.body
     return 200, req.run(reviews.request_review, {
-        'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of']})
+        'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of'],
+        'rules': 'admin' in req.principal['scopes']})       # the scope that reads a CLAUDE.md
 
 
 def _graph_bounds(req, default_depth):

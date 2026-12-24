@@ -52,3 +52,16 @@ def test_the_worktrees_are_listed_and_one_shows_its_changes_in_three_comparisons
 def test_a_repository_with_one_tree_says_so():
     assert 'This repository has no other worktree.' in _text(
         _at(dict(LIST, trees=LIST['trees'][:1], overlaps=[])))
+
+
+def test_the_list_is_read_again_after_opening_a_session_and_coming_back():
+    app = _at()
+    assert 'Open session here' in _text(app)
+    listing = endpoints.repository_worktrees('repo_1')
+    app.core.data[listing] = dict(LIST, trees=LIST['trees'][:1], overlaps=[])
+    here = app.route
+    app.open('session', 'ses_1')
+    app.frame()
+    app.go(here)
+    app.frame()
+    assert 'This repository has no other worktree.' in _text(app)

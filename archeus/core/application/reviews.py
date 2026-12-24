@@ -9,6 +9,7 @@ import json
 import re
 
 from ...infra.artifacts import store
+from ...infra.eventlog import consumers
 from ..domain import entities
 from ..domain.events import new_event
 from ..domain.values import Ref
@@ -26,8 +27,6 @@ REVIEWS_PER_DAY = 1
 SAYS = {
     'pending': 'Asked. Archeus is working on it.',
     'ok': '',
-    'capped': 'Archeus makes %d review a day for each project, and today\u2019s is used. '
-              'Ask again tomorrow.' % REVIEWS_PER_DAY,
     'stopped': 'The emergency stop is on, so no review was made.',
     'gated': 'No review was made: no account may be used for Archeus\u2019s own calls until '
              'you permit it under provider terms.',
@@ -40,6 +39,11 @@ SAYS = {
 }
 
 
+def _capped(n):
+    return ('Archeus makes %d %s a day for each project, and today\u2019s %s used. Ask again '
+            'tomorrow.' % (n, 'review' if n == 1 else 'reviews', 'is' if n == 1 else 'are'))
+
+
 def events(conn, repo_id):
     """(seq, at, type, payload) of the repository's review events, oldest first."""
     return [(seq, at, type_, json.loads(payload)) for seq, at, type_, payload in conn.execute(
@@ -48,8 +52,11 @@ def events(conn, repo_id):
 
 
 def _latest(conn, repo_id, tree, of):
-    """(the newest request's (seq, at) or None, how it ended or None, the newest `ok` end)."""
+    """(the newest request's (seq, at) or None, how it ended or None, the newest `ok` end).
+    A request the knowledge consumer has passed with no end written has failed."""
     asked, ends, ok = None, {}, None
+    # read before the events: an end is written before the cursor passes its request
+    passed = consumers.cursor(conn, 'knowledge')
     for seq, at, type_, p in events(conn, repo_id):
         if (p['tree'], p['of']) != (tree, of):
             continue
@@ -59,10 +66,13 @@ def _latest(conn, repo_id, tree, of):
             ends[p['request']] = (at, p)
             if p['state'] == 'ok':
                 ok = (at, p)
-    return asked, ends.get(asked[0]) if asked else None, ok
+    ended = ends.get(asked[0]) if asked else None
+    if asked and not ended and passed >= asked[0]:
+        ended = (asked[1], {'state': 'failed'})
+    return asked, ended, ok
 
 
-def request_review(tx, *, actor, repository_id, tree, of):
+def request_review(tx, *, actor, repository_id, tree, of, rules):
     """One event the knowledge worker answers with one call. Asked again while the last ask
     is not answered, nothing new happens. Core reads the changes itself, then."""
     if actor.kind != 'user_device':
@@ -77,7 +87,7 @@ def request_review(tx, *, actor, repository_id, tree, of):
         seq = asked[0]
     else:
         seq = tx.append(new_event(REQUESTED, Ref('repository', repo.id), actor,
-                                  payload={'tree': tree, 'of': of},
+                                  payload={'tree': tree, 'of': of, 'rules': rules},
                                   workspace=repo.workspace_id, project=repo.project_id)).seq
     return {'repository_id': repo.id, 'tree': tree, 'of': of, 'seq': seq}
 
@@ -124,7 +134,9 @@ def _said(r, now):
     notes.append({'sent': 'The project\u2019s CLAUDE.md was sent as its rules.',
                   'cut': 'Only the start of the project\u2019s CLAUDE.md was sent.',
                   'none': 'No project rules were sent: there is no CLAUDE.md.',
-                  'unreadable': 'No project rules were sent: CLAUDE.md could not be read.'}
+                  'unreadable': 'No project rules were sent: CLAUDE.md could not be read.',
+                  'not_admin': 'The project\u2019s rules were not sent: that needs the admin '
+                               'scope.'}
                  [r['rules']])
     return {'findings': listed, 'moved': moved, 'head': r['head'], 'summary': summary,
             'notes': [x for x in notes if x]}
@@ -138,7 +150,7 @@ def view(conn, repo_id, tree, of, now, homes):
         return None
     shown = lambda s: scrub_shape(scrub_text(redact(s), homes))
     state = ended[1]['state'] if ended else 'pending'
-    says = SAYS.get(state, SAYS['failed'])
+    says = _capped(REVIEWS_PER_DAY) if state == 'capped' else SAYS.get(state, SAYS['failed'])
     if ended and state != 'ok':
         why = (_blob(ended[1]) or {}).get('reason')
         if why and state in ('unavailable', 'failed'):
