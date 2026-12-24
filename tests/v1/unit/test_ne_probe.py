@@ -154,10 +154,11 @@ def as_read_back(sddl):
 
 class Fake:
     def __init__(self, tmp, container=None, raise_at=None, extra_file=False, wrong=None,
-                 write_nothing=False):
+                 write_nothing=False, hang=0, stuck=False):
         self.tmp, self.raise_at, self.extra_file = tmp, raise_at, extra_file
         self.wrong, self.write_nothing = wrong or {}, write_nothing
         self.argv, self.empty_snapshot = [], False
+        self.hang, self.stuck, self.hosts = hang, stuck, []
         self.container = container or DENIED
         self.log, self.dacls, self.count, self.procs = [], {}, {}, []
 
@@ -206,6 +207,16 @@ class Fake:
         self._step('volume_type')
         return 'NTFS'
 
+    def make_host_folder(self):
+        self._step('make_host_folder')
+        self.hosts.append(self.tmp.resolve() / ('host%d' % len(self.hosts)))
+        self.hosts[-1].mkdir()
+        return self.hosts[-1]
+
+    def state_of(self, proc):
+        self._step('state_of')
+        return {'status': 'running', 'cpu_s': 0.0}
+
     def make_dir(self, path, sddl):
         self._step('make_dir')
         path.mkdir()
@@ -242,6 +253,9 @@ class Fake:
     def resume(self, proc):
         self._step('resume')
         self.argv.append(list(proc['argv'][1:]))
+        if proc['argv'][1] == 'host' and self.hang:
+            self.hang, proc['hung'] = self.hang - 1, True
+            return
         _, role, link, o, through, own, out_dir = proc['argv']
         said = self.container if role == 'container' else dict.fromkeys(P.CODES, 0)
         for path in (link, o, through, own):
@@ -258,7 +272,7 @@ class Fake:
 
     def wait(self, proc, seconds):
         self._step('wait')
-        return 0
+        return None if proc.get('hung') else 0
 
     def terminate(self, proc):
         self._step('terminate')
@@ -268,6 +282,8 @@ class Fake:
 
     def close_job(self, job):
         self._step('close_job')
+        for proc in self.procs:         # kill on close
+            proc['hung'] = proc.get('hung') and self.stuck
 
     def delete_profile(self, name):
         self._step('delete_profile', name)
@@ -297,6 +313,61 @@ def test_a_refused_container_passes_and_nothing_is_left(tmp_path, helper):
     said = json.dumps(rec)
     for secret in (SID, USER, str(tmp_path.resolve()), str(helper)):
         assert json.dumps(secret)[1:-1] not in said
+
+
+def test_the_control_shares_no_folder_with_the_container(tmp_path, helper):
+    b, rec = run(tmp_path, helper)
+    (inside, outside) = [p['argv'] for p in b.procs]
+    profile = str(tmp_path / 'profile')
+    assert inside[0].startswith(profile) and inside[-1].startswith(profile)
+    assert not any(a.startswith(profile) for a in outside)
+    assert [len(rec['checks']['control']['tries']), len(b.hosts)] == [1, 1]
+    assert not b.hosts[0].exists()
+
+
+def test_a_control_that_does_not_end_is_started_one_more_time(tmp_path, helper):
+    b, rec = run(tmp_path, helper, hang=1)
+    assert (rec['verdict'], rec['reasons']) == (PASS, [])
+    first, second = rec['checks']['control']['tries']
+    assert (first['exit'], first['state']['status'], second['exit']) == (None, 'running', 0)
+    names = [e[:2] if e[0] == 'create' else e[0] for e in b.log]
+    assert names.count(('create', 'container')) == 1
+    # the first one was ended before the second started
+    starts = [i for i, n in enumerate(names) if n == ('create', 'host')]
+    assert 'close_job' in names[starts[0]:starts[1]]
+    assert not any(h.exists() for h in b.hosts)
+
+
+def test_a_control_that_never_ends_is_inconclusive_after_two(tmp_path, helper):
+    b, rec = run(tmp_path, helper, hang=9)
+    assert rec['verdict'] == INCONCLUSIVE and 'control: the helper ended with None' in rec['reasons']
+    assert [e[1] for e in b.log if e[0] == 'create'] == ['container', 'host', 'host']
+    assert rec['checks']['leftovers'] == []
+
+
+def test_no_second_control_beside_one_that_could_not_be_ended(tmp_path, helper):
+    b, rec = run(tmp_path, helper, hang=1, stuck=True)
+    assert rec['verdict'] == INCONCLUSIVE
+    assert [e[1] for e in b.log if e[0] == 'create'] == ['container', 'host']
+
+
+def test_a_state_that_cannot_be_read_does_not_waste_the_second_start(tmp_path, helper):
+    rec = run(tmp_path, helper, hang=1, raise_at=('state_of', 1))[1]
+    assert rec['verdict'] == PASS
+    assert rec['checks']['control']['tries'][0]['state'] == 'not read: ProbeStepError'
+
+
+def test_a_folder_of_the_control_left_behind_is_reported(tmp_path, helper, monkeypatch):
+    real = shutil.rmtree
+
+    def busy(path, **kw):
+        if 'host' in os.path.basename(str(path)):
+            raise OSError(32, 'in use')
+        real(path, **kw)
+    monkeypatch.setattr(shutil, 'rmtree', busy)
+    rec = run(tmp_path, helper)[1]
+    assert rec['verdict'] == INCONCLUSIVE
+    assert rec['checks']['leftovers'] == ['<a folder of the control>']
 
 
 def test_the_access_lists_admit_the_profile_to_w_only(tmp_path, helper):
@@ -345,7 +416,8 @@ def test_a_volume_without_hard_links_is_inconclusive(tmp_path, helper, monkeypat
     ('make_file', 3), ('make_junction', 1), ('read_dacl_of', 2), ('read_dacl_of', 3),
     ('read_dacl_of', 4), ('read_dacl_of', 5), ('read_dacl_of', 6),
     ('create', 1), ('assign', 1), ('identity', 1), ('resume', 1), ('wait', 1),
-    ('create', 2), ('assign', 2), ('identity', 2), ('resume', 2),
+    ('create', 2), ('assign', 2), ('identity', 2), ('resume', 2), ('make_host_folder', 1),
+    ('create_job', 2), ('wait', 2),
 ])
 def test_cleanup_after_a_failure_at_each_step(tmp_path, helper, monkeypatch, at):
     removed_trees = []
@@ -355,7 +427,8 @@ def test_cleanup_after_a_failure_at_each_step(tmp_path, helper, monkeypatch, at)
     assert rec['verdict'] == INCONCLUSIVE, at
     assert 'delete_profile' in [e[0] for e in b.log]
     assert not (tmp_path / 'fixtures').exists() and rec['checks']['leftovers'] == []
-    assert removed_trees == [str(tmp_path / 'profile')]       # the fake's own profile folder
+    # the fake's own profile folder, and the control's
+    assert removed_trees == [str(tmp_path / 'profile')] + [str(h) for h in b.hosts]
 
 
 def test_the_junction_goes_first_and_as_a_link(tmp_path):
@@ -400,7 +473,7 @@ def test_the_helper_gets_exactly_these_paths(tmp_path, helper):
     root, tmp = tmp_path.resolve() / 'fixtures', tmp_path / 'profile' / 'tmp'
     paths = [str(x) for x in (root / 'w' / 'link.txt', root / 'outside' / 'o.txt',
                               root / 'w' / 'junction' / 'o.txt', root / 'w' / 'own.txt', tmp)]
-    assert b.argv == [['container'] + paths, ['host'] + paths]
+    assert b.argv == [['container'] + paths, ['host'] + paths[:-1] + [str(b.hosts[0] / 'tmp')]]
 
 
 def test_the_exact_access_lists():

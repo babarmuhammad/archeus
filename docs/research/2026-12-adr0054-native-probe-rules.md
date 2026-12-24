@@ -571,6 +571,22 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 
 This run is not repeated without the owner's word (section 8.2). Nothing is switched on or off because of it.
 
+A check outside this probe (Q497, 2026-12-24) started the same helper three times outside any container, through the same start calls, in a temporary folder. Each ended in 0.2 seconds or less with all six accesses done. The fault did not come back.
+
+### 7.1 Rules for the second run (Q498, 2026-12-24)
+
+The owner allowed one more run after two changes. Everything else in section 7 stays: the contained helper, every PASS condition, every FAIL line.
+
+1. **The control has a place of its own.** It runs from a new temporary folder `archeus-ne-host-<random>` with its own copy of the helper (same SHA-256), its own report and working folder and its own kill-on-close Job. It shares nothing with the contained helper but W and O.
+2. **A control that does not end is started one more time.** If it has not ended after 30 seconds, its state is recorded (status, processor time, number of threads, names of its child programs and loaded modules), and closing its Job ends it. Only when it has ended is the control started again, once. A control that ended, whatever it reported, is never started again, and neither is the contained helper.
+   - Both starts are in the record (`tries`). The conditions on the control are judged on the last one, and only a marker added by that start counts.
+   - Two controls that do not end, or a first one that cannot be ended, are INCONCLUSIVE.
+   - Why this does not make a PASS easier to get wrongly: the control only shows that the same accesses work without a container. What the container got is measured once, before it.
+
+Cleanup: the folder of the control is removed as a tree, because .NET may leave files of its own in it and nothing makes a link there. A leftover is a cleanup difference. After a crash, also remove `archeus-ne-host-*`.
+
+The self check is not repeated: the code it tries has not changed. An unclear or bad result is not repeated without the owner's word.
+
 ## 8. Session order and stop rules
 
 ### 8.1 Order

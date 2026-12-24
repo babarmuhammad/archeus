@@ -10,6 +10,7 @@ alone, without a container; it too creates access entries, so ask the owner firs
 """
 import os
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -20,7 +21,7 @@ from tools.pv20_appc import nc2_probe
 from tools.pv20_appc.na_probe import child_env
 from tools.pv20_appc.nb2_probe import number, rights_mask
 from tools.pv20_appc.nc2_probe import cleanup_faults, parse_report
-from tools.pv20_appc.nd0_probe import DOC, FAIL, INCONCLUSIVE, PASS, ProbeStepError
+from tools.pv20_appc.nd0_probe import DOC, FAIL, INCONCLUSIVE, PASS, ProbeStepError, sha256_of
 
 PROFILE_PREFIX = 'archeus.probe.ne.'
 OWNER_ENV = 'ARCHEUS_NE_OWNER_OK'
@@ -38,6 +39,8 @@ CONTENT = b'NE-OUTSIDE\n'
 #: launch and is only recorded
 CHECKS = ('recheck', 'scan_grants')
 HELPER_S = 30
+#: the control alone is started again, and only when the first one did not end
+CONTROL_TRIES, ENDED_S = 2, 5
 #: another program (a virus scanner) may hold a file for a moment
 REMOVE_TRIES, REMOVE_WAIT_S = 5, 0.5
 #: so that the control does not depend on how Windows treats integrity for an AppContainer.
@@ -72,13 +75,16 @@ def plan(helper):
         'path, read O through the junction, read and append W\\own.txt; one Windows error number '
         'for each (0 = done)',
         'control: the same helper outside the container must do all six, reading O by its path: '
-        'this is what shows that a refusal comes from the container and not from a mistake',
+        'this is what shows that a refusal comes from the container and not from a mistake. It '
+        'runs from a temporary folder and a job of its own; if it does not end in %d s, its state '
+        'is recorded, it is ended and it alone is started one more time' % HELPER_S,
         'gate: linkscan.multi_linked_files(W). checks of a start: staging.recheck_execution and '
         'staging.scan_grants on a clean folder, on W, and on W again once the hard link is '
         'removed (junction alone)',
         'snapshot before and after: loopback exemptions, profile list, access list of the root',
         'cleanup: close job, delete profile, then remove by name the junction (as a link), the '
-        'hard link, O, W and the root; anything left is reported and nothing is removed as a tree',
+        'hard link, O, W and the root; anything left is reported. Only the temporary folder of '
+        'the control, where nothing makes a link, is removed as a tree',
         'native path only with --run and %s set to the commit of %s' % (OWNER_ENV, DOC),
         '--self-check, apart from the run and after asking the owner: the folders, files and '
         'access lists alone, read back and removed; no profile, job, process, link or junction',
@@ -237,41 +243,77 @@ def build(b, sid, fx):
     fx['o_acl_ok'] = fx['o_acl_ok'] and access(b.read_dacl_of(p['o']), user) == expected('', user)
 
 
-def marked(path, role):
+def marks(path, role):
     try:
-        return ('NE-%s\n' % role).upper().encode('ascii') in path.read_bytes()
+        return path.read_bytes().count(('NE-%s\n' % role).upper().encode('ascii'))
     except OSError:
-        return False
+        return 0
 
 
-def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx):
-    """Step 6 for 'main', the same outside the container for 'control'."""
-    contained = tag == 'main'
-    if contained:
-        print('profile %s' % pipe[:-len(tag) - 1], flush=True)
-        build(b, sid, fx)
-    role, out_dir, p = 'container' if contained else 'host', root / 'tmp', paths(fx['root'])
+def start_helper(b, job, sid, home, helper, role, procs, facts, fx):
+    """Step 6 once. The report goes to *home*/tmp."""
+    out_dir, p = home / 'tmp', paths(fx['root'])
     argv = [helper, role] + [str(p[k]) for k in ('link', 'o', 'through', 'own')] + [str(out_dir)]
-    spec = launch_spec(argv, out_dir, child_env(root))
-    proc = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid if contained else None,
-                              root / (tag + '.out'))
+    spec = launch_spec(argv, out_dir, child_env(home))
+    before = {k: marks(p[k], role) for k in ('o', 'own')}
+    proc = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid, home / (role + '.out'))
     try:
         b.assign(job, proc)
     except BaseException:
         b.terminate(proc)
         raise
     procs.append(proc)
-    facts['identity'] = b.identity_of(proc) == ((1, sid) if contained else (0, ''))
+    facts['identity'] = b.identity_of(proc) == ((1, sid) if sid else (0, ''))
     b.resume(proc)
     facts['exit'] = b.wait(proc, HELPER_S)
     if facts['exit'] is not None:
         proc['done'] = True
+    else:
+        try:
+            facts['state'] = b.state_of(proc)
+        except Exception as exc:        # for the record only
+            facts['state'] = 'not read: %s' % type(exc).__name__
     report = out_dir / (role + '.txt')
     said = facts['report'] = parse_report(report.read_text(errors='replace')) \
         if report.is_file() else {}
     facts['codes'] = {a: number(said.get(a)) for a in CODES}
-    facts['written'] = marked(p['o'], role)
-    facts['own_written'] = marked(p['own'], role)
+    facts['written'] = marks(p['o'], role) > before['o']
+    facts['own_written'] = marks(p['own'], role) > before['own']
+
+
+def control(b, helper, procs, facts, fx):
+    """The same outside the container, from a folder and a Job of its own. One that does not
+    end is ended and started one more time (Q498); every try is on record."""
+    tries = facts['tries'] = []
+    for _ in range(CONTROL_TRIES):
+        home = b.make_host_folder()
+        fx.setdefault('host', []).append(home)
+        (home / 'tmp').mkdir()
+        own = home / 'ne_helper.exe'
+        shutil.copyfile(helper, str(own))
+        if sha256_of(own) != sha256_of(helper):
+            raise ProbeStepError('the copied helper differs', 0)
+        job, one = b.create_job(), {}
+        try:
+            start_helper(b, job, None, home, str(own), 'host', procs, one, fx)
+        finally:
+            b.close_job(job)
+        facts.update(one)
+        tries.append({k: one.get(k) for k in ('exit', 'report', 'state')})
+        if one['exit'] is not None:
+            return
+        if b.wait(procs[-1], ENDED_S) is None:
+            return                          # still there: no second one beside it
+        procs[-1]['done'] = True
+
+
+def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx):
+    if tag == 'main':
+        print('profile %s' % pipe[:-len(tag) - 1], flush=True)
+        build(b, sid, fx)
+        start_helper(b, job, sid, root, helper, 'container', procs, facts, fx)
+    else:
+        control(b, helper, procs, facts, fx)
 
 
 def answer(name, path):
@@ -335,6 +377,9 @@ def remove_all(b, fx):
     if root is None:
         return [], True         # nothing was made
     left = []
+    for home in fx.get('host', ()):         # the control's own: its copy and its temporary files
+        if not gone(str(home), shutil.rmtree):
+            left.append('<a folder of the control>')
     for parts in OBJECTS:
         path = str(root.joinpath(*parts))
         if os.path.lexists(path) and not gone(path, remove_one):
@@ -368,7 +413,7 @@ def run_ne(b, helper, helper_sha256, record):
     o = record['checks']
     o.update(gate=gate, leftovers=left, root_acl_same=same,
              snapshot_read=record.get('snapshot_read'),
-             fixtures={k: v for k, v in fx.items() if k not in ('root', 'root_acl', 'lists')})
+             fixtures={k: v for k, v in fx.items() if k not in ('root', 'root_acl', 'lists', 'host')})
     record['verdict'], record['reasons'] = verdict(o)
     return record
 
@@ -469,6 +514,17 @@ def native_bindings():
             # the volume of the profile folders, which the other probes use as their root
             temp = os.path.join(os.environ['LOCALAPPDATA'], 'Temp')
             return Path(os.path.realpath(tempfile.mkdtemp(prefix='archeus-ne-', dir=temp)))
+
+        def make_host_folder(self):
+            temp = os.path.join(os.environ['LOCALAPPDATA'], 'Temp')
+            return Path(os.path.realpath(tempfile.mkdtemp(prefix='archeus-ne-host-', dir=temp)))
+
+        def state_of(self, proc):
+            import psutil           # its handle is still open, so the number is still its own
+            p = psutil.Process(proc['pid'])
+            return {'status': p.status(), 'cpu_s': round(sum(p.cpu_times()[:2]), 2),
+                    'threads': p.num_threads(), 'children': [c.name() for c in p.children(True)],
+                    'modules': sorted({os.path.basename(m.path) for m in p.memory_maps()})}
 
         def make_dir(self, path, sddl):
             with_attributes(sddl, lambda sa: check(CreateDirectoryW(str(path), sa),
