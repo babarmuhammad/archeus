@@ -152,16 +152,21 @@ class NativeBindings:
         if hr & 0xFFFFFFFF != ERROR_NOT_FOUND_HR:       # already gone; the caller reads it back
             _hresult('DeleteAppContainerProfile', hr)
 
-    def profile_exists(self, name):
+    def derive_sid(self, name):
+        """The SID text *name* derives. It only hashes the name: no profile is needed or made."""
         api = w32.api()
         sid = PTR()
         try:
             _hresult('DeriveAppContainerSidFromAppContainerName',
                      api.DeriveAppContainerSidFromAppContainerName(name, c.byref(sid)))
-            text = _sid_text(api, sid)
+            return _sid_text(api, sid)
         finally:
             if sid.value:
                 api.FreeSid(sid)
+
+    def profile_exists(self, name):
+        api = w32.api()
+        text = self.derive_sid(name)
         # Absence is proved by GetAppContainerFolderPath on the SID (deriving the SID only hashes
         # the name): build 26300 answered S_OK with the profile present and 0x80070002 before its
         # create and after its delete. Any other answer proves nothing.
