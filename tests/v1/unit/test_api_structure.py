@@ -100,7 +100,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'reviews.request_review',
                        'sessions.archive', 'sessions.close', 'sessions.link', 'sessions.rename',
                        'verification.abandon_integration',
-                       'world.ack_digest',
+                       'world.ack_digest', 'world.add_folder',
                        'world.create_project', 'world.declare_constraint',
                        'world.set_hidden', 'world.set_project_defaults'], targets
 
@@ -390,6 +390,8 @@ FYQ1782 = {
 }
 FYQ1788 = {('POST', '/v1/projects/{id}/defaults', 'admin', 'required')}   # ADR-0041 §4
 
+FYQ1803 = {('POST', '/v1/projects/{id}/folders', 'admin', 'required')}    # P22 row 31
+
 
 #: fyq1796 (p22 row 22): which CLAUDE.md files a session loads, scoped as the file itself
 FYQ1796 = {('GET', '/v1/projects/{id}/claude-md/loaded', 'admin', None)}
@@ -411,7 +413,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788 | FYQ1791 | FYQ1795 | FYQ1796 | FYQ1800 | FYQ1804)
+              | FYQ1788 | FYQ1791 | FYQ1795 | FYQ1796 | FYQ1800 | FYQ1803 | FYQ1804)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

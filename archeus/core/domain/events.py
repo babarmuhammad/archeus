@@ -130,6 +130,8 @@ TYPES = (
     ('project.consolidation_requested', 'project', 'user', False,
      "the user asked for one consolidation pass over the project's knowledge (payload: "
      'max_items) — T-1093'),
+    ('project.folder_added', 'project', 'user', False,
+     'a folder joined an existing project (payload: path, repositories)'),
     ('repository.registered', 'repository', 'system', False, 'a repository joined a project'),
     ('repository.review_requested', 'repository', 'user', False,
      "the user asked for a review of a worktree's changes (payload: tree, of, rules: whether "

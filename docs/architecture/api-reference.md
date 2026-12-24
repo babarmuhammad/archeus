@@ -52,6 +52,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/projects` | observe | — | — | — | `ProjectList` |
 | GET | `/v1/projects/{id}` | observe | — | — | — | `Project` |
 | POST | `/v1/projects` | admin | required | — | `CreateProjectRequest` | `ProjectCreated` |
+| POST | `/v1/projects/{id}/folders` | admin | required | — | `AddProjectFolderRequest` | `ProjectCreated` |
 | POST | `/v1/projects/{id}/hide` | control | required | — | `HideProjectRequest` | `Project` |
 | POST | `/v1/projects/{id}/defaults` | admin | required | — | `SetProjectDefaultsRequest` | `Project` |
 | GET | `/v1/folders` | admin | — | `text` | — | `FolderSuggestions` |
@@ -2942,6 +2943,16 @@ interface PairWithdrawRequest {
 interface CreateProjectRequest {
   name: string;
   root_paths: string[];
+  idempotency_key: string;
+}
+```
+
+### `AddProjectFolderRequest`
+
+```ts
+interface AddProjectFolderRequest {
+  path: string;
+  expected_version: number;
   idempotency_key: string;
 }
 ```

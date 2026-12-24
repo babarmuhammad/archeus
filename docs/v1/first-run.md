@@ -110,6 +110,20 @@ missions, sessions, files and rules go on, anything that needs you is still show
 World graph still draws it. To see it again, tick **Show hidden projects** on **World** (`h` in
 the terminal app) and press **Show again**.
 
+## Add a folder to a project
+
+A second repository for the same work goes into the project you already have: **Add a folder**
+on its page (in the terminal app, `F`), then confirm. It needs the `admin` scope; unlike creating a
+project, it is not limited to the computer running Core, but no pairing gives `admin` today.
+Archeus and its agents may work in that folder too: sessions can be started in it and the
+repositories in it are inspected. The folder goes last, so missions, the project's `CLAUDE.md`
+and its other first-folder settings stay where they were. What is already running does not move.
+
+It is refused when the path is not a whole path, is a network or device address, is not a folder,
+holds no git repository, is already in the project, is inside one of its folders or contains one,
+holds a repository that is already registered, or the project is archived or full. A folder cannot
+be removed or moved yet.
+
 ## Connect an account
 
 Archeus needs an AI account before it can run a mission. It uses a login that Claude Code (or pi)
