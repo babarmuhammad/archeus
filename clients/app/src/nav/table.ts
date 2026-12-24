@@ -64,43 +64,58 @@ export const DESTINATIONS: Destination[] = [
 export const CONTROL_SECTIONS = [
   {
     "id": "autonomy",
-    "label": "Autonomy"
+    "label": "Autonomy",
+    "blurb": "What Archeus may do without asking you"
   },
   {
     "id": "automations",
-    "label": "Automations"
+    "label": "Automations",
+    "blurb": "Work that starts by itself, and what each run did"
   },
   {
     "id": "resources",
-    "label": "Resources"
+    "label": "Resources",
+    "blurb": "Your AI accounts, their limits, and the models"
   },
   {
     "id": "sessions",
-    "label": "Sessions"
+    "label": "Sessions",
+    "blurb": "Conversations with the coding tools: find, read, continue"
   },
   {
     "id": "devices",
-    "label": "Clients"
+    "label": "Clients",
+    "blurb": "Phones and computers paired with this one"
   },
   {
     "id": "instructions",
-    "label": "CLAUDE.md"
+    "label": "CLAUDE.md",
+    "blurb": "The global instructions Claude Code reads in every session"
   },
   {
     "id": "usage",
-    "label": "Usage"
+    "label": "Usage",
+    "blurb": "What has been spent, by account, project and day"
   },
   {
     "id": "logs",
-    "label": "Logs"
+    "label": "Logs",
+    "blurb": "What Archeus did, and what failed"
   },
   {
     "id": "appearance",
-    "label": "Appearance"
+    "label": "Appearance",
+    "blurb": "Theme, contrast, motion and notifications"
+  },
+  {
+    "id": "help",
+    "label": "Help",
+    "blurb": "Where each thing is, and the keys that work"
   },
   {
     "id": "about",
-    "label": "About"
+    "label": "About",
+    "blurb": "Versions, disk clean-up, health and the emergency stop"
   }
 ] as const;
 

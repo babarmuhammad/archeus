@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { commandBody, pickRow, slashPrefix, slashRows, stepActive } from '../src/data/slash.ts';
 import type { Command } from '../src/api/generated.ts';
+import { KEYS } from '../src/nav/keys.ts';
 
 const cmd = (over: Partial<Command> & { name: string }): Command => ({
   aliases: [],
@@ -63,7 +64,9 @@ test('the composer wires the menu: listbox, aria-activedescendant, keys, one lis
   assert.match(now, /role="listbox"/);
   assert.match(now, /aria-activedescendant=/);
   assert.match(now, /aria-expanded=/);
-  for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) assert.match(now, new RegExp(`'${key}'`));
+  assert.match(now, /pressed\('composer', e\.key\)/);
+  assert.deepEqual(Object.values(KEYS.composer).flatMap((b) => b.keys), ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']);
+  for (const what of ['next', 'previous', 'pick', 'dismiss']) assert.match(now, new RegExp(`what === '${what}'`));
   assert.match(now, /api\.postMessage\(send\(\), conversation, \{ text, idempotency_key: key, \.\.\.commandBody\(/);
   assert.match(css, /\.slash-row\s*\{[^}]*min-height:\s*48px/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);

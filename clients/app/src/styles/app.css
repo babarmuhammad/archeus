@@ -2170,3 +2170,42 @@ html[data-contrast='high'] {
 .loadables .btn {
   text-align: start;
 }
+
+/* Control > Help: term and what it does, the key groups in columns */
+.help-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.help-list > div {
+  display: contents;
+}
+
+.help-list dd {
+  margin: 0;
+}
+
+.help-first {
+  margin: 0;
+}
+
+.help-keys {
+  columns: 22rem;
+  column-gap: var(--space-6);
+}
+
+.help-keys > div {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+
+@container main (max-width: 599px) {
+  .help-list a,
+  .help-first a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-phone);
+  }
+}

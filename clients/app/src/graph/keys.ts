@@ -6,6 +6,7 @@
 // Enter, Space, e, c, +/-, 0, /, p and . are commands
 // the view carries out. Pure: the view keeps the state, this decides the next.
 import { around, type Drawn } from './model.ts';
+import { pressed } from '../nav/keys.ts';
 
 /** The crossings kept for ← : a one-way cycle walked for long must not grow the state. */
 export const MAX_TRAIL = 200;
@@ -31,47 +32,38 @@ export function cross(w: Walk, at: string): Walk {
 export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string): { walk: Walk; command: Command } {
   const edges = around(drawn, w.at);
   const n = edges.length;
-  switch (key) {
-    case 'ArrowDown':
+  const action = pressed('graph', key);
+  switch (action) {
+    case 'next':
       return { walk: { ...w, sel: n ? (w.sel + 1) % n : 0 }, command: null };
-    case 'ArrowUp':
+    case 'previous':
       return { walk: { ...w, sel: n ? (w.sel < 0 ? n - 1 : (w.sel - 1 + n) % n) : 0 }, command: null };
-    case 'ArrowRight': {
+    case 'cross': {
       const e = edges[w.sel];
       if (!e) return { walk: w, command: null };
       return { walk: cross(w, e.other), command: null };
     }
-    case 'ArrowLeft': {
+    case 'back': {
       if (!w.trail.length) return { walk: w, command: null };
       const back = w.trail[w.trail.length - 1];
       const i = around(drawn, back).findIndex((x) => x.other === w.at);
       return { walk: { at: back, sel: i, trail: w.trail.slice(0, -1) }, command: null };
     }
-    case 'Home':
+    case 'home':
       return { walk: start(root), command: null };
-    case 'Enter':
-      return { walk: w, command: 'open' };
-    case ' ':
-      return { walk: w, command: 'toggle' };
-    case 'e':
-      return { walk: w, command: 'expand-all' };
-    case 'c':
-      return { walk: w, command: 'collapse-all' };
-    case '+':
-    case '=':
-      return { walk: w, command: 'zoom-in' };
-    case '-':
-      return { walk: w, command: 'zoom-out' };
-    case '0':
-      return { walk: w, command: 'fit' };
-    case '/':
-      return { walk: w, command: 'search' };
-    case 'Escape':
+    case 'clear':
       return { walk: { ...w, sel: -1 }, command: 'clear' };
-    case 'p':
-      return { walk: w, command: 'path-mark' };
-    case '.':
-      return { walk: w, command: 'pin' };
+    case 'open':
+    case 'toggle':
+    case 'expand-all':
+    case 'collapse-all':
+    case 'zoom-in':
+    case 'zoom-out':
+    case 'fit':
+    case 'search':
+    case 'path-mark':
+    case 'pin':
+      return { walk: w, command: action };
     default:
       return { walk: w, command: null };
   }

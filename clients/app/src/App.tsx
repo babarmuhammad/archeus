@@ -31,6 +31,7 @@ import { timeline } from './state/timeline.ts';
 import { TOAST_TTL_MS, Toasts, type Ended } from './state/toast.ts';
 import { INSPECTOR_MAX, INSPECTOR_MIN, clampWidth, keyWidth, loadWidth, saveWidth } from './state/inspector.ts';
 import { DARK } from './state/tokens.ts';
+import { LINUX, pressed } from './nav/keys.ts';
 
 type Boot =
   | { phase: 'starting' }
@@ -133,7 +134,6 @@ function PairRedeem({ code, onPaired }: { code: string; onPaired: (t: string) =>
 
 /** Q-A5: Firefox on Linux gives Alt+1–8 to its tabs. ChromeOS (whose shelf owns them) and
  *  Android report a Linux platform too, so they are left alone with it. */
-const LINUX = /linux/i.test(navigator.platform);
 const keyCode = (k: string) => (/\d/.test(k) ? 'Digit' : 'Key') + k.toUpperCase();
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.matches('input, textarea, select'));
 
@@ -257,7 +257,7 @@ function Shell({ token }: { token: string }) {
 
   const keys = useCallback((e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'k') {
+    if (mod && pressed('app', e.key.toLowerCase()) === 'command') {
       e.preventDefault();
       setCmd(true);
       return;
@@ -276,7 +276,12 @@ function Shell({ token }: { token: string }) {
       e.preventDefault();
       location.hash = d.id === 'control' ? '#/control/autonomy' : `#/${d.id}`;
     }
-    if (e.key === 'Escape' && location.hash.startsWith('#/o/') && !document.querySelector('dialog[open]')) closeInspector();
+    const what = pressed('app', e.key);
+    if (what === 'help' && !mod && !e.altKey && !editable(e.target) && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      location.hash = href({ view: 'control', section: 'help' });
+    }
+    if (what === 'close' && location.hash.startsWith('#/o/') && !document.querySelector('dialog[open]')) closeInspector();
   }, []);
   useEffect(() => {
     addEventListener('keydown', keys);

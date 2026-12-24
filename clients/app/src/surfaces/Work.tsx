@@ -10,6 +10,7 @@ import { ActionButton, ActivityChips, Changed, Empty, Fresh, Loadable, RefLabel,
 import { pins } from '../state/pins.ts';
 import { ideaSteps } from '../state/ideas.ts';
 import { MissionActions } from './Mission.tsx';
+import { pressed } from '../nav/keys.ts';
 
 const GROUPS: { id: string; title: string; classes: string[] }[] = [
   { id: 'needs', title: 'Needs you', classes: ['needs_you'] },
@@ -65,7 +66,7 @@ function RowMenu({ m, close }: { m: Mission; close: (back: boolean) => void }) {
       aria-label={`Actions for “${m.title}”`}
       data-row-menu=""
       onKeyDown={(e) => {
-        if (e.key !== 'Escape' || modal()) return;
+        if (pressed('rowMenu', e.key) !== 'close' || modal()) return;
         e.stopPropagation();
         close(true);
       }}

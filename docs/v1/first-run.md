@@ -81,6 +81,13 @@ archeus tui
 It needs a running Core and never starts one. Keys: `1` Now, `2` Work, `3` World,
 `a` Attention, `4` Control, `?` help, `q` quit. Commands on a screen use upper-case letters.
 
+## Help
+
+**Control**, **Help** in the app says where each thing is and lists the keys that work. Press
+`?` outside a text field to open it, or type `help` in the command bar. In the terminal app,
+`?` lists the places and keys, and **Control**, **Help** also says what each section is for.
+For the command-line verbs, run `archeus --help`.
+
 ## Add your first project
 
 A project is a folder on the computer running Core.

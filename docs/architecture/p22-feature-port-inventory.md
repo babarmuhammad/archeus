@@ -64,7 +64,7 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 52 | Settings and surfaces | Paths and limits (config folder, call spend, memory size) | paths.py; app.js Paths page | V1 budgets in policies (E-4); archeus/core/homes.py | partial | S | owner | budgets are a P22 policy item; the folder setting belongs to the legacy install | archeus/core/homes.py exists (V1 column path corrected from homes.py). Partial kept. |
 | 53 | Settings and surfaces | Desktop notifications | notify.py | clients/app/src/state/notify.ts; App.tsx | covered | S | leave | already in the V1 client | - |
 | 54 | Settings and surfaces | Guided tour | tour.py, web/tour.js; gui_api.py tour | none | missing | S | leave | P25 owns discoverability and docs | - |
-| 55 | Settings and surfaces | Help page and key list | app.js pgHelp; claude_sessions/cli.py HELP | navigation table (nav/table.ts), command bar, V1 TUI | partial | S | port | the TUI keyboard parity item in the retirement gate is still open | - |
+| 55 | Settings and surfaces | Help page and key list | app.js pgHelp; claude_sessions/cli.py HELP | Control > Help (also `?` and the command bar); `?` and Control > Help in the terminal; keys from nav/keys.ts and RESERVED | covered | S | port | the wider keyboard parity item in the retirement gate is its own check | Built (fyq1789). |
 | 56 | Settings and surfaces | Dashboard, flow, graph-lite and stage scene | gui_api.py dashboard, flow_live, graph_lite; web/stage.js, flow.js, instruments.js, cluster-spec.js | Now and World surfaces (new design) | covered | S | leave | plan section 2 says REPLACE; V1 has its own design | - |
 | 57 | Settings and surfaces | Terminal UI: main menus, session menu, launch menus | ui.py, main.py run, session_menu.py, render.py, term.py | archeus/cli/tui (V1 TUI) | partial | L | owner | retirement gate needs keyboard parity for every destination; scope call | archeus/cli/tui/ (app.py, screens.py) exists. Partial confirmed; keyboard parity not run. |
 | 58 | Settings and surfaces | Open in editor, open V1, quit | gui_api.py open_editor, open_v1, quit; open_path | none | missing | S | leave | local shell actions; V1 has no equivalent need | No open-editor hit in archeus/ or clients/app/src. Confirmed missing. |
@@ -72,12 +72,12 @@ Recommendation: `port` = build it in V1 for the retirement gate; `leave` = alrea
 | 60 | Settings and surfaces | Open a session in a terminal window | launch.py; term.py | POST /v1/sessions with `launch` | covered | S | port | New session is on the project page, in Control > Sessions and in the terminal screen (owner Q469) | Built (fyq1778): tool, account, model and effort. Choosing the terminal program and extra command options are not built. |
 | 61 | Settings and surfaces | Legacy CLI verbs: sync-accounts, review, recall, workspace-status, statusline | claude_sessions/main.py dispatch (lines 330-360); claude_sessions/cli.py | archeus CLI verbs (V1_VERBS in claude_sessions/cli.py) | partial | S | owner | some have V1 verbs; the rest retire with the legacy app | - |
 
-## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; fyq1782: row 32 covered; fyq1786: row 24 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785)
+## Totals per status (fyq956 recount: rows 39 and 49 changed; fyq1769: row 19 covered; fyq1767 and fyq1768: rows 3, 5, 26 and 29 covered; fyq1771: row 2 covered; fyq1773: row 25 covered; fyq1775: row 42 covered; fyq1776: rows 33, 34 and 35 covered; fyq1777: row 43 partial; fyq1778: row 60 covered; fyq1780: row 12 covered; fyq1782: row 32 covered; fyq1786: row 24 covered; row 46 covered by fyq1766 and row 11 covered, both checked in fyq1785; fyq1789: row 55 covered)
 
 | Status | Rows |
 |---|---|
-| covered | 24 |
-| partial | 26 |
+| covered | 25 |
+| partial | 25 |
 | missing | 11 |
 | all rows | 61 |
 

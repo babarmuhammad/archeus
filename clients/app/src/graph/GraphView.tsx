@@ -25,6 +25,7 @@ import { edgeWords } from './relations.ts';
 import { mirrorRows, type Around } from './mirror.ts';
 import { MIN_WIDTH, useWide } from './wide.ts';
 import { paths } from '../api/generated.ts';
+import { pressed } from '../nav/keys.ts';
 
 /** Where a graph view lives (A4): every step is a URL. */
 export function graphHref(focus: Ref | null, modules?: string): string {
@@ -439,7 +440,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // a browser chord (Ctrl+F, Cmd+F) is not the graph's
-    if (e.key === 'f') {
+    if (pressed('graph', e.key) === 'drill') {
       e.preventDefault();
       return drill(walk.at);
     }
@@ -562,7 +563,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
             Modules
           </a>
         ) : null}
-        <input ref={searchBox} type="search" className="graph-search" aria-label="Find in this view" placeholder="Find in this view" value={query} onChange={(e) => onSearch(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && canvas.current?.focus()} />
+        <input ref={searchBox} type="search" className="graph-search" aria-label="Find in this view" placeholder="Find in this view" value={query} onChange={(e) => onSearch(e.target.value)} onKeyDown={(e) => pressed('graphSearch', e.key) === 'leave' && canvas.current?.focus()} />
         <button type="button" className="chip" onClick={() => moveTo({ ...camera(performance.now()), k: Math.min(4, camera(performance.now()).k * 1.25) }, true)} aria-label="Zoom in">
           +
         </button>

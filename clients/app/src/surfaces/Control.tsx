@@ -49,6 +49,7 @@ import { Instructions } from './Instructions.tsx';
 import { Loadables } from './Loadables.tsx';
 import { Logs } from './Logs.tsx';
 import { Usage } from './Usage.tsx';
+import { Help } from './Help.tsx';
 import { Relations } from '../components/Relations.tsx';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 
@@ -73,6 +74,7 @@ export function ControlView({ section, query }: { section: string; query?: strin
       {cur === 'usage' && <Usage />}
       {cur === 'logs' && <Logs />}
       {cur === 'appearance' && <Appearance />}
+      {cur === 'help' && <Help />}
       {cur === 'about' && <About />}
     </div>
   );

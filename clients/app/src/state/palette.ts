@@ -5,6 +5,7 @@
 // action is allowed: the state table says what may be offered, Core judges it.
 import { href, objectHref } from '../nav/destinations.ts';
 import { offers } from './present.ts';
+import { pressed } from '../nav/keys.ts';
 
 export interface PaletteMission {
   id: string;
@@ -61,10 +62,10 @@ export function paletteHits(x: PaletteInput, needle: string): Hit[] {
  * and the rest stay the text field's). */
 export function moveActive(i: number, count: number, key: string): number | null {
   if (!count) return null;
-  switch (key) {
-    case 'ArrowDown':
+  switch (pressed('palette', key)) {
+    case 'next':
       return (i + 1) % count;
-    case 'ArrowUp':
+    case 'previous':
       return (i - 1 + count) % count;
     default:
       return null;
