@@ -90,7 +90,10 @@ MAX_ROOTS = 64
 def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE):
     root_paths = tuple(root_paths)
     _count_roots(len(root_paths))
-    _check_roots(root_paths)
+    if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
+        raise ValueError('a project root is not absolute')
+    if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
+        raise ValueError('a project root needs a drive on Windows')
     unique = {}
     for p in root_paths:
         unique.setdefault(inspection.portable_key(p), p)
@@ -119,7 +122,7 @@ def add_folder(tx, *, actor, project_id, path, expected_version):
     why = folders.refused(path)             # before anything looks at the path
     if why:
         raise ValueError(why)
-    path = os.path.normpath(path)
+    path = os.path.abspath(path)            # text only: drops what Windows drops on opening
     new = _folder_key(path)
     for root in e.root_paths:
         old = _folder_key(root)
@@ -152,13 +155,6 @@ def _count_roots(n):
         raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
 
 
-def _check_roots(root_paths):
-    if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
-        raise ValueError('a project root is not absolute')
-    if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
-        raise ValueError('a project root needs a drive on Windows')
-
-
 def _discover(tx, root_paths, workspace_id):
     """[(path, kind)] of the repositories under *root_paths*, none of them taken."""
     found = inspection.discover(list(root_paths))
@@ -175,7 +171,8 @@ def _discover(tx, root_paths, workspace_id):
     taken = [{'path': path, 'repository_id': e.id, 'project_id': e.project_id}
              for (path, _kind), k in zip(found, keys) for e in known.get(k, ())]
     if taken:
-        raise Conflict('repository already registered', {'repositories': taken})
+        raise Conflict('repository already registered: %s' % taken[0]['path'],
+                       {'repositories': taken})
     return found
 
 

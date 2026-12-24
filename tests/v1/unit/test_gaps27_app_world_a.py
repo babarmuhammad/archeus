@@ -97,7 +97,7 @@ def test_a_root_that_is_a_file_is_refused_before_any_write(tmp_path):
     notes = tmp_path / 'notes.txt'
     notes.write_text('not a repository', encoding='utf-8')
     tx = FakeTx()
-    with pytest.raises(ValueError, match='is not a directory'):
+    with pytest.raises(ValueError, match='is not a folder'):
         W.create_project(tx, actor=SYS, name='app', root_paths=[str(notes)], workspace_id=WS)
     assert tx.log == []
 

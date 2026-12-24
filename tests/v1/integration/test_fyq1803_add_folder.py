@@ -3,6 +3,7 @@ project. Creation's checks apply; a network or device path is refused before any
 at it. Every folder is made here; a `.git` directory is all a repository needs."""
 import builtins
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +12,7 @@ from archeus.core.application import world
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
+from archeus.core.verification import evidence
 from archeus.core.world import inspection
 from archeus.infra import folders
 from v1.judge.http import TempCore, request
@@ -105,14 +107,61 @@ def test_a_folder_that_overlaps_the_project_is_refused(core, tmp_path):
     _refused(core, project, str(tmp_path / 'top'), 'contains a folder of this project')
 
 
+def test_a_refusal_names_the_path_as_a_person_writes_it(core, tmp_path):
+    theirs = _repo(tmp_path / 'theirs')
+    _project(core, theirs, name='two')
+    project = _project(core, _repo(tmp_path / 'a'))
+    (tmp_path / 'plain').mkdir()
+    for path, starts, ends, status in (
+            (str(tmp_path / 'missing'), '', 'missing is not a folder', 400),
+            (str(tmp_path / 'plain'), 'no git repository at or under ', 'plain', 400),
+            (theirs, 'repository already registered: ', 'theirs', 409)):
+        r = _add(core, project, path)
+        why = r.json()['detail']['why']
+        assert r.status == status and why.startswith(starts) and why.endswith(ends), why
+        assert "'" not in why and os.sep * 2 not in why, why
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows drops them when it opens a folder')
+@pytest.mark.parametrize('tail', ['.', ' '])
+def test_a_trailing_dot_or_space_is_not_stored(core, tmp_path, tail):
+    a, b = _repo(tmp_path / 'a'), _repo(tmp_path / 'b')
+    r = _add(core, _project(core, a), b + tail)
+    assert r.status == 200, r.body
+    assert r.json()['project']['root_paths'] == [a, b]
+
+
+@pytest.mark.parametrize('repos, found', [
+    (['work/app', 'second'], 'work/app'),            # one below the first folder
+    (['second', 'work'], 'work'),                    # the first folder itself
+    (['work', 'work/sub', 'second'], 'work'),
+    (['work/one', 'work/two', 'second'], None),      # two below it: none is picked
+    (['second', 'third'], None),                     # none below it: owner answer 132
+    (['elsewhere'], 'elsewhere'),                    # one repository in all, as before
+])
+def test_commands_come_from_the_first_folders_repository(monkeypatch, tmp_path, repos, found):
+    rows_ = [SimpleNamespace(entity=SimpleNamespace(id=name, path=str(tmp_path / name)))
+             for name in repos]
+
+    def where(conn, cls, **eq):
+        if cls is entities.Repository:
+            return rows_
+        return [SimpleNamespace(entity=SimpleNamespace(
+            state='COMPLETED', test_commands=[eq['repository_id']], build_commands=[]))]
+
+    monkeypatch.setattr(evidence.rows, 'where', where)
+    got = evidence.commands(None, 'p1', str(tmp_path / 'work'))
+    assert got == (((found,), ()) if found else ((), ()))
+
+
 def test_what_creation_refuses_is_refused(core, tmp_path, monkeypatch):
     project = _project(core, _repo(tmp_path / 'a'))
     _refused(core, project, 'relative/folder', 'Type a whole path')
     _refused(core, project, '', 'Type a whole path')
     _refused(core, project, str(tmp_path / 'a\nb'), 'control character')
-    _refused(core, project, str(tmp_path / 'missing'), 'is not a directory')
+    _refused(core, project, str(tmp_path / 'missing'), 'is not a folder')
     (tmp_path / 'file').write_text('x')
-    _refused(core, project, str(tmp_path / 'file'), 'is not a directory')
+    _refused(core, project, str(tmp_path / 'file'), 'is not a folder')
     (tmp_path / 'plain').mkdir()
     _refused(core, project, str(tmp_path / 'plain'), 'no git repository')
     monkeypatch.setattr(world, 'MAX_ROOTS', 1)
