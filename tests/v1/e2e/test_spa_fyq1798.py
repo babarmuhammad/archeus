@@ -74,5 +74,11 @@ def test_control_adds_a_conversation_in_no_project(browser, x):  # noqa: F811
     box.locator('[data-added]').wait_for()
     (got,) = x.tc.http('GET', '/v1/sessions').json()['sessions']
     check(got['project_id'] is None, got)
+    _go(page, '#/now')
+    _go(page, '#/control/sessions')
+    page.locator('[data-session="%s"]' % got['id']).locator('a').first.click()
+    page.locator('summary', has_text='Hand off to another harness').click()
+    page.get_by_text('This client does not hold the “admin” scope.').first.wait_for()
+    check(page.get_by_role('button', name='Hand off', exact=True).is_disabled(), 'no hand-over')
     check(not errors, errors)
     context.close()

@@ -1043,6 +1043,9 @@ def resume_session(req):
 
 def handoff_session(req):
     b = req.body
+    # it opens a new session in the same folder: the rule of create_session (Q372)
+    if get_session(req)[1]['project_id'] is None and 'admin' not in req.principal['scopes']:
+        raise Refused(403, 'scope_required', {'scope': 'admin'})
     return 200, req.api.sessions.handoff(
         _device(req), source_session_id=req.params['id'], request_id=b['request_id'],
         harness_id=b['harness_id'], account_id=b.get('account_id'), model=b.get('model'),

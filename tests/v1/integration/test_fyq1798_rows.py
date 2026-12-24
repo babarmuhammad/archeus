@@ -153,3 +153,24 @@ def test_control_adds_a_conversation_in_no_project_and_still_opens_nothing_there
     assert not x.tc.http('GET', '/v1/sessions').json()['sessions']
     r = x.add('abc', project=False, token=token)
     assert r.status == 200 and r.json()['project_id'] is None, r.body
+
+
+def test_a_hand_over_outside_every_project_opens_a_session_so_it_needs_admin(x):  # noqa: F811
+    loose = x.tmp / 'loose'
+    loose.mkdir()
+    x.make('abc', cwd=loose)
+    x.make('def')
+    token = x.token('observe', 'control')
+    outside, inside = (x.add(ref, project=p, token=token).json()
+                       for ref, p in (('abc', False), ('def', True)))
+    assert (outside['project_id'], bool(inside['project_id'])) == (None, True)
+
+    def hand_over(s, **kw):
+        return _post(x.tc, '/v1/sessions/%s/handoff' % s['id'],
+                     {'request_id': 'h-' + s['id'], 'harness_id': 'claude_code'}, **kw)
+    r = hand_over(outside, token=token)
+    assert r.status == 403 and r.json()['detail']['scope'] == 'admin', r.body
+    assert len(x.tc.http('GET', '/v1/sessions').json()['sessions']) == 2
+    assert hand_over(inside, token=token).status == 200
+    assert hand_over(outside).status == 200
+    assert hand_over({'id': 'ses_none'}, token=token).status == 404

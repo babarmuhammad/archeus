@@ -1277,7 +1277,8 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
         {modeSelect('Permissions', mode, setMode, tool(harness), harness === x.harness_id ? 'as this session' : 'the account’s own')}
         <ActionButton
           label="Hand off"
-          scope="control"
+          // outside every project only admin opens a session, and a hand-off opens one
+          scope={x.project_id ? 'control' : 'admin'}
           disabled={harness ? null : 'Choose the target harness.'}
           run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode: mode || null, idempotency_key: key })}
           sig={tupleKey(x.id, harness, account, model, reason, mode)}

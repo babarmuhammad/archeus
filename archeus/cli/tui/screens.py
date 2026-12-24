@@ -3241,8 +3241,9 @@ def session_insp(app, doc, kind, sid, tab):
             body['permission_mode'] = mode_id(tools.get(v['harness']) or [], v['mode'].strip())
         return app.core.post(endpoints.handoff_session(sid), body)
 
-    doc.act('H', 'Hand off', 'control', hand_off, fields=fields, reread=reread,
-            ident='handoffs:' + sid)
+    # outside every project only admin opens a session, and a hand-off opens one
+    doc.act('H', 'Hand off', 'control' if x.get('project_id') else 'admin', hand_off,
+            fields=fields, reread=reread, ident='handoffs:' + sid)
     doc.hint('Hand off: a new session starts on the harness you choose, with what Core renders '
              'of the current state. This session is not changed.')
     if tab == 'brief':

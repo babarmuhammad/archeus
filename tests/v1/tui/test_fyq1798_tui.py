@@ -47,3 +47,9 @@ def test_the_answer_says_only_the_entry_went():
     app.frame()
     assert app.sent[0]['only_entry'] is True
     assert SAID == screens.ONLY_ENTRY and SAID in ' '.join(_text(app).split())
+
+
+def test_a_hand_over_outside_every_project_asks_for_admin():
+    scopes = [next(a['scope'] for a in _app(project_id=p)._doc.acts if a['label'] == 'Hand off')
+              for p in (None, 'prj_one')]
+    assert scopes == ['admin', 'control']
