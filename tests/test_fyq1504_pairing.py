@@ -129,6 +129,7 @@ def test_a_pair_answer_missing_expires_in_still_shows_the_code(monkeypatch):
 
 def test_a_pair_answer_missing_scopes_still_shows_the_code(monkeypatch):
     app, core, clock = make_app(pair_reply={'code': 'ABCD-1234', 'expires_in': 120, 'url': None})
+    fake_monotonic(monkeypatch, clock)      # (now + 120) - now can round to a hair over 120
     press_p(app)
     assert 'ABCD-1234' in said(render(app))
     assert 'Valid for 120 s' in said(render(app))
