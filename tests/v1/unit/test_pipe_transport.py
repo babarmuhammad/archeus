@@ -1,139 +1,272 @@
-"""ADR-0054 slice 2: archeus/node/pipe_transport.py behind the broker's transport seam.
-Every OS call (create pipe, close pipe, launch bridge, accept, client PID) is a fake; no
-pipe is opened, no process is launched, no ACL is touched."""
-
-import io
+"""The broker's transport over an execution's one pipe (ADR-0054 slice 5b), joined with the real
+broker, channel and launch. The pair of handles and every Win32 effect are fakes."""
+import contextlib
+import logging
+import threading
 
 import pytest
 
 from archeus.node import broker as B
+from archeus.node import pipe_channel as wire
 from archeus.node import pipe_transport as P
+from archeus.node.appcontainer_launch import PIPE_VARIABLE
+from v1.unit.test_appcontainer_launch import Fake, make as launch_of
+from v1.unit.test_broker_gaps import UPSTREAM_KEY, Resp, binding, request
+from v1.unit.test_pipe_channel import WAIT, Relay
 
-KEY = 'sk-ant-api03-' + 'K' * 24
-
-
-class Fakes:
-    def __init__(self):
-        self.created, self.closed, self.launched = [], [], []
-
-    def create_pipe(self, name):
-        self.created.append(name)
-        return 'h%d' % len(self.created)
-
-    def close_pipe(self, handle):
-        self.closed.append(handle)
-
-    def launch(self, name, binding):
-        self.launched.append((name, binding.execution_id))
-
-    def accept(self, handle):
-        return ('conn', handle)
-
-    def client_pid(self, conn):
-        return 4321
+pytestmark = pytest.mark.filterwarnings('error::pytest.PytestUnhandledThreadExceptionWarning')
+LIMITS = B.BrokerLimits(max_requests=9)
 
 
-def transport(f=None):
-    f = f or Fakes()
-    return P.PipeTransport(create_pipe=f.create_pipe, close_pipe=f.close_pipe,
-                           launch=f.launch, accept=f.accept, client_pid=f.client_pid), f
+class Pair:
+    """appcontainer_pipe.PipePair with a Relay as the pipe."""
+
+    def __init__(self, name, refuses=False):
+        self.name, self.server, self.refuses = name, Relay(), refuses
+        self.lent = self.closed = 0
+
+    @contextlib.contextmanager
+    def client(self):
+        self.lent += 1
+        assert self.lent == 1
+        yield 77
+
+    def close(self):
+        self.closed += 1
+        if self.refuses:
+            raise OSError('CloseHandle')
+        self.server.close()
 
 
-def binding(**over):
-    base = dict(core_instance='core1', execution_id='exe_1', process_seq=1, principal='pr_1',
-                route_decision_id='rd_1', account_id='acc_1', harness_id='claude',
-                model='m1', upstream=B.Upstream('https://api.example.invalid'),
-                limits=B.BrokerLimits(max_requests=5))
-    base.update(over)
-    return B.BrokerBinding(**base)
+class Rig:
+    def __init__(self, **kw):
+        self.pairs, self.refuses = [], False
+        kw = {'core_instance': 'core1', 'live': lambda b, d: True,
+              'credentials': lambda b: {'x-api-key': UPSTREAM_KEY}, 'upstream_of': lambda a: None,
+              'limits': LIMITS, 'resolve': lambda h, p: ['93.184.216.34'],
+              'send': lambda *a: Resp(chunks=[b'{"ok":1}']), **kw}
+        self.broker, self.transport = P.pipe_broker(open_pair=self.open, **kw)
+
+    def open(self, name):
+        self.pairs.append(Pair(name, self.refuses))
+        return self.pairs[-1]
+
+    def issue(self, execution_id='e1', **kw):
+        token, _, endpoint, address = self.broker.issue(binding(
+            execution_id=execution_id, principal='archeus.exec.' + execution_id, limits=LIMITS, **kw))
+        return token, endpoint, address
 
 
-def _no_send(*a, **k):
-    raise AssertionError('the upstream was called')
+@pytest.fixture
+def rig():
+    made = []
+
+    def make(**kw):
+        made.append(Rig(**kw))
+        return made[-1]
+    yield make
+    for r in made:
+        r.broker.close()
 
 
-def broker_on(t):
-    return B.Broker(core_instance='core1', live=lambda b, d: True,
-                    credentials=lambda b: {'x-api-key': KEY},
-                    upstream_of=lambda acc: None, limits=B.BrokerLimits(max_requests=5),
-                    transport=t, resolve=lambda h, p: ['93.184.216.34'],
-                    send=_no_send, audit=None)
+def status(answer):
+    return answer.split(b'\r\n')[0].split()[1]
 
 
-def _request(token, body=b'{"model": "m1"}'):
-    lines = ['POST /v1/messages HTTP/1.1', 'Authorization: Bearer ' + token,
-             'Content-Type: application/json', 'Content-Length: %d' % len(body)]
-    return ('\r\n'.join(lines) + '\r\n\r\n').encode('latin-1') + body
+def test_a_grant_is_a_pipe_and_its_address_is_the_name(rig):
+    r = rig()
+    _, endpoint, address = r.issue()
+    assert address == r.pairs[0].name and address.startswith('archeus.pv20.broker.core1.e1.')
+    assert r.broker.reach('e1') == address and r.transport.pair(address) is r.pairs[0]
+    assert not r.pairs[0].closed
 
 
-@pytest.mark.parametrize('name', [
-    'archeus.x:5000', 'localhost', 'localhost:5000', '127.0.0.1', '10.0.0.7',
-    '5000', '[::1]:80', '',
-])
-def test_the_transport_refuses_a_tcp_shaped_name_before_any_pipe_is_created(name):
-    t, f = transport()
+def test_the_child_of_a_launch_is_answered_on_the_pipe_it_was_given(rig, tmp_path):
+    r = rig()
+    token, _, address = r.issue()
+    f = Fake()
+    launch = launch_of(tmp_path, f, broker=r.broker, pipe=r.transport.pair(address))
+    r.transport.serve(address, launch.requester)
+    relay = r.pairs[0].server
+    launch.start(job='job')
+    assert f.created[1][PIPE_VARIABLE] == '77'
+    relay.ask(1, request(token=token).read())
+    out, how = relay.answer(1)
+    assert status(out) == b'200' and out.endswith(b'{"ok":1}') and how == wire.END
+    launch.cancel()
+    assert r.broker.reach('e1') is None and relay.closed
+
+
+def test_nobody_is_answered_before_the_process_exists_or_as_another_execution(rig):
+    r = rig(send=lambda *a: pytest.fail('the upstream was called'))
+    token, _, address = r.issue()
+
+    def nobody():
+        raise RuntimeError('no live child holds the pipe')
+    r.transport.serve(address, nobody)
+    r.pairs[0].server.ask(1, request(token=token).read())
+    assert status(r.pairs[0].server.answer(1)[0]) == b'403'
+    token, _, address = r.issue('e2')
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    r.pairs[1].server.ask(1, request(token=token).read())
+    assert status(r.pairs[1].server.answer(1)[0]) == b'403'
+    assert [row['status'] for row in r.broker.audit] == [403, 403]
+
+
+def test_the_holder_is_asked_again_when_the_first_bytes_arrive(rig):
+    r = rig(send=lambda *a: pytest.fail('the upstream was called'))
+    token, _, address = r.issue()
+    asked, first = [], threading.Event()
+
+    def requester():
+        asked.append(1)
+        first.set()
+        if len(asked) > 1:
+            raise RuntimeError('the child has ended')
+        return 'archeus.exec.e1'
+    r.transport.serve(address, requester)
+    relay = r.pairs[0].server
+    relay.send(wire.OPEN, 1)
+    assert first.wait(WAIT) and len(asked) == 1
+    relay.send(wire.DATA, 1, request(token=token).read())
+    relay.send(wire.END, 1)
+    assert status(relay.answer(1)[0]) == b'403' and len(asked) == 2
+
+
+def test_a_token_is_good_on_its_own_pipe_only(rig):
+    r = rig(send=lambda *a: pytest.fail('the upstream was called'))
+    one, _, _ = r.issue()
+    _, _, address = r.issue('e2')
+    r.transport.serve(address, lambda: 'archeus.exec.e1')       # even for the right principal
+    r.pairs[1].server.ask(1, request(token=one).read())
+    assert status(r.pairs[1].server.answer(1)[0]) == b'403'
+
+
+def test_revoking_the_grant_cuts_the_answer_under_way_and_ends_the_pipe(rig):
+    going, on = threading.Event(), threading.Event()
+
+    class Slow(Resp):
+        def read1(self, n=-1):
+            going.set()
+            on.wait(WAIT)
+            return super().read1(n)
+    r = rig(send=lambda *a: Slow(chunks=[b'x', b'y']))
+    token, _, address = r.issue()
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    relay = r.pairs[0].server
+    relay.ask(1, request(token=token).read())
+    assert going.wait(WAIT)
+    assert r.broker.revoke('e1') == 1
+    on.set()
+    assert relay.closed and not any(k == wire.END for k, _, _ in relay.frames)
+    for ask in (r.transport.pair, lambda a: r.transport.serve(a, lambda: 'x')):
+        with pytest.raises(B.BrokerUnavailable):
+            ask(address)
+
+
+def test_a_pipe_is_served_once(rig):
+    r = rig()
+    _, _, address = r.issue()
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    with pytest.raises(B.BrokerUnavailable, match='already'):
+        r.transport.serve(address, lambda: 'archeus.exec.e1')
+    assert not r.pairs[0].closed
+
+
+def test_nothing_is_read_before_the_pipe_is_served(rig):
+    r = rig()
+    token, _, address = r.issue()
+    relay = r.pairs[0].server
+    relay.ask(1, request(token=token).read())
+    held = len(relay.inbox)
+    assert held and not relay.frames
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    assert status(relay.answer(1)[0]) == b'200'
+
+
+def test_no_thread_to_serve_ends_the_pipe(rig, monkeypatch):
+    r = rig()
+    _, _, address = r.issue()
+
+    class NoThread:
+        def __init__(self, **kw):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+    monkeypatch.setattr(P.threading, 'Thread', NoThread)
     with pytest.raises(B.BrokerUnavailable):
-        t.create(name, 'archeus.x')
-    assert f.created == []
+        r.transport.serve(address, lambda: 'archeus.exec.e1')
+    assert r.pairs[0].closed
 
 
-def test_a_pipe_name_is_accepted_and_the_address_handed_back_is_the_pipe_name():
-    t, f = transport()
-    b = broker_on(t)
-    token, _, endpoint, address = b.issue(binding())
-    assert f.created == [address] and address.startswith('archeus.pv20.broker.core1.exe_1.')
-    assert not address.replace('.', '').isdigit() and ':' not in address
-    assert b.reach('exe_1') == address
-    assert f.launched == [(address, 'exe_1')]
+def test_a_pipe_that_cannot_be_opened_refuses_the_grant(rig):
+    r = rig()
+
+    def refused(name):
+        raise ValueError('not a broker pipe name')
+    r.transport._open_pair = refused
+    with pytest.raises(B.BrokerUnavailable):
+        r.issue()
+    assert r.broker.reach('e1') is None
 
 
-def test_cancel_and_close_drain_every_endpoint_and_a_second_close_is_harmless():
-    t, f = transport()
-    a = t.create('archeus.a', 'archeus.x')
-    c = t.create('archeus.c', 'archeus.x')
-    t.close(a)
-    assert f.closed == ['h1']
-    t.cancel()
-    assert f.closed == ['h1', 'h2']
-    t.close(c)
-    t.cancel()
-    assert f.closed == ['h1', 'h2']
+def test_a_pipe_without_a_broker_is_no_address():
+    t = P.PipeTransport(open_pair=Pair)
+    endpoint = t.create('archeus.a', 'archeus.x')
+    with pytest.raises(B.BrokerUnavailable):
+        t.launch_bridge(endpoint, binding())
 
 
-def test_revoking_a_grant_closes_its_endpoint_and_its_token_is_refused_after():
-    t, f = transport()
-    b = broker_on(t)
-    token, _, endpoint, _ = b.issue(binding())
-    assert b.revoke('exe_1') == 1
-    assert f.closed == ['h1']
-    out = io.BytesIO()
-    b.serve(io.BytesIO(_request(token)), out.write, 'pr_1', endpoint)
-    assert out.getvalue().startswith(b'HTTP/1.1 401')
+def test_cancel_ends_every_pipe_and_a_later_one_at_once(rig):
+    r = rig()
+    a, c = r.transport.create('archeus.a', 'x'), r.transport.create('archeus.c', 'x')
+    r.transport.close(a)
+    assert [p.closed for p in r.pairs] == [1, 0]
+    r.transport.cancel()
+    assert [p.closed for p in r.pairs] == [1, 1]
+    with pytest.raises(B.BrokerClosed):
+        r.transport.create('archeus.late', 'x')
+    assert r.pairs[2].closed == 1
+    r.transport.close(c)
 
 
-def test_a_grant_issued_at_endpoint_a_is_refused_at_endpoint_b():
-    t, f = transport()
-    b = broker_on(t)
-    token, _, endpoint_a, _ = b.issue(binding())
-    endpoint_b = t.create('archeus.other', 'archeus.x')
-    out = io.BytesIO()
-    b.serve(io.BytesIO(_request(token)), out.write, 'pr_1', endpoint_b)
-    assert out.getvalue().startswith(b'HTTP/1.1 403')
-    assert endpoint_a is not endpoint_b
+def test_an_answer_the_upstream_breaks_off_is_cut(rig):
+    class Breaks(Resp):
+        def read1(self, n):
+            if not self._c:
+                raise ConnectionResetError
+            return super().read1(n)
+    r = rig(send=lambda *a: Breaks(chunks=[b'half']))
+    token, _, address = r.issue()
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    r.pairs[0].server.ask(1, request(token=token).read())
+    out, how = r.pairs[0].server.answer(1)
+    assert out.endswith(b'half') and how == wire.RESET
 
 
-# OWNER: the pipe grant (principal's AppContainer SID, explicit access mask) never reaches the
-# factory. Fakes.create_pipe(name) is pinned above, and no principal-to-SID mapping exists yet.
-# Recommendation: the factory takes (name, sid, mask), and the SID comes from the AppContainer
-# profile Core creates for the execution. Strict xfail until the owner picks that design.
-@pytest.mark.xfail(strict=True, reason='OWNER: pipe factory gets no SID and no access mask')
-def test_the_pipe_factory_receives_the_grant_sid_and_an_explicit_access_mask():
-    granted = []
-    t = P.PipeTransport(create_pipe=lambda name, *grant: granted.append((name, grant)) or 'h1',
-                        close_pipe=lambda h: None, launch=lambda n, b: None,
-                        accept=lambda h: ('conn', h), client_pid=lambda c: 4321)
-    t.create('archeus.pv20.broker.core1.exe_1.abc', 'pr_1')
-    name, grant = granted[0]
-    assert len(grant) == 2
-    assert grant[0].startswith('S-1-15-2-')
-    assert grant[1] == 0x120116 | 0x120089
+def test_a_pipe_whose_grant_is_not_made_yet_is_not_given_out(rig):
+    r = rig()
+    r.transport.create('archeus.a', 'x')
+    with pytest.raises(B.BrokerUnavailable):
+        r.transport.pair('archeus.a')
+
+
+def test_a_pair_that_will_not_close_still_stops_answering(rig):
+    r = rig()
+    r.refuses = True
+    _, _, address = r.issue()
+    r.transport.serve(address, lambda: 'archeus.exec.e1')
+    r.broker.revoke('e1')
+    assert r.pairs[0].server.closed
+
+
+def test_a_pipe_that_will_not_close_does_not_keep_the_other_grants(rig, caplog):
+    r = rig()
+    r.refuses = True
+    r.issue()
+    r.refuses = False
+    r.issue('e2')
+    with caplog.at_level(logging.WARNING):
+        assert r.broker.revoke_all() == 2
+    assert all(p.closed for p in r.pairs) and 'could not be closed' in caplog.text
