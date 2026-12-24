@@ -335,14 +335,42 @@ def test_a_snapshot_never_leaves_a_file_out_silently(nest, monkeypatch):
     assert git(root, 'rev-parse', 'HEAD') == head
 
 
-def test_a_name_git_refuses_stops_the_snapshot(nest):
+@pytest.mark.skipif(sys.platform != 'win32', reason='names only Windows rewrites')
+@pytest.mark.parametrize('name', ['git~1', '.git.', '.git '])
+def test_a_name_git_refuses_stops_the_snapshot(nest, name):
     root, sub, _, _ = nest
     head = git(root, 'rev-parse', 'HEAD')
     (root / 'folder').mkdir()
-    (root / 'folder' / 'git~1').write_text('kept out\n')     # git takes it for a name of .git
+    # git takes each for a name of .git; the prefix keeps Windows from rewriting the last two
+    with open('\\\\?\\' + str(root / 'folder') + '\\' + name, 'w') as f:
+        f.write('kept out\n')
     with pytest.raises(OSError, match='left out'):
         LocalNode.git_snapshot(str(root), 'wip')
     assert git(root, 'rev-parse', 'HEAD') == head
+
+
+def test_a_folder_renamed_in_letter_case_keeps_one_spelling(planted):
+    root, _ = planted
+    (root / 'Dir' / 'In').mkdir(parents=True)
+    (root / 'Dir' / 'In' / 'a').write_text('a\n')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-qm', 'dir')
+    (root / 'Dir').rename(root / 'x')
+    (root / 'x').rename(root / 'dir')
+    (root / 'dir' / 'In' / 'b').write_text('b\n')
+    (root / 'dir' / 'c').write_text('c\n')
+    LocalNode.git_snapshot(str(root), 'wip')
+    names = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n')
+    assert [n for n in names if n.lower().startswith('dir')] == ['Dir/In/a', 'Dir/In/b', 'Dir/c']
+
+
+def test_the_state_of_several_nested_repositories_does_not_hang_on_the_process(nest):
+    root, sub, _, _ = nest
+    for n in range(4):
+        git(root, 'clone', '-q', str(sub), 's%d' % n)
+    git(root, 'add', '-A')
+    git(root, 'commit', '-qm', 'four more')
+    assert [os.path.basename(p) for p in local._nested(str(root))] == ['s0', 's1', 's2', 's3', 'sub']
 
 
 def test_a_new_nested_repository_is_recorded_as_one(nest):

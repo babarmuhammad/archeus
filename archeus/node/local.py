@@ -1447,15 +1447,35 @@ class LocalNode:
         changed = run('add', ['status', '--porcelain', '-z', '-uall', '--no-renames'])
         if '\ufffd' in changed:         # `update-index` would pass over it without a word
             raise OSError('git snapshot refused: a file name that is not UTF-8')
-        names = [entry[3:].rstrip('/') for entry in changed.split('\0') if entry]
-        if names:
+        if changed:
             top = run('add', ['rev-parse', '--show-cdup']).strip()
+
+            def index():
+                return set(run('add', ['ls-files', '-z', '--full-name', '--', top or '.']).split('\0'))
+            folders = {}
+            for name in index():
+                while '/' in name:
+                    name = name.rpartition('/')[0]
+                    folders[name.lower()] = name
+
+            def spelt(name):        # as `add` does: a folder keeps the letter case the index has
+                at = name.rfind('/')
+                while at > 0 and name[:at].lower() not in folders:
+                    at = name.rfind('/', 0, at)
+                return folders[name[:at].lower()] + name[at:] if at > 0 else name
+            named = [(e[:2], spelt(e[3:].rstrip('/'))) for e in changed.split('\0') if e]
             run('add', ['update-index', '--add', '--remove', '--replace', '-z', '--stdin'],
-                ''.join(top + name + '\0' for name in names))
+                ''.join(top + name + '\0' for _, name in named))
+
+            def there(name):        # asked for by itself, Windows would rewrite `.git.`
+                folder, _, last = name.rpartition('/')
+                try:
+                    return last in os.listdir(os.path.join(workdir, top, folder))
+                except OSError:
+                    return False
             # a name git takes for `.git` is passed over with exit code 0
-            held = set(run('add', ['ls-files', '-z', '--full-name', '--', top or '.']).split('\0'))
-            left = [e[3:].rstrip('/') for e in changed.split('\0') if e and 'D' not in e[:2]]
-            left = [n for n in left if n not in held and os.path.lexists(os.path.join(workdir, top, n))]
+            held = index()
+            left = [n for how, n in named if 'D' not in how and n not in held and there(n)]
             if left:
                 raise OSError('git snapshot refused: %d files would be left out' % len(left))
         # `status` can call a file modified that `add` then stages nothing for: a
@@ -2125,7 +2145,8 @@ def _nested(workdir):
         out = _project_git_text(at, ['ls-files', '--stage', '-z'])
         if out is None:
             return None
-        for name in {e.partition('\t')[2] for e in out.split('\0') if e.startswith('160000 ')}:
+        for name in sorted({e.partition('\t')[2] for e in out.split('\0')     # a conflict: thrice
+                            if e.startswith('160000 ')}):
             if '\ufffd' in name:
                 return None
             path = os.path.join(at, name)
