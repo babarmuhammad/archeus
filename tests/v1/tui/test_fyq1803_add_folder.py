@@ -33,5 +33,7 @@ def test_a_folder_is_added_after_saying_what_widens():
 
 def test_without_admin_the_folder_cannot_be_added():
     app = _page(('observe', 'control'))
+    add, = [a for a in app._doc.acts if a['label'] == 'Add a folder']
+    assert add['scope'] == 'admin'
     _key(app, ('char', 'F'))
     assert app.mode is None and app.sent == []

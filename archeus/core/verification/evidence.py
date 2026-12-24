@@ -29,14 +29,16 @@ _STREAM_READ = 4 * 1024 * 1024
 def commands(conn, project_id, root):
     """(test_commands, build_commands) of the latest COMPLETED inspection of
     the project's repository at *root* (P4); ((), ()) when there is none. With no
-    repository at *root*, only a project with exactly one repository falls back to it:
-    another checkout's commands never decide the verdict (owner answer 132)."""
+    repository at *root*, the only one under it answers, else the only one of the
+    project: another checkout's commands never decide the verdict (owner answer 132)."""
     if project_id is None or root is None:
         return (), ()
     repos = [r.entity for r in rows.where(conn, entities.Repository, project_id=project_id)]
     key = inspection.path_key(root)
-    repo = next((r for r in repos if inspection.path_key(r.path) == key),
-                repos[0] if len(repos) == 1 else None)
+    under = [r for r in repos if inspection._within(inspection.path_key(r.path), key)]
+    only = under if len(under) == 1 else repos
+    repo = next((r for r in under if inspection.path_key(r.path) == key),
+                only[0] if len(only) == 1 else None)
     if repo is None:
         return (), ()
     done = [r.entity for r in rows.where(conn, entities.RepositoryInspection,

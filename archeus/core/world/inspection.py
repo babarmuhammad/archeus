@@ -159,16 +159,16 @@ def discover(root_paths):
     found = {}
     for root in root_paths:
         if not (isinstance(root, str) and is_absolute(root)):
-            raise ValueError('root path %r is not absolute' % (root,))
+            raise ValueError('%s is not absolute' % (root,))
         if not os.path.isdir(root):
-            raise ValueError('root path %r is not a directory' % root)
+            raise ValueError('%s is not a folder' % root)
         here = []
         kind = repos.classify(root)
         if kind == 'worktree':
             here.append((os.path.abspath(root), 'worktree'))
         here += [(p, repos.classify(p) or 'repo') for p in repos.find_git_repos(root)]
         if not here:
-            raise ValueError('no git repository at or under %r' % root)
+            raise ValueError('no git repository at or under %s' % root)
         for p, k in here:
             found.setdefault(path_key(p), (os.path.normpath(p), k))
     return sorted(found.values())
