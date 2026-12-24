@@ -1119,11 +1119,14 @@ class ExecutionManager:
                                    if req.get('tool') == 'Bash' and cwd_ok else None)
                 canon, command_eligibility = canonical.canonicalise_hook(
                     req.get('tool'), req.get('input'), ctx, command_context)
+                remember = (X.remember_key(req['input']['command'], ctx['cwd'], workdir) if cwd_ok
+                            and canonical.plain_command(req.get('tool'), req.get('input')) else None)
                 out = self._do(X.serve_hook, policy=self.policy, execution_id=e.id, seq=seq,
                                request=req, canon=canon, cwd_ok=cwd_ok,
                                branch_ok=e.branch is None or (not known
                                                               and branch_now == e.branch),
-                               disarmed=disarmed, command_eligibility=command_eligibility)
+                               disarmed=disarmed, command_eligibility=command_eligibility,
+                               remember=remember)
             except errors.WriterClosed:
                 raise
             except canonical.WalkWaits:     # this pass's Glob entries are spent: judged next pass

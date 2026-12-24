@@ -261,7 +261,8 @@ def remembered(profile):
         return x.do(X.serve_hook, policy=x.policy, execution_id=eid, seq=e.hook_seq + 1,
                     request={'token': TOKEN, 'tool': 'Bash', 'input': {'command': command},
                              'cwd': cwd},
-                    canon=canon, cwd_ok=True, branch_ok=True, disarmed=disarmed)['decision']
+                    canon=canon, cwd_ok=True, branch_ok=True, disarmed=disarmed,
+                    remember=X.remember_key(command, cwd, e.workdir))['decision']
     return x, mid, serve
 
 
@@ -310,6 +311,49 @@ def test_a_file_too_large_to_check_is_never_remembered(tmp_path, monkeypatch):
     (tmp_path / 'build.py').write_text('12345')
     monkeypatch.setattr(X, 'REMEMBER_BYTES', 4)
     assert X.remember_key('python build.py', str(tmp_path), str(tmp_path)) is None
+
+
+def _folder_link(at, target):
+    if os.name == 'nt':
+        import _winapi
+        _winapi.CreateJunction(str(target), str(at))
+    else:
+        at.symlink_to(target, target_is_directory=True)
+
+
+def test_a_file_reached_through_a_link_out_of_the_workspace_is_never_read(tmp_path):
+    work, out = tmp_path / 'work', tmp_path / 'out'
+    work.mkdir(), out.mkdir()
+    (out / 'build.py').write_text('not the project\'s')
+    (work / 'in').mkdir()
+    (work / 'in' / 'build.py').write_text('one')
+    _folder_link(work / 'tools', out)
+    _folder_link(work / 'same', work / 'in')
+    for command in ('python -m tools.build', 'make tools'):
+        (out / 'Makefile').write_text('x')
+        assert X.remember_key(command, str(work), str(work)) is None, command
+    assert X.remember_key('python -m same.build', str(work), str(work))     # stays inside
+
+
+def test_a_link_to_a_network_folder_is_not_followed(tmp_path, monkeypatch):
+    """Windows would log on to that machine: the link is read, and nothing behind it touched."""
+    def touched(path, *a, **kw):
+        raise AssertionError('looked at %s' % path)
+    monkeypatch.setattr(X.folders, '_leads_away', lambda path: X.folders.NETWORK)
+    for name in ('isfile', 'isdir'):
+        monkeypatch.setattr(X.os.path, name, touched)
+    assert X.remember_key('python build.py', str(tmp_path), str(tmp_path)) is None
+
+
+def test_the_files_are_read_before_the_writer_is_asked(remembered, monkeypatch):
+    x, mid, serve = remembered
+    monkeypatch.setattr(X, 'remember_key', lambda *a: pytest.fail('read inside the transaction'))
+    canon, _ = canonical.canonicalise_hook('Bash', {'command': 'npm test'},
+                                           {'workdir': '.', 'cwd': '.'})
+    e = x.state(x.exe(mission_id=mid).id)
+    x.do(X.serve_hook, policy=x.policy, execution_id=e.id, seq=e.hook_seq + 1,
+         request={'token': TOKEN, 'tool': 'Bash', 'input': {'command': 'npm test'}},
+         canon=canon, cwd_ok=True, branch_ok=True, disarmed=False)
 
 
 def test_a_yes_ends_when_the_named_file_changes(remembered):

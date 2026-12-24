@@ -32,6 +32,7 @@ import shlex
 import time
 from datetime import datetime, timezone
 
+from ...infra import folders
 from ...infra.db import rows
 from ..domain import entities, ids, instants, states
 from ..domain.actions import Action
@@ -1488,11 +1489,11 @@ def _denied(tx, actor, policy, e, seq, reason, chip):
 
 
 def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, branch_ok,
-               disarmed, command_eligibility=None):
+               disarmed, command_eligibility=None, remember=None):
     """Answer one hook request: (decision, reason) with decision allow | deny |
-    halt. `canon` is (actions, unclassified) from the canonicaliser; `cwd_ok`
-    and `branch_ok` are the manager's reads of the world (outside this
-    transaction). Records every P9 decision; moves the execution on an ASK."""
+    halt. `canon` is (actions, unclassified) from the canonicaliser; `cwd_ok`,
+    `branch_ok` and `remember` (`remember_key`) are the manager's reads of the
+    world (outside this transaction). Records every P9 decision; moves the execution on an ASK."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     actions, unclassified = canon
     destructive = _recursive_delete((request or {}).get('tool'), (request or {}).get('input'))
@@ -1538,10 +1539,8 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     tool, tool_input = (request or {}).get('tool'), (request or {}).get('input')
     capped = needs_command_cap(tool, tool_input, unclassified) and not (
         isinstance(command_eligibility, Allowed) and command_eligibility.row_id)
-    remember = None
-    if len(actions) == 1 and destructive is None and plain_command(tool, tool_input):
-        # the folder is part of what was approved: the same words elsewhere run something else
-        remember = remember_key(tool_input['command'], request.get('cwd') or e.workdir, e.workdir)
+    if len(actions) != 1 or destructive is not None or not plain_command(tool, tool_input):
+        remember = None
     for a in actions:
         got = authorization.evaluate_action(tx, actor=actor, policy=policy,
                                             execution_id=e.id, action=a,
@@ -1584,7 +1583,8 @@ REMEMBER_BYTES = 8 * 2 ** 20
 def remember_key(cmd, cwd, workdir):
     """What a remembered yes to *cmd* is bound to besides its words: the folder, and the content
     of the project files it names or takes its orders from (Q482). None when one of them cannot
-    be checked: such a yes is not remembered.
+    be checked or lies outside *workdir*: such a yes is not remembered. Reads the disk, so never
+    inside a transaction. The folder is part of it: the same words elsewhere run something else.
     ponytail: a file the command writes counts too, so its next run asks once more"""
     cwd, root = os.path.realpath(cwd), os.path.realpath(workdir)
     folder = os.path.normcase(os.path.relpath(cwd, root))
@@ -1601,12 +1601,20 @@ def remember_key(cmd, cwd, workdir):
         above.append(os.path.dirname(above[-1]))
     orders = {f for w in words for f in _BUILD_FILES.get(
         os.path.splitext(os.path.basename(w).lower())[0], ())}
+    # a link is read before it is followed: looking at a share makes Windows log on to it
+    if any(map(folders._leads_away, paths)):
+        return None
     named_dirs = [p for p in paths if os.path.isdir(p)]
     paths += [os.path.join(d, f) for d in above + named_dirs for f in orders]
     paths += [os.path.join(d, '__main__.py') for d in named_dirs]
+    if any(map(folders._leads_away, paths)):
+        return None
     seen = hashlib.sha256()
     files = sorted({os.path.realpath(p) for p in paths if os.path.isfile(p)})
+    inside = os.path.normcase(os.path.join(root, ''))
     for p in files:
+        if not os.path.normcase(p).startswith(inside):
+            return None
         try:
             with open(p, 'rb') as f:
                 data = f.read(REMEMBER_BYTES + 1)
