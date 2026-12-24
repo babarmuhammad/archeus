@@ -256,7 +256,9 @@ def test_an_observe_row_never_reaches_a_writer_and_a_writing_row_is_a_command_ro
         ('GET', '/v1/projects/{id}/claude-md'), ('GET', '/v1/sessions/{id}/file-versions'),
         ('GET', '/v1/sessions/{id}/file-versions/diff'),
         ('GET', '/v1/opt-ins/available'),      # what is in their own settings files (Q469)
-        ('GET', '/v1/folders')}                 # the folder names of the computer (fyq1782)
+        ('GET', '/v1/folders'),                 # the folder names of the computer (fyq1782)
+        ('GET', '/v1/repositories/{id}/worktrees'),        # what is in their folders (fyq1791)
+        ('GET', '/v1/repositories/{id}/worktrees/diff')}
     assert writing - routes.PRIVILEGED == {('POST', '/v1/digest/ack')}   # the monotone ack
     for key, verbs in COLLABORATOR_ROWS.items():
         reached = {c.rsplit('.', 1)[-1] for c in _calls(TABLE[key].handler)}

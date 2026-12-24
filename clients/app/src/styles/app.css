@@ -531,6 +531,12 @@ h1:focus {
   margin-left: auto;
 }
 
+/* a title may be a repository's whole path */
+.section > header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .prose {
   max-width: var(--measure-ch);
 }
@@ -2091,6 +2097,7 @@ html[data-contrast='high'] {
 .saved-files > li {
   border-top: 1px solid var(--line);
   padding: var(--space-3) 0;
+  overflow-wrap: anywhere;
 }
 
 .saved-files > li > .btn {

@@ -763,6 +763,8 @@ def _review_item(app, doc, k):
 def world(app, doc):
     if app.route.get('review'):
         return review(app, doc)
+    if app.route.get('trees'):
+        return worktrees_page(app, doc, app.route['trees'])
     if app.route.get('project'):
         return project_page(app, doc, app.route['project'])
     tab = app.ui.get('world', 'projects')
@@ -904,7 +906,129 @@ def project_defaults(app, doc, x, pid):
                 reread=reread, ident='cleardefaults:' + pid)
 
 
+TREE_STATE = {'bare': 'Bare: it has no files of its own.', 'gone': 'The folder is gone.',
+              'network': 'On a network path, so it is not looked into.',
+              'link': 'Behind a junction or link, so it is not looked into.',
+              'unreadable': 'Git could not read it.',
+              'timed_out': 'Not read: the time limit was reached.',
+              'unborn': 'It has no commit yet, so there is no branch to compare.',
+              'main': 'This is the main worktree: there is nothing to compare its branch with.'}
+COMPARISONS = (('working', 'Working tree, not staged'), ('staged', 'Staged'),
+               ('branch', 'Branch against the main one'))
+
+
+def worktrees_page(app, doc, rid):
+    """A repository's git worktrees and one's changes, read only (inventory row 47)."""
+    doc.title = 'Worktrees'
+    listing = endpoints.repository_worktrees(rid)
+    chosen, of = app.route.get('tree'), app.route.get('of') or 'working'
+    # nothing watches the folders: the list is read again on coming here, a comparison on
+    # choosing it (each is several git runs, so not on every paint or choice)
+    if app.ui.get('trees_listed') != rid:
+        app.ui['trees_listed'] = rid
+        app.invalidate(lambda p: p == listing)
+    d = doc.load(listing, 'the worktrees')
+    if d is None:
+        return
+    if d['status'] != 'ok':
+        doc.empty({'missing': 'The repository folder is gone.',
+                   'network': 'This repository is on a network path, or one of its stores is, '
+                              'so it is not looked into.',
+                   'link': 'This repository is behind a junction or link, so it is not looked '
+                           'into.'}.get(d['status'],
+                                        'Git\u2019s records of this repository could not be read.'))
+        return
+    doc.hint('Read only: nothing is merged or removed here. Secrets and home folders are '
+             'masked. Enter shows what changed.')
+    if len(d['trees']) < 2:
+        doc.empty('This repository has no other worktree.')
+    names = {t['id']: t['name'] for t in d['trees']}
+    for t in d['trees']:
+        words = ['main worktree'] if t['main'] else []
+        if t['unborn']:
+            words.append('no commit yet')
+        elif t['detached'] or t['branch']:
+            words.append('detached at ' + t['head'] if t['detached'] else 'branch ' + t['branch'])
+        if t['changed'] is not None:
+            words.append('%d%s %s changed' % (t['changed'], ' or more' if t['changed_cut'] else '',
+                                              'file' if t['changed'] == 1 and not t['changed_cut']
+                                              else 'files'))
+        if t['ahead'] is not None:
+            words.append('%d ahead, %d behind %s' % (t['ahead'], t['behind'], 'the main one'
+                                                     if t['against'] == 'main' else 'its upstream'))
+        if t['locked']:
+            words.append('locked')
+        doc.add('  ' + T(app, t['name'], bold=t['id'] == chosen),
+                target=go(**dict(app.route, tree=t['id'], of=None)))
+        doc.hint(' \u00b7 '.join(words), indent=4)
+        doc.hint(t['path'], indent=4)
+        if t['state'] in TREE_STATE:
+            doc.hint(TREE_STATE[t['state']], indent=4)
+        for e in t['executions']:
+            doc.add('    Archeus works here  ' + app.st.badge('execution', e['state']),
+                    target=open_('execution', e['id']))
+        for s in t['sessions']:
+            doc.add('    Open session here  ' + T(app, s['title'] or s['id']),
+                    target=open_('session', s['id']))
+        for o in d['overlaps']:
+            if t['id'] in (o['a'], o['b']):
+                more = o['count'] - len(o['files'])
+                doc.hint('Changed the same %s as %s: %s%s'
+                         % ('file' if o['count'] == 1 else '%d files' % o['count'],
+                            names.get(o['b'] if o['a'] == t['id'] else o['a'], ''),
+                            ', '.join(o['files']), ' and %d more' % more if more else ''),
+                         indent=4)
+    if d['trees_cut']:
+        doc.hint('Only the first %d worktrees are listed.' % d['bounds']['trees'])
+    if d['time_cut']:
+        doc.hint('Reading stopped at %d seconds, so some worktrees are not read.'
+                 % d['bounds']['seconds'])
+    if d['overlaps_unknown']:
+        doc.hint('Git could not say what %d of them changed, so shared files may be missing.'
+                 % len(d['overlaps_unknown']))
+    if chosen not in names:
+        return
+    doc.h(clean_title(names[chosen]))
+    for key, label in COMPARISONS:
+        doc.add('    ' + app.st.paint('[%s]' % label if key == of else label,
+                                      'text' if key == of else 'text-2', key == of),
+                target=go(**dict(app.route, of=key)))
+    path = endpoints.repository_worktree_diff(rid, tree=chosen, of=of)
+    if app.ui.get('trees_compared') != path:
+        app.ui['trees_compared'] = path
+        app.invalidate(lambda p: p == path)
+    x = doc.load(path, 'the changes')
+    if x is None:
+        return
+    if x['status'] != 'ok':
+        doc.empty(TREE_STATE.get(x['status'], 'The changes could not be read.'))
+        return
+    if not x['lines']:
+        doc.empty('Nothing changed in this comparison.')
+    diff_lines(app, doc, x['lines'])
+    if x['cut']:
+        doc.hint('The changes are too long to read whole; the last files are left out.')
+    if x['files_omitted']:
+        doc.hint('%d files are not shown.' % x['files_omitted'])
+    if x['cut_lines']:
+        doc.hint('%d long lines were cut.' % x['cut_lines'])
+    if x['omitted']:
+        doc.hint('%d more lines of this diff are not shown.' % x['omitted'])
+
+
+def diff_lines(app, doc, lines):
+    from .view import clean_lines, wrap_exact
+    for line in lines:
+        sign, role = {'add': ('+', 'state.done'), 'del': ('-', 'state.blocked'),
+                      'context': (' ', None), 'hunk': ('', 'text-2'),
+                      'note': ('', 'text-2')}[line['kind']]
+        for part in wrap_exact(sign + ''.join(clean_lines(line['text'])), doc.width - 4):
+            doc.add('  ' + app.st.paint(part, role))
+
+
 def project_page(app, doc, pid):
+    app.ui.pop('trees_listed', None)
+    app.ui.pop('trees_compared', None)
     x = doc.load(endpoints.get_project(pid), 'the project')
     if x is None:
         return
@@ -938,6 +1062,8 @@ def project_page(app, doc, pid):
                 doc.add('    ' + app.st.badge('repository_inspection', i['state']) + '  '
                         + T(app, str(i.get('revision') or '')[:10])
                         + (' — ' + T(app, i['failure']) if i.get('failure') else ''))
+        doc.add('  ' + app.st.paint('Worktrees', 'text'),
+                target=go(view='world', project=pid, trees=r['id']))
     if app.can('admin') is False:
         doc.h('CLAUDE.md')
         doc.hint('This client does not hold the \u201cadmin\u201d scope, so it cannot read or '
@@ -3102,7 +3228,6 @@ def session_transcript(app, doc, sid):
 
 def session_files(app, doc, sid):
     """Saved file versions: the files, and the diff of the one chosen (the route keeps the choice)."""
-    from .view import clean_lines, wrap_exact
     d = doc.load(endpoints.session_file_versions(sid), 'the saved file versions')
     if d is None:
         return
@@ -3164,12 +3289,7 @@ def session_files(app, doc, sid):
                   else 'No difference between these two versions.')
     elif x['line_endings_changed']:
         doc.hint('The line endings changed too. They are not marked below.')
-    for line in x['lines']:
-        sign, role = {'add': ('+', 'state.done'), 'del': ('-', 'state.blocked'),
-                      'context': (' ', None), 'hunk': ('', 'text-2'),
-                      'note': ('', 'text-2')}[line['kind']]
-        for part in wrap_exact(sign + ''.join(clean_lines(line['text'])), doc.width - 4):
-            doc.add('  ' + app.st.paint(part, role))
+    diff_lines(app, doc, x['lines'])
     if x['cut_lines']:
         doc.hint('%d long lines were cut.' % x['cut_lines'])
     if x['omitted']:

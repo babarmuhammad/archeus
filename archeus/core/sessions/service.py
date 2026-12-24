@@ -511,15 +511,9 @@ class SessionService:
         raw, endings = [], []
 
         def clean(text):
-            if '\0' in text:       # UTF-16 and binaries: no redaction pattern would match
-                raise _NotShown('binary')
-            # `\r\n` against `\n` would show every line as changed, twice the same on a screen
             endings.append(('\r\n' in text, '\r' in text.replace('\r\n', '')))
-            text = text.replace('\r\n', '\n').replace('\r', '\n')
-            if text.count('\n') > DIFF_INPUT_LINES:
-                raise _NotShown('too_large')
-            raw.append(text)
-            return scrub_shape(scrub_text(redact(text), homes))
+            raw.append(text.replace('\r\n', '\n').replace('\r', '\n'))
+            return masked(text, homes)
 
         try:
             diff = checkpoints.diff_versions(s.provider_session_ref, f['path'], old, new, cfg,
@@ -537,11 +531,7 @@ class SessionService:
         out['masked_only'] = not lines and raw[0] != raw[1]
         out['line_endings_changed'] = endings[0] != endings[1]
         out['omitted'] = max(0, len(lines) - DIFF_SHOWN)
-        for line in lines[:DIFF_SHOWN]:
-            kind = _KIND[line[0]]
-            text = line if kind in ('hunk', 'note') else line[1:]
-            out['cut_lines'] += len(text) > DIFF_LINE_CHARS
-            out['lines'].append({'kind': kind, 'text': text[:DIFF_LINE_CHARS]})
+        out['lines'], out['cut_lines'] = drawn(lines[:DIFF_SHOWN], DIFF_LINE_CHARS)
         return out
 
     def delete(self, actor, *, session_id, expected_version):
@@ -732,6 +722,29 @@ class SessionService:
             except Exception as err:        # one session that cannot be asked ends nothing
                 log.warning('session %s: %s', s.id, err)
         return {'expired': expired, 'moved': moved}
+
+
+def masked(text, homes):
+    """One whole version as it may be compared: line endings made one, and redacted whole, so
+    that a redaction sees across lines. Raises _NotShown for what is not shown."""
+    if '\0' in text:       # UTF-16 and binaries: no redaction pattern would match
+        raise _NotShown('binary')
+    # `\r\n` against `\n` would show every line as changed, twice the same on a screen
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    if text.count('\n') > DIFF_INPUT_LINES:
+        raise _NotShown('too_large')
+    return scrub_shape(scrub_text(redact(text), homes))
+
+
+def drawn(lines, width):
+    """The lines of a unified diff as a screen draws them, and how many were cut."""
+    out, cut = [], 0
+    for line in lines:
+        kind = _KIND[line[0]]
+        text = line if kind in ('hunk', 'note') else line[1:]
+        cut += len(text) > width
+        out.append({'kind': kind, 'text': text[:width]})
+    return out, cut
 
 
 def _shown_path(path, cwd, homes):

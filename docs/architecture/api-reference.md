@@ -59,6 +59,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/world/graph` | observe | — | `focus`, `depth`, `limit` | — | `WorldGraph` |
 | GET | `/v1/repositories/{id}/graph` | observe | — | `focus`, `depth`, `limit` | — | `RepositoryGraph` |
 | GET | `/v1/repositories/{id}/inspections` | observe | — | `limit` | — | `InspectionList` |
+| GET | `/v1/repositories/{id}/worktrees` | control | — | — | — | `WorktreeList` |
+| GET | `/v1/repositories/{id}/worktrees/diff` | control | — | `tree`, `of` | — | `WorktreeDiff` |
 | GET | `/v1/digest` | observe | — | — | — | `Digest` |
 | POST | `/v1/digest/ack` | control | — | — | `AckDigestRequest` | `Acked` |
 | GET | `/v1/context/{id}` | observe | — | — | — | `ContextPackage` |
@@ -2552,6 +2554,78 @@ interface Version {
 interface Worker {
   state: 'starting' | 'reconciling' | 'running' | 'idle' | 'failed' | 'stopped';
   pending: number;
+}
+```
+
+### `Worktree`
+
+```ts
+interface Worktree {
+  id: string;
+  name: string;
+  path: string;
+  branch: string;
+  head: string;
+  main: boolean;
+  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out';
+  detached: boolean;
+  unborn: boolean;
+  locked: boolean;
+  changed: number | null;
+  changed_cut: boolean;
+  ahead: number | null;
+  behind: number | null;
+  against: string | null;
+  executions: {
+    id: string;
+    mission_id: string;
+    state: string;
+  }[];
+  sessions: {
+    id: string;
+    state: string;
+    title: string;
+  }[];
+}
+```
+
+### `WorktreeDiff`
+
+```ts
+interface WorktreeDiff {
+  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main';
+  of: 'working' | 'staged' | 'branch';
+  lines: Array<{
+    kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
+    text: string;
+  }>;
+  omitted: number;
+  cut_lines: number;
+  files_omitted: number;
+  cut: boolean;
+}
+```
+
+### `WorktreeList`
+
+```ts
+interface WorktreeList {
+  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable';
+  trees: Worktree[];
+  overlaps: {
+    a: string;
+    b: string;
+    count: number;
+    files: string[];
+  }[];
+  overlaps_unknown: string[];
+  trees_cut: boolean;
+  time_cut: boolean;
+  bounds: {
+    trees: number;
+    files: number;
+    seconds: number;
+  };
 }
 ```
 
