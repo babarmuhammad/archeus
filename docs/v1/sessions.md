@@ -308,10 +308,9 @@ no file's, one too large to hash, or a file with more than one name, a hard link
 A folder whose name ends in a dot or a space is named and not looked into. It does
 not compare submodules: a checked-out one is named as not compared, so its
 worktree's count reads "or more"; the staged and branch comparisons show a changed
-submodule pointer. A tool that hard links tracked files makes each of them named
-this way, never called unchanged or deleted. A file that looks as the index has it
-is opened to see that only where the index holds at most 2,000 files (10,000 in a
-comparison); above that the count reads "or more" and the comparison says so.
+submodule pointer. A tool that hard links tracked files makes each one that has to
+be read named this way, never shown or called deleted; one whose size and time are
+as the index has them is not opened and counts as unchanged, as git counts it.
 
 Nothing outside the repository is shown. A folder inside a worktree that is a
 junction or link is named and not looked into. A worktree that is gone, bare, on

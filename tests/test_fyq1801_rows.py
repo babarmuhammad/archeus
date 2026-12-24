@@ -647,25 +647,35 @@ def test_a_file_with_a_second_name_is_not_read(tmp_path):
     assert tree(main)['changed'] == 0 and tree(main)['changed_cut']
 
 
-def test_a_hard_linked_file_that_looks_as_the_index_has_it_is_not_called_unchanged(tmp_path):
+def test_an_unchanged_looking_file_with_a_second_name_counts_as_unchanged(tmp_path):
     main, side = side_of(tmp_path)
     os.utime(side / 'a.txt', (1, 1))
     git(side, 'update-index', '--refresh')                   # the unchanged shortcut applies
     os.link(side / 'a.txt', tmp_path / 'second-name')
-    assert 'hard link): a.txt' in said(diff(main))
-    assert tree(main)['changed_cut']
-
-
-def test_an_index_too_large_to_open_every_file_does_not_claim_an_exact_count(
-        tmp_path, monkeypatch):
-    main, side = side_of(tmp_path)
-    os.utime(side / 'a.txt', (1, 1))
-    git(side, 'update-index', '--refresh')
-    monkeypatch.setattr(worktrees, 'LINK_CHECKS', 0)
-    monkeypatch.setattr(worktrees, 'LINK_CHECKS_COMPARED', 0)
+    assert diff(main)['lines'] == []
     got = tree(main)
-    assert got['changed'] == 0 and got['changed_cut']
-    assert 'not checked for a second name' in said(diff(main))
+    assert got['changed'] == 0 and not got['changed_cut']
+
+
+def test_the_names_are_counted_on_the_handle_that_is_read(tmp_path, monkeypatch):
+    from archeus.node import treeread
+    main, side = side_of(tmp_path)
+    write(side / 'a.txt', 'changed\n')
+    opened = []
+    real = treeread._open
+    chosen = tree(main)['id']                                # the list reads the file too
+
+    def counting(k, path, *a):
+        if path.endswith('a.txt'):
+            opened.append(path)
+        return real(k, path, *a)
+    monkeypatch.setattr(treeread, '_open', counting)
+    got = worktrees.diff('r', str(main), chosen, 'working', Homes())
+    assert 'changed' in said(got) and len(opened) == 1       # no open only to count names
+    os.link(side / 'a.txt', tmp_path / 'second-name')
+    del opened[:]
+    got = worktrees.diff('r', str(main), chosen, 'working', Homes())
+    assert 'hard link): a.txt' in said(got) and len(opened) == 1
 
 
 @pytest.mark.parametrize('committed,written', [

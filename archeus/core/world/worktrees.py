@@ -36,9 +36,6 @@ HASH_BYTES, IGNORE_BYTES = 16 * 1024 * 1024, 1024 * 1024
 #: entries looked at in one walk (a worktree for new files, the git folder for links), records
 #: looked at for the most recently used, folders behind a link that are named
 LOOK, RECORDS, LINKS_SHOWN = 20000, 2000, 20
-#: the largest index whose unchanged-looking files are each opened to count their names
-#: (an open costs some 100 us): in the list, which reads every worktree, and in one comparison
-LINK_CHECKS, LINK_CHECKS_COMPARED = 2000, 10000
 WINDOWS = sys.platform == 'win32'          # git runs in a project repository there only
 OF = ('working', 'staged', 'branch')
 _RECORD_BYTES = 64 * 1024
@@ -312,10 +309,6 @@ class _Folders:
                 break
         return 'missing', None, None
 
-    def linked(self, parts):
-        from ...node import treeread
-        return treeread.links(self.root, parts) > 1
-
     def read(self, parts, limit):
         from ...node import treeread
         return treeread.read(self.root, self.final(), parts, limit)
@@ -382,13 +375,14 @@ class _Late(Exception):
     pass
 
 
-def _working(folders_, index, deadline, keep, checks):
-    """(changes, not compared, submodules?, names whose line endings alone differ, whether
-    some were not checked for a second name) of the files against the index. A change is
+def _working(folders_, index, deadline, keep):
+    """(changes, not compared, submodules?, names whose line endings alone differ) of the
+    files against the index. A change is
     (letter, name, old mode, new mode, old id, new bytes); the bytes are None when not
     kept (*keep* says how many files' are) or too large to show."""
+    from ...node import treeread              # local: Windows only
     entries, written = index
-    changes, odd, modules, endings, unchecked = [], [], False, [], False
+    changes, odd, modules, endings = [], [], False, []
     conflicted = {e[3] for e in entries if e[2]}
 
     for mode, oid, stage, raw, meta in entries:
@@ -421,16 +415,8 @@ def _working(folders_, index, deadline, keep, checks):
                 continue
             size = st.st_size & 0xffffffff
             # as new as the index, or remembered as empty, says nothing: the file is read
-            clean = letter == 'M' and meta and meta[1] == size and size \
-                and meta[0] == st.st_mtime_ns and st.st_mtime_ns < written
-            if clean and len(entries) > checks:
-                unchecked = True                 # not called changed, nor the count exact
-                continue
-            if folders_.linked(parts):
-                # before anything is concluded: neither unchanged nor changed is said
-                odd.append(('it has more than one name, a hard link', name))
-                continue
-            if clean:
+            if letter == 'M' and meta and meta[1] == size and size and meta[0] == st.st_mtime_ns \
+                    and st.st_mtime_ns < written:
                 continue
             if st.st_size > HASH_BYTES:
                 if meta and meta[1] == size:
@@ -439,6 +425,9 @@ def _working(folders_, index, deadline, keep, checks):
                     changes.append((letter, name, mode, mode, oid, None))
                 continue
             data = folders_.read(parts, HASH_BYTES)
+        except treeread.HardLinked:
+            odd.append(('it has more than one name, a hard link', name))
+            continue
         except OSError:
             odd.append(('cannot be read', name))
             continue
@@ -451,7 +440,7 @@ def _working(folders_, index, deadline, keep, checks):
             continue
         kept = data if len(changes) < keep and len(data) <= DIFF_BYTES else None
         changes.append((letter, name, '000000' if letter == 'A' else mode, mode, oid, kept))
-    return changes, odd, modules, endings, unchecked
+    return changes, odd, modules, endings
 
 
 def _named(raw):
@@ -567,8 +556,7 @@ def _measure(t, deadline):
             return 'unreadable'
         folders_ = _Folders(t['path'])
         try:
-            changes, odd, _modules, _endings, unchecked = _working(
-                folders_, index, deadline, 0, LINK_CHECKS)
+            changes, odd, _modules, _endings = _working(folders_, index, deadline, 0)
         except _Late:
             return 'timed_out'
         files = {f[1] for f in staged[0]} | {c[1] for c in changes} \
@@ -577,7 +565,7 @@ def _measure(t, deadline):
         t['unborn'], t['detached'] = not oid, not branch
         t['branch'], t['head'] = branch, oid[:8]
         t['changed'] = min(len(files), FILES)
-        t['changed_cut'] = staged[1] or bool(odd) or unchecked or len(files) > FILES
+        t['changed_cut'] = staged[1] or bool(odd) or len(files) > FILES
         if not oid:
             return files
         counts = ask(['rev-list', '--left-right', '--count',
@@ -774,8 +762,7 @@ def _compare(t, of, deadline):
     """The body of one comparison: what it found, or a status."""
     def body(ask):
         more = {'conflicted': [], 'untracked': [], 'skipped': [], 'modules': False,
-                'names_cut': False, 'walk_cut': False, 'endings': [],
-                'unchecked': False}
+                'names_cut': False, 'walk_cut': False, 'endings': []}
         born = _born(ask)
         if born is None:
             return 'unreadable'
@@ -788,8 +775,8 @@ def _compare(t, of, deadline):
                 return index
             folders_ = _Folders(t['path'])
             try:
-                changes, odd, more['modules'], more['endings'], more['unchecked'] = _working(
-                    folders_, index, deadline, DIFF_FILES, LINK_CHECKS_COMPARED)
+                changes, odd, more['modules'], more['endings'] = _working(
+                    folders_, index, deadline, DIFF_FILES)
             except _Late:
                 return 'timed_out'
             tracked = {_text(e[3]) for e in index[0]}
@@ -873,9 +860,6 @@ def diff(repo_id, path, tree, of, homes):
     if len(got['endings']) > LINKS_SHOWN:
         lines.append('\\ Only line endings differ in %d more files.'
                      % (len(got['endings']) - LINKS_SHOWN))
-    if got['unchecked']:
-        lines.append('\\ Files that look unchanged were not checked for a second name (a hard '
-                     'link).')
     if got['modules']:
         lines.append('\\ Submodules are not compared here.')
     if got['walk_cut'] or len(got['untracked']) > FILES:
