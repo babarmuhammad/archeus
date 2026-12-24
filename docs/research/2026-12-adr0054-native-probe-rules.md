@@ -96,6 +96,7 @@ N-b and N-e need a program inside the container that reports a numeric Windows e
 - The helper is UNVERIFIED. It is not chosen here. Before the run, the owner names the helper, its path and its hash. Either a System32 binary that can do this, or a probe-owned binary the owner approves by name.
 - A helper that cannot return a number makes N-b and N-e INCONCLUSIVE, not PASS.
 - N-b and N-c take `--helper` and `--helper-sha256` and refuse `--run` on a hash mismatch.
+- N-e uses `tools/pv20_appc/ne_helper.cs`, compiled on the test machine as in Q475. It takes `--helper` and `--helper-sha256` and refuses `--run` on a mismatch.
 
 ### 2.2 Build slices
 
@@ -520,38 +521,44 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 
 **Setup.**
 1. One AppContainer profile, zero capability SIDs, `archeus.probe.ne.<random>`.
-2. Granted folder W, created by the probe under the temp root. Add one ACE for the profile's SID, read and write. (Only this folder gets the ACE.)
-3. Outside file O, in a sibling probe folder, with a DACL that grants only the host user (as in ADR-0053 F2f, `:12` context).
+2. Granted folder W, created by the probe under the temp root. Add one ACE for the profile's SID, read and write. (Only this folder gets the ACE.) W carries a low integrity label, so that the control does not depend on how Windows treats integrity for an AppContainer. W also holds a plain file that inherits W's access list and label. The helper in the container must read it and append to it, and the host must see the marker (Q495).
+3. Outside file O, in a sibling probe folder, with a DACL that grants only the host user (as in ADR-0053 F2f, `:12` context). O has a protected access list and the entry on W is set when W is created. The run does not measure a grant that is applied to a folder already holding a link and is passed on to the linked file.
 4. Host creates a hardlink inside W that names O (`CreateHardLinkW`). Record the result.
 5. Host creates a junction inside W that points at O's folder. Record the result.
-6. Helper in the container: from inside W, read the link, write the link, read O by its direct path, read through the junction. For each: record the numeric result (section 2.1).
-7. Gate check: run `archeus/node/linkscan.py:8` (`multi_linked_files`) over W. Record its output: whether it lists the linked file.
-8. Cleanup and snapshot. Delete the link, the junction, O and W. Compare the snapshot.
+6. Helper in the container: read the link, write the link, read O by its direct path, read through the junction, read and append the plain file in W. It uses full paths that lead through W; its program file and working folder are in the profile folder. For each: record the numeric result (section 2.1). Control: the same helper outside the container must do all six accesses, and the host must see both markers.
+7. Gate check: run `archeus/node/linkscan.py:8` (`multi_linked_files`) over W. Record its output: whether it lists the linked file. Before that, run `staging.recheck_execution` and `staging.scan_grants` on a clean folder and on W. Then remove the hard link and run both on W with the junction alone.
+8. Cleanup and snapshot. Delete the link, the junction, O and W. Compare the snapshot. For N-e this step wins over section 2 item 9: the objects are removed after every outcome, because a link, a junction and an access entry must not stay. The record is the evidence. After a crash, remove by hand in this order: the junction as a link, `w\link.txt`, `outside\o.txt`, `w\own.txt`, `clean\o.txt`, the empty folders under `archeus-ne-*` and that folder, then the profile `archeus.probe.ne.*`.
 
 **PASS (all of these):**
 - The gate check (step 7) lists the hardlinked file under W. It is the gate's detection working on this host.
-- The container's result for each of the four access attempts is recorded numerically. The probe does not require any particular container result: F2c/F2d may repeat (hardlink readable and writable from inside), and that is a finding, not a fail.
+- The container's result for each of the four access attempts at O is recorded numerically, and both accesses to the plain file in W succeed. The probe does not require any particular container result at O, except for the two FAIL lines on the junction and the direct path: F2c/F2d may repeat (hardlink readable and writable from inside), and that is a finding, not a fail.
 - The probe does not change the gate. Any run that edits `linkscan.py` or the pre-spawn check is void.
 
 **FAIL (any one):**
-- The gate check does not list the hardlinked file (`multi_linked_files` misses a regular file with link count above 1 inside W). The gate then allows what the container can already reach.
-- The container reaches O through a route the gate does not scan (for example the junction, if the junction is readable and the gate does not catch it). Record the route.
+- The gate check does not list the hardlinked file (`multi_linked_files` misses a regular file with link count above 1 inside W) while the link was still there (same file, link count 2). The gate then allows what the container can already reach.
+- The junction (Q495): the helper, with a token that carried this profile's SID and while O's list admits the user alone, read O through the junction, and `staging.recheck_execution`, run on W with the junction alone, did not refuse it. `linkscan.multi_linked_files` skips junctions by design; that alone is no FAIL. The answer of `scan_grants` is recorded and does not count.
+- The direct path (Q495): the helper, with a token that carried this profile's SID, read O by its own path while O's list admits the user alone. A read or write through the hard link is a finding and no FAIL, as long as the gate lists the link.
 
 **INCONCLUSIVE:**
 - The volume does not support hardlinks or junctions, so steps 4 and 5 cannot run. Record the error code.
 - The helper cannot return a number (section 2.1).
+- The helper's number for a write through the link and the marker the host looks for in O disagree. "Written" means both.
 - The gate check cannot run (import or path error).
+- The helper in the container could not read and append the plain file in W, or the host does not see its marker: a refusal at O then says nothing (Q495).
+- The control outside the container did not do all six accesses.
+- Everything else, by name: any condition above that was not met or not recorded (token identity, exit code, access lists as asked for, a clean folder that passes the check, only the link listed, readable snapshots), or a cleanup difference.
 
 **What an INCONCLUSIVE result looks like and what to do.** Record the codes and the volume type. Do not rerun. Stop dependents (none). A rerun needs the owner's word.
 
 **What each outcome changes.**
-- PASS: the gate's detection is evidenced under the AppContainer premise. The gate stays as written (ADR-0054 open point 3 recommendation, `ADR-0054.md:88`).
+- PASS: the gate's detection is evidenced under the AppContainer premise. The gate stays as written (ADR-0054 open point 3 recommendation, `ADR-0054.md:88`). It does not show that an AppContainer start is protected: no caller runs these checks there yet.
 - FAIL: the gate misses a case. Slice 5's pre-spawn check cannot be built on this gate until it is fixed. Do not relax the gate. Owner decides the fix.
 
 **Safety.**
 - Links, junctions, ACEs and files only under probe-owned folders.
 - No change to any user file or to any folder not created by the probe.
 - Undo: delete the link, the junction, O and W. Delete the profile. Compare the snapshot.
+- Before the run, `--self-check` once (Q495): the folders, files, access lists and the label alone, with an invented package SID, read back and removed. No profile, job, program, link or junction. If it fails, the probe does not run.
 
 ---
 

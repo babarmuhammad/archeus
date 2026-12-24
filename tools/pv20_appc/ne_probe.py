@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 from archeus.node import linkscan, staging
 from archeus.node.appcontainer_spec import launch_spec
@@ -37,8 +38,10 @@ CONTENT = b'NE-OUTSIDE\n'
 #: launch and is only recorded
 CHECKS = ('recheck', 'scan_grants')
 HELPER_S = 30
-#: an AppContainer runs at low integrity and cannot write what has no low label, whatever the
-#: access list says. O has none
+#: another program (a virus scanner) may hold a file for a moment
+REMOVE_TRIES, REMOVE_WAIT_S = 5, 0.5
+#: so that the control does not depend on how Windows treats integrity for an AppContainer.
+#: O has no label
 W_LABEL = 'S:(ML;OICI;NW;;;LW)'
 FULL, READ_WRITE = 0x1F01FF, 0x12019F
 #: a package SID no profile has, for --self-check
@@ -215,11 +218,12 @@ def make_fixtures(b, sid, fx):
     b.make_file(p['o'], o_sddl(user), CONTENT)
     b.make_dir(p['clean'], None)
     b.make_file(p['clean'] / O, None, CONTENT)
-    fx['w_acl_ok'] = access(b.read_dacl_of(p['w']), user) == expected(
-        'OICI', user, sid, label=True)
-    fx['own_acl_ok'] = access(b.read_dacl_of(p['own']), user) == expected(
-        'ID', user, sid, label=True, protected=False)
-    fx['o_acl_ok'] = access(b.read_dacl_of(p['o']), user) == expected('', user)
+    said = fx['lists'] = {k: b.read_dacl_of(p[k]) for k in ('w', 'own', 'o')}
+    fx['w_acl_ok'] = access(said['w'], user) == expected('OICI', user, sid, label=True)
+    # whether Windows marks the entries as inherited (ID) here is not documented: same rights
+    fx['own_acl_ok'] = access(said['own'].replace(';ID;', ';;'), user) == expected(
+        '', user, sid, label=True, protected=False)
+    fx['o_acl_ok'] = access(said['o'], user) == expected('', user)
     return user
 
 
@@ -316,6 +320,15 @@ def remove_one(path):
         os.unlink(path)
 
 
+def gone(path, remove):
+    for _ in range(REMOVE_TRIES):
+        error_of(lambda: remove(path))
+        if not os.path.lexists(path):
+            return True
+        time.sleep(REMOVE_WAIT_S)
+    return False
+
+
 def remove_all(b, fx):
     """(leftovers, whether the root's access list is as it was)."""
     root = fx.get('root')
@@ -324,15 +337,13 @@ def remove_all(b, fx):
     left = []
     for parts in OBJECTS:
         path = str(root.joinpath(*parts))
-        if os.path.lexists(path):
-            error_of(lambda p=path: remove_one(p))
-            if os.path.lexists(path):
-                left.append('/'.join(parts))
+        if os.path.lexists(path) and not gone(path, remove_one):
+            left.append('/'.join(parts))
     try:
         same = b.read_dacl_of(root) == fx.get('root_acl')
     except Exception:
         same = False
-    if error_of(lambda: os.rmdir(str(root))):
+    if not gone(str(root), os.rmdir):
         left.append('<the probe root>')
     return left, same
 
@@ -357,7 +368,7 @@ def run_ne(b, helper, helper_sha256, record):
     o = record['checks']
     o.update(gate=gate, leftovers=left, root_acl_same=same,
              snapshot_read=record.get('snapshot_read'),
-             fixtures={k: v for k, v in fx.items() if k not in ('root', 'root_acl')})
+             fixtures={k: v for k, v in fx.items() if k not in ('root', 'root_acl', 'lists')})
     record['verdict'], record['reasons'] = verdict(o)
     return record
 
@@ -380,6 +391,8 @@ def self_check(b):
                                       getattr(exc, 'code', getattr(exc, 'winerror', None))))
     finally:
         root = fx.get('root')
+        for k, text in (fx.get('lists') or {}).items():
+            print('read back %s: %s' % (k, text.replace(b.user_sid(), '<user>')))
         made = ['/'.join(x) for x in OBJECTS if root and os.path.lexists(str(root.joinpath(*x)))]
         print('made: %s' % ', '.join(made or ['nothing']))
         left, same = remove_all(b, fx)

@@ -368,6 +368,24 @@ def test_the_junction_goes_first_and_as_a_link(tmp_path):
     assert P.OBJECTS[0] == (P.W, P.JUNCTION)
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(P, 'REMOVE_WAIT_S', 0)
+
+
+def test_a_file_held_for_a_moment_is_removed_on_a_later_try(tmp_path, helper, monkeypatch):
+    held, real = {'n': 2}, P.remove_one
+
+    def busy(path):
+        if path.endswith(P.OWN) and held['n']:
+            held['n'] -= 1
+            raise OSError(32, 'in use')
+        real(path)
+    monkeypatch.setattr(P, 'remove_one', busy)
+    rec = run(tmp_path, helper)[1]
+    assert (rec['verdict'], rec['checks']['leftovers'], held['n']) == (PASS, [], 0)
+
+
 def test_something_the_probe_did_not_make_is_left_and_reported(tmp_path, helper):
     rec = run(tmp_path, helper, extra_file=True)[1]
     assert rec['verdict'] == INCONCLUSIVE
@@ -513,6 +531,20 @@ def test_the_self_check_passes_and_leaves_nothing(tmp_path, invented_sid, capsys
     assert 'self-check: PASS' in out and 'made: outside/o.txt' in out
     assert not (tmp_path / 'fixtures').exists()
     assert USER not in out and str(tmp_path) not in out
+
+
+def test_the_self_check_prints_what_was_read_back_without_the_user(tmp_path, invented_sid, capsys):
+    self_check(tmp_path, wrong={'w': WRONG_W[0]})
+    out = capsys.readouterr().out
+    assert 'read back w: ' + WRONG_W[0].replace(USER, '<user>') in out
+    assert 'read back own: ' in out and 'read back o: ' in out and USER not in out
+
+
+def test_an_inherited_list_without_the_inherited_mark_is_the_same(tmp_path, helper):
+    bare = P.w_sddl(USER, SID).replace('D:P', 'D:AI').replace(';OICI;', ';;')
+    rec = run(tmp_path, helper, wrong={'own.txt': bare})[1]
+    assert rec['checks']['fixtures']['own_acl_ok'] is True and rec['verdict'] == PASS
+    assert 'lists' not in rec['checks']['fixtures'] and USER not in json.dumps(rec)
 
 
 @pytest.mark.parametrize('kw', [
