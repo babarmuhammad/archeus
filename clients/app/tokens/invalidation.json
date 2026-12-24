@@ -122,6 +122,7 @@
     "account": [
       "/v1/accounts",
       "/v1/accounts/{id}/claude-md",
+      "/v1/accounts/{id}/conversations",
       "/v1/models",
       "/v1/attention"
     ],
@@ -155,7 +156,8 @@
     ],
     "session": [
       "/v1/world/graph**",
-      "/v1/sessions**"
+      "/v1/sessions**",
+      "/v1/accounts/{id}/conversations"
     ],
     "context_package": [
       "/v1/world/graph**",

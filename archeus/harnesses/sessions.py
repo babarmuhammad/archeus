@@ -40,6 +40,14 @@ class NotRemovable(Exception):
     """Why a conversation file may not be removed: plain words, never a path."""
 
 
+#: how far into a conversation file its title and folder are looked for
+HEAD_BYTES, HEAD_RECORDS = 1024 * 1024, 40
+
+
+def _real(path):
+    return os.path.normcase(os.path.realpath(path))
+
+
 #: the ids Claude Code gives conversations: only these name a side folder, never `memory`
 _CONVERSATION_ID = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', re.IGNORECASE)
 
@@ -300,6 +308,92 @@ class ClaudeCodeSessions:
 
     def find(self, home, cwd, since):
         return None             # a new Claude session's ref is chosen before launch
+
+    def outside(self, home, most, until, clock):
+        """([(mtime, ref, path)] newest first, links not followed, cut): the
+        conversation files of one account home, by name, size and time only. At
+        most *most* files are looked at, and none after *until*."""
+        from claude_sessions import store
+        root = self._home(home)
+        projects = store.projects_root(root)
+        found, links, looked = [], 0, 0
+        if not os.path.lexists(projects):
+            return found, links, False
+        if _real(projects) != os.path.normcase(os.path.join(os.path.realpath(root), 'projects')):
+            return found, 1, False
+        with os.scandir(projects) as folders:
+            for d in folders:
+                if clock() >= until:
+                    return sorted(found, reverse=True), links, True
+                if _real(d.path) != os.path.normcase(os.path.join(os.path.realpath(projects),
+                                                                  d.name)):
+                    links += 1
+                    continue
+                if not (store.is_encoded(d.name) and d.is_dir(follow_symlinks=False)):
+                    continue
+                try:
+                    with os.scandir(d.path) as entries:
+                        for f in entries:
+                            ref, ext = os.path.splitext(f.name)
+                            # `agent-*` are a subagent's own file
+                            if ext != '.jsonl' or not store.is_encoded(ref) \
+                                    or ref.startswith('agent-'):
+                                continue
+                            if looked >= most or clock() >= until:
+                                return sorted(found, reverse=True), links, True
+                            looked += 1
+                            try:
+                                st = f.stat(follow_symlinks=False)
+                            except OSError:
+                                continue
+                            if stat.S_ISLNK(st.st_mode):
+                                links += 1
+                            elif stat.S_ISREG(st.st_mode) and st.st_size:
+                                found.append((st.st_mtime, ref, f.path))
+                except OSError:
+                    continue
+        return sorted(found, reverse=True), links, False
+
+    def head(self, path):
+        """(title, cwd) from the start of one listed file, or None when it is not a
+        person's conversation: an Archeus call, a subagent's, nothing said, or no
+        folder it could be found by again."""
+        from claude_sessions import paths, sessions, transcripts
+        folder = os.path.normcase(os.path.basename(os.path.dirname(path)))
+        title, first, cwd, said, after_first, side = '', '', '', False, 0, None
+        for obj in transcripts.iter_json(path, max_bytes=HEAD_BYTES):
+            if obj.get('entrypoint') == 'sdk-cli':
+                return None
+            at = obj.get('cwd')
+            if not cwd and isinstance(at, str) and os.path.normcase(
+                    paths.encode_component(at)) == folder:
+                cwd = at
+            if obj.get('type') == 'ai-title':
+                got = obj.get('title') or obj.get('aiTitle') or obj.get('content')
+                title = got.strip() if isinstance(got, str) else title
+            msg = obj.get('message')
+            role = msg.get('role') if isinstance(msg, dict) else None
+            if role in ('user', 'assistant') and side is None:
+                side = obj.get('isSidechain') is True
+                if side:            # a subagent's file opens with one; a conversation does not
+                    return None
+            if role in ('user', 'assistant') and not obj.get('isMeta') \
+                    and not obj.get('isSidechain'):
+                for text in sessions._extract_texts(obj):
+                    if not text or transcripts.INJECTED.match(text):
+                        continue
+                    if role == 'user' and sessions.is_headless_text(text):
+                        return None
+                    said = True
+                    if role == 'user' and not first and sessions._good_text(text):
+                        first = text
+            after_first += bool(first)
+            if cwd and (title and said or after_first >= HEAD_RECORDS):
+                break
+        # a drive letter only on Windows: looking at a UNC folder would log on to that machine
+        if not (said and cwd) or not base._absolute(cwd):
+            return None
+        return title or first, cwd
 
 
 # ── pi ──────────────────────────────────────────────────────────────────────

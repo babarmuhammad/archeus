@@ -948,6 +948,19 @@ def session_transcript(req):
     return 200, req.api.sessions.transcript(req.params['id'], offset, shown)
 
 
+def outside_conversations(req):
+    try:
+        offset = max(0, int(_one(req.query, 'offset') or 0))
+    except ValueError:
+        raise Refused(400, 'bad_request') from None
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+    return 200, req.api.sessions.outside(
+        req.params['id'], shown, folder=_one(req.query, 'folder') or '',
+        word=_one(req.query, 'q') or '', offset=offset,
+        deleted=_one(req.query, 'deleted') in ('1', 'true'))
+
+
 def session_file_versions(req):
     with req.api.db.read() as conn:
         shown = _read_homes(req, conn)
@@ -1562,6 +1575,8 @@ ROUTES = (
     Route('GET', '/v1/sessions/{id}', get_session, 'observe', None, None, 'Session'),
     Route('GET', '/v1/sessions/{id}/brief', session_brief, 'observe', None, None,
           'SessionBrief'),
+    Route('GET', '/v1/accounts/{id}/conversations', outside_conversations, 'control', None,
+          None, 'OutsideConversations'),
     Route('GET', '/v1/sessions/{id}/transcript', session_transcript, 'control', None, None,
           'SessionTranscript'),
     Route('GET', '/v1/sessions/{id}/file-versions', session_file_versions, 'control', None,
@@ -1687,7 +1702,7 @@ _NAMED = {
         'POST /v1/projects/{id}/hide', 'GET /v1/folders',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
-        'GET /v1/sessions/{id}/transcript',
+        'GET /v1/sessions/{id}/transcript', 'GET /v1/accounts/{id}/conversations',
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available',
@@ -1712,6 +1727,7 @@ PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'autho
 QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/sessions': ('project', 'mission', 'state'),
          '/v1/sessions/{id}/transcript': ('offset',),
+         '/v1/accounts/{id}/conversations': ('folder', 'q', 'offset', 'deleted'),
          '/v1/sessions/{id}/file-versions/diff': ('file', 'from_v', 'to_v'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),

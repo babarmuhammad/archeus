@@ -105,6 +105,7 @@ def test_a_claude_code_transcript_is_found_from_the_session_and_read(core, tmp_p
     home = tmp_path / 'Claude-Home'
     account = _post(core, '/v1/accounts', {'harness_id': 'fake_a', 'label': 'Cc',
                                            'auth_kind': 'api_key', 'home_ref': str(home)})
+    FakeSessions('fake_a').write('abc-123', [])     # a session is recorded only if it is there
     r = _post(core, '/v1/sessions', {'harness_id': 'fake_a', 'cwd': str(tmp_path),
                                      'account_id': account.json()['id'],
                                      'provider_session_ref': 'abc-123'})

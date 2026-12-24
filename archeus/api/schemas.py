@@ -954,6 +954,19 @@ TYPES = {
     'SessionList': {'type': 'object', 'properties': {
         'sessions': {'type': 'array', 'items': {'ref': 'Session'}}},
         'required': ['sessions']},
+    'OutsideConversations': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'unsupported', 'no_folder', 'unreadable']},
+        'conversations': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'ref': {'type': 'string'}, 'title': {'type': 'string'},
+            'folder': {'type': 'string'}, 'last_used': {'type': 'string'},
+            'folder_gone': {'type': 'boolean'},
+            'project_id': {'type': 'string', 'nullable': True},
+            'project': {'type': 'string', 'nullable': True}},
+            'required': ['ref', 'title', 'folder', 'last_used', 'folder_gone', 'project_id',
+                         'project']}},
+        'next_offset': {'type': 'integer', 'nullable': True}, 'cut': {'type': 'boolean'},
+        'deleted': {'type': 'integer'}, 'links': {'type': 'integer'}},
+        'required': ['status', 'conversations', 'next_offset', 'cut', 'deleted', 'links']},
     'SessionTranscript': {'type': 'object', 'properties': {
         'status': {'type': 'string', 'enum': ['ok', 'none', 'gone', 'unreadable', 'too_large']},
         'messages': {'type': 'array', 'items': {'type': 'object', 'properties': {
@@ -1506,7 +1519,8 @@ CREATE_SESSION = {'type': 'object', 'properties': {
     'provider_session_ref': _S, 'account_id': ID_NULL, 'project_id': ID_NULL,
     'mission_id': ID_NULL,
     'model': _S, 'effort': _S, 'idempotency_key': KEY},
-    'required': ['harness_id', 'cwd', 'idempotency_key']}
+    # cwd may be left out only with a provider_session_ref: Core reads it from the account
+    'required': ['harness_id', 'idempotency_key']}
 RESUME_SESSION = {'type': 'object', 'properties': {
     'request_id': ID, 'model': _S, 'effort': _S,
     'deliver_brief': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},

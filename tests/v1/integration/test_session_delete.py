@@ -111,6 +111,8 @@ def test_delete_needs_admin(core, tmp_path):
 @pytest.mark.parametrize('closed', [False, True])
 def test_another_record_of_the_same_conversation_keeps_the_file(core, tmp_path, closed):
     s = _closed(core, tmp_path)
+    # where file names are case-sensitive the upper-case name needs its own file
+    FakeSessions('fake_a').write(s['provider_session_ref'].upper(), [('user', 'x')])
     again = _post(core, '/v1/sessions', {'harness_id': 'fake_a', 'cwd': str(tmp_path),
                                          'provider_session_ref': s['provider_session_ref'].upper()})
     assert again.status == 200, again.body
