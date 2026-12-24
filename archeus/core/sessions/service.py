@@ -70,15 +70,17 @@ SIGN_IN = {'claude_code': ('claude', 'Claude Code', 'Type /login in it, sign in,
 #: all the window is given of Core's environment: what a terminal and a browser sign-in
 #: need. An allow list, because the names of secrets cannot be guessed
 _PROXY_ENV = frozenset(('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY'))
-_CERT_ENV = frozenset(('NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'))
+_CERT_ENV = frozenset(('NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+                       'CODEX_CA_CERTIFICATE'))
 _WINDOWS_ENV = frozenset((
     'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP',
     'USERPROFILE', 'USERNAME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
     'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMMONPROGRAMFILES',
-    'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'OS', 'PROCESSOR_ARCHITECTURE'))
+    'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432', 'OS', 'PROCESSOR_ARCHITECTURE',
+    'CLAUDE_CODE_GIT_BASH_PATH'))
 _POSIX_ENV = frozenset((
     'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'TERM', 'TMPDIR',
-    'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS'))
+    'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'BROWSER'))
 #: macOS and most Linux terminals are started through a launcher that ends at once, so
 #: the window cannot be watched: a second press this soon opens no second one
 SIGN_IN_AGAIN_S = 15

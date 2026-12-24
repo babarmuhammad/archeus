@@ -70,12 +70,13 @@ Archeus open one. In Claude Code, type `/login`, sign in, then exit. Codex runs
 login again** where the account shows it.
 
 Archeus never sees, reads or stores your password, code or token. Of Core's
-environment the window gets only what a terminal and a browser sign-in need (such
-as `PATH`, your home and temporary folders and the display), the account's folder
-variable, and your proxy and certificate settings (`HTTP_PROXY`, `HTTPS_PROXY`,
-`NO_PROXY`, `ALL_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`,
-`SSL_CERT_DIR`). A proxy address that holds a password goes along with them.
-Nothing else of it is handed over.
+environment the window gets only what a terminal and a browser sign-in need
+(such as `PATH`, your home and temporary folders, the display, and your choice
+of browser or of Git Bash), the account's folder variable, and your proxy and
+certificate settings (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `ALL_PROXY`,
+`NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `CODEX_CA_CERTIFICATE`).
+A proxy address that holds a password goes along with them. Nothing else of it
+is handed over.
 
 On macOS, Terminal starts your own shell, so the window has what your shell
 profile sets, not what Core was started with. Archeus removes only the tools' own
