@@ -30,6 +30,11 @@ def test_pipe_path_is_local_pipe_from_broker_name():
     assert not name.isdigit()
 
 
+def test_the_pipe_admits_core_s_user_only_never_the_containers_sid():
+    assert spec.pipe_acl() == {'allow': (('core-user', 0x12019F),), 'inherit': False}
+    assert spec.pipe_sddl('S-1-5-21-1') == 'D:P(A;;GRGW;;;S-1-5-21-1)'
+
+
 def test_capabilities_are_empty_and_no_internet_client():
     assert spec.CAPABILITIES == ()
     assert 'internetClient' not in repr(spec.pipe_acl())

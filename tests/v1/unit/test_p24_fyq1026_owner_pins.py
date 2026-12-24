@@ -5,9 +5,9 @@ of System32 on PATH, so child 1 can plant a program that child 2 resolves. Recom
 the bin entry (the launch uses the absolute staged path) or put System32 first; this changes the
 PATH pinned by test_nd0_probe.py::test_..._child_env, so the owner decides.
 
-OWNER T-2557 F4: appcontainer_spec.pipe_acl returns English sentences, not an ACE set, so nothing
-can check a NULL DACL or an AppContainer-SID allow. Recommendation: return the ACE tuples from
-isolation's constants once the AppContainer SID is derivable, or raise NotImplementedError until then."""
+OWNER T-2557 F4: appcontainer_spec.pipe_acl states the one admitted entry as data (Core's own
+user; appcontainer_pipe reads the object's list back against it, ADR-0054 open point 2), but no
+forbidden principals. Recommendation: none needed for the pipe, which refuses every other list."""
 import json
 import types
 from pathlib import Path
@@ -26,8 +26,8 @@ def test_the_child_path_holds_no_child_writable_directory(tmp_path):
     assert str(root / 'bin') not in P.child_env(root, 1)['PATH']
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: pipe_acl is prose, not an ACE set a checker can '
-                   'compare; no deny set means no NULL DACL or AppContainer-SID check')
+@pytest.mark.xfail(strict=True, reason='OWNER: pipe_acl states the one admitted entry but no '
+                   'forbidden principals')
 def test_the_pipe_acl_states_its_forbidden_principals_as_data():
     acl = spec.pipe_acl()
     assert isinstance(acl.get('forbid_sids'), tuple) and acl['forbid_sids']

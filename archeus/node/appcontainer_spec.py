@@ -14,13 +14,23 @@ CAPABILITIES = ()
 ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA')
 
 
+#: FILE_GENERIC_READ | FILE_GENERIC_WRITE: what GR and GW of pipe_sddl are expected to map to
+#: on a pipe (from memory; N-b2 compared the SDDL text, not the raw mask)
+PIPE_RIGHTS = 0x12019F
+
+
 def pipe_path(b, nonce):
     return '\\\\.\\pipe\\' + broker.pipe_name(b, nonce)
 
 
 def pipe_acl():
-    return {'admit': "this execution's AppContainer SID (derived, not built here)",
-            'deny': 'everyone else'}
+    """One entry, for Core's own user. The container's SID is not admitted: Core opens both
+    ends and hands the client end to one program (owner Q474, Q487; probes N-c2, N-b2)."""
+    return {'allow': (('core-user', PIPE_RIGHTS),), 'inherit': False}
+
+
+def pipe_sddl(user_sid):
+    return 'D:P(A;;GRGW;;;%s)' % user_sid
 
 
 def launch_spec(argv, cwd, env):

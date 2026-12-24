@@ -73,6 +73,22 @@ def _folder_of(api, sid_text):
             api.CoTaskMemFree(folder)
 
 
+@contextlib.contextmanager
+def _inheritable(api, handle):
+    """*handle* (None: nothing) is inheritable inside the block and private after it, however
+    it ends. A restore that Windows refuses raises with the handle still inheritable: the caller
+    closes it before any other process creation."""
+    if handle is None:
+        yield
+        return
+    try:
+        _check(api.SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT),
+               'SetHandleInformation')
+        yield
+    finally:
+        _check(api.SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0), 'SetHandleInformation')
+
+
 def _open_stream(api, handle, mode):
     """A binary file over *handle*, which it takes: a failure closes it."""
     try:
@@ -158,7 +174,7 @@ class NativeBindings:
 
     # ── the launch ──
 
-    def create_suspended(self, job, argv, env, cwd, sid):
+    def create_suspended(self, job, argv, env, cwd, sid, extra=None):
         argv = [os.fspath(a) for a in argv]
         cwd = os.fspath(cwd)
         if job is None:
@@ -169,6 +185,8 @@ class NativeBindings:
             raise ValueError('the program is an absolute path to an .exe')
         if any('\0' in text for text in (*argv, cwd)):
             raise ValueError('NUL in the arguments or the working directory')
+        if extra is not None and not (type(extra) is int and extra > 0):
+            raise ValueError('the extra handle is a handle value')
         command = c.create_unicode_buffer(subprocess.list2cmdline(argv))
         environment = environment_block(env)    # always passed: none would inherit Core's
         api = w32.api()
@@ -196,7 +214,8 @@ class NativeBindings:
             capabilities = w32.SECURITY_CAPABILITIES(package_sid, None,
                                                      len(appcontainer_spec.CAPABILITIES), 0)
             jobs = (HANDLE * 1)(job)
-            inherited = (HANDLE * 3)(*child_ends)
+            handles = child_ends if extra is None else [*child_ends, extra]
+            inherited = (HANDLE * len(handles))(*handles)
             entries = ((w32.ATTR_SECURITY_CAPABILITIES, c.byref(capabilities),
                         c.sizeof(capabilities)),
                        (w32.ATTR_JOB_LIST, jobs, c.sizeof(jobs)),
@@ -220,12 +239,13 @@ class NativeBindings:
             startup.startup.stdin, startup.startup.stdout, startup.startup.stderr = child_ends
             startup.attributes = c.cast(attributes, PTR)
             info = ProcessInformation()
-            _check(api.CreateProcessW(argv[0], command, None, None, True, CREATION_FLAGS,
-                                      environment, cwd, c.byref(startup), c.byref(info)),
-                   'CreateProcessW')
-            undo.callback(api.CloseHandle, info.process)
-            undo.callback(api.CloseHandle, info.thread)
-            undo.callback(self._abandon, api, info.process, info.pid)
+            with _inheritable(api, extra):
+                _check(api.CreateProcessW(argv[0], command, None, None, True, CREATION_FLAGS,
+                                          environment, cwd, c.byref(startup), c.byref(info)),
+                       'CreateProcessW')
+                undo.callback(api.CloseHandle, info.process)
+                undo.callback(api.CloseHandle, info.thread)
+                undo.callback(self._abandon, api, info.process, info.pid)
 
             times = [FileTime() for _ in range(4)]
             _check(api.GetProcessTimes(info.process, *(c.byref(t) for t in times)),
