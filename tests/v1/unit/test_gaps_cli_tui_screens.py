@@ -771,7 +771,7 @@ def test_pairing_code_its_seconds_and_its_two_kinds_of_reach():
     # with a url it says how to open it, without one it names the missing host.
     app, core = make_app({endpoints.list_devices(): {'devices': []},
                           endpoints.sync(): sync_view()})
-    app.ui['pairing'] = {'expires_in': 120, 'deadline': time.monotonic() + 90,
+    app.ui['pairing'] = {'expires_in': 120, 'deadline': time.monotonic() + 89.9,
                          'scopes': ['observe', 'control', 'approve'],
                          'url': 'https://core.example/pair'}
     doc = render(app, SC.devices)
