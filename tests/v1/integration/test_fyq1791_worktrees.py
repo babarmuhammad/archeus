@@ -2,6 +2,7 @@
 `control`, masked and bounded."""
 
 import builtins
+import hashlib
 import json
 import os
 import subprocess
@@ -189,6 +190,15 @@ def test_a_git_folder_that_is_a_junction_is_not_followed(core, tmp_path):
     subprocess.run(['cmd', '/c', 'mklink', '/J', str(side / '.git'), str(main / '.git')],
                    check=True, capture_output=True)
     assert by_name(core, rid)['side']['state'] == 'unreadable'
+
+
+def test_a_dot_git_that_is_a_junction_names_no_git_folder(tmp_path):
+    from archeus.core.world import worktrees
+    main = repo(tmp_path / 'main')
+    (tmp_path / 'folder').mkdir()
+    subprocess.run(['cmd', '/c', 'mklink', '/J', str(tmp_path / 'folder' / '.git'),
+                    str(main / '.git')], check=True, capture_output=True)
+    assert worktrees._gitdir(str(main)) and worktrees._gitdir(str(tmp_path / 'folder')) is None
 
 
 def test_two_worktrees_that_changed_one_file_are_named(core, tmp_path):
@@ -491,12 +501,11 @@ def test_new_files_are_found_without_git_walking_the_folder(core, tmp_path):
     outside = tmp_path / 'outside'
     write(outside, 'named-outside.txt', 'n\n')
     junction(side / 'joined', outside)
-    got = listed(core, rid)
-    assert got.json()['new_files_counted'] is False
-    assert by_name(core, rid)['side']['changed'] == 0
     notes = [t.split(': ', 1)[1] for k, t in texts(diff(core, rid, tid, 'working'))
              if t.startswith('New file, not tracked yet')]
     assert sorted(notes) == ['deep/er/new.txt', 'new.txt']
+    assert listed(core, rid).json()['new_files_counted'] is False
+    assert by_name(core, rid)['side']['changed'] == 0
 
 
 @pytest.mark.parametrize('line', ['[include]\n\tpath = %s\n', '  [IncludeIf "gitdir:x"]\npath=%s\n',
@@ -581,8 +590,8 @@ def test_every_git_process_of_a_list_gets_only_the_time_that_is_left(core, tmp_p
     def noting(real):
         def call(argv, *a, **kw):
             if 'git' in os.path.basename(argv[0]).lower() and kw.get('timeout'):
-                time.sleep(0.2)                      # a slow repository
                 ends.append(time.monotonic() + kw['timeout'])
+                time.sleep(0.2)                      # a slow repository
             return real(argv, *a, **kw)
         return call
     monkeypatch.setattr(subprocess, 'run', noting(subprocess.run))
@@ -728,3 +737,32 @@ def test_the_files_of_a_comparison_are_bounded_as_its_text_is(core, tmp_path, mo
     monkeypatch.setattr(worktrees, 'DIFF_FILES', 1)
     got = diff(core, rid, tid, 'working').json()
     assert [f['name'] for f in got['files']] == ['a.txt'] and got['files_omitted'] == 1
+
+
+def rename_in_index(index, old, new):
+    """An index name no git command would write: patched in the bytes, checksum redone."""
+    data = index.read_bytes()[:-20]
+    assert len(old) == len(new) and data.count(old.encode()) == 1
+    data = data.replace(old.encode(), new.encode())
+    index.write_bytes(data + hashlib.sha1(data).digest())
+
+
+@pytest.mark.parametrize('form', ['relative', 'drive'])
+def test_a_name_in_the_index_that_leads_out_is_not_looked_at(core, tmp_path, form):
+    main, side, rid, tid = side_of(core, tmp_path)
+    write(tmp_path / 'outside', 'f', 'content from outside\n')
+    bad = '..\\outside\\f' if form == 'relative' else str(tmp_path / 'outside' / 'f').replace('\\', '/')
+    if form == 'relative':
+        bad = 'sub\\..\\' + bad
+    held = 'P' * len(bad)
+    if len(held) > 200:
+        pytest.skip('the temporary folder is too deep to name a file of this length')
+    write(side, held, 'x\n')
+    git(side, 'add', held)
+    rename_in_index(main / '.git' / 'worktrees' / 'side' / 'index', held, bad)
+    got, shown = listed(core, rid), diff(core, rid, tid, 'working')
+    for of in ('staged', 'branch'):
+        assert 'from outside' not in body(diff(core, rid, tid, of))
+    assert 'from outside' not in body(got, shown)
+    assert shown.json()['status'] == 'unreadable'
+    assert by_name(core, rid)['side']['state'] == 'unreadable'

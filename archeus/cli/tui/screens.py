@@ -905,7 +905,7 @@ def worktrees_page(app, doc, rid):
                             ', '.join(o['files']), ' and %d more' % more if more else ''),
                          indent=4)
     if d['trees_cut']:
-        doc.hint('Only the first %d worktrees are listed.' % d['bounds']['trees'])
+        doc.hint('Only the %d most recently used worktrees are listed.' % d['bounds']['trees'])
     if d['time_cut']:
         doc.hint('Reading stopped at %d seconds, so some worktrees are not read.'
                  % d['bounds']['seconds'])

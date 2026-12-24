@@ -248,6 +248,14 @@ def _session(t, deadline, body):
     return got
 
 
+def _leads_out(name):
+    """Whether an index name could open something git's own commands would never have
+    written: whoever writes the index's bytes can put any name in it."""
+    return any(part in ('', '.', '..') or part.lower() == '.git' or part[-1] in '. '
+               or ':' in part or '\\' in part or folders._DEVICE.match(part)
+               for part in name.split('/'))
+
+
 def _index(root, ask):
     """(tracked names, submodule names, folders behind a link) from the index alone, so it
     is known what git may not look into before it looks at anything; None when unreadable."""
@@ -262,9 +270,9 @@ def _index(root, ask):
             modules.add(name)
     linked, judged = set(), set()
     for name in sorted(tracked):
-        parts = name.split('/')
-        if '..' in parts:
+        if _leads_out(name):
             return None
+        parts = name.split('/')
         # every folder on the way, outermost first, never one below a link
         for n in range(1, len(parts) + (name in modules)):
             folder = '/'.join(parts[:n])

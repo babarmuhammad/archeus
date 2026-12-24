@@ -82,7 +82,7 @@ function List({ repo }: { repo: string }) {
                 </li>
               ))}
             </ul>
-            {d.trees_cut ? <p className="hint">Only the first {d.bounds.trees} worktrees are listed.</p> : null}
+            {d.trees_cut ? <p className="hint">Only the {d.bounds.trees} most recently used worktrees are listed.</p> : null}
             {d.time_cut ? <p className="hint">Reading stopped at {d.bounds.seconds} seconds, so some worktrees are not read.</p> : null}
             {d.overlaps_unknown.length ? <p className="hint">Git could not say what {d.overlaps_unknown.length === 1 ? 'one worktree' : `${d.overlaps_unknown.length} worktrees`} changed, so shared files may be missing.</p> : null}
           </>
