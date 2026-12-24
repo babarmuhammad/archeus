@@ -154,11 +154,13 @@ def as_read_back(sddl):
 
 class Fake:
     def __init__(self, tmp, container=None, raise_at=None, extra_file=False, wrong=None,
-                 write_nothing=False, hang=0, stuck=False):
+                 write_nothing=False, hang=0, stuck=False,
+                 first_marks=False, tamper=False):
         self.tmp, self.raise_at, self.extra_file = tmp, raise_at, extra_file
         self.wrong, self.write_nothing = wrong or {}, write_nothing
         self.argv, self.empty_snapshot = [], False
         self.hang, self.stuck, self.hosts = hang, stuck, []
+        self.first_marks, self.tamper, self.ran = first_marks, tamper, []
         self.container = container or DENIED
         self.log, self.dacls, self.count, self.procs = [], {}, {}, []
 
@@ -255,7 +257,16 @@ class Fake:
         self.argv.append(list(proc['argv'][1:]))
         if proc['argv'][1] == 'host' and self.hang:
             self.hang, proc['hung'] = self.hang - 1, True
+            if self.first_marks:
+                for path in (proc['argv'][3], proc['argv'][5]):
+                    with open(path, 'ab') as f:
+                        f.write(b'NE-HOST\n')
+                self.write_nothing = True
             return
+        if proc['argv'][1] == 'container' and self.tamper:
+            Path(proc['argv'][0]).write_bytes(b'changed from inside')
+        if proc['argv'][1] == 'host':
+            self.ran.append(Path(proc['argv'][0]).read_bytes())
         _, role, link, o, through, own, out_dir = proc['argv']
         said = self.container if role == 'container' else dict.fromkeys(P.CODES, 0)
         for path in (link, o, through, own):
@@ -343,6 +354,37 @@ def test_a_control_that_never_ends_is_inconclusive_after_two(tmp_path, helper):
     assert rec['verdict'] == INCONCLUSIVE and 'control: the helper ended with None' in rec['reasons']
     assert [e[1] for e in b.log if e[0] == 'create'] == ['container', 'host', 'host']
     assert rec['checks']['leftovers'] == []
+
+
+def test_only_the_last_control_s_markers_count(tmp_path, helper):
+    c = run(tmp_path, helper, hang=1, first_marks=True)[1]
+    assert c['verdict'] == INCONCLUSIVE
+    c = c['checks']['control']
+    assert (c['exit'], c['written'], c['own_written']) == (0, False, False)
+
+
+def test_the_control_runs_the_named_program_not_the_copy_a_container_can_change(tmp_path, helper):
+    b, rec = run(tmp_path, helper, tamper=True)
+    assert b.ran == [helper.read_bytes()] and rec['checks']['control']['exit'] == 0
+
+
+def test_a_control_copy_that_differs_is_never_started(tmp_path, helper, monkeypatch):
+    real = shutil.copyfile
+
+    def other(src, dst, **kw):
+        real(src, dst, **kw)
+        if 'host' in os.path.basename(os.path.dirname(str(dst))):
+            Path(dst).write_bytes(b'something else')
+    monkeypatch.setattr(shutil, 'copyfile', other)
+    b, rec = run(tmp_path, helper)
+    assert rec['verdict'] == INCONCLUSIVE and rec['checks']['leftovers'] == []
+    assert [e[1] for e in b.log if e[0] == 'create'] == ['container']
+
+
+def test_a_control_that_cannot_start_is_on_record(tmp_path, helper):
+    rec = run(tmp_path, helper, raise_at=('resume', 2))[1]
+    (one,) = rec['checks']['control']['tries']
+    assert one['exit'] is None and one['printed'].startswith('not read')
 
 
 def test_no_second_control_beside_one_that_could_not_be_ended(tmp_path, helper):

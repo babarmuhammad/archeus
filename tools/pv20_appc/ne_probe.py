@@ -247,7 +247,11 @@ def marks(path, role):
     try:
         return path.read_bytes().count(('NE-%s\n' % role).upper().encode('ascii'))
     except OSError:
-        return 0
+        return None
+
+
+def more(after, before):
+    return after is not None and before is not None and after > before
 
 
 def start_helper(b, job, sid, home, helper, role, procs, facts, fx):
@@ -263,7 +267,8 @@ def start_helper(b, job, sid, home, helper, role, procs, facts, fx):
         b.terminate(proc)
         raise
     procs.append(proc)
-    facts['identity'] = b.identity_of(proc) == ((1, sid) if sid else (0, ''))
+    facts['identity'] = b.identity_of(proc) == (
+        (1, sid) if role == 'container' else (0, ''))
     b.resume(proc)
     facts['exit'] = b.wait(proc, HELPER_S)
     if facts['exit'] is not None:
@@ -277,29 +282,42 @@ def start_helper(b, job, sid, home, helper, role, procs, facts, fx):
     said = facts['report'] = parse_report(report.read_text(errors='replace')) \
         if report.is_file() else {}
     facts['codes'] = {a: number(said.get(a)) for a in CODES}
-    facts['written'] = marks(p['o'], role) > before['o']
-    facts['own_written'] = marks(p['own'], role) > before['own']
+    facts['written'] = more(marks(p['o'], role), before['o'])
+    facts['own_written'] = more(marks(p['own'], role), before['own'])
 
 
-def control(b, helper, procs, facts, fx):
+def printed(home):
+    try:
+        text = (home / 'host.out').read_text(errors='replace')
+    except OSError as exc:
+        return 'not read: %s' % type(exc).__name__
+    for secret, plain in ((str(home), '<control folder>'), (os.path.expanduser('~'), '<home>')):
+        text = text.replace(secret, plain)
+    return text[:2000]
+
+
+def control(b, source, wanted, procs, facts, fx):
     """The same outside the container, from a folder and a Job of its own. One that does not
-    end is ended and started one more time (Q498); every try is on record."""
+    end is ended and started one more time (Q498); every try is on record. *source* is the
+    program the owner named, not the copy in the profile folder: a container can write there."""
     tries = facts['tries'] = []
     for _ in range(CONTROL_TRIES):
         home = b.make_host_folder()
         fx.setdefault('host', []).append(home)
+        print('control folder %s' % home.name, flush=True)
         (home / 'tmp').mkdir()
         own = home / 'ne_helper.exe'
-        shutil.copyfile(helper, str(own))
-        if sha256_of(own) != sha256_of(helper):
+        shutil.copyfile(source, str(own))
+        if sha256_of(own) != wanted:
             raise ProbeStepError('the copied helper differs', 0)
         job, one = b.create_job(), {}
         try:
             start_helper(b, job, None, home, str(own), 'host', procs, one, fx)
         finally:
             b.close_job(job)
+            tries.append(dict({k: one.get(k) for k in ('exit', 'report', 'state')},
+                              printed=printed(home)))
         facts.update(one)
-        tries.append({k: one.get(k) for k in ('exit', 'report', 'state')})
         if one['exit'] is not None:
             return
         if b.wait(procs[-1], ENDED_S) is None:
@@ -307,13 +325,13 @@ def control(b, helper, procs, facts, fx):
         procs[-1]['done'] = True
 
 
-def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx):
+def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx, source, wanted):
     if tag == 'main':
         print('profile %s' % pipe[:-len(tag) - 1], flush=True)
         build(b, sid, fx)
         start_helper(b, job, sid, root, helper, 'container', procs, facts, fx)
     else:
-        control(b, helper, procs, facts, fx)
+        control(b, source, wanted, procs, facts, fx)
 
 
 def answer(name, path):
@@ -402,7 +420,7 @@ def run_ne(b, helper, helper_sha256, record):
         record['priority'] = 'not lowered: %s' % type(exc).__name__
 
     def body(*args):
-        run_helper(*args, fx)
+        run_helper(*args, fx, helper, helper_sha256)
 
     try:
         nc2_probe.run_contained(b, helper, helper_sha256, record, probe='N-e',
@@ -522,9 +540,18 @@ def native_bindings():
         def state_of(self, proc):
             import psutil           # its handle is still open, so the number is still its own
             p = psutil.Process(proc['pid'])
-            return {'status': p.status(), 'cpu_s': round(sum(p.cpu_times()[:2]), 2),
-                    'threads': p.num_threads(), 'children': [c.name() for c in p.children(True)],
-                    'modules': sorted({os.path.basename(m.path) for m in p.memory_maps()})}
+            out = {}
+            for name, read in (
+                    ('status', p.status), ('cpu_s', lambda: round(sum(p.cpu_times()[:2]), 2)),
+                    ('threads', p.num_threads),
+                    ('children', lambda: [c.name() for c in p.children(True)]),
+                    ('modules', lambda: sorted({os.path.basename(m.path)
+                                                for m in p.memory_maps()}))):
+                try:
+                    out[name] = read()
+                except Exception as exc:
+                    out[name] = 'not read: %s' % type(exc).__name__
+            return out
 
         def make_dir(self, path, sddl):
             with_attributes(sddl, lambda sa: check(CreateDirectoryW(str(path), sa),

@@ -571,14 +571,14 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 
 This run is not repeated without the owner's word (section 8.2). Nothing is switched on or off because of it.
 
-A check outside this probe (Q497, 2026-12-24) started the same helper three times outside any container, through the same start calls, in a temporary folder. Each ended in 0.2 seconds or less with all six accesses done. The fault did not come back.
+A check outside this probe (Q497, 2026-12-24) started the same helper three times outside any container, through the same start calls, in a temporary folder. Each ended in 0.2 seconds or less with all six accesses done. The fault did not come back. The check did not repeat the folder, the label, the access lists, the priority or the contained start of the first run.
 
 ### 7.1 Rules for the second run (Q498, 2026-12-24)
 
 The owner allowed one more run after two changes. Everything else in section 7 stays: the contained helper, every PASS condition, every FAIL line.
 
-1. **The control has a place of its own.** It runs from a new temporary folder `archeus-ne-host-<random>` with its own copy of the helper (same SHA-256), its own report and working folder and its own kill-on-close Job. It shares nothing with the contained helper but W and O.
-2. **A control that does not end is started one more time.** If it has not ended after 30 seconds, its state is recorded (status, processor time, number of threads, names of its child programs and loaded modules), and closing its Job ends it. Only when it has ended is the control started again, once. A control that ended, whatever it reported, is never started again, and neither is the contained helper.
+1. **The control has a place of its own.** It runs from a new temporary folder `archeus-ne-host-<random>` with its own copy of the helper (made from the program the owner named, not from the copy in the profile folder, and checked against the approved SHA-256), its own report and working folder and its own kill-on-close Job. It shares nothing with the contained helper but W and O.
+2. **A control that does not end is started one more time.** If it has not ended after 30 seconds, its state is recorded (status, processor time, number of threads, names of its child programs and loaded modules) with what it printed, and closing its Job ends it. Only when it has ended is the control started again, once. A control that ended, whatever it reported, is never started again, and neither is the contained helper.
    - Both starts are in the record (`tries`). The conditions on the control are judged on the last one, and only a marker added by that start counts.
    - Two controls that do not end, or a first one that cannot be ended, are INCONCLUSIVE.
    - Why this does not make a PASS easier to get wrongly: the control only shows that the same accesses work without a container. What the container got is measured once, before it.
