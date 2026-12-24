@@ -73,7 +73,7 @@ def test_find_a_session_and_continue_a_mission(browser, sessions_core, tmp_path,
     link.get_by_role('button', name='Continue mission').press('Enter')
     link.get_by_role('button', name='Change').wait_for()
     check(tc.http('GET', '/v1/sessions/' + one['id']).json()['mission_id'] == mid, 'linked')
-    check('Repair the lamp' in link.inner_text(), 'it says which mission')
+    wait(page, lambda: 'Repair the lamp' in link.inner_text(), what='it says which mission')
     check(not _overflows(page), 'the page is not wider than the window')
     _shot(page, 'session-link-%d' % width)
     link.get_by_label('Mission').select_option(label='Not for a mission')
