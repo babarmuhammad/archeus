@@ -10,6 +10,7 @@ import pytest
 from archeus.api import auth
 from archeus.core.domain import ids
 from archeus.core.world import merge, worktrees
+from archeus.node import local
 from archeus.node.local import LocalNode
 
 from v1.integration.test_execution_http import _post
@@ -20,25 +21,34 @@ pytestmark = pytest.mark.skipif(sys.platform != 'win32',
                                 reason='Core runs git in a project repository on Windows only')
 
 
+#: the real one, kept before the fixture below replaces it
+PERSON_ENV = getattr(local, '_person_env', None)
+
+
 @pytest.fixture(autouse=True)
-def unhurried(monkeypatch):
+def unhurried(monkeypatch, tmp_path):
     """A loaded test machine must not turn a preview into "time limit reached": the limit has
-    its own test."""
+    its own test. And Core asks the person's own git for a few settings: the person here is
+    *tmp_path*, never whoever runs the tests."""
     monkeypatch.setattr(merge, 'SECONDS', 120)
+    env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
+    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), GIT_ATTR_NOSYSTEM='1',
+               GIT_CONFIG_SYSTEM=str(tmp_path / 'system.gitconfig'))
+    monkeypatch.setattr(local, '_person_env', lambda: dict(env), raising=False)
 
 
 class Person:
     """The person's own git: their global configuration, which Core's git never reads."""
 
     def __init__(self, base, config=''):
-        self.config = base / 'person.gitconfig'
+        self.config = base / '.gitconfig'
         self.config.write_text(config)
 
-    def git(self, cwd, *args, check=True):
+    def git(self, cwd, *args, check=True, stdin=b''):
         env = dict(os.environ, GIT_CONFIG_GLOBAL=str(self.config), GIT_CONFIG_NOSYSTEM='1')
         r = subprocess.run(['git', '-c', 'user.name=p', '-c', 'user.email=p@example.invalid',
                             '-c', 'commit.gpgsign=false', *args], cwd=str(cwd), env=env,
-                           capture_output=True, stdin=subprocess.DEVNULL, check=check)
+                           capture_output=True, input=stdin, check=check)
         return r.stdout.decode('utf-8', 'replace')
 
     def status(self, cwd):
@@ -122,8 +132,9 @@ def events(tc):
 
 
 def files_of(root):
+    # .archeus is Core's own folder, written whenever it likes
     return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*')
-            if p.is_file() and '.git' not in p.relative_to(root).parts}
+            if p.is_file() and not {'.git', '.archeus'} & set(p.relative_to(root).parts)}
 
 
 def refused(tc, person, main, rid, why, tree=None):
@@ -347,13 +358,23 @@ def test_refused_a_file_of_ones_own_in_the_way_even_an_ignored_one(core, tmp_pat
 CRLF = '[core]\n\tautocrlf = true\n'
 
 
-def test_refused_line_endings_set_only_in_the_persons_own_settings(core, tmp_path):
+@pytest.mark.parametrize('where', ['global', 'system'])
+def test_line_endings_set_only_in_the_persons_own_settings_are_written_as_theirs(
+        core, tmp_path, where):
     person, main, _side, rid = make(core, tmp_path, config=CRLF)
     assert (main / 'a.txt').read_bytes() == b'one\r\ntwo\r\n'
-    for f in ('a.txt', 'b.txt'):            # a stat git trusts must not hide it
+    if where == 'system':
+        (tmp_path / 'system.gitconfig').write_text(CRLF)
+        person.config.write_text('')
+    for f in ('a.txt', 'b.txt'):            # a stat git trusts must not hide them
         os.utime(main / f, (1000, 1000))
     person.git(main, 'update-index', '-q', '--refresh')
-    refused(core, person, main, rid, 'core.autocrlf')
+    person.config.write_text(CRLF if where == 'global' else '')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert (main / 'a.txt').read_bytes() == b'one\r\ntwo\r\nthree\r\n'
+    assert (main / 'new.txt').read_bytes() == b'new\r\n'
+    person.config.write_text(CRLF)
     assert person.status(main) == ''
 
 
@@ -437,44 +458,21 @@ def test_a_conflict_names_the_files_and_changes_nothing(core, tmp_path):
     assert not (main / '.git' / 'MERGE_HEAD').exists() and not events(core)
 
 
-def _foresaw_nothing(monkeypatch):
-    """The preview misses a conflict, as when something moves under it."""
-    real = merge._foreseen
-    monkeypatch.setattr(merge, '_foreseen', lambda path, into_head, head: (
-        real(path, into_head, into_head)))
-
-
-def test_a_conflict_met_by_the_merge_itself_is_rolled_back(core, tmp_path, monkeypatch):
-    person, main, _side, rid = _clashing(core, tmp_path)
-    before = files_of(main), person.head(main)
-    _foresaw_nothing(monkeypatch)
-    tree, p = looked(core, rid)
-    r = press(core, rid, body(p, tree)).json()
-    assert (r['outcome'], r['files']) == ('conflict', ['a.txt']), r
-    assert (files_of(main), person.head(main)) == before
-    assert person.status(main) == '' and not events(core)
-
-
-@pytest.mark.parametrize('broken', ['--abort', 'merge', 'head'])
+@pytest.mark.parametrize('broken', ['merge', 'head'])
 def test_what_cannot_be_confirmed_is_said_so(core, tmp_path, monkeypatch, broken):
-    from archeus.node import local
-    if broken == '--abort':
-        person, main, _side, rid = _clashing(core, tmp_path)
-        _foresaw_nothing(monkeypatch)
-    else:
-        person, main, _side, rid = make(core, tmp_path)
+    person, main, _side, rid = make(core, tmp_path)
     tree, p = looked(core, rid)
-    real = local._project_git
+    real, ran = local._project_git, []
 
     def fails(root, args, *a, **k):
-        if broken == '--abort' and '--abort' in args:
+        if '--ff-only' in args:
+            ran.append(1)
+            if broken == 'merge':
+                return None                  # a timeout answers so
+        if broken == 'head' and ran and 'symbolic-ref' in args and '--ff-only' not in args:
             return None
-        if broken == 'merge' and 'merge' in args and '--no-ff' in args:
-            return None                      # a timeout answers so
         return real(root, args, *a, **k)
     monkeypatch.setattr(local, '_project_git', fails)
-    if broken == 'head':
-        monkeypatch.setattr(LocalNode, 'git_head', staticmethod(lambda w: None))
     r = press(core, rid, body(p, tree))
     assert r.status == 200 and r.json()['outcome'] == 'unconfirmed', r.json()
     says = r.json()['says'].lower()
@@ -504,7 +502,6 @@ def test_a_merge_opened_by_the_person_after_the_reads_is_never_aborted(core, tmp
 
 def test_a_merge_opened_as_git_is_asked_is_left_and_not_confirmed(core, tmp_path,
                                                                   monkeypatch):
-    from archeus.node import local
     person, main, _side, rid = make(core, tmp_path)
     person.git(main, 'branch', 'other')
     other = tmp_path / 'other'
@@ -514,7 +511,7 @@ def test_a_merge_opened_as_git_is_asked_is_left_and_not_confirmed(core, tmp_path
     real = local._project_git
 
     def theirs_first(root, args, *a, **k):
-        if 'merge' in args and '--no-ff' in args:
+        if '--ff-only' in args:
             person.git(main, 'merge', '-q', '--no-ff', '--no-commit', 'other')
         return real(root, args, *a, **k)
     monkeypatch.setattr(local, '_project_git', theirs_first)
@@ -522,22 +519,6 @@ def test_a_merge_opened_as_git_is_asked_is_left_and_not_confirmed(core, tmp_path
     assert r.status == 200 and r.json()['outcome'] == 'unconfirmed', r.json()
     assert (main / '.git' / 'MERGE_HEAD').read_text().strip() == person.head(other)
     assert (main / 'o.txt').exists() and not events(core)
-
-
-def test_the_guarded_merge_leaves_an_open_merge_in_a_persons_checkout(tmp_path):
-    person = Person(tmp_path)
-    main = tmp_path / 'r'
-    main.mkdir()
-    person.git(main, 'init', '-q', '-b', 'main')
-    commit(person, main, {'a.txt': 'a\n'})
-    person.git(main, 'checkout', '-q', '-b', 'other')
-    commit(person, main, {'o.txt': 'o\n'})
-    rev = person.head(main)
-    person.git(main, 'checkout', '-q', 'main')
-    person.git(main, 'merge', '-q', '--no-ff', '--no-commit', 'other')
-    with pytest.raises(OSError):
-        LocalNode.git_merge(str(main), rev, 'm', into='main')
-    assert (main / '.git' / 'MERGE_HEAD').exists() and (main / 'o.txt').exists()
 
 
 # ── rule 6: one at a time; rule 8: the repository's merge options ──
@@ -566,3 +547,410 @@ def test_the_repositorys_merge_options_do_not_change_what_is_merged(core, tmp_pa
     assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
     assert (main / 'new.txt').exists() and person.status(main) == ''
     assert person.head(side) in person.git(main, 'log', '-1', '--format=%P')
+
+
+# ── review round: what a person could lose ──
+
+def plumbed(person, main, entries, branch='side'):
+    """A commit on *branch* whose tree adds *entries* (name: bytes or a nested dict), made
+    with git's plumbing so that no name has to exist on this disk."""
+    def tree(at, entries):
+        rows = {}
+        if at:
+            for line in person.git(main, 'ls-tree', '-z', at).split('\0')[:-1]:
+                meta, name = line.split('\t', 1)
+                rows[name] = meta
+        for name, what in entries.items():
+            if isinstance(what, dict):
+                rows[name] = '040000 tree ' + tree(None, what)
+            else:
+                oid = person.git(main, 'hash-object', '-w', '--stdin', stdin=what).strip()
+                rows[name] = '100644 blob ' + oid
+        return person.git(main, 'mktree', '-z', stdin=''.join(
+            '%s\t%s\0' % (meta, name) for name, meta in rows.items()).encode()).strip()
+    new = person.git(main, 'commit-tree', tree(branch + '^{tree}', entries), '-p', branch,
+                     '-m', 'plumbed').strip()
+    person.git(main, 'update-ref', 'refs/heads/' + branch, new)
+
+
+def seen(tc, rid, tree=None):
+    got = preview(tc, rid, tree or tree_of(tc, rid))
+    assert got.status == 200, got.json()
+    return got.json()
+
+
+def untouched(tc, person, main, rid, sent, why):
+    before = files_of(main), person.head(main)
+    r = press(tc, rid, sent)
+    assert r.status == 409 and why in r.json()['detail']['why'], r.json()
+    assert (files_of(main), person.head(main)) == before and not events(tc)
+
+
+def test_an_ignored_file_made_after_the_reads_is_not_overwritten(core, tmp_path, monkeypatch):
+    person, main, _side, rid = make(core, tmp_path,
+                                    files={'a.txt': 'one\n', '.gitignore': 'secret.env\n'},
+                                    theirs={'secret.env': 'theirs\n'})
+    tree, p = looked(core, rid)
+    head, real = person.head(main), merge._looked
+
+    def then_made(*a, **k):
+        got = real(*a, **k)
+        write(main, 'secret.env', 'PRECIOUS\n')
+        return got
+    monkeypatch.setattr(merge, '_looked', then_made)
+    r = press(core, rid, body(p, tree))
+    assert (main / 'secret.env').read_bytes() == b'PRECIOUS\n'
+    assert r.status == 409 and 'Nothing was changed' in r.json()['detail']['why'], r.json()
+    assert person.head(main) == head and not events(core)
+
+
+def test_a_name_that_only_python_folds_into_a_tracked_one_is_still_ones_own(core, tmp_path):
+    person, main, _side, rid = make(
+        core, tmp_path, files={'strasse.txt': 'tracked\n', '.gitignore': 'stra\u00dfe.txt\n'},
+        theirs={'stra\u00dfe.txt': 'theirs\n'})
+    write(main, 'stra\u00dfe.txt', 'PRECIOUS\n')
+    refused(core, person, main, rid, 'e.txt')
+    assert (main / 'stra\u00dfe.txt').read_bytes() == b'PRECIOUS\n'
+
+
+def test_no_program_named_in_the_repository_settings_runs(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    commit(person, main, {'m.txt': 'm\n'})      # signed below: it must keep a parent
+    raw = person.git(main, 'cat-file', 'commit', 'HEAD')
+    head, _, message = raw.partition('\n\n')
+    signed = '%s\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n abc\n -----END PGP SIGNATURE-----' \
+        '\n\n%s' % (head, message)
+    new = person.git(main, 'hash-object', '-t', 'commit', '-w', '--stdin',
+                     stdin=signed.encode()).strip()
+    person.git(main, 'update-ref', 'refs/heads/main', new)
+    ran = tmp_path / 'ran'
+    write(tmp_path, 'gpg.sh', '#!/bin/sh\necho x > "%s"\n' % ran.as_posix())
+    person.git(main, 'config', 'log.showSignature', 'true')
+    person.git(main, 'config', 'gpg.program', (tmp_path / 'gpg.sh').as_posix())
+    person.git(main, 'log', '-1', 'HEAD', check=False)
+    assert ran.exists(), 'the trap itself does not work'
+    ran.unlink()
+    LocalNode.project_git(str(main), ['log', '-1', 'HEAD'])
+    assert not ran.exists()
+    p = seen(core, rid)
+    assert p['status'] == 'ok', p['why']
+    assert press(core, rid, body(p, tree_of(core, rid))).json()['outcome'] == 'merged'
+    assert not ran.exists()
+
+
+@pytest.mark.parametrize('name', ['..\\..\\outside\\mine.txt', 'C:mine.txt', 'a?b', 'dot.',
+                                  'aux', 'git~1'])
+def test_a_name_windows_cannot_safely_hold_is_refused_before_it_is_looked_at(
+        core, tmp_path, monkeypatch, name):
+    person, main, _side, rid = make(core, tmp_path / 'deep')
+    write(tmp_path, 'outside/mine.txt', 'mine\n')
+    plumbed(person, main, {name: {'hooks': {'x': b'x\n'}}} if name == 'git~1'
+            else {name: b'theirs\n'})
+    person.git(main, 'config', 'core.protectNTFS', 'false')
+    looked_at, real = [], os.lstat
+
+    def spy(path, *a, **k):
+        looked_at.append(str(path))
+        return real(path, *a, **k)
+    monkeypatch.setattr(os, 'lstat', spy)
+    p = seen(core, rid)
+    monkeypatch.setattr(os, 'lstat', real)
+    assert p['status'] == 'refused' and 'safely' in p['why'], p
+    assert name not in p['why']
+    assert not [x for x in looked_at if x.endswith(name)], looked_at
+    assert not (main / '.git' / 'hooks' / 'x').exists()
+
+
+def test_a_nested_repository_named_out_of_the_folder_is_not_looked_at(core, tmp_path):
+    person, main, side, rid = make(core, tmp_path / 'deep')
+    elsewhere = side / 'x' / 'elsewhere'
+    elsewhere.mkdir(parents=True)
+    person.git(elsewhere, 'init', '-q')
+    person.git(side, 'config', 'core.protectNTFS', 'false')
+    person.git(side, 'update-index', '--add', '--cacheinfo',
+               '160000,%s,x\\elsewhere' % person.head(main))
+    p = seen(core, rid)
+    assert p['status'] == 'refused' and 'safely' in p['why'], p
+
+
+def test_the_guarded_call_pins_the_name_protections(core, tmp_path):
+    person, main, _side, _rid = make(core, tmp_path)
+    for key in ('core.protectNTFS', 'core.protectHFS'):
+        person.git(main, 'config', key, 'false')
+        r = LocalNode.project_git(str(main), ['config', '--bool', '--get', key])
+        assert r.stdout.strip() == 'true', key
+
+
+TEN = ''.join('line %d\n' % n for n in range(10))
+
+
+@pytest.mark.parametrize('rule', ['-merge', 'binary', 'merge=ours'])
+def test_a_merge_attribute_is_not_merged_over(core, tmp_path, rule):
+    person, main, _side, rid = make(core, tmp_path, attrs='*.lock %s\n' % rule,
+                                    files={'x.lock': TEN},
+                                    theirs={'x.lock': TEN.replace('line 9', 'theirs')})
+    commit(person, main, {'x.lock': TEN.replace('line 0', 'mine')})
+    refused(core, person, main, rid, 'merge')
+
+
+def test_a_merge_attribute_on_a_file_one_side_changed_does_not_refuse(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path, attrs='*.lock -merge\n',
+                                    files={'x.lock': TEN},
+                                    theirs={'x.lock': TEN.replace('line 9', 'theirs')})
+    assert looked(core, rid)[1]['status'] == 'ok'
+
+
+@pytest.mark.parametrize('where, rule', [
+    ('set', '*.big filter=up'), ('default', '*.big filter=up'), ('set', '*.big text eol=crlf'),
+    ('set', '*.big -merge')])
+def test_refused_attributes_in_the_persons_own_files(core, tmp_path, where, rule):
+    person, main, _side, rid = make(core, tmp_path, theirs={'x.big': 'big\n'})
+    path = tmp_path / ('mine.attributes' if where == 'set' else '.config/git/attributes')
+    write(tmp_path, str(path.relative_to(tmp_path)), '# a comment\n%s\n' % rule)
+    if where == 'set':
+        person.config.write_text('[core]\n\tattributesFile = %s\n' % path.as_posix())
+    refused(core, person, main, rid, 'your own git attributes')
+
+
+def test_attributes_of_ones_own_that_change_no_byte_do_not_refuse(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    write(tmp_path, '.config/git/attributes', '*.doc diff=word\n')
+    assert looked(core, rid)[1]['status'] == 'ok'
+
+
+def test_the_persons_git_is_asked_without_any_git_variable_of_cores(monkeypatch, tmp_path):
+    monkeypatch.setenv('GIT_CONFIG_GLOBAL', str(tmp_path / 'x'))
+    monkeypatch.setenv('GIT_DIR', str(tmp_path))
+    monkeypatch.setenv('HOME', str(tmp_path))
+    env = PERSON_ENV()
+    assert env['HOME'] == str(tmp_path) and not [k for k in env if k.startswith('GIT_')], env
+
+
+def test_refused_a_text_file_git_would_write_with_crlf_for_the_person(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path, attrs='*.txt text=auto\n',
+                                    files={'a.bin': b'\0'}, theirs={'n.txt': 'x\n'})
+    refused(core, person, main, rid, 'text')
+
+
+def test_a_picture_marked_binary_is_merged(core, tmp_path):
+    png = b'\x89PNG\r\n\x1a\n\0\0\n'
+    person, main, _side, rid = make(core, tmp_path, attrs='*.png binary\n',
+                                    theirs={'p.png': png}, files={'a.bin': b'\0'},
+                                    config=CRLF)
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert (main / 'p.png').read_bytes() == png and person.status(main) == ''
+
+
+def test_refused_when_the_main_worktree_is_not_a_folder_of_the_project(core, tmp_path):
+    person = Person(tmp_path)
+    main, side = tmp_path / 'repo', tmp_path / 'side'
+    main.mkdir()
+    person.git(main, 'init', '-q', '-b', 'main')
+    commit(person, main, {'a.txt': 'a\n'})
+    person.git(main, 'worktree', 'add', '-q', '-b', 'side', str(side))
+    commit(person, side, {'n.txt': 'n\n'})
+    r = _post(core, '/v1/projects', {'name': 'only-side', 'root_paths': [str(side)]})
+    assert r.status == 200, r.json()
+    rid = core.http('GET', '/v1/projects/%s' % r.json()['project']['id']).json()[
+        'repositories'][0]['id']
+    refused(core, person, main, rid, 'not inside one of this project')
+
+
+def test_the_confirmation_names_the_folder_written_to(core, tmp_path):
+    _person, _main, _side, rid = make(core, tmp_path, name='written-here')
+    p = looked(core, rid)[1]
+    assert 'written-here' in p['confirm'], p['confirm']
+
+
+def test_a_tag_named_like_a_branch_changes_nothing(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    person.git(main, 'tag', 'main')
+    person.git(main, 'tag', 'side', 'side')
+    tree, p = looked(core, rid)
+    r = press(core, rid, body(p, tree))
+    assert r.status == 200 and r.json()['outcome'] == 'merged', r.json()
+
+
+def test_a_key_used_again_for_another_merge_stops_before_git(core, tmp_path):
+    person, main, side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+    assert press(core, rid, dict(body(p, tree), idempotency_key='k')).json()['outcome'] == 'merged'
+    commit(person, side, {'more.txt': 'more\n'})
+    head = person.head(main)
+    tree, p = looked(core, rid)
+    r = press(core, rid, dict(body(p, tree), idempotency_key='k'))
+    assert r.status == 400 and person.head(main) == head, r.json()
+
+
+def test_a_merge_that_could_not_be_recorded_is_still_said_to_be_merged(core, tmp_path,
+                                                                       monkeypatch):
+    person, main, _side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+
+    def broken(tx, **kw):
+        raise RuntimeError('disk full')
+    monkeypatch.setattr(merge, 'record', broken)
+    r = press(core, rid, body(p, tree))
+    assert r.status == 200, r.json()
+    got = r.json()
+    assert (got['outcome'], got['commit']) == ('merged', person.head(main)), got
+    assert 'not recorded in Archeus' in got['says']
+
+
+def test_a_commit_with_another_tree_is_not_taken_for_the_merge(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+    other = person.git(main, 'commit-tree', 'main^{tree}', '-p', 'main', '-p', 'side', '-m',
+                       'archeus: merge branch side').strip()
+    person.git(main, 'update-ref', 'refs/heads/main', other)
+    untouched(core, person, main, rid, body(p, tree), 'Nothing to merge')
+
+
+def test_the_preview_reads_only_what_the_index_does_not_remember(core, tmp_path, monkeypatch):
+    person, main, _side, rid = make(core, tmp_path)
+    for f in ('a.txt', 'b.txt'):
+        os.utime(main / f, (1000, 1000))
+    person.git(main, 'update-index', '-q', '--refresh')
+    real, hashed = local._project_git, []
+
+    def spy(root, args, *a, **k):
+        if 'hash-object' in args:
+            hashed.append(k.get('stdin') or '')
+        return real(root, args, *a, **k)
+    monkeypatch.setattr(local, '_project_git', spy)
+    tree, p = looked(core, rid)
+    assert p['status'] == 'ok' and 'b.txt' not in ''.join(hashed), hashed
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert 'b.txt' in ''.join(hashed), hashed
+
+
+def test_refused_a_path_too_long_for_the_persons_git(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    plumbed(person, main, {'d' * 90: {'e' * 90: {'f' * 90: b'deep\n'}}})
+    refused(core, person, main, rid, 'core.longpaths')
+    person.git(main, 'config', 'core.longpaths', 'true')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert person.status(main) == ''
+
+
+def test_worktree_configuration_without_its_file_is_said_as_it_is(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    tree = tree_of(core, rid)
+    person.git(main, 'config', 'extensions.worktreeConfig', 'true')
+    p = seen(core, rid, tree)
+    assert p['status'] == 'refused' and 'config.worktree' in p['why'], p
+    assert 'repository inside' not in p['why'].lower(), p
+
+
+def test_the_repositorys_merge_log_does_not_add_to_the_message(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    person.git(main, 'config', 'merge.log', 'true')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert person.git(main, 'log', '-1', '--format=%B').strip() == 'archeus: merge branch side'
+
+
+# ── guards a removal of which no test noticed ──
+
+def test_refused_a_filled_repository_in_the_source(core, tmp_path):
+    person, main, side, rid = make(core, tmp_path)
+    inner = side / 'inner'
+    inner.mkdir()
+    person.git(inner, 'init', '-q')
+    commit(person, inner, {'i.txt': 'i\n'})
+    person.git(side, 'add', 'inner')
+    refused(core, person, main, rid, 'repository inside')
+
+
+@pytest.mark.parametrize('what', ['junction', 'file'])
+def test_refused_something_of_ones_own_where_a_folder_must_be(core, tmp_path, what):
+    import _winapi
+    person, main, _side, rid = make(core, tmp_path,
+                                    files={'a.txt': 'a\n', '.gitignore': 'newdir\n'},
+                                    theirs={'newdir/x.txt': 'theirs\n'})
+    if what == 'file':
+        write(main, 'newdir', 'PRECIOUS\n')
+    else:
+        (tmp_path / 'elsewhere').mkdir()
+        _winapi.CreateJunction(str(tmp_path / 'elsewhere'), str(main / 'newdir'))
+    refused(core, person, main, rid, 'in the way')
+
+
+def test_a_source_that_moves_between_the_read_and_the_merge_stops_it(core, tmp_path,
+                                                                     monkeypatch):
+    person, main, side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+    head, real = person.head(main), merge._looked
+
+    def then_moved(*a, **k):
+        got = real(*a, **k)
+        commit(person, side, {'late.txt': 'late\n'})
+        return got
+    monkeypatch.setattr(merge, '_looked', then_moved)
+    r = press(core, rid, body(p, tree))
+    assert r.status == 409 and 'moved' in r.json()['detail']['why'], r.json()
+    assert person.head(main) == head
+
+
+def test_refused_a_target_with_an_equals_sign_and_a_head_that_is_not_hex(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+    for head in ('', 'HEAD~1__'):        # an empty one would agree with any commit
+        r = press(core, rid, dict(body(p, tree), head=head))
+        assert r.status == 400, r.json()
+    assert person.head(main) == p['into_head']
+    person.git(main, 'branch', '-m', 'a=b')
+    assert '=' in seen(core, rid)['why']
+
+
+def test_only_a_user_device_is_recorded_as_merging():
+    from types import SimpleNamespace
+
+    from archeus.core.application import errors
+    with pytest.raises(errors.NotPermitted):
+        merge.record(None, actor=SimpleNamespace(kind='agent_run'), repository_id='r',
+                     tree='t', head='h', into='main', into_head='i',
+                     derived={'branch': 'side', 'commit': 'c'})
+
+
+def test_a_directory_rename_does_not_move_a_new_file(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path, files={'d/a.txt': 'a\n' * 5},
+                                    theirs={'d/new.txt': 'n\n'})
+    person.git(main, 'config', 'merge.directoryRenames', 'true')
+    person.git(main, 'mv', 'd', 'e')
+    person.git(main, 'commit', '-qm', 'renamed')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert (main / 'd' / 'new.txt').exists() and not (main / 'e' / 'new.txt').exists()
+
+
+def test_refused_a_missions_folder_under_archeus_home(core, tmp_path, monkeypatch):
+    from archeus.infra import paths
+    person, main, side, rid = make(core, tmp_path)
+    mid = 'mission_01J0000000000000000000000A'
+    folder = os.path.join(paths.archeus_home(), 'worktrees', mid.split('_')[1], '_mission')
+    os.makedirs(os.path.dirname(folder))
+    person.git(main, 'worktree', 'move', str(side), folder)
+    monkeypatch.setattr(merge, '_open_missions', lambda conn: [mid])
+    trees = core.http('GET', '/v1/repositories/%s/worktrees' % rid).json()['trees']
+    other = next(t['id'] for t in trees if not t['main'])
+    assert 'in use' in seen(core, rid, other)['why']
+
+
+def test_an_edit_made_after_the_reads_is_not_stashed_away(core, tmp_path, monkeypatch):
+    person, main, _side, rid = make(core, tmp_path)
+    person.git(main, 'config', 'merge.autoStash', 'true')
+    tree, p = looked(core, rid)
+    head, real = person.head(main), merge._looked
+
+    def then_edited(*a, **k):
+        got = real(*a, **k)
+        write(main, 'a.txt', 'MINE\n')
+        return got
+    monkeypatch.setattr(merge, '_looked', then_edited)
+    r = press(core, rid, body(p, tree))
+    assert r.status == 409 and 'Nothing was changed' in r.json()['detail']['why'], r.json()
+    assert (main / 'a.txt').read_bytes() == b'MINE\n' and person.head(main) == head
+    assert not person.git(main, 'stash', 'list') and not events(core)

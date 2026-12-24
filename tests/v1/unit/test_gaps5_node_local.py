@@ -19,6 +19,7 @@ STATUS = ['status', '--ignore-submodules=dirty', '--untracked-files=normal']
 VERSION_OK = 'git version 2.49.0'
 ATTRS = b'.git/info/attributes\n'
 PINS = ('core.hooksPath=', 'core.fsmonitor=false', 'core.attributesFile=', 'core.excludesFile=',
+        'log.showSignature=false', 'core.protectNTFS=true', 'core.protectHFS=true',
         'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
         'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0',
         'maintenance.auto=false', 'core.longpaths=true')

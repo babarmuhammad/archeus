@@ -1076,7 +1076,7 @@ def merge_block(app, doc, rid, tree):
             lambda key, v: app.core.post(endpoints.merge_worktree(rid), {
                 'tree': tree, 'head': x['head'], 'into': x['into'], 'into_head': x['into_head'],
                 'idempotency_key': key}, timeout=MERGE_SECONDS),
-            confirm=x['confirm'], ident='merge:' + tree,
+            confirm=x['confirm'], ident='merge:%s:%s:%s' % (tree, x['head'], x['into_head']),
             done=lambda out, v: app.ui.__setitem__('merged', (tree, out['says'])),
             reread=(endpoints.repository_worktrees(rid),))
 

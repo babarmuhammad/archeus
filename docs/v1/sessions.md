@@ -297,19 +297,27 @@ branch are not removed. If a branch or commit has moved since you looked, nothin
 is done. Conflicts are named and nothing is changed: resolve them in a terminal.
 To judge a merge, git does run in the two checkouts, and it may add objects to
 the repository's store; no file, branch or index is changed until you confirm.
-If git does not finish as asked, the answer says the outcome is not confirmed:
-look with `git status` and `git log` before anything else.
+Archeus makes the commit from exactly what it showed and then only moves the
+branch to it, so git stops if a file is in the way or was changed meanwhile, and
+the answer says nothing was changed. If git does not finish as asked, the answer
+says the outcome is not confirmed: look with `git status` and `git log` before
+anything else.
 
-Git runs here with the repository's own settings only, so Archeus refuses what it
-would write differently from your own git, and says why: tracked changes or an
+Git runs here with the repository's own settings only. Your own `core.autocrlf`
+and `core.eol` are read and applied where the repository sets none, so line
+endings come out as your git writes them. Everything else Archeus would write
+differently from your git it refuses, and says why: tracked changes or an
 unfinished merge, rebase, cherry-pick, revert or bisect in the main worktree; a
 file that git does not track (an ignored one too) where the merge would write; a
-`.gitattributes` filter (Git LFS among them), `ident`, `working-tree-encoding` or
-a line-ending setting that changes what is written; Windows line endings that come
-from your global git settings (set `git config core.autocrlf true` in the
-repository to merge it here); a submodule or nested repository; a worktree that
-an execution or an unfinished mission uses; and, for now, any computer that is
-not Windows.
+`.gitattributes` filter (Git LFS among them), `ident`, `working-tree-encoding`
+or line-ending rule that changes what is written, or a `merge` rule for a file
+both branches changed; your own global or system attributes files when they set
+any of these; a file name Windows cannot safely hold; a path too long for your
+git without `core.longpaths` in the repository; a main worktree that is not in a
+folder of the project (add that folder first); a submodule or nested repository;
+a worktree that an execution or an unfinished mission uses; and, for now, any
+computer that is not Windows. Settings your git applies only under conditions on
+the repository's folder (`includeIf`) are not seen.
 
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The

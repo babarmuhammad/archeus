@@ -29,11 +29,18 @@ OPEN = ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-m
 ATTRIBUTES = ('filter', 'working-tree-encoding', 'ident', 'eol', 'text', 'crlf')
 UNCONFIRMED = ('Outcome not confirmed: git did not finish the merge as asked. Look at the '
                'repository (git status, git log) before doing anything else.')
+MESSAGE = 'archeus: merge branch '
+#: Windows' limits without core.longpaths: a file's path, and a folder's
+MAX_PATH, MAX_DIR = 260, 248
+UNSAFE_NAME = ('A file in that branch has a name Windows cannot safely hold (it would leave the '
+               'folder, or Windows or git keeps it for itself): merge in a terminal.')
 
 _busy, _lock = set(), threading.Lock()
 #: seconds a preview has (the terminal reads with a 10 s limit); a merge has no limit of its own
 SECONDS = 8
 _BY = contextvars.ContextVar('merge_preview_by', default=None)
+#: the person's line-ending settings, for the git calls of one request
+_PINS = contextvars.ContextVar('merge_pins', default=())
 
 
 INSIDE = ('There is a repository inside a worktree (a submodule or a nested clone): merge it '
@@ -52,14 +59,21 @@ def _open_missions(conn):
 
 
 def recorded(conn, repo_id):
-    """(folder, live executions, unfinished missions) from Core's records."""
+    """(folder, live executions, unfinished missions, project folders) from Core's records."""
     path, executions, _sessions = worktrees.recorded(conn, repo_id)
-    return path, executions, _open_missions(conn)
+    from ...infra.db import rows
+    repo = rows.get(conn, entities.Repository, repo_id).entity
+    project = rows.get(conn, entities.Project, repo.project_id).entity
+    return path, executions, _open_missions(conn), tuple(project.root_paths)
+
+
+def _run(path, *args, stdin=None, timeout=60):
+    from ...node.local import LocalNode         # local: top-level loads subprocess
+    return LocalNode.project_git(path, [*_PINS.get(), *args], stdin, _BY.get(), timeout)
 
 
 def _git(path, *args, stdin=None, codes=(0,)):
-    from ...node.local import LocalNode         # local: top-level loads subprocess
-    r = LocalNode.project_git(path, list(args), stdin, _BY.get())
+    r = _run(path, *args, stdin=stdin)
     if r is None or r.returncode not in codes:
         raise _Refused('Git could not read the repository.')
     return r.stdout
@@ -71,15 +85,41 @@ def _names(out):
 
 def _head(path):
     """(branch or '', commit or '') of the checkout at *path*."""
-    return (_git(path, 'symbolic-ref', '-q', '--short', 'HEAD', codes=(0, 1)).strip(),
+    ref = _git(path, 'symbolic-ref', '-q', 'HEAD', codes=(0, 1)).strip()
+    # the full name: a tag named like the branch makes the short one `heads/<name>`
+    return (ref[len('refs/heads/'):] if ref.startswith('refs/heads/') else '',
             _git(path, 'rev-parse', '-q', '--verify', 'HEAD', codes=(0, 1)).strip())
 
 
-def _changed(path):
+def _remembered(path, gitdir):
+    """The tracked files whose size and time are what the index remembers."""
+    try:
+        written = os.lstat(os.path.join(gitdir, 'index')).st_mtime_ns
+    except OSError:
+        return set()
+    out = _git(path, 'ls-files', '-s', '-z', '--debug').encode('utf-8', 'replace')
+    at, same = 0, set()
+    while at < len(out):
+        head = worktrees._ENTRY.match(out, at)
+        info = head and worktrees._STAT.match(out, head.end())
+        if not info:
+            return same
+        at = info.end()
+        name = head[4].decode('utf-8', 'replace')
+        meta = (int(info[1]) * 10 ** 9 + int(info[2]), int(info[3]), int(info[4], 16))
+        try:
+            if worktrees._unchanged(os.lstat(os.path.join(path, name)), meta, written):
+                same.add(name)
+        except OSError:
+            pass
+    return same
+
+
+def _changed(path, skip=frozenset()):
     """(the tracked files that differ from HEAD, those of them that differ in line endings
-    only, every tracked name). Contents are compared, not git's remembered size and time, which would hide a
-    checkout that Core's git reads otherwise than the person's."""
-    # ponytail: every tracked file is read each time; keep what was hashed if this gets slow
+    only, every tracked name). Contents are compared, except of the files in *skip*: git's
+    remembered size and time would hide a checkout Core's git reads otherwise than the
+    person's, so the press skips none."""
     entries = [(e.split(), name) for e, _, name in
                (x.partition('\t') for x in _names(_git(path, 'ls-files', '-s', '-z')))]
     if any(meta[0] == '160000' and os.path.lexists(os.path.join(path, name, '.git'))
@@ -101,6 +141,7 @@ def _changed(path):
                            'in a terminal.')
     there = [(oid, n) for oid, n in files if os.path.isfile(os.path.join(path, n))]
     changed.update(n for _, n in set(files) - set(there))
+    there = [(oid, n) for oid, n in there if n not in skip]
     got = _git(path, 'hash-object', '--stdin-paths',
                stdin=''.join(n + '\n' for _, n in there)).split() if there else []
     if len(got) != len(there):
@@ -132,10 +173,19 @@ def _foreseen(path, into_head, head):
     return tree, list(dict.fromkeys(conflicts))
 
 
+def _as_windows(name):
+    """*name* as Windows compares it: upper case one character at a time (ß stays ß)."""
+    return ''.join(c.upper() if len(c.upper()) == 1 else c for c in name)
+
+
+def _unsafe(name):
+    return '\ufffd' in name or any(paths.refused_component(p) for p in name.split('/'))
+
+
 def _in_the_way(path, written, names):
     """The first of the paths the merge writes where a file that is not git's stands, or a
     link leads elsewhere: git overwrites an ignored file without a word."""
-    tracked = {n.casefold() for n in names}
+    tracked = {_as_windows(n) for n in names}
     for letter, name in written:
         parts = name.split('/')
         for n in range(1, len(parts) + 1):
@@ -146,7 +196,7 @@ def _in_the_way(path, written, names):
                 break
             if worktrees._is_link(st):
                 return part
-            if part.casefold() in tracked:
+            if _as_windows(part) in tracked:
                 continue
             if n < len(parts) and os.path.isdir(os.path.join(path, part)):
                 continue
@@ -155,23 +205,96 @@ def _in_the_way(path, written, names):
     return None
 
 
+def _config(path, key, *how):
+    return _git(path, 'config', *how, '--get', key, codes=(0, 1)).strip().lower()
+
+
+def _attributes(path, source, names, *attributes):
+    got = _git(path, 'check-attr', '--source=' + source, '-z', '--stdin', *attributes,
+               stdin=''.join(n + '\0' for n in names)).split('\0')
+    return zip(got[::3], got[1::3], got[2::3])
+
+
+def _binary(path, tree, name):
+    return '\0' in _git(path, 'cat-file', 'blob', '%s:%s' % (tree, name))
+
+
 def _would_write_otherwise(path, tree, names):
     """(attribute, file) for the first file the merge writes whose bytes a setting changes."""
     if not names:
         return None
-    crlf = _git(path, 'config', '--get', 'core.autocrlf', codes=(0, 1)).strip().lower() \
-        in ('true', 'yes', 'on', '1')
-    got = _git(path, 'check-attr', '--source=' + tree, '-z', '--stdin', *ATTRIBUTES,
-               stdin=''.join(n + '\0' for n in names)).split('\0')
-    for name, attribute, value in zip(got[::3], got[1::3], got[2::3]):
+    # a key with no value means true
+    autocrlf = _git(path, 'config', '--get', 'core.autocrlf', codes=(0, 1))
+    autocrlf = (autocrlf.strip().lower() or 'true') if autocrlf else 'false'
+    crlf = autocrlf in ('true', 'yes', 'on', '1')
+    # what a text file gets on Windows when autocrlf does not decide
+    native = not crlf and autocrlf != 'input' \
+        and _config(path, 'core.eol') in ('', 'native', 'crlf')
+    found = list(_attributes(path, tree, names, *ATTRIBUTES))
+    eols = {name for name, attribute, value in found
+            if attribute == 'eol' and value != 'unspecified'}
+    for name, attribute, value in found:
         if value == 'unspecified':
             continue
-        if (attribute in ('filter', 'working-tree-encoding', 'ident') and value != 'unset'
-                or attribute == 'eol' and value == ('lf' if crlf else 'crlf')
-                or attribute in ('text', 'crlf') and value == 'unset' and crlf
-                or attribute == 'crlf' and value == 'input' and crlf):
+        if attribute in ('filter', 'working-tree-encoding', 'ident') and value != 'unset' \
+                or attribute == 'eol' and value == ('lf' if crlf else 'crlf'):
+            return attribute, name
+        if attribute in ('text', 'crlf') and (
+                value == 'unset' and crlf or value == 'input' and crlf
+                or value in ('set', 'auto') and native and name not in eols) \
+                and not _binary(path, tree, name):
             return attribute, name
     return None
+
+
+def _own_settings(path):
+    """Ask the person's git for what Core's git does not read: their line endings are
+    passed on to this request's calls where the repository sets none, and attributes of
+    theirs that change what is written or merged refuse it."""
+    from ...node.local import LocalNode
+    got = LocalNode.person_git_settings(path, ('core.autocrlf', 'core.eol'))
+    if got is None:
+        raise _Refused('Your own git settings could not be read: merge in a terminal.')
+    values, files = got
+    for text in files:
+        for line in text.splitlines():
+            if not line.lstrip().startswith('#') and any(
+                    w.lstrip('-!').split('=')[0] in ATTRIBUTES + ('merge', 'binary')
+                    for w in line.split()[1:]):
+                raise _Refused('One of your own git attributes files (global or system) sets '
+                               'how files are written or merged. Archeus does not apply it: '
+                               'merge in a terminal.')
+    pins = []
+    for key, value in values.items():
+        if value is not None and not _git(path, 'config', '--get', key, codes=(0, 1)):
+            if not re.fullmatch('[A-Za-z0-9]*', value):
+                raise _Refused('Your own %s setting could not be read.' % key)
+            pins += ['-c', '%s=%s' % (key, value or 'true')]
+    _PINS.set(tuple(pins))
+
+
+def _unreadable(record, what):
+    """What git could not read, with the one cause known to look like something else."""
+    try:
+        common = os.path.join(record, 'commondir')
+        if os.path.isfile(common):
+            with open(common, 'rb') as f:
+                common = os.path.join(record, f.read().decode().strip())
+        else:
+            common = record
+        with open(os.path.join(common, 'config'), 'rb') as f:
+            on = b'worktreeconfig' in f.read().lower()
+    except OSError:
+        on = False
+    hint = ' (this repository has extensions.worktreeConfig on, and there is no ' \
+        'config.worktree file for it; create an empty one, or merge in a terminal)' \
+        if on and not os.path.isfile(os.path.join(record, 'config.worktree')) else ''
+    return _Refused('Git could not read %s%s.' % (what, hint))
+
+
+def _inside(folder, root):
+    folder, root = (_as_windows(os.path.realpath(p)) for p in (folder, root))
+    return folder == root or folder.startswith(root.rstrip(os.sep) + os.sep)
 
 
 def _pick(path, tree_id_, repo_id):
@@ -217,7 +340,7 @@ def _in_use(trees, main, source, branches, executions, missions):
     return False
 
 
-def _looked(repo_id, path, tree_id_, executions, missions):
+def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     """Everything the confirmation names and the merge needs; _Refused says why there is
     none."""
     from ...node.local import LocalNode
@@ -226,11 +349,16 @@ def _looked(repo_id, path, tree_id_, executions, missions):
     trees, main, source = _pick(path, tree_id_, repo_id)
     # each HEAD's text, as records() read it, and one question for both commits
     into, branch = main['branch'], source['branch']
+    if not any(_inside(main['path'], r) for r in roots):
+        raise _Refused('The main worktree, %s, is not inside one of this project\u2019s folders. '
+                       'Add that folder to the project first, then merge.' % shown(main['path']))
     if not into:
         raise _Refused('The main worktree is not on a branch (detached HEAD).')
-    refs = dict(line.split(' ', 1)[::-1] for line in _git(
-        main['path'], 'for-each-ref', '--format=%(objectname) %(refname)',
-        'refs/heads/' + into, 'refs/heads/' + (branch or into)).splitlines())
+    r = _run(main['path'], 'for-each-ref', '--format=%(objectname) %(refname)',
+             'refs/heads/' + into, 'refs/heads/' + (branch or into))
+    if r is None or r.returncode:
+        raise _unreadable(main['record'], 'the main worktree')
+    refs = dict(line.split(' ', 1)[::-1] for line in r.stdout.splitlines())
     into_head, head = (refs.get('refs/heads/' + b, '') for b in (into, branch))
     if not into_head:
         raise _Refused('The main worktree has no commit yet.')
@@ -242,20 +370,31 @@ def _looked(repo_id, path, tree_id_, executions, missions):
     if _in_use(trees, main, source, (into, branch), executions, missions):
         raise _Refused('One of the two worktrees is in use by a running execution or a mission '
                        'that has not ended. Its own checks decide that merge.')
+    r = _run(source['path'], 'ls-files', '-s', '-z')
+    if r is None or r.returncode:
+        raise _unreadable(source['record'], 'that worktree')
+    # before git, or Core, looks for a repository at a name its author chose
+    if any(e.startswith('160000 ') and _unsafe(e.partition('\t')[2])
+           for e in _names(r.stdout)):
+        raise _Refused(UNSAFE_NAME)
     inside = LocalNode.nested_repositories(source['path'])
-    if inside is None or inside:
+    if inside is None:
+        raise _unreadable(source['record'], 'the repositories inside that worktree')
+    if inside:
         raise _Refused(INSIDE)
-    changed, endings, names = _changed(main['path'])
+    _own_settings(main['path'])
+    changed, endings, names = _changed(
+        main['path'], frozenset() if full else _remembered(main['path'], main['record']))
     if changed:
         if changed == endings:
             raise _Refused(
-                'The files here have Windows line endings from a setting Archeus does not read '
-                '(your own git settings, or .gitattributes). If it is core.autocrlf, set it in '
-                'this repository: git config core.autocrlf true. Otherwise merge in a terminal.')
+                'The files here have other line endings than your git settings give. A '
+                '.gitattributes file can set them, and Archeus does not apply it: merge in a '
+                'terminal.')
         raise _Refused('The main worktree has uncommitted changes to tracked files (or files a '
                        'filter or line-ending setting rewrites, which Archeus does not run). '
                        'Commit or stash them, or merge in a terminal.')
-    base = LocalNode.git_merge_base(main['path'], head, into_head)
+    base = _git(main['path'], 'merge-base', head, into_head, codes=(0, 1)).strip()
     if not base:
         raise _Refused('The two branches have no commit in common: merge them in a terminal.')
     if base == head:
@@ -264,39 +403,62 @@ def _looked(repo_id, path, tree_id_, executions, missions):
     raw = _names(_git(main['path'], 'diff', '--name-status', '--no-renames', '-z', into_head,
                       tree, '--'))
     written = list(zip(raw[::2], raw[1::2]))
+    # before the first look at any of them: a name can lead out of the folder, or to a machine
+    if any(_unsafe(n) for _, n in written):
+        raise _Refused(UNSAFE_NAME)
+    full = [os.path.join(main['path'], n) for x, n in written if x != 'D']
+    longest = max((len(p) for p in full
+                   if len(p) >= MAX_PATH or len(os.path.dirname(p)) >= MAX_DIR), default=0)
+    if longest and _config(main['path'], 'core.longpaths', '--local', '--type=bool') != 'true':
+        raise _Refused('A file the merge writes has a path too long for your git to read '
+                       '(%d characters). Set it in this repository: git config core.longpaths '
+                       'true, or merge in a terminal.' % longest)
     way = _in_the_way(main['path'], written, names)
     if way:
         raise _Refused('A file of yours that git does not track is in the way: %s. Move it '
                        'first.' % way)
+    theirs = set(_names(_git(main['path'], 'diff', '--name-only', '--no-renames', '-z', base,
+                             head, '--')))
+    both = [n for n in _names(_git(main['path'], 'diff', '--name-only', '--no-renames', '-z',
+                                   base, into_head, '--')) if n in theirs]
+    for name, _, value in _attributes(main['path'], into_head, both, 'merge') if both else ():
+        if value not in ('unspecified', 'set'):
+            raise _Refused('A .gitattributes setting (merge) applies to %s, which both branches '
+                           'changed. Archeus does not apply it: merge in a terminal.' % name)
     other = _would_write_otherwise(main['path'], tree, [n for x, n in written if x != 'D'])
     if other:
         raise _Refused('A .gitattributes setting (%s) applies to %s. Archeus does not apply it, '
                        'so the file would be written differently: merge in a terminal.' % other)
     left, left_more = worktrees.uncommitted(
         source, _BY.get() or time.monotonic() + SECONDS)
-    return {'gitdir': main['record'], 'path': main['path'], 'source': source['path'], 'into': into, 'into_head': into_head,
-            'branch': branch, 'head': head, 'tree': tree, 'conflicts': conflicts,
+    return {'gitdir': main['record'], 'path': main['path'], 'source': source['path'],
+            'into': into, 'into_head': into_head, 'branch': branch, 'head': head, 'tree': tree,
+            'conflicts': conflicts, 'written': [n for _, n in written],
             'common': os.path.normcase(main['common']), 'files': len(written),
             'commits': int(_git(main['path'], 'rev-list', '--count',
                                 '%s..%s' % (into_head, head)).strip()),
             'left_behind': left or 0, 'left_more': left_more}
 
 
-def preview(repo_id, path, tree_id_, executions, missions, homes):
+def preview(repo_id, path, tree_id_, executions, missions, roots, homes):
     """What a merge would do, or why there would be none. Nothing is changed."""
     shown = lambda s: _shown_path(s, '', homes)
     empty = {'branch': '', 'head': '', 'into': '', 'into_head': '', 'commits': 0, 'files': 0,
              'left_behind': 0, 'conflicts': [], 'confirm': ''}
     by = time.monotonic() + SECONDS
-    token = _BY.set(by)
+    token, pins = _BY.set(by), _PINS.set(())
     try:
-        got = _looked(repo_id, path, tree_id_, executions, missions)
-    except _Refused as e:
+        got = _looked(repo_id, path, tree_id_, executions, missions, roots, shown, False)
+    except (_Refused, OSError) as e:
+        if isinstance(e, OSError):
+            log.exception('a worktree merge could not be read')
+            e = 'The worktrees could not be read. Merge in a terminal.'
         why = str(e) if time.monotonic() < by else \
             'Not read: the time limit was reached. Merge in a terminal.'
         return dict(empty, status='refused', why=shown(why))
     finally:
         _BY.reset(token)
+        _PINS.reset(pins)
     conflicts = [shown(n) for n in got['conflicts'][:FILES_SHOWN]]
     return dict(
         {k: got[k] for k in ('head', 'into_head', 'commits', 'files', 'left_behind')},
@@ -304,9 +466,10 @@ def preview(repo_id, path, tree_id_, executions, missions, homes):
         why='These files would conflict: %s. Merge in a terminal.' % ', '.join(conflicts)
         if conflicts else '',
         branch=shown(got['branch']), into=shown(got['into']),
-        confirm='Merge branch %s into %s: %s changing %s, as one merge commit of Archeus\u2019s. '
-                '%sThe repository\u2019s hooks do not run. Nothing is pushed.'
-                % (shown(got['branch']), shown(got['into']), _count(got['commits'], 'commit'),
+        confirm='Merge branch %s into %s, writing into %s: %s changing %s, as one merge commit '
+                'of Archeus\u2019s. %sThe repository\u2019s hooks do not run. Nothing is pushed.'
+                % (shown(got['branch']), shown(got['into']), shown(got['path']),
+                   _count(got['commits'], 'commit'),
                    _count(got['files'], 'file'),
                    _left(got['left_behind'], got['left_more'])))
 
@@ -322,13 +485,14 @@ def _count(n, what):
     return '%d %s%s' % (n, what, '' if n == 1 else 's')
 
 
-def merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, homes):
+def merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, roots, homes):
     """(the answer, what the event records or None). errors.Conflict when nothing was done."""
     if not all(re.fullmatch('[0-9a-f]{8,64}', h) for h in (head, into_head)):
         raise ValueError('a commit is named by 8 to 64 hexadecimal characters')
     shown = lambda s: _shown_path(s, '', homes)
     moved = errors.Conflict('A branch or commit has moved since you looked. Nothing was done: '
                             'read the worktrees again.')
+    pins = _PINS.set(())
     try:
         status, trees, _cut = worktrees.records(path)
         if worktrees.WINDOWS and status == 'ok' and trees and trees[0]['state'] == 'ok':
@@ -343,25 +507,35 @@ def merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, 
             _busy.add(common)
         try:
             return _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions,
-                          shown, moved)
+                          roots, shown, moved)
         finally:
             with _lock:
                 _busy.discard(common)
     except _Refused as e:
         raise errors.Conflict(shown(str(e))) from None
+    finally:
+        _PINS.reset(pins)
 
 
 def _already(path, into, into_head, head, shown):
     """(commit, source branch) when HEAD is already the merge that was asked for."""
     if shown(_head(path)[0]) != into:
         return None
-    parents = _git(path, 'log', '-1', '--format=%H %P%x00%s', 'HEAD', codes=(0, 128))
-    ids, _, subject = parents.strip().partition('\0')
-    ids = ids.split()
-    if len(ids) == 3 and ids[1] == into_head and ids[2].startswith(head) \
-            and subject.startswith('archeus: merge branch '):
-        return ids[0], subject[len('archeus: merge branch '):]
-    return None
+    # read as an object: `log` obeys settings that start programs
+    commit = _git(path, 'rev-parse', '-q', '--verify', 'HEAD', codes=(0, 1)).strip()
+    if not commit:
+        return None
+    header, _, message = _git(path, 'cat-file', 'commit', commit).partition('\n\n')
+    fields = [line.split(' ', 1) for line in header.split('\n') if not line.startswith(' ')]
+    parents = [v for k, v in fields if k == 'parent']
+    subject = message.split('\n')[0]
+    if len(parents) != 2 or parents[0] != into_head or not parents[1].startswith(head) \
+            or not subject.startswith(MESSAGE):
+        return None
+    tree, conflicts = _foreseen(path, *parents)
+    if conflicts or dict(fields).get('tree') != tree:
+        return None
+    return commit, subject[len(MESSAGE):]
 
 
 def _merged(done, into, shown):
@@ -372,13 +546,27 @@ def _merged(done, into, shown):
             {'branch': shown(branch), 'into': shown(into), 'commit': commit})
 
 
-def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, shown, moved):
-    from ...node.local import LocalNode
+def _as_it_was(got):
+    """What a merge that git refused must have left as it was."""
+    def seen(name):
+        try:
+            st = os.lstat(os.path.join(got['path'], name))
+        except OSError:
+            return None
+        return st.st_size, st.st_mtime_ns
+    _none_open(got['gitdir'])
+    return (_head(got['path']), _git(got['path'], 'ls-files', '-s', '-z'),
+            [seen(n) for n in got['written']])
+
+
+def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, roots, shown,
+           moved):
+    from ...node.local import CORE_GIT_EMAIL, CORE_GIT_NAME
 
     def asked(got):
         return (shown(got['into']), got['into_head']) == (into, into_head) \
             and got['head'].startswith(head)
-    got = _looked(repo_id, path, tree_id_, executions, missions)
+    got = _looked(repo_id, path, tree_id_, executions, missions, roots, shown, True)
     if not asked(got):
         raise moved
     conflicted = lambda names, how: (
@@ -387,6 +575,12 @@ def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions,
                  % (', '.join(shown(n) for n in names[:FILES_SHOWN]), how)}, None)
     if got['conflicts']:
         return conflicted(got['conflicts'], 'Nothing was changed.')
+    # the commit is made from the tree that was foreseen; the checkout then only moves to it
+    commit = _git(got['path'], '-c', 'user.name=' + CORE_GIT_NAME,
+                  '-c', 'user.email=' + CORE_GIT_EMAIL, 'commit-tree', '--no-gpg-sign',
+                  got['tree'], '-p', got['into_head'], '-p', got['head'],
+                  '-m', MESSAGE + got['branch']).strip()
+    before = _as_it_was(got)
     # read once more, right before git is asked
     _none_open(got['gitdir'])
     if _head(got['path']) != (got['into'], got['into_head']) \
@@ -395,30 +589,40 @@ def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions,
     unconfirmed = ({'outcome': 'unconfirmed', 'commit': None, 'files': [], 'says': UNCONFIRMED},
                    None)
     try:
-        outcome, result = LocalNode.git_merge(
-            got['path'], got['head'], 'archeus: merge branch %s' % got['branch'],
-            into=got['into'])
-        if outcome == 'conflict':
-            return conflicted(result, 'The merge was rolled back.')
-        parents = _git(got['path'], 'log', '-1', '--format=%P %T', result).split()
-        if _head(got['path']) != (got['into'], result) \
-                or parents != [got['into_head'], got['head'], got['tree']]:
+        # the repository's options for this branch are emptied: they apply after any flag
+        r = _run(got['path'], '-c', 'branch.%s.mergeOptions=' % got['into'], 'merge',
+                 '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-squash',
+                 '--commit', '--no-verify-signatures', commit, timeout=120)
+        if r is None:                        # it may still be running
+            return unconfirmed
+        if r.returncode:
+            untouched = _as_it_was(got) == before
+        elif _head(got['path']) != (got['into'], commit):
             return unconfirmed
     except (OSError, _Refused):
         log.exception('a worktree merge was not confirmed')
         return unconfirmed
-    return _merged((result, got['branch']), got['into'], shown)
+    if r.returncode:
+        log.warning('git refused a worktree merge: %s', r.stderr.strip())
+        if not untouched:
+            return unconfirmed
+        raise _Refused('Git would not merge: a file here is in the way or changed since it '
+                       'was read. Nothing was changed. Read the worktrees again.')
+    return _merged((commit, got['branch']), got['into'], shown)
 
 
-def record(tx, *, actor, repository_id, branch, into, commit):
+def record(tx, *, actor, repository_id, tree, head, into, into_head, derived):
+    """One event per merge commit. The request is what the idempotency key is checked
+    against; *derived* is what the merge made of it."""
     if actor.kind != 'user_device':
         raise errors.NotPermitted('only a user device merges a worktree')
     repo = lifecycle.load(tx, entities.Repository, repository_id).entity
+    commit = derived['commit']
     # asked again after an answer that was lost: one merge is one event
     if tx.conn.execute("SELECT 1 FROM events WHERE subject_kind = 'repository' AND subject_id = ? "
                        'AND type = ? AND instr(payload, ?)', (repo.id, MERGED, commit)).fetchone():
         return {}
     tx.append(new_event(MERGED, Ref('repository', repo.id), actor,
-                        payload={'branch': branch, 'into': into, 'commit': commit},
+                        payload={'branch': derived['branch'], 'into': into, 'commit': commit},
                         workspace=repo.workspace_id, project=repo.project_id))
     return {}

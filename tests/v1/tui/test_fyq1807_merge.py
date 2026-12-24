@@ -25,6 +25,8 @@ def test_a_worktree_is_merged_from_its_row_after_a_confirmation(core, tmp_path):
                  'hooks do not run', 'Nothing is pushed'):
         assert said in act['confirm'], act['confirm']
     head = person.head(main)
+    # another merge is another command: its key must not be the last one's
+    assert head in act['ident'] and person.head(side) in act['ident'], act['ident']
     press(app, 'M')
     assert app.mode['kind'] == 'confirm'
     press(app, 'n')

@@ -194,6 +194,7 @@ function Mergeable({ repo, tree, onSaid }: { repo: string; tree: string; onSaid:
               label={`Merge into ${d.into}`}
               scope="admin"
               confirm={d.confirm}
+              sig={`${d.head}:${d.into_head}`}
               reread={[paths.repositoryWorktrees(repo), path]}
               run={(key) => api.mergeWorktree(send(), repo, { tree, head: d.head, into: d.into, into_head: d.into_head, idempotency_key: key })}
               onDone={(out) => onSaid((out as { says: string }).says)}

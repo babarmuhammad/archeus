@@ -495,22 +495,34 @@ def review_worktree(req):
 def repository_worktree_merge(req):
     with req.api.db.read() as conn:
         shown = _read_homes(req, conn)
-        path, executions_, missions = worktree_merge.recorded(conn, req.params['id'])
-    return 200, worktree_merge.preview(req.params['id'], path, _one(req.query, 'tree') or '',
-                                       executions_, missions, shown)
+        recorded = worktree_merge.recorded(conn, req.params['id'])
+    return 200, worktree_merge.preview(req.params['id'], recorded[0],
+                                       _one(req.query, 'tree') or '', *recorded[1:], shown)
 
 
 def merge_worktree(req):
     b = req.body
+    asked = {k: b[k] for k in ('tree', 'head', 'into', 'into_head')}
+    asked['repository_id'] = req.params['id']
+    actor = _device(req)
     with req.api.db.read() as conn:
         shown = _read_homes(req, conn)
-        path, executions_, missions = worktree_merge.recorded(conn, req.params['id'])
+        recorded = worktree_merge.recorded(conn, req.params['id'])
+        # git comes first and the writer after it: a key of another request stops here
+        req.api.db.writer.check_key(conn, '%s:%s' % (actor.id, b['idempotency_key']),
+                                    worktree_merge.record.__name__, dict(asked, actor=actor))
     # git runs here, not in the writer: a merge is not one transaction
     said, merged = worktree_merge.merge(
-        req.params['id'], path, b['tree'], b['head'], b['into'], b['into_head'], executions_,
-        missions, shown)
+        req.params['id'], recorded[0], b['tree'], b['head'], b['into'], b['into_head'],
+        *recorded[1:], shown)
     if merged:
-        req.run(worktree_merge.record, dict(merged, repository_id=req.params['id']))
+        try:
+            req.run(worktree_merge.record, dict(asked, derived=merged))
+        except Exception:
+            # the commit is the truth and the event a note: never answer a merge with an error
+            logging.getLogger('archeus.api').exception('a worktree merge was not recorded')
+            said = dict(said, says='Merged as commit %s, but not recorded in Archeus. Nothing '
+                                   'was pushed.' % said['commit'][:8])
     return 200, said
 
 

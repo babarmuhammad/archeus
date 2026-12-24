@@ -1601,23 +1601,56 @@ class LocalNode:
         return LocalNode.add_worktree(root, path, branch, base=base)
 
     @staticmethod
-    def project_git(workdir, args, stdin=None, deadline=None):
-        """The guarded call for a question about a person's checkout: the CompletedProcess, or
-        None. It never refreshes the index."""
+    def project_git(workdir, args, stdin=None, deadline=None, timeout=60):
+        """The guarded call in a person's own checkout: the CompletedProcess, or None. It never
+        refreshes the index on its own."""
         return _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin,
-                            deadline=deadline)
+                            deadline=deadline, timeout=timeout)
+
+    @staticmethod
+    def person_git_settings(root, keys):
+        """What the person's own git would use in *root* and the guarded call does not see:
+        (the values of *keys*, the texts of their global and system attribute files). git
+        is only asked, from an empty folder, so nothing of theirs runs. None when it cannot
+        be told."""
+        exe = proc.which('git', avoid=[root])
+        if exe is None:
+            return None
+        values, files = {}, []
+        try:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+                env = dict(_person_env(), PATH=os.path.dirname(exe))
+
+                def ask(*args):
+                    # a git directory that is none: no repository's settings, only theirs
+                    r = subprocess.run([exe, '--git-dir=' + empty, *args], cwd=empty, env=env,
+                                       capture_output=True,
+                                       timeout=5, stdin=subprocess.DEVNULL,
+                                       creationflags=proc.no_window_flags)
+                    if r.returncode not in (0, 1):
+                        raise OSError('git could not say a setting')
+                    return None if r.returncode else r.stdout.decode('utf-8', 'replace').strip()
+                for key in keys:
+                    values[key] = ask('config', '--get', key)
+                for name in ('GIT_ATTR_SYSTEM', 'GIT_ATTR_GLOBAL'):
+                    for path in (ask('var', name) or '').splitlines():
+                        if os.path.isfile(path):
+                            with open(path, 'rb') as f:
+                                files.append(f.read(1 << 20).decode('utf-8', 'replace'))
+        except (OSError, subprocess.SubprocessError):
+            logging.getLogger(__name__).exception('the person\'s git settings could not be read')
+            return None
+        return values, files
 
     @staticmethod
     def nested_repositories(workdir):
         return _nested(workdir)
 
     @staticmethod
-    def git_merge(workdir, rev, message, into=None):
+    def git_merge(workdir, rev, message):
         """Merge commit *rev* into the branch checked out in *workdir* as Archeus
         (§12.4): ('merged', head) or ('conflict', paths); a conflict is aborted
-        and the branch left as it was. Raises OSError when git cannot run. *into* names the
-        branch of a person's own checkout: a merge already open there is never touched, and
-        the repository's merge options do not apply."""
+        and the branch left as it was. Raises OSError when git cannot run."""
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
         inside = _nested(workdir)
@@ -1625,23 +1658,11 @@ class LocalNode:
             raise OSError('git merge could not run: %s' % (
                 'the repositories inside cannot be listed' if inside is None
                 else 'a repository inside is filled in: %s' % os.path.relpath(inside[0], workdir)))
-        def open_merge():
-            r = _project_git(workdir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])
-            if r is None or r.returncode not in (0, 1):
-                raise OSError('whether a merge is open cannot be read')
-            return r.stdout.strip()
-        own = []
-        if into is not None:
-            if open_merge():
-                raise OSError('a merge is already open')
-            ident += ['-c', 'branch.%s.mergeOptions=' % into, '-c', 'rerere.enabled=false',
-                      '-c', 'merge.directoryRenames=false']
-            own = ['--commit', '--no-squash', '--no-autostash', '--strategy=ort']
         # Explicit on the command line: git applies branch.<name>.mergeOptions after the -c
         # configuration, so a repository's --gpg-sign or --verify-signatures would win over
         # the pinned config alone.
         r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', '--no-gpg-sign',
-                                           '--no-verify-signatures', *own, '-m', message, rev],
+                                           '--no-verify-signatures', '-m', message, rev],
                          timeout=120)
         if r is None:
             raise OSError('git merge could not run')
@@ -1651,9 +1672,6 @@ class LocalNode:
                 raise OSError('git merge landed but its head could not be read')
             return 'merged', head
         paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U']) or '').splitlines()
-        # in a person's checkout only the merge this call opened is aborted
-        if into is not None and open_merge() != rev:
-            raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
         ab = _project_git(workdir, ['merge', '--abort'])
         if not paths:
             raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
@@ -2181,6 +2199,14 @@ def _git_exe():
     return exe
 
 
+def _person_env():
+    """The environment the person's own git finds its settings in: theirs, without any
+    GIT_* variable."""
+    return {k: os.environ[k] for k in (
+        'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'USERPROFILE',
+        'XDG_CONFIG_HOME', 'PROGRAMDATA', 'PROGRAMFILES') if k in os.environ}
+
+
 def _project_git_text(root, args, timeout=60):
     """The stdout of `_project_git` as text, or None when git fails or cannot run."""
     r = _project_git(root, args, timeout=timeout)
@@ -2298,7 +2324,9 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                    GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0', GIT_NO_LAZY_FETCH='1')
         argv = [exe, '--no-replace-objects']
         for c in ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
-                  'core.excludesFile=' + none, 'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
+                  'core.excludesFile=' + none,
+                  'log.showSignature=false', 'core.protectNTFS=true', 'core.protectHFS=true',
+                  'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
                   'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):
             argv += ['-c', c]
