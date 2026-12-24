@@ -78,6 +78,11 @@ starts nothing and changes nothing in the account's folder.
   files and empty ones. Those whose session you deleted here are counted; tick
   **Show the ones deleted in Archeus** to see and add them again.
 - A conversation whose folder is gone can be added but not resumed.
+- A folder on a network drive, or behind a link to one, is not looked at: the
+  row says so and whether it is still there is not known.
+- A conversation already recorded for another account shows that account's name
+  and cannot be added again.
+- The same conversation in two folders of one account is one row, its newest copy.
 - Very large folders are read within a limit of files and seconds; the list says
   when it is not complete.
 - Claude Code accounts only. For other tools the list says it cannot be made.

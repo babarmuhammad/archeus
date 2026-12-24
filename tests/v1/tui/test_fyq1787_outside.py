@@ -8,9 +8,14 @@ LIST = {'view': 'control', 'section': 'sessions'}
 FOUND = {'status': 'ok', 'next_offset': None, 'cut': True, 'deleted': 2, 'links': 0,
          'conversations': [
              {'ref': 'abc', 'title': 'Trim the sails', 'folder': '/work/one', 'folder_gone': False,
-              'last_used': '2023-11-14T00:00:00Z', 'project_id': 'prj_1', 'project': 'one'},
+              'last_used': '2023-11-14T00:00:00Z', 'project_id': 'prj_1', 'project': 'one',
+              'folder_unchecked': False, 'held_by': None},
              {'ref': 'def', 'title': '', 'folder': '/work/away', 'folder_gone': True,
-              'last_used': '2023-11-13T00:00:00Z', 'project_id': None, 'project': None}]}
+              'last_used': '2023-11-13T00:00:00Z', 'project_id': None, 'project': None,
+              'folder_unchecked': False, 'held_by': None},
+             {'ref': 'ghi', 'title': 'Held', 'folder': 'Q:/team', 'folder_gone': False,
+              'last_used': '2023-11-12T00:00:00Z', 'project_id': 'prj_1', 'project': 'one',
+              'folder_unchecked': True, 'held_by': 'spare'}]}
 
 
 def _app(scopes=('observe', 'control'), accounts=True):
@@ -47,9 +52,11 @@ def test_choose_an_account_see_them_and_add_one():
     app.execute(_open(app), {'account': 'mine'})
     said = _text(app)
     for words in ('Trim the sails', '/work/one', '(no title)', 'folder is no longer there',
-                  'not complete', '2 more were deleted'):
+                  'not complete', '2 more were deleted', 'under the account “spare”',
+                  'it was not checked'):
         assert words in said, words
     adds = [a for x in app._doc.lines for a in x['acts'] if a['label'] == 'Add to Archeus']
+    assert len(adds) == 2               # the held one offers nothing
     assert adds[0]['disabled'] is None and 'administrator' in adds[1]['disabled']
     app.execute(adds[0], {})
     (path, body), = app.sent

@@ -27,6 +27,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
+from ..infra import folders
 from . import base
 
 
@@ -42,6 +43,17 @@ class NotRemovable(Exception):
 
 #: how far into a conversation file its title and folder are looked for
 HEAD_BYTES, HEAD_RECORDS = 1024 * 1024, 40
+# a longer opening text is cut before anything masks it: masking megabytes takes seconds
+HEAD_TITLE = 4000
+
+
+def _link(path):
+    """Is *path* a link or junction? Read from the link: its target is not touched."""
+    try:
+        os.readlink(path)
+    except (OSError, ValueError):
+        return False
+    return True
 
 
 def _real(path):
@@ -251,6 +263,10 @@ class ClaudeCodeSessions:
         except ValueError:
             return None
         p = os.path.join(folder, '%s.jsonl' % ref)
+        # a link under the account folder that leads off this machine is not followed;
+        # an account folder that is itself out there was the owner's choice
+        if folders.unlookable(p) and not folders.unlookable(cfg):
+            return None
         if not base._inside(p, [store.projects_root(cfg)]):
             return None
         try:
@@ -319,14 +335,16 @@ class ClaudeCodeSessions:
         found, links, looked = [], 0, 0
         if not os.path.lexists(projects):
             return found, links, False
-        if _real(projects) != os.path.normcase(os.path.join(os.path.realpath(root), 'projects')):
+        # a link is told from the link itself: resolving one would follow it
+        if _link(projects) or _real(projects) != os.path.normcase(
+                os.path.join(os.path.realpath(root), 'projects')):
             return found, 1, False
-        with os.scandir(projects) as folders:
-            for d in folders:
+        with os.scandir(projects) as scan:
+            for d in scan:
                 if clock() >= until:
                     return sorted(found, reverse=True), links, True
-                if _real(d.path) != os.path.normcase(os.path.join(os.path.realpath(projects),
-                                                                  d.name)):
+                if _link(d.path) or _real(d.path) != os.path.normcase(
+                        os.path.join(os.path.realpath(projects), d.name)):
                     links += 1
                     continue
                 if not (store.is_encoded(d.name) and d.is_dir(follow_symlinks=False)):
@@ -361,7 +379,8 @@ class ClaudeCodeSessions:
         from claude_sessions import paths, sessions, transcripts
         folder = os.path.normcase(os.path.basename(os.path.dirname(path)))
         title, first, cwd, said, after_first, side = '', '', '', False, 0, None
-        for obj in transcripts.iter_json(path, max_bytes=HEAD_BYTES):
+        # one record at its bound (a pasted screenshot is one), and room for those before it
+        for obj in transcripts.iter_json(path, max_bytes=transcripts.MAX_LINE + HEAD_BYTES):
             if obj.get('entrypoint') == 'sdk-cli':
                 return None
             at = obj.get('cwd')
@@ -393,7 +412,7 @@ class ClaudeCodeSessions:
         # a drive letter only on Windows: looking at a UNC folder would log on to that machine
         if not (said and cwd) or not base._absolute(cwd):
             return None
-        return title or first, cwd
+        return (title or first)[:HEAD_TITLE], cwd
 
 
 # ── pi ──────────────────────────────────────────────────────────────────────
