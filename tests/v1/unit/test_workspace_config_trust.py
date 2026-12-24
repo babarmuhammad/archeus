@@ -207,8 +207,8 @@ def test_the_environment_of_a_pinned_call_cannot_be_steered(
 
 def test_core_git_calls_over_an_execution_worktree_carry_the_pin(
         tmp_path, monkeypatch):
-    """Branch protected: git_snapshot (local.py) runs `git add -A` in an execution's
-    worktree through `_project_git`, which must pin core.fsmonitor and core.hooksPath
+    """Branch protected: git_snapshot (local.py) stages with `git update-index` in an
+    execution's worktree through `_project_git`, which must pin core.fsmonitor and core.hooksPath
     on the argv and scrub the environment. An execution-written .git/config with
     fsmonitor or hooksPath would run a command. Threat-model row H6.
 
@@ -233,13 +233,15 @@ def test_core_git_calls_over_an_execution_worktree_carry_the_pin(
             out = b'.git/info/attributes\n'
         elif 'rev-parse' in argv:
             out = b'a' * 40 + b'\n'
+        elif 'status' in argv:
+            out = b' M a.txt\0'
         return SimpleNamespace(returncode=0, stdout=out, stderr=b'')
 
     monkeypatch.setattr(local.subprocess, 'run', fake_run)
 
     local.LocalNode.git_snapshot(workdir, 'm')
 
-    adds = [r for r in recorded if 'add' in r.argv]
+    adds = [r for r in recorded if 'update-index' in r.argv]
     assert adds, [r.argv for r in recorded]
     add = adds[0]
     assert 'core.fsmonitor=false' in add.argv, add.argv
