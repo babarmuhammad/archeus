@@ -87,6 +87,9 @@ DANGLING_SENTINEL = '<dangling e-stop link>'
 NESTED_MAX = 32
 #: a nested repository counts by its commit; whether it is dirty Core asks itself (`_nested`)
 _STAY_OUT = '--ignore-submodules=dirty'
+#: the commands that read the commit of each nested repository, which opens its configuration:
+#: it is judged and held like the outer one while they run
+_READS_HEADS_INSIDE = ('status', 'diff', 'commit', 'update-index', 'merge')
 CORE_GIT_NAME, CORE_GIT_EMAIL = 'Archeus', 'archeus@localhost'
 #: the tail of a check's output kept as evidence (p13-design-gate §8.2)
 CHECK_OUTPUT_KEEP = 256 * 1024
@@ -1436,8 +1439,8 @@ class LocalNode:
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
 
-        def run(what, args, stdin=None):
-            r = _project_git(workdir, args, stdin=stdin)
+        def run(what, args, stdin=None, inside=()):
+            r = _project_git(workdir, args, stdin=stdin, inside=inside)
             if r is None or r.returncode != 0:
                 raise OSError('git %s failed: %s' % (what, (r.stderr or r.stdout or '').strip()
                                                      if r is not None else 'no git'))
@@ -1465,7 +1468,9 @@ class LocalNode:
                 return folders[name[:at].lower()] + name[at:] if at > 0 else name
             named = [(e[:2], spelt(e[3:].rstrip('/'))) for e in changed.split('\0') if e]
             run('add', ['update-index', '--add', '--remove', '--replace', '-z', '--stdin'],
-                ''.join(top + name + '\0' for _, name in named))
+                ''.join(top + name + '\0' for _, name in named),
+                # a repository nobody recorded yet: named with a slash at its end
+                [os.path.join(workdir, top, e[3:]) for e in changed.split('\0') if e.endswith('/')])
 
             def there(name):        # asked for by itself, Windows would rewrite `.git.`
                 folder, _, last = name.rpartition('/')
@@ -2167,17 +2172,29 @@ def _nested(workdir):
         out = _project_git_text(at, ['ls-files', '--stage', '-z'])
         if out is None:
             return None
-        for name in sorted({e.partition('\t')[2] for e in out.split('\0')     # a conflict: thrice
-                            if e.startswith('160000 ')}):
-            if '\ufffd' in name:
-                return None
-            path = os.path.join(at, name)
-            if os.path.lexists(os.path.join(path, '.git')):
-                found.append(path)
-                todo.append(path)
+        try:
+            inside = _filled_in(at, out)
+        except OSError:
+            return None
+        found += inside
+        todo += inside
         if len(found) > NESTED_MAX:
             return None
     return found
+
+
+def _filled_in(root, staged):
+    """The folders of the filled-in repositories that *staged*, an `ls-files --stage -z`,
+    records in *root*."""
+    names = sorted({e.partition('\t')[2] for e in staged.split('\0')     # a conflict: thrice
+                    if e.startswith('160000 ')})
+    if '\ufffd' in ''.join(names):
+        raise OSError('the name of a nested repository cannot be read')
+    paths = [os.path.join(root, n) for n in names]
+    paths = [p for p in paths if os.path.lexists(os.path.join(p, '.git'))]
+    if len(paths) > NESTED_MAX:
+        raise OSError('more than %d nested repositories' % NESTED_MAX)
+    return paths
 
 
 def _nested_dirty(workdir, args):
@@ -2189,13 +2206,19 @@ def _nested_dirty(workdir, args):
     return True if any(s and s.strip() for s in seen) else None if None in seen else False
 
 
+def _subcommand(args):
+    """Where the subcommand stands: after git's own options; `-c` alone takes a value here."""
+    at = 0
+    while args[at].startswith('-'):
+        at += 2 if args[at] == '-c' else 1
+    return at
+
+
 def _own_git(args):
     """*args* so that git runs its own diff and stays out of nested repositories.
     `diff.external` in the repository's configuration names a program that needs no attribute
     (`diff --quiet` runs it too), and a dirty check inside a submodule starts a git there."""
-    at = 0
-    while args[at].startswith('-'):         # git's own options; `-c` alone takes a value here
-        at += 2 if args[at] == '-c' else 1
+    at = _subcommand(args)
     own = {'diff': ('--no-ext-diff', '--no-textconv', '--submodule=short', _STAY_OUT),
            # a repository can hide its new files: `status.showUntrackedFiles`
            'status': (_STAY_OUT, '--untracked-files=normal')}.get(args[at], ())
@@ -2203,7 +2226,7 @@ def _own_git(args):
 
 
 def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=None, expect=None,
-                 session=None):
+                 session=None, inside=()):
     """A Git call in a project's own repository that runs none of its code: no
     hook, fsmonitor, external diff, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
@@ -2256,7 +2279,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
             # Git reads the repository's info/attributes whatever attribute source is pinned.
             # A failed lookup is refused: it is not evidence that the file is absent.
             # The configuration stays frozen from here until the Git call has exited
-            with _frozen_config(root, argv, env, run, empty) as argv:
+            plain = argv
+            with _frozen_config(root, argv, env, run, empty) as argv, contextlib.ExitStack() as held:
                 where = run(argv + ['rev-parse', '--git-path', 'info/attributes'], root)
                 if where.returncode != 0 or not where.stdout.strip():
                     return None
@@ -2278,6 +2302,14 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                     # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
                     pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
                              if name.startswith('hook.') else name + '=']
+                if args[_subcommand(args)] in _READS_HEADS_INSIDE:
+                    staged = run(argv + ['ls-files', '--stage', '-z'], root, text=None)
+                    if staged.returncode:
+                        return None
+                    for path in [*_filled_in(root, staged.stdout.decode('utf-8', 'replace')), *inside]:
+                        common = env['GIT_COMMON_DIR']
+                        held.enter_context(_frozen_config(path, plain, env, run, empty))
+                        env['GIT_COMMON_DIR'] = common
                 r = run(argv + pins + _own_git(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')

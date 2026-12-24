@@ -102,6 +102,8 @@ class Seam:
         return self.which_result
 
     def _run(self, argv, **kw):
+        if argv[-3:] == ['ls-files', '--stage', '-z']:     # no repository is recorded inside: asked before each look at the files (fyq1807)
+            return completed(argv, 0, b'', b'')
         kw = dict(kw, env=dict(kw['env']))
         self.ran.append(SimpleNamespace(argv=[str(a) for a in argv], kind=self.kind(argv),
                                         cwd=kw.get('cwd'), env=kw.get('env'),

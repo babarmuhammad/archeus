@@ -379,3 +379,65 @@ def test_a_new_nested_repository_is_recorded_as_one(nest):
     LocalNode.git_snapshot(str(root), 'wip')
     assert '160000 commit' in git(root, 'ls-tree', 'HEAD', 'moved')
     assert git(root, 'ls-tree', 'HEAD', 'sub') == ''
+
+
+# ── git opens the configuration of a nested repository to read its HEAD, and what that includes;
+# an include may name a file on another computer, so Core judges it before git starts (fyq1807) ──
+
+LOOKING = dict(NODE_CALLS, merge=lambda root: LocalNode.git_merge(root, 'HEAD', 'm'),
+               remove=lambda root: LocalNode.remove_worktree(root, os.path.join(root, 'sub')),
+               head=LocalNode.git_head, branch=lambda root: LocalNode.branch_exists(root, 'main'),
+               base=lambda root: LocalNode.git_merge_base(root, 'HEAD', 'HEAD'),
+               commit=lambda root: local._project_git(root, ['commit', '-qm', 'x', '--allow-empty']),
+               add=lambda root: LocalNode.add_worktree(root, root + '-side', 'side'))
+
+
+def never_opens_an_include(nest, monkeypatch, name, how):
+    root, sub, _, _ = nest
+    (root.parent / 'junk').write_text('[not a configuration\n')
+    key = {'include': 'include.path', 'includeIf': 'includeIf.gitdir:**.path',
+           'worktree': 'include.path'}[how]
+    where = sub / '.git' / 'config'
+    if how == 'worktree':
+        git(sub, 'config', 'extensions.worktreeConfig', 'true')
+        where = sub / '.git' / 'config.worktree'
+    git(root, 'config', '--file', str(where), key, (root.parent / 'junk').as_posix())
+    said, run = [], subprocess.run
+
+    def spy(argv, **kw):
+        r = run(argv, **kw)
+        said.append(r.stderr or b'')
+        return r
+    monkeypatch.setattr(local.subprocess, 'run', spy)
+    try:
+        LOOKING[name](str(root))
+    except OSError:
+        pass
+    assert said and not [s for s in said if b'junk' in s]
+
+
+@pytest.mark.parametrize('name', LOOKING)
+@pytest.mark.parametrize('how', ['include', 'includeIf', 'worktree'])
+def test_what_a_nested_configuration_includes_is_never_opened(nest, monkeypatch, name, how):
+    never_opens_an_include(nest, monkeypatch, name, how)
+
+
+@pytest.mark.parametrize('name', ['snapshot', 'dirty', 'end_state', 'remove'])
+def test_what_an_unrecorded_repository_includes_is_never_opened(nest, monkeypatch, name):
+    root, sub, _, _ = nest
+    git(root, 'rm', '-q', '--cached', 'sub')
+    git(root, 'commit', '-qm', 'unrecorded')
+    never_opens_an_include(nest, monkeypatch, name, 'include')
+
+
+def test_a_nested_repository_that_is_not_judged_makes_the_answer_unknown(nest):
+    root, sub, _, _ = nest
+    git(sub, 'commit', '-qam', 'inside')
+    git(root, 'commit', '-qam', 'moved')
+    assert LocalNode.git_dirty(str(root)) is False
+    with open(sub / '.git' / 'config', 'a') as f:
+        f.write('[include]\n\tpath = elsewhere\n')
+    assert LocalNode.git_dirty(str(root)) is None
+    assert LocalNode.end_state(str(root)) is None
+    with pytest.raises(OSError):
+        LocalNode.git_snapshot(str(root), 'wip')

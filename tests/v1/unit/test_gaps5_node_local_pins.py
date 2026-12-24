@@ -150,6 +150,8 @@ class Harness:
         return r
 
     def _run(self, argv, **kw):
+        if argv[-3:] == ['ls-files', '--stage', '-z']:     # no repository is recorded inside: asked before each look at the files (fyq1807)
+            return _c(0, b'')
         return self._answer(self._stage(list(argv)), list(argv), kw.get('cwd'), None, kw)
 
     def _capped(self, argv, cwd=None, env=None, timeout=None, max_bytes=None):
