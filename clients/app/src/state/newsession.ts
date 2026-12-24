@@ -58,6 +58,12 @@ export function whyNot(project: Place | undefined, tool: Harness | undefined): s
   return tool ? null : 'No coding tool that Archeus can start is installed.';
 }
 
+/** A press before the defaults are read, or when they cannot be, would start without them. */
+export function defaultsProblem(project: Place | undefined, read: { data?: unknown; error?: unknown }): string | null {
+  if (!project || read.data) return null;
+  return read.error ? 'The project’s defaults could not be read. Reload the page to try again.' : 'Reading the project’s defaults…';
+}
+
 type Place = Pick<Project, 'id' | 'root_paths'>;
 
 export function launchBody(project: Place, pick: Choice, key: string): CreateSessionRequest {

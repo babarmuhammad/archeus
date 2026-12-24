@@ -5,7 +5,7 @@ import { api, paths, type Account, type AccountList, type Harness, type HarnessL
 import { useRead } from '../data/cache.ts';
 import { tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
-import { accountsFor, chosen as choose, effortsFor, launchBody, launchProblem, modeProblem, pickableModes, startable, whyNot, type Choice, type Defaults } from '../state/newsession.ts';
+import { accountsFor, chosen as choose, defaultsProblem, effortsFor, launchBody, launchProblem, modeProblem, pickableModes, startable, whyNot, type Choice, type Defaults } from '../state/newsession.ts';
 import { ActionButton, StateBadge, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
 import { sessionTitle } from './SessionRecord.tsx';
@@ -100,8 +100,6 @@ function Form({ fixed }: { fixed?: Project }) {
   const tool = tools.find((h) => h.id === picked.harness) ?? tools[0];
   const choice = { ...picked, harness: tool?.id ?? '' };
   const set = (patch: Partial<Choice>) => setTouched(patch.harness === undefined ? { ...touched, ...patch } : { harness: patch.harness, folder: touched.folder });
-  // a press before the defaults are read would start without them
-  const reading = project && !detail.data && !detail.error ? 'Reading the project’s defaults…' : null;
   return (
     <details className="form" data-new-session="">
       <summary>New session</summary>
@@ -121,7 +119,7 @@ function Form({ fixed }: { fixed?: Project }) {
         label="Start session"
         scope="control"
         kind="primary"
-        disabled={whyNot(project, tool) ?? modeProblem(tool, choice.mode, choice.model) ?? reading}
+        disabled={whyNot(project, tool) ?? modeProblem(tool, choice.mode, choice.model) ?? defaultsProblem(project, detail)}
         run={(key) => api.createSession(send(), launchBody(project!, choice, key))}
         sig={tupleKey(project?.id ?? '', choice.folder, choice.harness, choice.account, choice.model, choice.effort, choice.mode)}
         onDone={(out) => setSent(out as SessionOutcome)}

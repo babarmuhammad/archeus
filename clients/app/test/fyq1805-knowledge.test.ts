@@ -66,6 +66,10 @@ test('past its date: elapsed or unreadable, never without one', () => {
   assert.equal(pastDue({ valid_until: '2026-05-31T23:59:59Z' }, now), true);
   assert.equal(pastDue({ valid_until: '2026-06-02' }, now), false);
   assert.equal(pastDue({ valid_until: 'soon' }, now), true);
+  // no zone is UTC wherever the browser is
+  process.env.TZ = 'Europe/Rome';
+  for (const end of ['2026-05-31T23:59:59', '2026-05-31 23:59:59']) assert.equal(pastDue({ valid_until: end }, now), true, end);
+  for (const end of ['2026-06-01T00:00:01', '2026-06-01T01:00:01+01:00']) assert.equal(pastDue({ valid_until: end }, now), false, end);
 });
 
 test('the list without filters, and an address made by hand', () => {
