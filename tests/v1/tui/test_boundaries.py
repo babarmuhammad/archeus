@@ -134,6 +134,27 @@ def test_the_terminal_is_given_back_on_every_way_out(monkeypatch):
     assert restored
 
 
+def test_a_key_that_meets_an_unexpected_answer_leaves_the_client_running(monkeypatch, caplog):
+    from claude_sessions import term
+    keys = iter([('char', 'k'), ('char', 'k'), ('char', 'q')])
+    monkeypatch.setattr(term, 'kbhit', lambda: True)
+    monkeypatch.setattr(term, 'key_event', lambda: next(keys))
+    app = A.App(_NoCore(), Style(), size=lambda: (80, 20), stream=False)
+    handled, real, said = [], app.handle, []
+
+    def handle(ev):
+        handled.append(ev[1])
+        if ev[1] == 'k':
+            raise KeyError('id')
+        said.append(app.status)
+        real(ev)
+    monkeypatch.setattr(app, 'handle', handle)
+    A.run(app, live=False)
+    assert handled == ['k', 'k', 'q'] and app.quit
+    assert 'unexpected answer' in said[0][0] and said[0][2]
+    assert 'KeyError' in caplog.text
+
+
 class _NoCore:
     def get(self, path):
         from archeus.cli.tui.client import CoreError

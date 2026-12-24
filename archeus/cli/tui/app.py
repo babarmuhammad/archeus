@@ -786,7 +786,12 @@ def run(app, *, live, once=False):
                     if term.kbhit():
                         ev = term.key_event()           # None: a key this client ignores
                         if ev:
-                            app.handle(ev)
+                            try:
+                                app.handle(ev)
+                            except SC.SHAPE_ERRORS:     # as SC.guarded does for a screen
+                                logging.getLogger(__name__).exception('a key failed')
+                                app.say('That key met an unexpected answer from Core. If it sent a '
+                                        'command, look at the result before you repeat it.', True)
                     else:
                         time.sleep(0.03)
             finally:
