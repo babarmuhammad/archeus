@@ -593,6 +593,8 @@ class Broker:
             row['status'] = 500
             if not written:         # once a response is open, an error ends it, never starts another
                 _reply(write, 500, 'Internal Error')
+            elif abort is not None:
+                abort()
         finally:
             if held.get('active'):
                 with self._lock:
