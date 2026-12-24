@@ -176,6 +176,14 @@ class endpoints:
         return _path('/v1/repositories/{id}/inspections', id_) + _q((('limit', limit),))
 
     @staticmethod
+    def repository_worktrees(id_):
+        return _path('/v1/repositories/{id}/worktrees', id_)
+
+    @staticmethod
+    def repository_worktree_diff(id_, *, tree=None, of=None):
+        return _path('/v1/repositories/{id}/worktrees/diff', id_) + _q((('tree', tree), ('of', of),))
+
+    @staticmethod
     def digest():
         return _path('/v1/digest')
 

@@ -226,3 +226,25 @@ To see usage:
 ```
 archeus top --once [--by account|mission|pass]
 ```
+
+## Worktrees of a repository
+
+A project's page lists, for each of its repositories, every git worktree: its
+name and branch, how many files changed, how many commits it is ahead of and
+behind the main worktree (the main one: against its upstream), whether an
+execution or an open session works there, and which worktrees changed the same
+files. In the terminal, choose Worktrees on the project's page.
+
+Open a worktree to read its changes in one of three ways: the working tree (not
+staged, with new files named), what is staged, or the branch's commits against
+the main worktree. It is read only: nothing is merged, removed or refreshed.
+Secrets and home folders are masked, and reading needs the `control` scope.
+
+A worktree that is gone, bare, on a network path, behind a junction or link, or
+that git cannot read says so. A network path is never looked at. Lists and
+diffs are bounded, and say where they stopped.
+
+Git runs with the repository's own settings only, so none of your global git
+settings apply: a checkout that relies on a global line-ending setting can show
+files as changed. This works on Windows; elsewhere every worktree reads as one
+git could not read.

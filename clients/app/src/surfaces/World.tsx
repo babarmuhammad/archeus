@@ -18,6 +18,7 @@ import { FolderField } from '../components/FolderField.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
 import { NewSession } from './NewSession.tsx';
 import { Review } from './Review.tsx';
+import { Worktrees } from './Worktrees.tsx';
 
 export function WorldView({ review }: { review?: { project?: string } }) {
   const p = useRead<ProjectList>(paths.listProjects());
@@ -203,6 +204,7 @@ export function ProjectPage({ id }: { id: string }) {
                   <Empty>No declared constraint has been checked here.</Empty>
                 )}
                 <Inspections repo={r.id} />
+                <Worktrees repo={r.id} />
               </Section>
             ))}
             <ProjectInstructions id={x.id} root={x.root_paths[0] ?? ''} />

@@ -996,6 +996,49 @@ TYPES = {
         'masked_only': {'type': 'boolean'}, 'line_endings_changed': {'type': 'boolean'}},
         'required': ['status', 'lines', 'omitted', 'cut_lines', 'masked_only',
                      'line_endings_changed']},
+    'WorktreeList': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'missing', 'network', 'link', 'unreadable']},
+        'trees': {'type': 'array', 'items': {'ref': 'Worktree'}},
+        'overlaps': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'a': {'type': 'string'}, 'b': {'type': 'string'}, 'count': {'type': 'integer'},
+            'files': {'type': 'array', 'items': {'type': 'string'}}},
+            'required': ['a', 'b', 'count', 'files']}},
+        'overlaps_unknown': {'type': 'array', 'items': {'type': 'string'}},
+        'trees_cut': {'type': 'boolean'}, 'time_cut': {'type': 'boolean'},
+        'bounds': {'type': 'object', 'properties': {
+            'trees': {'type': 'integer'}, 'files': {'type': 'integer'},
+            'seconds': {'type': 'integer'}}, 'required': ['trees', 'files', 'seconds']}},
+        'required': ['status', 'trees', 'overlaps', 'overlaps_unknown', 'trees_cut', 'time_cut',
+                     'bounds']},
+    'Worktree': {'type': 'object', 'properties': {
+        'id': {'type': 'string'}, 'name': {'type': 'string'}, 'path': {'type': 'string'},
+        'branch': {'type': 'string'}, 'head': {'type': 'string'}, 'main': {'type': 'boolean'},
+        'state': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
+                                             'unreadable', 'timed_out']},
+        'detached': {'type': 'boolean'}, 'unborn': {'type': 'boolean'},
+        'locked': {'type': 'boolean'}, 'changed': {'type': 'integer', 'nullable': True},
+        'changed_cut': {'type': 'boolean'}, 'ahead': {'type': 'integer', 'nullable': True},
+        'behind': {'type': 'integer', 'nullable': True},
+        'against': {'type': 'string', 'nullable': True},
+        'executions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'mission_id': {'type': 'string'},
+            'state': {'type': 'string'}}, 'required': ['id', 'mission_id', 'state']}},
+        'sessions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'state': {'type': 'string'}, 'title': {'type': 'string'}},
+            'required': ['id', 'state', 'title']}}},
+        'required': ['id', 'name', 'path', 'branch', 'head', 'main', 'state', 'detached',
+                     'unborn', 'locked', 'changed', 'changed_cut', 'ahead', 'behind', 'against',
+                     'executions', 'sessions']},
+    'WorktreeDiff': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
+                                              'unreadable', 'timed_out', 'unborn', 'main']},
+        'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+        'lines': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
+            'text': {'type': 'string'}}, 'required': ['kind', 'text']}},
+        'omitted': {'type': 'integer'}, 'cut_lines': {'type': 'integer'},
+        'files_omitted': {'type': 'integer'}, 'cut': {'type': 'boolean'}},
+        'required': ['status', 'of', 'lines', 'omitted', 'cut_lines', 'files_omitted', 'cut']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
         'mission': {'type': 'object', 'nullable': True}, 'changes': {'type': 'object'},

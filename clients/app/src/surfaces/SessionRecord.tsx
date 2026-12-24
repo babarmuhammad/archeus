@@ -246,6 +246,19 @@ function Versions({ sid, file }: { sid: string; file: SavedFile }) {
 
 const SIGN = { add: '+', del: '-', context: ' ', hunk: '', note: '' };
 
+export function DiffLines({ lines, label }: { lines: SessionFileDiff['lines']; label: string }) {
+  return (
+    <ol className="diff" aria-label={label}>
+      {lines.map((l, i) => (
+        <li key={i} className={l.kind}>
+          <span>{SIGN[l.kind]}</span>
+          <span>{l.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Diff({ sid, file, from, to }: { sid: string; file: string; from: number; to: number }) {
   const s = useRead<SessionFileDiff>(paths.sessionFileDiff(sid, { file, from_v: from, to_v: to }));
   return (
@@ -264,14 +277,7 @@ function Diff({ sid, file, from, to }: { sid: string; file: string; from: number
         ) : (
           <>
             {d.line_endings_changed ? <p className="hint">The line endings changed too. They are not marked below.</p> : null}
-            <ol className="diff" aria-label={`Differences between v${from} and v${to}`}>
-              {d.lines.map((l, i) => (
-                <li key={i} className={l.kind}>
-                  <span>{SIGN[l.kind]}</span>
-                  <span>{l.text}</span>
-                </li>
-              ))}
-            </ol>
+            <DiffLines lines={d.lines} label={`Differences between v${from} and v${to}`} />
             {d.cut_lines ? <p className="hint">{d.cut_lines} long lines were cut.</p> : null}
             {d.omitted ? <p className="hint">{d.omitted} more lines of this diff are not shown.</p> : null}
           </>

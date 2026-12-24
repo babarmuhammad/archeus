@@ -1670,6 +1670,66 @@ export interface Worker {
   pending: number;
 }
 
+export interface Worktree {
+  id: string;
+  name: string;
+  path: string;
+  branch: string;
+  head: string;
+  main: boolean;
+  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out';
+  detached: boolean;
+  unborn: boolean;
+  locked: boolean;
+  changed: number | null;
+  changed_cut: boolean;
+  ahead: number | null;
+  behind: number | null;
+  against: string | null;
+  executions: {
+    id: string;
+    mission_id: string;
+    state: string;
+  }[];
+  sessions: {
+    id: string;
+    state: string;
+    title: string;
+  }[];
+}
+
+export interface WorktreeDiff {
+  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main';
+  of: 'working' | 'staged' | 'branch';
+  lines: Array<{
+    kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
+    text: string;
+  }>;
+  omitted: number;
+  cut_lines: number;
+  files_omitted: number;
+  cut: boolean;
+}
+
+export interface WorktreeList {
+  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable';
+  trees: Worktree[];
+  overlaps: {
+    a: string;
+    b: string;
+    count: number;
+    files: string[];
+  }[];
+  overlaps_unknown: string[];
+  trees_cut: boolean;
+  time_cut: boolean;
+  bounds: {
+    trees: number;
+    files: number;
+    seconds: number;
+  };
+}
+
 export interface WorldGraph {
   focus: Subject;
   depth: number;
@@ -2173,6 +2233,8 @@ export const paths = {
   worldGraph: (query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/world/graph' + qs(query),
   repositoryGraph: (id: string, query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/graph' + qs(query),
   listInspections: (id: string, query: { limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/inspections' + qs(query),
+  repositoryWorktrees: (id: string) => '/v1/repositories/' + seg(id) + '/worktrees',
+  repositoryWorktreeDiff: (id: string, query: { tree?: string; of?: 'working' | 'staged' | 'branch' } = {}) => '/v1/repositories/' + seg(id) + '/worktrees/diff' + qs(query),
   digest: () => '/v1/digest',
   getContextPackage: (id: string) => '/v1/context/' + seg(id),
   listKnowledge: (query: { project?: string; state?: KnowledgeItem['state']; type?: string } = {}) => '/v1/knowledge' + qs(query),
@@ -2294,6 +2356,10 @@ export const api = {
     send<RepositoryGraph>('GET', paths.repositoryGraph(id, query)),
   listInspections: (send: Send, id: string, query: { limit?: number } = {}) =>
     send<InspectionList>('GET', paths.listInspections(id, query)),
+  repositoryWorktrees: (send: Send, id: string) =>
+    send<WorktreeList>('GET', paths.repositoryWorktrees(id)),
+  repositoryWorktreeDiff: (send: Send, id: string, query: { tree?: string; of?: 'working' | 'staged' | 'branch' } = {}) =>
+    send<WorktreeDiff>('GET', paths.repositoryWorktreeDiff(id, query)),
   digest: (send: Send) =>
     send<Digest>('GET', paths.digest()),
   ackDigest: (send: Send, body: AckDigestRequest) =>
