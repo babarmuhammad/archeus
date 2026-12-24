@@ -468,6 +468,7 @@ def test_a_refused_close_is_told_to_everyone_who_closes_after(world, P, end):
         with pytest.raises((P.Win32Error, P.PipeRefused)):
             pair.close()
     assert not world.open and not world.wrong
+    assert pair.server.closed       # or its finalizer would raise once more
 
 
 def test_a_close_while_the_handle_is_lent_leaves_it_to_the_borrower(world, P):

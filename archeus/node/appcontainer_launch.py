@@ -28,7 +28,8 @@ Every Win32 effect goes through the injected bindings; this module makes none it
 is lent to the one process creation, which finds its value in PIPE_VARIABLE; the program there
 removes the variable and the inheritance before it starts another. The ending closes the pipe.
 It is not closed when the start was refused before it began, nor when the ending was
-interrupted: the caller closes the pipe again once the launch is over, which is harmless.
+interrupted: the caller closes the pipe again once the launch is over. That closes nothing
+twice, and raises again when a handle was refused.
 
 The caller owns the Job from its creation to its close; nothing here closes it.
 Precondition, not checked (no binding reads a Job's limits): the Job is KILL_ON_JOB_CLOSE

@@ -302,6 +302,7 @@ class PipeStream(_Closed, io.RawIOBase):
                 return self._still_refused()
             self._ending = True
             if not self._running:
+                super().close()         # first: a refused handle must not make the finalizer raise
                 self._release()
             elif (not self._api.CancelIoEx(self._handle, None)
                     and c.get_last_error() != ERROR_NOT_FOUND):
