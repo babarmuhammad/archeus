@@ -302,6 +302,14 @@ class Fake:
         return True
 
 
+@pytest.fixture(autouse=True)
+def in_ntfs_order(monkeypatch):
+    """NTFS lists a folder by name, so the junction comes before the hard link; elsewhere the
+    order is any, and the first problem met is the one a check names."""
+    listdir = os.listdir
+    monkeypatch.setattr(os, 'listdir', lambda *a: sorted(listdir(*a)))
+
+
 @pytest.fixture
 def helper(tmp_path_factory):
     path = tmp_path_factory.mktemp('helper') / 'ne_helper.exe'
