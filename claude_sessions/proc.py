@@ -269,11 +269,12 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
                          creationflags=no_window_flags, start_new_session=not WINDOWS)
     timer = threading.Timer(timeout, lambda: kill_tree(p))
     timer.start()
-    buf = b''
+    buf = bytearray()
     try:
         # one byte past the cap says the child had more than the cap
         while len(buf) <= max_bytes:
-            chunk = p.stdout.read1(max_bytes + 1 - len(buf))
+            # `read1` allocates what it is asked for, on every chunk: never the whole cap
+            chunk = p.stdout.read1(min(1 << 16, max_bytes + 1 - len(buf)))
             if not chunk:
                 break
             buf += chunk
@@ -291,7 +292,7 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
             p.kill()
             p.wait()
         p.stdout.close()
-    r = subprocess.CompletedProcess(args, p.returncode, buf[:max_bytes], b'')
+    r = subprocess.CompletedProcess(args, p.returncode, bytes(buf[:max_bytes]), b'')
     r.cut = cut
     return r
 

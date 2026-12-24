@@ -1,17 +1,18 @@
 """The worktrees of one repository, listed and compared (inventory row 47, first half).
-Read-only: nothing here writes, and git runs only through the node's guarded call.
+Read-only: nothing here writes, and git runs only through the node's guarded call. Git is
+given objects, refs and the index, never a worktree's folder: working files are listed,
+judged and read by Core alone (`node/treeread.py`), so no name is resolved twice.
 
 The list is read from git's own records (`<common>/worktrees/*`), not asked of
 `git worktree list`: that command looks at every folder a record names, a network share
-included. A folder is judged from its text first, then its links, and only then read. That holds
-inside a worktree too: what git may look at is what its index names, less every folder
-that is a link, and new files are found by our own walk, never by git's."""
+included. A folder is judged from its text first, then its links, and only then read."""
 
 import hashlib
 import os
 import re
 import stat
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -29,12 +30,12 @@ TREES, FILES, SHARED_SHOWN = 32, 2000, 5
 SECONDS, GIT_SECONDS = 8, 8
 #: a comparison: bytes of patch read, files drawn, characters redacted in all
 DIFF_READ, DIFF_FILES, DIFF_REDACT = 4 * 1024 * 1024, 200, 2 * DIFF_BYTES
-STATUS_READ, INDEX_READ = 4 * 1024 * 1024, 16 * 1024 * 1024
+NAMES_READ, INDEX_READ = 4 * 1024 * 1024, 64 * 1024 * 1024
+#: the largest file hashed to see whether it changed, and the largest ignore file read
+HASH_BYTES, IGNORE_BYTES = 16 * 1024 * 1024, 1024 * 1024
 #: entries looked at in one walk (a worktree for new files, the git folder for links), records
 #: looked at for the most recently used, folders behind a link that are named
 LOOK, RECORDS, LINKS_SHOWN = 20000, 2000, 20
-#: characters of pathspec handed to git, under the command line Windows allows
-_EXCLUDE_CHARS = 16000
 WINDOWS = sys.platform == 'win32'          # git runs in a project repository there only
 OF = ('working', 'staged', 'branch')
 _RECORD_BYTES = 64 * 1024
@@ -102,7 +103,8 @@ def _is_link(st):
 
 
 def _linked_inside(gitdir, common):
-    """Whether something git reads inside the git folder leads elsewhere."""
+    """'link' when something git reads inside the git folder leads elsewhere, 'too_large'
+    when it holds more than can be looked through, else ''."""
     todo = [(os.path.join(common, *p), p == ('refs',)) for p in
             ((), ('objects',), ('objects', 'pack'), ('objects', 'info'), ('info',), ('refs',))]
     todo.append((gitdir, False))
@@ -113,15 +115,17 @@ def _linked_inside(gitdir, common):
             with os.scandir(folder) as it:
                 for e in it:
                     looked += 1
-                    if looked > LOOK or _is_link(e.stat(follow_symlinks=False)):
-                        return True
+                    if looked > LOOK:
+                        return 'too_large'
+                    if _is_link(e.stat(follow_symlinks=False)):
+                        return 'link'
                     if deeper and e.is_dir(follow_symlinks=False):
                         todo.append((e.path, True))
         except FileNotFoundError:
             pass
         except OSError:
-            return True
-    return False
+            return 'link'
+    return ''
 
 
 def _used(record):
@@ -165,8 +169,9 @@ def records(repo_path):
             return 'alternates', [], False
     except FileNotFoundError:
         pass
-    if _linked_inside(gitdir, common):
-        return 'link', [], False
+    inside = _linked_inside(gitdir, common)
+    if inside:
+        return inside, [], False
     config = _read(os.path.join(common, 'config'))
     bare = bool(_BARE.search(config))
     if os.path.basename(common) == '.git':
@@ -248,171 +253,294 @@ def _session(t, deadline, body):
     return got
 
 
-def _leads_out(name):
-    """Whether an index name could open something git's own commands would never have
-    written: whoever writes the index's bytes can put any name in it."""
-    return any(part in ('', '.', '..') or part.lower() == '.git' or part[-1] in '. '
-               or ':' in part or '\\' in part or folders._DEVICE.match(part)
-               for part in name.split('/'))
+class _Folders:
+    """A worktree as Core sees it: a folder is listed once, and only after its parent's
+    listing showed it to be no link."""
 
+    def __init__(self, root):
+        self.root = root
+        self.links = set()                   # links met on the way to a tracked name
+        self._listed, self._final = {}, None
 
-def _index(root, ask):
-    """(tracked names, submodule names, folders behind a link) from the index alone, so it
-    is known what git may not look into before it looks at anything; None when unreadable."""
-    got = ask(['ls-files', '-s', '-z'], INDEX_READ)
-    if got is None or got[1]:
-        return None
-    tracked, modules = set(), set()
-    for rec in got[0].split('\0')[:-1]:
-        head, _, name = rec.partition('\t')
-        tracked.add(name)
-        if head.startswith('160000 '):
-            modules.add(name)
-    linked, judged = set(), set()
-    for name in sorted(tracked):
-        if _leads_out(name):
-            return None
-        parts = name.split('/')
-        # every folder on the way, outermost first, never one below a link
-        for n in range(1, len(parts) + (name in modules)):
-            folder = '/'.join(parts[:n])
-            if folder in linked:
-                break
-            if folder in judged:
-                continue
-            judged.add(folder)
+    def listing(self, parts):
+        """({name: stat}, {folded name: name}) of the folder *parts*."""
+        got = self._listed.get(parts)
+        if got is None:
+            with os.scandir(os.path.join(self.root, *parts)) as it:
+                names = {e.name: e.stat(follow_symlinks=False) for e in it}
+            got = self._listed[parts] = names, {n.lower(): n for n in names}
+        return got
+
+    def find(self, name):
+        """(kind, listed parts, stat) of the tracked *name*: 'file', 'missing' or 'link'.
+        Only a name its folder lists is found, so no alias, stream or device name is."""
+        parts, at = name.split('/'), ()
+        for n, part in enumerate(parts):
             try:
-                if _is_link(os.lstat(os.path.join(root, folder))):
-                    linked.add(folder)
-                    break
+                names, folded = self.listing(at)
             except (FileNotFoundError, NotADirectoryError):
                 break
-            except OSError:
-                return None
-    return tracked, modules, sorted(linked)
+            listed = part if part in names else folded.get(part.lower())
+            if listed is None:
+                break
+            st = names[listed]
+            if _is_link(st):
+                self.links.add('/'.join(parts[:n + 1]))
+                return 'link', None, None
+            at += (listed,)
+            if n == len(parts) - 1:
+                return ('missing' if stat.S_ISDIR(st.st_mode) else 'file'), at, st
+            if not stat.S_ISDIR(st.st_mode):
+                break
+        return 'missing', None, None
+
+    def read(self, parts, limit):
+        from ...node import treeread          # local: Windows only
+        if self._final is None:
+            self._final = treeread.final_path(self.root)
+        return treeread.read(self.root, self._final, parts, limit)
 
 
-def _exclude(names):
-    """The pathspec that keeps git out of *names*; None when it is too long to pass."""
-    out = [':(exclude,literal)' + n for n in sorted(names)]
-    return None if sum(map(len, out)) > _EXCLUDE_CHARS else out
+def _odd(name):
+    """Whether an index name is one no file of a worktree has."""
+    return name is None or '\\' in name or ':' in name or any(
+        part in ('', '.', '..') or part.lower() == '.git' for part in name.split('/'))
 
 
-def _status(ask, exclude):
-    """{oid, branch, ab, files, conflicted, cut} of one worktree, or None. Untracked files
-    are not asked for: git would walk every folder to find them."""
-    got = ask(['status', '--porcelain=v2', '--branch', '-z', '-uno', '--no-renames',
-               '--ignore-submodules=all', '--', *exclude], STATUS_READ)
-    if got is None:
-        return None
-    out = {'oid': '', 'branch': '', 'ab': None, 'files': [], 'conflicted': [], 'cut': got[1]}
-    for rec in got[0].split('\0')[:-1]:         # a cut output ends inside a record
-        if rec.startswith('# branch.oid '):
-            out['oid'] = rec[13:]
-        elif rec.startswith('# branch.head '):
-            out['branch'] = rec[14:]
-        elif rec.startswith('# branch.ab '):
-            out['ab'] = tuple(abs(int(x)) for x in rec[12:].split()[:2])
-        elif rec.startswith('1 '):
-            out['files'].append(rec.split(' ', 8)[8])
-        elif rec.startswith('u '):
-            out['files'].append(rec.split(' ', 10)[10])
-            out['conflicted'].append(rec.split(' ', 10)[10])
+def _text(raw):
+    return raw.decode('utf-8', 'backslashreplace')
+
+
+#: `ls-files -s -z --debug`: the entry, then what the index remembers of the file
+_ENTRY = re.compile(rb'(\d{6}) ([0-9a-f]{40,64}) ([0-3])\t([^\0]*)\0')
+_STAT = re.compile(rb'  ctime: \d+:\d+\n  mtime: (\d+):(\d+)\n  dev: \d+\tino: \d+\n'
+                   rb'  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: ([0-9a-f]+)\n')
+_SKIP_WORKTREE, _INTENT_TO_ADD = 0x40000000, 0x20000000
+
+
+def _index(t, ask):
+    """(entries, when the index was written) of *t*, or a status. An entry is (mode, id,
+    stage, name bytes, (mtime ns, size, flags) or None when the debug lines surprise)."""
+    try:
+        written = os.lstat(os.path.join(t['record'], 'index')).st_mtime_ns
+    except OSError:
+        written = 0                              # every file is read
+    for extra in (['--debug'], []):
+        got = ask(['ls-files', '-s', '-z', *extra], INDEX_READ)
+        if got is None:
+            return 'unreadable'
+        if got[1]:
+            return 'too_large'
+        data, at, out = got[0], 0, []
+        while at < len(data):
+            head = _ENTRY.match(data, at)
+            info = head and extra and _STAT.match(data, head.end())
+            if not head or (extra and not info):
+                break
+            meta = info and (int(info[1]) * 10 ** 9 + int(info[2]), int(info[3]),
+                             int(info[4], 16))
+            out.append((head[1].decode(), head[2].decode(), int(head[3]), head[4], meta))
+            at = (info or head).end()
+        else:
+            return out, written
+    return 'unreadable'
+
+
+def _blob(data, oid):
+    h = hashlib.sha1 if len(oid) == 40 else hashlib.sha256
+    return h(b'blob %d\0' % len(data) + data).hexdigest()
+
+
+class _Late(Exception):
+    pass
+
+
+def _working(folders_, index, deadline, keep):
+    """(changes, not compared, submodules?) of the files against the index. A change is
+    (letter, name, old mode, new mode, old id, new bytes); the bytes are None when not
+    kept (*keep* says how many files' are) or too large to show."""
+    entries, written = index
+    changes, odd, modules = [], [], False
+    conflicted = {e[3] for e in entries if e[2]}
+
+    for mode, oid, stage, raw, meta in entries:
+        if stage or raw in conflicted:
+            continue
+        if time.monotonic() > deadline:
+            raise _Late()
+        try:
+            name = raw.decode('utf-8')
+        except UnicodeError:
+            name = None
+        if _odd(name):
+            odd.append(('not a file name of this computer', _text(raw)))
+            continue
+        flags = meta[2] if meta else 0
+        try:
+            kind, parts, st = folders_.find(name)
+            if mode == '160000':
+                modules = True
+                continue
+            if kind == 'link':
+                continue
+            letter = 'A' if flags & _INTENT_TO_ADD else 'M'
+            if kind == 'missing':
+                if not flags & _SKIP_WORKTREE:
+                    changes.append(('D', name, mode, '000000', oid, b''))
+                continue
+            size = st.st_size & 0xffffffff
+            # as new as the index, or remembered as empty, says nothing: the file is read
+            if letter == 'M' and meta and meta[1] == size and size and meta[0] == st.st_mtime_ns \
+                    and st.st_mtime_ns < written:
+                continue
+            if st.st_size > HASH_BYTES:
+                if meta and meta[1] == size:
+                    odd.append(('too large to compare', name))
+                else:
+                    changes.append((letter, name, mode, mode, oid, None))
+                continue
+            data = folders_.read(parts, HASH_BYTES)
+        except OSError:
+            odd.append(('cannot be read', name))
+            continue
+        # git on Windows may have written the CRLF itself (core.autocrlf)
+        if letter == 'M' and (_blob(data, oid) == oid or (
+                b'\r\n' in data and _blob(data.replace(b'\r\n', b'\n'), oid) == oid)):
+            continue
+        kept = data if len(changes) < keep and len(data) <= DIFF_BYTES else None
+        changes.append((letter, name, '000000' if letter == 'A' else mode, mode, oid, kept))
+    return changes, odd, modules
+
+
+def _named(raw):
+    """[(letter, name, old mode, new mode, old id, new id)] of a `diff --raw -z` answer."""
+    parts = raw.split(b'\0')[:-1]                # a cut output ends inside a record
+    out = []
+    for head, name in zip(parts[::2], parts[1::2]):
+        old, new, was, now, letter = head[1:].decode().split()
+        out.append((letter[0], _text(name), old, new, was, now))
     return out
 
 
-def _untracked(root, tracked, modules, ask, deadline):
-    """(new files git does not ignore, whether some were not looked for), found level by
-    level: never into a link or a folder holding a `.git`, never into an ignored folder."""
-    known = {os.path.normcase(n) for n in tracked}
-    skip = {os.path.normcase(n) for n in modules}
-    out, level, looked, cut = [], [''], 0, False
+def _raw_diff(ask, *what):
+    got = ask(['diff', '--raw', '-z', '--no-renames', '--no-abbrev', '--no-ext-diff',
+               '--ignore-submodules=dirty', *what, '--'], NAMES_READ)
+    return None if got is None else (_named(got[0]), got[1])
+
+
+def _untracked(folders_, tracked, modules, ask, deadline, mirror):
+    """(new files git does not ignore, [(why, name)] not looked into, whether some were
+    not looked for), level by level. Git judges the names in *mirror*, which holds the
+    folders and the ignore files Core read, so it never walks the worktree."""
+    known = {n.lower() for n in tracked}
+    skip = {n.lower() for n in modules}
+    out, skipped, level, looked = [], [], [()], 0
     while level:
-        found = []
-        for rel in level:
+        found, links = [], set()
+        for at in level:
             if time.monotonic() > deadline or looked > LOOK:
-                return sorted(out), True
+                return sorted(out), skipped, True
+            rel = ''.join(n + '/' for n in at)
             try:
-                with os.scandir(os.path.join(root, rel)) as it:
-                    entries = []
-                    for e in it:
-                        looked += 1
-                        if looked > LOOK:
-                            cut = True
-                            break
-                        entries.append((e.name, e.stat(follow_symlinks=False)))
+                names = folders_.listing(at)[0]
             except OSError:
-                cut = True
+                skipped.append(('cannot be listed', rel or '.'))
                 continue
-            # git would read a linked `.gitignore` on the way down
-            if rel and any(n.lower() == '.git' for n, _ in entries) \
-                    or any(n.lower() == '.gitignore' and _is_link(st) for n, st in entries):
+            looked += len(names)
+            if at and any(n.lower() == '.git' for n in names):
+                skipped.append(('holds its own .git', rel))
                 continue
-            for name, st in entries:
+            ignore = names.get('.gitignore')
+            if ignore is not None and stat.S_ISREG(ignore.st_mode) and not _is_link(ignore):
+                try:
+                    data = folders_.read(at + ('.gitignore',), IGNORE_BYTES)
+                    with open(os.path.join(mirror, *at, '.gitignore'), 'wb') as f:
+                        f.write(data)
+                except OSError:
+                    skipped.append(('cannot be read', rel + '.gitignore'))
+            for name, st in names.items():
                 child = rel + name
-                if name.lower() == '.git' or _is_link(st) or os.path.normcase(child) in skip:
+                if name.lower() == '.git' or child.lower() in skip:
                     continue
-                if stat.S_ISDIR(st.st_mode):
-                    found.append(child + '/')
-                elif os.path.normcase(child) not in known:
-                    found.append(child)
+                # a junction says it is a folder by its attribute, not by its mode
+                folder = stat.S_ISDIR(st.st_mode) or bool(
+                    getattr(st, 'st_file_attributes', 0) & 0x10)
+                try:
+                    child.encode('utf-8')
+                except UnicodeError:
+                    skipped.append(('a name that cannot be written',
+                                    child.encode('utf-8', 'backslashreplace').decode()))
+                    continue
+                if _is_link(st):
+                    links.add(child + '/' * folder)
+                elif folder:
+                    try:
+                        os.mkdir(os.path.join(mirror, *at, name))
+                    except OSError:
+                        skipped.append(('cannot be listed', child))
+                        continue
+                elif child.lower() in known:
+                    continue
+                found.append(child + '/' * folder)
         if not found:
             break
         got = ask(['check-ignore', '-z', '--stdin'], text=''.join(n + '\0' for n in found),
-                  codes=(0, 1))
-        if got is None:
-            return sorted(out), True
-        ignored = set(got[0].split('\0'))
+                  codes=(0, 1), tree=mirror)
+        if got is None or got[1]:
+            return sorted(out), skipped, True
+        ignored = {_text(n) for n in got[0].split(b'\0')}
         found = [n for n in found if n not in ignored]
+        skipped += [('link', n.rstrip('/')) for n in found if n in links]
+        found = [n for n in found if n not in links]
         out += [n for n in found if not n.endswith('/')]
-        level = [n for n in found if n.endswith('/')]
-    return sorted(out), cut
+        level = [tuple(n[:-1].split('/')) for n in found if n.endswith('/')]
+    return sorted(out), skipped, False
+
+
+def _born(ask):
+    """(HEAD's commit or '', its branch or '') or None."""
+    head = ask(['rev-parse', '-q', '--verify', 'HEAD'], codes=(0, 1))
+    branch = ask(['symbolic-ref', '-q', '--short', 'HEAD'], codes=(0, 1))
+    if head is None or branch is None:
+        return None
+    return _text(head[0]).strip(), _text(branch[0]).strip()
 
 
 def _measure(t, deadline):
-    """Fills *t* from git and returns the files it changed, None when git could not say."""
+    """Fills *t* and returns the files it changed, None when that could not be said."""
     def body(ask):
-        index = _index(t['path'], ask)
-        if index is None:
-            return None
-        _tracked, modules, linked = index
-        t['behind_links'] = linked[:LINKS_SHOWN]
-        exclude = _exclude(modules | set(linked))
-        s = None if exclude is None else _status(ask, exclude)
-        if s is None:
-            return None
-        files, cut = set(s['files']), s['cut']
-        if exclude:
-            # staged changes of what status was kept out of: the index alone says them
-            got = ask(['diff', '--cached', '--name-only', '-z', '--no-renames', '--no-ext-diff',
-                       '--ignore-submodules=dirty', '--'], STATUS_READ)
-            if got is None:
-                return None
-            files |= set(got[0].split('\0')[:-1])
-            cut = cut or got[1]
-        t['unborn'] = s['oid'] == '(initial)'
-        t['detached'] = s['branch'] == '(detached)'
-        t['branch'] = '' if t['detached'] else s['branch']
-        t['head'] = '' if t['unborn'] else s['oid'][:8]
+        born = _born(ask)
+        index = born and _index(t, ask)
+        if not born or isinstance(index, str):
+            return index or 'unreadable'
+        oid, branch = born
+        staged = _raw_diff(ask, '--cached')
+        if staged is None:
+            return 'unreadable'
+        folders_ = _Folders(t['path'])
+        try:
+            changes, odd, _modules = _working(folders_, index, deadline, 0)
+        except _Late:
+            return 'timed_out'
+        files = {f[1] for f in staged[0]} | {c[1] for c in changes} \
+            | {_text(e[3]) for e in index[0] if e[2]}
+        t['behind_links'] = sorted(folders_.links)[:LINKS_SHOWN]
+        t['unborn'], t['detached'] = not oid, not branch
+        t['branch'], t['head'] = branch, oid[:8]
         t['changed'] = min(len(files), FILES)
-        t['changed_cut'] = cut or len(files) > FILES
-        if t['main']:
-            if s['ab']:
-                (t['ahead'], t['behind']), t['against'] = s['ab'], 'upstream'
+        t['changed_cut'] = staged[1] or bool(odd) or len(files) > FILES
+        if not oid:
             return files
-        if t['unborn']:
-            return files
-        counts = ask(['rev-list', '--left-right', '--count', _MAIN + '...HEAD'])
+        counts = ask(['rev-list', '--left-right', '--count',
+                      ('@{upstream}' if t['main'] else _MAIN) + '...HEAD'])
         if counts is None:
-            return _UNKNOWN
+            return files if t['main'] else _UNKNOWN          # main may have no upstream
         t['behind'], t['ahead'] = (int(x) for x in counts[0].split()[:2])
-        t['against'] = 'main'
-        if not t['ahead']:
+        t['against'] = 'upstream' if t['main'] else 'main'
+        if t['main'] or not t['ahead']:
             return files
-        names = ask(['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff',
-                     '--ignore-submodules=dirty', _MAIN + '...HEAD', '--'], STATUS_READ)
-        return _UNKNOWN if names is None or names[1] \
-            else files | set(filter(None, names[0].split('\0')))
+        names = _raw_diff(ask, _MAIN + '...HEAD')
+        return _UNKNOWN if names is None or names[1] else files | {f[1] for f in names[0]}
 
     got = _session(t, deadline, body)
     if isinstance(got, str):
@@ -476,7 +604,7 @@ def listing(repo_id, path, executions, sessions, homes):
     place(trees, 'sessions', sessions)
     overlaps = []
     ids = [i for i, files in changed.items() if files]
-    keyed = {i: {os.path.normcase(f): f for f in changed[i]} for i in ids}
+    keyed = {i: {f.lower(): f for f in changed[i]} for i in ids}
     for n, a in enumerate(ids):
         for b in ids[n + 1:]:
             both = sorted(set(keyed[a]) & set(keyed[b]))
@@ -501,76 +629,76 @@ def listing(repo_id, path, executions, sessions, homes):
             'bounds': {'trees': TREES, 'files': FILES, 'seconds': SECONDS}}
 
 
-def _raw(out):
-    """([(letter, name, old mode, new mode)], patch) of one `--patch-with-raw -z` answer."""
-    files = []
-    while out.startswith(':'):
-        parts = out.split('\0', 2)
-        if len(parts) < 3:                       # cut inside the list of names
-            return files, ''
-        old, new, *_, letter = parts[0][1:].split()
-        files.append((letter[0], parts[1], old, new))
-        out = parts[2]
-    return files, out.removeprefix('\0')
-
-
-def _named(header):
-    """The file a `diff --git a/X b/X` header is about (no renames: both sides are X)."""
-    from claude_sessions.worktrees import _unquote
-    both = header[len('diff --git '):]
-    if both.endswith('"'):
-        return _unquote(both[both.rindex(' "') + 1:])[2:]
-    return both[2:2 + (len(both) - 5) // 2]
-
-
-def _sections(patch):
-    """[(name, lines)] of a patch, a file's two halves of a type change kept together."""
-    out = []
-    for line in patch.split('\n'):
-        if line.startswith('diff --git ') and (not out or out[-1][0] != _named(line)):
-            out.append((_named(line), []))
-        elif out:
-            out[-1][1].append(line)
+def _blobs(ask, oids):
+    """{id: its bytes, or None when too large to show}; an object git cannot give is
+    absent."""
+    def asked(flag, ids):
+        got = ask(['cat-file', flag], text=''.join(i + '\n' for i in ids))
+        return None if got is None else got[0]
+    out, wanted = {}, []
+    if not oids:
+        return out
+    for line in (asked('--batch-check', sorted(oids)) or b'').split(b'\n'):
+        head = line.decode('utf-8', 'replace').split()
+        if len(head) == 3 and head[1] == 'blob':
+            if int(head[2]) <= DIFF_BYTES:
+                wanted.append(head[0])
+            else:
+                out[head[0]] = None
+    data, at = (asked('--batch', wanted) if wanted else b'') or b'', 0
+    while at < len(data):
+        end = data.index(b'\n', at)
+        oid, _kind, size = data[at:end].decode().split()
+        out[oid] = data[end + 1:end + 1 + int(size)]
+        at = end + int(size) + 2
     return out
 
 
-def _sides(lines):
-    """The whole old and new text of one file from its full-context patch, and whether
-    git called it binary."""
-    old, new, inside, last = [], [], False, ()
-    for line in lines:
-        if line.startswith('@@'):
-            inside = True
-        elif line.startswith('diff --git '):
-            inside = False
-        elif not inside:
-            if line.startswith('Binary files '):
-                return '', '', True
-        elif line[:1] == '\\':                   # no newline at the end of the line before
-            for side in last:
-                side[-1] = side[-1][:-1]
-        elif line[:1] in (' ', '-', '+'):
-            last = {' ': (old, new), '-': (old,), '+': (new,)}[line[0]]
-            for side in last:
-                side.append(line[1:] + '\n')
-    return ''.join(old), ''.join(new), False
+def _texts(ask, changes):
+    """(changes as (letter, name, modes, old bytes, new bytes), whether cut): the old and
+    new content of the first files, None for what is too large to show."""
+    shown_ = changes[:DIFF_FILES]
+    ids = {c[n] for c in shown_ for n, m in ((4, 2), (5, 3))
+           if c[m] not in ('000000', '160000') and isinstance(c[n], str)}
+    blobs = _blobs(ask, ids)
+
+    def side(mode, what):
+        if mode == '000000':
+            return b''
+        if mode == '160000':
+            return b'Subproject commit %s\n' % what.encode()
+        return blobs[what] if isinstance(what, str) else what
+
+    out, read = [], 0
+    for letter, name, old_mode, new_mode, old, new in shown_:
+        try:
+            a, b = side(old_mode, old), side(new_mode, new)
+        except KeyError:
+            a = b = b'\0'                       # an object git cannot give: not shown
+        read += len(a or b'') + len(b or b'')
+        if read > DIFF_READ:
+            return out, True
+        out.append((letter, name, (old_mode, new_mode), a, b))
+    return out, False
 
 
-def _file(name, letter, modes, lines, homes, room):
+def _file(name, letter, modes, old, new, homes, room):
     """The diff lines of one file, the characters redacted for it and its kind."""
     from claude_sessions import checkpoints
     note = lambda text: '\\ ' + text
     head = note('%s (%s)' % (name, {'A': 'new file', 'D': 'deleted'}.get(letter, 'changed')))
     kind = 'submodule' if '160000' in modes else \
         {'A': 'new', 'D': 'deleted'}.get(letter, 'changed')
-    old, new, binary = _sides(lines)
-    if binary:
+    if old is None or new is None:
+        return [head, note('Too large to show here.')], 0, kind
+    if b'\0' in old[:8000] or b'\0' in new[:8000]:        # git's own test for binary
         return [head, note('Not a text file: its contents are not shown.')], 0, 'not_text'
-    size = len(old) + len(new)
-    if max(len(old), len(new)) > DIFF_BYTES or size > room:
+    was, now = (x.decode('utf-8', 'replace') for x in (old, new))
+    size = len(was) + len(now)
+    if max(len(was), len(now)) > DIFF_BYTES or size > room:
         return [head, note('Too large to show here.')], 0, kind
     try:
-        a, b = masked(old, homes), masked(new, homes)
+        a, b = masked(was, homes), masked(now, homes)
     except _NotShown as e:
         return [head, note('Not a text file: its contents are not shown.' if str(e) == 'binary'
                            else 'Too large to show here.')], 0, \
@@ -580,59 +708,55 @@ def _file(name, letter, modes, lines, homes, room):
     if modes[0] != modes[1] and '000000' not in modes:
         mode = [note('%s (%s to %s).' % ('The file mode changed' if old != new else
                                          'Only the file mode changed', *modes))]
-    # git's own patch has lines, yet the two texts read alike: the bytes that differ were
-    # both replaced when the output was decoded
-    hunks = lines[next((n for n, x in enumerate(lines) if x.startswith('@@')), len(lines)):]
-    rewritten = any(x[:1] in ('+', '-') for x in hunks)
-    if not got and old == new and rewritten:
+    if not got and was == now and old != new:
         got = [note('Bytes that are not UTF-8 text changed: the text reads the same.')]
-    elif not got and old != new:
+    elif not got and was != now:
         unix = lambda t: t.replace('\r\n', '\n').replace('\r', '\n')
-        got = [note('Only the line endings changed.' if unix(old) == unix(new)
+        got = [note('Only the line endings changed.' if unix(was) == unix(now)
                     else 'The only changes are inside masked values.')]
     elif not got and not mode:
         got = [note('No text changed.')]
-    if mode and old == new and not rewritten:
+    if mode and old == new:
         kind = 'mode'
     return [head, *mode, *got], size, kind
 
 
 def _compare(t, of, deadline):
-    """The body of one comparison: {raw, cut, conflicted, untracked, ...} or a status."""
+    """The body of one comparison: what it found, or a status."""
     def body(ask):
-        more = {'conflicted': [], 'untracked': [], 'linked': [], 'modules': False,
-                'status_cut': False, 'walk_cut': False}
-        what, exclude, submodules = [], [], 'dirty'
-        born = ask(['rev-parse', '-q', '--verify', 'HEAD'], codes=(0, 1))
+        more = {'conflicted': [], 'untracked': [], 'skipped': [], 'modules': False,
+                'names_cut': False, 'walk_cut': False}
+        born = _born(ask)
         if born is None:
             return 'unreadable'
-        more['oid'] = born[0].strip()
+        more['oid'] = born[0]
         if of == 'branch' and (t['main'] or not more['oid']):
             return dict(more, status='main' if t['main'] else 'unborn')
         if of == 'working':
-            index = _index(t['path'], ask)
-            if index is None:
-                return 'unreadable'
-            tracked, modules, linked = index
-            exclude, submodules = _exclude(modules | set(linked)), 'all'
-            s = None if exclude is None else _status(ask, exclude)
-            if s is None:
-                return 'unreadable'
-            more.update(conflicted=s['conflicted'], status_cut=s['cut'], linked=linked,
-                        modules=bool(modules))
+            index = _index(t, ask)
+            if isinstance(index, str):
+                return index
+            folders_ = _Folders(t['path'])
+            try:
+                changes, odd, more['modules'] = _working(folders_, index, deadline, DIFF_FILES)
+            except _Late:
+                return 'timed_out'
+            tracked = {_text(e[3]) for e in index[0]}
+            modules = {_text(e[3]) for e in index[0] if e[0] == '160000'}
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as mirror:
+                more['untracked'], skipped, more['walk_cut'] = _untracked(
+                    folders_, tracked, modules, ask, deadline, mirror)
+            more['conflicted'] = sorted({_text(e[3]) for e in index[0] if e[2]})
+            linked = [('link', n) for n in folders_.links]
+            more['skipped'] = sorted(set(odd + linked + skipped), key=lambda x: x[::-1])
         else:
-            what = ['--cached'] if of == 'staged' else [_MAIN + '...HEAD']
-        # names and patch from one answer: a file saved between two would be listed by one
-        got = ask(['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames',
-                   '--ignore-submodules=' + submodules, '--diff-filter=u', *what,
-                   '--patch-with-raw', '-z', '-U1000000', '--src-prefix=a/', '--dst-prefix=b/',
-                   '--', *exclude], DIFF_READ)
-        if got is None:
-            return 'unreadable'
-        if of == 'working':
-            more['untracked'], more['walk_cut'] = _untracked(t['path'], tracked, modules, ask,
-                                                             deadline)
-        return dict(more, raw=got[0], cut=got[1])
+            got = _raw_diff(ask, '--diff-filter=u',
+                            *(['--cached'] if of == 'staged' else [_MAIN + '...HEAD']))
+            if got is None:
+                return 'unreadable'
+            changes, more['names_cut'] = got
+        files, cut = _texts(ask, changes)
+        return dict(more, files=files, total=len(changes), cut=cut)
     return _session(t, deadline, body)
 
 
@@ -659,33 +783,32 @@ def diff(repo_id, path, tree, of, homes):
     if 'status' in got:
         return dict(out, status=got['status'])
     shown = lambda p: _shown_path(p, '', homes)
-    files, patch = _raw(got['raw'])
-    sections = _sections(patch)
-    if got['cut']:
-        out['cut'] = True
-        sections = sections[:-1]                 # the last file is not whole
-    # by name, never by position: git lists a file it then finds nothing to print for
-    bodies = dict(sections)
-    if not got['cut']:                           # touched, not changed: nothing to show
-        files = [f for f in files if f[1] in bodies]
+    out['cut'] = got['cut'] or got['names_cut']
     lines, room, drawn_files, named = [], DIFF_REDACT, 0, []
-    for letter, name, *modes in files[:DIFF_FILES]:
-        if time.monotonic() > deadline or (got['cut'] and name not in bodies):
+    for letter, name, modes, old, new in got['files']:
+        if time.monotonic() > deadline:
             break
-        said, used, kind = _file(shown(name), letter, modes, bodies.get(name, []), homes, room)
+        said, used, kind = _file(shown(name), letter, modes, old, new, homes, room)
         # shown: a line of its text is among those the answer keeps
         named.append({'name': shown(name), 'kind': kind, 'shown': any(
             not x.startswith('\\') for x in said[:max(0, DIFF_SHOWN - len(lines))])})
         lines += said
         room -= used
         drawn_files += 1
-    out['files_omitted'] = len(files) - drawn_files
+    out['files_omitted'] = got['total'] - drawn_files
     for kind, names, bound, said in (
             ('conflicted', got['conflicted'], FILES, 'In a merge conflict'),
             ('untracked', got['untracked'], FILES, 'New file, not tracked yet'),
-            ('behind_link', got['linked'], LINKS_SHOWN, 'Behind a link, not looked at')):
+            ('behind_link', [n for why, n in got['skipped'] if why == 'link'], LINKS_SHOWN,
+             'Behind a link, not looked at'),
+            ('not_compared', [x for x in got['skipped'] if x[0] != 'link'], LINKS_SHOWN, '')):
         for n in names[:bound]:
-            lines.append('\\ %s: %s' % (said, shown(n)))
+            why = said
+            if kind == 'not_compared':
+                why, n = {'holds its own .git': 'Not looked into (it holds its own .git)',
+                          'cannot be listed': 'Not looked into (it cannot be listed)'}.get(
+                    n[0], 'Not compared (%s)' % n[0]), n[1]
+            lines.append('\\ %s: %s' % (why, shown(n)))
             named.append({'name': shown(n), 'kind': kind, 'shown': False})
         out['files_omitted'] += max(0, len(names) - bound)
     out['files'] = named
@@ -693,9 +816,8 @@ def diff(repo_id, path, tree, of, homes):
         lines.append('\\ Submodules are not compared here.')
     if got['walk_cut'] or len(got['untracked']) > FILES:
         lines.append('\\ Not every new file was looked for.')
-    if got['status_cut']:
-        out['cut'] = True
-        lines.append('\\ Git\u2019s list of changed files was cut: not every conflict is named.')
+    if got['names_cut']:
+        lines.append('\\ Git\u2019s list of changed files was cut: not every change is named.')
     out['omitted'] = max(0, len(lines) - DIFF_SHOWN)
     out['lines'], out['cut_lines'] = drawn(lines[:DIFF_SHOWN], DIFF_LINE_CHARS)
     # a note's marker is git's, not part of the words

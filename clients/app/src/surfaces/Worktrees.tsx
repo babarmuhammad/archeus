@@ -17,6 +17,7 @@ const STATE: Record<string, string> = {
   unreadable: 'Git could not read it.',
   windows_only: 'Archeus reads worktrees on Windows only for now.',
   timed_out: 'Not read: the time limit was reached.',
+  too_large: 'Too large to read: more than Archeus looks through.',
 };
 const LIST_STATUS: Record<string, string> = {
   missing: 'The repository folder is gone.',
@@ -24,6 +25,7 @@ const LIST_STATUS: Record<string, string> = {
   link: 'This repository is behind a junction or link, so it is not looked into.',
   unreadable: 'Git’s records of this repository could not be read.',
   alternates: 'This repository borrows objects from another one (alternates), so it is not looked into.',
+  too_large: 'Too large to read: more than Archeus looks through.',
 };
 const NO_DIFF: Record<string, string> = {
   ...LIST_STATUS,

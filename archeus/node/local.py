@@ -1506,22 +1506,22 @@ class LocalNode:
 
     @staticmethod
     def tree_session(workdir, body, *, timeout, deadline, expect):
-        """Read-only questions about one worktree under one frozen configuration,
-        nothing refreshed or written and no file read from outside it. *body* gets
-        ``ask(args, max_bytes=None, text=None, codes=(0,))``, answering (stdout,
-        whether it was cut at *max_bytes*) or None; its result is returned, or None
+        """Read-only questions about one worktree's objects, refs and index: git runs in
+        an empty folder that is also its work tree, so it never opens the worktree.
+        *body* gets ``ask(args, max_bytes=None, text=None, codes=(0,), tree=None)``,
+        answering (stdout bytes, whether cut at *max_bytes*) or None; *tree* is another
+        folder of Core's own to stand as the work tree. Its result is returned, or None
         when git could not be run at all, the time ran out, or the folder's git and
         common directories are not *expect*."""
         def run(call):
-            def ask(args, max_bytes=None, text=None, codes=(0,)):
+            def ask(args, max_bytes=None, text=None, codes=(0,), tree=None):
                 r = call(['--no-optional-locks', '-c', 'core.excludesFile=',
                           '-c', 'core.quotePath=false', '-c', 'diff.orderFile=/dev/null',
-                          '-c', 'diff.suppressBlankEmpty=false', '-c', 'diff.autoRefreshIndex=false',
-                          '-c', 'diff.submodule=short', *args], max_bytes, text)
+                          '-c', 'diff.autoRefreshIndex=false', *args], max_bytes, text, tree)
                 cut = getattr(r, 'cut', False)
                 if r.returncode not in codes and not cut:
                     return None
-                return r.stdout.decode('utf-8', 'replace'), cut
+                return r.stdout, cut
             return body(ask)
         return _project_git(workdir, [], timeout=timeout, deadline=deadline, expect=expect,
                             session=run)
@@ -2181,11 +2181,12 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
 
 
 def _frozen_ask(root, argv, env, run, empty, expect):
-    """The ``ask`` of a session: each git process runs under its own freeze, and what
-    was judged is judged again only when its content changed."""
+    """The ``ask`` of a session: each git process runs under its own freeze, from the
+    empty folder, and what was judged is judged again only when its content changed.
+    None of a session's commands reads a working file, so none runs a driver."""
     judged = {}
 
-    def ask(args, max_bytes=None, text=None):
+    def ask(args, max_bytes=None, text=None, tree=None):
         with _frozen_config(root, argv, env, run, empty, judged) as pinned:
             # the folder's own files were judged before: these must be the same
             found = (pinned[-2].partition('=')[2], env['GIT_COMMON_DIR'])
@@ -2196,13 +2197,8 @@ def _frozen_ask(root, argv, env, run, empty, expect):
                 with open(attributes, 'rb') as f:
                     if any(x.strip() and not x.lstrip().startswith(b'#') for x in f):
                         raise OSError('the repository sets attributes')
-            drivers = run(pinned + ['config', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
-            if drivers.returncode not in (0, 1):
-                raise OSError('the drivers of %s cannot be listed' % root)
-            pins = []
-            for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
-                pins += ['-c', name.strip() + '=']
-            return run(pinned + pins + list(args), root, max_bytes, text)
+            cwd = tree or empty
+            return run(pinned + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
     return ask
 
 

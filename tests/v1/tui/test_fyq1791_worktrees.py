@@ -65,3 +65,16 @@ def test_the_list_is_read_again_after_opening_a_session_and_coming_back():
     app.go(here)
     app.frame()
     assert 'This repository has no other worktree.' in _text(app)
+
+
+def test_a_comparison_is_read_again_when_it_is_chosen_again():
+    app = _at()
+    app.follow(next(x['target'] for x in app._doc.lines
+                    if x['target'] and x['target'][1].get('tree') == 't2'))
+    app.frame()
+    assert '+new' in _text(app)
+    path = endpoints.repository_worktree_diff('repo_1', tree='t2', of='working')
+    app.core.data[path] = dict(DIFF, lines=[{'kind': 'add', 'text': 'saved since'}])
+    _follow(app, 'Branch against the main one')
+    _follow(app, 'Working tree, not staged')
+    assert '+saved since' in _text(app)

@@ -1040,7 +1040,7 @@ TYPES = {
                      'line_endings_changed']},
     'WorktreeList': {'type': 'object', 'properties': {
         'status': {'type': 'string', 'enum': ['ok', 'missing', 'network', 'link', 'unreadable',
-                                              'alternates']},
+                                              'alternates', 'too_large']},
         'trees': {'type': 'array', 'items': {'ref': 'Worktree'}},
         'overlaps': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'a': {'type': 'string'}, 'b': {'type': 'string'}, 'count': {'type': 'integer'},
@@ -1058,7 +1058,8 @@ TYPES = {
         'id': {'type': 'string'}, 'name': {'type': 'string'}, 'path': {'type': 'string'},
         'branch': {'type': 'string'}, 'head': {'type': 'string'}, 'main': {'type': 'boolean'},
         'state': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
-                                             'unreadable', 'timed_out', 'windows_only']},
+                                             'unreadable', 'timed_out', 'windows_only',
+                                             'too_large']},
         'behind_links': {'type': 'array', 'items': {'type': 'string'}},
         'detached': {'type': 'boolean'}, 'unborn': {'type': 'boolean'},
         'locked': {'type': 'boolean'}, 'changed': {'type': 'integer', 'nullable': True},
@@ -1103,7 +1104,8 @@ TYPES = {
     'WorktreeDiff': {'type': 'object', 'properties': {
         'status': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
                                               'unreadable', 'timed_out', 'unborn', 'main',
-                                              'missing', 'alternates', 'windows_only']},
+                                              'missing', 'alternates', 'windows_only',
+                                              'too_large']},
         'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
         'lines': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
@@ -1116,7 +1118,7 @@ TYPES = {
             'name': {'type': 'string'}, 'shown': {'type': 'boolean'},
             'kind': {'type': 'string', 'enum': [
                 'changed', 'new', 'deleted', 'untracked', 'conflicted', 'submodule', 'mode',
-                'not_text', 'behind_link']}}, 'required': ['name', 'kind', 'shown']}}},
+                'not_text', 'behind_link', 'not_compared']}}, 'required': ['name', 'kind', 'shown']}}},
         'required': ['status', 'of', 'lines', 'omitted', 'cut_lines', 'files_omitted', 'cut',
                      'head', 'files']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {

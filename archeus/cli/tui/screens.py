@@ -919,6 +919,7 @@ TREE_STATE = {'bare': 'Bare: it has no files of its own.', 'gone': 'The folder i
               'link': 'Behind a junction or link, so it is not looked into.',
               'unreadable': 'Git could not read it.',
               'windows_only': 'Archeus reads worktrees on Windows only for now.',
+              'too_large': 'Too large to read: more than Archeus looks through.',
               'alternates': 'This repository borrows objects from another one (alternates), so '
                             'it is not looked into.',
               'timed_out': 'Not read: the time limit was reached.',
@@ -946,7 +947,8 @@ def worktrees_page(app, doc, rid):
                    'network': 'This repository is on a network path, or one of its stores is, '
                               'so it is not looked into.',
                    'link': TREE_STATE['link'].replace('Behind', 'This repository is behind'),
-                   'alternates': TREE_STATE['alternates']}.get(d['status'],
+                   'alternates': TREE_STATE['alternates'],
+                   'too_large': TREE_STATE['too_large']}.get(d['status'],
                                         'Git\u2019s records of this repository could not be read.'))
         return
     doc.hint('Read only: nothing is merged or removed here. Secrets and home folders are '

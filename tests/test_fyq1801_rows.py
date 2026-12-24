@@ -1,6 +1,8 @@
 """fyq1801: the worktree comparison never lets git open a path it resolved itself. Every
 repository here is a throwaway one in a temporary folder."""
 
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -8,11 +10,14 @@ import time
 
 import pytest
 
+from archeus.core.homes import Homes
+from archeus.core.world import worktrees
 from archeus.node import local
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32',
                                 reason='Core runs git in a project repository on Windows only')
 
+OUTSIDE = 'content from outside'
 _ENV = dict({k: v for k, v in os.environ.items() if not k.startswith('GIT_')},
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
 _RUN = subprocess.run
@@ -38,6 +43,71 @@ def repo(path, files=None, *init):
     git(path, 'add', '-A')
     git(path, 'commit', '-qm', 'base')
     return path
+
+
+def side_of(tmp_path, files=None):
+    main = repo(tmp_path / 'main', files)
+    git(main, 'worktree', 'add', '-qb', 'side', str(tmp_path / 'side'))
+    return main, tmp_path / 'side'
+
+
+def junction(link, target):
+    _RUN(['cmd', '/c', 'mklink', '/J', str(link), str(target)], check=True, capture_output=True)
+
+
+def tree(main, name='side'):
+    return next(t for t in worktrees.listing('r', str(main), [], [], Homes())['trees']
+                if t['name'] == name)
+
+
+def diff(main, of='working', name='side'):
+    return worktrees.diff('r', str(main), tree(main, name)['id'], of, Homes())
+
+
+def said(got):
+    return '\n'.join(x['text'] for x in got['lines'])
+
+
+def rename_in_index(index, old, new):
+    """An index name no git command would write: patched in the bytes, checksum redone."""
+    data = index.read_bytes()[:-20]
+    assert len(old) == len(new) and data.count(old) == 1
+    data = data.replace(old, new)
+    index.write_bytes(data + hashlib.sha1(data).digest())
+
+
+def held(main, side, name):
+    """*name* (bytes) as an index name of *side*, whatever git would think of it."""
+    stand = b'P' * len(name)
+    write(side / stand.decode(), 'x\n')
+    git(side, 'add', stand.decode())
+    rename_in_index(main / '.git' / 'worktrees' / 'side' / 'index', stand, name)
+    (side / stand.decode()).unlink()
+
+
+# ── N1: a name that is not UTF-8 ────────────────────────────────────────────
+
+def test_n1_an_index_name_that_is_not_utf8_reads_nothing_outside(tmp_path):
+    main, side = side_of(tmp_path)
+    write(tmp_path / 'outside' / 'notes.txt', OUTSIDE + '\n')
+    junction(side / 'café', tmp_path / 'outside')
+    held(main, side, b'caf\xe9/notes.txt')
+    got = diff(main)
+    assert got['status'] == 'ok' and OUTSIDE not in json.dumps(got)
+    assert 'Not compared' in said(got)
+
+
+# ── N2: a tracked file replaced by a folder that names another repository ───
+
+def test_n2_a_file_replaced_by_a_folder_with_a_git_file_shows_no_other_repository(tmp_path):
+    main, side = side_of(tmp_path)
+    other = repo(tmp_path / 'other', {'theirs.txt': 't\n'})
+    head = git(other, 'rev-parse', 'HEAD').strip()
+    (side / 'a.txt').unlink()
+    (side / 'a.txt').mkdir()
+    write(side / 'a.txt' / '.git', 'gitdir: %s\n' % (other / '.git').as_posix())
+    got = diff(main)
+    assert got['status'] == 'ok' and head[:7] not in said(got) and 'Subproject' not in said(got)
 
 
 # ── N3: an empty .git beside a bare layout ──────────────────────────────────
@@ -70,6 +140,31 @@ def test_n3_nothing_an_include_names_is_opened(tmp_path, monkeypatch, how):
     seen = stderr_of_git(monkeypatch)
     assert local._project_git(str(root), ['rev-parse', '--git-dir']) is None
     assert b'junk-include' not in b''.join(seen)
+
+
+# ── N4: nothing not looked at is silent ─────────────────────────────────────
+
+def test_n4_every_folder_not_entered_is_named(tmp_path):
+    main, side = side_of(tmp_path)
+    write(side / 'src' / 'new_code.py', 'n\n')
+    (side / 'src' / '.git').mkdir()
+    write(side / 'own' / 'inner.txt', 'n\n')
+    write(side / 'own' / '.git', 'gitdir: %s\n' % (main / '.git').as_posix())
+    write(tmp_path / 'outside' / 'n.txt', 'n\n')
+    junction(side / 'joined', tmp_path / 'outside')
+    text = said(diff(main))
+    for name in ('src/', 'own/', 'joined'):
+        assert name in text, (name, text)
+    assert 'Behind a link' in text and 'its own .git' in text
+
+
+def test_n4_a_link_named_gitignore_hides_no_new_file(tmp_path):
+    main, side = side_of(tmp_path)
+    write(side / 'new.txt', 'n\n')
+    (tmp_path / 'outside').mkdir()
+    junction(side / '.gitignore', tmp_path / 'outside')
+    text = said(diff(main))
+    assert 'New file, not tracked yet: new.txt' in text and '.gitignore' in text
 
 
 # ── N5: the configuration is not held for a whole session ───────────────────
@@ -197,3 +292,188 @@ def test_n6_a_git_file_that_names_no_repository_is_refused(tmp_path):
     sub = _sub_folder(main)
     write(sub / '.git', 'gitdir: %s\n' % (tmp_path / 'nothing').as_posix())
     assert local._project_git(str(sub), ['rev-parse', '--git-dir']) is None
+
+
+# ── N7: a short name is not the file it aliases ─────────────────────────────
+
+@pytest.mark.parametrize('name', [b'git~1/config', b'.git/config', b'GIT~1/config'])
+def test_n7_an_index_name_never_reads_the_git_folder(tmp_path, name):
+    main = repo(tmp_path / 'main')
+    with open(main / '.git' / 'config', 'a', encoding='utf-8') as f:
+        f.write('[probe]\n\tmark = only-in-the-git-folder\n')
+    stand = b'P' * len(name)
+    write(main / stand.decode(), 'x\n')
+    git(main, 'add', stand.decode())
+    rename_in_index(main / '.git' / 'index', stand, name)
+    (main / stand.decode()).unlink()
+    for of in ('working', 'staged'):
+        got = diff(main, of, 'main')
+        assert got['status'] == 'ok' and 'only-in-the-git-folder' not in json.dumps(got), of
+
+
+# ── N8 and N9: limits and strange names have their own words ────────────────
+
+def test_n8_a_limit_says_it_is_a_limit(tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    tid = tree(main)['id']
+    monkeypatch.setattr(worktrees, 'INDEX_READ', 10)
+    assert worktrees.diff('r', str(main), tid, 'working', Homes())['status'] == 'too_large'
+    monkeypatch.setattr(worktrees, 'LOOK', 1)
+    assert worktrees.listing('r', str(main), [], [], Homes())['status'] == 'too_large'
+
+
+def test_n8_a_tracked_device_name_does_not_make_the_tree_unreadable(tmp_path):
+    main = repo(tmp_path / 'main')
+    blob = git(main, 'hash-object', '-w', '--stdin', input=b'x\n').strip()
+    git(main, '-c', 'core.protectNTFS=false', 'update-index', '--add', '--cacheinfo',
+        '100644,%s,docs/aux.md' % blob)
+    write(main / 'a.txt', 'changed\n')
+    got = diff(main, 'working', 'main')
+    assert got['status'] == 'ok' and 'changed' in said(got)
+
+
+def test_n9_a_name_with_a_lone_surrogate_is_named_as_not_compared(tmp_path):
+    main, side = side_of(tmp_path)
+    write(side / 'a.txt', 'changed\n')
+    with open(os.path.join(str(side), 'bad\udc80name'), 'w') as f:
+        f.write('n\n')
+    got = diff(main)
+    assert got['status'] == 'ok' and 'changed' in said(got) and 'Not compared' in said(got)
+    json.dumps(got).encode('utf-8')
+
+
+# ── working files are read and judged by Core alone ─────────────────────────
+
+def status_names(root):
+    return {r[3:] for r in git(root, 'status', '--porcelain', '-z', '-uno').split('\0') if r}
+
+
+@pytest.mark.parametrize('autocrlf', ['true', 'false'])
+def test_a_checkout_written_with_crlf_is_unchanged(tmp_path, autocrlf):
+    main = repo(tmp_path / 'main')
+    git(main, 'config', 'core.autocrlf', autocrlf)
+    if autocrlf == 'true':
+        (main / 'a.txt').unlink()
+        git(main, 'checkout-index', '--index', 'a.txt')       # git writes the CRLF
+    else:
+        write(main / 'a.txt', 'one\r\ntwo\r\n')
+    assert (main / 'a.txt').read_bytes() == b'one\r\ntwo\r\n'
+    os.utime(main / 'a.txt', (1, 1))                          # so the bytes decide
+    # git alone calls it modified without autocrlf; the card asks for unchanged either way
+    assert status_names(main) == (set() if autocrlf == 'true' else {'a.txt'})
+    assert diff(main, 'working', 'main')['lines'] == [] and tree(main, 'main')['changed'] == 0
+    write(main / 'a.txt', 'one\r\nthree\r\n')
+    got = diff(main, 'working', 'main')
+    assert [(x['kind'], x['text']) for x in got['lines'] if x['kind'] in ('add', 'del')] == [
+        ('del', 'two'), ('add', 'three')]
+
+
+def test_the_changed_files_are_the_ones_git_status_names(tmp_path):
+    main = repo(tmp_path / 'main', {n: n + '\n' for n in (
+        'keep', 'edit', 'gone', 'staged', 'becomes_dir', 'skip', 'Case')})
+    write(main / 'edit', 'other\n')
+    (main / 'gone').unlink()
+    write(main / 'staged', 'other\n')
+    git(main, 'add', 'staged')
+    (main / 'becomes_dir').unlink()
+    write(main / 'becomes_dir' / 'f', 'n\n')
+    git(main, 'update-index', '--skip-worktree', 'skip')
+    (main / 'skip').unlink()
+    os.rename(main / 'Case', main / 'case')
+    write(main / 'intended', 'n\n')
+    git(main, 'add', '-N', 'intended')
+    os.utime(main / 'keep', (1, 1))                  # stat-dirty, same content
+    theirs = status_names(main)
+    assert theirs == {'edit', 'gone', 'staged', 'becomes_dir', 'intended'}
+    assert tree(main, 'main')['changed'] == len(theirs)
+    working = {f['name']: f['kind'] for f in diff(main, 'working', 'main')['files']
+               if f['kind'] != 'untracked'}
+    assert working == {'edit': 'changed', 'gone': 'deleted', 'becomes_dir': 'deleted',
+                       'intended': 'new'}
+
+
+def test_a_file_that_keeps_its_size_and_time_but_is_as_new_as_the_index_is_read(tmp_path):
+    main = repo(tmp_path / 'main')
+    stamp = os.stat(main / 'a.txt').st_mtime_ns
+    write(main / 'a.txt', 'one\nTWO\n')
+    os.utime(main / 'a.txt', ns=(stamp, stamp))
+    os.utime(main / '.git' / 'index', ns=(stamp, stamp))
+    assert tree(main, 'main')['changed'] == 1
+
+
+def test_a_text_without_a_last_newline_is_drawn_line_by_line(tmp_path):
+    main = repo(tmp_path / 'main', {'a.txt': 'one\ntwo'})
+    write(main / 'a.txt', 'one\nthree')
+    lines = [(x['kind'], x['text']) for x in diff(main, 'working', 'main')['lines']]
+    assert ('del', 'two') in lines and ('add', 'three') in lines
+
+
+def test_a_file_staged_as_another_type_is_one_file(tmp_path):
+    main = repo(tmp_path / 'main')
+    blob = git(main, 'hash-object', '-w', '--stdin', input=b'target').strip()
+    git(main, 'update-index', '--cacheinfo', '120000,%s,a.txt' % blob)
+    got = diff(main, 'staged', 'main')
+    assert [f['name'] for f in got['files']] == ['a.txt']
+
+
+def test_two_trees_that_changed_one_file_in_two_cases_overlap(tmp_path):
+    main, side = side_of(tmp_path, {'a.txt': 'x\n'})
+    git(side, 'mv', '-f', 'a.txt', 'A.txt')
+    write(side / 'A.txt', 'side\n')
+    git(side, 'commit', '-qam', 's')
+    write(main / 'a.txt', 'main\n')
+    assert worktrees.listing('r', str(main), [], [], Homes())['overlaps'][0]['count'] == 1
+
+
+def test_ahead_and_behind_of_the_upstream_are_not_swapped(tmp_path):
+    main = repo(tmp_path / 'main')
+    git(main, 'branch', 'up')
+    git(main, 'branch', '--set-upstream-to=up')
+    for n in ('1', '2'):
+        git(main, 'checkout', '-q', 'up')
+        write(main / ('u' + n), 'x\n')
+        git(main, 'add', '-A')
+        git(main, 'commit', '-qm', n)
+    git(main, 'checkout', '-q', 'main')
+    write(main / 'm', 'x\n')
+    git(main, 'add', '-A')
+    git(main, 'commit', '-qm', 'm')
+    got = tree(main, 'main')
+    assert (got['ahead'], got['behind'], got['against']) == (1, 2, 'upstream')
+
+
+def test_a_link_inside_a_worktree_record_makes_the_tree_unreadable(tmp_path):
+    main, side = side_of(tmp_path)
+    (tmp_path / 'outside').mkdir()
+    junction(main / '.git' / 'worktrees' / 'side' / 'extra', tmp_path / 'outside')
+    assert tree(main)['state'] == 'unreadable'
+
+
+def test_a_worktree_whose_dot_git_is_a_folder_is_unreadable(tmp_path):
+    main, side = side_of(tmp_path)
+    (side / '.git').unlink()
+    git(side, 'init', '-q')
+    assert tree(main)['state'] == 'unreadable'
+
+
+def test_an_excludes_file_the_repository_names_hides_nothing(tmp_path):
+    main, side = side_of(tmp_path)
+    write(tmp_path / 'excluded', 'new.txt\n')
+    git(main, 'config', 'core.excludesFile', (tmp_path / 'excluded').as_posix())
+    write(side / 'new.txt', 'n\n')
+    assert 'New file, not tracked yet: new.txt' in said(diff(main))
+
+
+def test_a_file_reached_through_a_link_is_refused_from_its_handle(tmp_path):
+    # a folder swapped for a junction after it was listed: the walk cannot see it, the handle does
+    from archeus.node import treeread
+    write(tmp_path / 'outside' / 'notes.txt', OUTSIDE)
+    (tmp_path / 'tree').mkdir()
+    write(tmp_path / 'tree' / 'own.txt', 'mine')
+    junction(tmp_path / 'tree' / 'sub', tmp_path / 'outside')
+    root = str(tmp_path / 'tree')
+    final = treeread.final_path(root)
+    assert treeread.read(root, final, ('own.txt',), 100) == b'mine'
+    for parts in (('sub', 'notes.txt'), ('sub',), ('own.txt::$DATA',)):
+        with pytest.raises(OSError):
+            treeread.read(root, final, parts, 100)

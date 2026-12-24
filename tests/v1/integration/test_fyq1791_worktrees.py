@@ -247,7 +247,7 @@ def test_a_file_saved_while_a_comparison_is_read_never_lends_its_content(core, t
     tid = by_name(core, rid)['side']['id']
     def saving(ask, workdir, args, *a, **kw):
         got = ask(args, *a, **kw)
-        if 'diff' in args:                          # an agent saves a file after this answer
+        if 'ls-files' in args:                      # an agent saves a file after this answer
             write(side, 'a.txt', 'content of a\n')
         return got
     around(monkeypatch, saving)
@@ -392,13 +392,6 @@ def test_a_live_execution_is_placed_in_the_deepest_worktree_that_holds_it(tmp_pa
                                           (str(tmp_path), {'id': 'e2'}),
                                           (str(tmp_path) + 'x', {'id': 'e3'})])
     assert [[e['id'] for e in t['executions']] for t in trees] == [['e2'], ['e1']]
-
-
-def test_a_patch_is_matched_to_its_file_by_name():
-    from archeus.core.world import worktrees
-    for name in ('a.txt', 'with space b/c.py'):
-        assert worktrees._named('diff --git a/%s b/%s' % (name, name)) == name
-    assert worktrees._named('diff --git "a/q\\tz" "b/q\\tz"') == 'q\tz'
 
 
 def junction(link, target):
@@ -609,14 +602,14 @@ def test_a_blank_context_line_is_kept_whatever_the_repository_says(core, tmp_pat
     assert ('context', '') in texts(diff(core, rid, tid, 'working'))
 
 
-def test_a_cut_status_is_said_in_the_comparison(core, tmp_path, monkeypatch):
+def test_a_cut_list_of_names_is_said_in_the_comparison(core, tmp_path, monkeypatch):
     main, side, rid, tid = side_of(core, tmp_path)
 
     def cut(ask, workdir, args, *a, **kw):
         got = ask(args, *a, **kw)
-        return (got[0], True) if args[0] == 'status' else got
+        return (got[0], True) if args[0] == 'diff' else got
     around(monkeypatch, cut)
-    assert diff(core, rid, tid, 'working').json()['cut'] is True
+    assert diff(core, rid, tid, 'staged').json()['cut'] is True
 
 
 def test_the_most_recently_used_worktrees_are_the_ones_listed(core, tmp_path, monkeypatch):
@@ -766,5 +759,8 @@ def test_a_name_in_the_index_that_leads_out_is_not_looked_at(core, tmp_path, for
     for of in ('staged', 'branch'):
         assert 'from outside' not in body(diff(core, rid, tid, of))
     assert 'from outside' not in body(got, shown)
-    assert shown.json()['status'] == 'unreadable'
-    assert by_name(core, rid)['side']['state'] == 'unreadable'
+    # that one file is named as not compared, the rest of the comparison is read
+    assert shown.json()['status'] == 'ok'
+    assert [f['kind'] for f in shown.json()['files']
+            if f['kind'] != 'untracked'] == ['not_compared']
+    assert by_name(core, rid)['side']['changed_cut'] is True

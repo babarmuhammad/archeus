@@ -302,9 +302,10 @@ nothing is written into the repository.
 
 The list does not count new files that were never added, so they are also not in
 its count of shared files. The working tree comparison finds them itself,
-leaving out ignored files, folders that are links and folders that hold another
-`.git`. It does not compare submodules; the staged and branch comparisons show a
-changed submodule pointer.
+leaving out ignored files. A link, and a folder that holds its own `.git`, is
+named and not entered, and so is a file that cannot be compared (a name that is
+no file's, or one too large to hash). It does not compare submodules; the staged
+and branch comparisons show a changed submodule pointer.
 
 Nothing outside the repository is shown. A folder inside a worktree that is a
 junction or link is named and not looked into. A worktree that is gone, bare, on
@@ -312,9 +313,11 @@ a network path, behind a link, or that git cannot read says so. So does a
 repository whose git folder holds a link, or that borrows objects from another
 one (`objects/info/alternates`). A repository whose own git settings include
 another file is not read. A network path is never looked at. Lists and diffs are
-bounded, and say where they stopped.
+bounded, and say where they stopped; a repository too large to read says that.
 
-Git runs with the repository's own settings only, so none of your global git
-settings apply: a checkout that relies on a global line-ending setting can show
-files as changed. This works on Windows; elsewhere the page says Archeus reads
+Git is never given a worktree's folder: it reads the repository's objects and
+index, and Archeus reads the files itself. It runs with the repository's own
+settings only, so none of your global git settings apply. A file that differs
+only in that its lines end in CRLF, as git on Windows writes them, counts as
+unchanged. This works on Windows; elsewhere the page says Archeus reads
 worktrees on Windows only for now.

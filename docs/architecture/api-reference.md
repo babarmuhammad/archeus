@@ -2644,7 +2644,7 @@ interface Worktree {
   branch: string;
   head: string;
   main: boolean;
-  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'windows_only';
+  state: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'windows_only' | 'too_large';
   behind_links: string[];
   detached: boolean;
   unborn: boolean;
@@ -2671,7 +2671,7 @@ interface Worktree {
 
 ```ts
 interface WorktreeDiff {
-  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main' | 'missing' | 'alternates' | 'windows_only';
+  status: 'ok' | 'bare' | 'gone' | 'network' | 'link' | 'unreadable' | 'timed_out' | 'unborn' | 'main' | 'missing' | 'alternates' | 'windows_only' | 'too_large';
   of: 'working' | 'staged' | 'branch';
   lines: Array<{
     kind: 'hunk' | 'context' | 'add' | 'del' | 'note';
@@ -2686,7 +2686,7 @@ interface WorktreeDiff {
   files: Array<{
     name: string;
     shown: boolean;
-    kind: 'changed' | 'new' | 'deleted' | 'untracked' | 'conflicted' | 'submodule' | 'mode' | 'not_text' | 'behind_link';
+    kind: 'changed' | 'new' | 'deleted' | 'untracked' | 'conflicted' | 'submodule' | 'mode' | 'not_text' | 'behind_link' | 'not_compared';
   }>;
 }
 ```
@@ -2695,7 +2695,7 @@ interface WorktreeDiff {
 
 ```ts
 interface WorktreeList {
-  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable' | 'alternates';
+  status: 'ok' | 'missing' | 'network' | 'link' | 'unreadable' | 'alternates' | 'too_large';
   trees: Worktree[];
   overlaps: {
     a: string;
