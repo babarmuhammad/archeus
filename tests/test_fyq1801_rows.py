@@ -417,12 +417,13 @@ def test_a_file_staged_as_another_type_is_one_file(tmp_path):
 
 
 def test_two_trees_that_changed_one_file_in_two_cases_overlap(tmp_path):
-    main, side = side_of(tmp_path, {'a.txt': 'x\n'})
-    git(side, 'mv', '-f', 'a.txt', 'A.txt')
-    write(side / 'A.txt', 'side\n')
-    git(side, 'commit', '-qam', 's')
-    write(main / 'a.txt', 'main\n')
-    assert worktrees.listing('r', str(main), [], [], Homes())['overlaps'][0]['count'] == 1
+    main = repo(tmp_path / 'main')
+    for name, spelled in (('one', 'New.txt'), ('two', 'new.txt')):
+        git(main, 'worktree', 'add', '-qb', name, str(tmp_path / name))
+        write(tmp_path / name / spelled, name + '\n')
+        git(tmp_path / name, 'add', spelled)
+    got = worktrees.listing('r', str(main), [], [], Homes())['overlaps']
+    assert [o['count'] for o in got] == [1]
 
 
 def test_ahead_and_behind_of_the_upstream_are_not_swapped(tmp_path):
