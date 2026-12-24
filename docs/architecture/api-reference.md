@@ -87,6 +87,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/disk-cleanup/apply` | admin | required | — | `ApplyDiskCleanupRequest` | `DiskResult` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
+| POST | `/v1/accounts/{id}/sign-in` | admin | — | — | `SignInAccountRequest` | `SignInOpened` |
 | GET | `/v1/accounts/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
 | POST | `/v1/accounts/{id}/claude-md` | admin | required | — | `SaveClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/accounts/{id}/claude-md/restore` | admin | required | — | `RestoreClaudeMdRequest` | `ClaudeMdSaved` |
@@ -2378,6 +2379,15 @@ interface SessionTranscript {
 }
 ```
 
+### `SignInOpened`
+
+```ts
+interface SignInOpened {
+  account_id: string;
+  text: string;
+}
+```
+
 ### `Simulation`
 
 ```ts
@@ -3012,6 +3022,13 @@ interface SetAccountStateRequest {
   enabled: boolean;
   expected_version?: number | null;
   idempotency_key: string;
+}
+```
+
+### `SignInAccountRequest`
+
+```ts
+interface SignInAccountRequest {
 }
 ```
 

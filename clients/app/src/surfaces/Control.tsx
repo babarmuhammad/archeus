@@ -27,6 +27,7 @@ import {
   type SessionList,
   type Simulation,
   type Sync,
+  type SignInOpened,
   type UpdateList,
 } from '../api/generated.ts';
 import { clearToken } from '../api/transport.ts';
@@ -641,6 +642,7 @@ function ResourcesSection() {
                       ) : (
                         <p className="muted">No resource policy: this account stays out of routing until one is written (why_not: policy_missing).</p>
                       )}
+                      {x.auth_kind === 'subscription_oauth' ? <SignIn a={x} /> : null}
                       {offers('account_health', x.health, 'relogin') ? <CheckLogin a={x} /> : null}
                       <Details rows={[['Account id', x.id]]} />
                       {x.resource_policy ? <PolicyForm a={x} /> : null}
@@ -674,6 +676,20 @@ function ResourcesSection() {
           }
         </Loadable>
       </Section>
+    </>
+  );
+}
+
+/** The tool's own sign-in in a window on the computer running Archeus (Q500). */
+function SignIn({ a }: { a: Account }) {
+  const { me, local } = useMe();
+  const [said, setSaid] = useState('');
+  if (!me) return null;
+  if (!local) return <p className="hint">Sign in on the computer running Archeus: its window opens there.</p>;
+  return (
+    <>
+      <ActionButton label="Sign in" scope="admin" run={() => api.signInAccount(send(), a.id, {})} onDone={(out) => setSaid((out as SignInOpened).text)} />
+      {said ? <p role="status">{said}</p> : null}
     </>
   );
 }

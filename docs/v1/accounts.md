@@ -59,6 +59,23 @@ AI calls, such as reading your messages.
 
 There is no command that adds an account.
 
+## Sign in
+
+On the computer running Core, press **Sign in** beside an account (in the
+terminal app, `G`). A terminal window opens with the tool's own sign-in for that
+account's folder. In Claude Code, type `/login`, sign in, then exit. Codex runs
+`codex login`, and pi asks when it starts. When you are done, press **Check
+login again** where the account shows it.
+
+Archeus never sees, reads or stores your password, code or token. The window gets
+none of the API keys or tokens that Core was started with. A second press while
+the window is likely open opens no second one: close the window, wait a few
+seconds, then press again.
+
+The button is for subscription sign-ins. It is not offered for an API key or a
+provider account, or on another device. It needs the tool installed and the
+account's folder present on that computer, not on a network drive.
+
 ## Check the login
 
 Archeus checks the login when you add the account. For Claude Code it looks for

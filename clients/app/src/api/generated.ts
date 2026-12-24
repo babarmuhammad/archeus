@@ -1570,6 +1570,11 @@ export interface SessionTranscript {
   omitted: number;
 }
 
+export interface SignInOpened {
+  account_id: string;
+  text: string;
+}
+
 export interface Simulation {
   decision: string;
   reason: string;
@@ -1981,6 +1986,9 @@ export interface SetAccountStateRequest {
   enabled: boolean;
   expected_version?: number | null;
   idempotency_key: string;
+}
+
+export interface SignInAccountRequest {
 }
 
 export interface SaveClaudeMdRequest {
@@ -2459,6 +2467,8 @@ export const api = {
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>
     send<Account>('POST', '/v1/accounts/' + seg(id) + '/state', body),
+  signInAccount: (send: Send, id: string, body: SignInAccountRequest) =>
+    send<SignInOpened>('POST', '/v1/accounts/' + seg(id) + '/sign-in', body),
   getClaudeMd: (send: Send, id: string, query: { version?: string } = {}) =>
     send<ClaudeMd>('GET', paths.getClaudeMd(id, query)),
   saveClaudeMd: (send: Send, id: string, body: SaveClaudeMdRequest) =>

@@ -28,6 +28,7 @@ from ...infra.artifacts import store as artifacts
 from ...infra import folders
 from ...infra.db import rows
 from ...infra.paths import is_absolute
+from ..application import queries
 from ..application import sessions as S
 from ..application.world import Conflict
 from ..domain import entities
@@ -59,6 +60,18 @@ RECENT_S = 120
 #: conversations started outside Archeus: a page, and the most files and seconds spent
 #: finding them (the same again for reading their heads)
 OUTSIDE_PAGE, OUTSIDE_FILES, OUTSIDE_SECONDS, OUTSIDE_TITLE = 100, 20000, 5, 200
+
+
+#: a sign-in window (Q500): the tool as `claude_sessions.harnesses` names it (its
+#: `descriptor` answers Claude Code for any other id), its name, and what to do there
+SIGN_IN = {'claude_code': ('claude', 'Claude Code', 'Type /login in it, sign in, then exit.'),
+           'codex': ('codex', 'Codex', 'Follow the sign-in, then close the window.'),
+           'pi': ('pi', 'pi', 'Sign in when pi asks, then exit.')}
+_SECRET = re.compile(r'(?i)(_KEY|APIKEY|TOKEN|SECRET|PASSWORD|CREDENTIALS)$')
+#: macOS and most Linux terminals are started through a launcher that ends at once, so
+#: the window cannot be watched: a second press this soon opens no second one
+SIGN_IN_AGAIN_S = 15
+_clock = time.monotonic
 
 
 class Refused(Conflict):
@@ -106,6 +119,8 @@ class SessionService:
         self.adapters = {a.id: a for a in adapters}
         self.clock = time.time
         self._deleting, self._lock = set(), threading.Lock()    # deletes running now
+        # ponytail: the windows are remembered in memory, so a restarted Core forgets them
+        self._windows, self._window_lock = {}, threading.Lock()
 
     def _do(self, command, actor, key=None, **kw):
         return self.db.writer.execute(command, dict(kw, actor=actor), idempotency_key=key)
@@ -727,6 +742,63 @@ class SessionService:
         if err:
             err = settled.get('launch_error') or err
         return {'launched': not err, 'error': err or None, 'launch_seq': s.launch_seq}
+
+    # ── signing in to an account (Q500) ──
+
+    def sign_in(self, account_id):
+        """Open the tool's own sign-in, for this account's folder, in a terminal window.
+        Program, arguments and folder are chosen here, never by the client; no login file
+        is read. Refusals carry no path: they are shown on every screen."""
+        from claude_sessions import config, harnesses
+        with self.db.read() as r:
+            a = queries.get_account(r, account_id)
+        if a['node_id']:
+            raise Refused('That account belongs to another computer.')
+        if a['auth_kind'] != 'subscription_oauth':
+            raise Refused('That account uses a key or a provider, so it has no sign-in.')
+        if a['harness_id'] not in SIGN_IN:
+            raise Refused('Archeus has no sign-in to open for this tool.')
+        tool, name, then = SIGN_IN[a['harness_id']]
+        ref = a['home_ref']
+        # no folder of its own: the one its login is read from
+        folder = (os.path.expanduser(os.path.expandvars(ref)) if ref
+                  else config.resolve_config_dir(None) if tool == 'claude'
+                  else harnesses.home_dir(tool))
+        if folders.unlookable(folder):
+            raise Refused('That account’s folder is on a network or device path, so no '
+                          'sign-in is opened for it.')
+        if ref and not os.path.isdir(folder):
+            raise Refused('That account’s folder is not there.')
+        argv = [] if tool in harnesses.disabled() else harnesses.login_argv(tool)
+        if not argv:
+            raise Refused('%s is not installed on this computer, or it is switched off.' % name)
+        env = config.account_env(folder, tool)
+        popped = {k for i in harnesses.ids() for k in harnesses.descriptor(i)['env_pops']}
+        popped |= {k for k in env if _SECRET.search(k)}
+        for k in popped:
+            env.pop(k, None)
+        if sys.platform == 'darwin':
+            # Terminal.app runs its own shell, which gets none of `env`: say it on the line
+            var = harnesses.descriptor(tool)['home_env']
+            argv = ['/usr/bin/env', *[x for k in sorted(popped) for x in ('-u', k)],
+                    '%s=%s' % (var, env[var]), *argv]
+        with self._window_lock:
+            window, at = self._windows.get(account_id, (None, None))
+            poll = getattr(window, 'poll', None)
+            if at is not None and (_clock() - at < SIGN_IN_AGAIN_S or (poll and poll() is None)):
+                raise Refused('A sign-in window was already opened for this account. Finish '
+                              'there, or close it, then press again.')
+            window, err = self.node.open_terminal(
+                argv, cwd=os.path.expanduser('~'), env=env, title='%s sign-in' % name)
+            if err:
+                raise Refused('No terminal window could be opened: %s'
+                              % scrub_shape(redact(err)))
+            self._windows[account_id] = window, _clock()
+        again = (' Then press “Check login again” on this account.'
+                 if a['health'] == 'UNAUTHENTICATED' else '')
+        return {'account_id': account_id,
+                'text': 'A terminal window opened on the computer running Archeus. %s%s'
+                        % (then, again)}
 
     # ── boot ──
 

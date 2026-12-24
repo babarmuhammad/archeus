@@ -292,6 +292,10 @@ class endpoints:
         return _path('/v1/accounts/{id}/state', id_)
 
     @staticmethod
+    def sign_in_account(id_):
+        return _path('/v1/accounts/{id}/sign-in', id_)
+
+    @staticmethod
     def get_claude_md(id_, *, version=None):
         return _path('/v1/accounts/{id}/claude-md', id_) + _q((('version', version),))
 

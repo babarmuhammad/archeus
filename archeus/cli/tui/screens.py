@@ -1849,7 +1849,11 @@ def resources_section(app, doc):
             doc.add('  ' + app.st.badge('account_health', x['health']) + '  '
                     + T(app, x['label'], bold=True) + app.st.paint(' · harness ')
                     + T(app, x['harness_id']) + app.st.paint(' · ') + T(app, x['auth_kind']),
-                    acts=_check_again(app, x))
+                    acts=_check_again(app, x) + _sign_in(app, x))
+            if x['auth_kind'] == 'subscription_oauth' and not _here(app):
+                doc.hint('Sign in on the computer running Archeus: its window opens there.', 4)
+            elif x['id'] in app.ui.get('signed_in', ()):
+                doc.hint(app.ui['signed_in'][x['id']], 4)
             if x['health'] == 'UNAUTHENTICATED':
                 doc.hint('%s. Log in to this account’s folder, then press C on its line.' % (
                     'Checked again: still no login found'
@@ -2020,7 +2024,7 @@ def _add_account(app, doc, hl):
         return
     doc.hint('Add an account with A. %s' % ' '.join(P.account_form(h, '', '')['hint']
                                                     for h in known if h in ('claude_code', 'pi')))
-    me = (app.read(endpoints.sync())['data'] or {}).get('client') or {}
+    here = _here(app)
 
     def fields(v):
         return ((v.get('harness_id') or '').strip(), (v.get('auth_kind') or '').strip()
@@ -2041,7 +2045,7 @@ def _add_account(app, doc, hl):
         app.ui['account_added'] = P.account_added(harness, kind, out.get('health'), folder)
 
     doc.act('A', 'Add account', 'admin', add, done=done,
-            disabled=None if me.get('origin') == 'local'
+            disabled=None if here
             else 'An account can only be added on the computer running Archeus.',
             reread=[endpoints.list_accounts(), endpoints.list_route_decisions(),
                     endpoints.attention_items()],
@@ -2050,6 +2054,25 @@ def _add_account(app, doc, hl):
                     ('auth_kind', 'Login: subscription_oauth if empty, api_key, provider_proxy',
                      False),
                     ('folder', 'Login folder, full path (empty: the default)', False)])
+
+
+def _sign_in(app, x):
+    """The tool's own sign-in in a window (Q500): a subscription account, this computer only."""
+    if x['auth_kind'] != 'subscription_oauth' or not _here(app):
+        return []
+    path = endpoints.sign_in_account(x['id'])
+
+    def done(out, _v):
+        app.ui.setdefault('signed_in', {})[x['id']] = out['text']
+
+    return [Act('G', 'Sign in', 'admin', lambda _key, _v: app.core.post(path, {}), done=done,
+                ident='sign-in:' + x['id'], sent='Window opened.',
+                reread=[endpoints.list_accounts()])]
+
+
+def _here(app):
+    """Is this client on the computer running Archeus?"""
+    return ((app.read(endpoints.sync())['data'] or {}).get('client') or {}).get('origin') == 'local'
 
 
 def _check_again(app, x):

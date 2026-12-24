@@ -754,6 +754,10 @@ TYPES = {
     'ClaudeMdSaved': {'type': 'object', 'properties': {
         'hash': {'type': 'string'}, 'size': {'type': 'integer'}, 'changed': {'type': 'boolean'}},
         'required': ['hash', 'size', 'changed']},
+    # Q500: what to do in the window that just opened; no path, program or argument
+    'SignInOpened': {'type': 'object', 'properties': {
+        'account_id': {'type': 'string'}, 'text': {'type': 'string'}},
+        'required': ['account_id', 'text']},
     'AccountList': {'type': 'object', 'properties': {
         'accounts': {'type': 'array', 'items': {'ref': 'Account'}}}, 'required': ['accounts']},
     # P20 D6 (ADR-0049): one opt-in row, its owner named; and an execution's inventory

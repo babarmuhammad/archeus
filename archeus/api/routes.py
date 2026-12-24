@@ -674,6 +674,12 @@ def set_account_state(req):
     return 200, req.run(resources.set_account_enabled, kw)
 
 
+def sign_in_account(req):
+    """A terminal window with the tool's own sign-in, on this computer only (Q500)."""
+    _loopback(req)
+    return 200, req.api.sessions.sign_in(req.params['id'])
+
+
 def set_resource_policy(req):
     """The adapter is asked what the account reports (outside any
     transaction); the command refuses a budget on any other measure."""
@@ -1593,6 +1599,8 @@ ROUTES = (
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
           schemas.ACCOUNT_STATE, 'Account'),
+    Route('POST', '/v1/accounts/{id}/sign-in', sign_in_account, 'admin', None, schemas.EMPTY,
+          'SignInOpened'),
     Route('GET', '/v1/accounts/{id}/claude-md', get_claude_md, 'admin', None, None, 'ClaudeMd'),
     Route('POST', '/v1/accounts/{id}/claude-md', save_claude_md, 'admin', 'required',
           schemas.SAVE_CLAUDE_MD, 'ClaudeMdSaved'),
@@ -1763,6 +1771,7 @@ _NAMED = {
         'POST /v1/projects', 'POST /v1/provider-terms/{id}',
         'POST /v1/projects/{id}/hide', 'GET /v1/folders',
         'POST /v1/accounts', 'POST /v1/accounts/{id}/state', 'POST /v1/resource-policies/{id}',
+        'POST /v1/accounts/{id}/sign-in',
         'GET /v1/accounts/{id}/claude-md', 'POST /v1/accounts/{id}/claude-md',
         'GET /v1/sessions/{id}/transcript', 'GET /v1/accounts/{id}/conversations',
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',

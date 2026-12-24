@@ -378,6 +378,10 @@ FYQ1776 = {
 FYQ1800 = {('GET', '/v1/opt-ins/hooks', 'admin', None)}
 
 
+#: row 14 (fyq1804, Q500): a terminal window with a tool's own sign-in; nothing is stored
+FYQ1804 = {('POST', '/v1/accounts/{id}/sign-in', 'admin', None)}
+
+
 #: P22 row 32 (fyq1782): hiding a project, and folder names for adding one
 FYQ1782 = {
     ('POST', '/v1/projects/{id}/hide', 'control', 'required'),
@@ -399,7 +403,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788 | FYQ1796 | FYQ1800)
+              | FYQ1788 | FYQ1796 | FYQ1800 | FYQ1804)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node
