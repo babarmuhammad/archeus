@@ -112,6 +112,8 @@ SITES = {
         (1, NOT_SECRET, 'a unique temporary file name beside the backup destination'),
     ('archeus/core/memory_export.py', '_write', 'secrets.token_hex'):
         (1, NOT_SECRET, 'a unique temporary file name beside the exported memory file'),
+    ('archeus/core/world/review.py', 'build_prompt', 'secrets.token_hex'):
+        (1, NOT_SECRET, 'the marker around the quoted changes in one review prompt'),
     ('archeus/cli/gui.py', 'Shell.pause_all', 'os.urandom'):
         (1, NOT_SECRET, 'an idempotency key'),
     ('archeus/node/local.py', 'LocalNode.clear_estop', 'os.urandom'):
