@@ -65,7 +65,7 @@ from datetime import datetime, timedelta, timezone
 from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
-from ..core.application import automations, live, loadable, optins, sessions
+from ..core.application import automations, hooklist, live, loadable, optins, sessions
 from ..core.application import instructions, updates, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
@@ -770,6 +770,15 @@ def list_loadable(req):
     with req.api.db.read() as conn:
         facts = loadable.facts(conn, _one(req.query, 'owner') or '')
     return 200, loadable.available(facts)
+
+
+def list_hooks(req):
+    """The hooks of an account or a project, command lines included: local only."""
+    _loopback(req)
+    with req.api.db.read() as conn:
+        facts = loadable.facts(conn, _one(req.query, 'owner') or '')
+        known = _read_homes(req, conn)
+    return 200, hooklist.listing(facts, known)
 
 
 def list_harnesses(req):
@@ -1605,6 +1614,7 @@ ROUTES = (
     Route('GET', '/v1/opt-ins', list_opt_ins, 'observe', None, None, 'OptInList'),
     Route('GET', '/v1/opt-ins/available', list_loadable, 'control', None, None,
           'Loadable'),
+    Route('GET', '/v1/opt-ins/hooks', list_hooks, 'admin', None, None, 'HookList'),
     Route('POST', '/v1/opt-ins', set_opt_in, 'admin', 'required', schemas.SET_OPT_IN,
           'OptInChanged'),
     # P11: executions (p11-design-gate §21)
@@ -1757,7 +1767,7 @@ _NAMED = {
         'GET /v1/sessions/{id}/transcript', 'GET /v1/accounts/{id}/conversations',
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'POST /v1/accounts/{id}/claude-md/restore',
-        'GET /v1/opt-ins/available',
+        'GET /v1/opt-ins/available', 'GET /v1/opt-ins/hooks',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
         'GET /v1/projects/{id}/claude-md/loaded',
         'POST /v1/projects/{id}/claude-md/restore',
@@ -1786,6 +1796,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/opt-ins/available': ('owner',),
+         '/v1/opt-ins/hooks': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),
          '/v1/projects/{id}/claude-md': ('version',),
          '/v1/projects/{id}/claude-md/loaded': ('account',),

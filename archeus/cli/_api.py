@@ -336,6 +336,10 @@ class endpoints:
         return _path('/v1/opt-ins/available') + _q((('owner', owner),))
 
     @staticmethod
+    def list_hooks(*, owner=None):
+        return _path('/v1/opt-ins/hooks') + _q((('owner', owner),))
+
+    @staticmethod
     def set_opt_in():
         return _path('/v1/opt-ins')
 

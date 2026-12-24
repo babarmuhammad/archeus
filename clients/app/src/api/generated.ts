@@ -669,6 +669,34 @@ export interface Health {
   armed: boolean;
 }
 
+export interface Hook {
+  event: string;
+  when: string;
+  matcher: string;
+  type: string;
+  command: string | null;
+  cut: boolean;
+  timeout: number | null;
+  source: 'account' | 'project' | 'local' | 'plugin' | 'managed';
+  from: string;
+  on: boolean;
+  off: string | null;
+}
+
+export interface HookList {
+  owner: 'account' | 'project';
+  owner_id: string;
+  hooks: Hook[];
+  notes: string[];
+  unreadable: {
+    file: string;
+    error: string;
+  }[];
+  skipped: number;
+  more: number;
+  read: boolean;
+}
+
 export interface Idea {
   id: string;
   state: 'CAPTURED' | 'COMPLETED' | 'CONCEPT' | 'DISCARDED' | 'EXPLORED' | 'IMPLEMENTING' | 'LEARNED' | 'PARKED' | 'PLANNED' | 'SCHEDULED' | 'UNDERSTOOD' | 'VALIDATED';
@@ -2267,6 +2295,7 @@ export const paths = {
   getLoadedClaudeMd: (id: string, query: { account?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md/loaded' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   listLoadable: (query: { owner?: string } = {}) => '/v1/opt-ins/available' + qs(query),
+  listHooks: (query: { owner?: string } = {}) => '/v1/opt-ins/hooks' + qs(query),
   getExecution: (id: string) => '/v1/executions/' + seg(id),
   listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
   executionStream: (id: string, query: { from?: number } = {}) => '/v1/executions/' + seg(id) + '/stream' + qs(query),
@@ -2452,6 +2481,8 @@ export const api = {
     send<OptInList>('GET', paths.listOptIns()),
   listLoadable: (send: Send, query: { owner?: string } = {}) =>
     send<Loadable>('GET', paths.listLoadable(query)),
+  listHooks: (send: Send, query: { owner?: string } = {}) =>
+    send<HookList>('GET', paths.listHooks(query)),
   setOptIn: (send: Send, body: SetOptInRequest) =>
     send<OptInChanged>('POST', '/v1/opt-ins', body),
   getExecution: (send: Send, id: string) =>

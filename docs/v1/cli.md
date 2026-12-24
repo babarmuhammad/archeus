@@ -278,6 +278,14 @@ because settings and plugins can run commands that Archeus does not count; switc
 asks. A run uses one account and one project, so it loads what either of them has switched on,
 and the list says when the other one has.
 
+On the same screen, `Show hooks` (key `H` in the terminal) lists the Claude Code hooks of the
+account or project: when each one runs, for which tools, its command line, the file or plugin
+it comes from, and whether it is switched off. The list is read only: nothing is run, and no
+settings file is changed. Secrets in a command line are masked and a long one is cut. It needs
+the `admin` scope and is answered only on this computer. Codex and pi hooks are not listed. A
+run Archeus starts loads hooks only from the settings and plugins you switched on and from
+managed settings, and adds Archeus's own policy hook.
+
 The commands below do the same by name.
 
 - `archeus executions opt-ins`: list what you allowed or removed.

@@ -1929,11 +1929,61 @@ def _loadable(app, doc, al):
         doc.add('  ' + T(app, _capital(x['title']), bold=True)
                 + T(app, ' · %s · %s · %s' % (x['state'], _KINDS[x['kind']], x['from']), 'text-2'),
                 acts=_switches(app, cur, x))
-        for line in (x['brings'] and 'Brings ' + x['brings'],
+        hooked = 'hook' in x['brings'] and app.can('admin') is not False
+        for line in (x['brings'] and 'Brings ' + x['brings'] + (' (H lists hooks)' if hooked
+                                                              else ''),
                      x['skills'] and 'Skills: ' + ', '.join(x['skills']), x['elsewhere'],
                      x['note'], x['fixed']):
             if line:
                 doc.hint(line, 4)
+    _hooks(app, doc, cur)
+
+
+def _hooks(app, doc, owner):
+    """Row 37, list only: which hooks the files of the picked owner hold. No switch."""
+    doc.h('Hooks of this account or project')
+    if app.can('admin') is False:
+        doc.empty('This client does not hold the “admin” scope, so it cannot list the hooks.')
+        return
+    shown = app.ui.get('hooks_shown')
+
+    def toggle(_key, _values):
+        app.ui['hooks_shown'] = not shown
+
+    doc.acts.append(Act('H', 'Hide hooks' if shown else 'Show hooks', 'admin', toggle,
+                        sent='Hidden.' if shown else 'Shown.'))
+    if not shown:
+        doc.hint('Press H to list each hook: when it runs, its command and where it comes from.')
+        return
+    got = doc.load(endpoints.list_hooks(owner=owner), 'the hooks')
+    if got is None:
+        return
+    for note in got['notes']:
+        doc.hint(note)
+    for u in got['unreadable']:
+        doc.hint('Could not read %s (%s): its hooks are not listed.' % (u['file'], u['error']))
+    if got['skipped']:
+        doc.hint('%d %s not in a shape Archeus can read and %s not listed.' % (
+            (got['skipped'], 'entry is', 'is') if got['skipped'] == 1 else
+            (got['skipped'], 'entries are', 'are')))
+    if not got['hooks'] and got['read']:
+        doc.empty('No hook in what was read.')
+    for h in got['hooks']:
+        doc.add('  ' + T(app, _capital_first(h['when']), bold=True)
+                + T(app, ' · %s%s' % (h['event'], ' · for ' + h['matcher'] if h['matcher']
+                                      else ''), 'text-2'))
+        doc.para(h['command'] + (' … (cut)' if h['cut'] else '') if h['command'] is not None
+                 else 'A %s hook: what it sends or asks is not shown.' % h['type'], 4)
+        doc.hint(' · '.join(x for x in (
+            'From ' + h['from'], h['timeout'] is not None and 'time limit %g s' % h['timeout'],
+            'On' if h['on'] else 'Switched off. ' + h['off']) if x), 4)
+    if got['more']:
+        doc.hint('%d more %s not shown.' % (got['more'],
+                                           'hook is' if got['more'] == 1 else 'hooks are'))
+
+
+def _capital_first(s):
+    return s[:1].upper() + s[1:]
 
 
 def _switches(app, owner, x):

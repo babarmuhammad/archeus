@@ -2181,6 +2181,12 @@ html[data-contrast='high'] {
   margin-top: var(--space-3);
 }
 
+/* a hook's command line: its own spaces are kept, long ones wrap */
+.loadables .command {
+  margin: var(--space-1) 0;
+  white-space: pre-wrap;
+}
+
 .loadables .btn {
   text-align: start;
 }

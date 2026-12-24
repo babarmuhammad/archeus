@@ -792,6 +792,26 @@ TYPES = {
             'file': {'type': 'string'}, 'error': {'type': 'string'}},
             'required': ['file', 'error']}}},
         'required': ['owner', 'owner_id', 'items', 'notes', 'unreadable']},
+    'Hook': {'type': 'object', 'properties': {
+        'event': {'type': 'string'}, 'when': {'type': 'string'}, 'matcher': {'type': 'string'},
+        'type': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True},
+        'cut': {'type': 'boolean'}, 'timeout': {'type': 'number', 'nullable': True},
+        'source': {'type': 'string', 'enum': ['account', 'project', 'local', 'plugin', 'managed']},
+        'from': {'type': 'string'}, 'on': {'type': 'boolean'},
+        'off': {'type': 'string', 'nullable': True}},
+        'required': ['event', 'when', 'matcher', 'type', 'command', 'cut', 'timeout', 'source',
+                     'from', 'on', 'off']},
+    'HookList': {'type': 'object', 'properties': {
+        'owner': {'type': 'string', 'enum': ['account', 'project']},
+        'owner_id': {'type': 'string'},
+        'hooks': {'type': 'array', 'items': {'ref': 'Hook'}},
+        'notes': {'type': 'array', 'items': {'type': 'string'}},
+        'unreadable': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'file': {'type': 'string'}, 'error': {'type': 'string'}},
+            'required': ['file', 'error']}},
+        'skipped': {'type': 'integer'}, 'more': {'type': 'integer'}, 'read': {'type': 'boolean'}},
+        'required': ['owner', 'owner_id', 'hooks', 'notes', 'unreadable', 'skipped', 'more',
+                     'read']},
     'InventoryItem': {'type': 'object', 'open': True, 'properties': {
         'source': {'type': 'string'}, 'type': {'type': 'string'}, 'name': {'type': 'string'},
         'status': {'type': 'string'}}, 'required': ['source', 'type', 'name', 'status']},

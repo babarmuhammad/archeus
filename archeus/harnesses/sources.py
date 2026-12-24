@@ -184,17 +184,31 @@ def _plugin_skills(p, declared):
     return sorted(out)
 
 
+def hook_entries(d, key='hooks'):
+    """(event, matcher, hook object) of every hook under *key* of one settings
+    object; the object is None for an entry that is not in the shape of one."""
+    events = d.get(key)
+    if events is not None and not isinstance(events, dict):
+        yield None, None, None
+        return
+    for event, groups in sorted((events or {}).items()):
+        if not isinstance(groups, list):
+            yield event, None, None
+            continue
+        for g in groups:
+            hs = g.get('hooks') if isinstance(g, dict) else None
+            if not isinstance(hs, list):
+                yield event, None, None
+                continue
+            for h in hs:
+                yield event, g.get('matcher'), h if isinstance(h, dict) else None
+
+
 def _settings_items(d):
     """(type, name) for the hooks, plugins and permission rules of one settings
     object. Its `env`, and everything else, is never read."""
-    out = []
-    for event, groups in sorted((d.get('hooks') or {}).items()) if isinstance(
-            d.get('hooks'), dict) else ():
-        for g in groups if isinstance(groups, list) else ():
-            hs = g.get('hooks') if isinstance(g, dict) else None
-            for h in hs if isinstance(hs, list) else ():
-                if isinstance(h, dict) and h.get('command'):
-                    out.append(('hook', '%s: %s' % (event, h['command'])))
+    out = [('hook', '%s: %s' % (event, h['command']))
+           for event, _matcher, h in hook_entries(d) if h and h.get('command')]
     plugins = d.get('enabledPlugins')
     for name, on in sorted(plugins.items()) if isinstance(plugins, dict) else ():
         if on:
@@ -246,7 +260,8 @@ def plugin_contents(home, name):
     manifest, skill names, hooks, MCP server names, and the (file, error) of
     each of its files that could not be read."""
     p = plugin_dir(home, name)
-    out = {'dir': p, 'manifest': {}, 'skills': [], 'hooks': [], 'mcp': [], 'errors': []}
+    out = {'dir': p, 'manifest': {}, 'skills': [], 'hooks': [], 'hook_docs': [], 'mcp': [],
+           'errors': []}
     if not p:
         return out
 
@@ -261,6 +276,7 @@ def plugin_contents(home, name):
     hooks = [read(os.path.join('hooks', 'hooks.json'))]
     if isinstance(man.get('hooks'), dict):
         hooks.append({'hooks': man['hooks']})
+    out['hook_docs'] = hooks
     out['hooks'] = [n for hd in hooks for type_, n in _settings_items(hd) if type_ == 'hook']
     servers = read('.mcp.json').get('mcpServers')
     out['mcp'] = sorted(n for n, v in servers.items() if isinstance(v, dict)) \

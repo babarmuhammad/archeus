@@ -374,6 +374,9 @@ FYQ1776 = {
     ('GET', '/v1/opt-ins/available', 'control', None),
 }
 
+#: row 37, list only (fyq1800): a command line can say a lot about this computer, so `admin`
+FYQ1800 = {('GET', '/v1/opt-ins/hooks', 'admin', None)}
+
 
 #: P22 row 32 (fyq1782): hiding a project, and folder names for adding one
 FYQ1782 = {
@@ -396,7 +399,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788 | FYQ1796)
+              | FYQ1788 | FYQ1796 | FYQ1800)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node
@@ -415,9 +418,12 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     # S2's edit of the plan awaiting approval (p19-design-gate B4)
     assert [r.path for r in routes.ROUTES if 'plan' in r.path and r.method != 'GET'] == [
         '/v1/plans/{id}/edit']
-    for word in ('route/', '/now', 'hook', 'dispatch', 'stream?', '/retry',
+    for word in ('route/', '/now', 'dispatch', 'stream?', '/retry',
                  'accept', 'run-now'):
         assert not [r.path for r in routes.ROUTES if word in r.path], word
+    # row 37: the one hook route is the read-only list; nothing edits or receives a hook
+    assert [(r.method, r.path, r.scope) for r in routes.ROUTES if 'hook' in r.path] == [
+        ('GET', '/v1/opt-ins/hooks', 'admin')]
     # Q444: the one cancel route is a task's; a mission's cancel stays a confirmed card
     assert [r.path for r in routes.ROUTES if 'cancel' in r.path] == ['/v1/tasks/{id}/cancel']
     # P18: the word `graph` is allowed on exactly its two reads, both GET and observe

@@ -98,6 +98,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/missions/{id}/resources` | admin | required | — | `SetMissionResourcesRequest` | `Mission` |
 | GET | `/v1/opt-ins` | observe | — | — | — | `OptInList` |
 | GET | `/v1/opt-ins/available` | control | — | `owner` | — | `Loadable` |
+| GET | `/v1/opt-ins/hooks` | admin | — | `owner` | — | `HookList` |
 | POST | `/v1/opt-ins` | admin | required | — | `SetOptInRequest` | `OptInChanged` |
 | GET | `/v1/executions/{id}` | observe | — | — | — | `Execution` |
 | GET | `/v1/tasks/{id}/executions` | observe | — | — | — | `ExecutionList` |
@@ -1101,6 +1102,42 @@ interface Health {
   policy: Worker;
   metrics: Worker;
   armed: boolean;
+}
+```
+
+### `Hook`
+
+```ts
+interface Hook {
+  event: string;
+  when: string;
+  matcher: string;
+  type: string;
+  command: string | null;
+  cut: boolean;
+  timeout: number | null;
+  source: 'account' | 'project' | 'local' | 'plugin' | 'managed';
+  from: string;
+  on: boolean;
+  off: string | null;
+}
+```
+
+### `HookList`
+
+```ts
+interface HookList {
+  owner: 'account' | 'project';
+  owner_id: string;
+  hooks: Hook[];
+  notes: string[];
+  unreadable: {
+    file: string;
+    error: string;
+  }[];
+  skipped: number;
+  more: number;
+  read: boolean;
 }
 ```
 
