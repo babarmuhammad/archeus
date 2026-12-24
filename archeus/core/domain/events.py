@@ -171,6 +171,8 @@ TYPES = (
      "the user wrote an account's global CLAUDE.md (payload: hash, size, restored)"),
     ('project.hidden', 'project', 'system', False,
      'a project left the lists or came back (payload: hidden)'),
+    ('project.defaults_changed', 'project', 'user', False,
+     "the user set or cleared a project's defaults (payload: fields)"),
     ('project.instructions_saved', 'project', 'user', False,
      "the user wrote a project's CLAUDE.md (payload: hash, size, restored)"),
     ('resource_policy.updated', 'resource_policy', 'user', False,

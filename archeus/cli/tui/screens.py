@@ -720,6 +720,87 @@ def hide_act(app, x, pid):
                confirm=None if hidden else HIDE_SAYS, ident='hide:%s:%s' % (hidden, pid))
 
 
+def from_project(prefs):
+    """Which of a mission's preferences came from its project, in words."""
+    by = {}
+    for d in prefs.get('from_project') or ():
+        by.setdefault(d['key'], []).append(str(d['id']))
+    return ' (from the project: %s)' % ', '.join(
+        '%s %s' % (k.replace('_', ' '), ' '.join(v)) for k, v in by.items()) if by else ''
+
+
+def _labels(app):
+    return {a['id']: str(a.get('label'))
+            for a in _rows(app.read(endpoints.list_accounts())['data'], 'accounts') or []}
+
+
+def project_defaults(app, doc, x, pid):
+    """What the project's new missions and sessions start with (ADR-0041 §4)."""
+    labels = _labels(app)
+    prefs, sd = x.get('resource_preferences') or {}, x.get('session_defaults') or {}
+    words = []
+    for key, word in (('preferred_harnesses', 'prefers'), ('forbidden_harnesses', 'never'),
+                      ('preferred_accounts', 'prefers account'),
+                      ('forbidden_accounts', 'never account')):
+        words += ['%s %s' % (word, labels.get(i, i)) for i in prefs.get(key) or ()]
+    if prefs.get('max_cost_band'):
+        words.append('cost ceiling %s' % prefs['max_cost_band'])
+    doc.h('Defaults')
+    doc.hint('New missions and sessions of this project start with these. Changes here do not '
+             'change missions that already exist.')
+    doc.kv([('Missions', T(app, ' · '.join(words) or 'nothing set')),
+            ('Sessions', T(app, ' · '.join(
+                '%s %s' % (name, labels.get(sd[k], sd[k]))
+                for k, name in zip(SESSION_KEYS, ('tool', 'account', 'model', 'effort'))
+                if sd.get(k)) or 'nothing set'))])
+    for why in (x.get('defaults_notes') or []) + (x.get('session_notes') or []):
+        doc.add('  ' + T(app, why, 'state.attention'))
+
+    lists = ('preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts',
+             'forbidden_accounts')
+
+    def save(key, v):
+        # a prompt cannot be prefilled: an empty answer keeps what is set, `-` takes it out
+        typed = {k: (t or '').strip() for k, t in v.items()}
+        rp = {k: [i.strip() for i in typed.get(k, '').split(',') if i.strip() not in ('', '-')]
+              if typed.get(k) else list(prefs.get(k) or ()) for k in lists}
+        band = typed.get('max_cost_band') or prefs.get('max_cost_band')
+        rp['max_cost_band'] = None if band == '-' else band
+        named = {label: i for i, label in labels.items()}
+        usable = x.get('session_defaults_now') or {}
+        tool = typed.get('tool') or usable.get('harness_id')
+        if tool != usable.get('harness_id'):
+            usable = {}                     # another tool keeps none of the old one's choices
+        session = {}
+        for k, n in zip(SESSION_KEYS, ('tool', 'account', 'model', 'effort')):
+            value = typed.get(n) or usable.get(k)
+            if value and value != '-':
+                session[k] = named.get(value, value) if k == 'account_id' else value
+        if 'harness_id' not in session:
+            session = {}
+        return app.core.post(endpoints.set_project_defaults(pid), {
+            'idempotency_key': key, 'expected_version': x.get('version'),
+            'resource_preferences': rp, 'session_defaults': session})
+
+    fields = [(k, '%s (comma-separated ids; empty: as now; -: none)'
+               % k.replace('_', ' ').capitalize(), False) for k in lists]
+    fields += [('max_cost_band', 'Cost ceiling: low or medium (empty: as now; -: none)', False),
+               ('tool', 'New session tool (empty: as now; -: none)', False),
+               ('account', 'New session account (empty: as now; -: the tool’s own)', False),
+               ('model', 'New session model (empty: as now; -: the tool’s default)', False),
+               ('effort', 'New session effort (empty: as now; -: the tool’s default)', False)]
+    reread = [endpoints.get_project(pid)]
+    doc.act('D', 'Set defaults', 'admin', save, fields=fields, reread=reread,
+            ident='defaults:' + pid)
+    if prefs or sd:
+        doc.act('C', 'Clear defaults', 'admin',
+                lambda key, v: app.core.post(endpoints.set_project_defaults(pid), {
+                    'idempotency_key': key, 'expected_version': x.get('version'),
+                    'resource_preferences': {}, 'session_defaults': {}}),
+                confirm='Clear this project’s defaults. Missions that exist keep theirs.',
+                reread=reread, ident='cleardefaults:' + pid)
+
+
 def project_page(app, doc, pid):
     x = doc.load(endpoints.get_project(pid), 'the project')
     if x is None:
@@ -733,6 +814,7 @@ def project_page(app, doc, pid):
         doc.hint('Hidden: it is left out of the lists and pickers. Nothing else changed.')
     doc.act(**hide_act(app, x, pid))
     new_session(app, doc, x)
+    project_defaults(app, doc, x, pid)
     for r in x.get('repositories') or []:
         doc.h(r['kind'] + ' · ' + r['path'])
         doc.add('  ' + app.st.badge('architecture', r['architecture_state'])
@@ -1654,6 +1736,9 @@ def session_badge(app, x):
     return app.st.badge('session', x['state'])
 
 
+SESSION_KEYS = ('harness_id', 'account_id', 'model', 'effort')
+
+
 def new_session(app, doc, project=None):
     """Start a session in a terminal window on the computer that runs Archeus. An
     empty choice is sent as not chosen, so Core takes its own default."""
@@ -1683,14 +1768,30 @@ def new_session(app, doc, project=None):
             ', '.join(map(str, h.get('efforts') or [])) or '—',
             ', '.join(str(a.get('label')) for a in accounts
                       if a.get('harness_id') == h.get('id')) or '—')))
+    # a project's page preselects its defaults: an empty answer takes them, `-` the tool's own.
+    # With the project typed in the sessions list they are read when it is sent
+    now = (project or {}).get('session_defaults_now') or {}
+    usual = now.get('harness_id') or (tools[0].get('id') if tools else None)
+
+    def empty(key, otherwise):
+        if not now.get(key):
+            return 'empty: %s' % otherwise
+        said = next((a.get('label') for a in accounts if a.get('id') == now[key]), now[key])
+        return 'empty: the project’s: %s; -: %s' % (said, otherwise)
+
+    for why in (project or {}).get('session_notes') or []:
+        doc.hint(clean_title(why))
+    if not project:
+        doc.hint('An empty answer takes the project’s default, where it has one; - takes the '
+                 'tool’s own.')
     fields = [] if project else [('project', 'Project (%s)'
                                   % ', '.join(str(p.get('name')) for p in projects), True)]
     if len(roots) > 1:
         fields.append(('folder', 'Folder (empty: %s)' % roots[0], False))
-    fields += [('tool', 'Tool (empty: %s)' % (tools[0].get('id') if tools else '—'), False),
-               ('account', 'Account (empty: the tool’s own)', False),
-               ('model', 'Model (empty: the tool’s default)', False),
-               ('effort', 'Effort (empty: the tool’s default)', False)]
+    fields += [('tool', 'Tool (empty: %s)' % (usual or '—'), False),
+               ('account', 'Account (%s)' % empty('account_id', 'the tool’s own'), False),
+               ('model', 'Model (%s)' % empty('model', 'the tool’s default'), False),
+               ('effort', 'Effort (%s)' % empty('effort', 'the tool’s default'), False)]
 
     def run(key, v):
         typed = {k: (x or '').strip() for k, x in v.items()}
@@ -1700,14 +1801,23 @@ def new_session(app, doc, project=None):
             why = ('No project of that name.' if p is None else
                    'This project has no folder, so a session has nowhere to start.')
             raise CoreError(400, 'invalid_request', {'why': why})
-        tool = typed.get('tool') or tools[0]['id']
-        account = typed.get('account')
+        got = now if project else app.core.get(endpoints.get_project(p['id']))[0].get(
+            'session_defaults_now') or {}
+        tool = typed.get('tool') or got.get('harness_id') or tools[0]['id']
+        if tool != got.get('harness_id'):
+            got = {}                        # another tool takes none of the default's choices
+
+        def pick(name, key):
+            said = typed.get(name)
+            return None if said == '-' else said or got.get(key)
+
+        account = pick('account', 'account_id')
         account = next((a['id'] for a in accounts
                         if a.get('harness_id') == tool and a.get('label') == account), account)
         return app.core.post(endpoints.create_session(), {
             'harness_id': tool, 'cwd': typed.get('folder') or p['root_paths'][0], 'launch': True,
             'project_id': p['id'], 'account_id': account or None,
-            'model': typed.get('model') or None, 'effort': typed.get('effort') or None,
+            'model': pick('model', 'model'), 'effort': pick('effort', 'effort'),
             'idempotency_key': key})
 
     doc.act('N', 'New session', 'control', run, fields=fields, disabled=disabled,
@@ -2193,8 +2303,9 @@ def outcome(app, doc, m, mp):
             ('Replans allowed', T(app, str(m.get('max_replans', '—')))),
             ('Workers at once', T(app, str(prefs.get('max_parallel') or 3))),
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
-            ('Resource preferences', T(app, json.dumps(prefs)) if prefs else
-             app.st.paint('none'))])
+            ('Resource preferences', T(app, json.dumps(
+                {k: v for k, v in prefs.items() if k != 'from_project'}) + from_project(prefs))
+             if prefs else app.st.paint('none'))])
     doc.hint('These are preferences. Archeus still checks capability, policy, health '
              'and allocation, and records why it chose what it chose.')
 

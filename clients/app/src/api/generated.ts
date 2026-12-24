@@ -1087,6 +1087,11 @@ export interface Project {
   repositories?: Repository[];
   version: number;
   hidden_at?: string | null;
+  resource_preferences?: Record<string, unknown> | null;
+  session_defaults?: Record<string, unknown> | null;
+  session_defaults_now?: Record<string, unknown>;
+  defaults_notes?: string[];
+  session_notes?: string[];
   [field: string]: unknown;
 }
 
@@ -1749,6 +1754,24 @@ export interface HideProjectRequest {
   idempotency_key: string;
 }
 
+export interface SetProjectDefaultsRequest {
+  resource_preferences?: {
+    preferred_accounts?: string[] | null;
+    preferred_harnesses?: string[] | null;
+    forbidden_accounts?: string[] | null;
+    forbidden_harnesses?: string[] | null;
+    max_cost_band?: 'low' | 'medium' | 'high' | null;
+  } | null;
+  session_defaults?: {
+    harness_id?: string | null;
+    account_id?: string | null;
+    model?: string | null;
+    effort?: string | null;
+  } | null;
+  expected_version: number | null;
+  idempotency_key: string;
+}
+
 export interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
@@ -2266,6 +2289,8 @@ export const api = {
     send<ProjectCreated>('POST', '/v1/projects', body),
   hideProject: (send: Send, id: string, body: HideProjectRequest) =>
     send<Project>('POST', '/v1/projects/' + seg(id) + '/hide', body),
+  setProjectDefaults: (send: Send, id: string, body: SetProjectDefaultsRequest) =>
+    send<Project>('POST', '/v1/projects/' + seg(id) + '/defaults', body),
   folderSuggestions: (send: Send, query: { text?: string } = {}) =>
     send<FolderSuggestions>('GET', paths.folderSuggestions(query)),
   declareConstraint: (send: Send, id: string, body: DeclareConstraintRequest) =>

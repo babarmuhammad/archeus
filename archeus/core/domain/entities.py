@@ -403,7 +403,7 @@ class Project(Entity):
     _ONE_LINE = ('name',)
     _CHOICES = {'state': ('ACTIVE', 'ARCHIVED')}
     _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'state': 'str',
-              'hidden_at': 'str'}
+              'hidden_at': 'str', 'resource_preferences': 'dict', 'session_defaults': 'dict'}
     id: str
     workspace_id: str
     name: str
@@ -411,6 +411,10 @@ class Project(Entity):
     state: str = 'ACTIVE'
     # a view choice only: not the ARCHIVED state, which holds its automations
     hidden_at: str = None
+    # ADR-0041 §4: what new missions and new sessions of the project start with
+    # (PROJECT_PREFERENCE_KEYS, SESSION_DEFAULT_KEYS); None: nothing set
+    resource_preferences: dict = None
+    session_defaults: dict = None
 
     def _check(self):
         if STORED.get():                             # a stored row loads whole
@@ -875,7 +879,10 @@ COST_BANDS = ('low', 'medium', 'high')      # bands, never precise (domain-model
 #: `intent_id` (ADR-0042 §3). A user device setting the lists clears them.
 RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
                             'forbidden_harnesses', 'max_cost_band', 'since', 'directives',
-                            'max_tokens', 'max_cost_usd', 'max_parallel')
+                            'max_tokens', 'max_cost_usd', 'max_parallel', 'from_project')
+#: what a project may set for its missions (ADR-0041 §4): the lists and the ceiling
+PROJECT_PREFERENCE_KEYS = RESOURCE_PREFERENCE_KEYS[:5]
+SESSION_DEFAULT_KEYS = ('harness_id', 'account_id', 'model', 'effort')
 #: how many of a mission's workers run at once: its `max_parallel`, else the default (owner Q431)
 PARALLEL_DEFAULT, PARALLEL_MAX = 3, 10
 #: T-1101: a mission's spend cap, None (the default) for no cap; a number >= 0

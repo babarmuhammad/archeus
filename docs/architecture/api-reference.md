@@ -53,6 +53,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/projects/{id}` | observe | — | — | — | `Project` |
 | POST | `/v1/projects` | admin | required | — | `CreateProjectRequest` | `ProjectCreated` |
 | POST | `/v1/projects/{id}/hide` | control | required | — | `HideProjectRequest` | `Project` |
+| POST | `/v1/projects/{id}/defaults` | admin | required | — | `SetProjectDefaultsRequest` | `Project` |
 | GET | `/v1/folders` | admin | — | `text` | — | `FolderSuggestions` |
 | POST | `/v1/projects/{id}/constraints` | control | required | — | `DeclareConstraintRequest` | `ConstraintDeclared` |
 | GET | `/v1/world/graph` | observe | — | `focus`, `depth`, `limit` | — | `WorldGraph` |
@@ -1714,6 +1715,11 @@ interface Project {
   repositories?: Repository[];
   version: number;
   hidden_at?: string | null;
+  resource_preferences?: Record<string, unknown> | null;
+  session_defaults?: Record<string, unknown> | null;
+  session_defaults_now?: Record<string, unknown>;
+  defaults_notes?: string[];
+  session_notes?: string[];
   [field: string]: unknown;
 }
 ```
@@ -2685,6 +2691,28 @@ interface CreateProjectRequest {
 ```ts
 interface HideProjectRequest {
   hidden: boolean;
+  idempotency_key: string;
+}
+```
+
+### `SetProjectDefaultsRequest`
+
+```ts
+interface SetProjectDefaultsRequest {
+  resource_preferences?: {
+    preferred_accounts?: string[] | null;
+    preferred_harnesses?: string[] | null;
+    forbidden_accounts?: string[] | null;
+    forbidden_harnesses?: string[] | null;
+    max_cost_band?: 'low' | 'medium' | 'high' | null;
+  } | null;
+  session_defaults?: {
+    harness_id?: string | null;
+    account_id?: string | null;
+    model?: string | null;
+    effort?: string | null;
+  } | null;
+  expected_version: number | null;
   idempotency_key: string;
 }
 ```

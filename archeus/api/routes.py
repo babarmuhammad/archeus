@@ -398,7 +398,14 @@ def list_projects(req):
 
 def get_project(req):
     with req.api.db.read() as conn:
-        return 200, world_status.project(conn, req.params['id'])
+        p = world_status.project(conn, req.params['id'])
+    if not (p['resource_preferences'] or p['session_defaults']):
+        return 200, dict(p, defaults_notes=[], session_notes=[], session_defaults_now={})
+    # the harnesses are probed outside the read, as list_harnesses does
+    tools = [h['id'] for h in req.api.resources.harnesses() if h['installed']]
+    with req.api.db.read() as conn:
+        return 200, dict(p, **world.defaults_now(
+            conn, p, tools, lambda h, a: req.api.sessions.adapter(h, account_id=a)[1:]))
 
 
 def create_project(req):
@@ -410,6 +417,21 @@ def create_project(req):
 def hide_project(req):
     return 200, req.run(world.set_hidden, {'project_id': req.params['id'],
                                            'hidden': req.body['hidden']})
+
+
+def set_project_defaults(req):
+    """What the tool offers is asked outside the transaction (a probe), as session
+    creation does."""
+    b = req.body
+    kw = {'project_id': req.params['id'], 'expected_version': b['expected_version'],
+          'resource_preferences': b.get('resource_preferences'),
+          'session_defaults': b.get('session_defaults'),
+          'harnesses': [h['id'] for h in req.api.resources.harnesses()]}
+    sd = b.get('session_defaults') or {}
+    if sd.get('harness_id') in kw['harnesses']:
+        _a, kw['models'], kw['efforts'] = req.api.sessions.adapter(
+            sd['harness_id'], account_id=sd.get('account_id') or None)
+    return 200, req.run(world.set_project_defaults, kw)
 
 
 def folder_suggestions(req):
@@ -1461,6 +1483,8 @@ ROUTES = (
           'ProjectCreated'),
     Route('POST', '/v1/projects/{id}/hide', hide_project, 'control', 'required',
           schemas.HIDE_PROJECT, 'Project'),
+    Route('POST', '/v1/projects/{id}/defaults', set_project_defaults, 'admin', 'required',
+          schemas.PROJECT_DEFAULTS, 'Project'),
     Route('GET', '/v1/folders', folder_suggestions, 'admin', None, None, 'FolderSuggestions'),
     Route('POST', '/v1/projects/{id}/constraints', declare_constraint, 'control', 'required',
           schemas.DECLARE_CONSTRAINT, 'ConstraintDeclared'),
@@ -1693,7 +1717,8 @@ _NAMED = {
         'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
         'POST /v1/projects/{id}/claude-md/restore',
-        'POST /v1/missions/{id}/resources', 'POST /v1/opt-ins', 'POST /v1/automations',
+        'POST /v1/missions/{id}/resources', 'POST /v1/projects/{id}/defaults',
+        'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/updates/check',
         'POST /v1/disk-cleanup/preview', 'POST /v1/disk-cleanup/apply',
         'POST /v1/automations/{id}/state', 'POST /v1/meetings/import',

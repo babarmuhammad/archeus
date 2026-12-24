@@ -13,6 +13,7 @@ Core's system principal.
 """
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 
@@ -22,8 +23,11 @@ from ..domain import entities, guards, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
 from ..world import drift, inspection
-from . import lifecycle
+from . import authorization as A, lifecycle
+from .commands import AUTO_APPROVE_CEILING
 from .queries import view
+
+log = logging.getLogger(__name__)
 
 #: Failures that say nothing about the repository, so they do not count
 #: against the retry cap: the walk raced a commit, or Core died under it.
@@ -135,6 +139,117 @@ def set_hidden(tx, *, actor, project_id, hidden):
         tx.append(new_event('project.hidden', Ref('project', e.id), actor,
                             payload={'hidden': hidden}, workspace=e.workspace_id, project=e.id))
     return view(_project(tx.conn, e.id))
+
+
+# ── a project's defaults (ADR-0041 §4) ────────────────────────────────────
+
+def set_project_defaults(tx, *, actor, project_id, expected_version, resource_preferences=None,
+                         session_defaults=None, harnesses=(), models=(), efforts=()):
+    """Replace a part that is given ({} clears it); a part not given stays.
+    `harnesses`, `models`, `efforts`: what Core offers now, asked by the caller.
+    Only a user device: an inherited preference lifts `last_resort` for its missions."""
+    if actor.kind != 'user_device':
+        raise A.NotPermitted('only a user device sets a project\'s defaults')
+    e = _project(tx.conn, project_id).entity
+    changed = {}
+    if resource_preferences is not None:
+        changed['resource_preferences'] = _preferences(tx, resource_preferences, harnesses)
+    if session_defaults is not None:
+        changed['session_defaults'] = _session_defaults(tx, session_defaults, harnesses,
+                                                        models, efforts)
+    out = tx.update(entities.Project, e.id, changed, actor=actor,
+                    expected_version=expected_version)
+    tx.append(new_event('project.defaults_changed', Ref('project', e.id), actor,
+                        payload={'fields': sorted(changed)}, workspace=e.workspace_id,
+                        project=e.id))
+    return view(out)
+
+
+def _keys(got, allowed):
+    if set(got) - set(allowed):
+        raise ValueError('project defaults hold only %s: %s' % (', '.join(allowed), sorted(got)))
+
+
+def _preferences(tx, got, harnesses):
+    _keys(got, entities.PROJECT_PREFERENCE_KEYS)
+    out = {}
+    for key in entities.PROJECT_PREFERENCE_KEYS[:4]:
+        ids_ = got.get(key) or []
+        if not (isinstance(ids_, (list, tuple)) and all(isinstance(x, str) and x for x in ids_)):
+            raise ValueError('%s is a list of ids' % key)
+        for i in ids_:
+            if key.endswith('harnesses') and i not in harnesses:
+                raise ValueError('no tool %r' % i)
+            if key.endswith('accounts') and tx.get(entities.Account, i) is None:
+                raise ValueError('no account %r' % i)
+        if ids_:
+            out[key] = list(ids_)
+    band = got.get('max_cost_band')
+    if band is not None:
+        # a default loosens nothing: a mission's own command may still raise it
+        usual = entities.COST_BANDS.index(AUTO_APPROVE_CEILING)
+        if band not in entities.COST_BANDS[:usual + 1]:
+            raise ValueError('a project default may only lower the cost ceiling: one of %s'
+                             % ', '.join(entities.COST_BANDS[:usual + 1]))
+        out['max_cost_band'] = band
+    return out or None
+
+
+def _session_defaults(tx, got, harnesses, models, efforts):
+    from .sessions import _account_of, _vocabulary      # sessions imports Conflict from here
+    _keys(got, entities.SESSION_DEFAULT_KEYS)
+    got = {k: v for k, v in got.items() if v}
+    if not got:
+        return None
+    harness = got.get('harness_id')
+    if harness not in harnesses:
+        raise ValueError('session defaults name a tool Core offers, not %r' % harness)
+    account = got.get('account_id')
+    if account and tx.get(entities.Account, account) is None:
+        raise ValueError('no account %r' % account)          # a bad body, not a missing thing
+    _account_of(tx, account, harness)
+    _vocabulary(got.get('model'), models, 'model', harness)
+    _vocabulary(got.get('effort'), efforts, 'effort', harness)
+    return got
+
+
+def defaults_now(conn, project, tools, offered):
+    """What the stored defaults of *project* mean today: which session defaults New
+    session starts with, and a sentence for each thing that is gone. `tools` are the
+    installed ones; `offered(harness, account)` is (models, efforts), or it raises."""
+    def account(i, harness=None):
+        row = rows.get(conn, entities.Account, i)
+        if row is None or (harness and row.entity.harness_id != harness):
+            return 'Account %s no longer exists' % i
+        if row.entity.health == 'DISABLED':
+            return 'Account “%s” is disabled' % row.entity.label
+
+    prefs = project.get('resource_preferences') or {}
+    notes = []
+    for key in ('preferred_accounts', 'forbidden_accounts'):
+        notes += [why + '.' for why in map(account, prefs.get(key) or ()) if why]
+    for key in ('preferred_harnesses', 'forbidden_harnesses'):
+        notes += ['Tool %s is not available on this computer.' % h
+                  for h in prefs.get(key) or () if h not in tools]
+    now, said = dict(project.get('session_defaults') or {}), []
+    harness = now.get('harness_id')
+    if harness:
+        why = account(now['account_id'], harness) if now.get('account_id') else None
+        if why:
+            del now['account_id']
+            said.append(why + ', so New session uses the tool’s own account.')
+        try:
+            models, efforts = offered(harness, now.get('account_id'))
+        except Exception as e:          # not installed, or its probe broke: offers nothing
+            log.warning('session defaults of %s ignored: %s', harness, type(e).__name__)
+            now, said = {}, ['The default tool %s is no longer offered, so New session ignores '
+                             'the saved tool, account, model and effort.' % harness]
+        else:
+            for key, have in (('model', models), ('effort', efforts)):
+                if now.get(key) and now[key] not in have:
+                    said.append('%s %s is no longer offered, so New session uses the tool’s '
+                                'default.' % (key.capitalize(), now.pop(key)))
+    return {'defaults_notes': notes, 'session_notes': said, 'session_defaults_now': now}
 
 
 # ── constraints (the P4 slice of knowledge, D3) ───────────────────────────

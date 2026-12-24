@@ -156,6 +156,10 @@ class endpoints:
         return _path('/v1/projects/{id}/hide', id_)
 
     @staticmethod
+    def set_project_defaults(id_):
+        return _path('/v1/projects/{id}/defaults', id_)
+
+    @staticmethod
     def folder_suggestions(*, text=None):
         return _path('/v1/folders') + _q((('text', text),))
 

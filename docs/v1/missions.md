@@ -131,6 +131,23 @@ By default at most three tasks of a mission run at once. You can change this,
 from 1 to 10, under **Set routing preferences…** on the **Outcome** tab. When
 missions wait for capacity, the one with the higher **Priority** goes first.
 
+## A project's defaults
+
+On a project's page (**World**), **Defaults** says once what every new mission of
+the project starts with: preferred and forbidden accounts and tools, and a cost
+ceiling. **Change defaults…** (**D** in the terminal client) saves them and
+**Clear** (**C**) removes them; both need the `admin` scope.
+
+- A new mission gets a copy, however it was made, and its page says **(from the
+  project)** beside each one. A later change of the project does not reach
+  missions that already exist.
+- The mission's own preferences replace them. A message can add to what is
+  forbidden; using a forbidden account is only proposed, for you to confirm.
+- The project's cost ceiling can only be **low** or **medium**: a default never
+  lets more be approved without asking. A mission's own preferences can.
+- An account that is disabled or a tool that is not installed is said on the
+  project's page. Missions are still created.
+
 ## Pause, resume, stop
 
 | Action | What it does |

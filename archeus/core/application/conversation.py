@@ -38,6 +38,7 @@ from . import calls as C
 from . import knowledge as K
 from . import lifecycle
 from . import grammar, slash, slash_read
+from .commands import insert_mission
 from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
@@ -894,7 +895,7 @@ def _mission(tx, actor, p, *, project, origin, origin_ref, msg, extra_constraint
                          requirements=tuple(_items(p['requirements'], msg)),
                          constraints=tuple(_items(p['constraints'], msg))
                          + tuple(extra_constraints))
-    tx.insert(m, actor=actor)
+    m, _row = insert_mission(tx, m, actor)
     tx.append(new_event('mission.created', Ref('mission', m.id), actor,
                         payload={'title': m.title, 'origin': origin, 'origin_ref': origin_ref},
                         workspace=m.workspace_id, project=project))
@@ -1103,6 +1104,9 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
         prefs = dict(rp, **lists, since=tx.now, directives=kept + [
             {'key': k, 'id': r['id'], 'message_id': msg.id, 'intent_id': intent.id}
             for k, r in applied])
+        if 'from_project' in rp:              # a list entry taken out is no longer marked
+            prefs['from_project'] = [d for d in rp['from_project']
+                                     if d['id'] in lists.get(d['key'], (d['id'],))]
         entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))      # validate
         tx.update(entities.Mission, m.id, {'resource_preferences': prefs}, actor=actor)
         tx.append(new_event('mission.updated', Ref('mission', m.id), actor, payload={
