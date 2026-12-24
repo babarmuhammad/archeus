@@ -41,6 +41,21 @@ class PipeRefused(RuntimeError):
     pass
 
 
+#: memory of the operations the kernel may still be writing into, by id of the OVERLAPPED. An
+#: entry goes only when the operation is known to be over: otherwise it outlives every object here
+_UNSETTLED = {}
+
+
+def _settled(api, handle, overlapped):
+    """Cancel this one operation and wait until the kernel has let go of its memory. False:
+    Windows refused the cancel, so it may still be running."""
+    if not api.CancelIoEx(handle, c.byref(overlapped)):
+        return c.get_last_error() == ERROR_NOT_FOUND        # nothing of it is in flight
+    done = DWORD()
+    api.GetOverlappedResult(handle, c.byref(overlapped), c.byref(done), True)
+    return True
+
+
 def _user_sid(api):
     token = HANDLE()
     _check(api.OpenProcessToken(api.GetCurrentProcess(), TOKEN_QUERY, c.byref(token)),
@@ -58,20 +73,22 @@ def _connected(api, server):
     """Core's client end is already open, so the only good answer is "already connected"."""
     event = api.CreateEventW(None, True, False, None)
     _check(event, 'CreateEventW')
+    overlapped = w32.OVERLAPPED(event=event)
+    key, pending, code = id(overlapped), False, 0
     try:
-        overlapped = w32.OVERLAPPED(event=event)
-        code = 0
+        _UNSETTLED[key] = (overlapped,)
+        pending = True
         if not api.ConnectNamedPipe(server, c.byref(overlapped)):
             code = c.get_last_error()
-            if code == ERROR_PIPE_CONNECTED:
-                return
-            # the kernel holds `overlapped` until a pending connect is over
-            if code == ERROR_IO_PENDING and api.CancelIoEx(server, c.byref(overlapped)):
-                done = DWORD()
-                api.GetOverlappedResult(server, c.byref(overlapped), c.byref(done), True)
-        raise PipeRefused('the server does not say connected (%d)' % code)
+        pending = code == ERROR_IO_PENDING
+        if code != ERROR_PIPE_CONNECTED:
+            raise PipeRefused('the server does not say connected (%d)' % code)
     finally:
-        api.CloseHandle(event)
+        if pending:
+            pending = not _settled(api, server, overlapped)
+        if not pending:
+            del _UNSETTLED[key]
+            api.CloseHandle(event)
 
 
 def _check_access_list(api, server, sid):
@@ -131,31 +148,35 @@ def open_pair(name):
         if pid.value != os.getpid():
             raise PipeRefused('the client of the pipe is pid %d, not Core' % pid.value)
         _check_access_list(api, server, sid)
-        pair = PipePair(api, server, client)
         scope.close()
+        # last, and `undo` disarmed first: a collected stream closes its handle, so an interrupt
+        # here must leave a handle open rather than close it twice
         undo.pop_all()
-        return pair
+        return PipePair(api, server, client)
 
 
 class PipePair:
     def __init__(self, api, server, client):
-        self.server = PipeStream(api, server)
         self._api, self._client, self._lent = api, client, False
         self._lock = threading.Lock()
+        self.server = PipeStream(api, server)          # last: nothing after it can fail
 
     @contextlib.contextmanager
     def client(self):
         """The client handle, once, for one process creation; closed on the way out."""
-        with self._lock:
-            if self._lent or self._client is None:
-                raise RuntimeError('the client end is given once')
-            self._lent = True
+        mine = False
         try:
+            with self._lock:
+                if self._lent or self._client is None:
+                    raise RuntimeError('the client end is given once')
+                mine = True
+                self._lent = True
             yield self._client
         finally:
-            with self._lock:
-                handle, self._client = self._client, None
-            self._close(handle)
+            if mine:
+                with self._lock:
+                    handle, self._client = self._client, None
+                self._close(handle)
 
     def _close(self, handle):
         if handle is not None:
@@ -195,11 +216,13 @@ class PipeStream(io.RawIOBase):
         if not view:
             return 0
         data = c.create_string_buffer(len(view))
-        count, code = self._transfer('ReadFile', data, len(view))
-        if code in ENDED:
-            return 0
-        if code:
-            raise OSError('ReadFile: winerror=%d' % code)
+        count = 0
+        while not count:        # a zero-byte write by the peer completes a read with nothing
+            count, code = self._transfer('ReadFile', data, len(view))
+            if code in ENDED:
+                return 0
+            if code:
+                raise OSError('ReadFile: winerror=%d' % code)
         view[:count] = data.raw[:count]
         return count
 
@@ -218,29 +241,41 @@ class PipeStream(io.RawIOBase):
         api, done = self._api, DWORD()
         event = api.CreateEventW(None, True, False, None)
         _check(event, 'CreateEventW')
+        overlapped = w32.OVERLAPPED(event=event)
+        key, handle, counted, pending = id(overlapped), None, False, False
         try:
-            overlapped = w32.OVERLAPPED(event=event)
             with self._lock:
                 if self._ending:
                     return 0, ERROR_OPERATION_ABORTED
                 handle = self._handle
+                self._running += 1
+                counted = True
+                # before the call: whatever is raised from here, the memory stays referenced
+                _UNSETTLED[key] = (buffer, overlapped)
+                pending = True
                 if not getattr(api, call)(handle, buffer, size, None, c.byref(overlapped)):
                     code = c.get_last_error()
                     if code != ERROR_IO_PENDING:
+                        pending = False
                         return 0, code
-                self._running += 1
-            try:
-                # waits until the kernel is done with `buffer` and `overlapped`
-                if not api.GetOverlappedResult(handle, c.byref(overlapped), c.byref(done), True):
-                    return 0, c.get_last_error()
-                return done.value, 0
-            finally:
-                with self._lock:
-                    self._running -= 1
-                    if self._ending and not self._running:
-                        self._release()
+            # waits until the kernel is done with `buffer` and `overlapped`
+            ok = api.GetOverlappedResult(handle, c.byref(overlapped), c.byref(done), True)
+            pending = False
+            return (done.value, 0) if ok else (0, c.get_last_error())
         finally:
-            api.CloseHandle(event)
+            if pending:
+                pending = not _settled(api, handle, overlapped)
+            # an operation that may still run keeps its event, and the handle stays counted
+            if not pending:
+                _UNSETTLED.pop(key, None)
+                try:
+                    if counted:
+                        with self._lock:
+                            self._running -= 1
+                            if self._ending and not self._running:
+                                self._release()
+                finally:
+                    api.CloseHandle(event)
 
     def _release(self):
         handle, self._handle = self._handle, None

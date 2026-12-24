@@ -1,6 +1,7 @@
 """Core's pipe to one isolated execution (fyq1792). No test here reaches Windows: api() is a
 recorder that raises on a function it was not told about, and WinDLL refuses."""
 import ctypes as c
+import gc
 import importlib
 import io
 import os
@@ -9,6 +10,7 @@ import threading
 
 import pytest
 
+from archeus.node import isolation  # noqa: F401  (binds its DLLs at import: before WinDLL refuses)
 from archeus.node import win32_appcontainer as w32
 from archeus.node.win32_mxc import INVALID_HANDLE
 
@@ -46,6 +48,8 @@ class Windows:
         self.thread = threading.local()
         self.pending, self.inbox, self.outbox = {}, [], bytearray()
         self.block, self.blocked, self.released = False, threading.Event(), threading.Event()
+        self.hold = {}          # 'read'/'write' -> (arrived, let go)
+        self.cancelled = set()
 
     def last_error(self):
         return getattr(self.thread, 'error', 0)
@@ -163,6 +167,8 @@ class Windows:
         if refuse:
             return self.fail(5)
         code = self.answers.get('connect', 535)
+        if code == 997:
+            self.pending[c.addressof(overlapped._obj)] = ('connect', None, 0)
         if code is None:
             return 1
         return self.fail(code)
@@ -171,6 +177,12 @@ class Windows:
         self.used(handle)
         if refuse:
             return self.fail(5)
+        if overlapped is not None:          # one operation: found only while it is in flight
+            address = c.addressof(overlapped._obj)
+            if address not in self.pending:
+                return self.fail(1168)
+            self.cancelled.add(address)
+            return 1
         self.released.set()
         if 'cancel' in self.answers:
             return self.fail(self.answers['cancel'])
@@ -221,6 +233,8 @@ class Windows:
         if 'read_error' in self.answers:
             return self.fail(self.answers['read_error'])
         self.pending[c.addressof(overlapped._obj)] = ('read', buffer, size)
+        if self.answers.get('raise_issued'):
+            raise Boom('issued')
         return self.fail(997)
 
     def do_WriteFile(self, refuse, handle, buffer, size, done, overlapped):
@@ -233,9 +247,20 @@ class Windows:
 
     def do_GetOverlappedResult(self, refuse, handle, overlapped, done, wait):
         assert wait is True
-        kind, buffer, size = self.pending.pop(c.addressof(overlapped._obj), ('connect', 0, 0))
+        address = c.addressof(overlapped._obj)
+        assert address in self.pending, 'waited for an operation that is not in flight'
+        kind, buffer, size = self.pending.pop(address)
         if refuse:
             return self.fail(5)
+        if address in self.cancelled:
+            self.cancelled.discard(address)
+            return self.fail(995)
+        if kind in self.hold:
+            arrived, let_go = self.hold[kind]
+            arrived.set()
+            assert let_go.wait(10), 'nothing ended the %s' % kind
+            self.used(handle)
+            return self.fail(995)
         if kind == 'write':
             count = min(size, self.answers.get('chunk', size))
             self.outbox += buffer[:count]
@@ -255,7 +280,7 @@ class Windows:
         return 1
 
     def assert_nothing_left(self):
-        assert (self.open, self.memory, self.wrong) == (set(), {}, [])
+        assert (self.open, self.memory, self.wrong, self.pending) == (set(), {}, [], {})
 
 
 def refuse_dll(name, **_):
@@ -268,6 +293,8 @@ def world(monkeypatch):
     monkeypatch.setattr(c, 'WinDLL', refuse_dll, raising=False)
     monkeypatch.setattr(c, 'get_last_error', fake.last_error, raising=False)
     monkeypatch.setattr(w32, 'api', lambda: fake)
+    module = importlib.import_module('archeus.node.appcontainer_pipe')
+    monkeypatch.setattr(module, '_UNSETTLED', {}, raising=False)
     return fake
 
 
@@ -324,6 +351,7 @@ def test_the_brokers_own_name_is_accepted(world, P):
 def refused(world, P, error):
     with pytest.raises(error):
         P.open_pair(NAME)
+    gc.collect()
     world.assert_nothing_left()
 
 
@@ -383,8 +411,13 @@ BREAKS = ([(i, 'raise') for i in range(len(GOOD))]
 @pytest.mark.parametrize('at, how', BREAKS, ids=['%d-%s-%s' % (i, GOOD[i], h) for i, h in BREAKS])
 def test_a_failure_at_any_call_releases_everything_once(world, P, at, how):
     world.broken[at] = how
-    with pytest.raises((Boom, P.Win32Error, P.PipeRefused)):
+    raised = None
+    try:
         P.open_pair(NAME)
+    except (Boom, P.Win32Error, P.PipeRefused) as err:
+        raised = type(err)
+    assert raised
+    gc.collect()                    # a stream nobody was given must not close anything
     world.assert_nothing_left()
 
 
@@ -397,6 +430,7 @@ def test_the_client_handle_is_given_once_and_closed_afterwards(world, P):
         with pytest.raises(RuntimeError, match='once'):
             with pair.client():
                 pass
+        assert handle in world.open             # the refused request closes nothing
     assert handle not in world.open
     with pytest.raises(RuntimeError, match='once'):
         with pair.client():
@@ -557,6 +591,137 @@ def test_a_refused_cancel_raises_keeps_the_handle_and_can_be_tried_again(world, 
     pair.close()
     thread.join(10)
     assert got == [b'']
+    world.assert_nothing_left()
+
+
+# ── an operation whose result was not collected ──
+
+def transfer(pair, operation):
+    return pair.server.read(1) if operation == 'read' else pair.server.write(b'x')
+
+
+def test_an_operation_that_raises_after_it_was_issued_is_cancelled_and_waited_for(world, pair):
+    world.answers['raise_issued'] = True
+    with pytest.raises(Boom):
+        pair.server.read(4)
+    cancel = world.names.index('CancelIoEx')
+    assert world.calls[cancel][1][1] is not None            # this operation, not all
+    assert cancel < world.names.index('GetOverlappedResult') < world.names.index('CloseHandle')
+    pair.close()
+    world.assert_nothing_left()
+
+
+@pytest.mark.parametrize('operation', ['read', 'write'])
+@pytest.mark.parametrize('broken', [{2: 'raise', 3: 'refuse'}, {2: 'raise', 3: 'raise'},
+                                    {2: 'raise', 4: 'raise'}],
+                         ids=['cancel-refused', 'cancel-interrupted', 'wait-interrupted'])
+def test_memory_the_kernel_may_still_hold_is_kept_and_so_is_the_handle(world, P, pair,
+                                                                      operation, broken):
+    world.broken = broken           # the result, then the cancel or the wait of the clean-up
+    with pytest.raises(Boom):
+        transfer(pair, operation)
+    (buffer, overlapped), = P._UNSETTLED.values()
+    assert c.addressof(overlapped) in world.pending
+    assert overlapped.event in world.open                   # the event is not closed
+    world.broken = {}
+    pair.close()
+    assert world.seen['server'] in world.open and world.wrong == []
+
+
+def test_an_operation_issued_then_interrupted_is_already_counted_and_kept(world, P, pair):
+    world.answers['raise_issued'] = True
+    world.broken = {2: 'refuse'}                            # the cancel of the clean-up
+    with pytest.raises(Boom):
+        pair.server.read(4)
+    assert len(P._UNSETTLED) == 1
+    world.broken = {}
+    pair.close()
+    assert world.seen['server'] in world.open and world.wrong == []
+
+
+def test_an_interrupt_once_the_pair_exists_never_closes_a_handle_twice(world, P, monkeypatch):
+    real = P.PipePair
+
+    def interrupted(*args):
+        real(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(P, 'PipePair', interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        P.open_pair(NAME)
+    gc.collect()
+    assert world.wrong == []        # a handle may be left open; none is closed again
+
+
+@pytest.mark.parametrize('broken', [{}, {1: 'refuse'}, {2: 'raise'}],
+                         ids=['settled', 'cancel-refused', 'wait-interrupted'])
+def test_a_pending_connect_keeps_its_memory_until_it_is_over(world, P, broken):
+    world.answers['connect'] = 997
+    at = GOOD.index('ConnectNamedPipe')
+    world.broken = {at + k: v for k, v in broken.items()}
+    with pytest.raises((Boom, P.PipeRefused)):
+        P.open_pair(NAME)
+    if broken:
+        (overlapped,), = P._UNSETTLED.values()
+        assert c.addressof(overlapped) in world.pending and overlapped.event in world.open
+    else:
+        assert P._UNSETTLED == {}
+        world.assert_nothing_left()
+
+
+def test_a_zero_byte_write_is_not_the_end_of_the_stream(world, pair):
+    world.inbox = [b'', b'', b'x']
+    assert pair.server.read(4) == b'x'
+    assert pair.server.read(4) == b''                       # the pipe broke: the end
+    pair.close()
+    world.assert_nothing_left()
+
+
+def test_an_interrupt_while_the_handle_is_lent_out_still_closes_it(world, P):
+    pair = P.open_pair(NAME)
+    real = pair._lock
+
+    class Interrupted:
+        def __enter__(self):
+            return real.__enter__()
+
+        def __exit__(self, *a):
+            real.__exit__(*a)
+            pair._lock = real
+            raise KeyboardInterrupt
+
+    pair._lock = Interrupted()
+    with pytest.raises(KeyboardInterrupt):
+        with pair.client():
+            raise AssertionError('not reached')
+    pair.close()
+    world.assert_nothing_left()
+
+
+def test_the_first_operation_out_does_not_close_the_handle_under_the_other(world, pair):
+    world.hold = {kind: (threading.Event(), threading.Event()) for kind in ('read', 'write')}
+    server = world.seen['server']
+    got = {}
+
+    def run(kind):
+        try:
+            got[kind] = transfer(pair, kind)
+        except BaseException as err:
+            got[kind] = type(err)
+
+    threads = {kind: threading.Thread(target=run, args=(kind,), daemon=True)
+               for kind in world.hold}
+    for kind, thread in threads.items():
+        thread.start()
+        assert world.hold[kind][0].wait(10)
+    pair.close()
+    assert server in world.open
+    for kind in ('write', 'read'):
+        assert server in world.open
+        world.hold[kind][1].set()
+        threads[kind].join(10)
+    assert got == {'read': b'', 'write': BrokenPipeError}
+    assert world.closes(server) == 1
     world.assert_nothing_left()
 
 
