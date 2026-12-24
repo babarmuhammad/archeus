@@ -841,10 +841,10 @@ class SessionService:
                         'window when it is done, then press Check for updates.'}
 
     def offer_updates(self, report):
-        """Give each tool with a newer version known the words to confirm its update with."""
+        """Give each tool whose updater can be run the words to confirm it with."""
         for row in report['tools']:
             tool = row['id']
-            if tool not in updates.TOOLS or row['state'] != 'update_available':
+            if tool not in updates.TOOLS or row['state'] not in updates.RUNNABLE:
                 continue
             with self.db.read() as r:
                 live = [e for state in LIVE
@@ -858,6 +858,9 @@ class SessionService:
                          % (row['name'], _count(len(live), 'session'),
                             _count(len({e.mission_id for e in live}), 'mission')))
             # `OPEN` is a listed session, not a live one: a terminal is never supervised
+            if row['state'] == 'no_check':
+                said = ('Archeus does not check for newer versions of %s; its own updater says '
+                        'whether there is one. %s' % (row['name'], said))
             row['confirm'] = said + ('Sessions you opened in a terminal are not counted: Archeus '
                                      'cannot see whether they still run.')
         return report

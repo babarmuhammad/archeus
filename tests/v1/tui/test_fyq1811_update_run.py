@@ -10,9 +10,9 @@ SAYS = 'A terminal window opens on the computer running Archeus and runs: claude
 OPENED = 'Opening a window. Close it when it is done, then press Check for updates.'
 
 
-def _app(origin='local', confirm=SAYS):
+def _app(origin='local', confirm=SAYS, state='update_available'):
     row = {'id': 'claude_code', 'name': 'Claude Code', 'installed': '1.0.0', 'newest': '1.1.0',
-           'checked_at': None, 'state': 'update_available', 'status': 'update available',
+           'checked_at': None, 'state': state, 'status': 'update available',
            'command': 'claude update', 'programs': []}
     if confirm:
         row['confirm'] = confirm
@@ -76,3 +76,13 @@ def test_no_button_without_a_known_update_or_from_another_device(origin, confirm
     app = _app(origin, confirm)
     assert not _acts(app, 'Update')
     assert ('Update on the computer running Archeus' in _text(app)) is bool(confirm)
+
+
+@pytest.mark.parametrize('origin', ['local', 'paired'])
+def test_a_tool_archeus_does_not_check_offers_to_run_its_updater(origin):
+    app = _app(origin, state='no_check')
+    assert not _acts(app, 'Update')
+    if origin == 'paired':
+        assert 'Run its updater on the computer running Archeus' in _text(app)
+    else:
+        assert [a['key'] for a in _acts(app, 'Run its updater')] == ['U']

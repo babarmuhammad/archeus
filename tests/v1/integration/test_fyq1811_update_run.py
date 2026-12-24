@@ -93,13 +93,6 @@ def _refused(tc, tool, words):
     assert str(tc.world.tmp) not in r.body.decode() and tc.term.opened == []
 
 
-def _newer_for_all(monkeypatch):
-    # Codex and pi have no release feed, so Core never knows a newer version of them
-    real = updates._row
-    monkeypatch.setattr(updates, '_row', lambda *a, **kw: dict(
-        real(*a, **kw), state='update_available'))
-
-
 def _rows(tc):
     return {t['id']: t for t in tc.http('GET', '/v1/updates').json()['tools']}
 
@@ -125,9 +118,15 @@ def test_claude_code_runs_exactly_the_command_shown_in_each_install_mode(x, mode
         'is done, then press Check for updates.')}
 
 
-@pytest.mark.parametrize('tool', ['codex', 'pi'])
-def test_codex_and_pi_run_their_own_updater(x, monkeypatch, tool):
-    _newer_for_all(monkeypatch)
+@pytest.mark.parametrize('tool,name', [('codex', 'Codex'), ('pi', 'pi')])
+def test_codex_and_pi_are_offered_their_own_updater_with_no_claim_of_an_update(x, tool, name):
+    row = _rows(x)[tool]
+    assert row['state'] == 'no_check'
+    assert row['confirm'].startswith(
+        'Archeus does not check for newer versions of %s; its own updater says whether there '
+        'is one. A terminal window opens on the computer running Archeus and runs: %s update. '
+        % (name, tool))
+    assert 'update available' not in row['confirm'] and 'newer version is' not in row['confirm']
     assert _press(x, tool).status == 200
     assert x.term.opened[0]['argv'][-2:] == [x.world.exe[tool], 'update']
 
@@ -157,17 +156,26 @@ def test_a_tool_switched_off_is_refused(x, tool):
     _refused(x, tool, 'switched off')
 
 
-@pytest.mark.parametrize('tool', TOOLS)
-def test_a_tool_with_no_newer_version_known_is_refused_and_offers_no_button(x, tool):
-    x.world.newest = None
-    assert 'confirm' not in _rows(x)[tool]
-    _refused(x, tool, 'No newer version')
+@pytest.mark.parametrize('state,newest,installed', [
+    ('up_to_date', '2.1.200', '2.1.200'), ('not_checked', None, '2.1.200'),
+    ('unknown', '2.1.300', '')])
+def test_claude_code_with_no_newer_version_known_is_refused_and_offers_no_button(
+        x, monkeypatch, state, newest, installed):
+    x.world.newest = newest
+    monkeypatch.setattr(versions, 'installed_version', lambda: installed)
+    row = _rows(x)['claude_code']
+    assert row['state'] == state and 'confirm' not in row
+    _refused(x, 'claude_code', 'No newer version')
 
 
-def test_codex_and_pi_have_no_release_feed_so_they_offer_no_button(x):
-    got = _rows(x)
-    assert 'confirm' in got['claude_code']
-    assert not [t for t in ('archeus', 'codex', 'pi') if 'confirm' in got[t]]
+def test_a_failed_check_offers_no_button(x, monkeypatch):
+    monkeypatch.setattr(versions, '_read_cache', lambda path: {'failed': 1.0})
+    assert _rows(x)['claude_code']['state'] == 'check_failed'
+    _refused(x, 'claude_code', 'No newer version')
+
+
+def test_archeus_itself_is_offered_no_button(x):
+    assert 'confirm' not in _rows(x)['archeus']
 
 
 def test_npm_that_cannot_be_found_is_said_and_nothing_opens(x):

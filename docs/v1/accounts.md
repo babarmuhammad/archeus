@@ -40,8 +40,11 @@ and signs in to nothing from this list.
 
 ## Update a tool
 
-When a newer version of a tool is known, the list offers **Update** (in the
-terminal app, `U` on the tool's line) on the computer running Archeus. It asks
+When a newer version of Claude Code is known, the list offers **Update** (in the
+terminal app, `U` on the tool's line) on the computer running Archeus. Archeus has
+no release list for Codex or pi, so for an installed one it offers **Run its
+updater** instead, and says that the tool's own updater tells you whether there
+is a newer version (`codex update`, `pi update`). It asks
 first and says the command. When missions are running on that tool, it also says
 how many sessions of how many missions: they may be interrupted, or keep the old
 version until they are started again. Sessions you opened in a terminal are not
@@ -56,8 +59,6 @@ The window gets only what **Sign in** (below) hands a window of Core's
 environment, and no account folder. A second press while it is likely open opens
 no second one.
 
-Archeus has a release list only for Claude Code, so it knows of no newer Codex or
-pi and offers them no button. **Control → About** shows their update commands.
 Archeus does not install a missing tool; the list names the programs it looks
 for. It does not update itself this way either.
 

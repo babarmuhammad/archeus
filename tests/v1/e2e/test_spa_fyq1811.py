@@ -22,7 +22,8 @@ def _never(*a, **kw):
 def rig(archeus_home, tmp_path, monkeypatch):
     monkeypatch.setattr(proc, 'spawn_terminal', _never)
     exe = str(tmp_path / 'bin' / 'claude')
-    monkeypatch.setattr(harnesses, 'exe', lambda hid=None: exe if hid in (None, 'claude') else None)
+    monkeypatch.setattr(harnesses, 'exe', lambda hid=None: exe if hid in (None, 'claude')
+                        else str(tmp_path / 'bin' / hid) if hid == 'codex' else None)
     monkeypatch.setattr(config, 'get_claude_exe', lambda: exe)
     monkeypatch.setattr(harnesses, 'disabled', set)
     monkeypatch.setattr(versions, 'install_mode', lambda: 'native')
@@ -67,6 +68,23 @@ def test_update_is_confirmed_and_opens_one_window(browser, rig, name, view):
     tool.get_by_text('already opening').wait_for()
     assert not tool.get_by_role('status').count() and len(rig.terminal.launches()) == 1
     assert all('409' in e for e in errors), errors          # the refused second press
+    context.close()
+
+
+def test_codex_offers_to_run_its_updater_and_claims_no_update(browser, rig):
+    context, page, errors = _open(browser, rig, viewport={'width': 1280, 'height': 900})
+    page.evaluate("() => { location.hash = '#/control/resources' }")
+    tool = page.locator('[data-tool-setup="codex"]')
+    button = tool.get_by_role('button', name='Run its updater', exact=True)
+    button.click()
+    assert not tool.get_by_role('button', name='Update', exact=True).count()
+    dialog = page.get_by_role('dialog')
+    said = dialog.inner_text()
+    assert 'does not check for newer versions of Codex' in said and 'runs: codex update' in said
+    dialog.get_by_role('button', name='Run its updater', exact=True).click()
+    tool.get_by_role('status').filter(has_text='Close the window when it is done').wait_for()
+    (launch,) = rig.terminal.launches()
+    assert launch['argv'][-1] == 'update' and not errors, errors
     context.close()
 
 

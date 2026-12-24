@@ -25,6 +25,9 @@ _UNREACHED = 'could not reach the release list'
 _NO_VERSION = 'got an answer with no plain version'
 #: the tools a person may update from the screens, as `claude_sessions.harnesses` names them
 TOOLS = {'claude_code': 'claude', 'codex': 'codex', 'pi': 'pi'}
+#: a newer version is known, or there is no release list to know it from (`no_check`:
+#: Codex, pi) and the tool's own updater says
+RUNNABLE = ('update_available', 'no_check')
 
 
 def wait(seconds):
@@ -160,7 +163,7 @@ def updater(tool):
         return name, None, '%s is switched off in Archeus’s settings.' % name
     if row['state'] == 'not_installed':
         return name, None, '%s is not installed on this computer.' % name
-    if row['state'] != 'update_available':
+    if row['state'] not in RUNNABLE:
         return name, None, ('No newer version of %s is known, so its updater is not run.'
                             % name)
     program, *args = _command(tool)

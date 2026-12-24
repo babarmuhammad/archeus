@@ -866,7 +866,7 @@ TYPES = {
                                             'no_check']},
         'status': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True},
         'programs': {'type': 'array', 'items': {'type': 'string'}},
-        # present only when an update can be run: the words to confirm it with
+        # present only when the tool's updater can be run: the words to confirm it with
         'confirm': {'type': 'string'}},
         'required': ['id', 'name', 'installed', 'newest', 'checked_at', 'state', 'status',
                      'command']},
