@@ -184,6 +184,12 @@ def where(conn, cls, **eq):
     return [decode(cls, r) for r in _select(conn, cls, eq)]
 
 
+def repositories(conn, **eq):
+    """The repositories in use. One whose folder was taken out of its project (`removed_at`)
+    keeps its row, because history names it, and is read only by its id."""
+    return [r for r in where(conn, entities.Repository, **eq) if not r.entity.removed_at]
+
+
 def listed(conn, cls, *, after_rowid=None, unreadable=None, **eq):
     """`where` for a listing: a row that will not decode is logged by id and skipped.
     `get` still raises for that row. *after_rowid* reads only the rows past it. A policy

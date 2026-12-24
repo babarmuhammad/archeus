@@ -835,6 +835,28 @@ def hide_act(app, x, pid):
                confirm=None if hidden else HIDE_SAYS, ident='hide:%s:%s' % (hidden, pid))
 
 
+REMOVE_FOLDER_SAYS = ('Archeus stops watching this folder and no longer lists or uses its '
+                      'repositories. Nothing on disk is touched, and their history is kept. A '
+                      'running session is not stopped.')
+
+FIRST_FOLDER_SAYS = ('New missions will run in this folder, and its instructions are the ones '
+                     'read. A running session is not stopped.')
+
+
+def folder_acts(app, x, pid, root):
+    def send(path):
+        return lambda key, v: app.core.post(path, {
+            'path': root, 'expected_version': x.get('version'), 'idempotency_key': key})
+    reread = [endpoints.list_projects(), endpoints.get_project(pid),
+              endpoints.get_project_claude_md(pid), endpoints.get_loaded_claude_md(pid)]
+    return [Act('M', 'Make this the first folder', 'admin',
+                send(endpoints.set_first_project_folder(pid)), reread=reread,
+                confirm=FIRST_FOLDER_SAYS, ident='first-folder:%s:%s' % (pid, root)),
+            Act('X', 'Remove folder', 'admin', send(endpoints.remove_project_folder(pid)),
+                reread=reread, confirm=REMOVE_FOLDER_SAYS,
+                ident='remove-folder:%s:%s' % (pid, root))]
+
+
 def from_project(prefs):
     """Which of a mission's preferences came from its project, in words."""
     by = {}
@@ -1104,7 +1126,14 @@ def project_page(app, doc, pid):
     doc.fresh(endpoints.get_project(pid))
     doc.add('  ' + app.st.paint('Its missions in Work', 'text'), target=go(view='work',
                                                                              project=pid))
-    doc.hint('roots ' + ', '.join(x['root_paths']))
+    if len(x['root_paths']) < 2:
+        doc.hint('roots ' + ', '.join(x['root_paths']))
+    else:
+        doc.hint('Folders: new missions run in the first folder, and its instructions are the '
+                 'ones read. To remove it, make another folder the first one.')
+        for i, root in enumerate(x['root_paths']):
+            doc.add('  ' + T(app, root, 'text') + ('' if i else T(app, '  (first)', 'text-2')),
+                    acts=folder_acts(app, x, pid, root) if i else [])
     if x.get('hidden_at'):
         doc.hint('Hidden: it is left out of the lists and pickers. Nothing else changed.')
     doc.act(**hide_act(app, x, pid))

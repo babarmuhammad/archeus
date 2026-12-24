@@ -262,7 +262,7 @@ def graph_size(conn):
     out = []
     for pid in sorted(graph):
         source = None
-        for repo in rows.where(conn, entities.Repository, project_id=pid):
+        for repo in rows.repositories(conn, project_id=pid):
             done = [i.entity for i in rows.where(conn, entities.RepositoryInspection,
                                                  repository_id=repo.entity.id)
                     if i.entity.state == 'COMPLETED']

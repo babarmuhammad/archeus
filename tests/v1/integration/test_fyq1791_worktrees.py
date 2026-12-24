@@ -680,7 +680,7 @@ def test_an_ended_execution_and_an_archived_or_deleted_session_are_not_named(mon
              for st in states.states('execution')}
     sess = [S(entity=S(cwd='w', id=i, state='OPEN', title='', deleted_at=d, archived_at=a))
             for i, d, a in (('open', None, None), ('gone', 1, None), ('old', None, 1))]
-    monkeypatch.setattr(rows, 'get', lambda *a: S(entity=S(path='p')))
+    monkeypatch.setattr(rows, 'get', lambda *a: S(entity=S(path='p', removed_at=None)))
     monkeypatch.setattr(rows, 'where', lambda conn, kind, **kw: sess
                         if kind is entities.Session else execs[kw['state']])
     _path, live, open_ = worktrees.recorded(None, 'r')

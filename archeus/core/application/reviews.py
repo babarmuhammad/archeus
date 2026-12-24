@@ -91,6 +91,8 @@ def request_review(tx, *, actor, repository_id, tree, of, rules):
     if not re.fullmatch('[0-9a-f]{24}', tree):
         raise ValueError('a worktree is named by its id')
     repo = lifecycle.load(tx, entities.Repository, repository_id).entity
+    if repo.removed_at:
+        raise lifecycle.NotFound(repository_id)
     asked, ended, _ok, _plain = _latest(tx.conn, repo.id, tree, of)
     if asked and not ended:
         seq = asked[0]

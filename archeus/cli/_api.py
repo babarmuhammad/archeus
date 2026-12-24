@@ -156,6 +156,14 @@ class endpoints:
         return _path('/v1/projects/{id}/folders', id_)
 
     @staticmethod
+    def remove_project_folder(id_):
+        return _path('/v1/projects/{id}/folders/remove', id_)
+
+    @staticmethod
+    def set_first_project_folder(id_):
+        return _path('/v1/projects/{id}/folders/first', id_)
+
+    @staticmethod
     def hide_project(id_):
         return _path('/v1/projects/{id}/hide', id_)
 

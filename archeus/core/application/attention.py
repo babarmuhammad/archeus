@@ -211,8 +211,7 @@ def attention(conn, now=None, *, homes=None):
     for r in rows.where(conn, entities.KnowledgeItem, **{'state': 'CANDIDATE'}):
         items.append(_item('knowledge', 'knowledge_item', r, 'CANDIDATE', r.entity.type,
                            r.entity.title, project_id=r.entity.project_id))
-    for r in rows.where(conn, entities.Repository,
-                        **{'architecture_state': 'DRIFTED'}):
+    for r in rows.repositories(conn, architecture_state='DRIFTED'):
         items.append(_item('drift', 'repository', r, 'DRIFTED', 'drifted',
                            system_value(r.entity.path, homes),
                            project_id=r.entity.project_id))

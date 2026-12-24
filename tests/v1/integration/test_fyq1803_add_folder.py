@@ -140,7 +140,8 @@ def test_a_trailing_dot_or_space_is_not_stored(core, tmp_path, tail):
     (['elsewhere'], 'elsewhere'),                    # one repository in all, as before
 ])
 def test_commands_come_from_the_first_folders_repository(monkeypatch, tmp_path, repos, found):
-    rows_ = [SimpleNamespace(entity=SimpleNamespace(id=name, path=str(tmp_path / name)))
+    rows_ = [SimpleNamespace(entity=SimpleNamespace(id=name, path=str(tmp_path / name),
+                                             removed_at=None))
              for name in repos]
 
     def where(conn, cls, **eq):

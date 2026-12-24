@@ -53,6 +53,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/projects/{id}` | observe | — | — | — | `Project` |
 | POST | `/v1/projects` | admin | required | — | `CreateProjectRequest` | `ProjectCreated` |
 | POST | `/v1/projects/{id}/folders` | admin | required | — | `AddProjectFolderRequest` | `ProjectCreated` |
+| POST | `/v1/projects/{id}/folders/remove` | admin | required | — | `RemoveProjectFolderRequest` | `Project` |
+| POST | `/v1/projects/{id}/folders/first` | admin | required | — | `SetFirstProjectFolderRequest` | `Project` |
 | POST | `/v1/projects/{id}/hide` | control | required | — | `HideProjectRequest` | `Project` |
 | POST | `/v1/projects/{id}/defaults` | admin | required | — | `SetProjectDefaultsRequest` | `Project` |
 | GET | `/v1/folders` | admin | — | `text` | — | `FolderSuggestions` |
@@ -2951,6 +2953,26 @@ interface CreateProjectRequest {
 
 ```ts
 interface AddProjectFolderRequest {
+  path: string;
+  expected_version: number;
+  idempotency_key: string;
+}
+```
+
+### `RemoveProjectFolderRequest`
+
+```ts
+interface RemoveProjectFolderRequest {
+  path: string;
+  expected_version: number;
+  idempotency_key: string;
+}
+```
+
+### `SetFirstProjectFolderRequest`
+
+```ts
+interface SetFirstProjectFolderRequest {
   path: string;
   expected_version: number;
   idempotency_key: string;

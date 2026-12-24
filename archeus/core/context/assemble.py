@@ -182,7 +182,7 @@ def _meetings(conn, workspace_id, project_id, out):
 def _project(conn, project_id, out, missing):
     prow = rows.get(conn, entities.Project, project_id)
     p = prow.entity
-    repos = rows.where(conn, entities.Repository, project_id=project_id)
+    repos = rows.repositories(conn, project_id=project_id)
     lines = ['%s (%s, %s) architecture %s at %s' % (
         r.entity.path, r.entity.kind, r.entity.default_branch or 'no branch',
         r.entity.architecture_state, r.entity.last_revision or 'no revision') for r in repos]
@@ -271,7 +271,7 @@ def _message(conn, mrow, out, missing, workspace_id):
         p = r.entity
         if p.state != 'ACTIVE':
             continue
-        repos = [x.entity.path for x in rows.where(conn, entities.Repository, project_id=p.id)]
+        repos = [x.entity.path for x in rows.repositories(conn, project_id=p.id)]
         out.append(_cand({'kind': 'project', 'id': p.id, 'version': r.version}, 'L1', 'state',
                          'PROJECT', 'project', p.id, r.updated_at,
                          '\n'.join([p.name] + list(p.root_paths) + repos), 'explicit',

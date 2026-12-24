@@ -33,7 +33,7 @@ def commands(conn, project_id, root):
     project: another checkout's commands never decide the verdict (owner answer 132)."""
     if project_id is None or root is None:
         return (), ()
-    repos = [r.entity for r in rows.where(conn, entities.Repository, project_id=project_id)]
+    repos = [r.entity for r in rows.repositories(conn, project_id=project_id)]
     key = inspection.path_key(root)
     under = [r for r in repos if inspection._within(inspection.path_key(r.path), key)]
     only = under if len(under) == 1 else repos

@@ -445,7 +445,7 @@ class Repository(Entity):
               'path_key': 'str', 'kind': 'str', 'architecture_state': 'str',
               'last_inspection_id': 'str', 'last_revision': 'str', 'default_branch': 'str',
               'evaluated_against': 'str', 'unreadable_inspection_id': 'str',
-              'unreadable_attempts': 'int'}
+              'unreadable_attempts': 'int', 'removed_at': 'str'}
     id: str
     workspace_id: str
     project_id: str
@@ -461,6 +461,8 @@ class Repository(Entity):
     evaluated_constraints: tuple = ()
     unreadable_inspection_id: str = None
     unreadable_attempts: int = 0
+    # its folder left the project; `rows.repositories` leaves it out
+    removed_at: str = None
 
 
 @entity

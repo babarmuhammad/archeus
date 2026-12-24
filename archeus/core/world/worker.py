@@ -73,7 +73,7 @@ class World:
         must not hold the read transaction open). A repository added after this
         read waits for the next pass."""
         with self.db.read() as conn:
-            repos = [r.entity for r in rows.where(conn, entities.Repository)]
+            repos = [r.entity for r in rows.repositories(conn)]
         heads = {}
         for repo in repos:
             try:
@@ -86,7 +86,7 @@ class World:
         """[(action, repository row, detail)] — the work due now. `heads` is
         `_heads()`, read before `conn`'s snapshot was opened."""
         work, sets = [], {}
-        for r in rows.where(conn, entities.Repository):
+        for r in rows.repositories(conn):
             repo = r.entity
             if repo.id not in heads:
                 continue

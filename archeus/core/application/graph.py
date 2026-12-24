@@ -223,7 +223,7 @@ def _holders(conn, kind, node_id):
         add('mission', rows.where(conn, E.Mission, workspace_id=ids.GLOBAL_WORKSPACE,
                                   project_id=node_id))
         add('session', rows.where(conn, E.Session, project_id=node_id))
-        add('repository', rows.where(conn, E.Repository, project_id=node_id))
+        add('repository', rows.repositories(conn, project_id=node_id))
         add('knowledge_item', rows.where(conn, E.KnowledgeItem, project_id=node_id))
     elif kind == 'mission':
         plans = rows.where(conn, E.Plan, mission_id=node_id)
@@ -467,8 +467,7 @@ def _counts(conn, project_id):
         'SELECT state, COUNT(*) FROM missions WHERE workspace_id = ? AND project_id = ? '
         'GROUP BY state ORDER BY state', (ids.GLOBAL_WORKSPACE, project_id)).fetchall())
     return {'missions': sum(states_.values()), 'mission_states': states_,
-            'repositories': n('SELECT COUNT(*) FROM repositories WHERE project_id = ?',
-                              project_id),
+            'repositories': len(rows.repositories(conn, project_id=project_id)),
             # the body is matched as text (no json_extract: SQLite 3.31); a quote inside a
             # stored string is escaped, so only the field itself matches
             'sessions': n('SELECT COUNT(*) FROM sessions WHERE project_id = ? AND (mission_id '

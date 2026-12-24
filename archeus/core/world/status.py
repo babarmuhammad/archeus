@@ -44,7 +44,7 @@ def status(conn, project_id=None, homes=None):
     out_projects, drift, unchecked = [], [], []
     for p in projects:
         repos = []
-        for r in rows.where(conn, entities.Repository, project_id=p.entity.id):
+        for r in rows.repositories(conn, project_id=p.entity.id):
             repo = r.entity
             last = _last_inspection(conn, repo.id, homes)
             assessed = None
@@ -103,7 +103,7 @@ def knowledge_pass(conn, project_id, homes=None):
         return {'state': o.get('state', 'running'), 'route_decision_id': d.id,
                 'items': o.get('items', 0),
                 'reason': _scrubbed(o.get('reason'), homes)}
-    for r in rows.where(conn, entities.Repository, project_id=project_id):
+    for r in rows.repositories(conn, project_id=project_id):
         if any(i.entity.state == 'COMPLETED' for i in rows.where(
                 conn, entities.RepositoryInspection, repository_id=r.entity.id)):
             return {'state': 'queued', 'route_decision_id': None, 'items': 0, 'reason': None}
@@ -116,7 +116,7 @@ def project(conn, project_id):
     if row is None:
         raise NotFound(project_id)
     return dict(view(row), repositories=[
-        view(r) for r in rows.where(conn, entities.Repository, project_id=project_id)])
+        view(r) for r in rows.repositories(conn, project_id=project_id)])
 
 
 def projects(conn):
