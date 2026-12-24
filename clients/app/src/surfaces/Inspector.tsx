@@ -26,11 +26,12 @@ const PATH: Record<string, (id: string) => string> = {
   repository: (id) => paths.listInspections(id),
 };
 
+/** Keyed by id: what was typed for one object is never carried onto the next. */
 export function Inspector({ kind, id, tab, onTab }: { kind: string; id: string; tab?: string; onTab: (t: string) => void }) {
-  if (kind === 'mission') return <MissionInspector id={id} tab={tab} onTab={onTab} />;
-  if (kind === 'execution') return <ExecutionInspector id={id} tab={tab} onTab={onTab} />;
-  if (kind === 'session') return <SessionInspector id={id} tab={tab} onTab={onTab} />;
-  if (kind === 'knowledge_item') return <KnowledgeInspector id={id} tab={tab} onTab={onTab} />;
+  if (kind === 'mission') return <MissionInspector key={id} id={id} tab={tab} onTab={onTab} />;
+  if (kind === 'execution') return <ExecutionInspector key={id} id={id} tab={tab} onTab={onTab} />;
+  if (kind === 'session') return <SessionInspector key={id} id={id} tab={tab} onTab={onTab} />;
+  if (kind === 'knowledge_item') return <KnowledgeInspector key={id} id={id} tab={tab} onTab={onTab} />;
   if (kind === 'approval')
     return (
       <div className="inspector-body">

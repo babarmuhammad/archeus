@@ -2,7 +2,7 @@
 // Evidence · Why · Timeline · Trace · Relations. Every tab reads its own rows; the
 // header's actions are offered only from states whose table has the trigger,
 // and Core judges every press.
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   paths,
   api,
@@ -76,7 +76,7 @@ export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses'
   max_cost_band?: string | null;
   max_parallel?: number | null;
   /** when they were last set */
-  since?: number;
+  since?: string;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
   directives?: { key: string; id: string; message_id: string }[];
   /** the entries copied from the project when the mission was made (ADR-0041 §4) */
@@ -291,8 +291,8 @@ export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; set
 /** A save replaces every preference, so a form filled before they were set elsewhere (a choice
  * made in the chat) cannot be saved: it would silently take that choice back. */
 function RoutingPreferences({ m }: { m: Mission }) {
-  const since = ((m.resource_preferences ?? {}) as Prefs).since ?? 0;
-  const [filled, setFilled] = useState<number | null>(null);
+  const since = ((m.resource_preferences ?? {}) as Prefs).since ?? '';
+  const [filled, setFilled] = useState<string | null>(null);
   if (filled === null)
     return (
       <button type="button" className="btn link" onClick={() => setFilled(since)}>
@@ -301,14 +301,14 @@ function RoutingPreferences({ m }: { m: Mission }) {
     );
   return (
     <>
-      {since !== filled ? (
-        <p className="warn" role="status">
-          The preferences changed while this form was open.{' '}
-          <button type="button" className="btn link" onClick={() => setFilled(since)}>
-            Show the current ones
-          </button>
-        </p>
-      ) : null}
+      <p className="warn" role="status" hidden={since === filled}>
+        {since === filled ? '' : 'The preferences changed while this form was open, so it cannot be saved.'}
+      </p>
+      {since === filled ? null : (
+        <button type="button" className="btn link" onClick={() => setFilled(since)}>
+          Discard my entries and show the current ones
+        </button>
+      )}
       <ResourcePreferences key={filled} m={m} old={since !== filled} done={() => setFilled(null)} />
     </>
   );
@@ -317,6 +317,9 @@ function RoutingPreferences({ m }: { m: Mission }) {
 /** Preferences the router reads (P10): separate harness and account lists and
  * a cost ceiling — never a merged "model" picker; the router still decides. */
 function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  // the button that opened or refilled it is gone
+  useEffect(() => form.current?.querySelector('input')?.focus(), []);
   const [f, setF] = useState(() => {
     const p = (m.resource_preferences ?? {}) as Prefs;
     return {
@@ -329,7 +332,7 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
     };
   });
   return (
-    <form className="form" onSubmit={(e) => e.preventDefault()}>
+    <form ref={form} className="form" onSubmit={(e) => e.preventDefault()}>
       <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
       <PrefsFields f={f} setF={setF} bands={['low', 'medium', 'high']} />
       <label>
