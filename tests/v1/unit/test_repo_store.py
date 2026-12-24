@@ -899,7 +899,10 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
     # Windows the freeze seam (tests/conftest.py) yields the argv unchanged, so there are none.
     root = str(tmp_path)
     gitdir = os.path.join(root, '.git')
-    os.makedirs(gitdir)
+    for d in ('objects', 'refs'):           # what Core's reading takes for a repository
+        os.makedirs(os.path.join(gitdir, d))
+    with open(os.path.join(gitdir, 'HEAD'), 'w') as f:
+        f.write('ref: refs/heads/main\n')
     open(os.path.join(gitdir, 'config'), 'w').close()
     calls = []
 
@@ -907,8 +910,6 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
         calls.append((list(argv), kw))
         if 'version' in argv:
             out = b'git version 2.49.0\n'
-        elif argv[-1] in ('--git-dir', '--git-common-dir'):
-            out = gitdir.encode() + b'\n'
         elif argv[-1] == 'info/attributes':
             out = b'.git/info/attributes\n'
         else:
@@ -924,7 +925,7 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
             'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0',
             'maintenance.auto=false', 'core.longpaths=true')
     frozen = sys.platform == 'win32'
-    metadata = ['--git-dir=' + gitdir, '--work-tree=' + root] if frozen else []
+    metadata = ['--git-dir=' + gitdir.replace(os.sep, '/'), '--work-tree=' + root] if frozen else []
     assert argv == [exe, '--no-replace-objects'] + [x for c in pins for x in ('-c', c)] + (
         metadata + ['status', '--porcelain'])
     platform = {k for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
@@ -935,7 +936,7 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
         'GIT_ATTR_SOURCE': EMPTY_TREE, 'GIT_TERMINAL_PROMPT': '0',
         'GIT_ALLOW_PROTOCOL': 'file', 'GIT_PROTOCOL_FROM_USER': '0', 'GIT_NO_LAZY_FETCH': '1'}
     if frozen:
-        expected['GIT_COMMON_DIR'] = gitdir
+        expected['GIT_COMMON_DIR'] = gitdir.replace(os.sep, '/')
     assert {k: v for k, v in env.items() if k not in platform} == expected
     assert kw['cwd'] == root
 

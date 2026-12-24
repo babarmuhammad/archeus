@@ -2149,6 +2149,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                 if not _at_floor(out):
                     return None
                 _VERSION[exe] = out
+            if session is not None:
+                return session(_frozen_ask(root, argv, env, run, empty, expect))
             # Git reads the repository's info/attributes whatever attribute source is pinned.
             # A failed lookup is refused: it is not evidence that the file is absent.
             # The configuration stays frozen from here until the Git call has exited
@@ -2170,14 +2172,6 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                 pins = []
                 for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
                     pins += ['-c', name.strip() + '=']
-                if expect is not None:
-                    # the folder's own files were judged before: git must have found the same
-                    found = (argv[-2].partition('=')[2], env['GIT_COMMON_DIR'])
-                    if not all(map(os.path.samefile, found, expect)):
-                        return None
-                if session is not None:
-                    return session(lambda a, cap=None, text=None:
-                                   run(argv + pins + list(a), root, cap, text))
                 r = run(argv + pins + list(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')
@@ -2186,9 +2180,35 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
     return r
 
 
+def _frozen_ask(root, argv, env, run, empty, expect):
+    """The ``ask`` of a session: each git process runs under its own freeze, and what
+    was judged is judged again only when its content changed."""
+    judged = {}
+
+    def ask(args, max_bytes=None, text=None):
+        with _frozen_config(root, argv, env, run, empty, judged) as pinned:
+            # the folder's own files were judged before: these must be the same
+            found = (pinned[-2].partition('=')[2], env['GIT_COMMON_DIR'])
+            if not all(map(os.path.samefile, found, expect)):
+                raise OSError('another repository than the records name: %s' % root)
+            attributes = os.path.join(env['GIT_COMMON_DIR'], 'info', 'attributes')
+            if os.path.isfile(attributes):
+                with open(attributes, 'rb') as f:
+                    if any(x.strip() and not x.lstrip().startswith(b'#') for x in f):
+                        raise OSError('the repository sets attributes')
+            drivers = run(pinned + ['config', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
+            if drivers.returncode not in (0, 1):
+                raise OSError('the drivers of %s cannot be listed' % root)
+            pins = []
+            for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
+                pins += ['-c', name.strip() + '=']
+            return run(pinned + pins + list(args), root, max_bytes, text)
+    return ask
+
+
 _GENERIC_READ, _FILE_SHARE_READ, _OPEN_EXISTING, _FILE_ATTRIBUTE_NORMAL = 0x80000000, 1, 3, 0x80
 #: keys whose files Git would read in addition to the repository's own configuration
-_INCLUDE_KEYS = r'^include(if\..+)?\.path$'
+_INCLUDE_KEYS = r'^include(if\..*)?\.path$'
 
 
 def _reparse_free(path):
@@ -2203,12 +2223,13 @@ def _reparse_free(path):
 
 
 @contextlib.contextmanager
-def _frozen_config(root, argv, env, run, empty):
+def _frozen_config(root, argv, env, run, empty, judged=None):
     """Windows (R2): the repository configuration is held open for reading with no
     write or delete sharing until the guarded Git call has exited, so no key can be
     added between the driver enumeration and Git reading it. The metadata paths are
-    pinned on the command line, and GIT_COMMON_DIR is set. Yields the pinned argv;
-    any failure raises, and the caller refuses."""
+    read from the repository's files, pinned on the command line, and GIT_COMMON_DIR
+    is set. *judged* keeps what was judged, by content, across one session's calls.
+    Yields the pinned argv; any failure raises, and the caller refuses."""
     if sys.platform != 'win32':
         raise OSError('the configuration freeze needs Windows')
     api = Win32Api(empty)
@@ -2223,40 +2244,40 @@ def _frozen_config(root, argv, env, run, empty):
         _reparse_free(path)
 
     def config(path, *args):
-        return run(argv + ['config', '--no-includes', '--file', path, *args], root)
+        # from the empty folder with no repository: git reads this one file and no other
+        env.pop('GIT_COMMON_DIR', None)
+        env['GIT_CEILING_DIRECTORIES'] = os.path.dirname(empty)
+        try:
+            return run(argv + ['config', '--no-includes', '--file', path, *args], empty)
+        finally:
+            del env['GIT_CEILING_DIRECTORIES']
 
-    def no_includes(path):
+    def judge(path):
+        """Held, then judged by git's own parser before anything loads it as the
+        repository's: whether it turns the worktree configuration on."""
+        hold(path)
+        seen = None
+        if judged is not None:
+            with open(path, 'rb') as f:
+                seen = path, hashlib.sha256(f.read()).digest()
+            if seen in judged:
+                return judged[seen]
         r = config(path, '--name-only', '--get-regexp', _INCLUDE_KEYS)
         if r.returncode != 1:
             raise OSError('include in the repository configuration: %s' % path)
-
-    def unincluded(path):
-        """Held, then read as text: refused before any git process could open
-        what an include names."""
-        hold(path)
-        if gitfiles.includes(path):
-            raise OSError('include in the repository configuration: %s' % path)
+        on = config(path, '--bool', '--get',
+                    'extensions.worktreeconfig').stdout.strip() == b'true'
+        if judged is not None:
+            judged[seen] = on
+        return on
 
     try:
         dirs = gitfiles.git_dirs(root)
-        for path in gitfiles.configs(dirs):
-            unincluded(path)
-
-        def rev_parse(flag):
-            r = run(argv + ['rev-parse', '--path-format=absolute', flag], root)
-            if r.returncode or not r.stdout.strip():
-                raise OSError('not a repository: %s' % root)
-            return r.stdout.decode('utf-8', 'replace').strip()
-        gitdir, common = rev_parse('--git-dir'), rev_parse('--git-common-dir')
-        if dirs and not all(map(os.path.samefile, (gitdir, common), dirs)):
-            raise OSError('git found another repository than the files name: %s' % root)
-        main = os.path.join(common, 'config')
-        hold(main)
-        no_includes(main)
-        if config(main, '--bool', '--get', 'extensions.worktreeconfig').stdout.strip() == b'true':
-            worktree = os.path.join(gitdir, 'config.worktree')
-            hold(worktree)
-            no_includes(worktree)
+        if dirs is None:
+            raise OSError('not a repository: %s' % root)
+        gitdir, common = dirs
+        if judge(os.path.join(common, 'config')):
+            judge(os.path.join(gitdir, 'config.worktree'))
         _reparse_free(root)
         _reparse_free(gitdir)
         env['GIT_COMMON_DIR'] = common

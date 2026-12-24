@@ -523,7 +523,9 @@ def test_a_configuration_with_an_include_is_refused_before_git_starts(tmp_path, 
     pair = (str(main / '.git'),) * 2
     assert LocalNode.tree_session(str(main), lambda ask: ask(['status']), timeout=8,
                                   deadline=time.monotonic() + 8, expect=pair) is None
-    assert not [a for a in ran if 'rev-parse' in a or 'config' in a]
+    # only git's own parser reads the file, as a plain file: nothing loads it as a repository's
+    assert all('--file' in a and '--no-includes' in a for a in ran
+               if 'rev-parse' in a or 'config' in a)
 
 
 def test_a_repository_with_alternates_is_refused(core, tmp_path):

@@ -79,6 +79,8 @@ class Harness:
         monkeypatch.setattr(local, 'sys', SimpleNamespace(platform='win32' if win32 else 'linux'))
         monkeypatch.setattr(local.proc, 'which', self._which)
         monkeypatch.setattr(local.proc, 'run_capped', self._capped)
+        dirs = (os.path.join(self.root, '.git'),) * 2          # read from the files by Core
+        monkeypatch.setattr(local, 'gitfiles', SimpleNamespace(git_dirs=lambda root: dirs))
         monkeypatch.setattr(local.subprocess, 'run', self._run)
         if win32:
             monkeypatch.setattr(local, 'Win32Api', self._fake_api_class())
@@ -123,7 +125,7 @@ class Harness:
         if argv[1:2] == ['version']:
             return 'version'
         if 'rev-parse' in argv:
-            return 'freeze-path' if '--path-format=absolute' in argv else 'attrs'
+            return 'attrs'
         if 'config' in argv:
             if '--file' in argv:
                 return 'freeze-include' if '--get-regexp' in argv else 'freeze-bool'
@@ -137,8 +139,6 @@ class Harness:
         self.calls.append(SimpleNamespace(stage=stage, argv=list(argv), cap=cap, kw=kw))
         self.events.append(stage + ('_capped' if stage == 'final' and cap is not None else ''))
         a = self.answers[stage]
-        if stage == 'freeze-path':
-            return _c(0, (os.path.join(self.root, '.git') + '\n').encode())
         if isinstance(a, BaseException):
             raise a
         if callable(a):
@@ -319,7 +319,7 @@ def test_max_bytes_zero_still_uses_the_capped_runner_with_the_exact_timeout_env_
     assert capped[0].kw['env'] == E
     assert capped[0].argv == F + ARGS
     unc = [c for c in h.calls if c.cap is None]
-    assert {'version', 'freeze-path', 'freeze-include', 'freeze-bool', 'attrs', 'drivers'} <= {
+    assert {'version', 'freeze-include', 'freeze-bool', 'attrs', 'drivers'} <= {
         c.stage for c in unc}
     assert all(c.cap is None for c in h.calls if c.stage != 'final')
     assert all(c.kw['env'] == E for c in unc if c.stage in ('attrs', 'drivers'))
