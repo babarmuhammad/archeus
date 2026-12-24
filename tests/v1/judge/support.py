@@ -263,7 +263,7 @@ class JudgeTerminal:
     def __init__(self, home):
         self.path = os.path.join(str(home), 'judge-terminal.jsonl')
 
-    def open_terminal(self, argv, *, cwd, env, title=''):
+    def open_terminal(self, argv, *, cwd, env, title='', keep_open=False):
         with open(self.path, 'a', encoding='utf-8') as f:
             f.write(json.dumps({'argv': list(argv), 'cwd': cwd, 'env_keys': sorted(env)})
                     + '\n')

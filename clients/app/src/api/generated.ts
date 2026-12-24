@@ -1713,6 +1713,11 @@ export interface UpdateList {
   checking: boolean;
 }
 
+export interface UpdateOpened {
+  tool: string;
+  text: string;
+}
+
 export interface UpdateRow {
   id: string;
   name: string;
@@ -1723,6 +1728,7 @@ export interface UpdateRow {
   status: string;
   command: string | null;
   programs?: string[];
+  confirm?: string;
 }
 
 export interface Usage {
@@ -2081,6 +2087,9 @@ export interface DecideProviderTermsRequest {
 }
 
 export interface CheckUpdatesRequest {
+}
+
+export interface RunUpdateRequest {
 }
 
 export interface PreviewDiskCleanupRequest {
@@ -2587,6 +2596,8 @@ export const api = {
     send<UpdateList>('GET', paths.listUpdates()),
   checkUpdates: (send: Send, body: CheckUpdatesRequest) =>
     send<UpdateList>('POST', '/v1/updates/check', body),
+  runUpdate: (send: Send, id: string, body: RunUpdateRequest) =>
+    send<UpdateOpened>('POST', '/v1/updates/' + seg(id) + '/run', body),
   previewDiskCleanup: (send: Send, body: PreviewDiskCleanupRequest) =>
     send<DiskPreview>('POST', '/v1/disk-cleanup/preview', body),
   applyDiskCleanup: (send: Send, body: ApplyDiskCleanupRequest) =>

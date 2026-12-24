@@ -69,6 +69,7 @@ COLLABORATOR_ROWS = {
     ('POST', '/v1/sessions/{id}/handoff'): {'handoff'},
     ('POST', '/v1/sessions/{id}/delete'): {'delete'},
     ('POST', '/v1/updates/check'): {'check'},
+    ('POST', '/v1/updates/{id}/run'): {'update_tool'},   # opens a window, writes nothing
     ('POST', '/v1/disk-cleanup/preview'): {'preview'},
     ('POST', '/v1/disk-cleanup/apply'): {'remove'},
     ('POST', '/v1/accounts/{id}/sign-in'): {'sign_in'},    # opens a window, writes nothing (Q500)
