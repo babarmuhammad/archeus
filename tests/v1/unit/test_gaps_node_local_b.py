@@ -242,7 +242,8 @@ class TestMergeBack:
         with pytest.raises(OSError, match='git merge failed: fatal: refusing to merge'):
             LocalNode.git_merge(str(tmp_path), COMMIT, 'Merge the task back')
         assert ['git', 'merge', '--abort'] in s.run_argvs              # the tree was left alone
-        assert s.git_argvs == [['diff', '--name-only', '--diff-filter=U']]
+        assert s.git_argvs == [['ls-files', '--stage', '-z'],            # no repository inside
+                               ['diff', '--name-only', '--diff-filter=U']]
 
     def test_a_merge_that_could_not_run_raises_and_asks_nothing_after(self, monkeypatch,
                                                                       tmp_path):
@@ -252,7 +253,7 @@ class TestMergeBack:
         with pytest.raises(OSError, match='git merge could not run'):
             LocalNode.git_merge(str(tmp_path), COMMIT, 'Merge')
         assert len(s.run_calls) == 1 and s.run_calls[0].argv[-1] == COMMIT
-        assert s.git_argvs == []                    # no HEAD read, no conflict query, no abort
+        assert s.git_argvs == [['ls-files', '--stage', '-z']]   # no HEAD, no conflict query, no abort
 
     def test_a_merge_lands_as_archeus_and_asks_nothing_else_of_git(self, monkeypatch,
                                                                   tmp_path):
@@ -266,7 +267,7 @@ class TestMergeBack:
         assert argv[-8:] == ['merge', '--no-ff', '--no-edit', '--no-gpg-sign',
                              '--no-verify-signatures', '-m', 'Merge it', COMMIT]
         assert s.run_calls[0].cwd == str(tmp_path) and s.run_calls[0].timeout == 120
-        assert s.git_argvs == [['rev-parse', '--verify', '-q', 'HEAD']]
+        assert s.git_argvs == [['ls-files', '--stage', '-z'], ['rev-parse', '--verify', '-q', 'HEAD']]
         assert len(s.run_calls) == 1
 
     def test_a_conflict_is_aborted_before_it_is_reported(self, monkeypatch, tmp_path):
@@ -376,7 +377,8 @@ class TestEndState:
     def _reads(self, **over):
         """The four reads `end_state` makes, each answerable whole: an answer is a
         child, `None` for a child that could not run, or a callable of `(argv, stdin)`.
-        A read outside these four is a failure of the row, not a free pass."""
+        A read outside these four is a failure of the row, not a free pass. `git=''` in
+        the rows answers the list of repositories inside: there are none."""
         answers = {'rev-parse': ok(self.HEAD), 'diff': ok(self.DIFF),
                    'ls-files': ok(self.OTHERS), 'hash-object': ok(self.HASHES)}
         answers.update(over)
@@ -397,7 +399,7 @@ class TestEndState:
         the guard reads as no progress. A digest of half the state would be compared
         against a whole one, and work that never happened would read as progress."""
         for answer in (bad(stderr='fatal: the object store is gone'), None):
-            s = Seam(monkeypatch, run=self._reads(**{failing: answer}))
+            s = Seam(monkeypatch, git='', run=self._reads(**{failing: answer}))
             assert LocalNode.end_state(str(tmp_path)) is None, (failing, answer)
             assert [c.argv[2] for c in s.run_calls] == (
                 ['rev-parse', 'diff', 'ls-files'] if failing != 'hash-object'
@@ -408,14 +410,14 @@ class TestEndState:
         """local.py:790-794 — the four parts, each terminated, in this order, and every
         one of them inside the digest: a part left out makes two different states
         measure the same thing."""
-        s = Seam(monkeypatch, run=self._reads())
+        s = Seam(monkeypatch, git='', run=self._reads())
         got = LocalNode.end_state(str(tmp_path))
         assert got == _digest(self.HEAD.strip(), self.DIFF, 'a.txt\0b.txt', self.HASHES)
         assert s.run_calls[0].argv[:2] == ['git', '--no-optional-locks']    # reads only
         for what, value in (('diff', self.DIFF + '+++ b/new\n'),            # a tracked edit
                             ('hash-object', 'h:a.txt\nh:OTHER\n'),          # an untracked one
                             ('rev-parse', '%s\n' % ('d' * 40))):            # a moved HEAD
-            s = Seam(monkeypatch, run=self._reads(**{what: ok(value)}))
+            s = Seam(monkeypatch, git='', run=self._reads(**{what: ok(value)}))
             assert LocalNode.end_state(str(tmp_path)) != got, what
 
     def test_the_untracked_list_is_sorted_and_emptied_before_it_is_hashed(self, monkeypatch,
@@ -425,13 +427,13 @@ class TestEndState:
         file that is not there."""
         def hashes(argv, stdin):                  # one id per path, in the order it came
             return ok(''.join('h:%s\n' % p for p in stdin.split('\n') if p))
-        s = Seam(monkeypatch, run=self._reads(**{'ls-files': ok('b.txt\0\0a.txt\0'),
+        s = Seam(monkeypatch, git='', run=self._reads(**{'ls-files': ok('b.txt\0\0a.txt\0'),
                                                  'hash-object': hashes}))
         first = LocalNode.end_state(str(tmp_path))
         assert s.run_calls[-1].stdin == 'a.txt\nb.txt\n'           # sorted, no empty name
         assert first == _digest(self.HEAD.strip(), self.DIFF, 'a.txt\0b.txt',
                                 'h:a.txt\nh:b.txt\n')
-        s = Seam(monkeypatch, run=self._reads(**{'ls-files': ok('a.txt\0b.txt\0'),
+        s = Seam(monkeypatch, git='', run=self._reads(**{'ls-files': ok('a.txt\0b.txt\0'),
                                                  'hash-object': hashes}))
         assert LocalNode.end_state(str(tmp_path)) == first         # one state, one digest
 
@@ -439,7 +441,7 @@ class TestEndState:
                                                                      tmp_path):
         """local.py:786-787 — `if paths else ''`: with nothing untracked there is no
         `hash-object` to run, and one run on an empty list invents an answer."""
-        s = Seam(monkeypatch, run=self._reads(**{'ls-files': ok('\0\0')}))
+        s = Seam(monkeypatch, git='', run=self._reads(**{'ls-files': ok('\0\0')}))
         assert LocalNode.end_state(str(tmp_path)) == _digest(self.HEAD.strip(), self.DIFF,
                                                              '', '')
         assert [c.argv[2] for c in s.run_calls] == ['rev-parse', 'diff', 'ls-files']
@@ -571,7 +573,7 @@ class TestBoundaryReads:
         commit is made on a clean tree."""
         s = Seam(monkeypatch, run=ok(), git=' %s \n' % COMMIT)
         assert LocalNode.git_snapshot(str(tmp_path), 'WIP') == COMMIT
-        assert [a[:3] for a in s.run_argvs] == [['git', 'add', '-A'],
+        assert [a[:3] for a in s.run_argvs] == [['git', 'status', '--porcelain'],
                                                 ['git', 'diff', '--cached']]
         assert [a for a in s.run_argvs if 'commit' in a] == []
         assert s.run_calls[0].cwd == str(tmp_path) and s.run_calls[0].timeout == 60
@@ -586,7 +588,7 @@ class TestBoundaryReads:
             LocalNode.git_snapshot(str(tmp_path), 'WIP')
 
         def answers(argv, stdin=None):                # argv[1] is the subcommand
-            if argv[1] == 'add':
+            if argv[1] == 'status':
                 return ok()
             return bad() if argv[1] == 'diff' else None   # something is staged; the commit dies
         s._run = answers

@@ -83,6 +83,10 @@ FLAGS = ('PAUSE', 'STOP', 'HANDOFF')
 DANGLING_SENTINEL = '<dangling e-stop link>'
 #: Core's own git identity for the snapshot commit and merges (P13 §12), set per
 #: command so the user's configuration is never read or changed
+#: repositories inside a project's that one question may look into
+NESTED_MAX = 32
+#: a nested repository counts by its commit; whether it is dirty Core asks itself (`_nested`)
+_STAY_OUT = '--ignore-submodules=dirty'
 CORE_GIT_NAME, CORE_GIT_EMAIL = 'Archeus', 'archeus@localhost'
 #: the tail of a check's output kept as evidence (p13-design-gate §8.2)
 CHECK_OUTPUT_KEEP = 256 * 1024
@@ -1274,13 +1278,24 @@ class LocalNode:
         """The digest of *workdir*'s state at an execution's end (ADR-0047 §5):
         HEAD, the tracked diff against it and every untracked file's content
         hash. None when it cannot be measured (not a repository, no commit, a
-        failed read) — the guard reads that as no progress.
+        failed read) — the guard reads that as no progress. A repository recorded
+        inside it (a submodule) is measured the same way.
 
         Read-only: `--no-optional-locks` keeps git from refreshing the index,
         and `hash-object` without `-w` stores nothing (ADR-0046, MG-6)."""
         if not workdir or not os.path.isdir(workdir):
             return None
+        inside = _nested(workdir)
+        states = [LocalNode._own_state(d) for d in [workdir, *(inside or ())]]
+        if inside is None or None in states:
+            return None
+        return states[0] if not inside else hashlib.sha256('\0'.join(
+            x for d, state in zip(['', *inside], states)
+            for x in (os.path.relpath(d, workdir) if d else '', state)
+        ).encode('utf-8', 'surrogateescape')).hexdigest()
 
+    @staticmethod
+    def _own_state(workdir):
         def git(*args, stdin=None):
             r = _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin)
             return None if r is None or r.returncode else r.stdout
@@ -1345,7 +1360,7 @@ class LocalNode:
             return False
         if os.path.lexists(path) and not discard:
             status = _project_git_text(path, ['status', '--porcelain', '-uall'])
-            if status is None or status.strip():
+            if status is None or status.strip() or _nested_dirty(path, []) is not False:
                 return False
         if _wt.clear_links(path):
             return False
@@ -1410,7 +1425,9 @@ class LocalNode:
         *tracked_only*); None when git cannot tell."""
         args = ['status', '--porcelain=v1'] + (['--untracked-files=no'] if tracked_only else [])
         out = _project_git_text(workdir, args)
-        return None if out is None else bool(out.strip())
+        if out is None or out.strip():
+            return None if out is None else True
+        return _nested_dirty(workdir, args[2:])
 
     @staticmethod
     def git_snapshot(workdir, message):
@@ -1419,13 +1436,22 @@ class LocalNode:
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
 
-        def run(what, args):
-            r = _project_git(workdir, args)
+        def run(what, args, stdin=None):
+            r = _project_git(workdir, args, stdin=stdin)
             if r is None or r.returncode != 0:
                 raise OSError('git %s failed: %s' % (what, (r.stderr or r.stdout or '').strip()
                                                      if r is not None else 'no git'))
+            return r.stdout
 
-        run('add', ['add', '-A'])
+        # not `add -A`: that starts a git inside every nested repository, and no option stops it
+        changed = run('add', ['status', '--porcelain', '-z', '-uall', '--no-renames'])
+        if '\ufffd' in changed:         # `update-index` would pass over it without a word
+            raise OSError('git snapshot refused: a file name that is not UTF-8')
+        names = [entry[3:].rstrip('/') for entry in changed.split('\0') if entry]
+        if names:
+            top = run('add', ['rev-parse', '--show-cdup']).strip()
+            run('add', ['update-index', '--add', '--remove', '--replace', '-z', '--stdin'],
+                ''.join(top + name + '\0' for name in names))
         # `status` can call a file modified that `add` then stages nothing for: a
         # rewrite with the same content changes its size under core.autocrlf
         staged = _project_git(workdir, ['diff', '--cached', '--quiet'])
@@ -1531,6 +1557,11 @@ class LocalNode:
         and the branch left as it was. Raises OSError when git cannot run."""
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
+        inside = _nested(workdir)
+        if inside is None or inside:    # a merge starts a git in each of them
+            raise OSError('git merge could not run: %s' % (
+                'the repositories inside cannot be listed' if inside is None
+                else 'a repository inside is filled in: %s' % os.path.relpath(inside[0], workdir)))
         # Explicit on the command line: git applies branch.<name>.mergeOptions after the -c
         # configuration, so a repository's --gpg-sign or --verify-signatures would win over
         # the pinned config alone.
@@ -2078,15 +2109,45 @@ def _project_git_text(root, args, timeout=60):
     return None if r is None or r.returncode else r.stdout
 
 
-def _own_diff(args):
-    """*args* with git's own diff asked for: `diff.external` in the repository's configuration
-    names a program that needs no attribute, and `diff --quiet` runs it too."""
+def _nested(workdir):
+    """The folders of the repositories recorded inside *workdir* that are filled in, at every
+    level; None when they cannot be told or are too many. Git started inside one reads that
+    repository's configuration, which nobody judged, so Core asks each by its own guarded call."""
+    found, todo = [], [workdir]
+    while todo:
+        at = todo.pop()
+        out = _project_git_text(at, ['ls-files', '--stage', '-z'])
+        if out is None or '\ufffd' in out:
+            return None
+        for entry in out.split('\0'):
+            path = os.path.join(at, entry.partition('\t')[2])
+            if entry.startswith('160000 ') and os.path.lexists(os.path.join(path, '.git')):
+                found.append(path)
+                todo.append(path)
+        if len(found) > NESTED_MAX:
+            return None
+    return found
+
+
+def _nested_dirty(workdir, args):
+    """`git status` with *args* in every repository inside *workdir*: True, False or None."""
+    inside = _nested(workdir)
+    if inside is None:
+        return None
+    seen = [_project_git_text(d, ['status', '--porcelain', *args]) for d in inside]
+    return True if any(s and s.strip() for s in seen) else None if None in seen else False
+
+
+def _own_git(args):
+    """*args* so that git runs its own diff and stays out of nested repositories.
+    `diff.external` in the repository's configuration names a program that needs no attribute
+    (`diff --quiet` runs it too), and a dirty check inside a submodule starts a git there."""
     at = 0
     while args[at].startswith('-'):         # git's own options; `-c` alone takes a value here
         at += 2 if args[at] == '-c' else 1
-    if args[at] != 'diff':
-        return list(args)
-    return [*args[:at + 1], '--no-ext-diff', '--no-textconv', *args[at + 1:]]
+    own = {'diff': ('--no-ext-diff', '--no-textconv', '--submodule=short', _STAY_OUT),
+           'status': (_STAY_OUT,)}.get(args[at], ())
+    return [*args[:at + 1], *own, *args[at + 1:]]
 
 
 def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
@@ -2153,8 +2214,13 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                     return None
                 pins = []
                 for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
-                    pins += ['-c', name.strip() + '=']
-                r = run(argv + pins + _own_diff(args), root, max_bytes)
+                    name = name.strip()
+                    if '=' in name or '\ufffd' in name:    # `-c` could not name it
+                        return None
+                    # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
+                    pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
+                             if name.startswith('hook.') else name + '=']
+                r = run(argv + pins + _own_git(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')
             return None
@@ -2229,8 +2295,8 @@ def _frozen_config(root, argv, env, run, empty):
             api.close_handle(h)
 
 
-#: the configuration keys of the filter, merge and diff drivers an attribute can name
-_DRIVER_KEYS = r'^(filter|merge|diff)\..+\.(clean|smudge|process|driver|command|textconv)$'
+#: the configuration keys of the filter, merge and diff drivers an attribute can name, and of hooks
+_DRIVER_KEYS = r'^(filter|merge|diff|hook)\..+\.(clean|smudge|process|driver|command|textconv)$'
 
 #: `git version` of each absolute executable at or above the floor, read once per process
 _VERSION = {}

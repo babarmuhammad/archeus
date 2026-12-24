@@ -186,11 +186,13 @@ def test_remove_worktree_trusts_only_what_git_answered(monkeypatch, listing):
                                       ('\n', False), ('', False), (None, None)],
                          ids=['edited', 'untracked', 'newline', 'empty', 'git-failed'])
 def test_git_dirty_reports_exactly_what_git_said(monkeypatch, out, want):
-    asked = _fake_git(monkeypatch, lambda a: out)
+    asked = _fake_git(monkeypatch, lambda a: out if a[0] == 'status' else '')
     assert LocalNode.git_dirty('wd') is want
-    assert asked[-1] == ['status', '--porcelain=v1']
+    assert [a for a in asked if a[0] == 'status'] == [['status', '--porcelain=v1']]
+    asked.clear()
     assert LocalNode.git_dirty('wd', tracked_only=True) is want
-    assert asked[-1] == ['status', '--porcelain=v1', '--untracked-files=no']
+    assert [a for a in asked if a[0] == 'status'] == [
+        ['status', '--porcelain=v1', '--untracked-files=no']]
 
 
 # ── git_numstat: whole three-field records only (local.py:896-898) ────────────

@@ -12,6 +12,7 @@ EXE_A = '/synth/bin/git-a'
 EXE_B = '/synth/bin/git-b'
 SYNTH_ENV = {'SYSTEMROOT': '/synth/systemroot', 'TEMP': '/synth/temp'}
 ARGS = ['status', '--porcelain']
+SENT = ['status', '--ignore-submodules=dirty', '--porcelain']
 
 
 def _c(rc, stdout=b'', stderr=b'', cut=None):
@@ -237,7 +238,7 @@ def test_a_driver_lookup_with_no_matches_allows_the_pinned_call(tmp_path, monkey
     final = [c for c in h.calls if c.stage == 'final'][0]
     G = os.path.join(h.root, '.git')
     F = h.static_pins() + ['--git-dir=' + G, '--work-tree=' + h.root]
-    assert final.argv == F + ARGS
+    assert final.argv == F + SENT
 
 
 def test_multiple_driver_keys_each_get_a_command_line_neutralization_before_the_caller_args(
@@ -250,7 +251,7 @@ def test_multiple_driver_keys_each_get_a_command_line_neutralization_before_the_
     G = os.path.join(h.root, '.git')
     F = h.static_pins() + ['--git-dir=' + G, '--work-tree=' + h.root]
     assert final.argv == F + ['-c', 'filter.a.clean=', '-c', 'merge.b.process=',
-                              '-c', 'diff.c.textconv='] + ARGS
+                              '-c', 'diff.c.textconv='] + SENT
     drivers = [c for c in h.calls if c.stage == 'drivers'][0]
     assert drivers.argv == F + ['config', '--name-only', '--get-regexp',
                                local._DRIVER_KEYS]
@@ -270,7 +271,7 @@ def test_hostile_repository_signing_and_merge_options_cannot_remove_the_command_
         assert same_key and all(o == pin for o in same_key)
     assert 'merge.default.driver=' in opts
     assert 'filter.evil.process=' in opts
-    assert argv[-2:] == ARGS
+    assert argv[-3:] == SENT
     drivers = [c for c in h.calls if c.stage == 'drivers'][0].argv
     assert 'merge.default=text' in drivers
     assert 'commit.gpgsign=false' in drivers and 'tag.gpgSign=false' in drivers
@@ -317,7 +318,7 @@ def test_max_bytes_zero_still_uses_the_capped_runner_with_the_exact_timeout_env_
     F = h.static_pins() + ['--git-dir=' + G, '--work-tree=' + h.root]
     E = dict(h.expected_env(), GIT_COMMON_DIR=G)
     assert capped[0].kw['env'] == E
-    assert capped[0].argv == F + ARGS
+    assert capped[0].argv == F + SENT
     unc = [c for c in h.calls if c.cap is None]
     assert {'version', 'freeze-path', 'freeze-include', 'freeze-bool', 'attrs', 'drivers'} <= {
         c.stage for c in unc}
@@ -360,7 +361,7 @@ def test_a_valid_version_is_cached_once_and_each_executable_caches_for_itself(
 def test_a_timeout_in_any_runner_refuses_and_releases_every_held_handle(
         tmp_path, monkeypatch, stage):
     h = Harness(monkeypatch, tmp_path, win32=True)
-    h.answers[stage] = subprocess.TimeoutExpired(['git'] + ARGS, 1)
+    h.answers[stage] = subprocess.TimeoutExpired(['git'] + SENT, 1)
     assert local._project_git(h.root, ARGS, max_bytes=64) is None
     assert h.held and sorted(h.closed) == sorted(h.held)
     cut = h.stages().index(stage)

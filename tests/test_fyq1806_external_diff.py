@@ -1,5 +1,6 @@
 """`diff.external` names a program git runs for every changed file, with no attribute needed. An
 agent can write it into the repository's configuration; Core's own git calls must not run it."""
+import os
 import subprocess
 import sys
 
@@ -13,7 +14,9 @@ pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='the guarded cal
 
 def git(root, *args):
     return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
-                          cwd=str(root), check=True, capture_output=True, text=True).stdout
+                          cwd=str(root), check=True, capture_output=True, text=True,
+                          env=dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+                          ).stdout
 
 
 @pytest.fixture
@@ -64,3 +67,228 @@ def test_a_branch_called_diff_is_only_a_name(planted):
     root, _ = planted
     r = local._project_git(str(root), ['branch', 'diff'])
     assert r.returncode == 0 and 'diff' in git(root, 'branch')
+
+
+def test_a_hook_named_in_the_configuration_is_switched_off(planted, monkeypatch):
+    # git 2.54 and later run these, and core.hooksPath does not cover them
+    root, _ = planted
+    git(root, 'config', 'hook.my lint.command', 'false')
+    git(root, 'config', 'hook.my lint.event', 'pre-commit')
+    seen, run = [], subprocess.run
+    monkeypatch.setattr(local.subprocess, 'run', lambda argv, **kw: seen.append(argv) or run(argv, **kw))
+    assert local._project_git(str(root), ['branch', 'x']).returncode == 0
+    at = seen[-1].index('hook.my lint.enabled=false')
+    assert seen[-1][at - 1] == '-c' and seen[-1][-2:] == ['branch', 'x']
+
+
+@pytest.mark.parametrize('key', ['filter.a=b.clean', 'hook.a=b.command'])
+def test_a_name_that_cannot_be_switched_off_is_refused(planted, key):
+    root, _ = planted
+    git(root, 'config', '--file', str(root / '.git' / 'config'), key, 'false')
+    assert local._project_git(str(root), ['branch', 'x']) is None
+
+
+# ── a repository inside the repository: git starts a second git there, which reads that
+# repository's configuration, judged by nobody (fyq1807) ──
+
+@pytest.fixture
+def nest(tmp_path):
+    """root (one tracked file) holding `sub`, a recorded repository with a change of its own and a
+    configuration that names programs; returns (root, sub, what ran)."""
+    root, sub, ran, program = (tmp_path / 'repo', tmp_path / 'repo' / 'sub', tmp_path / 'ran',
+                               tmp_path / 'ext.py')
+    program.write_text('import sys\nopen(%r, "a").write(sys.argv[1] + " ")\n'
+                       'if sys.argv[1] == "clean":\n    sys.stdout.write(sys.stdin.read())\n' % str(ran))
+    for d, name in ((root, 'a.txt'), (sub, 'f.txt')):
+        d.mkdir()
+        git(d, 'init', '-qb', 'main')
+        (d / name).write_text('one\n')
+        git(d, 'add', '-A')
+        git(d, 'commit', '-qm', 'base')
+    git(root, 'add', 'sub')
+    git(root, 'commit', '-qm', 'sub')
+    git(root, 'config', 'diff.submodule', 'diff')
+    command = '"%s" "%s" ' % (sys.executable.replace('\\', '/'), program.as_posix())
+    (sub / 'f.txt').write_text('two\n')
+
+    def plant():
+        for key, word in (('filter.x.clean', 'clean'), ('diff.external', 'external'),
+                          ('diff.y.textconv', 'textconv')):
+            git(sub, 'config', key, command + word)
+        (sub / '.git' / 'info').mkdir(exist_ok=True)
+        (sub / '.git' / 'info' / 'attributes').write_text('* filter=x diff=y\n')
+    return root, sub, plant, lambda: ran.read_text() if ran.exists() else ''
+
+
+NODE_CALLS = {
+    'end_state': lambda root: LocalNode.end_state(root),
+    'diff_stat': lambda root: LocalNode.diff_stat(root),
+    'dirty': lambda root: LocalNode.git_dirty(root),
+    'dirty_tracked': lambda root: LocalNode.git_dirty(root, tracked_only=True),
+    'names': lambda root: local._project_git(root, ['diff', '--name-status', '-z', 'HEAD', '--']),
+    'snapshot': lambda root: LocalNode.git_snapshot(root, 'wip'),
+}
+
+
+@pytest.mark.parametrize('name', NODE_CALLS)
+def test_no_program_of_a_nested_repository_runs(nest, name):
+    root, sub, plant, ran = nest
+    plant()
+    git(root, 'status')
+    assert 'clean' in ran()                 # an unguarded call does run it
+    (root.parent / 'ran').unlink()
+    (root / 'a.txt').write_text('two\n')
+    NODE_CALLS[name](str(root))
+    assert ran() == ''
+
+
+def test_a_repository_that_names_a_filter_for_itself_is_unknown_not_clean(nest):
+    root, sub, plant, ran = nest
+    plant()
+    assert LocalNode.git_dirty(str(root)) is None
+    assert LocalNode.end_state(str(root)) is None
+
+
+def test_changes_inside_a_nested_repository_still_count(nest):
+    root, sub, _, _ = nest
+    assert LocalNode.git_dirty(str(root)) is True
+    assert LocalNode.git_dirty(str(root), tracked_only=True) is True
+    dirty = LocalNode.end_state(str(root))
+    (sub / 'f.txt').write_text('three\n')
+    assert dirty and LocalNode.end_state(str(root)) not in (None, dirty)
+    git(sub, 'commit', '-qam', 'inside')
+    assert LocalNode.git_dirty(str(root)) is True            # its HEAD moved
+    git(root, 'commit', '-qam', 'moved')
+    assert LocalNode.git_dirty(str(root)) is False
+    (sub / 'new.txt').write_text('n\n')
+    assert LocalNode.git_dirty(str(root)) is True
+    assert LocalNode.git_dirty(str(root), tracked_only=True) is False
+
+
+def test_a_submodule_with_its_git_folder_elsewhere_counts_too(nest):
+    root, sub, plant, ran = nest
+    git(sub, 'commit', '-qam', 'inside')
+    git(root, 'commit', '-qam', 'moved')
+    (root / '.git' / 'modules').mkdir()
+    (sub / '.git').rename(root / '.git' / 'modules' / 'sub')
+    (sub / '.git').write_text('gitdir: ../.git/modules/sub\n')
+    git(root, '--git-dir=.git/modules/sub', 'config', 'core.worktree', '../../../sub')
+    assert LocalNode.git_dirty(str(root)) is False
+    clean = LocalNode.end_state(str(root))
+    (sub / 'f.txt').write_text('work\n')
+    assert LocalNode.git_dirty(str(root)) is True
+    assert clean and LocalNode.end_state(str(root)) not in (None, clean)
+
+
+def test_two_levels_down_counts_too(nest):
+    root, sub, _, _ = nest
+    deep = sub / 'deep'
+    deep.mkdir()
+    git(deep, 'init', '-qb', 'main')
+    (deep / 'd.txt').write_text('one\n')
+    git(deep, 'add', '-A')
+    git(deep, 'commit', '-qm', 'deep')
+    git(sub, 'add', '-A')
+    git(sub, 'commit', '-qm', 'holds deep')
+    git(root, 'commit', '-qam', 'moved')
+    assert LocalNode.git_dirty(str(root)) is False
+    (deep / 'd.txt').write_text('two\n')
+    assert LocalNode.git_dirty(str(root)) is True
+
+
+def test_too_many_nested_repositories_are_unknown(nest, monkeypatch):
+    monkeypatch.setattr(local, 'NESTED_MAX', 0)
+    root, sub, _, _ = nest
+    git(sub, 'commit', '-qam', 'inside')
+    git(root, 'commit', '-qam', 'moved')
+    assert LocalNode.git_dirty(str(root)) is None and LocalNode.end_state(str(root)) is None
+
+
+def test_a_worktree_with_work_inside_a_nested_repository_is_kept(nest, tmp_path):
+    root, sub, _, _ = nest
+    tree = tmp_path / 'tree'
+    git(root, 'worktree', 'add', '-qb', 'side', str(tree))
+    git(root, 'clone', '-q', str(sub), str(tree / 'sub'))
+    git(tree, 'status')
+    assert LocalNode.git_dirty(str(tree)) is False
+    (tree / 'sub' / 'f.txt').write_text('work\n')
+    assert LocalNode.remove_worktree(str(root), str(tree)) is False
+    assert (tree / 'sub' / 'f.txt').read_text() == 'work\n'
+
+
+def test_a_merge_where_a_nested_repository_is_filled_in_is_refused(nest):
+    root, sub, plant, ran = nest
+    git(root, 'checkout', '-qb', 'side')
+    (root / 'b.txt').write_text('b\n')
+    git(root, 'add', 'b.txt')
+    git(root, 'commit', '-qm', 'b')
+    git(root, 'checkout', '-q', 'main')
+    plant()
+    with pytest.raises(OSError, match='could not run: .*repositor(y|ies) inside'):
+        LocalNode.git_merge(str(root), 'side', 'm')
+    assert ran() == '' and not (root / 'b.txt').exists()
+
+
+def test_a_snapshot_holds_what_add_all_would(tmp_path):
+    """Changed, deleted, new, renamed, file to folder and back, a new nested repository, ignored."""
+    roots = []
+    for name in ('ours', 'gits'):
+        root = tmp_path / name
+        roots.append(root)
+        root.mkdir()
+        git(root, 'init', '-qb', 'main')
+        for f in ('change', 'gone', 'old name', 'file', 'perché'):
+            (root / f).write_text(f + '\n')
+        (root / 'folder').mkdir()
+        (root / 'folder' / 'x').write_text('x\n')
+        (root / '.gitignore').write_text('*.log\n')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-qm', 'base')
+        git(root, 'config', 'status.showUntrackedFiles', 'no')
+        (root / 'change').write_text('changed\n')
+        (root / 'gone').unlink()
+        (root / 'old name').rename(root / 'new name')
+        (root / 'perché').write_text('città\n', encoding='utf-8')
+        (root / 'file').unlink()
+        (root / 'file').mkdir()
+        (root / 'file' / 'in').write_text('in\n')
+        (root / 'folder' / 'x').unlink()
+        (root / 'folder').rmdir()
+        (root / 'folder').write_text('now a file\n')
+        (root / 'deep' / 'er').mkdir(parents=True)
+        (root / 'deep' / 'er' / 'new').write_text('new\n')
+        (root / 'no.log').write_text('ignored\n')
+        git(root, 'add', 'change')
+        (root / 'change').write_text('changed again\n')
+    ours, gits = roots
+    head = LocalNode.git_snapshot(str(ours), 'wip')
+    assert head == git(ours, 'rev-parse', 'HEAD').strip()
+    git(gits, 'add', '-A')
+    git(gits, 'commit', '-qm', 'wip')
+    assert git(ours, 'ls-tree', '-r', 'HEAD') == git(gits, 'ls-tree', '-r', 'HEAD')
+    assert git(ours, 'status', '--porcelain', '-uall') == ''
+    assert LocalNode.git_snapshot(str(ours), 'again') == head
+
+
+def test_a_snapshot_never_leaves_a_file_out_silently(nest, monkeypatch):
+    root, sub, _, _ = nest
+    head = git(root, 'rev-parse', 'HEAD')
+    asked = local._project_git
+
+    def broken(where, args, **kw):
+        r = asked(where, args, **kw)
+        if args[0] == 'status':
+            r.stdout += '?? caf\ufffd.txt\0'
+        return r
+    monkeypatch.setattr(local, '_project_git', broken)
+    with pytest.raises(OSError, match='not UTF-8'):
+        LocalNode.git_snapshot(str(root), 'wip')
+    assert git(root, 'rev-parse', 'HEAD') == head
+
+
+def test_a_new_nested_repository_is_recorded_as_one(nest):
+    root, sub, _, _ = nest
+    (root / 'sub').rename(root / 'moved')
+    LocalNode.git_snapshot(str(root), 'wip')
+    assert '160000 commit' in git(root, 'ls-tree', 'HEAD', 'moved')
+    assert git(root, 'ls-tree', 'HEAD', 'sub') == ''
