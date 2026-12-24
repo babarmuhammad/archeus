@@ -131,6 +131,12 @@ TYPES = (
      "the user asked for one consolidation pass over the project's knowledge (payload: "
      'max_items) — T-1093'),
     ('repository.registered', 'repository', 'system', False, 'a repository joined a project'),
+    ('repository.review_requested', 'repository', 'user', False,
+     "the user asked for a review of a worktree's changes (payload: tree, of, rules: whether "
+     "the asker may read the project's CLAUDE.md)"),
+    ('repository.review_ended', 'repository', 'system', False,
+     'an asked review ended (payload: tree, of, request, state, route_decision_id, sha of the '
+     'kept review; never a word of it)'),
     ('repository_inspection.state_changed', 'repository_inspection', 'system', False,
      'an inspection moved state (scheduled, running, completed, failed)'),
     ('architecture.state_changed', 'repository', 'user', False,

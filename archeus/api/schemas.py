@@ -1064,6 +1064,89 @@ TYPES = {
         'masked_only': {'type': 'boolean'}, 'line_endings_changed': {'type': 'boolean'}},
         'required': ['status', 'lines', 'omitted', 'cut_lines', 'masked_only',
                      'line_endings_changed']},
+    'WorktreeList': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'missing', 'network', 'link', 'unreadable',
+                                              'alternates', 'too_large']},
+        'trees': {'type': 'array', 'items': {'ref': 'Worktree'}},
+        'overlaps': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'a': {'type': 'string'}, 'b': {'type': 'string'}, 'count': {'type': 'integer'},
+            'files': {'type': 'array', 'items': {'type': 'string'}}},
+            'required': ['a', 'b', 'count', 'files']}},
+        'overlaps_unknown': {'type': 'array', 'items': {'type': 'string'}},
+        'trees_cut': {'type': 'boolean'}, 'time_cut': {'type': 'boolean'},
+        'new_files_counted': {'type': 'boolean'},
+        'bounds': {'type': 'object', 'properties': {
+            'trees': {'type': 'integer'}, 'files': {'type': 'integer'},
+            'seconds': {'type': 'integer'}}, 'required': ['trees', 'files', 'seconds']}},
+        'required': ['status', 'trees', 'overlaps', 'overlaps_unknown', 'trees_cut', 'time_cut',
+                     'new_files_counted', 'bounds']},
+    'Worktree': {'type': 'object', 'properties': {
+        'id': {'type': 'string'}, 'name': {'type': 'string'}, 'path': {'type': 'string'},
+        'branch': {'type': 'string'}, 'head': {'type': 'string'}, 'main': {'type': 'boolean'},
+        'state': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
+                                             'unreadable', 'timed_out', 'windows_only',
+                                             'too_large']},
+        'behind_links': {'type': 'array', 'items': {'type': 'string'}},
+        'detached': {'type': 'boolean'}, 'unborn': {'type': 'boolean'},
+        'locked': {'type': 'boolean'}, 'changed': {'type': 'integer', 'nullable': True},
+        'changed_cut': {'type': 'boolean'}, 'ahead': {'type': 'integer', 'nullable': True},
+        'behind': {'type': 'integer', 'nullable': True},
+        'against': {'type': 'string', 'nullable': True},
+        'executions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'mission_id': {'type': 'string'},
+            'state': {'type': 'string'}}, 'required': ['id', 'mission_id', 'state']}},
+        'sessions': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'state': {'type': 'string'}, 'title': {'type': 'string'}},
+            'required': ['id', 'state', 'title']}}},
+        'required': ['id', 'name', 'path', 'branch', 'head', 'main', 'state', 'detached',
+                     'unborn', 'locked', 'changed', 'changed_cut', 'ahead', 'behind', 'against',
+                     'executions', 'sessions', 'behind_links']},
+    'WorktreeReviewRequested': {'type': 'object', 'properties': {
+        'repository_id': {'type': 'string'}, 'tree': {'type': 'string'},
+        'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+        'seq': {'type': 'integer'}}, 'required': ['repository_id', 'tree', 'of', 'seq']},
+    'ReviewFinding': {'type': 'object', 'properties': {
+        'file': {'type': 'string'}, 'line': {'type': 'integer', 'nullable': True},
+        'severity': {'type': 'string', 'enum': ['critical', 'high', 'medium', 'low']},
+        'category': {'type': 'string'}, 'confidence': {'type': 'integer'},
+        'summary': {'type': 'string'}, 'detail': {'type': 'string'}},
+        'required': ['file', 'line', 'severity', 'category', 'confidence', 'summary', 'detail']},
+    'ReviewDone': {'type': 'object', 'properties': {
+        'at': {'type': 'string'}, 'head': {'type': 'string'}, 'summary': {'type': 'string'},
+        'moved': {'type': 'boolean', 'nullable': True},
+        'findings': {'type': 'array', 'items': {'ref': 'ReviewFinding'}},
+        'notes': {'type': 'array', 'items': {'type': 'string'}}},
+        'required': ['at', 'head', 'summary', 'moved', 'findings', 'notes']},
+    'WorktreeReview': {'type': 'object', 'properties': {
+        'state': {'type': 'string', 'enum': ['pending', 'ok', 'capped', 'stopped', 'gated',
+                                             'unavailable', 'failed', 'invalid', 'nothing',
+                                             'unreadable']},
+        'says': {'type': 'string'}, 'at': {'type': 'string'},
+        'review': {'ref': 'ReviewDone', 'nullable': True},
+        'withheld': {'type': 'object', 'nullable': True, 'properties': {
+            'at': {'type': 'string'}, 'says': {'type': 'string'}},
+            'required': ['at', 'says']}},
+        'required': ['state', 'says', 'at', 'review', 'withheld']},
+    'WorktreeDiff': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
+                                              'unreadable', 'timed_out', 'unborn', 'main',
+                                              'missing', 'alternates', 'windows_only',
+                                              'too_large']},
+        'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+        'lines': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
+            'text': {'type': 'string'}}, 'required': ['kind', 'text']}},
+        'omitted': {'type': 'integer'}, 'cut_lines': {'type': 'integer'},
+        'files_omitted': {'type': 'integer'}, 'cut': {'type': 'boolean'},
+        'head': {'type': 'string'},
+        'review': {'ref': 'WorktreeReview', 'nullable': True},
+        'files': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'name': {'type': 'string'}, 'shown': {'type': 'boolean'},
+            'kind': {'type': 'string', 'enum': [
+                'changed', 'new', 'deleted', 'untracked', 'conflicted', 'submodule', 'mode',
+                'not_text', 'behind_link', 'not_compared']}}, 'required': ['name', 'kind', 'shown']}}},
+        'required': ['status', 'of', 'lines', 'omitted', 'cut_lines', 'files_omitted', 'cut',
+                     'head', 'files']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
         'mission': {'type': 'object', 'nullable': True}, 'changes': {'type': 'object'},
@@ -1406,6 +1489,9 @@ FORGET = {'type': 'object', 'properties': {
     'mode': {'type': 'string', 'nullable': True, 'enum': ['retract', 'purge']},
     'dry_run': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['selector', 'idempotency_key']}
+WORKTREE_REVIEW = {'type': 'object', 'properties': {
+    'tree': ID, 'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+    'idempotency_key': KEY}, 'required': ['tree', 'of', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
     'project_id': ID,
     'max_items': {'type': 'integer', 'nullable': True, 'maximum': CONSOLIDATE_MAX},

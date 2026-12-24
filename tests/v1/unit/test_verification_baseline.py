@@ -255,17 +255,18 @@ def test_a_git_below_the_floor_is_asked_its_version_and_nothing_else(version, tm
 
 
 def test_a_git_at_the_floor_is_asked_its_version_once(tmp_path, monkeypatch):
-    # On Windows the guarded call first reads the repository's metadata paths and
-    # configuration (the freeze), so the repository must exist and those calls are listed
+    # On Windows the guarded call first judges the repository's configuration (the
+    # freeze), so the repository must exist and those calls are listed
     gitdir = str(tmp_path / '.git')
-    os.makedirs(gitdir)
+    for d in ('objects', 'refs'):
+        os.makedirs(os.path.join(gitdir, d))
+    with open(os.path.join(gitdir, 'HEAD'), 'w') as f:
+        f.write('ref: refs/heads/main\n')
     open(os.path.join(gitdir, 'config'), 'w').close()
     asked = []
 
     def new(argv, **kw):
         asked.append(argv[-1])
-        if argv[-1] in ('--git-dir', '--git-common-dir'):
-            return subprocess.CompletedProcess(argv, 0, (gitdir + '\n').encode(), b'')
         if argv[-1] == 'info/attributes':
             return subprocess.CompletedProcess(argv, 0, b'.git/info/attributes\n', b'')
         if 'config' in argv:
@@ -277,7 +278,7 @@ def test_a_git_at_the_floor_is_asked_its_version_once(tmp_path, monkeypatch):
     assert LocalNode.git_diff(str(tmp_path), BASE, REV) is not None
     keys = local._DRIVER_KEYS
     one = ['info/attributes', keys, '--']
-    freeze = (['--git-dir', '--git-common-dir', local._INCLUDE_KEYS, 'extensions.worktreeconfig']
+    freeze = ([local._INCLUDE_KEYS, 'extensions.worktreeconfig']
               if sys.platform == 'win32' else [])
     assert asked == ['version'] + freeze + one + freeze + one
 

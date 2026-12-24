@@ -473,7 +473,7 @@ MUTATIONS = [
      "_GENERIC_READ, _FILE_SHARE_READ | 4, None,")],
      [F + '::test_a_key_written_after_enumeration_is_denied_and_never_runs']),
     ('Z114', 'an enabled worktree configuration is not frozen or checked', [(LOC,
-     "        if config(main, '--bool', '--get', 'extensions.worktreeconfig').stdout.strip() == b'true':",
+     "        if judge(os.path.join(common, 'config')):",
      "        if False:")],
      [F + '::test_worktree_config_enabled_but_absent_is_refused']),
     ('Z115', 'an include in the frozen configuration is accepted', [(LOC,

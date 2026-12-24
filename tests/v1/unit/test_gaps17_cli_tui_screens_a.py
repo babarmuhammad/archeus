@@ -124,7 +124,7 @@ def test_project_page_repository_revision_text(ep):
     SC.project_page(app, doc, PID)
     assert doc.title == 'Demo'
     assert rows(doc)[1] == '  [architecture:ok]  at abcdef1234@text-2'
-    assert rows(doc)[2] == '  [architecture:ok]'
+    assert rows(doc)[2:4] == ['  Worktrees@text', '  [architecture:ok]']
 
 
 def test_project_page_without_repositories_key_shows_no_repository(ep):

@@ -115,20 +115,18 @@ class Api:
 
 
 class Run:
-    def __init__(self, rev, include, worktree_config, root, arm=None):
-        self.rev, self.include = dict(rev), dict(include)
+    def __init__(self, include, worktree_config, empty, arm=None):
+        self.include = dict(include)
         self.worktree_config = worktree_config
-        self.expected_root = root
+        self.empty = empty
         self.arm = arm
         self.calls = []
 
     def __call__(self, argv, cwd, cap=None):
         argv = list(argv)
         self.calls.append(_RunCall(argv, cwd, cap))
-        assert cwd == self.expected_root, 'a guard command ran outside the project: %r' % (cwd,)
+        assert cwd == self.empty, 'a guard command ran inside the project: %r' % (cwd,)
         assert cap is None, 'the guard passed a byte cap: %r' % (cap,)
-        if '--path-format=absolute' in argv:
-            return self.rev.get(argv[-1], _Result(1, b''))
         if '--file' in argv:
             assert '--no-includes' in argv, 'a configuration file was read with includes on'
             path = argv[argv.index('--file') + 1]
@@ -201,7 +199,7 @@ class _NoProcess:
 
 
 class Passage:
-    def __init__(self, tmp_path, monkeypatch, *, layout='nested', rev=None,
+    def __init__(self, tmp_path, monkeypatch, *, layout='nested', no_repository=False,
                  include=None, worktree_config=b'false', refuse=(), links=(), reparse=(),
                  failing=(), late=None, error=ERROR_SHARING_VIOLATION):
         self.tmp = tmp_path
@@ -223,11 +221,14 @@ class Passage:
                      reparse=[self.alias.get(p, p) for p in reparse],
                      failing=[self.alias.get(p, p) for p in failing],
                      late={self.alias.get(k, k): v for k, v in (late or {}).items()})
-        rev = {self.alias.get(k, k): v for k, v in (rev or {}).items()}
-        rev.setdefault('--git-dir', _Result(0, self.alias['<gitdir>'].encode() + b'\n'))
-        rev.setdefault('--git-common-dir', _Result(0, self.alias['<common>'].encode() + b'\n'))
-        self.run = Run(rev, answered, worktree_config, root, arm=self.os.arm)
         self.empty = str(tmp_path / 'pinned-empty')
+        self.run = Run(answered, worktree_config, self.empty, arm=self.os.arm)
+        self.asked_dirs = []
+
+        def git_dirs(asked):                # the paths Core reads from the files
+            self.asked_dirs.append(asked)
+            return None if no_repository else (self.alias['<gitdir>'], self.alias['<common>'])
+        monkeypatch.setattr(local, 'gitfiles', SimpleNamespace(git_dirs=git_dirs))
         self.env = dict(BASE_ENV)
         self.yielded = None
         self.at_yield = None
@@ -302,7 +303,7 @@ def test_a_failed_main_acquisition_raises_and_reads_nothing(passage):
     assert p.api.created_paths() == [p.path('<main>')]
     assert p.api.closed == [], 'INVALID_HANDLE was handed to CloseHandle'
     assert p.queries() == [], 'a configuration key was read although nothing was held'
-    assert {'--git-dir', '--git-common-dir'} <= {c.argv[-1] for c in p.rev_parses()}
+    assert p.asked_dirs == [p.path('<root>')]
     assert 'GIT_COMMON_DIR' not in p.env
     assert p.api.privates == [p.empty], 'the api was built without the private directory'
 
@@ -360,17 +361,15 @@ def test_a_link_on_a_config_path_is_refused_after_the_handle_is_held(passage, wh
     p.assert_walks_terminate(stopped_at=p.path(where))
 
 
-@pytest.mark.parametrize('answer', [_Result(0, b'   \n'), _Result(128, b'not a repo')],
-                         ids=['blank', 'nonzero'])
-def test_a_useless_common_dir_answer_holds_no_handle_and_yields_nothing(passage, answer):
-    p = passage(rev={'--git-common-dir': answer})
+def test_no_repository_in_the_files_holds_no_handle_and_yields_nothing(passage):
+    p = passage(no_repository=True)
     with pytest.raises(OSError) as caught:
         p.enter()
     assert 'not a repository' in str(caught.value)
     assert p.path('<root>') in str(caught.value)
     assert p.api.created == [] and p.api.closed == [], 'a handle was taken before the paths'
     assert p.yielded is None
-    assert {'--git-dir', '--git-common-dir'} <= {c.argv[-1] for c in p.rev_parses()}
+    assert p.asked_dirs == [p.path('<root>')] and p.run.calls == []
     assert p.queries() == []
     assert 'GIT_COMMON_DIR' not in p.env
 
@@ -459,7 +458,7 @@ def test_the_yield_pins_the_observed_paths_while_every_handle_is_still_held(pass
     assert sorted(p.api.closed) == [FIRST_HANDLE, FIRST_HANDLE + 1], \
         'both handles go only once the body has finished'
     assert p.env.get('GIT_COMMON_DIR') == p.path('<common>')
-    assert {'--git-dir', '--git-common-dir'} <= {c.argv[-1] for c in p.rev_parses()}
+    assert p.asked_dirs == [p.path('<root>')] and p.rev_parses() == []
 
 
 @pytest.mark.parametrize('where', ['<root>', '<gitdir>'])

@@ -42,7 +42,7 @@ from . import isolation as isolation_mod
 from .attest import _finite
 from .staging import _entry, _present
 from . import staging
-from . import linkscan
+from . import gitfiles, linkscan
 from .win32_mxc import INVALID_HANDLE, Win32Api
 from . import mxc, mxc_cancel, mxc_ledger, mxc_native, mxc_outcome, mxc_resources, mxc_watchdog
 
@@ -1557,6 +1557,28 @@ class LocalNode:
         return text
 
     @staticmethod
+    def tree_session(workdir, body, *, timeout, deadline, expect):
+        """Read-only questions about one worktree's objects, refs and index: git runs in
+        an empty folder that is also its work tree, so it never opens the worktree.
+        *body* gets ``ask(args, max_bytes=None, text=None, codes=(0,), tree=None)``,
+        answering (stdout bytes, whether cut at *max_bytes*) or None; *tree* is another
+        folder of Core's own to stand as the work tree. Its result is returned, or None
+        when git could not be run at all, the time ran out, or the folder's git and
+        common directories are not *expect*."""
+        def run(call):
+            def ask(args, max_bytes=None, text=None, codes=(0,), tree=None):
+                r = call(['--no-optional-locks', '-c', 'core.excludesFile=',
+                          '-c', 'core.quotePath=false', '-c', 'diff.orderFile=/dev/null',
+                          '-c', 'diff.autoRefreshIndex=false', *args], max_bytes, text, tree)
+                cut = getattr(r, 'cut', False)
+                if r.returncode not in codes and not cut:
+                    return None
+                return r.stdout, cut
+            return body(ask)
+        return _project_git(workdir, [], timeout=timeout, deadline=deadline, expect=expect,
+                            session=run)
+
+    @staticmethod
     def branch_exists(root, branch):
         return LocalNode.git_resolve(root, 'refs/heads/' + branch) is not None
 
@@ -2180,7 +2202,8 @@ def _own_git(args):
     return [*args[:at + 1], *own, *args[at + 1:]]
 
 
-def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
+def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=None, expect=None,
+                 session=None):
     """A Git call in a project's own repository that runs none of its code: no
     hook, fsmonitor, external diff, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
@@ -2211,11 +2234,15 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                   'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):
             argv += ['-c', c]
-        def run(argv, cwd, cap=None):
+        def run(argv, cwd, cap=None, text=stdin):
+            # with a *deadline* each process gets only the time that is left of it
+            left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+            if left <= 0:
+                raise subprocess.TimeoutExpired(argv, 0)
             if cap is not None:
-                return proc.run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=cap)
-            data = None if stdin is None else stdin.encode('utf-8', 'surrogateescape')
-            return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=timeout,
+                return proc.run_capped(argv, cwd=cwd, env=env, timeout=left, max_bytes=cap)
+            data = None if text is None else text.encode('utf-8', 'surrogateescape')
+            return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=left,
                                   input=data, stdin=None if data is not None else subprocess.DEVNULL,
                                   creationflags=proc.no_window_flags)
         try:
@@ -2224,6 +2251,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                 if not _at_floor(out):
                     return None
                 _VERSION[exe] = out
+            if session is not None:
+                return session(_frozen_ask(root, argv, env, run, empty, expect))
             # Git reads the repository's info/attributes whatever attribute source is pinned.
             # A failed lookup is refused: it is not evidence that the file is absent.
             # The configuration stays frozen from here until the Git call has exited
@@ -2257,9 +2286,31 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
     return r
 
 
+def _frozen_ask(root, argv, env, run, empty, expect):
+    """The ``ask`` of a session: each git process runs under its own freeze, from the
+    empty folder, and what was judged is judged again only when its content changed.
+    None of a session's commands reads a working file, so none runs a driver."""
+    judged = {}
+
+    def ask(args, max_bytes=None, text=None, tree=None):
+        with _frozen_config(root, argv, env, run, empty, judged) as pinned:
+            # the folder's own files were judged before: these must be the same
+            found = (pinned[-2].partition('=')[2], env['GIT_COMMON_DIR'])
+            if not all(map(os.path.samefile, found, expect)):
+                raise OSError('another repository than the records name: %s' % root)
+            attributes = os.path.join(env['GIT_COMMON_DIR'], 'info', 'attributes')
+            if os.path.isfile(attributes):
+                with open(attributes, 'rb') as f:
+                    if any(x.strip() and not x.lstrip().startswith(b'#') for x in f):
+                        raise OSError('the repository sets attributes')
+            cwd = tree or empty
+            return run(pinned + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
+    return ask
+
+
 _GENERIC_READ, _FILE_SHARE_READ, _OPEN_EXISTING, _FILE_ATTRIBUTE_NORMAL = 0x80000000, 1, 3, 0x80
 #: keys whose files Git would read in addition to the repository's own configuration
-_INCLUDE_KEYS = r'^include(if\..+)?\.path$'
+_INCLUDE_KEYS = r'^include(if\..*)?\.path$'
 
 
 def _reparse_free(path):
@@ -2274,12 +2325,13 @@ def _reparse_free(path):
 
 
 @contextlib.contextmanager
-def _frozen_config(root, argv, env, run, empty):
+def _frozen_config(root, argv, env, run, empty, judged=None):
     """Windows (R2): the repository configuration is held open for reading with no
     write or delete sharing until the guarded Git call has exited, so no key can be
     added between the driver enumeration and Git reading it. The metadata paths are
-    pinned on the command line, and GIT_COMMON_DIR is set. Yields the pinned argv;
-    any failure raises, and the caller refuses."""
+    read from the repository's files, pinned on the command line, and GIT_COMMON_DIR
+    is set. *judged* keeps what was judged, by content, across one session's calls.
+    Yields the pinned argv; any failure raises, and the caller refuses."""
     if sys.platform != 'win32':
         raise OSError('the configuration freeze needs Windows')
     api = Win32Api(empty)
@@ -2294,27 +2346,40 @@ def _frozen_config(root, argv, env, run, empty):
         _reparse_free(path)
 
     def config(path, *args):
-        return run(argv + ['config', '--no-includes', '--file', path, *args], root)
+        # from the empty folder with no repository: git reads this one file and no other
+        env.pop('GIT_COMMON_DIR', None)
+        env['GIT_CEILING_DIRECTORIES'] = os.path.dirname(empty)
+        try:
+            return run(argv + ['config', '--no-includes', '--file', path, *args], empty)
+        finally:
+            del env['GIT_CEILING_DIRECTORIES']
 
-    def no_includes(path):
+    def judge(path):
+        """Held, then judged by git's own parser before anything loads it as the
+        repository's: whether it turns the worktree configuration on."""
+        hold(path)
+        seen = None
+        if judged is not None:
+            with open(path, 'rb') as f:
+                seen = path, hashlib.sha256(f.read()).digest()
+            if seen in judged:
+                return judged[seen]
         r = config(path, '--name-only', '--get-regexp', _INCLUDE_KEYS)
         if r.returncode != 1:
             raise OSError('include in the repository configuration: %s' % path)
+        on = config(path, '--bool', '--get',
+                    'extensions.worktreeconfig').stdout.strip() == b'true'
+        if judged is not None:
+            judged[seen] = on
+        return on
 
     try:
-        def rev_parse(flag):
-            r = run(argv + ['rev-parse', '--path-format=absolute', flag], root)
-            if r.returncode or not r.stdout.strip():
-                raise OSError('not a repository: %s' % root)
-            return r.stdout.decode('utf-8', 'replace').strip()
-        gitdir, common = rev_parse('--git-dir'), rev_parse('--git-common-dir')
-        main = os.path.join(common, 'config')
-        hold(main)
-        no_includes(main)
-        if config(main, '--bool', '--get', 'extensions.worktreeconfig').stdout.strip() == b'true':
-            worktree = os.path.join(gitdir, 'config.worktree')
-            hold(worktree)
-            no_includes(worktree)
+        dirs = gitfiles.git_dirs(root)
+        if dirs is None:
+            raise OSError('not a repository: %s' % root)
+        gitdir, common = dirs
+        if judge(os.path.join(common, 'config')):
+            judge(os.path.join(gitdir, 'config.worktree'))
         _reparse_free(root)
         _reparse_free(gitdir)
         env['GIT_COMMON_DIR'] = common

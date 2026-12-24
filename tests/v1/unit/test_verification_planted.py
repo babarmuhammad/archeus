@@ -173,7 +173,10 @@ def _bare_git_calls(monkeypatch, ws):
     calls = []
 
     w = str(ws)
-    os.makedirs(os.path.join(w, '.git'), exist_ok=True)
+    for d in ('objects', 'refs'):           # what Core's reading takes for a repository
+        os.makedirs(os.path.join(w, '.git', d), exist_ok=True)
+    with open(os.path.join(w, '.git', 'HEAD'), 'w') as f:
+        f.write('ref: refs/heads/main\n')
     open(os.path.join(w, '.git', 'config'), 'w').close()
 
     class _Recorded:
@@ -199,10 +202,8 @@ def _bare_git_calls(monkeypatch, ws):
         else:
             calls.append(SimpleNamespace(argv=list(argv), cwd=cwd))
             out = 'a' * 40 + '\n'
-            # the frozen configuration reads the repository's own paths and finds no include
-            if argv[-1] in ('--git-dir', '--git-common-dir'):
-                out = os.path.join(w, '.git') + '\n'
-            elif 'config' in argv:
+            # the frozen configuration finds no include
+            if 'config' in argv:
                 code = 1
         return SimpleNamespace(returncode=code, stdout=out if text else out.encode(),
                                stderr='' if text else b'')
@@ -216,7 +217,8 @@ def _bare_git_calls(monkeypatch, ws):
     LocalNode.git_numstat(w, 'a', 'b')
     LocalNode.git_snapshot(w, 'm')
     LocalNode.end_state(w)
-    assert calls and all(c.cwd == w for c in calls)
+    # a configuration file is judged from Core's own empty folder, everything else runs in *w*
+    assert calls and all(c.cwd == w for c in calls if '--file' not in c.argv)
     return calls
 
 
