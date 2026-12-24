@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -736,3 +737,73 @@ def test_no_comparison_runs_an_external_diff(tmp_path, monkeypatch):
     diffs = [a for a in sent if a[0].startswith('diff')]
     assert diffs and all('--no-ext-diff' in a and '--no-textconv' in a for a in diffs)
     assert not ran.exists()
+
+
+# ── second review round: a listing's size and time can be old ────────────────
+
+def _indexed(side, name='a.txt'):
+    """*name* as the unchanged shortcut takes it: older than the index, and remembered."""
+    os.utime(side / name, (1, 1))
+    git(side, 'update-index', '--refresh')
+
+
+def test_a_file_a_writer_still_holds_open_is_not_unchanged(tmp_path):
+    main, side = side_of(tmp_path)
+    _indexed(side)
+    with open(side / 'a.txt', 'ab') as held_open:
+        held_open.write(b'written and flushed\n')
+        held_open.flush()
+        assert 'written and flushed' in said(diff(main))
+        assert tree(main)['changed'] == 1
+
+
+def test_a_file_written_through_its_second_name_is_not_unchanged(tmp_path):
+    main, side = side_of(tmp_path)
+    _indexed(side)
+    os.link(side / 'a.txt', tmp_path / 'second-name')
+    with open(tmp_path / 'second-name', 'ab') as f:
+        f.write(b'through the other name\n')
+    assert 'hard link): a.txt' in said(diff(main))
+    assert tree(main)['changed_cut']
+
+
+def test_every_unchanged_looking_file_is_asked_and_the_count_is_exact(tmp_path, monkeypatch):
+    names = {'f%03d' % n: 'x\n' for n in range(600)}
+    main = repo(tmp_path / 'main', names)
+    for name in names:
+        os.utime(main / name, (1, 1))
+    git(main, 'update-index', '--refresh')
+    asked = []
+    real = os.lstat
+
+    def lstat(path, *a, **k):
+        if os.path.basename(str(path)) in names:
+            asked.append(path)
+        return real(path, *a, **k)
+    monkeypatch.setattr(os, 'lstat', lstat)
+    got = tree(main, 'main')
+    assert got['changed'] == 0 and not got['changed_cut'] and len(asked) == 600
+
+
+def test_when_the_time_runs_out_nothing_is_called_unchanged_and_no_thread_is_left(
+        tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    _indexed(side)
+    monkeypatch.setattr(worktrees, 'ASK_RESERVE', 1000, raising=False)   # no time to ask
+    before = threading.active_count()
+    got = tree(main)
+    assert got['state'] == 'ok' and got['changed'] == 0 and got['changed_cut']
+    assert 'some may have changed' in said(diff(main))
+    assert threading.active_count() == before
+
+
+def test_the_ignore_file_of_a_cut_listing_is_still_read(tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    write(side / '.gitignore', '\\!*\n')                      # ignores names that start with `!`
+    for n in range(30):
+        write(side / ('!%02d' % n), 'n\n')                   # these sort before `.gitignore`
+    monkeypatch.setattr(worktrees, 'LOOK', 10)
+    monkeypatch.setattr(worktrees, '_linked_inside', lambda gitdir, common: '')
+    got = diff(main)
+    assert 'Not every new file was looked for.' in said(got)
+    assert [f['name'] for f in got['files'] if f['name'].startswith('!')] == []

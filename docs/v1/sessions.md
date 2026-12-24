@@ -309,8 +309,10 @@ A folder whose name ends in a dot or a space is named and not looked into. It do
 not compare submodules: a checked-out one is named as not compared, so its
 worktree's count reads "or more"; the staged and branch comparisons show a changed
 submodule pointer. A tool that hard links tracked files makes each one that has to
-be read named this way, never shown or called deleted; one whose size and time are
-as the index has them is not opened and counts as unchanged, as git counts it.
+be read named this way, never shown or called deleted. A file whose size and time are
+as the index has them is not read and counts as unchanged; the file itself is asked for
+both, because a folder's listing can be behind. When time runs out before every one was
+asked, the count reads "or more" and the comparison says so.
 
 Nothing outside the repository is shown. A folder inside a worktree that is a
 junction or link is named and not looked into. A worktree that is gone, bare, on

@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 from ...infra import folders
 from ..application import lifecycle
@@ -36,6 +37,10 @@ HASH_BYTES, IGNORE_BYTES = 16 * 1024 * 1024, 1024 * 1024
 #: entries looked at in one walk (a worktree for new files, the git folder for links), records
 #: looked at for the most recently used, folders behind a link that are named
 LOOK, RECORDS, LINKS_SHOWN = 20000, 2000, 20
+#: files that look unchanged are asked for their size and time by this many threads, this
+#: many at a time, and the asking stops this long before the deadline so that the rest of
+#: the answer can still be made
+ASKERS, ASKED_AT_ONCE, ASK_RESERVE = 4, 256, 2
 WINDOWS = sys.platform == 'win32'          # git runs in a project repository there only
 OF = ('working', 'staged', 'branch')
 _RECORD_BYTES = 64 * 1024
@@ -375,17 +380,22 @@ class _Late(Exception):
     pass
 
 
-def _working(folders_, index, deadline, keep):
-    """(changes, not compared, submodules?, names whose line endings alone differ) of the
-    files against the index. A change is
-    (letter, name, old mode, new mode, old id, new bytes); the bytes are None when not
-    kept (*keep* says how many files' are) or too large to show."""
-    from ...node import treeread              # local: Windows only
-    entries, written = index
-    changes, odd, modules, endings = [], [], False, []
-    conflicted = {e[3] for e in entries if e[2]}
+def _unchanged(st, meta, written):
+    """Whether size and time are what the index remembers; as new as the index, or
+    remembered as empty, says nothing."""
+    size = st.st_size & 0xffffffff
+    return bool(meta and size and meta[1] == size and meta[0] == st.st_mtime_ns
+                and st.st_mtime_ns < written
+                and not st.st_file_attributes & 0x410)       # a folder or a link now
 
-    for mode, oid, stage, raw, meta in entries:
+
+def _found(folders_, index, deadline, odd):
+    """(rows, submodules?): for each file of the index that needs a look, in its order,
+    (None, the change) or ((mode, id, name, what the index remembers, letter), parts,
+    stat)."""
+    rows_, modules = [], False
+    conflicted = {e[3] for e in index if e[2]}
+    for mode, oid, stage, raw, meta in index:
         if stage or raw in conflicted:
             continue
         if time.monotonic() > deadline:
@@ -406,18 +416,61 @@ def _working(folders_, index, deadline, keep):
                 if kind == 'folder' and '.git' in folders_.listing(parts)[1]:
                     odd.append(('a submodule, whose commit is not read', name))
                 continue
-            if kind == 'link':
+        except OSError:
+            odd.append(('cannot be read', name))
+            continue
+        if kind == 'link':
+            continue
+        if kind in ('missing', 'folder'):
+            if not flags & _SKIP_WORKTREE:
+                rows_.append((None, ('D', name, mode, '000000', oid, b''), None))
+            continue
+        letter = 'A' if flags & _INTENT_TO_ADD else 'M'
+        rows_.append(((mode, oid, name, meta, letter), parts, st))
+    return rows_, modules
+
+
+def _ask_files(folders_, rows_, written, deadline, askers):
+    """{row number: the file's own answer} for the rows whose listing looks unchanged."""
+    from ...node import treeread              # local: Windows only
+    looks = [n for n, (file, _parts, st) in enumerate(rows_)
+             if file and file[4] == 'M' and _unchanged(st, file[3], written)]
+    chunks = [looks[n:n + ASKED_AT_ONCE] for n in range(0, len(looks), ASKED_AT_ONCE)]
+    asked = partial(treeread.stats, folders_.root, deadline - ASK_RESERVE)
+    answers = askers.map(asked, [[rows_[n][1] for n in chunk] for chunk in chunks])
+    return {n: st for chunk, got in zip(chunks, answers) for n, st in zip(chunk, got)}
+
+
+def _working(folders_, index, deadline, keep, askers):
+    """(changes, not compared, submodules?, names whose line endings alone differ, whether
+    some were not asked in time) of the files against the index. A change is
+    (letter, name, old mode, new mode, old id, new bytes); the bytes are None when not
+    kept (*keep* says how many files' are) or too large to show."""
+    from ...node import treeread              # local: Windows only
+    entries, written = index
+    changes, odd, endings, unasked = [], [], [], False
+    rows_, modules = _found(folders_, entries, deadline, odd)
+    answers = _ask_files(folders_, rows_, written, deadline, askers)
+
+    for n, (file, parts, st) in enumerate(rows_):
+        if file is None:
+            changes.append(parts)
+            continue
+        if time.monotonic() > deadline:
+            raise _Late()
+        mode, oid, name, meta, letter = file
+        if n in answers:
+            st = answers[n]
+            if st is None:
+                unasked = True                   # not called changed, nor the count exact
                 continue
-            letter = 'A' if flags & _INTENT_TO_ADD else 'M'
-            if kind in ('missing', 'folder'):
-                if not flags & _SKIP_WORKTREE:
-                    changes.append(('D', name, mode, '000000', oid, b''))
+            if isinstance(st, OSError):
+                odd.append(('cannot be read', name))
                 continue
-            size = st.st_size & 0xffffffff
-            # as new as the index, or remembered as empty, says nothing: the file is read
-            if letter == 'M' and meta and meta[1] == size and size and meta[0] == st.st_mtime_ns \
-                    and st.st_mtime_ns < written:
+            if _unchanged(st, meta, written):
                 continue
+        size = st.st_size & 0xffffffff
+        try:
             if st.st_size > HASH_BYTES:
                 if meta and meta[1] == size:
                     odd.append(('too large to compare', name))
@@ -440,7 +493,7 @@ def _working(folders_, index, deadline, keep):
             continue
         kept = data if len(changes) < keep and len(data) <= DIFF_BYTES else None
         changes.append((letter, name, '000000' if letter == 'A' else mode, mode, oid, kept))
-    return changes, odd, modules, endings
+    return changes, odd, modules, endings, unasked
 
 
 def _named(raw):
@@ -485,11 +538,15 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
             # git opens `.gitignore`, which here finds it under any case
             listed = '.gitignore' if '.gitignore' in names else folded.get('.gitignore')
             ignore = names.get(listed)
-            if ignore is not None and stat.S_ISREG(ignore.st_mode) and not _is_link(ignore):
+            # a cut listing may not have met it: it is asked for by its name
+            if short if ignore is None else \
+                    stat.S_ISREG(ignore.st_mode) and not _is_link(ignore):
                 try:
-                    data = folders_.read(at + (listed,), IGNORE_BYTES)
+                    data = folders_.read(at + (listed or '.gitignore',), IGNORE_BYTES)
                     with open(os.path.join(mirror, *at, '.gitignore'), 'wb') as f:
                         f.write(data)
+                except FileNotFoundError:
+                    pass
                 except OSError:
                     skipped.append(('cannot be read', rel + '.gitignore'))
             for name, st in names.items():
@@ -543,7 +600,7 @@ def _born(ask):
     return _text(head[0]).strip(), _text(branch[0]).strip()
 
 
-def _measure(t, deadline):
+def _measure(t, deadline, askers):
     """Fills *t* and returns the files it changed, None when that could not be said."""
     def body(ask):
         born = _born(ask)
@@ -556,7 +613,8 @@ def _measure(t, deadline):
             return 'unreadable'
         folders_ = _Folders(t['path'])
         try:
-            changes, odd, _modules, _endings = _working(folders_, index, deadline, 0)
+            changes, odd, _modules, _endings, unasked = _working(
+                folders_, index, deadline, 0, askers)
         except _Late:
             return 'timed_out'
         files = {f[1] for f in staged[0]} | {c[1] for c in changes} \
@@ -565,7 +623,7 @@ def _measure(t, deadline):
         t['unborn'], t['detached'] = not oid, not branch
         t['branch'], t['head'] = branch, oid[:8]
         t['changed'] = min(len(files), FILES)
-        t['changed_cut'] = staged[1] or bool(odd) or len(files) > FILES
+        t['changed_cut'] = staged[1] or bool(odd) or unasked or len(files) > FILES
         if not oid:
             return files
         counts = ask(['rev-list', '--left-right', '--count',
@@ -634,9 +692,9 @@ def listing(repo_id, path, executions, sessions, homes):
         if t['state'] == 'ok' and not WINDOWS:
             t['state'] = 'windows_only'
     ready = [t for t in trees if t['state'] == 'ok']
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(ASKERS) as askers, ThreadPoolExecutor(max_workers=4) as pool:
         changed = dict(zip((tree_id(repo_id, t['path']) for t in ready),
-                           pool.map(lambda t: _measure(t, deadline), ready)))
+                           pool.map(lambda t: _measure(t, deadline, askers), ready)))
     place(trees, 'executions', executions)
     place(trees, 'sessions', sessions)
     overlaps = []
@@ -762,7 +820,8 @@ def _compare(t, of, deadline):
     """The body of one comparison: what it found, or a status."""
     def body(ask):
         more = {'conflicted': [], 'untracked': [], 'skipped': [], 'modules': False,
-                'names_cut': False, 'walk_cut': False, 'endings': []}
+                'names_cut': False, 'walk_cut': False, 'endings': [],
+                'unasked': False}
         born = _born(ask)
         if born is None:
             return 'unreadable'
@@ -775,8 +834,9 @@ def _compare(t, of, deadline):
                 return index
             folders_ = _Folders(t['path'])
             try:
-                changes, odd, more['modules'], more['endings'] = _working(
-                    folders_, index, deadline, DIFF_FILES)
+                with ThreadPoolExecutor(ASKERS) as askers:
+                    changes, odd, more['modules'], more['endings'], more['unasked'] = _working(
+                        folders_, index, deadline, DIFF_FILES, askers)
             except _Late:
                 return 'timed_out'
             tracked = {_text(e[3]) for e in index[0]}
@@ -860,6 +920,9 @@ def diff(repo_id, path, tree, of, homes):
     if len(got['endings']) > LINKS_SHOWN:
         lines.append('\\ Only line endings differ in %d more files.'
                      % (len(got['endings']) - LINKS_SHOWN))
+    if got['unasked']:
+        lines.append('\\ Time ran out before every unchanged-looking file was asked: some may '
+                     'have changed.')
     if got['modules']:
         lines.append('\\ Submodules are not compared here.')
     if got['walk_cut'] or len(got['untracked']) > FILES:

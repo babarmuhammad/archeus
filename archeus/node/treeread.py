@@ -42,10 +42,13 @@ def _kernel32():
     return k
 
 
+def _as_written(path):
+    """With no Win32 rewriting of a name (a trailing dot, a device's name)."""
+    return '\\\\?\\' + path if path[1:3] == ':\\' else path
+
+
 def _open(k, path, flags):
-    # as written, with no Win32 rewriting of a name (a trailing dot, a device's name)
-    if path[1:3] == ':\\':
-        path = '\\\\?\\' + path
+    path = _as_written(path)
     handle = k.CreateFileW(path, _READ, _SHARE_ALL, None, _OPEN_EXISTING, flags, None)
     if handle in (None, ctypes.c_void_p(-1).value):
         raise ctypes.WinError(ctypes.get_last_error())
@@ -116,6 +119,24 @@ def listing(folder, final, parts, limit=None, deadline=None):
         return out, True
     finally:
         k.CloseHandle(handle)
+
+
+def stats(folder, deadline, names):
+    """What each of the files *names* (parts below *folder*) says of itself: a listing's
+    size and time are old while a name the file was written through is still open, or
+    when it was written through another one. An OSError in place of an answer, None for
+    what was not asked by *deadline*. No content is read."""
+    root = _as_written(os.path.abspath(folder))
+    out = []
+    for parts in names:
+        if time.monotonic() > deadline:
+            out.append(None)
+            continue
+        try:
+            out.append(os.lstat('\\'.join((root, *parts))))
+        except OSError as e:
+            out.append(e)
+    return out
 
 
 def read(folder, final, parts, limit):
