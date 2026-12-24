@@ -1,5 +1,6 @@
 """The journalled AppContainer launch (fyq1770). Every Win32 effect is a fake; the ledger
 is the real one under tmp_path."""
+import contextlib
 import threading
 
 import pytest
@@ -58,6 +59,7 @@ class Fake:
     def create_suspended(self, job, argv, env, cwd, sid, extra=None):
         self._hit('create_suspended')
         self.created, self.running = (argv, env, cwd, sid), True
+        self.extra = extra
         self.born_in, self.in_job_members = job, int(bool(self.in_job))
         return Child()
 
@@ -737,3 +739,153 @@ def test_the_reader_never_calls_anything_else_clean(tmp_path, owned, exists):
 @pytest.mark.parametrize('journal', ['e1', 'e1-p0', 'e1-p01', 'verify_x-p1', 'e-1-p1', None])
 def test_the_reader_refuses_a_journal_name_no_launch_writes(journal):
     assert L.profile_reader(lambda n: False)(journal, {'owned': [TAG]}) is not True
+
+
+# ── Core's pipe: lent to the one creation, answered for by the launch (owner Q474) ──
+
+class Pipe:
+    """PipePair's contract: the client end is lent once and is closed on the way out."""
+
+    def __init__(self, fake, fail=None):
+        self.fake, self.fail, self.lent = fake, fail, 0
+
+    @contextlib.contextmanager
+    def client(self):
+        self.lent += 1
+        try:
+            yield 77
+        finally:
+            self.fake._hit('client_closed')
+
+    def close(self):
+        self.fake._hit('pipe_closed')
+        if self.fail:
+            raise OSError(self.fail)
+
+
+class Broker:
+    def __init__(self, fake):
+        self.fake = fake
+
+    def revoke(self, execution_id):
+        self.fake._hit('revoke')
+
+
+def test_the_client_end_goes_to_the_one_creation_and_is_closed_before_the_child_runs(tmp_path):
+    fake = Fake()
+    pipe = Pipe(fake)
+    launch = make(tmp_path, fake, pipe=pipe).start(job='job')
+    assert (fake.extra, pipe.lent) == (77, 1)
+    steps = [c for c in fake.log if c in ORDER + ['client_closed']]
+    assert steps == ORDER[:2] + ['client_closed'] + ORDER[2:]
+    assert 'pipe_closed' not in fake.log
+    launch.close()
+
+
+def test_without_a_pipe_the_child_inherits_nothing_more_and_nobody_is_answered_for(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake).start(job='job')
+    assert fake.extra is None
+    with pytest.raises(L.LaunchError):
+        launch.requester()
+    launch.close()
+
+
+def test_the_pipe_is_closed_after_the_grant_and_before_the_job(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake), broker=Broker(fake)).start(job='job')
+    launch.wait()
+    ending = [c for c in fake.log if c in ('revoke', 'pipe_closed', 'terminate_job')]
+    assert ending == ['revoke', 'pipe_closed', 'terminate_job']
+    assert launch.end_state['state'] == mxc_ledger.DEAD_CLEAN
+
+
+@pytest.mark.parametrize('step', ['create_profile', 'create_suspended', 'client_closed',
+                                  'is_in_job', 'recheck', 'resume'])
+def test_a_failed_start_closes_the_pipe_and_leaves_no_child(tmp_path, step):
+    fake = Fake(fail=step)
+    launch = make(tmp_path, fake, pipe=Pipe(fake))
+    with pytest.raises(OSError, match=step + ' failed'):
+        launch.start(job='job')
+    assert 'pipe_closed' in fake.log and not fake.running
+    assert fake.closed == (step not in ('create_profile', 'create_suspended'))
+    with pytest.raises(L.LaunchError):
+        launch.requester()
+
+
+def test_a_pipe_that_does_not_close_is_no_clean_end(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake, fail='close refused')).start(job='job')
+    launch.wait()
+    _stays(fake, launch)
+    assert fake.profiles and not fake.running
+
+
+def test_a_failed_revoke_still_closes_the_pipe(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake), broker=Broker(fake)).start(job='job')
+    fake.fail = 'revoke'
+    launch.wait()
+    assert 'pipe_closed' in fake.log
+    _stays(fake, launch)
+
+
+def test_the_requester_is_the_execution_the_grant_is_bound_to(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake))
+    with pytest.raises(L.LaunchError):
+        launch.requester()                                  # nothing holds the pipe yet
+    launch.start(job='job')
+    assert launch.requester() == isolation.profile_name('e1')      # BrokerBinding.principal
+    fake.in_job = False
+    with pytest.raises(L.LaunchError):
+        launch.requester()
+    fake.in_job = True
+    launch.wait()
+    with pytest.raises(L.LaunchError):
+        launch.requester()
+
+
+def test_a_membership_that_cannot_be_read_answers_for_nobody(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake)).start(job='job')
+    fake.fail = 'is_in_job'
+    with pytest.raises(L.LaunchError):
+        launch.requester()
+    fake.fail = None
+    launch.close()
+
+
+def test_a_request_never_reads_a_child_whose_handle_is_being_closed(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake)).start(job='job')
+    reading, closing, seen = threading.Event(), threading.Event(), []
+
+    def member(job, proc):
+        reading.set()
+        closing.wait(0.3)
+        seen.append(fake.closed)
+        return True
+    fake.is_in_job = member
+    t = threading.Thread(target=launch.requester)
+    t.start()
+    assert reading.wait(5)
+    fake.at['close_process'] = closing.set
+    launch.close()
+    t.join(5)
+    assert not t.is_alive() and seen == [False]
+
+
+def test_the_first_request_is_answered_while_the_start_is_still_returning(tmp_path):
+    fake = Fake()
+    launch = make(tmp_path, fake, pipe=Pipe(fake))
+    got = []
+
+    def ask():
+        t = threading.Thread(target=lambda: got.append(launch.requester()))
+        t.start()
+        t.join(5)
+    fake.at['resume'] = ask
+    launch.start(job='job')
+    assert got == [launch.profile]
+    launch.close()

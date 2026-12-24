@@ -24,6 +24,10 @@ Every Win32 effect goes through the injected bindings; this module makes none it
     process_started(pid) -> creation time of the process under pid; None only when there
         is none, and a raise when it cannot be read
 
+`pipe` is an appcontainer_pipe.PipePair. From the start on it is this launch's: its client end
+is lent to the one process creation, and the ending closes it. Closing it again is harmless,
+so a caller whose launch never started closes it itself.
+
 The caller owns the Job from its creation to its close; nothing here closes it.
 Precondition, not checked (no binding reads a Job's limits): the Job is KILL_ON_JOB_CLOSE
 and Core holds its only handle (unnamed, not inheritable), as
@@ -45,6 +49,7 @@ execution's and the journal one generation's, so a later generation may bring it
 No boundary passes that reader to mxc_reconcile yet.
 """
 
+import functools
 import hashlib
 import logging
 import math
@@ -97,7 +102,7 @@ class AppContainerLaunch(JournalledLaunch):
     _resource = None        # read by MxcLaunch._separate over the shared live set
 
     def __init__(self, bindings, *, spec, execution_id, process_seq, ledger, broker=None,
-                 watchdog, seed_recheck, clock=time.monotonic, pause=time.sleep,
+                 pipe=None, watchdog, seed_recheck, clock=time.monotonic, pause=time.sleep,
                  quiescence_wait=MXC_QUIESCENCE_WAIT_S):
         if watchdog is None or seed_recheck is None:
             raise LaunchError('the launch needs its watchdog and its seed re-check')
@@ -111,6 +116,7 @@ class AppContainerLaunch(JournalledLaunch):
         self._b = self.boundary = bindings
         self.spec, self.execution_id, self.ledger = spec, execution_id, ledger
         self.broker, self.watchdog, self.seed_recheck = broker, watchdog, seed_recheck
+        self.pipe, self._given = pipe, False
         self.clock, self.pause, self.quiescence_wait = clock, pause, quiescence_wait
         self.profile = isolation.profile_name(execution_id)
         self._tag = _PROFILE_TAG + self.profile
@@ -122,6 +128,7 @@ class AppContainerLaunch(JournalledLaunch):
         self._cancelled = self._starting = None
         self._end_lock = threading.RLock()
         self._wait_lock = threading.Lock()      # held while the child's handle is waited on
+        self._child_lock = threading.Lock()     # held while the child's handle is read or closed
         self._close_due = self._closed = False
 
     # ── the start ──
@@ -165,8 +172,15 @@ class AppContainerLaunch(JournalledLaunch):
         sid, _root = b.create_profile(self.profile)
         self._profile_made = True
         self._check()
-        self.process = child = b.create_suspended(self.job, spec['argv'], spec['env'],
-                                                  spec['cwd'], sid)
+        create = functools.partial(b.create_suspended, self.job, spec['argv'], spec['env'],
+                                   spec['cwd'], sid)
+        if self.pipe is None:
+            self.process = create()
+        else:
+            with self.pipe.client() as handle:
+                self.process = create(extra=handle)     # ours before the handle's close can fail
+            self._given = True
+        child = self.process
         self._check()
         if b.is_in_job(self.job, child) is not True:
             raise LaunchError('child not in Job, not resumed')
@@ -183,6 +197,23 @@ class AppContainerLaunch(JournalledLaunch):
     def _check(self):
         if self._cancelled is not None or self._ended:
             raise LaunchError('the launch was cancelled while it started')
+
+    # ── who asks on the pipe ──
+
+    def requester(self):
+        """The principal of a request on the pipe, asked for each one: Core gave the client
+        end to this child alone, so it is this execution's while the child is in its Job.
+        A process the child starts may hold the handle too: it is in the same Job."""
+        with self._child_lock:
+            if not self._given or self._ended or self._closed:
+                raise LaunchError('no live child holds the pipe')
+            try:
+                member = self._b.is_in_job(self.job, self.process)
+            except Exception as err:
+                raise LaunchError('the holder of the pipe cannot be read') from err
+            if member is not True:
+                raise LaunchError('the holder of the pipe is not in the Job')
+            return self.profile
 
     # ── the live child ──
 
@@ -254,7 +285,11 @@ class AppContainerLaunch(JournalledLaunch):
     # ── the two ending steps that are this launch's own ──
 
     def _revoke(self, execution=None):
-        super()._revoke(execution)
+        try:
+            super()._revoke(execution)
+        finally:
+            if self.pipe is not None:
+                self.pipe.close()
         self._revoked = True
 
     def _end_job_step(self, execution):
@@ -281,9 +316,10 @@ class AppContainerLaunch(JournalledLaunch):
             self._wait_lock.release()
 
     def _close_once(self):
-        if not self._closed:
-            self._b.close_process(self.process)
-            self._closed = True
+        with self._child_lock:
+            if not self._closed:
+                self._b.close_process(self.process)
+                self._closed = True
 
     def _quarantine(self, why):
         """Names the child: one that failed the Job read-back has no ownership record."""
