@@ -134,7 +134,10 @@ def test_a_worktree_on_a_network_path_is_named_and_never_touched(core, tmp_path,
             return real(path, *a, **kw)
         return call
     for owner, name in ((os, 'stat'), (os, 'lstat'), (os, 'listdir'), (os, 'scandir'),
-                        (os, 'readlink'), (builtins, 'open'), (subprocess, 'Popen')):
+                        (os, 'readlink'), (builtins, 'open'), (subprocess, 'Popen'),
+                        # some of these go to the system without passing through `os.stat`
+                        (os.path, 'realpath'), (os.path, 'exists'), (os.path, 'lexists'),
+                        (os.path, 'isdir'), (os.path, 'isfile'), (os.path, 'islink')):
         monkeypatch.setattr(owner, name, guard(getattr(owner, name)))
     got = by_name(core, rid)
     assert got['far']['state'] == 'network' and got['main']['state'] == 'ok' and not touched
@@ -189,6 +192,32 @@ def test_the_working_staged_and_branch_comparisons(core, tmp_path):
     assert diff(core, rid, tid, 'everything').status == 400
 
 
+def test_a_file_saved_while_a_comparison_is_read_never_lends_its_content(core, tmp_path,
+                                                                        monkeypatch):
+    from archeus.node.local import LocalNode
+    main = repo(tmp_path / 'main', {'a.txt': 'x\n', 'b.txt': 'x\n'})
+    side = tree(main, 'side')
+    write(side, 'b.txt', 'content of b\n')
+    rid = register(core, main)
+    tid = by_name(core, rid)['side']['id']
+    real = LocalNode.tree_git
+
+    def saving(workdir, args, **kw):
+        got = real(workdir, args, **kw)
+        if 'diff' in args:                          # an agent saves a file after this answer
+            write(side, 'a.txt', 'content of a\n')
+        return got
+    monkeypatch.setattr(LocalNode, 'tree_git', staticmethod(saving))
+    lines = texts(diff(core, rid, tid, 'working'))
+    under = None
+    for kind, text in lines:
+        if text.endswith('(changed)'):
+            under = text.split()[0]
+        elif kind == 'add':
+            assert text == 'content of %s' % under[0], lines
+    assert ('add', 'content of b') in lines
+
+
 def test_a_tree_id_is_resolved_against_the_list_of_this_repository(core, tmp_path):
     main = repo(tmp_path / 'main')
     gone = tree(main, 'gone')
@@ -225,7 +254,8 @@ def test_no_secret_and_no_home_folder_leaves_core(core, tmp_path):
 
 
 def test_no_program_the_repository_configures_is_run(core, tmp_path):
-    main = repo(tmp_path / 'main', {'a.txt': 'one\n', '.gitattributes': '*.txt filter=x diff=x\n'})
+    main = repo(tmp_path / 'main', {'a.txt': 'one\n', 'b.md': 'one\n',
+                                    '.gitattributes': '*.txt filter=x diff=x\n'})
     side = tree(main, 'side')
     ran = tmp_path / 'ran'
     ran.mkdir()
@@ -237,7 +267,8 @@ def test_no_program_the_repository_configures_is_run(core, tmp_path):
     for key, value in (('core.hooksPath', str(hook).replace('\\', '/')),
                        ('core.fsmonitor', mark('fsmonitor')), ('diff.external', mark('external')),
                        ('diff.x.command', mark('command')), ('diff.x.textconv', mark('textconv')),
-                       ('filter.x.clean', mark('clean')), ('filter.x.smudge', mark('smudge'))):
+                       ('filter.x.clean', mark('clean')), ('filter.x.smudge', mark('smudge')),
+                       ('diff.orderFile', str(tmp_path / 'no-such-file').replace('\\', '/'))):
         git(main, 'config', key, value)
     write(side, 'a.txt', 'two\n')
     write(main, 'a.txt', 'three\n')
@@ -251,8 +282,15 @@ def test_no_program_the_repository_configures_is_run(core, tmp_path):
         assert shown['status'] == 'ok', (of, shown)
     assert ('add', 'two') in texts(diff(core, rid, got['side']['id'], 'working'))
     assert [p.name for p in ran.iterdir()] == []
-    git(side, 'diff')                                 # the fixture does run them unguarded
-    assert list(ran.iterdir())
+    # unguarded, each kind does run: the fixture could have left a marker
+    git(main, 'config', '--unset', 'diff.orderFile')
+    write(side, 'b.md', 'two\n')
+    os.utime(side / '.gitattributes', (1, 1))              # a stat change: status writes the index
+    git(side, 'status')
+    git(side, 'diff')
+    git(side, 'diff', '--no-ext-diff')
+    assert {p.name for p in ran.iterdir()} >= {
+        'post-index-change', 'fsmonitor', 'external', 'command', 'textconv', 'clean'}
 
 
 def test_the_lists_are_not_read_without_control(core, tmp_path):
@@ -311,3 +349,10 @@ def test_a_live_execution_is_placed_in_the_deepest_worktree_that_holds_it(tmp_pa
                                           (str(tmp_path), {'id': 'e2'}),
                                           (str(tmp_path) + 'x', {'id': 'e3'})])
     assert [[e['id'] for e in t['executions']] for t in trees] == [['e2'], ['e1']]
+
+
+def test_a_patch_is_matched_to_its_file_by_name():
+    from archeus.core.world import worktrees
+    for name in ('a.txt', 'with space b/c.py'):
+        assert worktrees._named('diff --git a/%s b/%s' % (name, name)) == name
+    assert worktrees._named('diff --git "a/q\\tz" "b/q\\tz"') == 'q\tz'

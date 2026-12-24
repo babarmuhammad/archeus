@@ -1510,7 +1510,8 @@ class LocalNode:
         file read from outside it: (text, whether it was cut at *max_bytes*), or None
         when git cannot tell."""
         r = _project_git(workdir, ['--no-optional-locks', '-c', 'core.excludesFile=',
-                                   '-c', 'core.quotePath=false', *args],
+                                   '-c', 'core.quotePath=false',
+                                   '-c', 'diff.orderFile=/dev/null', *args],
                          timeout=timeout, max_bytes=max_bytes)
         cut = getattr(r, 'cut', False)
         return None if r is None or (r.returncode and not cut) else (r.stdout, cut)

@@ -841,10 +841,11 @@ def worktrees_page(app, doc, rid):
     doc.title = 'Worktrees'
     listing = endpoints.repository_worktrees(rid)
     chosen, of = app.route.get('tree'), app.route.get('of') or 'working'
-    if app.ui.get('trees_shown') != (rid, chosen, of):
-        # nothing watches the folders: read again each time what is shown changes
-        app.ui['trees_shown'] = (rid, chosen, of)
-        app.invalidate(lambda p: p.startswith(listing))
+    # nothing watches the folders: the list is read again on coming here, a comparison on
+    # choosing it (each is several git runs, so not on every paint or choice)
+    if app.ui.get('trees_listed') != rid:
+        app.ui['trees_listed'] = rid
+        app.invalidate(lambda p: p == listing)
     d = doc.load(listing, 'the worktrees')
     if d is None:
         return
@@ -911,7 +912,11 @@ def worktrees_page(app, doc, rid):
         doc.add('    ' + app.st.paint('[%s]' % label if key == of else label,
                                       'text' if key == of else 'text-2', key == of),
                 target=go(**dict(app.route, of=key)))
-    x = doc.load(endpoints.repository_worktree_diff(rid, tree=chosen, of=of), 'the changes')
+    path = endpoints.repository_worktree_diff(rid, tree=chosen, of=of)
+    if app.ui.get('trees_compared') != path:
+        app.ui['trees_compared'] = path
+        app.invalidate(lambda p: p == path)
+    x = doc.load(path, 'the changes')
     if x is None:
         return
     if x['status'] != 'ok':
@@ -941,7 +946,8 @@ def diff_lines(app, doc, lines):
 
 
 def project_page(app, doc, pid):
-    app.ui.pop('trees_shown', None)
+    app.ui.pop('trees_listed', None)
+    app.ui.pop('trees_compared', None)
     x = doc.load(endpoints.get_project(pid), 'the project')
     if x is None:
         return
@@ -959,8 +965,6 @@ def project_page(app, doc, pid):
         doc.add('  ' + app.st.badge('architecture', r['architecture_state'])
                 + ('  ' + T(app, 'at ' + str(r['last_revision'])[:10], 'text-2')
                    if r.get('last_revision') else ''))
-        doc.add('  ' + app.st.paint('Worktrees', 'text'),
-                target=go(view='world', project=pid, trees=r['id']))
         findings = r.get('findings') or []
         if not findings:
             doc.empty('No declared constraint has been checked here.')
@@ -976,6 +980,8 @@ def project_page(app, doc, pid):
                 doc.add('    ' + app.st.badge('repository_inspection', i['state']) + '  '
                         + T(app, str(i.get('revision') or '')[:10])
                         + (' — ' + T(app, i['failure']) if i.get('failure') else ''))
+        doc.add('  ' + app.st.paint('Worktrees', 'text'),
+                target=go(view='world', project=pid, trees=r['id']))
     if app.can('admin') is False:
         doc.h('CLAUDE.md')
         doc.hint('This client does not hold the \u201cadmin\u201d scope, so it cannot read or '

@@ -21,8 +21,9 @@ from .inspection import path_key
 
 #: bounds, each said in the answer when it was hit
 TREES, FILES, SHARED_SHOWN = 32, 2000, 5
-#: seconds: the whole list, and one git question
-SECONDS, GIT_SECONDS = 20, 10
+#: seconds: the whole list or comparison (under the terminal client's 10 s read, or a slow
+#: repository reads there as Core being away), and one git question
+SECONDS, GIT_SECONDS = 8, 8
 #: a comparison: bytes of patch read, files drawn, characters redacted in all
 DIFF_READ, DIFF_FILES, DIFF_REDACT = 4 * 1024 * 1024, 200, 2 * DIFF_BYTES
 STATUS_READ = 4 * 1024 * 1024
@@ -316,12 +317,33 @@ def listing(repo_id, path, executions, sessions, homes):
             'bounds': {'trees': TREES, 'files': FILES, 'seconds': SECONDS}}
 
 
+def _raw(out):
+    """([(letter, name)], patch) of one `--patch-with-raw -z` answer."""
+    files = []
+    while out.startswith(':'):
+        parts = out.split('\0', 2)
+        if len(parts) < 3:                       # cut inside the list of names
+            return files, ''
+        files.append((parts[0].split()[-1][0], parts[1]))
+        out = parts[2]
+    return files, out.removeprefix('\0')
+
+
+def _named(header):
+    """The file a `diff --git a/X b/X` header is about (no renames: both sides are X)."""
+    from claude_sessions.worktrees import _unquote
+    both = header[len('diff --git '):]
+    if both.endswith('"'):
+        return _unquote(both[both.rindex(' "') + 1:])[2:]
+    return both[2:2 + (len(both) - 5) // 2]
+
+
 def _sections(patch):
-    """[(header, lines)] of a patch, a file's two halves of a type change kept together."""
+    """[(name, lines)] of a patch, a file's two halves of a type change kept together."""
     out = []
     for line in patch.split('\n'):
-        if line.startswith('diff --git ') and (not out or out[-1][0] != line):
-            out.append((line, []))
+        if line.startswith('diff --git ') and (not out or out[-1][0] != _named(line)):
+            out.append((_named(line), []))
         elif out:
             out[-1][1].append(line)
     return out
@@ -396,23 +418,25 @@ def diff(repo_id, path, tree, of, homes):
             return dict(out, status='unreadable')
         if of == 'branch' and s['oid'] == '(initial)':
             return dict(out, status='unborn')
-        names = _git(t['path'], [*common, '--name-status', '-z', '--'], deadline)
-        patch = _git(t['path'], [*common, '-U1000000', '--src-prefix=a/', '--dst-prefix=b/',
-                                 '--'], deadline, DIFF_READ)
+        # names and patch from one answer: a file saved between two would be listed by one
+        got = _git(t['path'], [*common, '--patch-with-raw', '-z', '-U1000000', '--src-prefix=a/',
+                               '--dst-prefix=b/', '--'], deadline, DIFF_READ)
     except _Late:
         return dict(out, status='timed_out')
-    if names is None or patch is None:
+    if got is None:
         return dict(out, status='unreadable')
-    parts = names[0].split('\0')
-    files = list(zip(parts[::2], parts[1::2]))
-    sections = _sections(patch[0])
-    if patch[1]:
+    files, patch = _raw(got[0])
+    sections = _sections(patch)
+    if got[1]:
         out['cut'] = True
         sections = sections[:-1]                 # the last file is not whole
+    # by name, never by position: git lists a file it then finds nothing to print for
+    bodies = dict(sections)
     lines, room, drawn_files = [], DIFF_REDACT, 0
-    for (letter, name), (_header, body) in zip(files[:DIFF_FILES], sections):
-        if time.monotonic() > deadline:
+    for letter, name in files[:DIFF_FILES]:
+        if time.monotonic() > deadline or (got[1] and name not in bodies):
             break
+        body = bodies.get(name, [])
         got, used = _file(_shown_path(name, '', homes), letter, body, homes, room)
         lines += got
         room -= used

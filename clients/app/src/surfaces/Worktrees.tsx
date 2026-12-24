@@ -29,6 +29,14 @@ const NO_DIFF: Record<string, string> = {
 const OF = { working: 'Working tree, not staged', staged: 'Staged', branch: 'Branch against the main one' };
 type Of = keyof typeof OF;
 
+// nothing watches the folders: an answer kept from an earlier showing is read again (a
+// first showing is read by useRead itself; each read is several git runs)
+function useReadAgain(path: string) {
+  useEffect(() => {
+    if (store.snapshot(path).data !== undefined) void store.fetch(path);
+  }, [path]);
+}
+
 export function Worktrees({ repo }: { repo: string }) {
   const { me, can } = useMe();
   if (!me) return null;
@@ -44,8 +52,7 @@ function List({ repo }: { repo: string }) {
   const path = paths.repositoryWorktrees(repo);
   const s = useRead<WorktreeList>(path);
   const [open, setOpen] = useState('');
-  // nothing watches the folders: read again each time the page is shown
-  useEffect(() => void store.fetch(path), [path]);
+  useReadAgain(path);
   return (
     <Loadable snap={s} what="the worktrees">
       {(d) =>
@@ -139,7 +146,7 @@ function Changes({ repo, tree }: { repo: string; tree: string }) {
 function Compared({ repo, tree, of }: { repo: string; tree: string; of: Of }) {
   const path = paths.repositoryWorktreeDiff(repo, { tree, of });
   const s = useRead<WorktreeDiff>(path);
-  useEffect(() => void store.fetch(path), [path]);
+  useReadAgain(path);
   return (
     <Loadable snap={s} what="the changes">
       {(d) =>
