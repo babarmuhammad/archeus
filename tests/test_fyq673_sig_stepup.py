@@ -27,4 +27,4 @@ def test_approve_keys_its_retry_on_the_pin():
 
 def test_hand_off_keys_its_retry_on_the_session_it_moves():
     text = (SURFACES / 'Control.tsx').read_text(encoding='utf-8')
-    assert 'sig={tupleKey(x.id, harness, account, model, reason)}' in text
+    assert 'sig={tupleKey(x.id, harness, account, model, reason, mode)}' in text

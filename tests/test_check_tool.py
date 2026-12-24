@@ -28,6 +28,14 @@ def test_the_same_file_name_in_another_package_is_not_selected():
     assert check.tests_for([MODULE], {'tests/test_x.py': text}) == []
 
 
+@pytest.mark.parametrize('text', ["(SURFACES / 'Control.tsx').read_text()",
+                                  "'clients/app/src/surfaces/Control.tsx'"])
+def test_a_test_that_names_a_changed_file_of_another_kind_is_selected(text):
+    files = ['clients/app/src/surfaces/Control.tsx']
+    assert check.tests_for(files, {'tests/test_x.py': text}) == ['tests/test_x.py']
+    assert check.tests_for(files, {'tests/test_x.py': "'RemoteControl.tsx'"}) == []
+
+
 def test_a_changed_test_is_selected_and_a_deleted_one_is_not():
     files = ['tests/test_a.py', 'tests/test_gone.py']
     assert check.tests_for(files, {'tests/test_a.py': ''}) == ['tests/test_a.py']

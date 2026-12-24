@@ -1,6 +1,6 @@
 """The gate a change passes before it is merged: `py tools/check.py --base <commit>`.
 
-Runs the fixed gates, then every test file that names a module changed since the base
+Runs the fixed gates, then every test file that names a file changed since the base
 (uncommitted and untracked files included), then the client's own tests when it changed.
 `--part 1/3` runs a third of it: three runs, one per part, are the whole gate.
 Exit 0: all passed. Exit 1: a check failed. Exit 2: a check could not run, which is no verdict.
@@ -46,9 +46,12 @@ def changed(base):
                   | set(git('ls-files', '--others', '--exclude-standard')))
 
 
-def names(module):
-    """A pattern for a test that names *module* (a repo-relative .py path)."""
-    path = module[:-3].split('/')
+def names(file):
+    """A pattern for a test that names *file* (a repo-relative path): a module the way it is
+    imported, any other file by its name."""
+    if not file.endswith('.py'):
+        return re.compile(r'(?<![\w.-])%s\b' % re.escape(file.split('/')[-1]))
+    path = file[:-3].split('/')
     if path[-1] == '__init__':
         path.pop()
     stem = re.escape(path[-1])
@@ -61,8 +64,8 @@ def names(module):
 
 def tests_for(files, texts):
     """The test files to run for *files*: the changed tests, and those of *texts*
-    (path -> source) that name a changed module."""
-    pats = [names(f) for f in files if f.endswith('.py') and not f.startswith('tests/')]
+    (path -> source) that name a changed file."""
+    pats = [names(f) for f in files if not f.startswith(('tests/', 'archeus/api/static/'))]
     own = {f for f in files if f in texts}
     return sorted(own | {p for p, t in texts.items() if any(r.search(t) for r in pats)})
 
