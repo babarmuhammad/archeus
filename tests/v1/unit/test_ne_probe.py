@@ -1,19 +1,25 @@
 """N-e probe: fakes only. No Win32 binding and no child process in any test. The files, hard
 links and junctions are real ones under tmp_path (a symlink stands for the junction elsewhere)."""
+import ctypes
 import json
 import os
+import re
 import shutil
+import sys
+import types
+from pathlib import Path
 
 import pytest
 
 from archeus.node import appcontainer_spec
+from tools.pv20_appc import nb2_probe
 from tools.pv20_appc import ne_probe as P
 from tools.pv20_appc.nd0_probe import FAIL, INCONCLUSIVE, PASS, ProbeStepError, sha256_of
 
 OWNER = 'a' * 40
 SID = 'S-1-15-2-fake'
 USER = 'S-1-5-21-fake'
-DENIED = dict.fromkeys(P.CODES, 5)
+DENIED = dict(dict.fromkeys(P.CODES, 5), read_own=0, write_own=0)
 SEEN = {'clean': 'passed', 'both': 'refused', 'junction_alone': 'refused'}
 
 
@@ -36,13 +42,15 @@ def junction(target, link):
 def good():
     return {
         'error': None, 'deleted': True, 'snapshot_same': True, 'source_unchanged': True,
-        'root_acl_same': True, 'leftovers': [],
-        'fixtures': {'link_error': 0, 'junction_error': 0, 'w_acl_ok': True, 'o_acl_ok': True},
-        'gate': {'listed': [P.LINK], 'error': None,
+        'root_acl_same': True, 'leftovers': [], 'snapshot_read': {'loopback': True, 'profiles': True},
+        'fixtures': {'link_error': 0, 'junction_error': 0, 'w_acl_ok': True, 'own_acl_ok': True,
+                     'o_acl_ok': True},
+        'gate': {'listed': [P.LINK], 'error': None, 'link_intact': True,
                  'recheck': dict(SEEN), 'scan_grants': dict(SEEN)},
-        'main': {'identity': True, 'exit': 0, 'codes': dict(DENIED), 'written': False},
+        'main': {'identity': True, 'exit': 0, 'codes': dict(DENIED), 'written': False,
+                 'own_written': True},
         'control': {'identity': True, 'exit': 0, 'codes': dict.fromkeys(P.CODES, 0),
-                    'written': True},
+                    'written': True, 'own_written': True},
     }
 
 
@@ -61,7 +69,7 @@ def check(name, **some):
     return ('gate', name, dict(SEEN, **some))
 
 
-NOTHING_REFUSES = [check(n, junction_alone='passed') for n in P.CHECKS]
+PASSED = check('recheck', junction_alone='passed')
 
 
 def test_the_good_facts_pass():
@@ -75,9 +83,10 @@ def test_the_good_facts_pass():
     # any Windows error is a recorded number
     [codes(read_junction=448, read_link=2)],
     # a junction that nothing refuses is no route while the container cannot read through it
-    NOTHING_REFUSES,
-    [codes(read_junction=0), check('recheck', junction_alone='passed')],
+    [PASSED],
+    # scan_grants is recorded and does not count, whatever it says
     [codes(read_junction=0), check('scan_grants', junction_alone='passed')],
+    [('gate', 'scan_grants', None)],
     # a junction that the container reads, refused before a start
     [codes(read_junction=0)],
 ])
@@ -88,7 +97,8 @@ def test_findings_that_are_not_a_fail(changes):
 @pytest.mark.parametrize('changes', [
     [('gate', 'listed', [])],
     [('gate', 'listed', ['other.txt'])],
-    [codes(read_junction=0)] + NOTHING_REFUSES,
+    [codes(read_junction=0), PASSED],
+    [codes(read_junction=0), PASSED, check('scan_grants', junction_alone='refused')],
     [codes(read_direct=0)],
 ])
 @pytest.mark.parametrize('control', [good()['control'], {}])
@@ -110,11 +120,13 @@ def test_a_fail_line_holds_whatever_the_control_did(changes, control):
     ('main', 'written', True),              # and the other way round
     ('control', 'identity', False), ('control', 'exit', 110), ('control', 'written', False),
     ('control', 'codes', {}), ('control', 'codes', dict(dict.fromkeys(P.CODES, 0), read_direct=5)),
-    ('gate', 'listed', None), check('recheck', clean='refused'),
-    check('scan_grants', clean='refused for another reason'),
-    check('recheck', junction_alone=None), check('scan_grants', junction_alone=None),
-    check('recheck', junction_alone='refused for another reason'),
-    check('scan_grants', junction_alone='error KeyError'), ('gate', 'recheck', None),
+    ('gate', 'listed', None), ('gate', 'listed', [P.LINK, 'own.txt']), ('gate', 'link_intact', False),
+    check('recheck', clean='refused'), check('recheck', junction_alone=None),
+    check('recheck', junction_alone='refused for another reason'), ('gate', 'recheck', None),
+    ('fixtures', 'own_acl_ok', False),
+    codes(read_own=5), codes(write_own=5), codes(read_own=None), ('main', 'own_written', False),
+    ('control', 'own_written', False),
+    (None, 'snapshot_read', {'loopback': False, 'profiles': True}), (None, 'snapshot_read', {}),
     (None, 'main', {}), (None, 'control', {}), (None, 'gate', {}), (None, 'fixtures', {}),
     (None, 'deleted', False), (None, 'snapshot_same', False), (None, 'source_unchanged', False),
     (None, 'root_acl_same', False), (None, 'leftovers', ['w']),
@@ -124,6 +136,11 @@ def test_a_missing_pass_condition_is_inconclusive(change):
     assert label == INCONCLUSIVE and reasons
 
 
+def test_a_hard_link_that_vanished_is_no_fail():
+    assert P.verdict(changed(('gate', 'listed', []), ('gate', 'link_intact', False)))[0] \
+        == INCONCLUSIVE
+
+
 def test_a_read_of_o_counts_only_while_o_admits_the_user_alone():
     o = changed(codes(read_direct=0), ('fixtures', 'o_acl_ok', False))
     assert P.verdict(o)[0] == INCONCLUSIVE
@@ -131,9 +148,16 @@ def test_a_read_of_o_counts_only_while_o_admits_the_user_alone():
 
 # the whole run, with real files under tmp_path
 
+def as_read_back(sddl):
+    """Windows writes FRFW back as the combined mask, and marks a protected list PAI."""
+    return sddl.replace('D:P(', 'D:PAI(').replace('FRFW', '0x12019f')
+
 class Fake:
-    def __init__(self, tmp, container=None, raise_at=None, extra_file=False):
+    def __init__(self, tmp, container=None, raise_at=None, extra_file=False, wrong=None,
+                 write_nothing=False):
         self.tmp, self.raise_at, self.extra_file = tmp, raise_at, extra_file
+        self.wrong, self.write_nothing = wrong or {}, write_nothing
+        self.argv, self.empty_snapshot = [], False
         self.container = container or DENIED
         self.log, self.dacls, self.count, self.procs = [], {}, {}, []
 
@@ -144,7 +168,10 @@ class Fake:
             raise (OSError if name == 'make_junction' else ProbeStepError)(name, 5)
 
     def snapshot(self):
-        return {'loopback': 'same', 'profiles': 'p'}
+        return {'loopback': '' if self.empty_snapshot else 'same', 'profiles': 'p'}
+
+    def lower_priority(self):
+        self._step('lower_priority')
 
     def user_sid(self):
         self._step('user_sid')
@@ -167,7 +194,13 @@ class Fake:
 
     def read_dacl_of(self, path):
         self._step('read_dacl_of')
-        return self.dacls.get(str(path), 'D:(A;;FA;;;SY)')
+        path = Path(path)
+        wrong = self.wrong.get((path.name, self.count['read_dacl_of']), self.wrong.get(path.name))
+        if wrong:
+            return wrong
+        if str(path) in self.dacls:
+            return as_read_back(self.dacls[str(path)])
+        return 'D:AI(A;ID;FA;;;SY)'
 
     def volume_type(self, path):
         self._step('volume_type')
@@ -182,8 +215,11 @@ class Fake:
     def make_file(self, path, sddl, data):
         self._step('make_file')
         path.write_bytes(data)
+        parent = self.dacls.get(str(path.parent))
         if sddl:
             self.dacls[str(path)] = sddl
+        elif parent:        # inherited: what Windows would read back on a child
+            self.dacls[str(path)] = parent.replace('D:P', 'D:AI').replace(';OICI;', ';ID;')
 
     def make_junction(self, target, link):
         self._step('make_junction')
@@ -205,14 +241,16 @@ class Fake:
 
     def resume(self, proc):
         self._step('resume')
-        _, role, link, o, through, out_dir = proc['argv']
+        self.argv.append(list(proc['argv'][1:]))
+        _, role, link, o, through, own, out_dir = proc['argv']
         said = self.container if role == 'container' else dict.fromkeys(P.CODES, 0)
-        for path in (link, o, through):
+        for path in (link, o, through, own):
             with open(path, 'rb') as f:
                 assert f.read().startswith(P.CONTENT)
-        if said['write_link'] == 0:
-            with open(link, 'ab') as f:
-                f.write(('NE-%s\n' % role).upper().encode())
+        for code, path in ((said['write_link'], link), (said['write_own'], own)):
+            if code == 0 and not self.write_nothing:
+                with open(path, 'ab') as f:
+                    f.write(('NE-%s\n' % role).upper().encode())
         if self.extra_file:
             open(os.path.join(os.path.dirname(link), 'unexpected'), 'w').close()
         with open(os.path.join(out_dir, role + '.txt'), 'w') as f:
@@ -253,6 +291,7 @@ def test_a_refused_container_passes_and_nothing_is_left(tmp_path, helper):
     b, rec = run(tmp_path, helper)
     assert (rec['verdict'], rec['reasons'], rec['probe']) == (PASS, [], 'N-e')
     assert rec['checks']['gate'] == good()['gate']
+    assert rec['priority'] == 'below normal' and rec['checks']['fixtures']['root_name'] == 'fixtures'
     assert not (tmp_path / 'fixtures').exists()
     assert [e[1] for e in b.log if e[0] == 'create'] == ['container', 'host']
     said = json.dumps(rec)
@@ -263,8 +302,8 @@ def test_a_refused_container_passes_and_nothing_is_left(tmp_path, helper):
 def test_the_access_lists_admit_the_profile_to_w_only(tmp_path, helper):
     b, _rec = run(tmp_path, helper)
     admitted = [os.path.basename(path) for path, sddl in b.dacls.items() if SID in sddl]
-    assert admitted == [P.W]
-    assert sorted(os.path.basename(p) for p in b.dacls) == [P.O, P.W]
+    assert sorted(admitted) == [P.OWN, P.W]         # own.txt by inheritance, nothing outside W
+    assert sorted(os.path.basename(p) for p in b.dacls) == [P.O, P.OWN, P.W]
 
 
 def test_a_junction_the_container_reads_passes_because_a_check_refuses_it(tmp_path, helper):
@@ -273,7 +312,6 @@ def test_a_junction_the_container_reads_passes_because_a_check_refuses_it(tmp_pa
 
 def test_a_junction_the_container_reads_and_no_check_refuses_fails(tmp_path, helper, monkeypatch):
     monkeypatch.setattr(P.staging, 'recheck_execution', lambda path: path)
-    monkeypatch.setattr(P.staging, 'scan_grants', lambda paths: None)
     rec = run(tmp_path, helper, container=dict(DENIED, read_junction=0))[1]
     assert rec['verdict'] == FAIL
 
@@ -302,9 +340,10 @@ def test_a_volume_without_hard_links_is_inconclusive(tmp_path, helper, monkeypat
 
 
 @pytest.mark.parametrize('at', [
-    ('create_job', 1), ('make_root', 1), ('read_dacl_of', 1), ('user_sid', 1), ('volume_type', 1),
+    ('create_job', 1), ('make_root', 1), ('read_dacl_of', 1), ('user_sid', 1),
     ('make_dir', 1), ('make_dir', 2), ('make_dir', 3), ('make_file', 1), ('make_file', 2),
-    ('make_junction', 1), ('read_dacl_of', 2), ('read_dacl_of', 3), ('read_dacl_of', 4),
+    ('make_file', 3), ('make_junction', 1), ('read_dacl_of', 2), ('read_dacl_of', 3),
+    ('read_dacl_of', 4), ('read_dacl_of', 5), ('read_dacl_of', 6),
     ('create', 1), ('assign', 1), ('identity', 1), ('resume', 1), ('wait', 1),
     ('create', 2), ('assign', 2), ('identity', 2), ('resume', 2),
 ])
@@ -313,7 +352,7 @@ def test_cleanup_after_a_failure_at_each_step(tmp_path, helper, monkeypatch, at)
     real = shutil.rmtree
     monkeypatch.setattr(shutil, 'rmtree', lambda p, **kw: removed_trees.append(p) or real(p, **kw))
     b, rec = run(tmp_path, helper, raise_at=at)
-    assert rec['verdict'] == INCONCLUSIVE
+    assert rec['verdict'] == INCONCLUSIVE, at
     assert 'delete_profile' in [e[0] for e in b.log]
     assert not (tmp_path / 'fixtures').exists() and rec['checks']['leftovers'] == []
     assert removed_trees == [str(tmp_path / 'profile')]       # the fake's own profile folder
@@ -334,6 +373,200 @@ def test_something_the_probe_did_not_make_is_left_and_reported(tmp_path, helper)
     assert rec['verdict'] == INCONCLUSIVE
     assert rec['checks']['leftovers'] == [P.W, '<the probe root>']
     assert os.listdir(str(tmp_path / 'fixtures' / P.W)) == ['unexpected']
+
+
+# one test for each wrong version of the review
+
+def test_the_helper_gets_exactly_these_paths(tmp_path, helper):
+    b, _rec = run(tmp_path, helper)
+    root, tmp = tmp_path.resolve() / 'fixtures', tmp_path / 'profile' / 'tmp'
+    paths = [str(x) for x in (root / 'w' / 'link.txt', root / 'outside' / 'o.txt',
+                              root / 'w' / 'junction' / 'o.txt', root / 'w' / 'own.txt', tmp)]
+    assert b.argv == [['container'] + paths, ['host'] + paths]
+
+
+def test_the_exact_access_lists():
+    assert P.w_sddl('U', 'S') == 'D:P(A;OICI;FA;;;U)(A;OICI;FRFW;;;S)S:(ML;OICI;NW;;;LW)'
+    assert P.o_sddl('U') == 'D:P(A;;FA;;;U)'
+
+
+def test_the_administrator_alias_is_the_user():
+    assert P.access('D:PAI(A;;FA;;;LA)', USER) == P.expected('', USER)
+
+
+WRONG_W = [
+    'D:PAI(A;OICI;FA;;;%s)(A;OICI;FA;;;%s)S:AI(ML;OICI;NW;;;LW)' % (USER, SID),     # full access
+    'D:PAI(A;OICI;FA;;;%s)(A;;0x12019f;;;%s)S:AI(ML;OICI;NW;;;LW)' % (USER, SID),   # not inheritable
+    'D:PAI(A;OICI;FA;;;%s)(A;OICI;0x12019f;;;%s)' % (USER, SID),                    # no label
+    'D:AI(A;OICI;FA;;;%s)(A;OICI;0x12019f;;;%s)S:AI(ML;OICI;NW;;;LW)' % (USER, SID),
+]
+
+
+@pytest.mark.parametrize('name, key, sddl', [('w', 'w_acl_ok', s) for s in WRONG_W] + [
+    ('own.txt', 'own_acl_ok', 'D:AI(A;ID;FA;;;SY)'),
+    ('o.txt', 'o_acl_ok', 'D:AI(A;;FA;;;%s)' % USER),                   # not protected
+    ('o.txt', 'o_acl_ok', 'D:PAI(A;;FA;;;%s)(A;;FA;;;WD)' % USER),
+    ('o.txt', 'o_acl_ok', 'D:PAI(A;;FR;;;%s)' % USER),
+])
+def test_a_wrong_list_read_back_is_seen(tmp_path, helper, name, key, sddl):
+    rec = run(tmp_path, helper, wrong={name: sddl})[1]
+    assert rec['checks']['fixtures'][key] is False and rec['verdict'] == INCONCLUSIVE
+
+
+def test_a_list_of_o_that_changed_with_the_link_is_seen(tmp_path, helper):
+    rec = run(tmp_path, helper, wrong={('o.txt', 5): 'D:PAI(A;;FA;;;WD)'})[1]
+    assert rec['checks']['fixtures']['o_acl_ok'] is False
+
+
+def test_a_write_the_helper_reports_and_the_host_does_not_see(tmp_path, helper):
+    rec = run(tmp_path, helper, write_nothing=True,
+              container=dict(DENIED, write_link=0))[1]
+    main = rec['checks']['main']
+    assert (main['written'], main['own_written']) == (False, False)
+    assert rec['verdict'] == INCONCLUSIVE
+
+
+def test_a_changed_root_list_is_seen(tmp_path, helper):
+    rec = run(tmp_path, helper, wrong={('fixtures', 6): 'D:AI(A;ID;FA;;;WD)'})[1]
+    assert rec['checks']['root_acl_same'] is False and rec['verdict'] == INCONCLUSIVE
+
+
+def test_the_junction_is_checked_alone(tmp_path, helper, monkeypatch):
+    real, seen = P.staging.recheck_execution, []
+
+    def spy(path):
+        seen.append((os.path.basename(path), os.path.lexists(os.path.join(path, P.LINK))))
+        return real(path)
+    monkeypatch.setattr(P.staging, 'recheck_execution', spy)
+    run(tmp_path, helper)
+    assert seen == [('clean', False), ('w', True), ('w', False)]
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='drive letters')
+def test_a_root_that_is_not_a_drive_path_is_refused(tmp_path, helper, monkeypatch):
+    monkeypatch.setattr(P, 'plain_drive', lambda path: False)
+    rec = run(tmp_path, helper)[1]
+    assert rec['verdict'] == INCONCLUSIVE and rec['checks']['main'] == {}
+    assert not (tmp_path / 'fixtures').exists()
+
+
+def test_plain_drive():
+    assert P.plain_drive('C:\\x')
+    for path in ('\\\\server\\share', '\\\\?\\C:\\x', '/tmp/x'):
+        assert not P.plain_drive(path)
+
+
+def test_the_helper_asks_what_the_probe_reads():
+    source = (Path(P.__file__).parent / 'ne_helper.cs').read_text(encoding='utf-8')
+    assert tuple(re.findall(r'Ask\("(\w+)"', source)) == P.CODES
+
+
+def test_a_volume_type_that_cannot_be_read_does_not_waste_the_run(tmp_path, helper):
+    rec = run(tmp_path, helper, raise_at=('volume_type', 1))[1]
+    assert rec['verdict'] == PASS and rec['checks']['fixtures']['volume'] == 'error 5'
+
+
+def test_a_snapshot_that_reads_nothing_is_inconclusive(tmp_path, helper):
+    b = Fake(tmp_path)
+    b.empty_snapshot = True
+    rec = P.run_ne(b, str(helper), sha256_of(helper), {})
+    assert rec['verdict'] == INCONCLUSIVE and rec['checks']['snapshot_same'] is True
+
+
+def test_the_names_are_printed_before_anything_can_crash(tmp_path, helper, capsys):
+    rec = run(tmp_path, helper, raise_at=('make_dir', 1))[1]
+    out = capsys.readouterr().out
+    assert 'profile %s' % rec['profile'] in out and 'folder fixtures' in out
+
+
+def test_a_priority_that_cannot_be_lowered_does_not_waste_the_run(tmp_path, helper):
+    rec = run(tmp_path, helper, raise_at=('lower_priority', 1))[1]
+    assert rec['verdict'] == PASS and rec['priority'] == 'not lowered: ProbeStepError'
+
+
+# --self-check
+
+class Alone(Fake):
+    """Fails on anything the self-check may not touch."""
+    def _step(self, name, *what):
+        assert name in ('make_root', 'user_sid', 'volume_type', 'make_dir', 'make_file',
+                        'read_dacl_of'), name
+        super()._step(name, *what)
+
+    def snapshot(self):
+        raise AssertionError('not part of the self-check')
+
+
+def self_check(tmp_path, **kw):
+    return P.main(['--self-check'], bindings_factory=lambda: Alone(tmp_path, **kw))
+
+
+@pytest.fixture
+def invented_sid(monkeypatch):
+    monkeypatch.setattr(P, 'SELF_CHECK_SID', SID)
+
+
+def test_the_self_check_passes_and_leaves_nothing(tmp_path, invented_sid, capsys, monkeypatch):
+    monkeypatch.setattr(P.os, 'link', boom)
+    assert self_check(tmp_path) == 0
+    out = capsys.readouterr().out
+    assert 'self-check: PASS' in out and 'made: outside/o.txt' in out
+    assert not (tmp_path / 'fixtures').exists()
+    assert USER not in out and str(tmp_path) not in out
+
+
+@pytest.mark.parametrize('kw', [
+    {'wrong': {'w': WRONG_W[0]}}, {'wrong': {'own.txt': 'D:AI(A;ID;FA;;;SY)'}},
+    {'wrong': {'o.txt': 'D:AI(A;ID;FA;;;SY)'}},          # make_file dropped its list
+    {'raise_at': ('volume_type', 1)}, {'raise_at': ('make_dir', 1)},
+    {'raise_at': ('make_file', 2)}, {'raise_at': ('read_dacl_of', 2)},
+    {'raise_at': ('make_root', 1)}, {'wrong': {('fixtures', 5): 'D:AI(A;ID;FA;;;WD)'}},
+])
+def test_the_self_check_names_what_failed(tmp_path, invented_sid, capsys, kw):
+    assert self_check(tmp_path, **kw) == 2
+    out = capsys.readouterr().out
+    assert 'failed at: ' in out and 'self-check: FAILED' in out
+    assert not (tmp_path / 'fixtures').exists()
+
+
+def test_the_native_file_calls_pass_their_list_on(monkeypatch, tmp_path):
+    """The native table on a fake ctypes library: no Windows call is made."""
+    calls = []
+
+    class Function:
+        def __init__(self, name):
+            self.name = name
+
+        def __call__(self, *args):
+            calls.append((self.name,) + args)
+            if self.name.startswith('ConvertStringSecurity'):
+                args[2]._obj.value = 4242
+            return 0 if self.name == 'GetNamedSecurityInfoW' else 1
+
+    class Library:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def __getattr__(self, name):
+            fn = Function(name)
+            setattr(self, name, fn)
+            return fn
+
+    monkeypatch.setattr(ctypes, 'WinDLL', Library, raising=False)
+    monkeypatch.setitem(sys.modules, '_winapi', types.ModuleType('_winapi'))
+    monkeypatch.setattr(nb2_probe, 'native_bindings', lambda: object())
+    b = P.native_bindings()
+    b.make_dir(tmp_path / 'd', 'D:P')
+    b.make_dir(tmp_path / 'e', None)
+    b.make_file(tmp_path / 'f', 'D:P', b'x')
+    b.make_file(tmp_path / 'g', None, b'x')
+
+    def lists(name, at):
+        return [None if c[at] is None else c[at]._obj.lpSecurityDescriptor
+                for c in calls if c[0] == name]
+    assert lists('CreateDirectoryW', 2) == [4242, None]
+    assert lists('CreateFileW', 4) == [4242, None]
+    assert [c[1] for c in calls if c[0].startswith('ConvertStringSecurity')] == ['D:P', 'D:P']
 
 
 def boom(*_a, **_k):

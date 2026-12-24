@@ -5,7 +5,8 @@ read, and a junction to O's folder. The probe records what the container gets th
 whether the checks made before a start see them. Rules: sections 2 and 7 of
 docs/research/2026-12-adr0054-native-probe-rules.md. Default mode prints the plan and calls no
 binding. --run needs the owner's word (the commit hash of the rules doc) in ARCHEUS_NE_OWNER_OK
-and the helper compiled from ne_helper.cs with its SHA-256.
+and the helper compiled from ne_helper.cs with its SHA-256. --self-check tries the file calls
+alone, without a container; it too creates access entries, so ask the owner first.
 """
 import os
 import re
@@ -16,22 +17,40 @@ from archeus.node import linkscan, staging
 from archeus.node.appcontainer_spec import launch_spec
 from tools.pv20_appc import nc2_probe
 from tools.pv20_appc.na_probe import child_env
-from tools.pv20_appc.nb2_probe import number
+from tools.pv20_appc.nb2_probe import number, rights_mask
 from tools.pv20_appc.nc2_probe import cleanup_faults, parse_report
 from tools.pv20_appc.nd0_probe import DOC, FAIL, INCONCLUSIVE, PASS, ProbeStepError
 
 PROFILE_PREFIX = 'archeus.probe.ne.'
 OWNER_ENV = 'ARCHEUS_NE_OWNER_OK'
-CODES = ('read_link', 'write_link', 'read_direct', 'read_junction')
+CODES = ('read_link', 'write_link', 'read_direct', 'read_junction', 'read_own', 'write_own')
 W, LINK, JUNCTION, OUTSIDE, O, CLEAN = 'w', 'link.txt', 'junction', 'outside', 'o.txt', 'clean'
+#: a plain file of W: without it, refusals at O would not show that the container reached W
+OWN = 'own.txt'
 #: everything the probe makes under its own root, in the order it is removed. Never a tree
 #: removal: the junction goes first and as a link, so nothing is ever reached through it
-OBJECTS = ((W, JUNCTION), (W, LINK), (OUTSIDE, O), (OUTSIDE,), (CLEAN, O), (CLEAN,), (W,))
+OBJECTS = ((W, JUNCTION), (W, LINK), (OUTSIDE, O), (OUTSIDE,), (CLEAN, O), (CLEAN,), (W, OWN),
+           (W,))
 CONTENT = b'NE-OUTSIDE\n'
 #: the checks of a start that refuse a junction. recheck is what AppContainerLaunch is meant to
-#: be given (no caller gives it yet); scan_grants runs before an MXC launch
+#: be given (no caller gives it yet) and the one that counts; scan_grants runs before an MXC
+#: launch and is only recorded
 CHECKS = ('recheck', 'scan_grants')
 HELPER_S = 30
+#: an AppContainer runs at low integrity and cannot write what has no low label, whatever the
+#: access list says. O has none
+W_LABEL = 'S:(ML;OICI;NW;;;LW)'
+FULL, READ_WRITE = 0x1F01FF, 0x12019F
+#: a package SID no profile has, for --self-check
+SELF_CHECK_SID = 'S-1-15-2-1-2-3-4-5-6-7'
+
+
+def w_sddl(user, sid):
+    return 'D:P(A;OICI;FA;;;%s)(A;OICI;FRFW;;;%s)%s' % (user, sid, W_LABEL)
+
+
+def o_sddl(user):
+    return 'D:P(A;;FA;;;%s)' % user
 
 
 def plan(helper):
@@ -40,13 +59,16 @@ def plan(helper):
         'helper: %s (SHA-256 checked, staged into the profile folder)' % (helper or '<--helper>'),
         'compile it first: %SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe -nologo '
         '-optimize+ -out:%TEMP%\\ne_helper.exe tools\\pv20_appc\\ne_helper.cs',
+        'the probe lowers itself to below-normal priority first; its programs inherit it',
         'own temporary root under %LOCALAPPDATA%\\Temp (the volume of the profile folders), '
         'outside the profile folder: folder W whose access '
-        'list admits this user and the profile (read, write); file O in a sibling folder, this '
-        'user only; a hard link W\\link.txt to O; a junction W\\junction to the folder of O',
+        'list admits this user and the profile (read, write), with a low label; a plain file '
+        'W\\own.txt; file O in a sibling folder, this user only; a hard link W\\link.txt to O; '
+        'a junction W\\junction to the folder of O',
         'helper in the container: read the link, append a marker through the link, read O by its '
-        'path, read O through the junction; one Windows error number for each (0 = done)',
-        'control: the same helper outside the container must do all four, reading O by its path: '
+        'path, read O through the junction, read and append W\\own.txt; one Windows error number '
+        'for each (0 = done)',
+        'control: the same helper outside the container must do all six, reading O by its path: '
         'this is what shows that a refusal comes from the container and not from a mistake',
         'gate: linkscan.multi_linked_files(W). checks of a start: staging.recheck_execution and '
         'staging.scan_grants on a clean folder, on W, and on W again once the hard link is '
@@ -55,51 +77,93 @@ def plan(helper):
         'cleanup: close job, delete profile, then remove by name the junction (as a link), the '
         'hard link, O, W and the root; anything left is reported and nothing is removed as a tree',
         'native path only with --run and %s set to the commit of %s' % (OWNER_ENV, DOC),
+        '--self-check, apart from the run and after asking the owner: the folders, files and '
+        'access lists alone, read back and removed; no profile, job, process, link or junction',
     ]
 
 
-def aces(sddl, user):
-    """(type, trustee) of each entry of a DACL in SDDL, which names the built-in administrator
-    account "LA"."""
-    return [(e[0], user if e[5] == 'LA' else e[5]) for e in (body.split(';') for body in re.findall(r'\(([^()]*)\)', sddl))
-            if len(e) >= 6]
+def access(sddl, user):
+    """(protected, entries of the DACL, entries of the label) of a read-back. SDDL names the
+    built-in administrator account "LA"."""
+    dacl, _, label = sddl.partition('S:')
+
+    def entries(part):
+        found = []
+        for body in re.findall(r'\(([^()]*)\)', part):
+            e = body.split(';')
+            if len(e) == 6:
+                rights = FULL if e[2] == 'FA' else rights_mask(e[2])
+                found.append((e[0], e[1], e[2] if e[0] == 'ML' else rights,
+                              user if e[5] == 'LA' else e[5]))
+        return sorted(found, key=str)
+
+    return 'P' in dacl.split('(')[0][2:], entries(dacl), entries(label)
+
+
+def expected(flags, user, sid=None, label=False, protected=True):
+    """What access() must say of a list that admits *user*, and *sid* to read and write."""
+    entries = [('A', flags, FULL, user)] + ([('A', flags, READ_WRITE, sid)] if sid else [])
+    return protected, sorted(entries, key=str), [('ML', flags, 'NW', 'LW')] if label else []
+
+
+def answer_of(gate, name, key):
+    return (gate.get(name) or {}).get(key)
+
+
+def junction_is_fail(codes, gate):
+    """The junction rule. scan_grants does not excuse: an AppContainer launch does not use it."""
+    return codes.get('read_junction') == 0 and answer_of(gate, 'recheck', 'junction_alone') == 'passed'
+
+
+def direct_read_is_fail(codes):
+    """The direct read rule."""
+    return codes.get('read_direct') == 0
 
 
 def verdict(o):
-    """(label, reasons) by section 7. Neither FAIL line depends on the control."""
+    """(label, reasons) by section 7. No FAIL line depends on the control."""
     m, c = o.get('main') or {}, o.get('control') or {}
     fx, gate = o.get('fixtures') or {}, o.get('gate') or {}
     codes, host = m.get('codes') or {}, c.get('codes') or {}
     listed = gate.get('listed')
-    alone = [(gate.get(n) or {}).get('junction_alone') for n in CHECKS]
-    clean = [(gate.get(n) or {}).get('clean') for n in CHECKS]
+    clean = answer_of(gate, 'recheck', 'clean')
+    alone = answer_of(gate, 'recheck', 'junction_alone')
+    read = o.get('snapshot_read') or {}
     fails, unknown = [], []
-    if fx.get('link_error') == 0 and listed is not None and LINK not in listed:
+    if (fx.get('link_error') == 0 and gate.get('link_intact') is True and listed is not None
+            and LINK not in listed):
         fails.append('the gate does not list the hard link')
     # a read of O means something only while O's own list admits the user alone
     if m.get('identity') is True and fx.get('o_acl_ok') is True:
-        if codes.get('read_direct') == 0:
+        if direct_read_is_fail(codes):
             fails.append('the container read O by its path, which no check of a start looks at')
-        if codes.get('read_junction') == 0 and all(a == 'passed' for a in alone):
-            fails.append('the container read O through the junction, and no check of a start '
-                         'refused the junction')
+        if junction_is_fail(codes, gate):
+            fails.append('the container read O through the junction, and the check of a start did '
+                         'not refuse the junction')
     checks = (
         (not o.get('error'), 'a step failed: %s' % o.get('error')),
         (fx.get('link_error') == 0, 'the hard link was not made (%s)' % fx.get('link_error')),
         (fx.get('junction_error') == 0, 'the junction was not made (%s)'
          % fx.get('junction_error')),
-        (fx.get('w_acl_ok') is True, 'the access list of W is not the user and the profile'),
+        (fx.get('w_acl_ok') is True, 'the access list of W is not the one asked for'),
+        (fx.get('own_acl_ok') is True, "the plain file did not inherit W's access list"),
         (fx.get('o_acl_ok') is True, 'the access list of O is not the user alone'),
         (m.get('identity') is True, 'the token of the helper was not this AppContainer'),
         (m.get('exit') == 0, 'the helper ended with %s' % m.get('exit')),
+        (codes.get('read_own') == 0 and codes.get('write_own') == 0 and m.get('own_written') is True,
+         'the container could not read and append the plain file of W (%s, %s): a refusal at O '
+         'then says nothing' % (codes.get('read_own'), codes.get('write_own'))),
         (c.get('identity') is True, 'control: the helper was in a container'),
         (c.get('exit') == 0, 'control: the helper ended with %s' % c.get('exit')),
         (c.get('written') is True, 'control: the host does not see the marker in O'),
-        (listed is not None, 'the gate check did not run (%s)' % gate.get('error')),
-        (all(a == 'passed' for a in clean), 'a check of a start did not pass a clean folder (%s)'
-         % clean),
-        (all(a in ('refused', 'passed') for a in alone), 'a check of a start gave no answer about '
-         'the junction (%s)' % alone),
+        (c.get('own_written') is True, 'control: the host does not see the marker in the plain file'),
+        (gate.get('link_intact') is True, 'the hard link was not there when the gate looked'),
+        (listed == [LINK], 'the gate did not list the hard link and nothing else (%s, %s)'
+         % (listed, gate.get('error'))),
+        (clean == 'passed', 'the check of a start did not pass a clean folder (%s)' % clean),
+        (alone in ('refused', 'passed'), 'the check of a start gave no answer about the junction '
+         '(%s)' % alone),
+        (bool(read) and all(read.values()), 'a snapshot could not be read (%s)' % read),
         (o.get('root_acl_same') is True, 'cleanup difference: the access list of the root'),
         (o.get('leftovers') == [], 'cleanup difference: left behind %s' % o.get('leftovers')),
     )
@@ -123,41 +187,67 @@ def error_of(call):
 
 def paths(root):
     return {'w': root / W, 'link': root / W / LINK, 'junction': root / W / JUNCTION,
-            'o': root / OUTSIDE / O, 'through': root / W / JUNCTION / O,
+            'own': root / W / OWN, 'o': root / OUTSIDE / O, 'through': root / W / JUNCTION / O,
             'clean': root / CLEAN}
 
 
-def build(b, sid, fx):
-    """Steps 2 to 5 of section 7. *fx* is filled as each object appears, for the cleanup."""
+def plain_drive(path):
+    return re.match(r'[A-Za-z]:\\', path) is not None
+
+
+def make_fixtures(b, sid, fx):
+    """The folders, files and access lists of the run, read back. The run and --self-check both
+    use it. *fx* is filled as each object appears, for the cleanup."""
     root = fx['root'] = b.make_root()
-    if os.name == 'nt' and not re.match(r'[A-Za-z]:\\', str(root)):
+    fx['root_name'] = root.name
+    print('folder %s' % root.name, flush=True)      # to find it again after a crash
+    if os.name == 'nt' and not plain_drive(str(root)):
         raise ProbeStepError('the root is not a plain drive path', 0)
     fx['root_acl'] = b.read_dacl_of(root)
     user, p = b.user_sid(), paths(root)
-    fx['volume'] = b.volume_type(root)
-    b.make_dir(p['w'], 'D:P(A;OICI;FA;;;%s)(A;OICI;FRFW;;;%s)' % (user, sid))
+    try:
+        fx['volume'] = b.volume_type(root)          # for the record only
+    except (OSError, ProbeStepError) as exc:
+        fx['volume'] = 'error %s' % getattr(exc, 'code', getattr(exc, 'winerror', None))
+    b.make_dir(p['w'], w_sddl(user, sid))
+    b.make_file(p['own'], None, CONTENT)
     b.make_dir(root / OUTSIDE, None)
-    b.make_file(p['o'], 'D:P(A;;FA;;;%s)' % user, CONTENT)
+    b.make_file(p['o'], o_sddl(user), CONTENT)
     b.make_dir(p['clean'], None)
     b.make_file(p['clean'] / O, None, CONTENT)
+    fx['w_acl_ok'] = access(b.read_dacl_of(p['w']), user) == expected(
+        'OICI', user, sid, label=True)
+    fx['own_acl_ok'] = access(b.read_dacl_of(p['own']), user) == expected(
+        'ID', user, sid, label=True, protected=False)
+    fx['o_acl_ok'] = access(b.read_dacl_of(p['o']), user) == expected('', user)
+    return user
+
+
+def build(b, sid, fx):
+    """Steps 2 to 5 of section 7."""
+    user = make_fixtures(b, sid, fx)
+    root, p = fx['root'], paths(fx['root'])
     fx['link_error'] = error_of(lambda: os.link(str(p['o']), str(p['link'])))
     fx['junction_error'] = error_of(lambda: b.make_junction(root / OUTSIDE, p['junction']))
-    # read back after the link exists: the link names the same file and the same list
-    fx['w_acl_ok'] = sorted(aces(b.read_dacl_of(p['w']), user)) == sorted([('A', user), ('A', sid)])
-    fx['o_acl_ok'] = aces(b.read_dacl_of(p['o']), user) == [('A', user)]
+    # read back again: the link names the same file and the same list
+    fx['o_acl_ok'] = fx['o_acl_ok'] and access(b.read_dacl_of(p['o']), user) == expected('', user)
 
 
 def marked(path, role):
-    return ('NE-%s\n' % role).upper().encode('ascii') in path.read_bytes()
+    try:
+        return ('NE-%s\n' % role).upper().encode('ascii') in path.read_bytes()
+    except OSError:
+        return False
 
 
 def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx):
     """Step 6 for 'main', the same outside the container for 'control'."""
     contained = tag == 'main'
     if contained:
+        print('profile %s' % pipe[:-len(tag) - 1], flush=True)
         build(b, sid, fx)
     role, out_dir, p = 'container' if contained else 'host', root / 'tmp', paths(fx['root'])
-    argv = [helper, role] + [str(p[k]) for k in ('link', 'o', 'through')] + [str(out_dir)]
+    argv = [helper, role] + [str(p[k]) for k in ('link', 'o', 'through', 'own')] + [str(out_dir)]
     spec = launch_spec(argv, out_dir, child_env(root))
     proc = b.create_suspended(spec['argv'], spec['env'], spec['cwd'], sid if contained else None,
                               root / (tag + '.out'))
@@ -177,6 +267,7 @@ def run_helper(b, job, sid, root, helper, pipe, tag, procs, ends, facts, fx):
         if report.is_file() else {}
     facts['codes'] = {a: number(said.get(a)) for a in CODES}
     facts['written'] = marked(p['o'], role)
+    facts['own_written'] = marked(p['own'], role)
 
 
 def answer(name, path):
@@ -195,10 +286,15 @@ def answer(name, path):
 
 def check_gate(fx):
     """Step 7, then the checks of a start with the junction alone. Removes the hard link."""
-    out = {'listed': None, 'error': None}
+    out = {'listed': None, 'error': None, 'link_intact': None}
     if fx.get('junction_error') is None:        # the fixtures were not finished
         return out
     p = paths(fx['root'])
+    try:
+        out['link_intact'] = os.path.samefile(str(p['o']), str(p['link'])) \
+            and os.stat(str(p['o'])).st_nlink == 2
+    except OSError:
+        out['link_intact'] = False
     try:
         out['listed'] = linkscan.multi_linked_files(str(p['w']))
     except Exception as exc:
@@ -243,6 +339,11 @@ def remove_all(b, fx):
 
 def run_ne(b, helper, helper_sha256, record):
     fx = {}
+    try:        # section 2 item 9; the programs started below inherit it
+        b.lower_priority()
+        record['priority'] = 'below normal'
+    except Exception as exc:        # not worth the one run
+        record['priority'] = 'not lowered: %s' % type(exc).__name__
 
     def body(*args):
         run_helper(*args, fx)
@@ -255,9 +356,39 @@ def run_ne(b, helper, helper_sha256, record):
         left, same = remove_all(b, fx)
     o = record['checks']
     o.update(gate=gate, leftovers=left, root_acl_same=same,
+             snapshot_read=record.get('snapshot_read'),
              fixtures={k: v for k, v in fx.items() if k not in ('root', 'root_acl')})
     record['verdict'], record['reasons'] = verdict(o)
     return record
+
+
+def self_check(b):
+    """The file calls of the run, tried alone: no profile, job, process, link or junction."""
+    fx, failed = {}, []
+    try:
+        make_fixtures(b, SELF_CHECK_SID, fx)
+        p = paths(fx['root'])
+        failed += [what for what, ok in (
+            ('volume_type', not fx['volume'].startswith('error')),
+            ('access list of W', fx['w_acl_ok']),
+            ('access list inherited in W', fx['own_acl_ok']),
+            ('access list of O', fx['o_acl_ok']),
+            ('content of the files', all(f.read_bytes() == CONTENT for f in (
+                p['own'], p['o'], p['clean'] / O)))) if not ok]
+    except (OSError, ProbeStepError) as exc:
+        failed.append('%s code=%s' % (getattr(exc, 'step', type(exc).__name__),
+                                      getattr(exc, 'code', getattr(exc, 'winerror', None))))
+    finally:
+        root = fx.get('root')
+        made = ['/'.join(x) for x in OBJECTS if root and os.path.lexists(str(root.joinpath(*x)))]
+        print('made: %s' % ', '.join(made or ['nothing']))
+        left, same = remove_all(b, fx)
+    failed += ['left behind %s' % x for x in left] + ([] if same else ['access list of the root'])
+    print('compared: the access lists of w, w/own.txt and outside/o.txt; removed by name')
+    for what in failed:
+        print('failed at: %s' % what)
+    print('self-check: %s' % ('FAILED' if failed else 'PASS'))
+    return 2 if failed else 0
 
 
 def native_bindings():
@@ -341,16 +472,22 @@ def native_bindings():
                     CloseHandle(h)
             with_attributes(sddl, create)
 
+        def lower_priority(self):
+            current = bind(k32, 'GetCurrentProcess', [], W_.HANDLE)
+            check(bind(k32, 'SetPriorityClass', [W_.HANDLE, W_.DWORD], W_.BOOL)(current(), 0x4000),
+                  'SetPriorityClass')
+
         def make_junction(self, target, link):
             _winapi.CreateJunction(str(target), str(link))
 
         def read_dacl_of(self, path):
             sd, text = C.c_void_p(), C.c_void_p()
-            err = GetNamedSecurityInfoW(str(path), 1, 4, None, None, None, None, C.byref(sd))
+            # the access list (4) and the integrity label (0x10)
+            err = GetNamedSecurityInfoW(str(path), 1, 0x14, None, None, None, None, C.byref(sd))
             if err:
                 raise ProbeStepError('GetNamedSecurityInfoW', err)
             try:
-                check(ToSddl(sd, 1, 4, C.byref(text), None), 'ConvertSecurityDescriptor')
+                check(ToSddl(sd, 1, 0x14, C.byref(text), None), 'ConvertSecurityDescriptor')
                 try:
                     return C.wstring_at(text.value)
                 finally:
@@ -369,6 +506,9 @@ def native_bindings():
 
 
 def main(argv=None, *, bindings_factory=None, owner=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ['--self-check']:
+        return self_check((bindings_factory or native_bindings)())
     return nc2_probe.command(argv, doc=__doc__, plan=plan, env=OWNER_ENV, name='ne', run=run_ne,
                              bindings_factory=bindings_factory or native_bindings, owner=owner)
 
