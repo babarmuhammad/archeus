@@ -26,6 +26,7 @@ which items it replaced.
 | Source | What Archeus notes | When |
 |---|---|---|
 | You | A preference. Write `remember` and the text in the conversation. | At once, as a proposal. |
+| You | A lesson. Write `/feedback` and the text in the conversation. | At once, as a proposal. |
 | You | A preference or lesson that Archeus reads in an ordinary message. | When it reads the message. |
 | A project | Its main parts and how they relate. | Once, after its first inspection. |
 | A mission | Lessons. | When it completes or fails. |

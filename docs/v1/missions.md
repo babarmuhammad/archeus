@@ -32,6 +32,8 @@ There is no "new mission" button. You ask for one:
 - Or use the command `/mission <text>`, optionally with `@project`
   (`/missione` works too).
 - `/idea <text>` records an idea without starting work.
+- `/feedback <text>` proposes a lesson for later work. It counts only after you
+  confirm it on its card.
 
 Projects are created on **World** with **Create project**. **Work** lists your
 missions.

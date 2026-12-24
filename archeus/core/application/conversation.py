@@ -41,6 +41,8 @@ from . import grammar, slash, slash_read
 from .commands import insert_mission
 from .narrowing import blocks_work
 
+#: a longer /feedback keeps its whole text in the item's body
+TITLE_CHARS = 200
 #: resolvable world kinds: one of these named and not found is never guessed
 RESOLVABLE = ('project', 'mission', 'idea')
 _DATE = re.compile(r'\b([0-9]{4})-([0-9]{2})-([0-9]{2})\b')
@@ -133,6 +135,44 @@ def _idea(tx, actor, msg, it, p, text):
                   links=[{'ref': {'kind': 'idea', 'id': idea.id}}])
 
 
+def _feedback(tx, actor, msg, it, p, text, body=''):
+    """Feedback and preferences land on P6's `record_feedback`: history,
+    and at most a CANDIDATE (never confirmed from a model's reading)."""
+    fb, target = p['feedback'], p['target']
+    subject = target if (p['kind'] == 'feedback' and target
+                         and target['kind'] in K.FEEDBACK_SUBJECTS) else {
+        'kind': 'message', 'id': msg.id}
+    promote_type = 'PREFERENCE' if p['kind'] == 'preference' else fb.get('promote')
+    promote = None
+    note = ''
+    if promote_type and (fb.get('title') or '').strip():
+        promote = {'type': promote_type, 'title': fb['title'].strip(),
+                   'text': body}
+        sup = fb.get('supersedes')
+        if sup is not None:
+            old = tx.get(entities.KnowledgeItem, sup)
+            scope = K.feedback_scope(tx, K.Ref.from_wire(subject))
+            if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED') and (
+                    old.entity.workspace_id, old.entity.project_id) == scope:
+                promote['supersedes_id'] = sup
+                note = '; it would replace "%s" (%s)' % (old.entity.title, sup)
+            elif old is not None:            # refused: say so, never drop it silently
+                note = '; it does not replace "%s" (%s)' % (old.entity.title, sup)
+    out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],
+                            text=text, promote=promote)
+    it = _set(tx, actor, it, resolution='answered',
+              reason='feedback %s' % out['feedback_id'])
+    k = out['promoted']
+    if k is None:
+        return _reply(tx, actor, msg, it, 'Noted as feedback (%s).' % out['feedback_id'],
+                      links=[{'ref': dict(subject)}])
+    return _reply(tx, actor, msg, it, 'Noted as a proposed %s: "%s" (%s), not confirmed '
+                  'yet%s.' % (k['type'].lower(), k['title'], k['id'], note),
+                  cards=[_card('knowledge', 'knowledge_item', k['id'])],
+                  links=[{'ref': {'kind': 'knowledge_item', 'id': k['id']}},
+                         {'ref': dict(subject)}])
+
+
 def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None,
                  homes=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
@@ -191,6 +231,13 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
         # the Intent row is what keeps the intent worker from reading this turn with the brain
         _idea(tx, actor, m, _intent(tx, actor, m, kind='idea', via='grammar', reason='/idea'),
               {'project': None}, parsed.args)
+    elif create == 'feedback':
+        said = parsed.args
+        _feedback(tx, actor, m, _intent(tx, actor, m, kind='feedback', via='grammar',
+                                        reason='/feedback'),
+                  {'kind': 'feedback', 'target': None, 'feedback': {
+                      'signal': 'correction', 'promote': 'LESSON', 'title': said[:TITLE_CHARS]}},
+                  said, body=said if len(said) > TITLE_CHARS else '')
     elif create == 'mission':
         p = {'target': None, 'project': project, 'title': mission_text,
              'objective': mission_text, 'desired_outcome': '', 'constraints': [],
@@ -648,7 +695,7 @@ class Conversations:
                 tx, actor, msg, it, p, extra_constraints, then)
         if kind == 'idea':
             return _idea(tx, actor, msg, it, p, msg.text)
-        return self._feedback(tx, actor, msg, it, p)
+        return _feedback(tx, actor, msg, it, p, msg.text)
 
     def _directive_alone(self, tx, actor, msg, it, d):
         """A directive with no request around it: standing, or for the mission
@@ -751,42 +798,6 @@ class Conversations:
             'Added to mission "%s" (%s): %s.' % (m.title, mid,
                                                  '; '.join(c['text'] for c in req + con)),
             [_card('mission', 'mission', mid)], [{'ref': {'kind': 'mission', 'id': mid}}])))
-
-    def _feedback(self, tx, actor, msg, it, p):
-        """Feedback and preferences land on P6's `record_feedback`: history,
-        and at most a CANDIDATE (never confirmed from a model's reading)."""
-        fb, target = p['feedback'], p['target']
-        subject = target if (p['kind'] == 'feedback' and target
-                             and target['kind'] in K.FEEDBACK_SUBJECTS) else {
-            'kind': 'message', 'id': msg.id}
-        promote_type = 'PREFERENCE' if p['kind'] == 'preference' else fb.get('promote')
-        promote = None
-        note = ''
-        if promote_type and (fb.get('title') or '').strip():
-            promote = {'type': promote_type, 'title': fb['title'].strip()}
-            sup = fb.get('supersedes')
-            if sup is not None:
-                old = tx.get(entities.KnowledgeItem, sup)
-                scope = K.feedback_scope(tx, K.Ref.from_wire(subject))
-                if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED') and (
-                        old.entity.workspace_id, old.entity.project_id) == scope:
-                    promote['supersedes_id'] = sup
-                    note = '; it would replace "%s" (%s)' % (old.entity.title, sup)
-                elif old is not None:            # refused: say so, never drop it silently
-                    note = '; it does not replace "%s" (%s)' % (old.entity.title, sup)
-        out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],
-                                text=msg.text, promote=promote)
-        it = _set(tx, actor, it, resolution='answered',
-                  reason='feedback %s' % out['feedback_id'])
-        k = out['promoted']
-        if k is None:
-            return _reply(tx, actor, msg, it, 'Noted as feedback (%s).' % out['feedback_id'],
-                          links=[{'ref': dict(subject)}])
-        return _reply(tx, actor, msg, it, 'Noted as a proposed %s: "%s" (%s), not confirmed '
-                      'yet%s.' % (k['type'].lower(), k['title'], k['id'], note),
-                      cards=[_card('knowledge', 'knowledge_item', k['id'])],
-                      links=[{'ref': {'kind': 'knowledge_item', 'id': k['id']}},
-                             {'ref': dict(subject)}])
 
     # ── choices and answers ──
 

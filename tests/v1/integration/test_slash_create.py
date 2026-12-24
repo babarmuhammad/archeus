@@ -1,6 +1,6 @@
 """The CREATE slash command `/idea` over a real Core (P28 S2, T-153 section 3.2): `/idea x`
 captures the same Idea the chat idea path captures from plain `x`, with no brain call.
-`//idea x` is plain text. `/feedback` is not built yet (OWNER pin below)."""
+`//idea x` is plain text. `/feedback x` proposes a lesson (Q12)."""
 
 import pytest
 
@@ -49,13 +49,31 @@ def test_a_double_slash_idea_is_plain_text_and_captures_the_text_with_one_slash(
     assert idea.text == '/idea x'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: /feedback needs a signal and a candidate type '
-                   '(PREFERENCE or LESSON) that the spec does not give. Recommend LESSON with '
-                   'signal correction, text as the title.')
-def test_feedback_command_saves_a_candidate(make):
+def test_feedback_command_proposes_a_lesson_and_asks_no_brain(make):
     r = make([brain()])
-    r.say('/feedback be brief')
-    assert r.all(entities.KnowledgeItem)[0].state == 'CANDIDATE'
+    reply, it = r.say('/feedback be brief')
+    (k,), (fb,) = r.all(entities.KnowledgeItem), r.all(entities.Feedback)
+    assert (k.type, k.title, k.state, k.origin) == ('LESSON', 'be brief', 'CANDIDATE', 'explicit')
+    assert (fb.signal, fb.text, fb.subject.kind, fb.promoted_knowledge_id) == (
+        'correction', 'be brief', 'message', k.id)
+    assert _card_types(reply) == ['knowledge'] and 'not confirmed yet' in reply['text']
+    assert (it.kind, it.via, it.resolution) == ('feedback', 'grammar', 'answered')
+    assert not r.all(entities.RouteDecision)
+
+
+def test_a_long_feedback_keeps_its_whole_text(make):
+    r, said = make([brain()]), 'name the file ' * 20
+    r.say('/feedback ' + said)
+    (k,) = r.all(entities.KnowledgeItem)
+    assert k.title == said[:200].strip() and k.text == said.strip()
+
+
+def test_feedback_command_without_text_is_refused_and_writes_nothing(make):
+    r = make([brain()])
+    for text in ('/feedback', '/feedback   '):
+        with pytest.raises(ValueError, match='Nothing sent'):
+            r.run(post_message, text=text)
+    assert r.all(entities.Message) == [] and r.all(entities.Feedback) == []
 
 
 # ── /mission (P28-S4): the chat new-work path, no brain call ──
@@ -153,7 +171,7 @@ def _knowledge_fields(k):
             if f not in ('id', 'source_ref', 'observed_at')}
 
 
-@pytest.mark.parametrize('text', ['/tell be brief', '/feedback be brief', '/general why'])
+@pytest.mark.parametrize('text', ['/tell be brief', '/general why'])
 def test_an_unavailable_create_command_is_refused_and_writes_nothing(make, text):
     r = make([brain()])
     with pytest.raises(ValueError, match='Nothing sent'):
