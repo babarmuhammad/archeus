@@ -277,7 +277,7 @@ def test_a_git_at_the_floor_is_asked_its_version_once(tmp_path, monkeypatch):
     assert LocalNode.git_diff(str(tmp_path), BASE, REV) == 'git version 2.45.0\n'
     assert LocalNode.git_diff(str(tmp_path), BASE, REV) is not None
     keys = local._DRIVER_KEYS
-    one = ['info/attributes', keys, '-z', '--']     # `-z`: what is recorded inside
+    one = ['info/attributes', keys, '--']   # two commits: nothing inside is looked at
     freeze = ([local._INCLUDE_KEYS, 'extensions.worktreeconfig']
               if sys.platform == 'win32' else [])
     assert asked == ['version'] + freeze + one + freeze + one
