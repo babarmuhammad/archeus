@@ -956,8 +956,8 @@ def worktrees_page(app, doc, rid):
                    'too_large': TREE_STATE['too_large']}.get(d['status'],
                                         'Git\u2019s records of this repository could not be read.'))
         return
-    doc.hint('Read only: nothing is merged or removed here. Secrets and home folders are '
-             'masked. Enter shows what changed.')
+    doc.hint('Nothing is removed here. Secrets and home folders are masked. Enter shows what '
+             'changed, and merges a worktree when this device holds the \u201cadmin\u201d scope.')
     doc.hint('New files not added yet are not counted here; a worktree\u2019s working tree '
              'comparison names them.')
     if len(d['trees']) < 2:
@@ -1011,6 +1011,8 @@ def worktrees_page(app, doc, rid):
     if chosen not in names:
         return
     doc.h(clean_title(names[chosen]))
+    if chosen != d['trees'][0]['id'] and app.can('admin') is not False:
+        merge_block(app, doc, rid, chosen)
     for key, label in COMPARISONS:
         doc.add('    ' + app.st.paint('[%s]' % label if key == of else label,
                                       'text' if key == of else 'text-2', key == of),
@@ -1048,6 +1050,35 @@ def worktrees_page(app, doc, rid):
                 reread=(path,), ident='review:%s:%s' % (chosen, of),
                 disabled=asked['says'] if asked.get('state') == 'pending' else None)
     review_block(app, doc, x.get('review'))
+
+
+#: a merge is several git runs and the merge itself: longer than a read
+MERGE_SECONDS = 200
+
+
+def merge_block(app, doc, rid, tree):
+    """Bringing the chosen worktree's commits into the main one (inventory row 47)."""
+    said = app.ui.get('merged')
+    if said and said[0] == tree:
+        doc.hint(said[1])
+    path = endpoints.repository_worktree_merge(rid, tree=tree)
+    if app.ui.get('merge_read') != path:
+        app.ui['merge_read'] = path
+        app.invalidate(lambda p: p == path)
+    x = doc.load(path, 'whether it can be merged')
+    if x is None:
+        return
+    if x['why']:
+        doc.hint(x['why'])
+    if x['status'] != 'ok':
+        return
+    doc.act('M', 'Merge into %s' % x['into'], 'admin',
+            lambda key, v: app.core.post(endpoints.merge_worktree(rid), {
+                'tree': tree, 'head': x['head'], 'into': x['into'], 'into_head': x['into_head'],
+                'idempotency_key': key}, timeout=MERGE_SECONDS),
+            confirm=x['confirm'], ident='merge:' + tree,
+            done=lambda out, v: app.ui.__setitem__('merged', (tree, out['says'])),
+            reread=(endpoints.repository_worktrees(rid),))
 
 
 def review_block(app, doc, asked):

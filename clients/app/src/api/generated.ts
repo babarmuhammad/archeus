@@ -1845,6 +1845,27 @@ export interface WorktreeList {
   };
 }
 
+export interface WorktreeMergePreview {
+  status: 'ok' | 'conflict' | 'refused';
+  why: string;
+  branch: string;
+  head: string;
+  into: string;
+  into_head: string;
+  commits: number;
+  files: number;
+  left_behind: number;
+  conflicts: string[];
+  confirm: string;
+}
+
+export interface WorktreeMerged {
+  outcome: 'merged' | 'conflict' | 'unconfirmed';
+  commit: string | null;
+  says: string;
+  files: string[];
+}
+
 export interface WorktreeReview {
   state: 'pending' | 'ok' | 'capped' | 'stopped' | 'gated' | 'unavailable' | 'failed' | 'invalid' | 'nothing' | 'unreadable';
   says: string;
@@ -1994,6 +2015,14 @@ export interface DeclareConstraintRequest {
 export interface ReviewWorktreeRequest {
   tree: string;
   of: 'working' | 'staged' | 'branch';
+  idempotency_key: string;
+}
+
+export interface MergeWorktreeRequest {
+  tree: string;
+  head: string;
+  into: string;
+  into_head: string;
   idempotency_key: string;
 }
 
@@ -2406,6 +2435,7 @@ export const paths = {
   listInspections: (id: string, query: { limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/inspections' + qs(query),
   repositoryWorktrees: (id: string) => '/v1/repositories/' + seg(id) + '/worktrees',
   repositoryWorktreeDiff: (id: string, query: { tree?: string; of?: 'working' | 'staged' | 'branch' } = {}) => '/v1/repositories/' + seg(id) + '/worktrees/diff' + qs(query),
+  repositoryWorktreeMerge: (id: string, query: { tree?: string } = {}) => '/v1/repositories/' + seg(id) + '/worktrees/merge' + qs(query),
   digest: () => '/v1/digest',
   getContextPackage: (id: string) => '/v1/context/' + seg(id),
   listKnowledge: (query: { project?: string; state?: KnowledgeItem['state']; type?: string } = {}) => '/v1/knowledge' + qs(query),
@@ -2539,6 +2569,10 @@ export const api = {
     send<WorktreeDiff>('GET', paths.repositoryWorktreeDiff(id, query)),
   reviewWorktree: (send: Send, id: string, body: ReviewWorktreeRequest) =>
     send<WorktreeReviewRequested>('POST', '/v1/repositories/' + seg(id) + '/worktrees/review', body),
+  repositoryWorktreeMerge: (send: Send, id: string, query: { tree?: string } = {}) =>
+    send<WorktreeMergePreview>('GET', paths.repositoryWorktreeMerge(id, query)),
+  mergeWorktree: (send: Send, id: string, body: MergeWorktreeRequest) =>
+    send<WorktreeMerged>('POST', '/v1/repositories/' + seg(id) + '/worktrees/merge', body),
   digest: (send: Send) =>
     send<Digest>('GET', paths.digest()),
   ackDigest: (send: Send, body: AckDigestRequest) =>

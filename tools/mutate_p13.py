@@ -429,8 +429,8 @@ MUTATIONS = [
      [B + '::test_a_tag_run_through_the_guard_is_not_signed_by_the_repository']),
     ('Z104', 'a merge leaves the signing and verification flags to the repository merge options', [(LOC,
      "        r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', '--no-gpg-sign',\n"
-     "                                           '--no-verify-signatures', '-m', message, rev],",
-     "        r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', '-m', message, rev],")],
+     "                                           '--no-verify-signatures', *own, '-m', message, rev],",
+     "        r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', *own, '-m', message, rev],")],
      [B + '::test_a_branch_merge_option_does_not_sign_or_verify_through_the_repository']),
     ('Z105', 'a failed info/attributes lookup is read as no attributes, so the command runs', [(LOC,
      "                if where.returncode != 0 or not where.stdout.strip():\n                    return None\n"

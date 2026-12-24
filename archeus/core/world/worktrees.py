@@ -862,6 +862,21 @@ def _compare(t, of, deadline):
     return _session(t, deadline, body)
 
 
+def uncommitted(t, deadline):
+    """(how many files of worktree *t* hold work that is not committed, whether there may be
+    more), Core reading the files itself; (None, True) when that cannot be told."""
+    names, more = set(), False
+    for of in ('working', 'staged'):
+        got = _compare(t, of, deadline)
+        if isinstance(got, str):
+            return None, True
+        names.update(f[1] for f in got['files'])
+        names.update(got['untracked'], got['conflicted'])
+        more = more or got['total'] > len(got['files']) or got['walk_cut'] or got['names_cut'] \
+            or got['unasked'] or bool(got['skipped'])
+    return len(names), more
+
+
 def diff(repo_id, path, tree, of, homes):
     if of not in OF:
         raise ValueError('a comparison is working, staged or branch')

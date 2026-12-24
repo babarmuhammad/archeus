@@ -1601,10 +1601,23 @@ class LocalNode:
         return LocalNode.add_worktree(root, path, branch, base=base)
 
     @staticmethod
-    def git_merge(workdir, rev, message):
+    def project_git(workdir, args, stdin=None, deadline=None):
+        """The guarded call for a question about a person's checkout: the CompletedProcess, or
+        None. It never refreshes the index."""
+        return _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin,
+                            deadline=deadline)
+
+    @staticmethod
+    def nested_repositories(workdir):
+        return _nested(workdir)
+
+    @staticmethod
+    def git_merge(workdir, rev, message, into=None):
         """Merge commit *rev* into the branch checked out in *workdir* as Archeus
         (§12.4): ('merged', head) or ('conflict', paths); a conflict is aborted
-        and the branch left as it was. Raises OSError when git cannot run."""
+        and the branch left as it was. Raises OSError when git cannot run. *into* names the
+        branch of a person's own checkout: a merge already open there is never touched, and
+        the repository's merge options do not apply."""
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
         inside = _nested(workdir)
@@ -1612,11 +1625,23 @@ class LocalNode:
             raise OSError('git merge could not run: %s' % (
                 'the repositories inside cannot be listed' if inside is None
                 else 'a repository inside is filled in: %s' % os.path.relpath(inside[0], workdir)))
+        def open_merge():
+            r = _project_git(workdir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])
+            if r is None or r.returncode not in (0, 1):
+                raise OSError('whether a merge is open cannot be read')
+            return r.stdout.strip()
+        own = []
+        if into is not None:
+            if open_merge():
+                raise OSError('a merge is already open')
+            ident += ['-c', 'branch.%s.mergeOptions=' % into, '-c', 'rerere.enabled=false',
+                      '-c', 'merge.directoryRenames=false']
+            own = ['--commit', '--no-squash', '--no-autostash', '--strategy=ort']
         # Explicit on the command line: git applies branch.<name>.mergeOptions after the -c
         # configuration, so a repository's --gpg-sign or --verify-signatures would win over
         # the pinned config alone.
         r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', '--no-gpg-sign',
-                                           '--no-verify-signatures', '-m', message, rev],
+                                           '--no-verify-signatures', *own, '-m', message, rev],
                          timeout=120)
         if r is None:
             raise OSError('git merge could not run')
@@ -1626,6 +1651,9 @@ class LocalNode:
                 raise OSError('git merge landed but its head could not be read')
             return 'merged', head
         paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U']) or '').splitlines()
+        # in a person's checkout only the merge this call opened is aborted
+        if into is not None and open_merge() != rev:
+            raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
         ab = _project_git(workdir, ['merge', '--abort'])
         if not paths:
             raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())

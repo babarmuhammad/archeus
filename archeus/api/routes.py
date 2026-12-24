@@ -74,6 +74,7 @@ from ..infra import folders
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
+from ..core.world import merge as worktree_merge
 from ..core.world import worktrees
 from ..core.domain import entities, ids
 from ..infra.artifacts import store as artifacts
@@ -489,6 +490,28 @@ def review_worktree(req):
     return 200, req.run(reviews.request_review, {
         'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of'],
         'rules': 'admin' in req.principal['scopes']})       # the scope that reads a CLAUDE.md
+
+
+def repository_worktree_merge(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        path, executions_, missions = worktree_merge.recorded(conn, req.params['id'])
+    return 200, worktree_merge.preview(req.params['id'], path, _one(req.query, 'tree') or '',
+                                       executions_, missions, shown)
+
+
+def merge_worktree(req):
+    b = req.body
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        path, executions_, missions = worktree_merge.recorded(conn, req.params['id'])
+    # git runs here, not in the writer: a merge is not one transaction
+    said, merged = worktree_merge.merge(
+        req.params['id'], path, b['tree'], b['head'], b['into'], b['into_head'], executions_,
+        missions, shown)
+    if merged:
+        req.run(worktree_merge.record, dict(merged, repository_id=req.params['id']))
+    return 200, said
 
 
 def _graph_bounds(req, default_depth):
@@ -1590,6 +1613,10 @@ ROUTES = (
           None, None, 'WorktreeDiff'),
     Route('POST', '/v1/repositories/{id}/worktrees/review', review_worktree, 'control',
           'required', schemas.WORKTREE_REVIEW, 'WorktreeReviewRequested'),
+    Route('GET', '/v1/repositories/{id}/worktrees/merge', repository_worktree_merge, 'admin',
+          None, None, 'WorktreeMergePreview'),
+    Route('POST', '/v1/repositories/{id}/worktrees/merge', merge_worktree, 'admin', 'required',
+          schemas.WORKTREE_MERGE, 'WorktreeMerged'),
     Route('GET', '/v1/digest', digest, 'observe', None, None, 'Digest'),
     Route('POST', '/v1/digest/ack', ack_digest, 'control', None, schemas.ACK, 'Acked'),
     # ── context (P5) ──
@@ -1819,6 +1846,8 @@ _NAMED = {
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'GET /v1/repositories/{id}/worktrees', 'GET /v1/repositories/{id}/worktrees/diff',
         'POST /v1/repositories/{id}/worktrees/review',
+        'GET /v1/repositories/{id}/worktrees/merge',
+        'POST /v1/repositories/{id}/worktrees/merge',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available', 'GET /v1/opt-ins/hooks',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
@@ -1849,6 +1878,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/repositories/{id}/worktrees/diff': ('tree', 'of'),
+         '/v1/repositories/{id}/worktrees/merge': ('tree',),
          '/v1/opt-ins/available': ('owner',),
          '/v1/opt-ins/hooks': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),

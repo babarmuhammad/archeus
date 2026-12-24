@@ -196,6 +196,14 @@ class endpoints:
         return _path('/v1/repositories/{id}/worktrees/review', id_)
 
     @staticmethod
+    def repository_worktree_merge(id_, *, tree=None):
+        return _path('/v1/repositories/{id}/worktrees/merge', id_) + _q((('tree', tree),))
+
+    @staticmethod
+    def merge_worktree(id_):
+        return _path('/v1/repositories/{id}/worktrees/merge', id_)
+
+    @staticmethod
     def digest():
         return _path('/v1/digest')
 
