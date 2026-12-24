@@ -46,6 +46,10 @@ class ConfinedChild:
     def _drain(self):
         try:
             self.code = self.launch.wait(cancelled=self._stop.is_set)
+            # what a survivor would still have written is gone, so this is no verdict
+            held = getattr(self.launch, 'incomplete', ())
+            if held:
+                self.fault = 'stream_incomplete: %s was still held open' % ', '.join(held)
         except TimeoutError:
             self.fault = self._late
         except staging.StageError as err:

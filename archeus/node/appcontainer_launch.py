@@ -270,6 +270,13 @@ class AppContainerLaunch(JournalledLaunch):
             self._end(reason='child exited', outcome=code)
         return code
 
+    def exited(self):
+        """The exit code once the child has ended, None while it runs. It ends nothing."""
+        with self._child_lock:
+            if self.process is None or self._ended or self._closed:
+                raise LaunchError('the launch has no live child')
+            return self._b.wait(self.process, 0)
+
     def cancel(self, *, reason='cancelled', outcome=None):
         """From inside one of the start's own steps this only asks: the start ends itself
         once the step returns, so nothing is created behind an ending already over."""
