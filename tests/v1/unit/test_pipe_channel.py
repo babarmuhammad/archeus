@@ -292,6 +292,29 @@ def test_one_stream_too_many_is_cut_and_a_place_comes_back(channel):
     assert relay.answer(4) == (b'ok', P.END)
 
 
+def test_answers_whose_last_frame_is_stuck_do_not_pile_up(channel, monkeypatch):
+    alive, most, lock = [0], [0], threading.Lock()
+    answer = P.Channel._answer
+
+    def counted(self, sid, request):
+        with lock:
+            alive[0] += 1
+            most[0] = max(most[0], alive[0])
+        try:
+            answer(self, sid, request)
+        finally:
+            with lock:
+                alive[0] -= 1
+    monkeypatch.setattr(P.Channel, '_answer', counted)
+    ch, relay = channel(echo, relay=Relay(room=0), write_s=1)      # the relay never reads
+    for sid in range(1, 40):
+        relay.send(P.OPEN, sid)
+        relay.send(P.RESET, sid)
+        time.sleep(0.01)
+    assert ended(ch)
+    assert 0 < most[0] <= 2 * 3
+
+
 @pytest.mark.parametrize('frames', [
     [(9, 1, b'')], [(0, 1, b'')],
     [(P.DATA, 1, b'x')], [(P.END, 1, b'')], [(P.RESET, 1, b'')],        # never opened

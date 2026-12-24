@@ -94,7 +94,7 @@ class Channel:
         self._stream, self._serve = stream, serve
         self._streams, self._request_bytes = streams, request_bytes
         self._write_s, self._read_s, self._clock, self._timer = write_s, read_s, clock, timer
-        self._open, self._last = {}, 0
+        self._open, self._last, self._answering = {}, 0, 0
         self._lock, self._writing = threading.Lock(), threading.Lock()
         self._closed = False
 
@@ -165,7 +165,10 @@ class Channel:
             if self._closed:
                 return
             request = None
-            if len(self._open) < self._streams:
+            # a place is free again before the answer's last frame is out, so the relay can
+            # ask as soon as it has read it; the threads still sending one are bounded too
+            if len(self._open) < self._streams and self._answering < 2 * self._streams:
+                self._answering += 1
                 request = self._open[sid] = _Request(self._request_bytes,
                                                      self._clock() + self._read_s, self._clock)
         if request is None:
@@ -195,6 +198,9 @@ class Channel:
                 self._send(END if whole else RESET, sid)
             except OSError:
                 pass                    # the pipe is over, and with it the stream
+            finally:
+                with self._lock:
+                    self._answering -= 1
 
     def _send(self, kind, sid, payload=b''):
         with self._writing:             # a frame is written whole: two answers share the pipe
