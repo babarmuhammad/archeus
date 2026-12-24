@@ -181,6 +181,103 @@ _LOGINS = {
 _NO_LOGIN_KIND = 'For Claude Code, Archeus can only check a subscription sign-in.'
 
 
+# ── automations (present.ts triggerText, templateText, automationForm, simulationText) ──
+
+_UNITS = {'s': 'second', 'm': 'minute', 'h': 'hour', 'd': 'day'}
+_SECONDS = {'m': 60, 'h': 3600, 'd': 86400}
+
+
+def _js(v):
+    """A scalar as the SPA's String() writes it."""
+    if v is None or isinstance(v, bool):
+        return {None: 'null', True: 'true', False: 'false'}[v]
+    return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+
+
+def _every(every):
+    m = re.fullmatch(r'([0-9]+)([smhd])', str(every))
+    if not m:
+        return '—' if every is None else str(every)
+    n, unit = int(m.group(1)), _UNITS[m.group(2)]
+    return unit if n == 1 else '%d %ss' % (n, unit)
+
+
+def trigger_text(t):
+    t = t if isinstance(t, dict) else {}
+    if t.get('kind') == 'schedule':
+        return 'Every %s' % _every(t.get('every'))
+    where = t.get('where') if isinstance(t.get('where'), dict) else {}
+    tests = []
+    for k, v in where.items():
+        name = (k[:1].upper() + k[1:]).replace('_', ' ').lower()
+        if not isinstance(v, dict):
+            tests.append('%s is %s' % (name, _js(v)))
+        elif 'glob' in v:
+            tests.append('%s matches %s' % (name, v['glob']))
+        else:
+            tests.append('%s does not match %s' % (name, v.get('not_glob')))
+    kind = t.get('type')
+    return 'When a %s event happens%s' % ('recorded' if kind is None else kind,
+                                          ', where ' + ' and '.join(tests) if tests else '')
+
+
+def template_text(t):
+    t = t if isinstance(t, dict) else {}
+    crit = t.get('success_criteria')
+    n = len(crit) if isinstance(crit, list) else 0
+    title, objective = ('' if t.get(k) is None else t[k] for k in ('title', 'objective'))
+    return 'Start a mission “%s”: %s%s' % (
+        title, objective, ' (%d success %s)' % (n, 'criterion' if n == 1 else 'criteria') if n else '')
+
+
+def automation_form(d):
+    """The create command a draft stands for, and why it cannot be sent yet: Core's
+    period bounds (matcher.py: a minute to 7 days). Core judges the rest."""
+    count = d['count'].strip()
+    n = int(count) if re.fullmatch(r'[0-9]{1,6}', count) else 0
+    seconds = n * _SECONDS.get(d['unit'], 0)
+    name, title, objective = (d[k].strip() for k in ('name', 'title', 'objective'))
+    why = ('Give the automation a name.' if not name else
+           'How often is a whole number of minutes, hours or days: from 1 minute to 7 days.'
+           if not 60 <= seconds <= 7 * 86400 else
+           'Give the mission a title.' if not title else
+           'Say what the mission should do.' if not objective else None)
+    crit = [{'text': x.strip(), 'check': 'human'} for x in d['criteria'].split('\n') if x.strip()]
+    return {'why': why, 'body': {
+        'name': name, 'project_id': d['project'] or None,
+        'trigger': {'kind': 'schedule', 'every': '%d%s' % (n, d['unit'])},
+        'template': {'title': title, 'objective': objective, 'success_criteria': crit}}}
+
+
+def _times(n, one):
+    return '%d %s%s' % (n, one, '' if n == 1 else 's')
+
+
+def simulation_text(s):
+    """Core's simulate answer in words. `refused` and a hit's `denied` are Core's."""
+    if s.get('refused'):
+        return ['Core could not try it: %s' % s['refused'], 'Nothing was started.']
+    tail = 'Nothing was started. The depth and hourly limits are not tried.'
+    days = s['days']
+    if isinstance(s.get('scheduled'), int):
+        return ['If it had been on for the last %d days it would have come due %s.'
+                % (days, _times(s['scheduled'], 'time')), tail]
+    hits, n = s['matched'], len(s['matched'])
+    if not n:
+        return ['In the last %d days it would have fired on no event (%d of that type looked at).'
+                % (days, s.get('examined') or 0), tail]
+    # 1000 is Core's cap on the hits it returns (outbox.MAX_LIMIT)
+    out = ['In the last %d days it would have fired on %s%d of %s:'
+           % (days, 'at least ' if n >= 1000 else '', n,
+              _times(n if s.get('examined') is None else s['examined'], 'event'))]
+    for m in hits[:20]:
+        x = m.get('subject') or {}
+        out.append('Event %s · %s · %s %s%s' % (
+            m.get('seq'), str(m.get('at') or '')[:10], x.get('kind') or '?', x.get('id') or '',
+            ' (an agent’s own run produced it: nothing would start)' if m.get('denied') else ''))
+    return out + (['…and %d more.' % (n - 20)] if n > 20 else []) + [tail]
+
+
 def account_form(harness, kind, folder):
     """What the add-account form says for this harness, login kind and folder: why it
     cannot be sent (None when Core would take it), what a blank folder means, a warning."""

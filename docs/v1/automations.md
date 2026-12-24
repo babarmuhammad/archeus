@@ -18,12 +18,27 @@ This guide is for Archeus V1, which is separate from the released Archeus app.
 - **In the terminal app:** press `4`, then `Tab` to **Automations**.
 - **From the command line:** `archeus automation list`.
 
-Creating, simulating and explaining an automation are done from the command
-line. Core must be running.
+A scheduled automation can be created and tried in both apps. A trigger on an
+event is written with the command line, and so is explaining a run. Core must be
+running.
 
 ## Create one
 
-Write a file, for example `nightly.json`:
+Creating and turning on need an admin client.
+
+- **In the app:** fill in **New automation** and press **Create automation**.
+- **In the terminal app:** press `N`. Several things that must be true at the end
+  are separated with `;`. A project is given by name or id.
+
+You give a name, a project if you want one, how often (a number of minutes, hours
+or days, from one minute to 7 days), the mission's title and objective and, if
+you want, what must be true at the end. Those are checked by you. It starts as
+**Draft**: nothing happens until you turn it on.
+
+### From a file
+
+For an event trigger, `max_depth` or `rate_limit`, write a file, for example
+`nightly.json`:
 
 ```json
 {
@@ -80,7 +95,10 @@ only to events of no project), and only to events after you last enabled it.
 The example above also matches the mission it starts itself. The limits below
 stop such a loop, but it is better not to write one.
 
-## Simulate it
+## Try it
+
+Press **Try it** in the app, or `T` on the automation in the terminal app. From
+the command line:
 
 ```
 archeus automation simulate <id>
@@ -148,8 +166,9 @@ failed tries.
 
 ## Not available yet
 
-- Creating, simulating or editing an automation in the app or the terminal app.
+- Creating an event trigger, or setting `max_depth` or `rate_limit`, in the app
+  or the terminal app.
 - Changing an automation. Archive it and create a new one.
-- Simulating more or fewer than 30 days from the command line. The programming
-  interface accepts 1 to 180 days.
+- Simulating more or fewer than 30 days from the apps or the command line. The
+  programming interface accepts 1 to 180 days.
 - Triggers on a condition. Only schedules and events exist.

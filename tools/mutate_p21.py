@@ -758,8 +758,8 @@ MUTATIONS = [
      "  a.state !== 'ENABLED' ? [] : a.next_run_at ? [['Next run', ago(a.next_run_at)]] : [];")],
      ['node:test/now.test.ts']),
     ('Z234', 'the TUI row drops the reason for a held schedule', [(SCREENS,
-     "               + ([('Waiting', T(app, a['waiting']))] if a.get('waiting') else [])",
-     "               + []")],
+     "                   + ([('Waiting', a['waiting'])] if a.get('waiting') else [])",
+     "                   + []")],
      [TUI_AT + 'test_a_held_schedule_says_why_in_its_row_and_shows_no_next_run']),
     ('Z235', 'a quarantined schedule keeps no cause', [(WRK,
      "            self.schedule_faults[aid] = 'quarantined after %d failures: %s' % (\n"

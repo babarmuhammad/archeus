@@ -627,7 +627,9 @@ class App:
             if required and not m['buf'].strip():
                 return self.say('%s: required.' % label, error=True)
             m['values'][name] = m['buf']
-            m['i'], m['buf'] = m['i'] + 1, ''
+            m['i'] += 1
+            after = m['act']['fields'][m['i']:m['i'] + 1]
+            m['buf'] = m['act'].get('draft', {}).get(after[0][0], '') if after else ''
             if m['i'] == len(m['act']['fields']):
                 self.mode = None
                 self.confirm_or_run(m['act'], m['values'])
@@ -679,7 +681,8 @@ class App:
         if why:
             return self.say(why, error=True)
         if act['fields']:
-            self.mode = {'kind': 'prompt', 'act': act, 'values': {}, 'i': 0, 'buf': ''}
+            self.mode = {'kind': 'prompt', 'act': act, 'values': {}, 'i': 0,
+                         'buf': act.get('draft', {}).get(act['fields'][0][0], '')}
             self.suggest(self.mode)
             return None
         return self.confirm_or_run(act, {})

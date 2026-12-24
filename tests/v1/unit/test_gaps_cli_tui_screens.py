@@ -400,13 +400,13 @@ def automation_row(state='ENABLED'):
 
 
 @pytest.mark.parametrize('state,want', [
-    ('ENABLED', ['D', 'X']), ('DISABLED', ['E', 'X']), ('DRAFT', ['E']),
-    ('SUSPENDED', ['E']), ('ARCHIVED', []), ('PENDING_APPROVAL', []),
+    ('ENABLED', ['D', 'N', 'T', 'X']), ('DISABLED', ['E', 'N', 'T', 'X']), ('DRAFT', ['E', 'N', 'T']),
+    ('SUSPENDED', ['E', 'N', 'T']), ('ARCHIVED', ['N']), ('PENDING_APPROVAL', ['N', 'T']),
 ], ids=('enabled', 'disabled', 'draft', 'suspended', 'archived', 'awaiting'))
 def test_automation_commands_exist_only_where_the_machine_allows_them(state, want):
     # screens.py:835-843: Disable only ENABLED, Enable only DRAFT/DISABLED/
-    # SUSPENDED, Archive only ENABLED/DISABLED — an ARCHIVED or awaiting row
-    # is offered nothing at all.
+    # SUSPENDED, Archive only ENABLED/DISABLED — no state command on an ARCHIVED or
+    # awaiting row. N (create) is the screen's; T (try) starts nothing.
     app, core = make_app({endpoints.list_automations(): {'automations': [automation_row(state)]},
                           endpoints.get_automation('a1'): {'runs': []}})
     doc = render(app, SC.automations)
