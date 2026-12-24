@@ -16,7 +16,7 @@ from archeus.infra.paths import stop_sentinel
 from archeus.node.isolation import IsolationClosed
 
 from v1.integration.test_execution_http import _observe_token, _post
-from v1.integration.test_fyq1791_worktrees import register, repo, tree, write
+from v1.integration.test_fyq1791_worktrees import git, register, repo, tree, write
 from v1.judge.http import TempCore
 
 SECRET = 'sk-ant-api03-' + 'Q' * 40
@@ -284,6 +284,36 @@ def test_the_real_comparison_of_a_worktree_is_what_is_sent(archeus_home, tmp_pat
         assert '+key = ' in prompt and SECRET[14:30] not in prompt
         write(side, 'a.txt', 'one\nchanged again\n')
         assert r.get(tid)['review']['moved'] is True
+    finally:
+        tc.stop()
+
+
+@pytest.mark.skipif(sys.platform != 'win32',
+                    reason='Core runs git in a project repository on Windows only')
+def test_a_review_of_staged_or_of_the_branch_sends_that_comparison_and_no_other(
+        archeus_home, tmp_path):
+    caller = held(review=[{'parsed': {'findings': []}}] * 2)
+    tc = TempCore(archeus_home, ports=runtime.Ports(
+        brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), callers=[caller],
+        executors=[FakeHarness()])).start()
+    try:
+        main = repo(tmp_path / 'main', {n: 'one\n' for n in ('a.txt', 'b.txt', 'c.txt')})
+        side = tree(main, 'side')
+        write(side, 'a.txt', 'one\nin a commit\n')
+        git(side, 'commit', '-qam', 'a')
+        write(side, 'b.txt', 'one\nonly staged\n')
+        git(side, 'add', 'b.txt')
+        write(side, 'c.txt', 'one\nonly written\n')
+        rid = register(tc, main)
+        r = Rig(tc, rid, caller, None, None)
+        listed = tc.http('GET', '/v1/repositories/%s/worktrees' % rid).json()
+        tid = {t['name']: t['id'] for t in listed['trees']}['side']
+        for of in ('staged', 'branch'):
+            assert r.ask(tid, of).status == 200
+            assert r.answered(tid, of)['state'] == 'ok'
+        said = ('+in a commit', '+only staged', '+only written')
+        assert [[x in prompt for x in said] for _s, prompt in sent(caller)] == [
+            [False, True, False], [True, False, False]]
     finally:
         tc.stop()
 
