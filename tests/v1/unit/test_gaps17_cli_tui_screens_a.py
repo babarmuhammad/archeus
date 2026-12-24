@@ -48,6 +48,9 @@ class FakeApp:
     def can(self, scope):
         return True
 
+    def now_ms(self):
+        return 0
+
 
 class FakeDoc:
     def __init__(self, app):
@@ -131,7 +134,7 @@ def test_project_page_without_repositories_key_shows_no_repository(ep):
     app = FakeApp({ep.get_project(PID): {'name': 'Demo', 'root_paths': []}})
     doc = FakeDoc(app)
     SC.project_page(app, doc, PID)
-    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Defaults', 'What Claude Code loads here',
+    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Defaults', 'What Archeus knows', 'What Claude Code loads here',
                                                      'CLAUDE.md']     # no repository heading
     assert doc.title == 'Demo'
 
@@ -196,11 +199,15 @@ def test_project_page_declare_constraint_action(ep):
                                {'statement': 'no cycles', 'idempotency_key': 'key-1'})]
 
 
+OTHER_FILTERS = ['  Project: @text-2All projects@text-2   [p] next project@text-2',
+                 '  Type: all   [t] next type@text-2']
+
+
 def test_knowledge_list_state_label(ep):
     app = FakeApp({ep.list_knowledge(state=None): {'knowledge': []}})
     doc = FakeDoc(app)
     SC.knowledge_list(app, doc)
-    assert rows(doc) == ['  State: all   [F] next filter@text-2']
+    assert rows(doc) == ['  State: all   [F] next filter@text-2'] + OTHER_FILTERS
     assert ('empty', 'Nothing known yet.') in doc.log
     assert app.reads == [ep.list_knowledge(state=None)]
 
@@ -208,14 +215,14 @@ def test_knowledge_list_state_label(ep):
                        ui={'knowledge_state': 'CANDIDATE'})
     fdoc = FakeDoc(filtered)
     SC.knowledge_list(filtered, fdoc)
-    assert rows(fdoc) == ['  State: candidate   [F] next filter@text-2']
+    assert rows(fdoc) == ['  State: candidate   [F] next filter@text-2'] + OTHER_FILTERS
 
 
 def test_knowledge_list_load_failure_keeps_header(ep):
     app = FakeApp()
     doc = FakeDoc(app)
     SC.knowledge_list(app, doc)
-    assert rows(doc) == ['  State: all   [F] next filter@text-2']
+    assert rows(doc) == ['  State: all   [F] next filter@text-2'] + OTHER_FILTERS
     assert not any(e[0] == 'empty' for e in doc.log)
     assert doc.log[-1] == ('load', ep.list_knowledge(state=None), 'the knowledge')
 
@@ -232,11 +239,11 @@ def test_knowledge_list_inactive_rows(ep):
     app = FakeApp({ep.list_knowledge(state=None): {'knowledge': items}})
     doc = FakeDoc(app)
     SC.knowledge_list(app, doc)
-    assert rows(doc)[1:] == [
+    assert rows(doc)[3:] == [
         '  [knowledge_item:CONFIRMED]  Use tabs@text  convention@text-2  chat@text-2',
         '  [knowledge_item:SUPERSEDED]  Old rule@text-2  preference@text-2  ',
         '  [knowledge_item:RETRACTED]  Gone@text-2  fact@text-2  repo@text-2',
         '  [knowledge_item:EXPIRED]  Stale@text-2  fact@text-2  ',
     ]
-    assert targets(doc)[1:] == [('open', 'knowledge_item', k['id'], None) for k in items]
+    assert targets(doc)[3:] == [('open', 'knowledge_item', k['id'], None) for k in items]
     assert not any(e == ('empty', 'Nothing known yet.') for e in doc.log)

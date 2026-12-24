@@ -21,6 +21,17 @@ This guide is for Archeus V1, which is separate from the released Archeus app.
 Opening an item shows its text, where it came from, when it was observed and
 which items it replaced.
 
+A project's page, in the app and in the terminal app, has a section **What
+Archeus knows**: how many of its items are confirmed, how many wait for your
+confirmation and how many of the confirmed are past their valid-until date, in
+all and by type. Each number opens the Knowledge list filtered that way. From
+the section you can also review what waits and open the project's graph (in the
+terminal app, its list of relationships). It counts the project's own items;
+rules that hold everywhere are in the Knowledge list under **No project**.
+
+The Knowledge list filters by **Project** (**All projects**, **No project** or
+one project), **State** and **Type**.
+
 ## Where items come from
 
 | Source | What Archeus notes | When |

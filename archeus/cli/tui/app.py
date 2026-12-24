@@ -238,8 +238,21 @@ class App:
                 self.under = self.route
         if route.get('view') != 'object' and not route.get('review'):
             self.ui.pop('review', None)      # the next review starts from what waits then
+        if route.get('review') and route.get('project'):
+            self.ui['review'] = {'project': route['project']}
+            route = {'view': 'world', 'review': True}   # coming back keeps the place in the queue
+        if 'knowledge' in route:             # a number on a project's page: the list, filtered
+            self.ui.update(world='knowledge', **{'knowledge_' + k: v
+                                                 for k, v in route['knowledge'].items()})
+            route = {'view': 'world'}
         self.route, self.cursor, self.dirty = dict(route), 0, True
         self.ui.pop('focus_ref', None)
+
+    def next_project(self, cur, first):
+        """The one after *cur* among *first* and the projects not hidden."""
+        body = self.read(endpoints.list_projects())['data'] or {}
+        ids = first + [x['id'] for x in body.get('projects') or () if not x.get('hidden_at')]
+        return ids[(ids.index(cur) + 1) % len(ids) if cur in ids else 0]
 
     def open(self, kind, id_, tab=None):
         self.go({'view': 'object', 'kind': kind, 'id': id_, 'tab': tab})
@@ -248,7 +261,7 @@ class App:
         r = self.route
         if r['view'] == 'object':
             self.go(self.under)
-        elif r.get('project') or r.get('review'):
+        elif r.get('project') or r.get('review') or r.get('related'):
             self.go({'view': r['view']})
 
     # ── one frame ──
@@ -345,7 +358,7 @@ class App:
         if self.status:
             return self.st.paint(self.status[0], 'state.blocked' if self.status[2] else 'text')
         where = 'Esc back  ' if self.route['view'] == 'object' or self.route.get('project') \
-            or self.route.get('review') else ''
+            or self.route.get('review') or self.route.get('related') else ''
         return self.st.paint('↑↓ move  ⏎ open  %s? help  : command  q quit' % where, 'text-2')
 
     def overlay(self, lines, width, height):
@@ -457,12 +470,19 @@ class App:
             states = SC.KNOWLEDGE_STATES
             cur = self.ui.get('knowledge_state', '')
             self.ui['knowledge_state'] = states[(states.index(cur) + 1) % len(states)]
+        elif c == 't' and self.route == {'view': 'world'} and \
+                self.ui.get('world') == 'knowledge':
+            types = ('',) + SC.P.KNOWLEDGE_TYPES
+            self.ui['knowledge_type'] = types[(types.index(self.ui.get('knowledge_type', ''))
+                                               + 1) % len(types)]
+        elif c == 'p' and self.route == {'view': 'world'} and \
+                self.ui.get('world') == 'knowledge':
+            self.ui['knowledge_project'] = self.next_project(
+                self.ui.get('knowledge_project', ''), ['', SC.P.NO_PROJECT])
+            self.cursor = 0
         elif c == 'p' and self.route.get('review'):
-            body = self.read(endpoints.list_projects())['data'] or {}
-            ids = [None] + [x['id'] for x in body.get('projects') or () if not x.get('hidden_at')]
-            cur = self.ui.get('review', {}).get('project')
-            self.ui['review'] = {'project': ids[(ids.index(cur) + 1) % len(ids)
-                                                if cur in ids else 0]}
+            self.ui['review'] = {'project': self.next_project(
+                self.ui.get('review', {}).get('project'), [None])}
             self.cursor = 0
         else:
             d = next((d for d in DESTINATIONS if d['tui'] == c), None)

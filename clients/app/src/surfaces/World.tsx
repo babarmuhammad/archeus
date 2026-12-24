@@ -1,8 +1,8 @@
 // World (p16-design-gate §6.8, §6.5): projects with their repositories and
 // architecture state, and what Archeus knows — with provenance, supersession
 // and relations. List-first; the spatial view is P18's.
-import { useState } from 'react';
-import { paths, api, type Forgotten, type InspectionList, type KnowledgeDetail, type KnowledgeItem, type KnowledgeList, type Project, type ProjectList } from '../api/generated.ts';
+import { useEffect, useRef, useState } from 'react';
+import { paths, api, type Forgotten, type InspectionList, type KnowledgeDetail, type KnowledgeList, type Project, type ProjectList } from '../api/generated.ts';
 import { CoreError } from '../api/transport.ts';
 import { explain, newKey, tupleKey } from '../data/commands.ts';
 import { canCommand } from '../data/connection.ts';
@@ -11,6 +11,7 @@ import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ago } from '../state/present.ts';
+import { coreQuery, filterFromQuery, filterItems, knowledgeHref, knownNumbers, KNOWLEDGE_STATES, KNOWLEDGE_TYPES, NO_PROJECT, NO_PROJECT_WORDS, PAST_WORDS, type KnowledgeFilter, type Num } from '../state/knowledge.ts';
 import { GraphLink, Relations } from '../components/Relations.tsx';
 import { useWide } from '../graph/wide.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
@@ -21,19 +22,26 @@ import { Review } from './Review.tsx';
 import { ProjectDefaults } from './ProjectDefaults.tsx';
 import { Worktrees } from './Worktrees.tsx';
 
-export function WorldView({ review }: { review?: { project?: string } }) {
+export function WorldView({ review, knowledge }: { review?: { project?: string }; knowledge?: { query?: string } }) {
   const p = useRead<ProjectList>(paths.listProjects());
-  const [kind, setKind] = useState<'projects' | 'knowledge'>(review ? 'knowledge' : 'projects');
-  const shown = review ? 'knowledge' : kind;
+  const [kind, setKind] = useState<'projects' | 'knowledge'>(review || knowledge ? 'knowledge' : 'projects');
+  const shown = review || knowledge ? 'knowledge' : kind;
   function select(k: string) {
     setKind(k as typeof kind);
-    if (review) location.hash = '#/world';
+    if (review || knowledge) location.hash = '#/world';
   }
+  // a number on a project's page opens this view from the same destination, so
+  // nothing else moves the focus off the link that went away
+  const title = useRef<HTMLHeadingElement>(null);
+  const fromNumber = useRef(!!knowledge?.query);
+  useEffect(() => {
+    if (fromNumber.current) title.current?.focus();
+  }, []);
   const changed = useChanged();
   const [showHidden, setShowHidden] = useState(false);
   return (
     <div className="view">
-      <h1 tabIndex={-1}>World</h1>
+      <h1 tabIndex={-1} ref={title}>World</h1>
       <WorldGraphLink />
       <Tabs label="World" current={shown} onSelect={select} tabs={[{ id: 'projects', label: 'Projects' }, { id: 'knowledge', label: 'Knowledge' }]} />
       <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
@@ -82,7 +90,7 @@ export function WorldView({ review }: { review?: { project?: string } }) {
         ) : review ? (
           <Review key={review.project ?? ''} project={review.project} />
         ) : (
-          <KnowledgeList />
+          <KnowledgeList query={knowledge?.query} />
         )}
       </div>
     </div>
@@ -182,13 +190,14 @@ export function ProjectPage({ id }: { id: string }) {
             <Fresh snap={p} />
             <Details rows={[['Project id', x.id], ['Workspace id', x.workspace_id as string | undefined]]} />
             <p>
-              <a href={href({ view: 'work', project: x.id })}>Its missions in Work</a> · <GraphLink kind="project" id={x.id} /> · roots <span className="mono">{x.root_paths.join(', ')}</span>
+              <a href={href({ view: 'work', project: x.id })}>Its missions in Work</a> · roots <span className="mono">{x.root_paths.join(', ')}</span>
             </p>
             {x.hidden_at ? <p className="hint">Hidden: it is left out of the lists and pickers. Nothing else changed.</p> : null}
             <HideProject project={x} />
             <AddFolder key={'folder:' + x.id} project={x} />
             <NewSession key={x.id} project={x} />
             <ProjectDefaults key={'defaults:' + x.id} project={x} />
+            <Known project={x.id} />
             {(x.repositories ?? []).map((r) => (
               <Section key={r.id} title={`${r.kind} · ${r.path}`} changed={changed('repository', r.id)}>
                 <div className="facts">
@@ -284,21 +293,94 @@ function DeclareConstraint({ project }: { project: string }) {
   );
 }
 
-function KnowledgeList() {
-  const [state, setState] = useState<string>('');
-  const s = useRead<KnowledgeList>(paths.listKnowledge(state ? { state: state as KnowledgeItem['state'] } : {}));
+/** What Archeus believes about one project and what waits for the person. */
+function Known({ project }: { project: string }) {
+  const s = useRead<KnowledgeList>(paths.listKnowledge({ project }));
+  const link = (n: Num) =>
+    n.n ? (
+      <a key={n.state} href={knowledgeHref({ project, state: n.state, type: n.type })}>
+        {n.words}
+      </a>
+    ) : (
+      <span key={n.state}>{n.words}</span>
+    );
+  return (
+    <Section title="What Archeus knows">
+      <Fresh snap={s} />
+      <Loadable snap={s} what="the knowledge">
+        {(l) => {
+          if (!l.knowledge.length) return <Empty>Nothing known yet.</Empty>;
+          const k = knownNumbers(l.knowledge, Date.now());
+          return (
+            <>
+              <div className="facts">{k.all.map(link)}</div>
+              {k.types.length ? (
+                <ul className="list">
+                  {k.types.map((t) => (
+                    <li key={t.type} className="facts" data-type={t.type}>
+                      <span className="tag">{t.type.toLowerCase()}</span>
+                      {t.nums.map(link)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {l.knowledge.some((x) => x.state === 'CANDIDATE') ? (
+                <p>
+                  <a href={href({ view: 'world', review: true, project })}>Review what waits</a>
+                </p>
+              ) : null}
+            </>
+          );
+        }}
+      </Loadable>
+      <p className="hint">Rules that hold everywhere are not counted here.</p>
+      <GraphLink kind="project" id={project} />
+    </Section>
+  );
+}
+
+function KnowledgeList({ query }: { query?: string }) {
+  const f = filterFromQuery(query);
+  // the filters live in the address, so a number can link to them
+  const set = (part: Partial<KnowledgeFilter>) => (location.hash = knowledgeHref({ ...f, ...part }));
+  const s = useRead<KnowledgeList>(paths.listKnowledge(coreQuery(f)));
   const changed = useChanged();
-  const waiting = useRead<KnowledgeList>(paths.listKnowledge({ state: 'CANDIDATE' }));
+  const projects = useRead<ProjectList>(paths.listProjects());
+  const one = f.project && f.project !== NO_PROJECT ? f.project : undefined;
+  const waiting = useRead<KnowledgeList>(paths.listKnowledge({ state: 'CANDIDATE', ...(one ? { project: one } : {}) }));
   return (
     <>
       <p>
-        <a href="#/world/review">To review{waiting.data ? ` · ${waiting.data.knowledge.length}` : ''}</a>
+        <a href={href({ view: 'world', review: true, project: one })}>To review{waiting.data ? ` · ${waiting.data.knowledge.length}` : ''}</a>
       </p>
       <label className="filter">
+        Project
+        <select value={f.project} onChange={(e) => set({ project: e.target.value })}>
+          <option value="">All projects</option>
+          <option value={NO_PROJECT}>{NO_PROJECT_WORDS}</option>
+          {(projects.data?.projects ?? []).filter((p) => !p.hidden_at || p.id === f.project).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="filter">
         State
-        <select value={state} onChange={(e) => setState(e.target.value)}>
+        <select value={f.state} onChange={(e) => set({ state: e.target.value })}>
           <option value="">all</option>
-          {['CANDIDATE', 'CONFIRMED', 'SUPERSEDED', 'RETRACTED', 'EXPIRED'].map((x) => (
+          {KNOWLEDGE_STATES.map((x) => (
+            <option key={x} value={x}>
+              {x === 'PAST' ? PAST_WORDS : x.toLowerCase()}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="filter">
+        Type
+        <select value={f.type} onChange={(e) => set({ type: e.target.value })}>
+          <option value="">all</option>
+          {KNOWLEDGE_TYPES.map((x) => (
             <option key={x} value={x}>
               {x.toLowerCase()}
             </option>
@@ -307,10 +389,11 @@ function KnowledgeList() {
       </label>
       <Fresh snap={s} />
       <Loadable snap={s} what="the knowledge">
-        {(l) =>
-          l.knowledge.length ? (
+        {(l) => {
+          const items = filterItems(l.knowledge, f, Date.now());
+          return items.length ? (
             <ul className="rows">
-              {l.knowledge.map((k) => (
+              {items.map((k) => (
                 <li key={k.id} className="row-item" data-knowledge={k.id} data-inactive={['SUPERSEDED', 'RETRACTED', 'EXPIRED'].includes(k.state) ? '' : undefined} {...thread(changed('knowledge_item', k.id))}>
                   <a className="row-link" href={objectHref('knowledge_item', k.id)}>
                     <StateBadge machine="knowledge_item" state={k.state} />
@@ -323,9 +406,9 @@ function KnowledgeList() {
               ))}
             </ul>
           ) : (
-            <Empty>Nothing known yet.</Empty>
-          )
-        }
+            <Empty>{f.project || f.state || f.type ? 'Nothing matches these filters.' : 'Nothing known yet.'}</Empty>
+          );
+        }}
       </Loadable>
     </>
   );

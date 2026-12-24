@@ -750,3 +750,62 @@ def tool_setup(harnesses, updates, accounts, terms):
                                  'until you allow rotation' if a['id'] in held else '')
                                  for a in mine or ()]})
     return out
+
+
+# ── what Archeus knows (the SPA's state/knowledge.ts) ──
+
+KNOWLEDGE_TYPES = ('FACT', 'DECISION', 'LESSON', 'PREFERENCE', 'STANDARD', 'ARCHITECTURE',
+                   'REFERENCE', 'ENTITY')
+#: `PAST` is not a Core state: confirmed, with a valid-until date that has gone by
+KNOWLEDGE_STATES = ('', 'CANDIDATE', 'CONFIRMED', 'PAST', 'SUPERSEDED', 'RETRACTED', 'EXPIRED')
+PAST_WORDS = 'confirmed, past its valid-until date'
+NO_PROJECT = 'none'
+NO_PROJECT_WORDS = 'No project (rules that hold everywhere)'
+
+
+def past_due(k, now_ms):
+    """As Core's context assembly reads it: an end that cannot be read has passed."""
+    until = k.get('valid_until')
+    if until is None:
+        return False
+    try:                                    # not instant(): it ends at the year 3000
+        at = datetime.datetime.fromisoformat(until.replace('Z', '+00:00'))
+    except (ValueError, AttributeError):
+        return True
+    utc = datetime.timezone.utc
+    return datetime.datetime.fromtimestamp(now_ms / 1000, utc) > (
+        at if at.tzinfo else at.replace(tzinfo=utc))
+
+
+def filter_items(items, project, state, type_, now_ms):
+    return [k for k in items
+            if (project != NO_PROJECT or not k.get('project_id'))
+            and (not state or (k['state'] == 'CONFIRMED' and past_due(k, now_ms)
+                               if state == 'PAST' else k['state'] == state))
+            and (not type_ or k['type'] == type_)]
+
+
+def known_numbers(items, now_ms):
+    """(totals, [(type, numbers)]); a number is (n, words, state, type), and one of 0
+    is said in words with nothing to open."""
+    def num(state, type_, words):
+        n = len(filter_items(items, '', state, type_, now_ms))
+        return n, words(n), state, type_
+
+    confirmed = num('CONFIRMED', '', lambda n: '%d confirmed' % n if n
+                    else 'Nothing confirmed yet.')
+    waiting = num('CANDIDATE', '', lambda n: '%d waiting for confirmation' % n if n
+                  else 'Nothing waits for confirmation.')
+    past = num('PAST', '', lambda n: 'None of the confirmed is past its valid-until date.'
+               if not n else '1 confirmed item is past its valid-until date' if n == 1
+               else '%d confirmed items are past their valid-until date' % n)
+    types = []
+    for t in KNOWLEDGE_TYPES:
+        nums = [x for x in (
+            num('CONFIRMED', t, lambda n: '%d confirmed' % n),
+            num('CANDIDATE', t, lambda n: '%d waiting for confirmation' % n),
+            num('PAST', t, lambda n: '%d past %s valid-until date'
+                % (n, 'its' if n == 1 else 'their'))) if x[0]]
+        if nums:
+            types.append((t, nums))
+    return [confirmed, waiting, past] if confirmed[0] else [confirmed, waiting], types
