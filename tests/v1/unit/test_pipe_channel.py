@@ -2,6 +2,7 @@
 what it does is the contract the relay inside the container is written to."""
 import collections
 import http.client
+import io
 import threading
 import time
 
@@ -352,3 +353,73 @@ def test_an_upstream_that_breaks_in_the_middle_is_a_cut_answer(channel):
     relay.ask(1, request(token=token).read())
     out, how = relay.answer(1)
     assert out.endswith(b'data: half') and how == P.RESET
+
+
+def upstream(raw):
+    """What http.client makes of *raw* and then the end of the connection."""
+    class Sock:
+        def makefile(self, mode):
+            return io.BytesIO(raw)
+    resp = http.client.HTTPResponse(Sock(), method='POST')
+    resp.begin()
+    return resp
+
+
+@pytest.mark.parametrize('head, body, whole', [
+    (b'200 OK\r\nContent-Length: 9', b'{"cut":', False),
+    (b'200 OK\r\nContent-Length: 7', b'{"cut":', True),
+    (b'200 OK\r\nTransfer-Encoding: chunked', b'7\r\n{"cut":\r\n', False),
+    (b'200 OK\r\nTransfer-Encoding: chunked', b'7\r\n{"cut":\r\n0\r\n\r\n', True),
+    (b'200 OK\r\nX: y', b'{"cut":', True)])                # no length: its end is all there is
+def test_an_answer_shorter_than_it_said_is_cut(channel, head, body, whole):
+    b, _ = broker(send=lambda *a: upstream(b'HTTP/1.1 ' + head + b'\r\n\r\n' + body))
+    _, token, _ = issued(b)
+    _, relay = channel(brokered(b))
+    relay.ask(1, request(token=token).read())
+    out, how = relay.answer(1)
+    assert out.endswith(b'{"cut":') and how == (P.END if whole else P.RESET)
+
+
+def test_an_error_body_shorter_than_it_said_is_not_passed_on():
+    b, _ = broker(send=lambda *a: upstream(
+        b'HTTP/1.1 400 Bad\r\nContent-Length: 99\r\n\r\n{"cut":'))
+    _, token, _ = issued(b)
+    out = []
+    row = b.serve(request(token=token), out.append, 'archeus.x')
+    assert row['status'] == 400 and b''.join(out).endswith(b'Content-Length: 0\r\nConnection: close\r\n\r\n')
+
+
+class Refuses(Exception):
+    """Like Win32Error: not an OSError."""
+
+
+def test_a_frame_that_went_out_in_part_ends_the_pipe(channel):
+    class Breaks(Relay):
+        def write(self, data):
+            if data[0] == P.DATA:
+                self._part(data[:20])
+                raise Refuses('second part')
+            super().write(data)
+    ch, relay = channel(lambda rfile, write, abort: write(b'x' * 100), relay=Breaks())
+    relay.ask(1, b'')
+    assert ended(ch) and relay.closed and not relay.frames
+    assert len(relay._out) == 20                        # nothing was written into the broken frame
+
+
+def test_a_pipe_that_refuses_to_close_is_logged_and_raises_nowhere(channel, caplog):
+    class Stays(Relay):
+        def close(self):
+            super().close()
+            raise Refuses('CancelIoEx')
+    ch, relay = channel(echo, relay=Stays())
+    relay.send(9, 1)
+    assert ended(ch) and relay.closed
+    assert 'could not be closed' in caplog.text
+
+
+def test_a_read_that_fails_in_windows_ends_the_pipe(channel):
+    class Fails(Relay):
+        def read(self, n):
+            raise Refuses('ReadFile')
+    ch, relay = channel(echo, relay=Fails())
+    assert ended(ch) and relay.closed

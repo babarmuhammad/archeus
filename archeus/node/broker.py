@@ -672,7 +672,7 @@ class Broker:
                     break
                 chunk = resp.read1(65536) if hasattr(resp, 'read1') else resp.read(65536)
                 if not chunk:
-                    whole = True
+                    whole = not _short(resp)
                     break
                 buf += chunk
                 if len(buf) > ERROR_BODY_MAX:
@@ -708,7 +708,15 @@ class Broker:
         if held:
             write(held)
             sent += len(held)
+        if _short(resp):
+            raise _Cut(resp.status, sent)
         return resp.status, sent
+
+
+def _short(resp):
+    """The upstream ended before the length it announced: http.client raises for a chunked
+    body only, and just stops for a counted one."""
+    return bool(getattr(resp, 'length', None))
 
 
 def _reply(write, status, reason):

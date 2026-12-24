@@ -109,8 +109,8 @@ class Channel:
                 self._take(kind, sid, self._read(size, inside=True) if size else b'')
         except ChannelError as err:
             log.warning('execution pipe closed: %s', err)
-        except OSError as err:
-            log.info('execution pipe ended: %s', type(err).__name__)
+        except Exception as err:        # Win32Error is no OSError
+            log.warning('execution pipe ended: %s', type(err).__name__)
         finally:
             self.close()
 
@@ -121,7 +121,10 @@ class Channel:
             requests = list(self._open.values())
         for request in requests:
             request.finish(cut=True)
-        self._stream.close()
+        try:
+            self._stream.close()
+        except Exception as err:        # also from the timer's thread, where nobody would see it
+            log.warning('the execution pipe could not be closed: %s', type(err).__name__)
 
     def _read(self, size, inside=False):
         """Exactly *size* bytes; None when the pipe ended between two frames."""
@@ -193,12 +196,15 @@ class Channel:
 
     def _send(self, kind, sid, payload=b''):
         with self._writing:             # a frame is written whole: two answers share the pipe
+            if self._closed:
+                raise BrokenPipeError('the pipe is closed')
             late = self._timer(self._write_s, self.close)
             late.daemon = True
             late.start()
             try:
                 self._stream.write(HEADER.pack(kind, sid, len(payload)) + payload)
-            except ValueError as err:   # a closed stream object
-                raise BrokenPipeError('the pipe is closed') from err
+            except Exception as err:    # part of the frame may be out: nothing may follow it
+                self.close()
+                raise BrokenPipeError('the pipe is broken') from err
             finally:
                 late.cancel()
