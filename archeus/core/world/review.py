@@ -19,6 +19,7 @@ from ..application import calls as C
 from ..application import errors, instructions, lifecycle, resources
 from ..application import reviews as V
 from ..domain import entities
+from ..domain.events import now_iso
 from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 from . import worktrees
@@ -177,7 +178,7 @@ def _run(passes, e):
         return _end(passes, e, 'failed', rd=lost[-1].entity.id,
                     review={'reason': 'Core stopped while it ran; it counts towards today\u2019s limit.'})
     today = [r for r in calls if r.entity.project_id == repo.project_id
-             and r.created_at[:10] == e.at[:10]
+             and r.created_at[:10] == now_iso()[:10]
              and (r.entity.outcome or {}).get('state') not in ('gated', 'unavailable')]
     if len(today) >= V.REVIEWS_PER_DAY:
         return _end(passes, e, 'capped')

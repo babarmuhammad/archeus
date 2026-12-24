@@ -1,6 +1,7 @@
 """Inventory row 48 (fyq1795): a review of a worktree's changes, asked for by the user: one
 tool-less call of Archeus's own on the masked comparison. Fake caller only."""
 
+import dataclasses
 import json
 import pathlib
 import sys
@@ -192,6 +193,18 @@ def test_the_cap_is_said_and_the_last_review_stays(rig):
     got = rig.answered()
     assert got['state'] == 'capped' and '%d reviews a day' % cap in got['says']
     assert len(got['review']['findings']) == 2 and len(sent(rig.caller)) == cap
+
+
+def test_a_review_asked_the_day_before_counts_on_the_day_it_runs(rig):
+    from archeus.core.world import review
+    rig.cap(1)
+    rig.ask()
+    assert rig.answered()['state'] == 'ok'
+    run = review._run
+    rig.monkeypatch.setattr(review, '_run', lambda passes, e: run(
+        passes, dataclasses.replace(e, at='2020-01-01T23:59:59.000Z')))
+    rig.ask()
+    assert rig.answered()['state'] == 'capped' and len(sent(rig.caller)) == 1
 
 
 def test_the_emergency_stop_sends_nothing(rig):
