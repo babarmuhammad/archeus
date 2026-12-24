@@ -1,10 +1,11 @@
 // A repository's git worktrees, listed and compared (inventory row 47, first
 // half). Read only. Core judges every folder; nothing here names a path to it.
 import { useEffect, useState } from 'react';
-import { paths, type Worktree, type WorktreeDiff, type WorktreeList } from '../api/generated.ts';
+import { api, paths, type Worktree, type WorktreeDiff, type WorktreeList, type WorktreeReview } from '../api/generated.ts';
 import { store, useRead } from '../data/cache.ts';
+import { send } from '../data/core.ts';
 import { objectHref } from '../nav/destinations.ts';
-import { Empty, Loadable, RefLabel, StateBadge, useMe } from '../components/ui.tsx';
+import { ActionButton, Empty, Loadable, RefLabel, StateBadge, useMe } from '../components/ui.tsx';
 import { DiffLines } from './SessionRecord.tsx';
 
 const STATE: Record<string, string> = {
@@ -124,6 +125,37 @@ function Facts({ t, list }: { t: Worktree; list: WorktreeList }) {
   );
 }
 
+// what a model said about the changes: text to read, nothing here acts on it
+function Reviewed({ asked }: { asked: WorktreeReview }) {
+  const r = asked.review;
+  return (
+    <section aria-label="Review">
+      {asked.says ? <p className={asked.state === 'pending' ? 'hint' : 'unavailable'} role="status">{asked.says}</p> : null}
+      {r ? (
+        <>
+          {asked.state === 'ok' ? null : <p className="hint">The review before that:</p>}
+          <p role="status">{r.summary}</p>
+          <ul className="saved-files">
+            {r.findings.map((f, i) => (
+              <li key={i}>
+                <p>
+                  <strong>{f.severity}</strong> · {f.category} · confidence {f.confidence} ·{' '}
+                  <span className="mono">{f.line === null ? f.file : `${f.file}:${f.line}`}</span>
+                </p>
+                <p>{f.summary}</p>
+                {f.detail ? <p className="hint">{f.detail}</p> : null}
+              </li>
+            ))}
+          </ul>
+          {r.notes.map((n) => (
+            <p key={n} className="hint">{n}</p>
+          ))}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function Changes({ repo, tree }: { repo: string; tree: string }) {
   const [of, setOf] = useState<Of>('working');
   return (
@@ -151,7 +183,10 @@ function Compared({ repo, tree, of }: { repo: string; tree: string; of: Of }) {
     <Loadable snap={s} what="the changes">
       {(d) =>
         d.status !== 'ok' ? (
-          <p className="unavailable" role="status">{NO_DIFF[d.status]}</p>
+          <>
+            <p className="unavailable" role="status">{NO_DIFF[d.status] ?? 'The changes could not be read.'}</p>
+            {d.review ? <Reviewed asked={d.review} /> : null}
+          </>
         ) : (
           <>
             {d.lines.length ? <DiffLines lines={d.lines} label={OF[of]} /> : <Empty>Nothing changed in this comparison.</Empty>}
@@ -159,6 +194,19 @@ function Compared({ repo, tree, of }: { repo: string; tree: string; of: Of }) {
             {d.files_omitted ? <p className="hint">{d.files_omitted} files are not shown.</p> : null}
             {d.cut_lines ? <p className="hint">{d.cut_lines} long lines were cut.</p> : null}
             {d.omitted ? <p className="hint">{d.omitted} more lines of this diff are not shown.</p> : null}
+            {d.lines.length ? (
+              <>
+                <p className="hint">A review is one model call of Archeus’s own, without tools, on this masked text and the project’s CLAUDE.md.</p>
+                <ActionButton
+                  label="Review these changes"
+                  scope="control"
+                  disabled={d.review?.state === 'pending' ? d.review.says : null}
+                  reread={[path]}
+                  run={(key) => api.reviewWorktree(send(), repo, { tree, of, idempotency_key: key })}
+                />
+              </>
+            ) : null}
+            {d.review ? <Reviewed asked={d.review} /> : null}
           </>
         )
       }

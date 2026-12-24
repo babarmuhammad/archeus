@@ -251,6 +251,17 @@ staged, with new files named), what is staged, or the branch's commits against
 the main worktree. It is read only: nothing is merged, removed or refreshed.
 Secrets and home folders are masked, and reading needs the `control` scope.
 
+**Review these changes**, under a comparison, makes one model call of Archeus's
+own, without tools, on the masked text you see (at most 60,000 characters) and
+the project's `CLAUDE.md` (at most 8,000). It lists what the model is at least
+80% sure of, by severity, with file and line. That is a machine's opinion, not an
+approval, and nothing it says starts, approves or changes anything. The answer
+says what was not sent. It needs the `control` scope, an account you have
+permitted for Archeus's own calls, and is made at most once a day for each
+project. The last review of each worktree and comparison is kept as long as
+Core's events are (180 days), says when the changes have moved since, and
+nothing is written into the repository.
+
 A worktree that is gone, bare, on a network path, behind a junction or link, or
 that git cannot read says so. A network path is never looked at. Lists and
 diffs are bounded, and say where they stopped.

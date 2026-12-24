@@ -1,0 +1,153 @@
+"""The user's ask for a review of a worktree's changes (fyq1795), and what is kept of it.
+
+The request and its end are two events on the repository; what a call answered is one
+content-addressed blob whose address the second event carries. Events are readable under
+`observe` and the findings are not, so no payload holds a word of them. A review is kept
+as long as events are (`retention.EVENT_DAYS`)."""
+
+import json
+import re
+
+from ...infra.artifacts import store
+from ..domain import entities
+from ..domain.events import new_event
+from ..domain.values import Ref
+from ..homes import scrub_shape, scrub_text
+from ..redact import redact
+from . import errors as A
+from . import lifecycle
+
+OF = ('working', 'staged', 'branch')
+REQUESTED, ENDED = 'repository.review_requested', 'repository.review_ended'
+#: review calls one project may make per UTC day, as a consolidation; one that
+#: reached no model (gated, unavailable, stopped) does not count
+REVIEWS_PER_DAY = 1
+
+SAYS = {
+    'pending': 'Asked. Archeus is working on it.',
+    'ok': '',
+    'capped': 'Archeus makes %d review a day for each project, and today\u2019s is used. '
+              'Ask again tomorrow.' % REVIEWS_PER_DAY,
+    'stopped': 'The emergency stop is on, so no review was made.',
+    'gated': 'No review was made: no account may be used for Archeus\u2019s own calls until '
+             'you permit it under provider terms.',
+    'unavailable': 'Nothing was reviewed: no account could take the call.',
+    'failed': 'The review failed.',
+    'invalid': 'The model\u2019s answer was not in the form asked for, twice, so none of it '
+               'is shown.',
+    'nothing': 'There is nothing readable to review in this comparison, so nothing was sent.',
+    'unreadable': 'The changes could not be read, so nothing was sent.',
+}
+
+
+def events(conn, repo_id):
+    """(seq, at, type, payload) of the repository's review events, oldest first."""
+    return [(seq, at, type_, json.loads(payload)) for seq, at, type_, payload in conn.execute(
+        "SELECT seq, at, type, payload FROM events WHERE subject_kind = 'repository' AND "
+        'subject_id = ? AND type IN (?, ?) ORDER BY seq', (repo_id, REQUESTED, ENDED))]
+
+
+def _latest(conn, repo_id, tree, of):
+    """(the newest request's (seq, at) or None, how it ended or None, the newest `ok` end)."""
+    asked, ends, ok = None, {}, None
+    for seq, at, type_, p in events(conn, repo_id):
+        if (p['tree'], p['of']) != (tree, of):
+            continue
+        if type_ == REQUESTED:
+            asked = (seq, at)
+        else:
+            ends[p['request']] = (at, p)
+            if p['state'] == 'ok':
+                ok = (at, p)
+    return asked, ends.get(asked[0]) if asked else None, ok
+
+
+def request_review(tx, *, actor, repository_id, tree, of):
+    """One event the knowledge worker answers with one call. Asked again while the last ask
+    is not answered, nothing new happens. Core reads the changes itself, then."""
+    if actor.kind != 'user_device':
+        raise A.NotPermitted('only the user asks for a review')
+    if of not in OF:
+        raise ValueError('a comparison is working, staged or branch')
+    if not re.fullmatch('[0-9a-f]{24}', tree):
+        raise ValueError('a worktree is named by its id')
+    repo = lifecycle.load(tx, entities.Repository, repository_id).entity
+    asked, ended, _ok = _latest(tx.conn, repo.id, tree, of)
+    if asked and not ended:
+        seq = asked[0]
+    else:
+        seq = tx.append(new_event(REQUESTED, Ref('repository', repo.id), actor,
+                                  payload={'tree': tree, 'of': of},
+                                  workspace=repo.workspace_id, project=repo.project_id)).seq
+    return {'repository_id': repo.id, 'tree': tree, 'of': of, 'seq': seq}
+
+
+def record_end(tx, *, actor, repository_id, payload):
+    repo = lifecycle.load(tx, entities.Repository, repository_id).entity
+    tx.append(new_event(ENDED, Ref('repository', repo.id), actor, payload=dict(payload),
+                        workspace=repo.workspace_id, project=repo.project_id))
+
+
+def _blob(p):
+    try:
+        return json.loads(store.get(p['sha']).decode('utf-8'))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _said(r, now):
+    """The kept review *r* as both screens say it, beside the comparison *now*."""
+    from ..world.review import compared_hash
+    listed, moved = r['findings'], None
+    if now['status'] == 'ok':
+        moved = r['hash'] != compared_hash(now) or r['head'] != now.get('head', '')
+    n = len(listed) + r['more']
+    summary = ('No problems found. That is a model\u2019s opinion, not an approval.' if not n else
+               '%d %s found. A model\u2019s opinion: check each before acting on it.'
+               % (n, 'problem' if n == 1 else 'problems'))
+    notes = ['Made on an earlier state: the changes have moved since.' if moved else
+             'Whether the changes have moved since cannot be read now.' if moved is None else '']
+    notes.append('Files whose text was sent: %d%s.'
+                 % (r['files'], ', at commit ' + r['head'] if r['head'] else ''))
+    for count, words in (
+            (r['named_only'], 'Files only named, their text not sent: %d.'),
+            (r['lines_left_out'], 'Lines of the changes not sent: %d.'),
+            (r['files_omitted'], 'Further files not sent: %d.'),
+            (r['lines_cut'], 'Long lines cut before sending: %d.'),
+            (r['below'], 'Findings below 80 confidence, not listed: %d.'),
+            (r['unknown_file'], 'Findings dropped for naming a file that is not in the '
+                                'comparison: %d.'),
+            (r['more'], 'Further findings not listed: %d.')):
+        notes.append(words % count if count else '')
+    notes.append('The changes were too long to read whole, so the last files were not sent.'
+                 if r['changes_cut'] else '')
+    notes.append({'sent': 'The project\u2019s CLAUDE.md was sent as its rules.',
+                  'cut': 'Only the start of the project\u2019s CLAUDE.md was sent.',
+                  'none': 'No project rules were sent: there is no CLAUDE.md.',
+                  'unreadable': 'No project rules were sent: CLAUDE.md could not be read.'}
+                 [r['rules']])
+    return {'findings': listed, 'moved': moved, 'head': r['head'], 'summary': summary,
+            'notes': [x for x in notes if x]}
+
+
+def view(conn, repo_id, tree, of, now, homes):
+    """What the comparison *now* (a `worktrees.diff` answer) shows beside it: how the last
+    ask stands, and the last review there is; None when none was ever asked."""
+    asked, ended, ok = _latest(conn, repo_id, tree, of)
+    if asked is None:
+        return None
+    shown = lambda s: scrub_shape(scrub_text(redact(s), homes))
+    state = ended[1]['state'] if ended else 'pending'
+    says = SAYS.get(state, SAYS['failed'])
+    if ended and state != 'ok':
+        why = (_blob(ended[1]) or {}).get('reason')
+        if why and state in ('unavailable', 'failed'):
+            says = '%s %s' % (says, shown(why))
+    review = _blob(ok[1]) if ok else None
+    if review is not None:
+        for f in review['findings']:
+            for key in ('file', 'summary', 'detail'):
+                f[key] = shown(f[key])
+        review = dict(_said(review, now), at=ok[0])
+    return {'state': state, 'says': says, 'at': ended[0] if ended else asked[1],
+            'review': review}

@@ -61,6 +61,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/repositories/{id}/inspections` | observe | — | `limit` | — | `InspectionList` |
 | GET | `/v1/repositories/{id}/worktrees` | control | — | — | — | `WorktreeList` |
 | GET | `/v1/repositories/{id}/worktrees/diff` | control | — | `tree`, `of` | — | `WorktreeDiff` |
+| POST | `/v1/repositories/{id}/worktrees/review` | control | required | — | `ReviewWorktreeRequest` | `WorktreeReviewRequested` |
 | GET | `/v1/digest` | observe | — | — | — | `Digest` |
 | POST | `/v1/digest/ack` | control | — | — | `AckDigestRequest` | `Acked` |
 | GET | `/v1/context/{id}` | observe | — | — | — | `ContextPackage` |
@@ -2084,6 +2085,33 @@ interface Review {
 }
 ```
 
+### `ReviewDone`
+
+```ts
+interface ReviewDone {
+  at: string;
+  head: string;
+  summary: string;
+  moved: boolean | null;
+  findings: ReviewFinding[];
+  notes: string[];
+}
+```
+
+### `ReviewFinding`
+
+```ts
+interface ReviewFinding {
+  file: string;
+  line: number | null;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  confidence: number;
+  summary: string;
+  detail: string;
+}
+```
+
 ### `ReviewList`
 
 ```ts
@@ -2603,6 +2631,8 @@ interface WorktreeDiff {
   cut_lines: number;
   files_omitted: number;
   cut: boolean;
+  head?: string;
+  review?: WorktreeReview | null;
 }
 ```
 
@@ -2626,6 +2656,28 @@ interface WorktreeList {
     files: number;
     seconds: number;
   };
+}
+```
+
+### `WorktreeReview`
+
+```ts
+interface WorktreeReview {
+  state: 'pending' | 'ok' | 'capped' | 'stopped' | 'gated' | 'unavailable' | 'failed' | 'invalid' | 'nothing' | 'unreadable';
+  says: string;
+  at: string;
+  review: ReviewDone | null;
+}
+```
+
+### `WorktreeReviewRequested`
+
+```ts
+interface WorktreeReviewRequested {
+  repository_id: string;
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
+  seq: number;
 }
 ```
 
@@ -2822,6 +2874,16 @@ interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
   spec?: Record<string, unknown> | null;
+  idempotency_key: string;
+}
+```
+
+### `ReviewWorktreeRequest`
+
+```ts
+interface ReviewWorktreeRequest {
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
   idempotency_key: string;
 }
 ```

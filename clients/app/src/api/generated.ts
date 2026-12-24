@@ -1348,6 +1348,25 @@ export interface Review {
   [field: string]: unknown;
 }
 
+export interface ReviewDone {
+  at: string;
+  head: string;
+  summary: string;
+  moved: boolean | null;
+  findings: ReviewFinding[];
+  notes: string[];
+}
+
+export interface ReviewFinding {
+  file: string;
+  line: number | null;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  confidence: number;
+  summary: string;
+  detail: string;
+}
+
 export interface ReviewList {
   mission_id: string;
   reviews: Review[];
@@ -1716,6 +1735,8 @@ export interface WorktreeDiff {
   cut_lines: number;
   files_omitted: number;
   cut: boolean;
+  head?: string;
+  review?: WorktreeReview | null;
 }
 
 export interface WorktreeList {
@@ -1735,6 +1756,20 @@ export interface WorktreeList {
     files: number;
     seconds: number;
   };
+}
+
+export interface WorktreeReview {
+  state: 'pending' | 'ok' | 'capped' | 'stopped' | 'gated' | 'unavailable' | 'failed' | 'invalid' | 'nothing' | 'unreadable';
+  says: string;
+  at: string;
+  review: ReviewDone | null;
+}
+
+export interface WorktreeReviewRequested {
+  repository_id: string;
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
+  seq: number;
 }
 
 export interface WorldGraph {
@@ -1855,6 +1890,12 @@ export interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
   spec?: Record<string, unknown> | null;
+  idempotency_key: string;
+}
+
+export interface ReviewWorktreeRequest {
+  tree: string;
+  of: 'working' | 'staged' | 'branch';
   idempotency_key: string;
 }
 
@@ -2387,6 +2428,8 @@ export const api = {
     send<WorktreeList>('GET', paths.repositoryWorktrees(id)),
   repositoryWorktreeDiff: (send: Send, id: string, query: { tree?: string; of?: 'working' | 'staged' | 'branch' } = {}) =>
     send<WorktreeDiff>('GET', paths.repositoryWorktreeDiff(id, query)),
+  reviewWorktree: (send: Send, id: string, body: ReviewWorktreeRequest) =>
+    send<WorktreeReviewRequested>('POST', '/v1/repositories/' + seg(id) + '/worktrees/review', body),
   digest: (send: Send) =>
     send<Digest>('GET', paths.digest()),
   ackDigest: (send: Send, body: AckDigestRequest) =>

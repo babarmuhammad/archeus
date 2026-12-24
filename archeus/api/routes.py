@@ -66,7 +66,7 @@ from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, live, loadable, optins, sessions
-from ..core.application import instructions, updates, verification
+from ..core.application import instructions, reviews, updates, verification
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
@@ -467,8 +467,17 @@ def repository_worktree_diff(req):
     with req.api.db.read() as conn:
         shown = _read_homes(req, conn)
         path = worktrees.recorded(conn, req.params['id'])[0]
-    return 200, worktrees.diff(req.params['id'], path, _one(req.query, 'tree') or '',
-                               _one(req.query, 'of') or '', shown)
+    tree, of = _one(req.query, 'tree') or '', _one(req.query, 'of') or ''
+    got = worktrees.diff(req.params['id'], path, tree, of, shown)
+    with req.api.db.read() as conn:
+        got['review'] = reviews.view(conn, req.params['id'], tree, of, got, shown)
+    return 200, got
+
+
+def review_worktree(req):
+    b = req.body
+    return 200, req.run(reviews.request_review, {
+        'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of']})
 
 
 def _graph_bounds(req, default_depth):
@@ -1527,6 +1536,8 @@ ROUTES = (
           None, 'WorktreeList'),
     Route('GET', '/v1/repositories/{id}/worktrees/diff', repository_worktree_diff, 'control',
           None, None, 'WorktreeDiff'),
+    Route('POST', '/v1/repositories/{id}/worktrees/review', review_worktree, 'control',
+          'required', schemas.WORKTREE_REVIEW, 'WorktreeReviewRequested'),
     Route('GET', '/v1/digest', digest, 'observe', None, None, 'Digest'),
     Route('POST', '/v1/digest/ack', ack_digest, 'control', None, schemas.ACK, 'Acked'),
     # ── context (P5) ──
@@ -1749,6 +1760,7 @@ _NAMED = {
         'GET /v1/sessions/{id}/transcript', 'GET /v1/accounts/{id}/conversations',
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'GET /v1/repositories/{id}/worktrees', 'GET /v1/repositories/{id}/worktrees/diff',
+        'POST /v1/repositories/{id}/worktrees/review',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',

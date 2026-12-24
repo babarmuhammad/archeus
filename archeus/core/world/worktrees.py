@@ -418,6 +418,7 @@ def diff(repo_id, path, tree, of, homes):
             return dict(out, status='unreadable')
         if of == 'branch' and s['oid'] == '(initial)':
             return dict(out, status='unborn')
+        out['head'] = '' if s['oid'] == '(initial)' else s['oid'][:8]
         # names and patch from one answer: a file saved between two would be listed by one
         got = _git(t['path'], [*common, '--patch-with-raw', '-z', '-U1000000', '--src-prefix=a/',
                                '--dst-prefix=b/', '--'], deadline, DIFF_READ)

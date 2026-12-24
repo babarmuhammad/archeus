@@ -1002,6 +1002,7 @@ def worktrees_page(app, doc, rid):
         return
     if x['status'] != 'ok':
         doc.empty(TREE_STATE.get(x['status'], 'The changes could not be read.'))
+        review_block(app, doc, x.get('review'))
         return
     if not x['lines']:
         doc.empty('Nothing changed in this comparison.')
@@ -1014,6 +1015,44 @@ def worktrees_page(app, doc, rid):
         doc.hint('%d long lines were cut.' % x['cut_lines'])
     if x['omitted']:
         doc.hint('%d more lines of this diff are not shown.' % x['omitted'])
+    if x['lines']:
+        asked = x.get('review') or {}
+        doc.hint('A review is one model call of Archeus\u2019s own, without tools, on this masked '
+                 'text and the project\u2019s CLAUDE.md.')
+        doc.act('V', 'Review these changes', 'control',
+                lambda key, v: app.core.post(endpoints.review_worktree(rid), {
+                    'tree': chosen, 'of': of, 'idempotency_key': key}),
+                reread=(path,), ident='review:%s:%s' % (chosen, of),
+                disabled=asked['says'] if asked.get('state') == 'pending' else None)
+    review_block(app, doc, x.get('review'))
+
+
+def review_block(app, doc, asked):
+    """What a model said about the comparison above; text only, nothing here acts on it."""
+    if not asked:
+        return
+    from .view import clean_lines, wrap_exact
+
+    def say(text, role=None, indent=2):
+        for line in clean_lines(text):
+            for part in wrap_exact(line, doc.width - indent - 2):
+                doc.add(' ' * indent + T(app, part, role))
+    if asked['says']:
+        say(asked['says'], 'text-2')
+    r = asked['review']
+    if not r:
+        return
+    if asked['state'] != 'ok':
+        doc.hint('The review before that:')
+    say(r['summary'])
+    for f in r['findings']:
+        where = f['file'] if f['line'] is None else '%s:%d' % (f['file'], f['line'])
+        say('%s \u00b7 %s \u00b7 confidence %d \u00b7 %s'
+            % (f['severity'], f['category'], f['confidence'], where), 'text-2', 4)
+        say(f['summary'], None, 6)
+        say(f['detail'], 'text-2', 6)
+    for note in r['notes']:
+        say(note, 'text-2')
 
 
 def diff_lines(app, doc, lines):

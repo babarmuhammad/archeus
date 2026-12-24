@@ -1036,6 +1036,29 @@ TYPES = {
         'required': ['id', 'name', 'path', 'branch', 'head', 'main', 'state', 'detached',
                      'unborn', 'locked', 'changed', 'changed_cut', 'ahead', 'behind', 'against',
                      'executions', 'sessions']},
+    'WorktreeReviewRequested': {'type': 'object', 'properties': {
+        'repository_id': {'type': 'string'}, 'tree': {'type': 'string'},
+        'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+        'seq': {'type': 'integer'}}, 'required': ['repository_id', 'tree', 'of', 'seq']},
+    'ReviewFinding': {'type': 'object', 'properties': {
+        'file': {'type': 'string'}, 'line': {'type': 'integer', 'nullable': True},
+        'severity': {'type': 'string', 'enum': ['critical', 'high', 'medium', 'low']},
+        'category': {'type': 'string'}, 'confidence': {'type': 'integer'},
+        'summary': {'type': 'string'}, 'detail': {'type': 'string'}},
+        'required': ['file', 'line', 'severity', 'category', 'confidence', 'summary', 'detail']},
+    'ReviewDone': {'type': 'object', 'properties': {
+        'at': {'type': 'string'}, 'head': {'type': 'string'}, 'summary': {'type': 'string'},
+        'moved': {'type': 'boolean', 'nullable': True},
+        'findings': {'type': 'array', 'items': {'ref': 'ReviewFinding'}},
+        'notes': {'type': 'array', 'items': {'type': 'string'}}},
+        'required': ['at', 'head', 'summary', 'moved', 'findings', 'notes']},
+    'WorktreeReview': {'type': 'object', 'properties': {
+        'state': {'type': 'string', 'enum': ['pending', 'ok', 'capped', 'stopped', 'gated',
+                                             'unavailable', 'failed', 'invalid', 'nothing',
+                                             'unreadable']},
+        'says': {'type': 'string'}, 'at': {'type': 'string'},
+        'review': {'ref': 'ReviewDone', 'nullable': True}},
+        'required': ['state', 'says', 'at', 'review']},
     'WorktreeDiff': {'type': 'object', 'properties': {
         'status': {'type': 'string', 'enum': ['ok', 'bare', 'gone', 'network', 'link',
                                               'unreadable', 'timed_out', 'unborn', 'main']},
@@ -1044,7 +1067,8 @@ TYPES = {
             'kind': {'type': 'string', 'enum': ['hunk', 'context', 'add', 'del', 'note']},
             'text': {'type': 'string'}}, 'required': ['kind', 'text']}},
         'omitted': {'type': 'integer'}, 'cut_lines': {'type': 'integer'},
-        'files_omitted': {'type': 'integer'}, 'cut': {'type': 'boolean'}},
+        'files_omitted': {'type': 'integer'}, 'cut': {'type': 'boolean'},
+        'head': {'type': 'string'}, 'review': {'ref': 'WorktreeReview', 'nullable': True}},
         'required': ['status', 'of', 'lines', 'omitted', 'cut_lines', 'files_omitted', 'cut']},
     'SessionBrief': {'type': 'object', 'open': True, 'properties': {
         'as_of_seq': {'type': 'integer'}, 'session': {'type': 'object'},
@@ -1385,6 +1409,9 @@ FORGET = {'type': 'object', 'properties': {
     'mode': {'type': 'string', 'nullable': True, 'enum': ['retract', 'purge']},
     'dry_run': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['selector', 'idempotency_key']}
+WORKTREE_REVIEW = {'type': 'object', 'properties': {
+    'tree': ID, 'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
+    'idempotency_key': KEY}, 'required': ['tree', 'of', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
     'project_id': ID,
     'max_items': {'type': 'integer', 'nullable': True, 'maximum': CONSOLIDATE_MAX},

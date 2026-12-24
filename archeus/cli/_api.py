@@ -188,6 +188,10 @@ class endpoints:
         return _path('/v1/repositories/{id}/worktrees/diff', id_) + _q((('tree', tree), ('of', of),))
 
     @staticmethod
+    def review_worktree(id_):
+        return _path('/v1/repositories/{id}/worktrees/review', id_)
+
+    @staticmethod
     def digest():
         return _path('/v1/digest')
 
