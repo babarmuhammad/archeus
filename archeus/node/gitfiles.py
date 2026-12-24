@@ -14,6 +14,9 @@ from ..infra import folders
 _HEAD = re.compile(rb'ref:\s*refs/|[0-9a-fA-F]{40}')
 _BYTES = 1024 * 1024
 BORROWED_MAX = 32
+#: a line git takes for another folder than Core would: quoted, a drive without a root, a
+#: control character, a name whose last space or dot Windows drops
+_NOT_AS_GIT = re.compile(r'^"|^[A-Za-z]:(?![\\/])|[\0-\x1f]|[^\\/. ][. ]+(?=[\\/]|$)|\.{3}| (?=[\\/]|$)')
 _ADMINISTRATORS = 'S-1-5-32-544'
 
 
@@ -146,11 +149,13 @@ def _borrowed(objects, judged):
             continue
         with open(names, 'rb') as f:
             text = f.read(_BYTES + 1).decode('utf-8', 'surrogateescape')
+        start = os.path.realpath(at)            # git starts from where a junction leads
         for line in text.split('\n'):
-            if len(text) > _BYTES or line.startswith('"') or '\0' in line:
+            if not line or line.startswith('#'):
+                continue
+            if len(text) > _BYTES or _NOT_AS_GIT.search(line):
                 raise OSError('a list of borrowed objects Core does not read: %s' % names)
-            if line and not line.startswith('#'):
-                todo.append(judged(os.path.normpath(os.path.join(at, line))))
+            todo.append(judged(os.path.normpath(os.path.join(start, line))))
 
 
 def _as_git(*paths):

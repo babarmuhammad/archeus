@@ -542,3 +542,56 @@ def test_objects_borrowed_from_another_computer_are_refused(nest, monkeypatch, i
     assert LocalNode.git_dirty(str(root)) is None
     if not inner:
         assert not [a for a in asked if 'version' not in a]
+
+
+@pytest.mark.parametrize('how', ['drive', 'junction', 'space', 'dot'])
+def test_a_line_of_borrowed_objects_git_reads_differently_is_refused_or_followed(
+        nest, monkeypatch, how):
+    from archeus.infra import folders
+    root, _sub, _, _ = nest
+    near, far = root.parent / 'near', root.parent / 'deep' / 'far'
+    for folder in (near, far):
+        (folder / 'info').mkdir(parents=True)
+    objects = root / '.git' / 'objects'
+    line = {'drive': '%snear' % os.path.splitdrive(str(root))[0], 'space': near.as_posix() + ' ',
+            'dot': near.as_posix() + './', 'junction': '../next'}[how]
+    if how == 'junction':           # git starts from where the junction leads
+        real = root.parent / 'deep' / 'objects'
+        os.rename(objects, real)
+        subprocess.run(['cmd', '/c', 'mklink', '/J', str(objects), str(real)], check=True,
+                       capture_output=True)
+        objects = real
+        (real.parent / 'next' / 'info').mkdir(parents=True)
+        (real.parent / 'next' / 'info' / 'alternates').write_bytes(
+            ('%s\n' % far.as_posix()).encode())
+    (objects / 'info' / 'alternates').write_bytes((line + '\n').encode())
+    away = folders._away
+    monkeypatch.setattr(folders, '_away', lambda p: 'far' in str(p) or away(p))
+    assert LocalNode.git_head(str(root)) is None
+
+
+def test_objects_borrowed_while_a_nested_repository_is_judged_are_refused(nest, monkeypatch):
+    from archeus.infra import folders
+    root, _sub, _, _ = nest
+    real, away = local._frozen_config, folders._away
+    names = root / '.git' / 'objects' / 'info' / 'alternates'
+
+    def freeze(at, *args):
+        if os.path.basename(str(at)) == 'sub':
+            names.write_bytes(('%s\n' % (root.parent / 'far').as_posix()).encode())
+        return real(at, *args)
+    monkeypatch.setattr(local, '_frozen_config', freeze)
+    monkeypatch.setattr(folders, '_away', lambda p: 'far' in str(p) or away(p))
+    ran, run = [], subprocess.run
+    monkeypatch.setattr(local.subprocess, 'run',
+                        lambda argv, **kw: (ran.append(argv), run(argv, **kw))[1])
+    assert LocalNode.diff_stat(str(root)) == [] and names.exists()
+    assert not [a for a in ran if 'diff' in a]
+
+
+@pytest.mark.parametrize('args,inside', [
+    (['diff', 'A', 'B', '--'], False), (['diff', '--numstat', 'A', 'B', '--', 'x'], False),
+    (['diff', 'HEAD', 'sub'], True), (['diff', 'HEAD', '--', 'a', 'b'], True),
+    (['diff', '--cached', '--quiet'], True), (['rev-parse', 'HEAD'], False)])
+def test_only_two_commits_named_before_the_dashes_need_no_look_inside(args, inside):
+    assert local._reads_inside(args) is inside

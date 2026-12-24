@@ -302,7 +302,9 @@ nothing is written into the repository.
 
 The list does not count new files that were never added, so they are also not in
 its count of shared files. The working tree comparison finds them itself,
-leaving out ignored files. A link, and a folder that holds its own `.git`, is
+leaving out ignored files. Only `.gitignore` files and the repository's own
+`info/exclude` count as ignore rules, here and when Archeus commits what a run left
+behind: a file that git's setting `core.excludesFile` names is not read. A link, and a folder that holds its own `.git`, is
 named and not entered, and so is a file that cannot be compared (a name that is
 no file's, one too large to hash, or a file with more than one name, a hard link).
 A folder whose name ends in a dot or a space is named and not looked into. It does

@@ -2182,11 +2182,11 @@ def _nested(workdir):
 
 def _reads_inside(args):
     """Whether git reads the commit of each nested repository for *args*, which opens its
-    configuration: always, except to compare two commits."""
+    configuration: always, except to compare two commits, named right before `--`."""
     at = _subcommand(args)
     if args[at] == 'diff':
-        named = args[at + 1:args.index('--') if '--' in args else None]
-        return len([a for a in named if not a.startswith('-')]) < 2
+        two = args[at + 1:args.index('--')][-2:] if '--' in args else ()
+        return len(two) < 2 or any(a.startswith('-') for a in two)
     return args[at] in ('status', 'commit', 'update-index', 'merge')
 
 
@@ -2296,7 +2296,7 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
             # Git reads the repository's info/attributes whatever attribute source is pinned.
             # A failed lookup is refused: it is not evidence that the file is absent.
             # The configuration stays frozen from here until the Git call has exited
-            plain = argv
+            plain, dirs = argv, gitfiles.git_dirs(root)
             with _frozen_config(root, argv, env, run, empty) as argv, \
                     contextlib.ExitStack() as held:
                 where = run(argv + ['rev-parse', '--git-path', 'info/attributes'], root)
@@ -2334,9 +2334,10 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                         common = env['GIT_COMMON_DIR']
                         held.enter_context(_frozen_config(path, plain, env, run, empty, _JUDGED))
                         env['GIT_COMMON_DIR'] = common
-                    # ponytail: a writer still at work can add one between here and git's own
+                    # what git finds without the configuration is not held: looked at again.
+                    # ponytail: a writer still at work can change it between here and git's own
                     # look; only a git that is not given the folder would close that
-                    if found and nested() != found:
+                    if found and (nested() != found or gitfiles.git_dirs(root) != dirs):
                         raise OSError('a nested repository changed while it was judged')
                 r = run(argv + pins + _own_git(args), root, max_bytes)
         except Exception:
