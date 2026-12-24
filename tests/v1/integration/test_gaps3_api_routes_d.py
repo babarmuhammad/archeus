@@ -184,7 +184,8 @@ def _api(order):
         step_up=SimpleNamespace(
             begin=Seam(order, 'step_up.begin', True), end=Seam(order, 'step_up.end'),
             failed=Seam(order, 'step_up.failed', False), reset=Seam(order, 'step_up.reset')),
-        sse=SimpleNamespace(close_device=Seam(order, 'sse.close_device')))
+        sse=SimpleNamespace(close_device=Seam(order, 'sse.close_device')),
+        origin=SimpleNamespace(local_host=lambda host: host == LOCAL_HOST))
 
 
 def Req(scopes=None, origin='local', body=None, params=None,
@@ -433,7 +434,8 @@ def test_a_handoff_is_recorded_as_the_person_and_a_blank_reason_is_an_empty_one(
     assert args == (Ref('user_device', PRIN),)
     assert kwargs == {'source_session_id': 'ses_1', 'request_id': 'h-1',
                       'harness_id': 'fake_b', 'account_id': 'acc_2', 'model': None,
-                      'effort': None, 'reason': '', 'key': 'k-3'}
+                      'effort': None, 'permission_mode': None, 'here': True, 'reason': '',
+                      'key': 'k-3'}
 
 
 def test_a_reason_the_client_gave_is_carried_word_for_word():
@@ -471,7 +473,8 @@ def test_a_resume_delivers_the_brief_only_for_a_real_true(deliver, expected):
     (args, kwargs) = req.api.sessions.resume.last
     assert args == (Ref('user_device', PRIN),), "the resume is not the principal's"
     assert kwargs == {'session_id': 'ses_1', 'request_id': 'r-1', 'model': None,
-                      'effort': None, 'deliver_brief': expected, 'key': 'k-5'}
+                      'effort': None, 'permission_mode': None, 'here': True,
+                      'deliver_brief': expected, 'key': 'k-5'}
     assert isinstance(kwargs['deliver_brief'], bool)
 
 

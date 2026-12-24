@@ -131,6 +131,7 @@ class SessionSpec:
     effort: Optional[str] = None
     resume_ref: Optional[str] = None
     opening: Optional[str] = None       # the opening message (a pointer to an artifact)
+    permission_mode: Optional[str] = None   # None: the account's own, nothing is sent
 
 
 @dataclass(frozen=True)
@@ -161,8 +162,9 @@ class FakeSessions:
     spec; nothing runs."""
 
     def __init__(self, id='fake', *, models=('fake-model', 'fake-large'),
-                 efforts=('low', 'high'), installed=True):
+                 efforts=('low', 'high'), installed=True, modes=(), presets=()):
         self.id, self._models, self._efforts = id, tuple(models), tuple(efforts)
+        self._modes, self._presets = list(modes), list(presets)
         self.installed = installed
         self.launched = []
 
@@ -187,6 +189,12 @@ class FakeSessions:
     def capabilities(self, account=None):
         return _caps([base.ModelInfo(m) for m in self._models], self._efforts)
 
+    def permission_modes(self, models):
+        return self._modes
+
+    def presets(self, models, efforts):
+        return self._presets
+
     def locate(self, ref, home, cwd):
         p = self.path(ref) if _plain_ref(ref) else ''
         return Located(p) if p and os.path.isfile(p) else None
@@ -206,6 +214,8 @@ class FakeSessions:
             argv += ['--model', spec.model]
         if spec.effort:
             argv += ['--effort', spec.effort]
+        if spec.permission_mode:
+            argv += ['--permission-mode', spec.permission_mode]
         if spec.opening:
             argv += [spec.opening]
         return Launch(argv, {}, ref)
@@ -228,6 +238,10 @@ class FakeSessions:
 
 
 # ── Claude Code ─────────────────────────────────────────────────────────────
+
+#: the `--permission-mode` values Archeus passes, named one by one: a mode Claude Code
+#: adds is not offered by itself, and the two that skip its checks never are (Q491)
+CLAUDE_MODES = ('default', 'plan', 'acceptEdits', 'auto')
 
 class ClaudeCodeSessions:
     """`claude [-r <ref>] [--model] [--effort] ["<opening>"]`, on one config dir.
@@ -252,6 +266,33 @@ class ClaudeCodeSessions:
         from claude_sessions import harnesses
         from .calls import claude_models
         return _caps(claude_models(), harnesses.descriptor(self._legacy)['efforts'])
+
+    def permission_modes(self, models):
+        """The ways to ask for permission, `account` (nothing is sent) first. `not_for`:
+        those of *models* the mode does not work with."""
+        from claude_sessions import config, models as catalogue
+
+        def silent(m):      # a family alias is its newest model
+            full = config.current_model(m) if m == catalogue.family(m) else m
+            return not config.effective_perm('auto', catalogue.alias(full))
+
+        words = dict(zip(config.PERMS, config.PERM_LABELS))
+        return [{'id': i or 'account', 'name': words[i] if i else 'the account’s own',
+                 'meaning': config.PERM_PROFILES[i],
+                 'not_for': [m for m in models if silent(m)] if i == 'auto' else []}
+                for i in ('', *CLAUDE_MODES)]
+
+    def presets(self, models, efforts):
+        """The ready pairs of model and effort that *models* and *efforts* offer now.
+        A preset's sub-agent model is left out: a session here holds no such field."""
+        from claude_sessions import config, models as catalogue
+        offered = {m['id']: m.get('efforts') or efforts for m in models}
+        out = []
+        for name, meaning, fields in config.launch_presets():
+            model, effort = catalogue.alias(fields['model']), fields['effort']
+            if effort in efforts and effort in offered.get(model, ()):
+                out.append({'name': name, 'meaning': meaning, 'model': model, 'effort': effort})
+        return out
 
     def locate(self, ref, home, cwd):
         from claude_sessions import paths, store
@@ -305,9 +346,13 @@ class ClaudeCodeSessions:
     def launch_argv(self, spec):
         from claude_sessions import paths
         from claude_sessions.launch import build_launch_command
+        # the launch builder accepts every value Claude Code knows: this is the last step
+        if spec.permission_mode and spec.permission_mode not in CLAUDE_MODES:
+            raise RuntimeError('permission mode %r is not one Archeus starts Claude Code with; '
+                               'session not started' % spec.permission_mode)
         opts = {'cfgdir': self._home(spec.home), 'model': spec.model or '',
-                'effort': spec.effort or '', 'perm': '', 'name': '', 'worktree': '',
-                'agent': '', 'prompt': spec.opening or ''}
+                'effort': spec.effort or '', 'perm': spec.permission_mode or '', 'name': '',
+                'worktree': '', 'agent': '', 'prompt': spec.opening or ''}
         choice = 'resume:%s' % spec.resume_ref if spec.resume_ref else 'new'
         args, env, _folder = build_launch_command(spec.cwd, paths.encode_component(spec.cwd),
                                                   choice, opts)

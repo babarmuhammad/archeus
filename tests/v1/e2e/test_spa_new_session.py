@@ -94,7 +94,8 @@ def test_a_new_session_from_the_project_and_from_the_list(browser, rig, tmp_path
     body = dict(posts[0])
     key = body.pop('idempotency_key')
     check(body == {'harness_id': 'fake_a', 'cwd': str(folder), 'launch': True, 'project_id': pid,
-                   'account_id': None, 'model': 'fake-large', 'effort': 'high'}, body)
+                   'account_id': None, 'model': 'fake-large', 'effort': 'high',
+                   'permission_mode': None}, body)
     check(launched[0]['cwd'] == str(folder), 'in the project’s folder')
 
     rig.terminal.fail = 'no terminal here'

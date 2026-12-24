@@ -783,6 +783,15 @@ TYPES = {
         'enforcement': {'type': 'string', 'nullable': True},
         'structured_output': {'type': 'string', 'nullable': True},
         'models': {'type': 'array', 'items': {'type': 'object'}},
+        'permission_modes': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'id': {'type': 'string'}, 'name': {'type': 'string'},
+            'meaning': {'type': 'string'},
+            'not_for': {'type': 'array', 'items': {'type': 'string'}}},
+            'required': ['id', 'name', 'meaning', 'not_for']}},
+        'presets': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'name': {'type': 'string'}, 'meaning': {'type': 'string'},
+            'model': {'type': 'string'}, 'effort': {'type': 'string'}},
+            'required': ['name', 'meaning', 'model', 'effort']}},
         'execution': {'type': 'boolean'}, 'calls': {'type': 'boolean'},
         'unprobed': {'type': 'boolean'},
         'breaker': {'ref': 'HarnessBreaker', 'nullable': True}},
@@ -945,6 +954,7 @@ TYPES = {
         'mission_id': {'type': 'string', 'nullable': True},
         'model': {'type': 'string', 'nullable': True},
         'effort': {'type': 'string', 'nullable': True},
+        'permission_mode': {'type': 'string', 'nullable': True},
         'handoff_from_session_id': {'type': 'string', 'nullable': True},
         'last_seen_seq': {'type': 'integer'}, 'launch_seq': {'type': 'integer'},
         'launched_seq': {'type': 'integer'},
@@ -1525,16 +1535,16 @@ CREATE_SESSION = {'type': 'object', 'properties': {
     'launch': {'type': 'boolean', 'nullable': True},
     'provider_session_ref': _S, 'account_id': ID_NULL, 'project_id': ID_NULL,
     'mission_id': ID_NULL,
-    'model': _S, 'effort': _S, 'idempotency_key': KEY},
+    'model': _S, 'effort': _S, 'permission_mode': _S, 'idempotency_key': KEY},
     # cwd may be left out only with a provider_session_ref: Core reads it from the account
     'required': ['harness_id', 'idempotency_key']}
 RESUME_SESSION = {'type': 'object', 'properties': {
-    'request_id': ID, 'model': _S, 'effort': _S,
+    'request_id': ID, 'model': _S, 'effort': _S, 'permission_mode': _S,
     'deliver_brief': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['request_id', 'idempotency_key']}
 HANDOFF_SESSION = {'type': 'object', 'properties': {
     'request_id': ID, 'harness_id': ID, 'account_id': ID_NULL,
-    'model': _S, 'effort': _S, 'reason': _S, 'idempotency_key': KEY},
+    'model': _S, 'effort': _S, 'permission_mode': _S, 'reason': _S, 'idempotency_key': KEY},
     'required': ['request_id', 'harness_id', 'idempotency_key']}
 LINK_SESSION = {'type': 'object', 'properties': {
     'mission_id': ID_NULL, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
@@ -1551,7 +1561,8 @@ PROJECT_DEFAULTS = {'type': 'object', 'properties': {
     'resource_preferences': {'type': 'object', 'nullable': True, 'properties': {
         k: MISSION_RESOURCES['properties'][k] for k in entities.PROJECT_PREFERENCE_KEYS}},
     'session_defaults': {'type': 'object', 'nullable': True, 'properties': {
-        'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S}},
+        'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S,
+        'permission_mode': _S}},
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {

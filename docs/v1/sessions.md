@@ -96,12 +96,12 @@ where you also choose the project. It opens a terminal window on the computer
 that runs Archeus, in the project's folder, and the session joins the list.
 Pressed from a paired phone, the window still opens on that computer.
 
-Choose a tool and, if you want, an account, a model and an effort. What you leave
-alone is the tool's own default. Only installed tools are offered, and the button
+Choose a tool and, if you want, an account, a model, an effort and a permission
+mode. What you leave alone is the tool's own default. Only installed tools are offered, and the button
 needs the `control` scope. A project with no folder cannot start a session.
 
 A project's page has **Defaults** (needs `admin`), where you choose the tool,
-account, model and effort its new sessions start with. **New session** opens with
+account, model, effort and permission mode its new sessions start with. **New session** opens with
 them already picked; what you change there is for that session only. A default
 that is no longer offered is ignored, and the form says so. In the terminal
 client an empty answer takes the default and `-` takes the tool's own.
@@ -117,6 +117,40 @@ opened. Resume then continues the conversation when it can find it, and otherwis
 refuses: start a new session instead.
 
 In the terminal client the key is **N**, on a project and in the sessions list.
+
+### Permission mode
+
+How Claude Code asks before it acts. pi has no such choice, so no field is shown
+for it.
+
+| Mode | Meaning |
+|---|---|
+| the account's own | Nothing is sent: the tool starts as the account is set up, which may be any mode. |
+| manual | Asks before edits, commands and network use. |
+| plan | Read-only until you approve a plan. |
+| acceptEdits | Edits files and runs common file commands without asking. |
+| auto | A classifier reviews each action instead of you. It does not work with every model, and Archeus says so before the start. |
+
+`bypassPermissions` and `dontAsk` are not offered and are refused.
+
+The mode is kept with the session, shown on its page and used again on resume
+unless you pick another (in the terminal client, **P** resumes with another). A
+hand-off to the same tool keeps it too.
+
+A resume or a hand-off gives the tool a text to read, and it starts on it before
+anyone is at the terminal. So from another device (a paired phone) you cannot do
+either with `acceptEdits` or `auto`: pick manual or plan, or do it on the
+computer that runs Archeus. A session held in manual or plan cannot be moved back
+to the account's own from there either. Starting a new session sends no text, so
+any offered mode can be picked from anywhere.
+
+### Presets
+
+**Recommended**, **Cheap & fast**, **Deep reasoning** and **Max capability** fill
+the model and the effort, which you can still change. Only those whose model and
+effort are offered now are shown. A preset sets no model for sub-agents. In the
+terminal client, type the preset's name in the **Preset** field; a model or
+effort you also type wins.
 
 ## Saved file versions
 

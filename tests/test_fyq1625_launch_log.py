@@ -19,7 +19,7 @@ class _Boom:
 
 def test_a_failed_launch_is_logged_with_the_session_id(monkeypatch, caplog):
     s = SimpleNamespace(id='ses_9', launch_seq=1, harness_id='h', cwd='C:/x', project_id=None,
-                        model=None, effort=None, last_request=None, provider_session_ref=None)
+                        model=None, effort=None, permission_mode=None, last_request=None, provider_session_ref=None)
     sv = object.__new__(svc.SessionService)
     sv.adapters = {'h': _Boom()}
     sv.system = None

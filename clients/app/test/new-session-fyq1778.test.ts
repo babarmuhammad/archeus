@@ -11,16 +11,16 @@ const tool = (id: string, installed = true, capabilities = ['interactive']) =>
   ({ id, installed, capabilities, models: [{ id: 'big' }, { id: 'small', efforts: ['low'] }], efforts: ['low', 'high'] }) as unknown as Harness;
 
 test('the chosen tool, account, model and effort are the body, for the project', () => {
-  assert.deepEqual(launchBody(project, { harness: 'claude_code', account: 'acc_1', model: 'big', effort: 'high', folder: '/work/two' }, 'k1'), {
+  assert.deepEqual(launchBody(project, { harness: 'claude_code', account: 'acc_1', model: 'big', effort: 'high', mode: '', folder: '/work/two' }, 'k1'), {
     harness_id: 'claude_code', cwd: '/work/two', launch: true, project_id: 'prj_1',
-    account_id: 'acc_1', model: 'big', effort: 'high', idempotency_key: 'k1',
+    account_id: 'acc_1', model: 'big', effort: 'high', permission_mode: null, idempotency_key: 'k1',
   });
 });
 
 test('a default is sent as not chosen, in the project’s first folder', () => {
-  assert.deepEqual(launchBody(project, { harness: 'claude_code', account: '', model: '', effort: '', folder: '' }, 'k2'), {
+  assert.deepEqual(launchBody(project, { harness: 'claude_code', account: '', model: '', effort: '', mode: '', folder: '' }, 'k2'), {
     harness_id: 'claude_code', cwd: '/work/one', launch: true, project_id: 'prj_1',
-    account_id: null, model: null, effort: null, idempotency_key: 'k2',
+    account_id: null, model: null, effort: null, permission_mode: null, idempotency_key: 'k2',
   });
 });
 

@@ -394,6 +394,8 @@ def test_T13_a_hand_off_asks_for_the_harness_and_keeps_every_field_separate(core
     press(app, 'enter')
     assert 'required' in plain(app) and not s.posts          # nothing sent without it
     press(app, *'fake', 'enter', 'enter', *'fake-model', 'enter', 'enter')
+    if app.mode:        # the permission mode, asked only where an installed tool has modes
+        press(app, 'enter')
     ((path, body),) = s.posts
     assert path == '/v1/sessions/%s/handoff' % sid
     assert (body['harness_id'], body['account_id'], body['model']) == ('fake', None,

@@ -611,6 +611,18 @@ export interface Harness {
   enforcement?: string | null;
   structured_output?: string | null;
   models: Record<string, unknown>[];
+  permission_modes?: {
+    id: string;
+    name: string;
+    meaning: string;
+    not_for: string[];
+  }[];
+  presets?: {
+    name: string;
+    meaning: string;
+    model: string;
+    effort: string;
+  }[];
   execution: boolean;
   calls: boolean;
   unprobed?: boolean;
@@ -1422,6 +1434,7 @@ export interface Session {
   mission_id?: string | null;
   model?: string | null;
   effort?: string | null;
+  permission_mode?: string | null;
   handoff_from_session_id?: string | null;
   last_seen_seq: number;
   launch_seq?: number;
@@ -1786,6 +1799,7 @@ export interface SetProjectDefaultsRequest {
     account_id?: string | null;
     model?: string | null;
     effort?: string | null;
+    permission_mode?: string | null;
   } | null;
   expected_version: number | null;
   idempotency_key: string;
@@ -2002,6 +2016,7 @@ export interface CreateSessionRequest {
   mission_id?: string | null;
   model?: string | null;
   effort?: string | null;
+  permission_mode?: string | null;
   idempotency_key: string;
 }
 
@@ -2009,6 +2024,7 @@ export interface ResumeSessionRequest {
   request_id: string;
   model?: string | null;
   effort?: string | null;
+  permission_mode?: string | null;
   deliver_brief?: boolean | null;
   idempotency_key: string;
 }
@@ -2019,6 +2035,7 @@ export interface HandoffSessionRequest {
   account_id?: string | null;
   model?: string | null;
   effort?: string | null;
+  permission_mode?: string | null;
   reason?: string | null;
   idempotency_key: string;
 }
