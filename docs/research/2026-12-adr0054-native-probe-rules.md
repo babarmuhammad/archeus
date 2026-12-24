@@ -562,6 +562,15 @@ What it does not show: more than one turn or one request at a time, tool calls, 
 
 ---
 
+**Result, 2026-12-24: INCONCLUSIVE.** One run under these rules, at commit `c88032c36`, on Windows build 26300, helper SHA-256 `58fe3c7edb8749d5196ea8232ed53136754a05fe2e3f896f00dd8444c0f26d41`. The self check ran once before it and passed.
+
+- In the container: reading and writing the hard link, reading O by its own path and reading it through the junction were all refused with 5. The plain file in W was read and written. The host saw that marker and none in O.
+- The gate listed the hard link and nothing else. `recheck_execution` and `scan_grants` refused W with the link and with the junction alone, and passed the clean folder.
+- The control outside the container did not end within 30 seconds and left no report. Without it, the refusals are not shown to come from the container, so the run is inconclusive. The cause is not known.
+- Everything was removed, the snapshot and the access list of the probe root were unchanged.
+
+This run is not repeated without the owner's word (section 8.2). Nothing is switched on or off because of it.
+
 ## 8. Session order and stop rules
 
 ### 8.1 Order
