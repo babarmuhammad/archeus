@@ -926,7 +926,8 @@ def test_the_guarded_project_git_call_carries_the_whole_pin(tmp_path, monkeypatc
     frozen = sys.platform == 'win32'
     metadata = ['--git-dir=' + gitdir, '--work-tree=' + root] if frozen else []
     assert argv == [exe, '--no-replace-objects'] + [x for c in pins for x in ('-c', c)] + (
-        metadata + ['status', '--porcelain'])
+        metadata + ['status', '--ignore-submodules=dirty', '--untracked-files=normal',
+                    '--porcelain'])
     platform = {k for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
     assert {k: env[k] for k in platform} == {k: os.environ[k] for k in platform}
     expected = {
