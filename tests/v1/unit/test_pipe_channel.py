@@ -240,6 +240,24 @@ def test_a_request_over_its_limit_is_cut_and_its_later_frames_are_dropped(channe
     assert relay.answer(2) == (b'<ok>', P.END)
 
 
+@pytest.mark.parametrize('more', [b'late', b'far more than the limit'])
+def test_what_comes_after_the_end_of_a_request_is_no_part_of_it(channel, more):
+    go = threading.Event()
+
+    def serve(rfile, write, abort):
+        first = rfile.read(1)
+        assert go.wait(WAIT)
+        write(first + rfile.read())
+    _, relay = channel(serve, request_bytes=10)
+    relay.ask(1, b'whole')
+    relay.send(P.DATA, 1, more)
+    relay.send(P.OPEN, 2)                   # read after it: by its answer the data has arrived
+    relay.send(P.RESET, 2)
+    relay.answer(2)
+    go.set()
+    assert relay.answer(1) == (b'whole', P.END)
+
+
 def test_what_follows_the_request_does_not_hold_up_the_others(channel):
     """serve reads its request and no further; more bytes on that stream wait for nobody."""
     go = threading.Event()

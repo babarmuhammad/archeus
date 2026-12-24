@@ -51,6 +51,8 @@ class _Request(io.RawIOBase):
     def feed(self, data):
         """False once more has arrived than any request may hold."""
         with self._change:
+            if self._ended:                 # the relay said that was all of it
+                return True
             self._got += len(data)
             if self._got > self._limit:
                 return False
