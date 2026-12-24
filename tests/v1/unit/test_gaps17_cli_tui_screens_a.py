@@ -131,7 +131,8 @@ def test_project_page_without_repositories_key_shows_no_repository(ep):
     app = FakeApp({ep.get_project(PID): {'name': 'Demo', 'root_paths': []}})
     doc = FakeDoc(app)
     SC.project_page(app, doc, PID)
-    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Defaults', 'CLAUDE.md']     # no repository heading
+    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Defaults', 'What Claude Code loads here',
+                                                     'CLAUDE.md']     # no repository heading
     assert doc.title == 'Demo'
 
 

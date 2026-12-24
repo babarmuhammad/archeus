@@ -308,6 +308,10 @@ class endpoints:
         return _path('/v1/projects/{id}/claude-md', id_) + _q((('version', version),))
 
     @staticmethod
+    def get_loaded_claude_md(id_, *, account=None):
+        return _path('/v1/projects/{id}/claude-md/loaded', id_) + _q((('account', account),))
+
+    @staticmethod
     def save_project_claude_md(id_):
         return _path('/v1/projects/{id}/claude-md', id_)
 

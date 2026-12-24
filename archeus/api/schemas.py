@@ -726,6 +726,31 @@ TYPES = {
                                                      'text': {'type': 'string'}},
                     'required': ['id', 'text']}},
         'required': ['exists', 'hash', 'size', 'text', 'parts', 'imports', 'versions']},
+    # which CLAUDE.md files a session in a project loads; `exists` is null when the place
+    # was not looked at, and `unread` says why
+    'LoadedClaudeMd': {'type': 'object', 'properties': {
+        'files': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'kind': {'type': 'string', 'enum': ['account', 'parent', 'project', 'local']},
+            'account': {'type': 'string', 'nullable': True}, 'path': {'type': 'string'},
+            'editable': {'type': 'boolean'},
+            'exists': {'type': 'boolean', 'nullable': True},
+            'size': {'type': 'integer', 'nullable': True},
+            'tokens': {'type': 'integer', 'nullable': True},
+            'unread': {'type': 'string', 'nullable': True,
+                       'enum': ['link', 'too_large', 'network', 'no_permission', 'not_a_file',
+                                'unreadable', 'time']},
+            'imports': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                'name': {'type': 'string'}, 'exists': {'type': 'boolean', 'nullable': True}},
+                'required': ['name', 'exists']}},
+            'more_imports': {'type': 'integer'}},
+            'required': ['kind', 'account', 'path', 'editable', 'exists', 'size', 'tokens',
+                         'unread', 'imports', 'more_imports']}},
+        'more_files': {'type': 'integer'}, 'cut': {'type': 'boolean'},
+        'tokens': {'type': 'integer'}, 'per_account': {'type': 'boolean'},
+        'limits': {'type': 'object', 'properties': {
+            'files': {'type': 'integer'}, 'imports': {'type': 'integer'},
+            'seconds': {'type': 'number'}}, 'required': ['files', 'imports', 'seconds']}},
+        'required': ['files', 'more_files', 'cut', 'tokens', 'per_account', 'limits']},
     'ClaudeMdSaved': {'type': 'object', 'properties': {
         'hash': {'type': 'string'}, 'size': {'type': 'integer'}, 'changed': {'type': 'boolean'}},
         'required': ['hash', 'size', 'changed']},

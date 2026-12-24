@@ -383,6 +383,10 @@ FYQ1782 = {
 FYQ1788 = {('POST', '/v1/projects/{id}/defaults', 'admin', 'required')}   # ADR-0041 §4
 
 
+#: fyq1796 (p22 row 22): which CLAUDE.md files a session loads, scoped as the file itself
+FYQ1796 = {('GET', '/v1/projects/{id}/claude-md/loaded', 'admin', None)}
+
+
 def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     """L2, and P9's E4 / P10's / P11's / P12's / P13's / P14's / P15's boundary:
     no `retry` (P12 did not build it, p12-design-gate D17), no event append or
@@ -392,7 +396,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788)
+              | FYQ1788 | FYQ1796)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

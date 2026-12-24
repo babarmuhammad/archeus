@@ -716,6 +716,15 @@ def get_project_claude_md(req):
                                       project_id=req.params['id'])
 
 
+def get_loaded_claude_md(req):
+    """Which CLAUDE.md files a session in this project loads: names, sizes and imports,
+    never their text."""
+    _loopback(req)
+    with req.api.db.read() as conn:
+        return 200, instructions.loaded(conn, req.params['id'], _one(req.query, 'account'),
+                                        homes=_read_homes(req, conn))
+
+
 def save_project_claude_md(req):
     _loopback(req)
     b = req.body
@@ -1575,6 +1584,8 @@ ROUTES = (
           schemas.RESTORE_CLAUDE_MD, 'ClaudeMdSaved'),
     Route('GET', '/v1/projects/{id}/claude-md', get_project_claude_md, 'admin', None, None,
           'ClaudeMd'),
+    Route('GET', '/v1/projects/{id}/claude-md/loaded', get_loaded_claude_md, 'admin', None,
+          None, 'LoadedClaudeMd'),
     Route('POST', '/v1/projects/{id}/claude-md', save_project_claude_md, 'admin', 'required',
           schemas.SAVE_CLAUDE_MD, 'ClaudeMdSaved'),
     Route('POST', '/v1/projects/{id}/claude-md/restore', restore_project_claude_md, 'admin',
@@ -1741,6 +1752,7 @@ _NAMED = {
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
+        'GET /v1/projects/{id}/claude-md/loaded',
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/projects/{id}/defaults',
         'POST /v1/opt-ins', 'POST /v1/automations',
@@ -1769,6 +1781,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/opt-ins/available': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),
          '/v1/projects/{id}/claude-md': ('version',),
+         '/v1/projects/{id}/claude-md/loaded': ('account',),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),
          '/v1/metrics': ('days',),
          '/v1/usage': ('by',),

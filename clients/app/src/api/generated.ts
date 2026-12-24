@@ -821,6 +821,33 @@ export interface LoadableItem {
   opt_in_id: string | null;
 }
 
+export interface LoadedClaudeMd {
+  files: Array<{
+    kind: 'account' | 'parent' | 'project' | 'local';
+    account: string | null;
+    path: string;
+    editable: boolean;
+    exists: boolean | null;
+    size: number | null;
+    tokens: number | null;
+    unread: 'link' | 'too_large' | 'network' | 'no_permission' | 'not_a_file' | 'unreadable' | 'time' | null;
+    imports: Array<{
+      name: string;
+      exists: boolean | null;
+    }>;
+    more_imports: number;
+  }>;
+  more_files: number;
+  cut: boolean;
+  tokens: number;
+  per_account: boolean;
+  limits: {
+    files: number;
+    imports: number;
+    seconds: number;
+  };
+}
+
 export interface Meeting {
   id: string;
   name: string;
@@ -2229,6 +2256,7 @@ export const paths = {
   listUpdates: () => '/v1/updates',
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   getProjectClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md' + qs(query),
+  getLoadedClaudeMd: (id: string, query: { account?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md/loaded' + qs(query),
   listOptIns: () => '/v1/opt-ins',
   listLoadable: (query: { owner?: string } = {}) => '/v1/opt-ins/available' + qs(query),
   getExecution: (id: string) => '/v1/executions/' + seg(id),
@@ -2402,6 +2430,8 @@ export const api = {
     send<ClaudeMdSaved>('POST', '/v1/accounts/' + seg(id) + '/claude-md/restore', body),
   getProjectClaudeMd: (send: Send, id: string, query: { version?: string } = {}) =>
     send<ClaudeMd>('GET', paths.getProjectClaudeMd(id, query)),
+  getLoadedClaudeMd: (send: Send, id: string, query: { account?: string } = {}) =>
+    send<LoadedClaudeMd>('GET', paths.getLoadedClaudeMd(id, query)),
   saveProjectClaudeMd: (send: Send, id: string, body: SaveProjectClaudeMdRequest) =>
     send<ClaudeMdSaved>('POST', '/v1/projects/' + seg(id) + '/claude-md', body),
   restoreProjectClaudeMd: (send: Send, id: string, body: RestoreProjectClaudeMdRequest) =>

@@ -951,10 +951,12 @@ def project_page(app, doc, pid):
         doc.hint('This client does not hold the \u201cadmin\u201d scope, so it cannot read or '
                  'change a CLAUDE.md.')
     else:
+        claude_md_loaded(app, doc, pid)
         claude_md_file(app, doc, 'CLAUDE.md', endpoints.get_project_claude_md(pid),
                        functools.partial(endpoints.get_project_claude_md, pid),
                        endpoints.restore_project_claude_md(pid),
                        'This project has no CLAUDE.md yet.',
+                       also=[endpoints.get_loaded_claude_md(pid)],
                        note='Of the first root. Edit it in the app. It belongs to your repository: '
                             'a restore is an uncommitted change of yours, and Archeus commits '
                             'nothing.')
@@ -1249,7 +1251,67 @@ def instructions(app, doc):
                        endpoints.restore_claude_md(aid), 'This account has no CLAUDE.md yet.')
 
 
-def claude_md_file(app, doc, title, path, at, restore, none, note=None):
+UNREAD = {'link': 'a link or junction: not followed',
+          'too_large': 'larger than 256 KiB: not read',
+          'network': 'on a network or device path: not looked at',
+          'no_permission': 'no permission to read it', 'not_a_file': 'not an ordinary file',
+          'unreadable': 'cannot be read', 'time': 'not looked at: the time limit ran out'}
+KIND = {'account': 'Account file', 'parent': 'Parent folder', 'project': 'Project',
+        'local': 'Local'}
+
+
+def claude_md_loaded(app, doc, pid):
+    """Which CLAUDE.md files a session in the project loads (fyq1796), never their text."""
+    path = endpoints.get_loaded_claude_md(pid)
+    doc.h('What Claude Code loads here' + fresh(app, path))
+    got = doc.load(path, 'the list')
+    if got is None:
+        return
+    doc.hint('A session you start yourself in the first folder of this project reads these, '
+             'broadest first. Runs that Archeus starts load only the settings sources you '
+             'switched on.')
+    # a folder above the project rarely has one: the empty places are counted, not listed
+    shown = [f for f in got['files'] if f['kind'] != 'parent' or f['exists'] or f['unread']]
+    for f in shown:
+        who = KIND[f['kind']] + (' \u00b7 ' + f['account'] if f['account'] is not None else '')
+        doc.add('  ' + T(app, who, bold=True) + '  ' + T(app, f['path'], 'text-2'))
+        size = None if f['size'] is None else '{:,} bytes'.format(f['size'])
+        if f['unread']:
+            said = ' \u00b7 '.join(x for x in (UNREAD[f['unread']], size) if x)
+        elif f['exists']:
+            said = '%s \u00b7 about %s tokens' % (size, '{:,}'.format(f['tokens']))
+        else:
+            said = 'not there'
+        if f['editable']:
+            said += ' \u00b7 shown below; edit it in the app'
+        doc.add('    ' + T(app, said, 'text-2'))
+        for m in f['imports']:
+            doc.add('      ' + T(app, 'imports %s: %s' % (m['name'], {
+                True: 'there', False: 'missing', None: 'not looked at'}[m['exists']])))
+        if f['more_imports']:
+            doc.add('      ' + T(app, 'and %d more imports, not listed' % f['more_imports'],
+                                 'text-2'))
+    if not any(f['kind'] == 'account' for f in got['files']):
+        doc.hint('No Claude Code account is registered, so no account file is listed.')
+    if len(got['files']) > len(shown):
+        doc.hint('%d more places in parent folders have no file.' % (len(got['files']) - len(shown)))
+    doc.add('  ' + T(app, 'About %s tokens in the files read%s. An estimate; imports are not '
+                     'counted.' % ('{:,}'.format(got['tokens']),
+                                   ', plus the account file of the account a session uses'
+                                   if got['per_account'] else '')))
+    limits = got['limits']
+    if got['cut']:
+        doc.hint('The time limit ran out: some were not looked at.')
+    if got['more_files']:
+        doc.hint('%d parent-folder places past the limit of %d are left out.'
+                 % (got['more_files'], limits['files']))
+    doc.hint('Claude Code\u2019s files only: Codex and pi read their own. Files under '
+             '.claude/rules are loaded too and are not listed. An import inside an imported '
+             'file is not followed. At most %d files, %d imports of each and %g seconds are '
+             'looked at.' % (limits['files'], limits['imports'], limits['seconds']))
+
+
+def claude_md_file(app, doc, title, path, at, restore, none, note=None, also=()):
     """One CLAUDE.md, an account's or a project's: each part with its estimated cost,
     then the kept versions."""
     doc.h(title + fresh(app, path))
@@ -1288,7 +1350,7 @@ def claude_md_file(app, doc, title, path, at, restore, none, note=None):
                                                              '{:,}'.format(v['size']))),
                 acts=[Act('V', 'Hide' if shown else 'View', 'admin', view,
                           sent='Hidden.' if shown else 'Shown.', ident='claude-md-view:' + vid),
-                      Act('R', 'Restore', 'admin', put_back, reread=[path],
+                      Act('R', 'Restore', 'admin', put_back, reread=[path, *also],
                           confirm='Put this version back? The file as it is now is kept as '
                                   'an earlier version, so you can undo it.',
                           ident='claude-md-restore:' + vid)])

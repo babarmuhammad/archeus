@@ -43,7 +43,7 @@ def test_create_read_by_part_save_and_restore(browser, core, tmp_path, monkeypat
     assert 'tokens' in tool.inner_text()
     tool.locator('summary').click()
     assert 'tree row' in tool.locator('pre').inner_text()
-    page.get_by_text('Not counted').wait_for()
+    page.get_by_text('Not counted, the files').wait_for()
     assert page.evaluate('() => document.documentElement.scrollWidth <= innerWidth')
     _shot(page, name + '-project-claude-md')
 

@@ -161,7 +161,7 @@ QUERY_TYPES = {'state': "Mission['state']", 'after': 'number', 'limit': 'number'
                # a parameter named like another route's is typed by its own route
                'mission': 'string', 'stage': 'string', 'days': 'number',
                'from': 'number', 'offset': 'number', 'before': 'number', 'depth': 'number', 'focus': 'string',
-               'version': 'string', 'owner': 'string', 'text': 'string',
+               'version': 'string', 'owner': 'string', 'text': 'string', 'account': 'string',
                'file': 'string', 'from_v': 'number', 'to_v': 'number',
                'folder': 'string', 'deleted': 'boolean',
                'by': "'account' | 'mission' | 'pass' | 'project' | 'day'",

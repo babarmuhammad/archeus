@@ -3,7 +3,7 @@
 // memory on this screen. Unsaved edits outlive leaving the section, and closing
 // the page asks first.
 import { useEffect, useReducer, useState } from 'react';
-import { paths, api, type AccountList, type ClaudeMd } from '../api/generated.ts';
+import { paths, api, type AccountList, type ClaudeMd, type LoadedClaudeMd } from '../api/generated.ts';
 import { store, useRead } from '../data/cache.ts';
 import { explain } from '../data/commands.ts';
 import { send } from '../data/core.ts';
@@ -56,17 +56,106 @@ export function ProjectInstructions({ id, root }: { id: string; root: string }) 
   const { me, can } = useMe();
   if (!me) return <Skeleton what="this client" />;
   return (
-    <Section title="CLAUDE.md">
-      {can('admin') ? (
-        <>
-          <p className="hint instructions-note">
-            Claude Code loads <span className="mono">CLAUDE.md</span> from <span className="mono">{root}</span> in every session of this project. It belongs to your repository: a save or a restore is an uncommitted change of yours, and Archeus commits nothing.
-          </p>
-          <File key={id} owner={project(id)} />
-        </>
-      ) : (
-        <Empty>This client does not hold the “admin” scope, so it cannot read or change a CLAUDE.md.</Empty>
-      )}
+    <>
+      {can('admin') ? <Loaded key={id} id={id} /> : null}
+      <Section title="CLAUDE.md">
+        {can('admin') ? (
+          <div id={EDITOR}>
+            <p className="hint instructions-note">
+              Claude Code loads <span className="mono">CLAUDE.md</span> from <span className="mono">{root}</span> in every session of this project. It belongs to your repository: a save or a restore is an uncommitted change of yours, and Archeus commits nothing.
+            </p>
+            <File key={id} owner={project(id)} />
+          </div>
+        ) : (
+          <Empty>This client does not hold the “admin” scope, so it cannot read or change a CLAUDE.md.</Empty>
+        )}
+      </Section>
+    </>
+  );
+}
+
+const EDITOR = 'project-claude-md';
+
+type LoadedFile = LoadedClaudeMd['files'][number];
+
+const UNREAD: Record<NonNullable<LoadedFile['unread']>, string> = {
+  link: 'a link or junction: not followed',
+  too_large: 'larger than 256 KiB: not read',
+  network: 'on a network or device path: not looked at',
+  no_permission: 'no permission to read it',
+  not_a_file: 'not an ordinary file',
+  unreadable: 'cannot be read',
+  time: 'not looked at: the time limit ran out',
+};
+
+const KIND = { account: 'Account file', parent: 'Parent folder', project: 'Project', local: 'Local' } as const;
+
+function about(f: LoadedFile) {
+  const size = f.size === null ? null : `${f.size.toLocaleString('en-US')} bytes`;
+  if (f.unread) return [UNREAD[f.unread], size].filter(Boolean).join(' · ');
+  return f.exists ? `${size} · ${tokens(f.tokens ?? 0)}` : 'not there';
+}
+
+/** Which CLAUDE.md files a session here loads (fyq1796): read only, never their text. */
+function Loaded({ id }: { id: string }) {
+  const path = paths.getLoadedClaudeMd(id);
+  const s = useRead<LoadedClaudeMd>(path);
+  useReread(path);
+  return (
+    <Section title="What Claude Code loads here">
+      <Fresh snap={s} />
+      <Loadable snap={s} what="the list">
+        {(d) => {
+          // a folder above the project rarely has one: the empty places are counted, not listed
+          const shown = d.files.filter((f) => f.kind !== 'parent' || f.exists || f.unread);
+          const none = d.files.length - shown.length;
+          return (
+            <div className="instructions loaded">
+              <p className="hint">
+                A session you start yourself in the first folder of this project reads these, broadest first. Runs that Archeus starts load only the settings sources you switched on.
+              </p>
+              <ul className="list">
+                {shown.map((f, i) => (
+                  <li key={i} data-kind={f.kind}>
+                    <p>
+                      <strong>{f.account === null ? KIND[f.kind] : `${KIND[f.kind]} · ${f.account}`}</strong> <span className="mono">{f.path}</span>
+                    </p>
+                    <p className="hint">{about(f)}</p>
+                    {f.imports.length ? (
+                      <ul className="list">
+                        {f.imports.map((m, n) => (
+                          <li key={n}>
+                            <p>
+                              imports <span className="mono">{m.name}</span>: {m.exists === null ? 'not looked at' : m.exists ? 'there' : 'missing'}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {f.more_imports ? <p className="hint">and {f.more_imports} more imports, not listed</p> : null}
+                    {f.editable ? (
+                      <button type="button" className="btn secondary" onClick={() => document.getElementById(EDITOR)?.querySelector('textarea')?.focus()}>
+                        Edit this file below
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {d.files.some((f) => f.kind === 'account') ? null : <p className="hint">No Claude Code account is registered, so no account file is listed.</p>}
+              {none ? <p className="hint">{none} more places in parent folders have no file.</p> : null}
+              <p>
+                <strong>{tokens(d.tokens).replace('about', 'About')}</strong> in the files read
+                {d.per_account ? ', plus the account file of the account a session uses' : ''}. An estimate; imports are not counted.
+              </p>
+              {d.cut ? <p className="unavailable">The time limit ran out: some were not looked at.</p> : null}
+              {d.more_files ? <p className="unavailable">{d.more_files} parent-folder places past the limit of {d.limits.files} are left out.</p> : null}
+              <p className="hint">
+                Claude Code’s files only: Codex and pi read their own. Files under <span className="mono">.claude/rules</span> are loaded too and are not listed. An import inside an imported file is not followed. At most {d.limits.files} files, {d.limits.imports} imports of each and {d.limits.seconds} seconds are looked at.
+              </p>
+            </div>
+          );
+        }}
+      </Loadable>
     </Section>
   );
 }
@@ -106,16 +195,22 @@ function Accounts() {
   );
 }
 
-function File({ owner }: { owner: Owner }) {
-  const path = owner.path;
-  const s = useRead<ClaudeMd>(path);
-  // the file is edited outside Archeus too: read it again on opening and on coming back
+/** These files are edited outside Archeus too: read again on opening and on coming back. */
+function useReread(path: string) {
   useEffect(() => {
     const again = () => void store.fetch(path);
     again();
     addEventListener('focus', again);
     return () => removeEventListener('focus', again);
   }, [path]);
+}
+
+/** What a save or a restore makes stale. */
+const stale = (owner: Owner) => (owner.project ? [owner.path, paths.getLoadedClaudeMd(owner.id)] : [owner.path]);
+
+function File({ owner }: { owner: Owner }) {
+  const s = useRead<ClaudeMd>(owner.path);
+  useReread(owner.path);
   return (
     <>
       <Fresh snap={s} />
@@ -133,7 +228,7 @@ function File({ owner }: { owner: Owner }) {
 
 // One button per command, each naming its own call: the design gate reads the command from here.
 function SaveButton({ owner, disabled, body, saved }: { owner: Owner; disabled: string | null; body: { base_hash: string; text: string }; saved: (hash: string) => Promise<void> }) {
-  const shared = { scope: 'admin' as const, kind: 'primary' as const, disabled, sig: `${body.base_hash}\n${body.text}`, reread: [owner.path] };
+  const shared = { scope: 'admin' as const, kind: 'primary' as const, disabled, sig: `${body.base_hash}\n${body.text}`, reread: stale(owner) };
   const done = (out: { hash: string }) => saved(out.hash);
   return owner.project ? (
     <ActionButton label="Save" {...shared} run={(key) => api.saveProjectClaudeMd(send(), owner.id, { ...body, idempotency_key: key }).then(done)} />
@@ -148,7 +243,7 @@ function RestoreButton({ owner, disabled, body }: { owner: Owner; disabled: stri
     disabled,
     confirm: 'Put this version back? The file as it is now is kept as an earlier version, so you can undo it. Machine-written blocks stay as they are now.',
     sig: `${body.base_hash} ${body.version}`,
-    reread: [owner.path],
+    reread: stale(owner),
   };
   return owner.project ? (
     <ActionButton label="Restore" {...shared} run={(key) => api.restoreProjectClaudeMd(send(), owner.id, { ...body, idempotency_key: key })} />

@@ -24,12 +24,15 @@ import time
 
 from claude_sessions.lexical import tokens_estimate
 
-from ...infra import paths
+from ...harnesses import sources
+from ...infra import folders, paths
 from ...infra.db import rows
 from ..domain import entities
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..redact import redact
 from . import errors, lifecycle
+from .public import scrub_text
 
 NAME = 'CLAUDE.md'
 MAX_BYTES = 256 * 1024
@@ -47,6 +50,12 @@ _WRITING = threading.Lock()
 #: can move (a tool's block is guarded regardless: the save is refused instead)
 MATCH_LINES = 6_000
 MATCH_BUDGET = 100_000
+#: what one answer of `loaded` looks at: files, imports of one file, seconds in all
+MAX_FILES = 100
+MAX_IMPORTS = 30
+SECONDS = 2.0
+#: a reparse point with this bit stands for another path: a symlink, a junction, a mount
+_SURROGATE = 0x20000000
 VERSION = re.compile(r'[0-9]{20}-[0-9a-f]{64}')
 #: a marker on a line of its own. Every block a program rewrites; the person's
 #: own ARCHEUS:KEEP fence is not one
@@ -75,14 +84,22 @@ def _entity(conn, owner):
     return row.entity
 
 
-def _account_home(a):
-    if a.harness_id != 'claude_code' or a.node_id is not None:
+def _has_claude_md(a):
+    return a.harness_id == 'claude_code' and a.node_id is None
+
+
+def _home_path(a):
+    """The account's login folder as text: nothing is looked at."""
+    if not _has_claude_md(a):
         _refuse('only a Claude Code account on this computer has a CLAUDE.md')
     if a.home_ref:
-        home = os.path.abspath(os.path.expanduser(a.home_ref))
-    else:
-        from claude_sessions import config      # the default login, as the adapter resolves it
-        home = os.path.abspath(config.resolve_config_dir(None))
+        return os.path.abspath(os.path.expanduser(a.home_ref))
+    from claude_sessions import config          # the default login, as the adapter resolves it
+    return os.path.abspath(config.resolve_config_dir(None))
+
+
+def _account_home(a):
+    home = _home_path(a)
     if not os.path.isdir(home):
         _refuse('the login folder of this account does not exist on this computer')
     return home
@@ -470,3 +487,155 @@ def read(conn, account_id=None, version=None, *, project_id=None):
     if version is not None:
         out['version'] = {'id': version, 'text': _lf(_text(_stored_bytes(owner.id, version))[1])}
     return out
+
+
+def _look(path):
+    """(lstat of *path*, None), (None, None) when there is nothing, or (None, why it is
+    not looked at). Every part is read before the next, so no link or junction is followed."""
+    if folders._away(path):
+        return None, 'network'
+    drive, rest = os.path.splitdrive(path)
+    at, st = drive + os.sep, None
+    for part in rest.replace(os.altsep or os.sep, os.sep).split(os.sep):
+        if not part:
+            continue
+        at = os.path.join(at, part)
+        try:
+            st = os.lstat(at)
+        except (FileNotFoundError, NotADirectoryError):
+            return None, None
+        except PermissionError:
+            return None, 'no_permission'
+        except (OSError, ValueError):
+            return None, 'unreadable'
+        if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_reparse_tag', 0) & _SURROGATE:
+            return None, 'link'
+    return st, None
+
+
+def _within(path, roots):
+    here = os.path.normcase(path)
+    return any(here.startswith(os.path.join(os.path.normcase(os.path.normpath(r)), ''))
+               for r in roots)
+
+
+def _import_path(name, folder):
+    """The path an import names, or None when its text alone says not to look."""
+    if len(name) > 1024 or '\0' in name:
+        return None
+    if name.startswith('~'):
+        if name[1:2] not in ('/', '\\'):
+            return None
+        name = os.path.expanduser('~') + name[1:]
+    if folders._away(name):
+        return None
+    drive, rest = os.path.splitdrive(name)
+    if ':' in rest or (drive and rest[:1] not in ('/', '\\')):
+        return None
+    # Windows drops a trailing dot or space and opens a device by its bare name
+    if any(x not in ('', '.', '..') and (x[-1] in '. ' or folders._DEVICE.match(x))
+           for x in re.split(r'[\\/]', rest)):
+        return None
+    return os.path.normpath(os.path.join(folder, name))
+
+
+def _import_exists(name, folder, roots):
+    """Whether the imported file is there; None when it is not looked at."""
+    path = _import_path(name, folder)
+    if path is None or not _within(path, roots):
+        return None
+    st, why = _look(path)
+    return None if why else st is not None and stat.S_ISREG(st.st_mode)
+
+
+def _loaded_file(path):
+    """(what one CLAUDE.md is, the names its text imports)."""
+    out = {'exists': None, 'size': None, 'tokens': None, 'unread': None}
+    st, why = _look(path)
+    if why:
+        return dict(out, unread=why), []
+    if st is None:
+        return dict(out, exists=False), []
+    out['exists'] = True
+    if not stat.S_ISREG(st.st_mode):
+        return dict(out, unread='not_a_file'), []
+    out['size'] = st.st_size
+    if st.st_size > MAX_BYTES:
+        return dict(out, unread='too_large'), []
+    # ponytail: a part swapped for a link between the walk and this open is followed; the
+    # answer holds no text, only a size, a count and the names after `@`
+    try:
+        with open(path, 'rb') as f:
+            data = f.read(MAX_BYTES + 1)
+    except PermissionError:
+        return dict(out, unread='no_permission'), []
+    except OSError:
+        return dict(out, unread='unreadable'), []
+    if len(data) > MAX_BYTES:
+        return dict(out, unread='too_large'), []
+    text = _lf(data.decode('utf-8-sig', 'replace'))
+    return dict(out, size=len(data), tokens=tokens_estimate(text)), _imports(text)
+
+
+def _candidates(accounts, root):
+    """[(kind, account, path)], broadest first: each account's own file, then what a run in
+    *root* discovers (`sources`), the farthest parent folder first."""
+    found = [('account', a, os.path.join(_home_path(a), NAME)) for a in accounts]
+    own = {os.path.normcase(p) for _k, _a, p in found}
+    mds, step = sources._claude_mds(root), len(sources._MDS)
+    for i in range(len(mds) - step, 0, -step):
+        found += [('parent', None, p) for _s, _l, p in mds[i:i + step]
+                  if os.path.normcase(p) not in own]
+    return found + [('local' if src == 'local' else 'project', None, p)
+                    for src, _l, p in mds[:step]]
+
+
+def loaded(conn, project_id, account_id=None, homes=None):
+    """The CLAUDE.md files a Claude Code session in the project's first root loads, and
+    whether what each imports is there. Never a file's text. `homes` masks the paths as
+    other reads do."""
+    project = _entity(conn, Ref('project', project_id))
+    if not project.root_paths:
+        _refuse('this project has no folder')
+    root = os.path.abspath(project.root_paths[0])
+    if account_id is None:
+        accounts = [r.entity for r in rows.where(conn, entities.Account)
+                    if _has_claude_md(r.entity)]
+    else:
+        accounts = [_entity(conn, Ref('account', account_id))]
+    account_homes = {a.id: _home_path(a) for a in accounts}
+    found = _candidates(accounts, root)
+    # over the limit, the farthest parent folders go first
+    spare = [i for i, c in enumerate(found) if c[0] == 'parent'][:max(0, len(found) - MAX_FILES)]
+    found = [c for i, c in enumerate(found) if i not in spare]
+
+    def shown(text):
+        return text if homes is None else scrub_text(redact(text), homes)
+
+    deadline = time.monotonic() + SECONDS
+    files, cut = [None] * len(found), False
+    # the person's own and the project's files before any parent folder's, nearest first
+    for i in sorted(range(len(found)), key=lambda i: (found[i][0] == 'parent', -i)):
+        kind, account, path = found[i]
+        if time.monotonic() > deadline:
+            cut = True
+            facts, names = {'exists': None, 'size': None, 'tokens': None, 'unread': 'time'}, []
+        else:
+            facts, names = _loaded_file(path)
+        roots = [root, *([account_homes[account.id]] if account else account_homes.values())]
+        imports = []
+        for name in names[:MAX_IMPORTS]:
+            late = time.monotonic() > deadline
+            cut = cut or late
+            imports.append({'name': shown(name)[:200], 'exists': None if late else
+                            _import_exists(name, os.path.dirname(path), roots)})
+        files[i] = dict(facts, kind=kind, account=account and account.label, path=shown(path),
+                        editable=kind == 'project' and path == os.path.join(root, NAME),
+                        imports=imports, more_imports=max(0, len(names) - MAX_IMPORTS))
+    # a session uses one account: with several, their files are not added together
+    per_account = len(accounts) > 1
+    return {'files': files, 'more_files': len(spare), 'cut': cut,
+            'tokens': sum(f['tokens'] or 0 for f in files
+                          if not (per_account and f['kind'] == 'account')),
+            'per_account': per_account,
+            'limits': {'files': MAX_FILES, 'imports': MAX_IMPORTS, 'seconds': SECONDS}}

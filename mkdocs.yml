@@ -146,6 +146,7 @@ nav:
       - Sessions and executions: v1/sessions.md
       - Disk clean-up: v1/disk-cleanup.md
       - Memory and knowledge: v1/knowledge.md
+      - Instructions (CLAUDE.md): v1/instructions.md
       - Phones and other computers: v1/devices.md
       - Accounts and usage: v1/accounts.md
       - Automations: v1/automations.md

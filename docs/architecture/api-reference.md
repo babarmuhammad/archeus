@@ -91,6 +91,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/accounts/{id}/claude-md` | admin | required | — | `SaveClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/accounts/{id}/claude-md/restore` | admin | required | — | `RestoreClaudeMdRequest` | `ClaudeMdSaved` |
 | GET | `/v1/projects/{id}/claude-md` | admin | — | `version` | — | `ClaudeMd` |
+| GET | `/v1/projects/{id}/claude-md/loaded` | admin | — | `account` | — | `LoadedClaudeMd` |
 | POST | `/v1/projects/{id}/claude-md` | admin | required | — | `SaveProjectClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/projects/{id}/claude-md/restore` | admin | required | — | `RestoreProjectClaudeMdRequest` | `ClaudeMdSaved` |
 | POST | `/v1/resource-policies/{id}` | admin | required | — | `SetResourcePolicyRequest` | `ResourcePolicy` |
@@ -1324,6 +1325,37 @@ interface LoadableItem {
   state: string;
   elsewhere: string | null;
   opt_in_id: string | null;
+}
+```
+
+### `LoadedClaudeMd`
+
+```ts
+interface LoadedClaudeMd {
+  files: Array<{
+    kind: 'account' | 'parent' | 'project' | 'local';
+    account: string | null;
+    path: string;
+    editable: boolean;
+    exists: boolean | null;
+    size: number | null;
+    tokens: number | null;
+    unread: 'link' | 'too_large' | 'network' | 'no_permission' | 'not_a_file' | 'unreadable' | 'time' | null;
+    imports: Array<{
+      name: string;
+      exists: boolean | null;
+    }>;
+    more_imports: number;
+  }>;
+  more_files: number;
+  cut: boolean;
+  tokens: number;
+  per_account: boolean;
+  limits: {
+    files: number;
+    imports: number;
+    seconds: number;
+  };
 }
 ```
 
