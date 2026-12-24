@@ -454,7 +454,7 @@ def constraints_moved(tx, *, actor, project_id, reason):
     validity ended): every CONSISTENT or DRIFTED repository was assessed against the old
     set, so it goes STALE. Returns the ids moved."""
     stale = []
-    for r in rows.repositories(tx.conn, project_id=project_id):
+    for r in rows.in_use(tx.where(entities.Repository, project_id=project_id)):
         if r.entity.architecture_state in ('CONSISTENT', 'DRIFTED'):
             lifecycle.fire(tx, entities.Repository, r.entity.id, 'constraints_changed',
                            actor=actor, reason=reason)

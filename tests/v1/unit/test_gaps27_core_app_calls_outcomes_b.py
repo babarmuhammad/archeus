@@ -193,7 +193,8 @@ def test_source_bytes_sums_the_latest_completed_inspection_of_every_repository(m
     tables = {
         'KnowledgeItem': [SimpleNamespace(project_id='p', state='CONFIRMED', title='abcd',
                                           text='')],
-        'Repository': [SimpleNamespace(id=r, project_id='p') for r in ('r1', 'r2', 'r3')],
+        'Repository': [SimpleNamespace(id=r, project_id='p', removed_at=None)
+                       for r in ('r1', 'r2', 'r3')],
         'RepositoryInspection': [
             SimpleNamespace(id='i1', repository_id='r1', state='COMPLETED', payload_sha256='a1'),
             SimpleNamespace(id='i2', repository_id='r2', state='COMPLETED', payload_sha256='a2'),

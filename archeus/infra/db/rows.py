@@ -184,10 +184,14 @@ def where(conn, cls, **eq):
     return [decode(cls, r) for r in _select(conn, cls, eq)]
 
 
+def in_use(found):
+    """The repositories in use among *found*. One whose folder was taken out of its project
+    (`removed_at`) keeps its row, because history names it, and is read only by its id."""
+    return [r for r in found if not r.entity.removed_at]
+
+
 def repositories(conn, **eq):
-    """The repositories in use. One whose folder was taken out of its project (`removed_at`)
-    keeps its row, because history names it, and is read only by its id."""
-    return [r for r in where(conn, entities.Repository, **eq) if not r.entity.removed_at]
+    return in_use(where(conn, entities.Repository, **eq))
 
 
 def listed(conn, cls, *, after_rowid=None, unreadable=None, **eq):

@@ -153,7 +153,8 @@ def env(monkeypatch):
 
 def repo(**kw):
     base = dict(id='repo-1', project_id='proj-1', workspace_id='ws-1', architecture_state='CONSISTENT',
-                last_inspection_id='ins-old', last_revision='rev-A', evaluated_against='tok-now')
+                last_inspection_id='ins-old', last_revision='rev-A', evaluated_against='tok-now',
+                removed_at=None)
     base.update(kw)
     return SimpleNamespace(**base)
 

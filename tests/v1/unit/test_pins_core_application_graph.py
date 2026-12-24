@@ -103,6 +103,9 @@ class Db:
     def where(self, conn, cls, **eq):
         return self._pick(cls, None, eq)
 
+    def repositories(self, conn, **eq):
+        return rowcodec.in_use(self.where(conn, E.Repository, **eq))
+
     def _pick(self, cls, entity_id, eq):
         kind = _snake(cls.__name__)
         names = {f.name for f in dataclasses.fields(cls)}

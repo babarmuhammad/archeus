@@ -467,7 +467,9 @@ def _counts(conn, project_id):
         'SELECT state, COUNT(*) FROM missions WHERE workspace_id = ? AND project_id = ? '
         'GROUP BY state ORDER BY state', (ids.GLOBAL_WORKSPACE, project_id)).fetchall())
     return {'missions': sum(states_.values()), 'mission_states': states_,
-            'repositories': len(rows.repositories(conn, project_id=project_id)),
+            # as `rows.in_use`, matched as text like the sessions below
+            'repositories': n('SELECT COUNT(*) FROM repositories WHERE project_id = ? AND body '
+                              'NOT LIKE \'%"removed_at": "%\'', project_id),
             # the body is matched as text (no json_extract: SQLite 3.31); a quote inside a
             # stored string is escaped, so only the field itself matches
             'sessions': n('SELECT COUNT(*) FROM sessions WHERE project_id = ? AND (mission_id '
