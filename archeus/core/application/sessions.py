@@ -566,8 +566,8 @@ def view(conn, session_id):
     out['version'] = row.version
     # what a delete would do now, for its confirmation; the delete decides again
     out['shared_conversation'] = _shared(row.entity, (
-        r.entity for r in rows.where(conn, entities.Session)))
-    out['targets'] = [r.entity.id for r in rows.where(
+        r.entity for r in rows.listed(conn, entities.Session)))
+    out['targets'] = [r.entity.id for r in rows.listed(
         conn, entities.Session, handoff_from_session_id=session_id)]
     lineage, cur = [], row.entity
     while cur.handoff_from_session_id is not None and len(lineage) < 50:

@@ -137,6 +137,22 @@ def test_over_http_the_record_says_beforehand_and_the_answer_says_after(core, tm
     assert [e['payload'] for e in events] == [KEPT]
 
 
+def test_a_record_that_cannot_be_read_does_not_hide_the_others(db):
+    from archeus.core.domain.events import new_event
+    good, bad = _row('/work', REF), _row('/work', 'other')
+    _seed(db, good, bad)
+
+    def garble(tx, *, actor):
+        tx.conn.execute('UPDATE sessions SET body = ? WHERE id = ?', ('{not json', bad.id))
+        tx.append(new_event('session.state_changed', Ref('session', bad.id), actor, payload={},
+                            workspace=ids.GLOBAL_WORKSPACE))
+    db.writer.execute(garble, {'actor': USER})
+    with db.read() as conn:
+        assert S.view(conn, good.id)['shared_conversation'] is False
+        with pytest.raises(ValueError):
+            S.view(conn, bad.id)
+
+
 # ── Q490 ────────────────────────────────────────────────────────────────────
 
 def test_control_adds_a_conversation_in_no_project_and_still_opens_nothing_there(x):  # noqa: F811
