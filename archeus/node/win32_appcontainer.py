@@ -7,11 +7,12 @@ import ctypes as c
 import types
 from functools import lru_cache
 
-from archeus.node.win32_mxc import (BOOL, DWORD, HANDLE, PTR, SIZE, ProcessInformation,
-                                    StartupInfoEx)
+from archeus.node.win32_mxc import (BOOL, DWORD, HANDLE, PTR, SIZE, FileTime,
+                                    ProcessInformation, StartupInfoEx)
 
 ATTR_HANDLE_LIST = 0x00020002
 ATTR_SECURITY_CAPABILITIES = 0x00020009
+ATTR_JOB_LIST = 0x0002000D
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 
 
@@ -50,6 +51,14 @@ SIGNATURES = {
         'DeleteAppContainerProfile': ([c.c_wchar_p], c.c_long),
         'GetAppContainerFolderPath': ([c.c_wchar_p, c.POINTER(c.c_wchar_p)], c.c_long),
     },
+    'advapi32': {
+        'ConvertSidToStringSidW': ([PTR, c.POINTER(PTR)], BOOL),
+        'ConvertStringSidToSidW': ([c.c_wchar_p, c.POINTER(PTR)], BOOL),
+        'FreeSid': ([PTR], PTR),
+    },
+    'ole32': {
+        'CoTaskMemFree': ([PTR], None),
+    },
     'kernel32': {
         'CreateJobObjectW': ([PTR, c.c_wchar_p], HANDLE),
         'SetInformationJobObject': ([HANDLE, c.c_int, PTR, DWORD], BOOL),
@@ -61,6 +70,15 @@ SIGNATURES = {
         'InitializeProcThreadAttributeList': ([PTR, DWORD, DWORD, c.POINTER(SIZE)], BOOL),
         'UpdateProcThreadAttribute': ([PTR, DWORD, SIZE, PTR, SIZE, PTR, PTR], BOOL),
         'DeleteProcThreadAttributeList': ([PTR], None),
+        'CreatePipe': ([c.POINTER(HANDLE), c.POINTER(HANDLE), PTR, DWORD], BOOL),
+        'SetHandleInformation': ([HANDLE, DWORD, DWORD], BOOL),
+        'CloseHandle': ([HANDLE], BOOL),
+        'LocalFree': ([PTR], PTR),
+        'GetProcessTimes': ([HANDLE] + [c.POINTER(FileTime)] * 4, BOOL),
+        'IsProcessInJob': ([HANDLE, HANDLE, c.POINTER(BOOL)], BOOL),
+        'WaitForSingleObject': ([HANDLE, DWORD], DWORD),
+        'GetExitCodeProcess': ([HANDLE, c.POINTER(DWORD)], BOOL),
+        'TerminateProcess': ([HANDLE, DWORD], BOOL),
     },
 }
 

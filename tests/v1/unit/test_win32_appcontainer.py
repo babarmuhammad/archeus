@@ -32,6 +32,23 @@ def expected(mod):
             'InitializeProcThreadAttributeList': ([PTR, DWORD, DWORD, c.POINTER(SIZE)], BOOL),
             'UpdateProcThreadAttribute': ([PTR, DWORD, SIZE, PTR, SIZE, PTR, PTR], BOOL),
             'DeleteProcThreadAttributeList': ([PTR], None),
+            'CreatePipe': ([c.POINTER(HANDLE), c.POINTER(HANDLE), PTR, DWORD], BOOL),
+            'SetHandleInformation': ([HANDLE, DWORD, DWORD], BOOL),
+            'CloseHandle': ([HANDLE], BOOL),
+            'LocalFree': ([PTR], PTR),
+            'GetProcessTimes': ([HANDLE] + [c.POINTER(mod.FileTime)] * 4, BOOL),
+            'IsProcessInJob': ([HANDLE, HANDLE, c.POINTER(BOOL)], BOOL),
+            'WaitForSingleObject': ([HANDLE, DWORD], DWORD),
+            'GetExitCodeProcess': ([HANDLE, c.POINTER(DWORD)], BOOL),
+            'TerminateProcess': ([HANDLE, DWORD], BOOL),
+        },
+        'advapi32': {
+            'ConvertSidToStringSidW': ([PTR, c.POINTER(PTR)], BOOL),
+            'ConvertStringSidToSidW': ([c.c_wchar_p, c.POINTER(PTR)], BOOL),
+            'FreeSid': ([PTR], PTR),
+        },
+        'ole32': {
+            'CoTaskMemFree': ([PTR], None),
         },
     }
 
@@ -102,6 +119,7 @@ def test_security_capabilities_attribute_constant(module):
 @pytest.mark.skipif(c.sizeof(c.c_void_p) != 8, reason='64-bit layouts')
 @pytest.mark.parametrize('struct_name, size', [
     ('SECURITY_CAPABILITIES', 24),
+    ('FileTime', 8),
     ('StartupInfoEx', 112),
     ('ProcessInformation', 24),
     ('JOBOBJECT_BASIC_LIMIT_INFORMATION', 64),
