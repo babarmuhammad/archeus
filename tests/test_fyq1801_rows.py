@@ -361,7 +361,10 @@ def test_a_checkout_written_with_crlf_is_unchanged(tmp_path, autocrlf):
     os.utime(main / 'a.txt', (1, 1))                          # so the bytes decide
     # git alone calls it modified without autocrlf; the card asks for unchanged either way
     assert status_names(main) == (set() if autocrlf == 'true' else {'a.txt'})
-    assert diff(main, 'working', 'main')['lines'] == [] and tree(main, 'main')['changed'] == 0
+    # git wrote the CRLF: the index remembers that size, and nothing is said of it
+    said_ = [] if autocrlf == 'true' else ['Only line endings differ: a.txt']
+    assert [x['text'] for x in diff(main, 'working', 'main')['lines']] == said_
+    assert tree(main, 'main')['changed'] == 0
     write(main / 'a.txt', 'one\r\nthree\r\n')
     got = diff(main, 'working', 'main')
     assert [(x['kind'], x['text']) for x in got['lines'] if x['kind'] in ('add', 'del')] == [
@@ -478,3 +481,248 @@ def test_a_file_reached_through_a_link_is_refused_from_its_handle(tmp_path):
     for parts in (('sub', 'notes.txt'), ('sub',), ('own.txt::$DATA',)):
         with pytest.raises(OSError):
             treeread.read(root, final, parts, 100)
+
+
+# ── review round: a folder is judged before it is listed ────────────────────
+
+def _long(path):
+    """*path* as written: no Win32 rewriting of a name, no length limit."""
+    return '\\\\?\\' + str(path)
+
+
+def _outside(tmp_path):
+    write(tmp_path / 'outside' / 'deep' / 'payroll-OUTSIDE.xlsx', OUTSIDE)
+    return tmp_path / 'outside'
+
+
+def test_a_folder_whose_name_windows_rewrites_is_never_another(tmp_path):
+    main, side = side_of(tmp_path)
+    os.mkdir(_long(side / 'a.'))
+    with open(_long(side / 'a.' / 'own.txt'), 'w') as f:
+        f.write('n\n')
+    junction(side / 'a', _outside(tmp_path))
+    try:
+        got = said(diff(main))
+        assert 'OUTSIDE' not in got
+        assert 'Not looked into (Windows would rewrite its name): a./' in got
+        assert 'Behind a link, not looked at: a' in got
+    finally:
+        os.rmdir(side / 'a')                                # the link first
+        os.remove(_long(side / 'a.' / 'own.txt'))
+        os.rmdir(_long(side / 'a.'))
+
+
+def test_a_folder_swapped_for_a_link_after_its_parent_was_listed_is_not_listed(
+        tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    write(side / 'zz' / 'own.txt', 'n\n')
+    outside = _outside(tmp_path)
+    real = local.LocalNode.tree_session
+
+    def session(workdir, body, **kw):
+        def swapping(ask):
+            def asked(args, *a, **k):
+                # git is asked about the parent's names before the folder itself is listed
+                if args[0] == 'check-ignore' and not (side / 'zz_gone').exists():
+                    os.rename(side / 'zz', side / 'zz_gone')
+                    junction(side / 'zz', outside)
+                return ask(args, *a, **k)
+            return body(asked)
+        return real(workdir, swapping, **kw)
+    monkeypatch.setattr(local.LocalNode, 'tree_session', staticmethod(session))
+    try:
+        got = said(diff(main))
+        assert (side / 'zz_gone').exists()                  # the swap happened
+        assert 'OUTSIDE' not in got
+        assert 'Not looked into (it cannot be listed): zz/' in got
+    finally:
+        os.rmdir(side / 'zz')
+
+
+def test_a_deep_file_is_read_whatever_the_long_path_setting(tmp_path, monkeypatch):
+    # stands in for the Windows default: an unprefixed long path is not found
+    def short_only(real):
+        def call(path, *a, **k):
+            if isinstance(path, str) and len(path) >= 248 and not path.startswith('\\\\?\\'):
+                raise FileNotFoundError(2, 'path too long', path)
+            return real(path, *a, **k)
+        return call
+    main, side = side_of(tmp_path)
+    deep = '/'.join(['d' * 50] * 5)
+    os.makedirs(_long(side / deep.replace('/', os.sep)))
+    for name in ('kept.txt', 'new.txt'):
+        with open(_long(side / deep.replace('/', os.sep) / name), 'wb') as f:
+            f.write(b'one\n')
+    git(side, '-c', 'core.longpaths=true', 'add', deep + '/kept.txt')
+    git(side, '-c', 'core.longpaths=true', 'commit', '-qm', 'deep')
+    with open(_long(side / deep.replace('/', os.sep) / 'kept.txt'), 'wb') as f:
+        f.write(b'changed\n')
+    for name in ('scandir', 'stat', 'lstat', 'mkdir'):
+        monkeypatch.setattr(os, name, short_only(getattr(os, name)))
+    got = diff(main)
+    assert {f['name']: f['kind'] for f in got['files']} == {
+        deep + '/kept.txt': 'changed', deep + '/new.txt': 'untracked'}
+
+
+def test_a_folder_is_listed_no_further_than_the_limit(tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    for n in range(1500):
+        (side / ('new-file-with-a-long-enough-name-%04d' % n)).write_bytes(b'')
+    monkeypatch.setattr(worktrees, 'LOOK', 50)
+    got = diff(main)
+    assert 'Not every new file was looked for.' in said(got)
+    assert len([f for f in got['files'] if f['kind'] == 'untracked']) <= 51
+
+
+def test_a_tracked_file_in_a_folder_over_the_limit_is_not_deleted(tmp_path, monkeypatch):
+    main = repo(tmp_path / 'main', {'f%02d' % n: 'x\n' for n in range(30)})
+    monkeypatch.setattr(worktrees, 'LOOK', 5)
+    monkeypatch.setattr(worktrees, '_linked_inside', lambda gitdir, common: '')   # LOOK bounds it too
+    assert tree(main, 'main')['changed'] == 0
+
+
+# ── somebody else's repository ──────────────────────────────────────────────
+
+ADMINS, ME, OTHER = 'S-1-5-32-544', 'S-1-5-21-1-1001', 'S-1-5-21-1-1002'
+
+
+@pytest.mark.parametrize('owner,member,mine', [
+    (ME, False, True), (OTHER, True, False), (ADMINS, True, True), (ADMINS, False, False),
+    (None, True, False)])
+def test_who_may_own_a_repository(monkeypatch, tmp_path, owner, member, mine):
+    from archeus.node import gitfiles
+
+    def owner_sid(path):
+        if owner is None:
+            raise OSError('the owner cannot be read')
+        return owner
+    monkeypatch.setattr(gitfiles, 'owner_sid', owner_sid)
+    monkeypatch.setattr(gitfiles, 'account', lambda: (ME, member))
+    main = repo(tmp_path / 'main')
+    if mine:
+        assert gitfiles.git_dirs(str(main))
+    else:
+        with pytest.raises(OSError):
+            gitfiles.git_dirs(str(main))
+
+
+def test_the_real_owner_reader(tmp_path):
+    from archeus.node import gitfiles
+    assert gitfiles.owned(str(tmp_path))
+    assert not gitfiles.owned(os.environ['WINDIR'])          # read only
+
+
+@pytest.mark.parametrize('theirs', ['.git file', 'git directory', 'worktree root'])
+def test_a_repository_of_somebody_else_is_never_given_to_git(tmp_path, monkeypatch, theirs):
+    from archeus.node import gitfiles
+    main, side = side_of(tmp_path)
+    ran = tmp_path / 'ran'
+    git(main, 'config', 'diff.external', 'sh -c "echo > %s"' % ran.as_posix())
+    write(side / 'a.txt', 'changed\n')
+    foreign = os.path.normcase(str({'.git file': side / '.git',
+                                    'git directory': main / '.git' / 'worktrees' / 'side',
+                                    'worktree root': side}[theirs]))
+    real = gitfiles.owner_sid
+    monkeypatch.setattr(gitfiles, 'owner_sid', lambda p: OTHER
+                        if os.path.normcase(os.path.normpath(p)) == foreign else real(p))
+    assert local._project_git(str(side), ['diff', 'HEAD']) is None
+    assert local.LocalNode.tree_session(str(side), lambda ask: ask(['ls-files']), timeout=8,
+                                        deadline=time.monotonic() + 8, expect=(
+                                            str(main / '.git' / 'worktrees' / 'side'),
+                                            str(main / '.git'))) is None
+    assert not ran.exists()
+
+
+# ── hard links, line endings, ignore files, submodules, external diffs ──────
+
+def test_a_file_with_a_second_name_is_not_read(tmp_path):
+    main, side = side_of(tmp_path)
+    write(tmp_path / 'outside' / 'secret.txt', OUTSIDE)
+    (side / 'a.txt').unlink()
+    os.link(tmp_path / 'outside' / 'secret.txt', side / 'a.txt')
+    got = diff(main)
+    assert OUTSIDE not in said(got)
+    assert 'Not compared (it has more than one name, a hard link): a.txt' in said(got)
+    assert [f['kind'] for f in got['files']] == ['not_compared']
+    assert tree(main)['changed'] == 0 and tree(main)['changed_cut']
+
+
+def test_a_hard_linked_file_that_looks_as_the_index_has_it_is_not_called_unchanged(tmp_path):
+    main, side = side_of(tmp_path)
+    os.utime(side / 'a.txt', (1, 1))
+    git(side, 'update-index', '--refresh')                   # the unchanged shortcut applies
+    os.link(side / 'a.txt', tmp_path / 'second-name')
+    assert 'hard link): a.txt' in said(diff(main))
+    assert tree(main)['changed_cut']
+
+
+def test_an_index_too_large_to_open_every_file_does_not_claim_an_exact_count(
+        tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    os.utime(side / 'a.txt', (1, 1))
+    git(side, 'update-index', '--refresh')
+    monkeypatch.setattr(worktrees, 'LINK_CHECKS', 0)
+    monkeypatch.setattr(worktrees, 'LINK_CHECKS_COMPARED', 0)
+    got = tree(main)
+    assert got['changed'] == 0 and got['changed_cut']
+    assert 'not checked for a second name' in said(diff(main))
+
+
+@pytest.mark.parametrize('committed,written', [
+    (b'one\ntwo\n', b'one\r\ntwo\r\n'), (b'one\r\ntwo\r\n', b'one\ntwo\n')])
+def test_only_the_line_endings_differing_is_said_and_no_more(tmp_path, committed, written):
+    main = repo(tmp_path / 'main')
+    git(main, 'config', 'core.autocrlf', 'false')
+    (main / 'a.txt').write_bytes(committed)
+    git(main, 'add', '-A')
+    git(main, 'commit', '-qm', 'endings', '--allow-empty')
+    (main / 'a.txt').write_bytes(written)
+    got = diff(main, 'working', 'main')
+    assert [x['text'] for x in got['lines']] == ['Only line endings differ: a.txt']
+    assert got['files'] == [] and tree(main, 'main')['changed'] == 0
+
+
+def test_an_ignore_file_is_found_under_any_case(tmp_path):
+    main = repo(tmp_path / 'main')
+    write(main / '.Gitignore', '*.log\n')
+    write(main / 'x.log', 'n\n')
+    got = said(diff(main, 'working', 'main'))
+    assert '.Gitignore' in got and 'x.log' not in got
+
+
+def test_an_unstaged_submodule_move_does_not_read_as_clean(tmp_path):
+    main = repo(tmp_path / 'main')
+    mod = _submodule(main, tmp_path)
+    git(main, 'commit', '-qm', 'sub')
+    git(mod, 'commit', '-qm', 'moved', '--allow-empty')
+    assert status_names(main) == {'mod'}
+    assert tree(main, 'main')['changed_cut']
+    assert 'Not compared (a submodule, whose commit is not read): mod' in said(
+        diff(main, 'working', 'main'))
+
+
+def test_no_comparison_runs_an_external_diff(tmp_path, monkeypatch):
+    main, side = side_of(tmp_path)
+    ran = tmp_path / 'ran'
+    git(main, 'config', 'diff.external', 'sh -c "echo > %s"' % ran.as_posix())
+    write(side / 'b.txt', 'n\n')
+    git(side, 'add', 'b.txt')
+    git(side, 'commit', '-qm', 'b')
+    write(side / 'a.txt', 'changed\n')
+    git(side, 'add', 'a.txt')
+    sent = []
+    real = local.LocalNode.tree_session
+
+    def session(workdir, body, **kw):
+        def recording(ask):
+            def asked(args, *a, **k):
+                sent.append(args)
+                return ask(args, *a, **k)
+            return body(asked)
+        return real(workdir, recording, **kw)
+    monkeypatch.setattr(local.LocalNode, 'tree_session', staticmethod(session))
+    for of in ('working', 'staged', 'branch'):
+        assert diff(main, of)['status'] == 'ok'
+    diffs = [a for a in sent if a[0].startswith('diff')]
+    assert diffs and all('--no-ext-diff' in a and '--no-textconv' in a for a in diffs)
+    assert not ran.exists()

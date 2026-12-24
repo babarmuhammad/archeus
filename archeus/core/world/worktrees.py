@@ -36,6 +36,9 @@ HASH_BYTES, IGNORE_BYTES = 16 * 1024 * 1024, 1024 * 1024
 #: entries looked at in one walk (a worktree for new files, the git folder for links), records
 #: looked at for the most recently used, folders behind a link that are named
 LOOK, RECORDS, LINKS_SHOWN = 20000, 2000, 20
+#: the largest index whose unchanged-looking files are each opened to count their names
+#: (an open costs some 100 us): in the list, which reads every worktree, and in one comparison
+LINK_CHECKS, LINK_CHECKS_COMPARED = 2000, 10000
 WINDOWS = sys.platform == 'win32'          # git runs in a project repository there only
 OF = ('working', 'staged', 'branch')
 _RECORD_BYTES = 64 * 1024
@@ -254,32 +257,47 @@ def _session(t, deadline, body):
 
 
 class _Folders:
-    """A worktree as Core sees it: a folder is listed once, and only after its parent's
-    listing showed it to be no link."""
+    """A worktree as Core sees it: a folder is listed once, from the handle it was judged
+    by (`node/treeread.py`)."""
 
     def __init__(self, root):
         self.root = root
         self.links = set()                   # links met on the way to a tracked name
         self._listed, self._final = {}, None
 
-    def listing(self, parts):
-        """({name: stat}, {folded name: name}) of the folder *parts*."""
+    def final(self):
+        from ...node import treeread          # local: Windows only
+        if self._final is None:
+            self._final = treeread.final_path(self.root)
+        return self._final
+
+    def listing(self, parts, limit=None, deadline=None):
+        """({name: stat}, {folded name: name}, whether cut) of the folder *parts*, cut
+        one name past *limit* or at *deadline*."""
+        from ...node import treeread
         got = self._listed.get(parts)
         if got is None:
-            with os.scandir(os.path.join(self.root, *parts)) as it:
-                names = {e.name: e.stat(follow_symlinks=False) for e in it}
-            got = self._listed[parts] = names, {n.lower(): n for n in names}
+            names, cut = treeread.listing(self.root, self.final(), parts, limit, deadline)
+            got = names, {n.lower(): n for n in names}, cut
+            if not cut:
+                self._listed[parts] = got
+        names, folded, cut = got
+        if limit is not None and len(names) > limit + 1:
+            return dict(list(names.items())[:limit + 1]), folded, True
         return got
 
-    def find(self, name):
-        """(kind, listed parts, stat) of the tracked *name*: 'file', 'missing' or 'link'.
-        Only a name its folder lists is found, so no alias, stream or device name is."""
+    def find(self, name, deadline):
+        """(kind, listed parts, stat) of the tracked *name*: 'file', 'folder', 'missing'
+        or 'link'. Only a name its folder lists is found, so no alias, stream or device
+        name is."""
         parts, at = name.split('/'), ()
         for n, part in enumerate(parts):
             try:
-                names, folded = self.listing(at)
+                names, folded, cut = self.listing(at, deadline=deadline)
             except (FileNotFoundError, NotADirectoryError):
                 break
+            if cut:                              # a name not met yet is not a missing one
+                raise _Late()
             listed = part if part in names else folded.get(part.lower())
             if listed is None:
                 break
@@ -289,16 +307,18 @@ class _Folders:
                 return 'link', None, None
             at += (listed,)
             if n == len(parts) - 1:
-                return ('missing' if stat.S_ISDIR(st.st_mode) else 'file'), at, st
+                return ('folder' if stat.S_ISDIR(st.st_mode) else 'file'), at, st
             if not stat.S_ISDIR(st.st_mode):
                 break
         return 'missing', None, None
 
+    def linked(self, parts):
+        from ...node import treeread
+        return treeread.links(self.root, parts) > 1
+
     def read(self, parts, limit):
-        from ...node import treeread          # local: Windows only
-        if self._final is None:
-            self._final = treeread.final_path(self.root)
-        return treeread.read(self.root, self._final, parts, limit)
+        from ...node import treeread
+        return treeread.read(self.root, self.final(), parts, limit)
 
 
 def _odd(name):
@@ -351,16 +371,24 @@ def _blob(data, oid):
     return h(b'blob %d\0' % len(data) + data).hexdigest()
 
 
+def _only_endings(data, oid):
+    """Whether *data* is the object *oid* with its line endings written the other way."""
+    if b'\r\n' in data:
+        return _blob(data.replace(b'\r\n', b'\n'), oid) == oid
+    return b'\r' not in data and _blob(data.replace(b'\n', b'\r\n'), oid) == oid
+
+
 class _Late(Exception):
     pass
 
 
-def _working(folders_, index, deadline, keep):
-    """(changes, not compared, submodules?) of the files against the index. A change is
+def _working(folders_, index, deadline, keep, checks):
+    """(changes, not compared, submodules?, names whose line endings alone differ, whether
+    some were not checked for a second name) of the files against the index. A change is
     (letter, name, old mode, new mode, old id, new bytes); the bytes are None when not
     kept (*keep* says how many files' are) or too large to show."""
     entries, written = index
-    changes, odd, modules = [], [], False
+    changes, odd, modules, endings, unchecked = [], [], False, [], False
     conflicted = {e[3] for e in entries if e[2]}
 
     for mode, oid, stage, raw, meta in entries:
@@ -377,21 +405,32 @@ def _working(folders_, index, deadline, keep):
             continue
         flags = meta[2] if meta else 0
         try:
-            kind, parts, st = folders_.find(name)
+            kind, parts, st = folders_.find(name, deadline)
             if mode == '160000':
                 modules = True
+                # its HEAD is in a repository of its own, which is not read
+                if kind == 'folder' and '.git' in folders_.listing(parts)[1]:
+                    odd.append(('a submodule, whose commit is not read', name))
                 continue
             if kind == 'link':
                 continue
             letter = 'A' if flags & _INTENT_TO_ADD else 'M'
-            if kind == 'missing':
+            if kind in ('missing', 'folder'):
                 if not flags & _SKIP_WORKTREE:
                     changes.append(('D', name, mode, '000000', oid, b''))
                 continue
             size = st.st_size & 0xffffffff
             # as new as the index, or remembered as empty, says nothing: the file is read
-            if letter == 'M' and meta and meta[1] == size and size and meta[0] == st.st_mtime_ns \
-                    and st.st_mtime_ns < written:
+            clean = letter == 'M' and meta and meta[1] == size and size \
+                and meta[0] == st.st_mtime_ns and st.st_mtime_ns < written
+            if clean and len(entries) > checks:
+                unchecked = True                 # not called changed, nor the count exact
+                continue
+            if folders_.linked(parts):
+                # before anything is concluded: neither unchanged nor changed is said
+                odd.append(('it has more than one name, a hard link', name))
+                continue
+            if clean:
                 continue
             if st.st_size > HASH_BYTES:
                 if meta and meta[1] == size:
@@ -403,13 +442,16 @@ def _working(folders_, index, deadline, keep):
         except OSError:
             odd.append(('cannot be read', name))
             continue
-        # git on Windows may have written the CRLF itself (core.autocrlf)
-        if letter == 'M' and (_blob(data, oid) == oid or (
-                b'\r\n' in data and _blob(data.replace(b'\r\n', b'\n'), oid) == oid)):
+        if letter == 'M' and _blob(data, oid) == oid:
+            continue
+        if letter == 'M' and _only_endings(data, oid):
+            # a size the index remembers is git's own writing (core.autocrlf): nothing to say
+            if not (meta and meta[1] == size):
+                endings.append(name)
             continue
         kept = data if len(changes) < keep and len(data) <= DIFF_BYTES else None
         changes.append((letter, name, '000000' if letter == 'A' else mode, mode, oid, kept))
-    return changes, odd, modules
+    return changes, odd, modules, endings, unchecked
 
 
 def _named(raw):
@@ -424,7 +466,7 @@ def _named(raw):
 
 def _raw_diff(ask, *what):
     got = ask(['diff', '--raw', '-z', '--no-renames', '--no-abbrev', '--no-ext-diff',
-               '--ignore-submodules=dirty', *what, '--'], NAMES_READ)
+               '--no-textconv', '--ignore-submodules=dirty', *what, '--'], NAMES_READ)
     return None if got is None else (_named(got[0]), got[1])
 
 
@@ -434,15 +476,16 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
     folders and the ignore files Core read, so it never walks the worktree."""
     known = {n.lower() for n in tracked}
     skip = {n.lower() for n in modules}
-    out, skipped, level, looked = [], [], [()], 0
+    out, skipped, level, looked, short = [], [], [()], 0, False
     while level:
         found, links = [], set()
         for at in level:
-            if time.monotonic() > deadline or looked > LOOK:
-                return sorted(out), skipped, True
+            if short or time.monotonic() > deadline or looked > LOOK:
+                short = True
+                break
             rel = ''.join(n + '/' for n in at)
             try:
-                names = folders_.listing(at)[0]
+                names, folded, short = folders_.listing(at, LOOK - looked, deadline)
             except OSError:
                 skipped.append(('cannot be listed', rel or '.'))
                 continue
@@ -450,10 +493,12 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
             if at and any(n.lower() == '.git' for n in names):
                 skipped.append(('holds its own .git', rel))
                 continue
-            ignore = names.get('.gitignore')
+            # git opens `.gitignore`, which here finds it under any case
+            listed = '.gitignore' if '.gitignore' in names else folded.get('.gitignore')
+            ignore = names.get(listed)
             if ignore is not None and stat.S_ISREG(ignore.st_mode) and not _is_link(ignore):
                 try:
-                    data = folders_.read(at + ('.gitignore',), IGNORE_BYTES)
+                    data = folders_.read(at + (listed,), IGNORE_BYTES)
                     with open(os.path.join(mirror, *at, '.gitignore'), 'wb') as f:
                         f.write(data)
                 except OSError:
@@ -473,6 +518,9 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
                     continue
                 if _is_link(st):
                     links.add(child + '/' * folder)
+                elif folder and name.endswith(('.', ' ')):
+                    skipped.append(('Windows would rewrite its name', child + '/'))
+                    continue
                 elif folder:
                     try:
                         os.mkdir(os.path.join(mirror, *at, name))
@@ -485,7 +533,7 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
         if not found:
             break
         got = ask(['check-ignore', '-z', '--stdin'], text=''.join(n + '\0' for n in found),
-                  codes=(0, 1), tree=mirror)
+                  codes=(0, 1), tree=mirror.removeprefix('\\\\?\\'))
         if got is None or got[1]:
             return sorted(out), skipped, True
         ignored = {_text(n) for n in got[0].split(b'\0')}
@@ -494,7 +542,7 @@ def _untracked(folders_, tracked, modules, ask, deadline, mirror):
         found = [n for n in found if n not in links]
         out += [n for n in found if not n.endswith('/')]
         level = [tuple(n[:-1].split('/')) for n in found if n.endswith('/')]
-    return sorted(out), skipped, False
+    return sorted(out), skipped, short
 
 
 def _born(ask):
@@ -519,7 +567,8 @@ def _measure(t, deadline):
             return 'unreadable'
         folders_ = _Folders(t['path'])
         try:
-            changes, odd, _modules = _working(folders_, index, deadline, 0)
+            changes, odd, _modules, _endings, unchecked = _working(
+                folders_, index, deadline, 0, LINK_CHECKS)
         except _Late:
             return 'timed_out'
         files = {f[1] for f in staged[0]} | {c[1] for c in changes} \
@@ -528,7 +577,7 @@ def _measure(t, deadline):
         t['unborn'], t['detached'] = not oid, not branch
         t['branch'], t['head'] = branch, oid[:8]
         t['changed'] = min(len(files), FILES)
-        t['changed_cut'] = staged[1] or bool(odd) or len(files) > FILES
+        t['changed_cut'] = staged[1] or bool(odd) or unchecked or len(files) > FILES
         if not oid:
             return files
         counts = ask(['rev-list', '--left-right', '--count',
@@ -725,7 +774,8 @@ def _compare(t, of, deadline):
     """The body of one comparison: what it found, or a status."""
     def body(ask):
         more = {'conflicted': [], 'untracked': [], 'skipped': [], 'modules': False,
-                'names_cut': False, 'walk_cut': False}
+                'names_cut': False, 'walk_cut': False, 'endings': [],
+                'unchecked': False}
         born = _born(ask)
         if born is None:
             return 'unreadable'
@@ -738,12 +788,17 @@ def _compare(t, of, deadline):
                 return index
             folders_ = _Folders(t['path'])
             try:
-                changes, odd, more['modules'] = _working(folders_, index, deadline, DIFF_FILES)
+                changes, odd, more['modules'], more['endings'], more['unchecked'] = _working(
+                    folders_, index, deadline, DIFF_FILES, LINK_CHECKS_COMPARED)
             except _Late:
                 return 'timed_out'
             tracked = {_text(e[3]) for e in index[0]}
             modules = {_text(e[3]) for e in index[0] if e[0] == '160000'}
-            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as mirror:
+            # as written, so that a deep folder or a device's name is made as it is named
+            temp = tempfile.gettempdir()
+            if temp[1:3] == ':\\':
+                temp = '\\\\?\\' + temp
+            with tempfile.TemporaryDirectory(dir=temp, ignore_cleanup_errors=True) as mirror:
                 more['untracked'], skipped, more['walk_cut'] = _untracked(
                     folders_, tracked, modules, ask, deadline, mirror)
             more['conflicted'] = sorted({_text(e[3]) for e in index[0] if e[2]})
@@ -806,12 +861,21 @@ def diff(repo_id, path, tree, of, homes):
             why = said
             if kind == 'not_compared':
                 why, n = {'holds its own .git': 'Not looked into (it holds its own .git)',
-                          'cannot be listed': 'Not looked into (it cannot be listed)'}.get(
+                          'cannot be listed': 'Not looked into (it cannot be listed)',
+                          'Windows would rewrite its name':
+                              'Not looked into (Windows would rewrite its name)'}.get(
                     n[0], 'Not compared (%s)' % n[0]), n[1]
             lines.append('\\ %s: %s' % (why, shown(n)))
             named.append({'name': shown(n), 'kind': kind, 'shown': False})
         out['files_omitted'] += max(0, len(names) - bound)
     out['files'] = named
+    lines += ['\\ Only line endings differ: %s' % shown(n) for n in got['endings'][:LINKS_SHOWN]]
+    if len(got['endings']) > LINKS_SHOWN:
+        lines.append('\\ Only line endings differ in %d more files.'
+                     % (len(got['endings']) - LINKS_SHOWN))
+    if got['unchecked']:
+        lines.append('\\ Files that look unchanged were not checked for a second name (a hard '
+                     'link).')
     if got['modules']:
         lines.append('\\ Submodules are not compared here.')
     if got['walk_cut'] or len(got['untracked']) > FILES:
