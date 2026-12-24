@@ -2078,9 +2078,20 @@ def _project_git_text(root, args, timeout=60):
     return None if r is None or r.returncode else r.stdout
 
 
+def _own_diff(args):
+    """*args* with git's own diff asked for: `diff.external` in the repository's configuration
+    names a program that needs no attribute, and `diff --quiet` runs it too."""
+    at = 0
+    while args[at].startswith('-'):         # git's own options; `-c` alone takes a value here
+        at += 2 if args[at] == '-c' else 1
+    if args[at] != 'diff':
+        return list(args)
+    return [*args[:at + 1], '--no-ext-diff', '--no-textconv', *args[at + 1:]]
+
+
 def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
     """A Git call in a project's own repository that runs none of its code: no
-    hook, fsmonitor, filter or merge driver selected by an attribute, replace ref
+    hook, fsmonitor, external diff, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
     whose info/attributes sets attributes is refused (None), and so is one whose
     attribute lookup fails. The default merge driver is pinned to text, and no
@@ -2143,7 +2154,7 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
                 pins = []
                 for name in drivers.stdout.decode('utf-8', 'replace').splitlines():
                     pins += ['-c', name.strip() + '=']
-                r = run(argv + pins + list(args), root, max_bytes)
+                r = run(argv + pins + _own_diff(args), root, max_bytes)
         except Exception:
             logging.getLogger(__name__).exception('git call in a project failed; answered None')
             return None
