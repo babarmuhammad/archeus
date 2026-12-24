@@ -55,6 +55,35 @@ the session last looked, what is unresolved and what to see next. It is rebuilt
 from Archeus's records; the transcript is not replayed. **Lineage** shows the
 earlier and later sessions. **Relations** shows what the session is linked to.
 
+## Conversations you started outside Archeus
+
+Archeus lists only the sessions it knows. To bring in one you had on your own,
+open **Control → Sessions**, then **Conversations started outside Archeus**.
+Choose a registered account and, if you want, part of a folder or a title, then
+press **Show conversations**. In the terminal client the key is **O** in the
+sessions list (**J** for the next page, **Z** closes).
+
+They are listed newest first, 100 at a time, with title, folder, project and when
+each was last used. **Add to Archeus** (**A** on a row) makes it a session like
+any other: you can search for it, resume it and link it to a mission. It goes to
+the project whose folder holds it. Adding twice gives the one session. Adding
+starts nothing and changes nothing in the account's folder.
+
+- It needs the **control** permission. A conversation in no project's folder can
+  be added only by an administrator (**admin**).
+- Only the chosen account's own folder is read, and only file names, sizes, times
+  and the start of each file. Links are not followed. Secrets and home folders are
+  masked in titles and folders.
+- Left out: conversations Archeus already has, Archeus's own calls, subagent
+  files and empty ones. Those whose session you deleted here are counted; tick
+  **Show the ones deleted in Archeus** to see and add them again.
+- A conversation whose folder is gone can be added but not resumed.
+- Very large folders are read within a limit of files and seconds; the list says
+  when it is not complete.
+- Claude Code accounts only. For other tools the list says it cannot be made.
+
+With no account registered, add one first under **Control → Resources**.
+
 ## Starting a session
 
 **New session** is on a project's page (**World**) and in **Control → Sessions**,

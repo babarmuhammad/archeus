@@ -376,6 +376,10 @@ class endpoints:
         return _path('/v1/sessions/{id}/brief', id_)
 
     @staticmethod
+    def outside_conversations(id_, *, folder=None, q=None, offset=None, deleted=None):
+        return _path('/v1/accounts/{id}/conversations', id_) + _q((('folder', folder), ('q', q), ('offset', offset), ('deleted', _flag(deleted)),))
+
+    @staticmethod
     def session_transcript(id_, *, offset=None):
         return _path('/v1/sessions/{id}/transcript', id_) + _q((('offset', offset),))
 

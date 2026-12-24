@@ -1878,11 +1878,96 @@ def _find_sessions(got, f, projects, missions):
                 missions.get(x.get('mission_id'))) if t))]
 
 
+#: what the account's answer says when it holds no list (Control.tsx OUTSIDE_WHY)
+OUTSIDE_WHY = {'unsupported': 'Archeus cannot list the conversations of this account’s tool.',
+               'no_folder': 'This account’s folder is not on this computer.',
+               'unreadable': 'This account’s folder could not be read.'}
+
+
+def outside_sessions(app, doc):
+    """Conversations started outside Archeus: choose an account, then add one."""
+    if not app.can('control'):
+        return
+    accounts = _rows(app.read(endpoints.list_accounts())['data'], 'accounts') or []
+    chosen = app.ui.get('outside')
+
+    def choose(_key, v):
+        typed = {k: (x or '').strip() for k, x in v.items()}
+        a = next((a for a in accounts
+                  if typed.get('account') in (a.get('label'), a.get('id'))), None)
+        if a is None:
+            raise CoreError(400, 'invalid_request', {'why': 'No account of that name.'})
+        app.ui['outside'] = {'account': a['id'], 'folder': typed.get('folder'),
+                             'q': typed.get('q'),
+                             'deleted': _fold(typed.get('deleted', '')) == 'yes', 'offset': 0}
+        app.cursor = 0
+
+    doc.act('O', 'Conversations started outside Archeus', 'control', choose, fields=[
+        ('account', 'Account (%s)' % ', '.join(str(a.get('label')) for a in accounts), True),
+        ('folder', 'Folder contains (empty: any)', False),
+        ('q', 'Title contains (empty: any)', False),
+        ('deleted', 'Show the ones deleted in Archeus? (yes, or empty)', False)],
+        disabled=None if accounts else
+        'No account is registered. Add one in Resources (A), then come back.',
+        ident='sessions:outside', sent='Listed.')
+    if not chosen:
+        return
+    doc.h('Conversations started outside Archeus')
+    doc.hint('Adding one makes it a session here. It starts nothing and changes nothing in '
+             'the account’s folder. Z closes this list.')
+    doc.act('Z', 'Close the list', 'observe', lambda k, v: app.ui.pop('outside', None),
+            ident='sessions:outside:close', sent='Closed.')
+    path = endpoints.outside_conversations(
+        chosen['account'], folder=chosen['folder'] or None, q=chosen['q'] or None,
+        offset=chosen['offset'] or None, deleted=chosen['deleted'] or None)
+    got = doc.load(path, 'the conversations')
+    if got is None:
+        return
+    if got['status'] != 'ok':
+        doc.empty(OUTSIDE_WHY[got['status']])
+        return
+    harness = next((a.get('harness_id') for a in accounts if a['id'] == chosen['account']), None)
+    if got['cut']:
+        doc.hint('There are too many to look through at once, so this list is not complete.')
+    if got['links']:
+        doc.hint('%d linked files or folders were not followed.' % got['links'])
+    if got['deleted'] and not chosen['deleted']:
+        doc.hint('%d more were deleted in Archeus and are not listed. Ask for them with O.'
+                 % got['deleted'])
+    if not got['conversations']:
+        doc.empty('None found.' if got['next_offset'] is None else 'None on this page.')
+    for c in got['conversations']:
+        def add(key, _v, c=c):
+            return app.core.post(endpoints.create_session(), {
+                'harness_id': harness, 'account_id': chosen['account'],
+                'provider_session_ref': c['ref'], 'project_id': c['project_id'],
+                'idempotency_key': key})
+        why = None if c['project_id'] or app.can('admin') else \
+            'Its folder is in no project, so only an administrator can add it.'
+        doc.add('  ' + T(app, c['title'] or '(no title)', bold=True) + '  '
+                + T(app, c['project'] or 'no project', 'text-2') + '  '
+                + T(app, 'used ' + ago(app, c['last_used']), 'text-2'),
+                acts=[Act('A', 'Add to Archeus', 'control', add, disabled=why,
+                          done=lambda out, _v: app.open('session', out['id']),
+                          reread=[path, endpoints.list_sessions()],
+                          ident='outside:add:' + c['ref'])])
+        doc.add('    ' + T(app, c['folder'], 'text-2'))
+        if c['folder_gone']:
+            doc.hint('Its folder is no longer there: it can be added, not resumed.', indent=4)
+    if got['next_offset'] is not None:
+        doc.act('J', 'Next page', 'observe',
+                lambda k, v: app.ui.__setitem__('outside', dict(chosen,
+                                                               offset=got['next_offset'])),
+                ident='sessions:outside:next', sent='The next page.')
+
+
 def sessions(app, doc):
     doc.h('Sessions' + fresh(app, endpoints.list_sessions()))
     doc.hint('A session is one provider conversation on one harness and account. It is not a '
              'mission: a mission may continue across several sessions and harnesses.')
     new_session(app, doc)
+    with guarded(app, doc, 'the conversations started outside Archeus'):
+        outside_sessions(app, doc)
     sl = doc.load(endpoints.list_sessions(), 'the sessions')
     if sl is None:
         return

@@ -108,6 +108,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/sessions` | observe | — | `project`, `mission`, `state` | — | `SessionList` |
 | GET | `/v1/sessions/{id}` | observe | — | — | — | `Session` |
 | GET | `/v1/sessions/{id}/brief` | observe | — | — | — | `SessionBrief` |
+| GET | `/v1/accounts/{id}/conversations` | control | — | `folder`, `q`, `offset`, `deleted` | — | `OutsideConversations` |
 | GET | `/v1/sessions/{id}/transcript` | control | — | `offset` | — | `SessionTranscript` |
 | GET | `/v1/sessions/{id}/file-versions` | control | — | — | — | `SessionFileVersions` |
 | GET | `/v1/sessions/{id}/file-versions/diff` | control | — | `file`, `from_v`, `to_v` | — | `SessionFileDiff` |
@@ -1512,6 +1513,27 @@ interface OptInChanged {
 ```ts
 interface OptInList {
   opt_ins: OptIn[];
+}
+```
+
+### `OutsideConversations`
+
+```ts
+interface OutsideConversations {
+  status: 'ok' | 'unsupported' | 'no_folder' | 'unreadable';
+  conversations: Array<{
+    ref: string;
+    title: string;
+    folder: string;
+    last_used: string;
+    folder_gone: boolean;
+    project_id: string | null;
+    project: string | null;
+  }>;
+  next_offset: number | null;
+  cut: boolean;
+  deleted: number;
+  links: number;
 }
 ```
 
@@ -3011,7 +3033,7 @@ interface RearmRequest {
 ```ts
 interface CreateSessionRequest {
   harness_id: string;
-  cwd: string;
+  cwd?: string;
   launch?: boolean | null;
   provider_session_ref?: string | null;
   account_id?: string | null;

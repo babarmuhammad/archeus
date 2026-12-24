@@ -6,7 +6,7 @@ import os
 import time
 
 from archeus.core.sessions import service
-from archeus.harnesses.sessions import ClaudeCodeSessions
+from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions
 from claude_sessions import checkpoints, paths
 
 from v1.integration.test_execution_http import _observe_token, _post
@@ -26,12 +26,16 @@ def saved(tc, tmp_path, files, ref='abc-123', home='Claude-Home'):
     cwd.mkdir(exist_ok=True)
     account = _post(tc, '/v1/accounts', {'harness_id': 'fake_a', 'label': ref,
                                          'auth_kind': 'api_key', 'home_ref': str(home)})
+    # a session is recorded only if it is there: under the fake adapter, or under Claude
+    # Code's once an earlier call put that one in
+    FakeSessions('fake_a').write(ref, [])
+    folder = home / 'projects' / paths.encode_component(str(cwd))
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ('%s.jsonl' % ref)).write_text('', encoding='utf-8')
     r = _post(tc, '/v1/sessions', {'harness_id': 'fake_a', 'cwd': str(cwd),
                                    'account_id': account.json()['id'],
                                    'provider_session_ref': ref})
     assert r.status == 200, r.json()
-    folder = home / 'projects' / paths.encode_component(str(cwd))
-    folder.mkdir(parents=True, exist_ok=True)
     lines, store = [], home / 'file-history' / ref
     store.mkdir(parents=True)
     for at, (name, versions) in enumerate(files.items()):

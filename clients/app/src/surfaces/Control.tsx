@@ -50,6 +50,7 @@ import { Loadables } from './Loadables.tsx';
 import { Logs } from './Logs.tsx';
 import { Usage } from './Usage.tsx';
 import { Help } from './Help.tsx';
+import { OutsideSessions } from './OutsideSessions.tsx';
 import { Relations } from '../components/Relations.tsx';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 
@@ -842,6 +843,7 @@ function Sessions({ query = '' }: { query?: string }) {
     <Section title="Sessions" actions={<Fresh snap={s} />}>
       <p className="hint">A session is one provider conversation on one harness and account. It is not a mission: a mission may continue across several sessions and harnesses.</p>
       <NewSession />
+      <OutsideSessions />
       <Loadable snap={s} what="the sessions">
         {(l) => {
           if (!l.sessions.length) return <Empty>No session is known to Archeus yet.</Empty>;

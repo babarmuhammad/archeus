@@ -55,6 +55,9 @@ _VERSION = re.compile(r'0|[1-9][0-9]{0,8}')
 _KIND = {'@': 'hunk', '+': 'add', '-': 'del', ' ': 'context', '\\': 'note'}
 #: a conversation written to this lately may still be open in a terminal
 RECENT_S = 120
+#: conversations started outside Archeus: a page, and the most files and seconds spent
+#: finding them (the same again for reading their heads)
+OUTSIDE_PAGE, OUTSIDE_FILES, OUTSIDE_SECONDS, OUTSIDE_TITLE = 100, 20000, 5, 200
 
 
 class Refused(Conflict):
@@ -72,6 +75,11 @@ def delivery_path(cwd, session_id, artifact_sha):
     directory whose `.gitignore` is `*`."""
     from claude_sessions import store
     return store.workfile(cwd, 'sessions', '%s-%s.md' % (session_id, artifact_sha[:12]))
+
+
+def _iso(mtime):
+    at = datetime.fromtimestamp(min(max(mtime, 0), 4e9), timezone.utc)
+    return at.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def opening(session_id, path, what):
@@ -173,15 +181,16 @@ class SessionService:
 
     # ── operations ──
 
-    def _checked_cwd(self, cwd, project_id):
+    def _checked_cwd(self, cwd, project_id, exists=True):
         """The cwd is an existing absolute directory, inside a root of the project
         when the session names one; a session resumed later launches there, so this
         runs at every launch too. Returns the cwd without a trailing separator, the
-        spelling the session stores and the sweep later locates by."""
+        spelling the session stores and the sweep later locates by. A conversation
+        that is recorded and not launched need not have its folder any more."""
         if not (isinstance(cwd, str) and is_absolute(cwd)):
             raise ValueError('cwd %r is not absolute' % (cwd,))
         cwd = os.path.normpath(cwd)
-        if not os.path.isdir(cwd):
+        if exists and not os.path.isdir(cwd):
             raise ValueError('cwd %r is not a directory' % cwd)
         if project_id is None:
             return cwd
@@ -194,14 +203,18 @@ class SessionService:
         return cwd
 
     def register(self, actor, key=None, **kw):
-        kw['cwd'] = self._checked_cwd(kw['cwd'], kw.get('project_id'))
+        ref = kw.get('provider_session_ref')
+        if ref is None:
+            kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], need=(),
                                           account_id=kw.get('account_id'))
+        if ref is not None:
+            self._adopt(a, kw)
         return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts, **kw)
 
     def launch(self, actor, key=None, **kw):
         """A new interactive session in a terminal."""
-        kw['cwd'] = self._checked_cwd(kw['cwd'], kw.get('project_id'))
+        kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], account_id=kw.get('account_id'))
         out = self._do(S.open_session, actor, key, mode='interactive_attached', launch=True,
                        models=models, efforts=efforts, **kw)
@@ -214,6 +227,9 @@ class SessionService:
                                           home=home)
         unopened = S.never_opened(s)      # nothing to look for: it is launched as new
         if s.mode != 'headless' and s.last_request != request_id and not unopened:
+            if not os.path.isdir(s.cwd):
+                raise Refused('its folder is no longer there, so this session cannot '
+                              'be resumed')
             got = self._locate(s, home, a)
             if got is None:
                 if not s.provider_session_ref:   # '' is no ref, as the sweep and adapters read it
@@ -256,6 +272,105 @@ class SessionService:
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],
                                              'the context handed over from session %s'
                                              % source_session_id))
+
+    # ── conversations started outside Archeus ──
+
+    def _adopt(self, a, kw):
+        """The named conversation must be one the adapter finds in that account.
+        Without a cwd its folder, title and last use are read from the account:
+        a listed folder is masked, so no screen can send it back."""
+        ref, home = kw['provider_session_ref'], self._home(kw.get('account_id'))
+        cwd, path = kw.get('cwd'), None
+        try:
+            if cwd is None and hasattr(a, 'outside'):
+                found, _links, _cut = a.outside(home, OUTSIDE_FILES,
+                                                self.clock() + OUTSIDE_SECONDS, self.clock)
+                for mtime, name, at in found:
+                    head = a.head(at) if name == ref else None
+                    if head:
+                        kw['title'], cwd = head
+                        kw['used_at'], kw['once'], path = _iso(mtime), True, at
+                        break
+                if path is None:
+                    raise ValueError('that account holds no such conversation')
+            if cwd is not None:
+                cwd = self._checked_cwd(cwd, kw.get('project_id'), exists=False)
+            got = a.locate(ref, home, cwd) if cwd is not None else None
+        except ValueError:
+            raise
+        except Exception:
+            log.exception('the conversation to add could not be checked')
+            raise Refused('the conversation could not be checked')
+        if got is None:
+            raise ValueError('that account holds no such conversation')
+        kw['cwd'], kw['transcript_path'] = cwd, got.transcript_path
+
+    def outside(self, account_id, homes, *, folder='', word='', offset=0, deleted=False):
+        """One page of the conversations in a registered account's own folder that
+        Archeus has no record of, newest first; with *deleted*, those whose record
+        was deleted here. Reads nothing but names, sizes, times and file heads,
+        and writes nothing."""
+        with self.db.read() as r:
+            row = rows.get(r, entities.Account, account_id)
+            if row is None:
+                from ..application.lifecycle import NotFound
+                raise NotFound(account_id)
+            account = row.entity
+            known = {}
+            for s in (x.entity for x in rows.where(r, entities.Session)):
+                if s.harness_id == account.harness_id and s.provider_session_ref:
+                    k = s.provider_session_ref.casefold()
+                    known[k] = known.get(k, True) and s.deleted_at is not None
+            projects = [(path_key(root), p.id, p.name)
+                        for p in (x.entity for x in rows.where(r, entities.Project))
+                        if p.state != 'ARCHIVED' for root in p.root_paths]
+        projects.sort(key=lambda p: len(p[0]), reverse=True)    # the nearest root wins
+        out = {'status': 'ok', 'conversations': [], 'next_offset': None, 'cut': False,
+               'deleted': 0, 'links': 0}
+        a = self.adapters.get(account.harness_id)
+        if not hasattr(a, 'outside'):
+            return dict(out, status='unsupported')
+        home = account.home_ref
+        if home and not os.path.isdir(home):
+            return dict(out, status='no_folder')
+        try:
+            found, out['links'], out['cut'] = a.outside(
+                home, OUTSIDE_FILES, self.clock() + OUTSIDE_SECONDS, self.clock)
+        except OSError:
+            log.exception('account %s: its conversations could not be listed', account_id)
+            return dict(out, status='unreadable')
+        out['deleted'] = len({ref for _m, ref, _p in found if known.get(ref.casefold())})
+        pool = [c for c in found if known.get(c[1].casefold()) is (True if deleted else None)]
+        folder, word = folder.casefold(), word.casefold()
+        until, i, page = self.clock() + OUTSIDE_SECONDS, offset, out['conversations']
+        while i < len(pool) and len(page) < OUTSIDE_PAGE:
+            if self.clock() >= until:
+                out['cut'] = True
+                break
+            mtime, ref, path = pool[i]
+            i += 1
+            try:
+                head = a.head(path)
+                if head is None:
+                    continue
+                title, cwd = head
+                got = a.locate(ref, home, cwd)
+            except (OSError, ValueError):
+                continue
+            # the same name under another folder is not the one `locate` would resume
+            if got is None or got.transcript_path != path:
+                continue
+            title = scrub_shape(scrub_text(redact(title), homes))[:OUTSIDE_TITLE]
+            shown = _shown_path(cwd, '', homes)
+            if folder not in shown.casefold() or word not in title.casefold():
+                continue
+            here = path_key(cwd)
+            project = next((p for p in projects if _within(here, [p[0]])), (None, None, None))
+            page.append({'ref': ref, 'title': ' '.join(title.split()), 'folder': shown,
+                         'last_used': _iso(mtime), 'folder_gone': not os.path.isdir(cwd),
+                         'project_id': project[1], 'project': project[2]})
+        out['next_offset'] = i if i < len(pool) else None
+        return out
 
     def transcript(self, session_id, offset, homes):
         """One page of the stored provider session's user and assistant text.

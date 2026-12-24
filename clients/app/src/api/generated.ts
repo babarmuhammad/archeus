@@ -947,6 +947,23 @@ export interface OptInList {
   opt_ins: OptIn[];
 }
 
+export interface OutsideConversations {
+  status: 'ok' | 'unsupported' | 'no_folder' | 'unreadable';
+  conversations: Array<{
+    ref: string;
+    title: string;
+    folder: string;
+    last_used: string;
+    folder_gone: boolean;
+    project_id: string | null;
+    project: string | null;
+  }>;
+  next_offset: number | null;
+  cut: boolean;
+  deleted: number;
+  links: number;
+}
+
 export interface PairWithdrawn {
   withdrawn: boolean;
 }
@@ -1952,7 +1969,7 @@ export interface RearmRequest {
 
 export interface CreateSessionRequest {
   harness_id: string;
-  cwd: string;
+  cwd?: string;
   launch?: boolean | null;
   provider_session_ref?: string | null;
   account_id?: string | null;
@@ -2178,6 +2195,7 @@ export const paths = {
   listSessions: (query: { project?: string; mission?: string; state?: Session['state'] } = {}) => '/v1/sessions' + qs(query),
   getSession: (id: string) => '/v1/sessions/' + seg(id),
   sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
+  outsideConversations: (id: string, query: { folder?: string; q?: string; offset?: number; deleted?: boolean } = {}) => '/v1/accounts/' + seg(id) + '/conversations' + qs({ ...query, deleted: query.deleted ? '1' : undefined }),
   sessionTranscript: (id: string, query: { offset?: number } = {}) => '/v1/sessions/' + seg(id) + '/transcript' + qs(query),
   sessionFileVersions: (id: string) => '/v1/sessions/' + seg(id) + '/file-versions',
   sessionFileDiff: (id: string, query: { file?: string; from_v?: number; to_v?: number } = {}) => '/v1/sessions/' + seg(id) + '/file-versions/diff' + qs(query),
@@ -2376,6 +2394,8 @@ export const api = {
     send<Session>('GET', paths.getSession(id)),
   sessionBrief: (send: Send, id: string) =>
     send<SessionBrief>('GET', paths.sessionBrief(id)),
+  outsideConversations: (send: Send, id: string, query: { folder?: string; q?: string; offset?: number; deleted?: boolean } = {}) =>
+    send<OutsideConversations>('GET', paths.outsideConversations(id, query)),
   sessionTranscript: (send: Send, id: string, query: { offset?: number } = {}) =>
     send<SessionTranscript>('GET', paths.sessionTranscript(id, query)),
   sessionFileVersions: (send: Send, id: string) =>

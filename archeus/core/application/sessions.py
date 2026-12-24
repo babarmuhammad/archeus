@@ -95,18 +95,25 @@ def _vocabulary(value, offered, what, harness_id):
 def open_session(tx, *, actor, harness_id, cwd, mode, workspace_id=ids.GLOBAL_WORKSPACE,
                  project_id=None, mission_id=None, account_id=None, provider_session_ref=None,
                  transcript_path=None, model=None, effort=None, models=(), efforts=(),
-                 launch=False):
+                 launch=False, title=None, used_at=None, once=False):
     """A new Session: `manual` (the user registers one they started),
     `interactive_attached` with `launch` (Archeus opens it in a terminal after
     this commits). Its cursor starts at now: it has seen nothing before."""
     _user(actor)
     if mode not in ('manual', 'interactive_attached'):
         raise ValueError('a user registers or launches a manual or interactive session')
+    if once:        # adding a listed conversation twice gives the one record
+        for o in (r.entity for r in tx.where(entities.Session)):
+            if not o.deleted_at and o.harness_id == harness_id and (
+                    o.provider_session_ref or '').casefold() == provider_session_ref.casefold():
+                return view_of(o)
     if project_id is not None:
         lifecycle.load(tx, entities.Project, project_id)
     if mission_id is not None:
         _mission_in_scope(tx, mission_id, workspace_id, project_id)
     _account_of(tx, account_id, harness_id)
+    if title:       # a conversation's opening message: masked whole, then cut
+        title = ' '.join(scrub_shape(scrub_text(redact(title), _live_homes(tx))).split())[:200]
     s = entities.Session(
         id=ids.new_id('session'), harness_id=harness_id, workspace_id=workspace_id, cwd=cwd,
         mode=mode, account_id=account_id, project_id=project_id, mission_id=mission_id,
@@ -114,7 +121,7 @@ def open_session(tx, *, actor, harness_id, cwd, mode, workspace_id=ids.GLOBAL_WO
         model=_vocabulary(model, models, 'model', harness_id),
         effort=_vocabulary(effort, efforts, 'effort', harness_id),
         last_seen_seq=outbox.head(tx.conn), launch_seq=1 if launch else 0,
-        started_at=_now(), last_active_at=_now())
+        started_at=_now(), last_active_at=used_at or _now(), title=title or None)
     tx.insert(s, actor=actor)
     _event(tx, 'session.created', s, actor, {'mode': mode, 'harness_id': harness_id,
                                              'account_id': account_id, 'mission_id': mission_id,

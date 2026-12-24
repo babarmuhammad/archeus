@@ -248,6 +248,7 @@ P22 = {
     ('POST', '/v1/sessions/{id}/rename', 'control', 'required'),
     ('POST', '/v1/sessions/{id}/archive', 'control', 'required'),
     ('POST', '/v1/sessions/{id}/delete', 'admin', 'required'),
+    ('GET', '/v1/accounts/{id}/conversations', 'control', None),
     ('GET', '/v1/sessions/{id}/transcript', 'control', None),
     ('GET', '/v1/sessions/{id}/file-versions', 'control', None),
     ('GET', '/v1/sessions/{id}/file-versions/diff', 'control', None),
