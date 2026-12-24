@@ -440,8 +440,8 @@ def save(tx, *, actor, base_hash, text, account_id=None, project_id=None):
         lf = [_kept(re.sub(r'\r\n?', '\n', t)) for t in (new, old)]
         if lf[0] == lf[1]:      # only the endings differ: the box never sends any
             _refuse('saving would change the line endings inside a machine-written block: this '
-                    'file mixes line endings and is too large to match line by line, so nothing '
-                    'was written. Give it one kind of line ending in a text editor', blocks=True)
+                    'file mixes line endings, so nothing was written. Give it one kind of line '
+                    'ending in a text editor', blocks=True)
         _refuse('the edit touches a machine-written block (between its START and END markers): '
                 'those are kept exactly, so nothing was written', blocks=True)
     try:

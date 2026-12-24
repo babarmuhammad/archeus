@@ -150,7 +150,8 @@ def handoff(source, state, turns):
     body = ['## The conversation so far (text turns only, the last %d)' % TURNS, '']
     for role, text in turns[-TURNS:]:
         # a turn's own '## …' line is quoted: never read as one of this artifact's headings
-        quoted = _HEADING.sub('> ', '\n'.join(text.strip().splitlines()))
+        # controls go first: `_cap` removes them later, which would uncover a heading
+        quoted = _HEADING.sub('> ', _CONTROL.sub('', '\n'.join(text.strip().splitlines())))
         body += ['### %s' % ('User' if role == 'user' else 'Assistant'), '', quoted, '']
     tail = _cap('\n'.join(body), ARTIFACT_CAP, keep='tail')
     return '\n'.join(out) + tail + '\n\n---\nDerived from the source session\'s text turns; ' \
