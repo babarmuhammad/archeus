@@ -1780,6 +1780,35 @@ def _models_part(app, doc):
                      + (' and %d more' % more if more > 0 else ''), indent=6)
 
 
+def _tool_setup(app, doc):
+    """fyq1802: one answer per tool, from reads this screen and About already make."""
+    def got(path, key):
+        return (app.read(path)['data'] or {}).get(key)
+
+    doc.h('Can Archeus use it?')
+    rows = P.tool_setup(got(endpoints.list_harnesses(), 'harnesses'),
+                        got(endpoints.list_updates(), 'tools'),
+                        got(endpoints.list_accounts(), 'accounts'),
+                        got(endpoints.list_provider_terms(), 'provider_terms'))
+    if not rows:
+        doc.empty('The list of tools could not be read.')
+    for x in rows:
+        doc.add('  ' + T(app, x['name'], bold=True) + '  ' + T(app, P.TOOL_STATES[x['state']]))
+        doc.hint(x['why'], 4)
+        doc.hint('Next: ' + x['next'], 4)
+        u = x['update']
+        if u:
+            doc.hint('Version %s · newest known %s · %s%s' % (
+                u['installed'] or '—', u['newest'] or '—', u['status'],
+                ', checked %s' % ago(app, u['checked_at']) if u['checked_at'] else ''), 4)
+        if x['programs']:
+            doc.hint('Looks for: ' + ', '.join(x['programs']), 4)
+        if x['can']:
+            doc.hint('Archeus can: ' + ', '.join(x['can']), 4)
+        for line in x['accounts']:
+            doc.hint('Account ' + line, 4)
+
+
 def resources_section(app, doc):
     doc.h('Harnesses' + fresh(app, endpoints.list_harnesses()))
     hl = doc.load(endpoints.list_harnesses(), 'the harnesses')
@@ -1798,6 +1827,8 @@ def resources_section(app, doc):
                 doc.add('    ' + app.st.paint('cannot start ', 'text-2') + T(app, '%s · %s' % (
                     'next try at %s' % b['until'] if b['state'] == 'open'
                     else 'one task may try now', b.get('error') or 'no reason recorded')))
+    with guarded(app, doc, 'the tools'):
+        _tool_setup(app, doc)
     with guarded(app, doc, 'the models'):
         _models_part(app, doc)
     doc.h('Accounts')

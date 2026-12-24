@@ -17,6 +17,27 @@ For the released app, see [Multiple accounts](../accounts.md).
 - **In the app:** open **Control**, then **Resources**.
 - **In the terminal app:** press `4`, then `Tab` to **Resources**.
 
+## Can Archeus use a tool?
+
+**Can Archeus use it?**, on **Control → Resources** (**Resources** in the
+terminal app), gives one answer for each tool: Claude Code,
+Codex and pi.
+
+| Answer | Meaning |
+|---|---|
+| Ready | Archeus can use it now. |
+| Usable with limits | Part of it works, for example it opens sessions but gets no mission. |
+| Not usable | Something is missing. |
+| Not known | Something could not be read, so Archeus does not say it works. |
+
+Under the answer are the reason, one next step, the program names Archeus looks
+for, what it can do with the tool and the tool's accounts. The version and update
+state are the ones **Control → About** lists. Nothing is checked on the internet
+until you press **Check for updates** there, and until then it says **not checked
+yet**. The answer does not ask your provider whether a sign-in still works, and
+limits and budgets are applied when work is given out, not here. Archeus installs,
+updates and signs in to nothing from this list.
+
 ## Add an account
 
 You can add an account only on the computer running Core.

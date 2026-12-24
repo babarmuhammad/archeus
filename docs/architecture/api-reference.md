@@ -2528,6 +2528,7 @@ interface UpdateRow {
   state: 'up_to_date' | 'update_available' | 'not_checked' | 'check_failed' | 'not_installed' | 'unknown' | 'no_check';
   status: string;
   command: string | null;
+  programs?: string[];
 }
 ```
 

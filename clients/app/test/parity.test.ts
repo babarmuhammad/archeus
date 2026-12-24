@@ -10,10 +10,12 @@ import * as cn from '../src/data/connection.ts';
 import * as cm from '../src/data/commands.ts';
 import { staleBy } from '../src/data/invalidation.ts';
 import { stateSentence } from '../src/state/now.ts';
+import { toolSetup } from '../src/state/toolsetup.ts';
 
 type Fn = (...a: never[]) => unknown;
 const FN: Record<string, Fn> = {
   edgeRows: rel.edgeRows as Fn,
+  toolSetup: toolSetup as Fn,
   present: pr.present, badge: pr.badge, isDone: pr.isDone, offers: pr.offers, taskCancel: pr.taskCancel as Fn, presenceLabel: pr.presenceLabel,
   accountForm: pr.accountForm, accountAdded: pr.accountAdded,
   resourceLine: pr.resourceLine, statusLine: pr.statusLine, explainState: pr.explainState, ago: pr.ago,

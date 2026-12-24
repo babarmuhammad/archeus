@@ -60,8 +60,9 @@ def _stamp(t):
         return None
 
 
-def _row(id_, name, present, installed, command, cache=None, newest_key='latest'):
-    """*cache* is a feed's stored document; None for a tool with no feed."""
+def _row(id_, name, present, installed, command, cache=None, newest_key='latest', programs=()):
+    """*cache* is a feed's stored document; None for a tool with no feed. *programs*:
+    the names looked for, never a path."""
     from claude_sessions import versions
     installed = versions.plain(installed)
     newest = checked = problem = None
@@ -89,7 +90,8 @@ def _row(id_, name, present, installed, command, cache=None, newest_key='latest'
         status += '; the last check ' + problem
     return {'id': id_, 'name': name, 'installed': installed or None, 'newest': newest,
             'checked_at': checked, 'state': state, 'status': status,
-            'command': (command or None) if present else None}
+            'command': (command or None) if present else None,
+            'programs': list(programs)}
 
 
 def _codex_version(exe):
@@ -127,10 +129,12 @@ def report():
              versions._read_cache(versions._self_cache_path())),
         _row('claude_code', 'Claude Code', claude, versions.installed_version() if claude else '',
              _claude_command(versions) if claude else None,
-             versions._read_cache(versions._cache_path()), versions._channel())]
+             versions._read_cache(versions._cache_path()), versions._channel(),
+             programs=harnesses.descriptor('claude')['exe_names'])]
     for id_, name, version, command in (('codex', 'Codex', _codex_version, 'codex update'),
                                         ('pi', 'pi', pi._version, 'pi update')):
         if id_ not in off:
             exe = harnesses.exe(id_)
-            tools.append(_row(id_, name, bool(exe), version(exe) if exe else '', command))
+            tools.append(_row(id_, name, bool(exe), version(exe) if exe else '', command,
+                              programs=harnesses.descriptor(id_)['exe_names']))
     return {'tools': tools, 'checking': not wait(0)}

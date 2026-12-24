@@ -227,7 +227,41 @@ export const INPUTS = [
   ['simulationText', { days: 30, examined: 4, matched: [] }],
   ['simulationText', { days: 30, examined: 1, matched: [{ seq: 7, at: '2026-12-20T10:00:00Z', subject: { kind: 'mission', id: 'msn_1' }, denied: true }] }],
   ['simulationText', { days: 30, examined: 30, matched: Array.from({ length: 22 }, () => ({ seq: 7, at: '2026-12-20T10:00:00Z', subject: { kind: 'mission', id: 'msn_1' }, denied: true })) }],
+  // toolSetup (fyq1802): every branch of the one rule both clients answer with
+  ...toolCases(),
 ];
+
+function toolCases() {
+  const h = (over) => ({ id: 'claude_code', installed: true, execution: true, calls: true, unprobed: false, breaker: null, capabilities: ['headless', 'interactive'], ...over });
+  const row = (over) => ({ id: 'claude_code', name: 'Claude Code', programs: ['claude.exe', 'claude'], state: 'up_to_date', status: 'up to date', installed: '2.0.0', newest: '2.0.0', command: 'claude update', checked_at: null, ...over });
+  const codex = (over) => row({ id: 'codex', name: 'Codex', programs: ['codex'], ...over });
+  const acc = (over) => ({ id: 'acc_1', label: 'Work', harness_id: 'claude_code', health: 'AVAILABLE', auth_kind: 'subscription_oauth', resource_policy: { priority: 1 }, ...over });
+  const ok = [{ id: 'claude_code', headless: 'permitted', rotation: 'unknown' }];
+  const one = ({ hs, u, a, t } = {}) => ['toolSetup', hs === undefined ? [h()] : hs, u === undefined ? [row()] : u, a === undefined ? [acc()] : a, t === undefined ? ok : t];
+  const two = [acc({ health: 'UNAUTHENTICATED' }), acc({ id: 'acc_2', label: 'Home', resource_policy: { priority: 2 } })];
+  return [
+    one(),
+    one({ hs: null }), one({ u: null }), one({ a: null }), one({ t: null }),
+    one({ u: [row(), row({ id: 'archeus', name: 'Archeus', programs: [] }), codex(), codex({ id: 'pi', name: 'pi', state: 'not_installed' })] }),
+    one({ hs: [h({ unprobed: true, installed: false })] }),
+    one({ hs: [h({ installed: false })], u: [row({ state: 'not_installed' })] }),
+    one({ hs: [h({ installed: false })] }),
+    one({ hs: [h({ installed: false })], u: [] }),
+    one({ u: [row({ state: 'not_installed' })] }),
+    one({ hs: [h({ capabilities: [], execution: false })] }),
+    one({ hs: [h({ execution: false, calls: false })] }),
+    one({ t: [] }), one({ t: [{ id: 'claude_code', headless: 'refused', rotation: 'unknown' }] }),
+    one({ hs: [h({ capabilities: ['headless'] })], t: [] }),
+    one({ a: [] }),
+    ...['UNAUTHENTICATED', 'LIMITED', 'DISABLED', 'UNVERIFIED', 'DEGRADED', 'OPEN', 'CONSTRAINED', 'NEW_STATE'].map((health) => one({ a: [acc({ health })] })),
+    one({ a: [acc({ resource_policy: null })] }),
+    one({ a: two }), one({ a: two, t: [{ ...ok[0], rotation: 'permitted' }] }),
+    one({ hs: [h({ breaker: { state: 'open', until: '2026-12-24T10:00:00Z', error: 'spawn failed' } })] }),
+    one({ hs: [h({ breaker: { state: 'half_open', until: null, error: null } })] }),
+    ...['update_available', 'not_checked', 'check_failed', 'no_check', 'unknown'].map((state) => one({ u: [row({ state })] })),
+    one({ u: [row({ state: 'update_available', command: null })] }),
+  ];
+}
 
 if (process.argv[1] && process.argv[1].endsWith('parity-inputs.mjs')) {
   const rel = await import('../../src/graph/relations.ts');
@@ -236,8 +270,9 @@ if (process.argv[1] && process.argv[1].endsWith('parity-inputs.mjs')) {
   const cm = await import('../../src/data/commands.ts');
   const inv = await import('../../src/data/invalidation.ts');
   const now = await import('../../src/state/now.ts');
+  const { toolSetup } = await import('../../src/state/toolsetup.ts');
   const FN = {
-    ...rel, ...pr, ...cn, ...cm,
+    ...rel, ...pr, ...cn, ...cm, toolSetup,
     stateSentence: now.stateSentence,
     staleBy: (f, p) => inv.staleBy(f)(p),
     keyAfter: (p, o) => cm.keyAfter(p, o, () => 'NEW'),

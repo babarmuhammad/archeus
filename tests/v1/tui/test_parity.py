@@ -15,7 +15,7 @@ with open(CASES, encoding='utf-8') as _f:
     ALL = json.load(_f)['cases']
 
 FN = {
-    'edgeRows': P.edge_rows,
+    'edgeRows': P.edge_rows, 'toolSetup': P.tool_setup,
     'present': P.present, 'badge': P.badge, 'isDone': P.is_done, 'offers': P.offers, 'taskCancel': P.task_cancel,
     'accountForm': P.account_form, 'accountAdded': P.account_added,
     'presenceLabel': P.presence_label, 'resourceLine': P.resource_line,

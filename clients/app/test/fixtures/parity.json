@@ -4564,6 +4564,3175 @@
     "…and 2 more.",
     "Nothing was started. The depth and hourly limits are not tried."
    ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    null,
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "unknown",
+     "why": "The list of tools Archeus runs could not be read.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    null,
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "claude_code",
+     "programs": [],
+     "update": null,
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "unknown",
+     "why": "The versions could not be read.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    null,
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "unknown",
+     "why": "The accounts could not be read.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": []
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    null
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "unknown",
+     "why": "Whether you allow automated calls could not be read.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     {
+      "id": "archeus",
+      "name": "Archeus",
+      "programs": [],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     {
+      "id": "codex",
+      "name": "Codex",
+      "programs": [
+       "codex"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     {
+      "id": "pi",
+      "name": "pi",
+      "programs": [
+       "codex"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Available"
+     ]
+    },
+    {
+     "id": "codex",
+     "name": "Codex",
+     "programs": [
+      "codex"
+     ],
+     "update": {
+      "id": "codex",
+      "name": "Codex",
+      "programs": [
+       "codex"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "not",
+     "why": "Archeus cannot run work with Codex yet.",
+     "next": "Nothing to set up here: use Codex on its own.",
+     "accounts": []
+    },
+    {
+     "id": "pi",
+     "name": "pi",
+     "programs": [
+      "codex"
+     ],
+     "update": {
+      "id": "pi",
+      "name": "pi",
+      "programs": [
+       "codex"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "not",
+     "why": "pi was not found on the computer running Archeus (looked for: codex).",
+     "next": "Install pi there, then read this page again.",
+     "accounts": []
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": false,
+      "execution": true,
+      "calls": true,
+      "unprobed": true,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "unknown",
+     "why": "Archeus could not look for Claude Code.",
+     "next": "Restart Core and read this page again; Core’s log names the failure.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": false,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "not",
+     "why": "Claude Code was not found on the computer running Archeus (looked for: claude.exe, claude).",
+     "next": "Install Claude Code there, then read this page again.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": false,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "not",
+     "why": "The version check finds Claude Code, but the part of Archeus that runs it does not.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": false,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "claude_code",
+     "programs": [],
+     "update": null,
+     "can": [],
+     "state": "not",
+     "why": "Archeus does not find claude_code, or it is switched off in its settings.",
+     "next": "Install it, or switch it on in the settings, then read this page again.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_installed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "Archeus can start Claude Code, but the version check does not find it.",
+     "next": "Read this page again; if it stays, restart Core.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": false,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": []
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [],
+     "state": "not",
+     "why": "Archeus cannot run work with Claude Code yet.",
+     "next": "Nothing to set up here: use Claude Code on its own.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": false,
+      "calls": false,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "open sessions"
+     ],
+     "state": "limited",
+     "why": "Archeus can only open sessions with Claude Code.",
+     "next": "Open one from Control > Sessions.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    []
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "You have not said whether Archeus may make automated calls with Claude Code, so it sends it no work. It can still open sessions.",
+     "next": "If your provider’s terms allow it, run on the computer running Archeus: archeus terms claude_code permit",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "refused",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "You refused automated calls with Claude Code, so Archeus sends it no work. It can still open sessions.",
+     "next": "If your provider’s terms allow it, run on the computer running Archeus: archeus terms claude_code permit",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    []
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "answer its own calls"
+     ],
+     "state": "not",
+     "why": "You have not said whether Archeus may make automated calls with Claude Code, so it sends it no work.",
+     "next": "If your provider’s terms allow it, run on the computer running Archeus: archeus terms claude_code permit",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account is added for Claude Code: Archeus would use the sign-in Claude Code already has, unchecked and without your limits.",
+     "next": "Add an account under Accounts.",
+     "accounts": []
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "UNAUTHENTICATED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Unauthenticated. It can still open sessions.",
+     "next": "Sign in to its folder, then press Check login again on the account under Accounts.",
+     "accounts": [
+      "Work: Unauthenticated"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "LIMITED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Limited. It can still open sessions.",
+     "next": "Wait for the provider limit to reset, or add another account.",
+     "accounts": [
+      "Work: Limited"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "DISABLED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Disabled. It can still open sessions.",
+     "next": "Add another account under Accounts.",
+     "accounts": [
+      "Work: Disabled"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "UNVERIFIED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Unverified. It can still open sessions.",
+     "next": "Add another account under Accounts.",
+     "accounts": [
+      "Work: Unverified"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "DEGRADED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code is healthy: Work is Degraded, used only as a fallback.",
+     "next": "Add another account, or wait for a run on it to succeed.",
+     "accounts": [
+      "Work: Degraded"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "OPEN",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Circuit open. It can still open sessions.",
+     "next": "Add another account under Accounts.",
+     "accounts": [
+      "Work: Circuit open"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "CONSTRAINED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Near its ceiling"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "NEW_STATE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is NEW_STATE. It can still open sessions.",
+     "next": "Add another account under Accounts.",
+     "accounts": [
+      "Work: NEW_STATE"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": null
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is left out: it has no resource rules. It can still open sessions.",
+     "next": "Add another account under Accounts.",
+     "accounts": [
+      "Work: Available, no resource rules, so never used"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "UNAUTHENTICATED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     },
+     {
+      "id": "acc_2",
+      "label": "Home",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 2
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "No account of Claude Code can take work: Work is Unauthenticated, Home is Available. It can still open sessions.",
+     "next": "Sign in to its folder, then press Check login again on the account under Accounts.",
+     "accounts": [
+      "Work: Unauthenticated",
+      "Home: Available, not used until you allow rotation"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "UNAUTHENTICATED",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     },
+     {
+      "id": "acc_2",
+      "label": "Home",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 2
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "permitted"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Unauthenticated",
+      "Home: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": {
+       "state": "open",
+       "until": "2026-12-24T10:00:00Z",
+       "error": "spawn failed"
+      },
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "Claude Code failed to start, so no mission starts on it for now: spawn failed.",
+     "next": "Wait until 2026-12-24T10:00:00Z, or fix what the error names.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": {
+       "state": "half_open",
+       "until": null,
+       "error": null
+      },
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "up_to_date",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "limited",
+     "why": "Claude Code failed to start not long ago; one task may try now.",
+     "next": "Resume a mission to try it again.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "update_available",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "update_available",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "An update is waiting; run: claude update",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_checked",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "not_checked",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing is needed. To learn whether it is current, press Check for updates in Control > About.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "check_failed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "check_failed",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing is needed. The last update check failed; press Check for updates in Control > About to try again.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "no_check",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "no_check",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "unknown",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "unknown",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": "claude update",
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "Nothing to do.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
+  },
+  {
+   "fn": "toolSetup",
+   "args": [
+    [
+     {
+      "id": "claude_code",
+      "installed": true,
+      "execution": true,
+      "calls": true,
+      "unprobed": false,
+      "breaker": null,
+      "capabilities": [
+       "headless",
+       "interactive"
+      ]
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "update_available",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": null,
+      "checked_at": null
+     }
+    ],
+    [
+     {
+      "id": "acc_1",
+      "label": "Work",
+      "harness_id": "claude_code",
+      "health": "AVAILABLE",
+      "auth_kind": "subscription_oauth",
+      "resource_policy": {
+       "priority": 1
+      }
+     }
+    ],
+    [
+     {
+      "id": "claude_code",
+      "headless": "permitted",
+      "rotation": "unknown"
+     }
+    ]
+   ],
+   "out": [
+    {
+     "id": "claude_code",
+     "name": "Claude Code",
+     "programs": [
+      "claude.exe",
+      "claude"
+     ],
+     "update": {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "programs": [
+       "claude.exe",
+       "claude"
+      ],
+      "state": "update_available",
+      "status": "up to date",
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "command": null,
+      "checked_at": null
+     },
+     "can": [
+      "run missions",
+      "open sessions",
+      "answer its own calls"
+     ],
+     "state": "ready",
+     "why": "Archeus can run missions, open sessions, answer its own calls.",
+     "next": "An update is waiting.",
+     "accounts": [
+      "Work: Available"
+     ]
+    }
+   ]
   }
  ]
 }

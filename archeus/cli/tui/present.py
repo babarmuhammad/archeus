@@ -617,3 +617,136 @@ def inventory_lines(inv):
     if inv.get('truncated'):
         rows.append(['More', 'the record was cut; not every item is listed'])
     return rows
+
+
+# ── can Archeus use this tool (state/toolsetup.ts, function for function) ──
+
+TOOL_STATES = {'ready': 'Ready', 'limited': 'Usable with limits', 'not': 'Not usable',
+               'unknown': 'Not known'}
+_AGAIN = 'Read this page again; if it stays, restart Core.'
+_NEXT = {'UNAUTHENTICATED': 'Sign in to its folder, then press Check login again on the account '
+                            'under Accounts.',
+         'LIMITED': 'Wait for the provider limit to reset, or add another account.'}
+
+
+def _held_back(mine, rotation):
+    """The ids Core would not use because rotating across subscriptions is not permitted."""
+    if rotation == 'permitted':
+        return set()
+    subs = [a for a in mine
+            if a.get('resource_policy') and a.get('auth_kind') == 'subscription_oauth']
+    subs.sort(key=lambda a: (a['resource_policy'].get('priority', math.inf), a['id']))
+    return {a['id'] for a in subs[1:]}
+
+
+def _health(a):
+    return present('account_health', a['health'])['label'] or str(a['health'])
+
+
+def _verdict(name, h, row, mine, held, can, term, harnesses, updates):
+    if harnesses is None:
+        return 'unknown', 'The list of tools Archeus runs could not be read.', _AGAIN
+    programs = (row or {}).get('programs')
+    looked = ' (looked for: %s)' % ', '.join(programs) if programs else ''
+    missing = ('not', '%s was not found on the computer running Archeus%s.' % (name, looked),
+               'Install %s there, then read this page again.' % name)
+    nothing = 'Nothing to set up here: use %s on its own.' % name
+    cannot = 'not', 'Archeus cannot run work with %s yet.' % name, nothing
+    if h is None:
+        return missing if row['state'] == 'not_installed' else cannot
+    if h.get('unprobed'):
+        return ('unknown', 'Archeus could not look for %s.' % name,
+                'Restart Core and read this page again; Core’s log names the failure.')
+    if not h['installed']:
+        if row is None and updates is not None:
+            return ('not', 'Archeus does not find %s, or it is switched off in its settings.'
+                    % name, 'Install it, or switch it on in the settings, then read this page '
+                    'again.')
+        if row is not None and row['state'] != 'not_installed':
+            return ('not', 'The version check finds %s, but the part of Archeus that runs it '
+                    'does not.' % name, _AGAIN)
+        return missing
+    if not can:
+        return cannot
+    opens = 'interactive' in (h.get('capabilities') or ())
+    blocked = 'limited' if opens else 'not'
+    still = ' It can still open sessions.' if opens else ''
+    if all(c == 'open sessions' for c in can):
+        return ('limited', 'Archeus can only open sessions with %s.' % name,
+                'Open one from Control > Sessions.')
+    if term is None:
+        return 'unknown', 'Whether you allow automated calls could not be read.', _AGAIN
+    if term != 'permitted':
+        why = ('You have not said whether Archeus may make automated calls with %s, so it sends '
+               'it no work.' if term == 'unknown'
+               else 'You refused automated calls with %s, so Archeus sends it no work.') % name
+        return (blocked, why + still, 'If your provider’s terms allow it, run on the computer '
+                'running Archeus: archeus terms %s permit' % h['id'])
+    if mine is None:
+        return 'unknown', 'The accounts could not be read.', _AGAIN
+    b = h.get('breaker')
+    if h.get('execution') and b:
+        if b['state'] == 'open':
+            return ('limited', '%s failed to start, so no mission starts on it for now: %s.'
+                    % (name, b['error'] or 'no reason recorded'),
+                    'Wait until %s, or fix what the error names.' % b['until'])
+        return ('limited', '%s failed to start not long ago; one task may try now.' % name,
+                'Resume a mission to try it again.')
+    if not mine:
+        return ('limited', 'No account is added for %s: Archeus would use the sign-in %s already '
+                'has, unchecked and without your limits.' % (name, name),
+                'Add an account under Accounts.')
+    routed = [a for a in mine if a.get('resource_policy') and a['id'] not in held]
+    if not any(a['health'] in ('AVAILABLE', 'CONSTRAINED') for a in routed):
+        weak = next((a for a in routed if a['health'] == 'DEGRADED'), None)
+        if weak:
+            return ('limited', 'No account of %s is healthy: %s is %s, used only as a fallback.'
+                    % (name, weak['label'], _health(weak)),
+                    'Add another account, or wait for a run on it to succeed.')
+        why = ', '.join('%s is %s' % (a['label'], _health(a) if a.get('resource_policy')
+                                      else 'left out: it has no resource rules') for a in mine)
+        return (blocked, 'No account of %s can take work: %s.%s' % (name, why, still),
+                _NEXT.get(routed[0]['health'] if routed else '',
+                          'Add another account under Accounts.'))
+    if updates is None:
+        return 'unknown', 'The versions could not be read.', _AGAIN
+    state = (row or {}).get('state')
+    if state == 'not_installed':
+        return ('limited', 'Archeus can start %s, but the version check does not find it.' % name,
+                _AGAIN)
+    about = 'press Check for updates in Control > About'
+    nxt = ('An update is waiting%s' % ('; run: %s' % row['command'] if row['command'] else '.')
+           if state == 'update_available'
+           else 'Nothing is needed. To learn whether it is current, %s.' % about
+           if state == 'not_checked'
+           else 'Nothing is needed. The last update check failed; %s to try again.' % about
+           if state == 'check_failed' else 'Nothing to do.')
+    return 'ready', 'Archeus can %s.' % ', '.join(can), nxt
+
+
+def tool_setup(harnesses, updates, accounts, terms):
+    """One row per tool, from four reads Core answers; a failed read is None, never "ready"."""
+    rows = {r['id']: r for r in updates or () if r['id'] != 'archeus'}
+    by = {h['id']: h for h in harnesses or ()}
+    out = []
+    for id_ in sorted(set(by) | set(rows)):
+        h, row = by.get(id_), rows.get(id_)
+        name = row['name'] if row else id_
+        term = next((t for t in terms or () if t['id'] == id_), None)
+        mine = None if accounts is None else [a for a in accounts if a.get('harness_id') == id_]
+        held = _held_back(mine or [], term and term.get('rotation'))
+        caps = (h or {}).get('capabilities') or ()
+        can = [] if not (h and h['installed']) else [word for word, yes in (
+            ('run missions', h.get('execution')),
+            ('open sessions', 'interactive' in caps),
+            ('answer its own calls', h.get('calls') and 'headless' in caps)) if yes]
+        state, why, nxt = _verdict(name, h, row, mine, held, can,
+                                   None if terms is None else (term or {}).get('headless', 'unknown'),
+                                   harnesses, updates)
+        out.append({'id': id_, 'name': name, 'programs': (row or {}).get('programs') or [],
+                    'update': row, 'can': can, 'state': state, 'why': why, 'next': nxt,
+                    'accounts': ['%s: %s%s' % (a['label'], _health(a), ', no resource rules, so '
+                                 'never used' if not a.get('resource_policy') else ', not used '
+                                 'until you allow rotation' if a['id'] in held else '')
+                                 for a in mine or ()]})
+    return out

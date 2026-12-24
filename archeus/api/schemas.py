@@ -840,7 +840,8 @@ TYPES = {
         'state': {'type': 'string', 'enum': ['up_to_date', 'update_available', 'not_checked',
                                             'check_failed', 'not_installed', 'unknown',
                                             'no_check']},
-        'status': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True}},
+        'status': {'type': 'string'}, 'command': {'type': 'string', 'nullable': True},
+        'programs': {'type': 'array', 'items': {'type': 'string'}}},
         'required': ['id', 'name', 'installed', 'newest', 'checked_at', 'state', 'status',
                      'command']},
     'UpdateList': {'type': 'object', 'properties': {

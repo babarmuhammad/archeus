@@ -46,6 +46,7 @@ import { BUDGETS, draftBudgets, lastUse, policyProblem, unusedRules, type Policy
 import { byTool, catalogueNote, offerWords } from '../state/models.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { DiskCleanup } from './DiskCleanup.tsx';
+import { ToolSetup } from './ToolSetup.tsx';
 import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
 import { Instructions } from './Instructions.tsx';
@@ -581,6 +582,7 @@ function ResourcesSection() {
   const changed = useChanged();
   return (
     <>
+      <ToolSetup />
       <Section title="Harnesses" actions={<Fresh snap={h} />}>
         <Loadable snap={h} what="the harnesses">
           {(l) => (
