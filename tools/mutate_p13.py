@@ -320,7 +320,7 @@ MUTATIONS = [
      [B + '::test_dirty_and_snapshot_run_no_repository_filter_or_hook',
       B + '::test_a_git_below_the_floor_is_asked_its_version_and_nothing_else']),
     ('Z81', 'snapshot add and commit bypass the project guard', [(LOC,
-     "            r = _project_git(workdir, args, stdin=stdin)",
+     "            r = _project_git(workdir, args, stdin=stdin, inside=inside)",
      "            r = proc.run(['git'] + args, cwd=workdir, timeout=60, stdin=stdin)")],
      [B + '::test_dirty_and_snapshot_run_no_repository_filter_or_hook',
       B + '::test_guarded_status_and_snapshot_fail_closed']),
@@ -376,7 +376,9 @@ MUTATIONS = [
      "        omitted_bytes = len(raw) - len(diff.encode('utf-8'))", '')],
      [W + '::test_cut_diff_keeps_weakening_already_seen_and_discards_partial_line']),
     ('Z93', 'a capped read is not capped while reading: the whole stream is read, then sliced', [(PRC,
-     "        while len(buf) <= max_bytes:\n            chunk = p.stdout.read1(max_bytes + 1 - len(buf))\n"
+     "        while len(buf) <= max_bytes:\n"
+     "            # `read1` allocates what it is asked for, on every chunk: never the whole cap\n"
+     "            chunk = p.stdout.read1(min(1 << 16, max_bytes + 1 - len(buf)))\n"
      "            if not chunk:\n                break\n            buf += chunk\n",
      "        buf = p.stdout.read()\n")],
      [W + '::test_a_child_that_keeps_writing_is_stopped_at_the_cap_and_reaped']),
@@ -453,8 +455,8 @@ MUTATIONS = [
      ['tests/v1/unit/test_repo_store.py::test_the_guarded_project_git_call_carries_the_whole_pin']),
     # ── R2: the frozen configuration (test_repo_config_freeze.py) ──
     ('Z110', 'the guarded call runs without the configuration freeze', [(LOC,
-     "            with _frozen_config(root, argv, env, run, empty) as argv:",
-     "            with contextlib.nullcontext(argv) as argv:")],
+     "            with _frozen_config(root, argv, env, run, empty) as argv, \\\n",
+     "            with contextlib.nullcontext(argv) as argv, \\\n")],
      [F + '::test_a_key_written_after_enumeration_is_denied_and_never_runs',
       F + '::test_the_handles_are_released_after_every_outcome']),
     ('Z111', 'the freeze is released before the Git call starts', [(LOC,
@@ -486,9 +488,9 @@ MUTATIONS = [
      "        if h == INVALID_HANDLE:\n            return")],
      [F + '::test_a_failed_handle_acquisition_is_refused_and_launches_nothing']),
     ('Z117', 'an unsupported platform falls back to the unlocked path', [(LOC,
-     "            with _frozen_config(root, argv, env, run, empty) as argv:",
+     "            with _frozen_config(root, argv, env, run, empty) as argv, \\\n",
      "            with (_frozen_config(root, argv, env, run, empty) if sys.platform == 'win32'\n"
-     "                  else contextlib.nullcontext(argv)) as argv:")],
+     "                  else contextlib.nullcontext(argv)) as argv, \\\n")],
      [F + '::test_an_unsupported_platform_refuses_before_any_repository_git_call']),
 ]
 

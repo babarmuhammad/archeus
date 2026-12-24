@@ -2280,7 +2280,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
             # A failed lookup is refused: it is not evidence that the file is absent.
             # The configuration stays frozen from here until the Git call has exited
             plain = argv
-            with _frozen_config(root, argv, env, run, empty) as argv, contextlib.ExitStack() as held:
+            with _frozen_config(root, argv, env, run, empty) as argv, \
+                    contextlib.ExitStack() as held:
                 where = run(argv + ['rev-parse', '--git-path', 'info/attributes'], root)
                 if where.returncode != 0 or not where.stdout.strip():
                     return None
