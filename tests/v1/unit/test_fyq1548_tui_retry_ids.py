@@ -28,7 +28,7 @@ def test_a_retried_resume_and_hand_off_send_the_same_body(monkeypatch):
     monkeypatch.setattr(SC, 'relations', lambda *a: None)
     monkeypatch.setattr(SC, 'T', lambda app, s, *a, **k: str(s))
     sent = []
-    app = SimpleNamespace(st=SimpleNamespace(paint=lambda *a, **k: ''), can=lambda scope: True,
+    app = SimpleNamespace(st=SimpleNamespace(paint=lambda *a, **k: ''), can=lambda scope: True, ui={},
                           read=lambda path: {'data': {'harnesses': []}},
                           core=SimpleNamespace(post=lambda path, body: sent.append(body)))
     doc = _Doc()

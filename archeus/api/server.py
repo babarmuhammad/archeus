@@ -191,7 +191,8 @@ def _translate(e):
             detail['trigger'] = e.trigger
         return 422, 'invalid_transition', detail, {}
     if isinstance(e, errors.NotPermitted):
-        return 403, 'not_permitted', {'why': str(e)}, {}
+        pick = getattr(e, 'pick', None)
+        return 403, 'not_permitted', dict({'why': str(e)}, **({'pick': pick} if pick else {})), {}
     if isinstance(e, errors.NotEligible):
         return 409, 'approval_not_eligible', {'approval_id': e.approval_id, 'why': e.why,
                                               'detail': e.detail}, {}

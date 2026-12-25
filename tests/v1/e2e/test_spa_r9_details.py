@@ -158,7 +158,7 @@ def test_a_session_that_cannot_be_resumed_offers_where_it_continues(browser, cor
     # installed CLI, so the service's install check is the one step skipped)
     target = core.core.db.writer.execute(sessions.handoff, {
         'actor': Ref('user_device', core.http('GET', '/v1/sync').json()['client']['principal_id']),
-        'source_session_id': s['id'], 'request_id': 'r1', 'harness_id': 'fake'})['id']
+        'source_session_id': s['id'], 'request_id': 'r1', 'harness_id': 'fake', 'here': True})['id']
     cont = head.locator('[data-continue]')
     wait(page, lambda: cont.count() == 1, what='it says where it continued')
     check(cont.inner_text() == 'Continued on the fake session.', cont.inner_text())

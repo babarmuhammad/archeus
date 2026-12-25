@@ -38,7 +38,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ONLY_ENTRY, SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
-import { modeName } from '../state/newsession.ts';
+import { modeName, offeredModes } from '../state/newsession.ts';
 import { atFilters, FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
@@ -1232,6 +1232,27 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
   const [mode, setMode] = useState('');
   const tool = (id: string) => (h.data?.harnesses ?? []).find((y) => y.id === id);
   const own = tool(x.harness_id);
+  // what Core's refusal offers: the asking modes, to send the same again in one of them (Q502)
+  const [offer, setOffer] = useState<{ act: 'resume' | 'handoff'; modes: string[] } | null>(null);
+  const offering = <T,>(act: 'resume' | 'handoff', sent: Promise<T>) => {
+    setOffer(null);
+    return sent.catch((e: unknown) => {
+      setOffer({ act, modes: offeredModes(e) });
+      throw e;
+    });
+  };
+  // picking one sets the mode above; the command's own button sends it again
+  const offered = (act: 'resume' | 'handoff', of: ReturnType<typeof tool>, value: string, set: (v: string) => void, then: string) =>
+    offer?.act === act && offer.modes.length ? (
+      <div className="row" role="group" aria-label="Modes that ask first">
+        <span className="hint">Pick one, then press {then}:</span>
+        {offer.modes.map((m) => (
+          <button key={m} type="button" className="btn secondary" aria-pressed={value === m} onClick={() => set(m)}>
+            {modeName(of, m)}
+          </button>
+        ))}
+      </div>
+    ) : null;
   const reread = [paths.listSessions()];
   const modeSelect = (label: string, value: string, set: (v: string) => void, of: ReturnType<typeof tool>, empty: string) =>
     of?.permission_modes?.length ? (
@@ -1257,8 +1278,9 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
       {modeName(own, x.permission_mode) ? <p className="hint">Permissions: {modeName(own, x.permission_mode)}</p> : null}
       {resumable ? modeSelect('Permissions for the resume', again, setAgain, own, 'as before') : null}
       {resumable ? (
-        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, permission_mode: again || null, idempotency_key: key })} sig={tupleKey(x.id, again)} reread={reread} />
+        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => offering('resume', api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, permission_mode: again || null, idempotency_key: key }))} sig={tupleKey(x.id, again)} reread={reread} />
       ) : null}
+      {resumable ? offered('resume', own, again, setAgain, 'Resume') : null}
       {x.state === 'OPEN' ? <ActionButton label="Close" scope="control" run={(key) => api.closeSession(send(), x.id, { idempotency_key: key })} reread={reread} /> : null}
       {!resumable && !later ? (
         <p className="hint" data-dead-end="">
@@ -1275,6 +1297,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
             onChange={(e) => {
               setHarness(e.target.value);
               setMode('');
+              setOffer(null);
             }}
           >
             <option value="">choose…</option>
@@ -1303,10 +1326,11 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           // outside every project only admin opens a session, and a hand-off opens one
           scope={x.project_id ? 'control' : 'admin'}
           disabled={harness ? null : 'Choose the target harness.'}
-          run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode: mode || null, idempotency_key: key })}
+          run={(key) => offering('handoff', api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode: mode || null, idempotency_key: key }))}
           sig={tupleKey(x.id, harness, account, model, reason, mode)}
           reread={reread}
         />
+        {offered('handoff', tool(harness), mode, setMode, 'Hand off')}
       </details>
     </div>
   );

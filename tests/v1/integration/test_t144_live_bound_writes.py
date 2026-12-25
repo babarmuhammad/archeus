@@ -81,7 +81,7 @@ def test_N3_without_the_binding_the_live_home_is_still_raw(db, tmp_path):
 def test_N3_handoff_text_scrubs_a_live_only_default(db, tmp_path):
     r, live, sid, _ = _session_world(db, tmp_path)
     _bind(db, tmp_path)
-    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1',
+    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1', here=True,
              harness_id='fake')
     text = store.get(t['handoff_artifact_sha']).decode('utf-8')
     assert live not in text and 'its home/settings.json' in text

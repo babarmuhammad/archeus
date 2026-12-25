@@ -93,7 +93,7 @@ def test_R2_a_handoff_reason_cut_at_500_does_not_split_a_home(db, tmp_path):
     r, live, sid, _ = _session_world(db, tmp_path)
     _bind(db, tmp_path)
     pad = 'y' * (500 - 16) + ' '
-    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1',
+    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1', here=True,
              harness_id='fake', reason=pad + live + '/x')
     assert _event_payload(db, 'session.handed_off', t['id'])['reason'] == pad
 
@@ -126,7 +126,7 @@ def test_S3_a_handoff_without_a_mission_scrubs_assistant_turns_and_keeps_user_tu
                                    cwd=str(tmp_path), mode='interactive_attached'), actor=actor)
         tx.append(new_event_created(sid, None, actor))
     r.do(session)
-    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1',
+    t = r.do(sessions.handoff, who=r.user, source_session_id=sid, request_id='h1', here=True,
              harness_id='fake', turns=[['user', 'look at ' + live],
                                        ['assistant', 'I read ' + live + '/settings.json'],
                                        ['system', 'cwd ' + live]])

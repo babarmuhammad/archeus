@@ -3571,6 +3571,23 @@ def execution_insp(app, doc, kind, eid, tab):
 ONLY_ENTRY = 'Removed this entry only. The conversation stays, because another entry uses it.'
 
 
+def offering(app, sid, label, path, body):
+    """A resume or hand-off that keeps what Core's refusal offers: the asking modes, to
+    send the same again in one of them (owner Q502)."""
+    def run(k, mode=None):
+        sent = dict(body, request_id=k, idempotency_key=k)
+        if mode:
+            sent['permission_mode'] = mode
+        app.ui.pop('offer', None)
+        try:
+            return app.core.post(path, sent)
+        except CoreError as e:
+            if (e.detail or {}).get('pick'):
+                app.ui['offer'] = (sid, label, path, body, e.detail['pick'])
+            raise
+    return run
+
+
 def session_insp(app, doc, kind, sid, tab):
     path = endpoints.get_session(sid)
     x = doc.load(path, 'the session')
@@ -3599,14 +3616,15 @@ def session_insp(app, doc, kind, sid, tab):
     if x.get('delete_error'):
         doc.hint('The last delete did not finish: ' + clean_title(x['delete_error']))
     if x['state'] != 'LOST' and x['mode'] != 'headless':
-        doc.act('R', 'Resume', 'control', lambda k, v: app.core.post(endpoints.resume_session(sid), {
-            'request_id': k, 'deliver_brief': True, 'idempotency_key': k}),
+        resume = endpoints.resume_session(sid)
+        doc.act('R', 'Resume', 'control', lambda k, v: offering(
+            app, sid, 'Resume', resume, {'deliver_brief': True})(k),
             reread=reread, ident='resumes:' + sid)
         if modes:
-            doc.act('P', 'Resume with permissions', 'control', lambda k, v: app.core.post(
-                endpoints.resume_session(sid), {
-                    'request_id': k, 'deliver_brief': True, 'idempotency_key': k,
-                    'permission_mode': mode_id(modes, (v.get('mode') or '').strip()) or None}),
+            doc.act('P', 'Resume with permissions', 'control', lambda k, v: offering(
+                app, sid, 'Resume', resume, {
+                    'deliver_brief': True,
+                    'permission_mode': mode_id(modes, (v.get('mode') or '').strip()) or None})(k),
                 fields=[('mode', 'Permission mode (empty: as before): %s' % mode_list(modes),
                          False)], reread=reread, ident='resumemode:' + sid)
     if x['state'] == 'OPEN':
@@ -3646,18 +3664,27 @@ def session_insp(app, doc, kind, sid, tab):
                        % '; '.join(offered), False))
 
     def hand_off(k, v):
-        body = {'request_id': k, 'harness_id': v['harness'],
+        body = {'harness_id': v['harness'],
                 'account_id': v.get('account') or None, 'model': v.get('model') or None,
-                'reason': v.get('reason') or None, 'idempotency_key': k}
+                'reason': v.get('reason') or None}
         if (v.get('mode') or '').strip():
             body['permission_mode'] = mode_id(tools.get(v['harness']) or [], v['mode'].strip())
-        return app.core.post(endpoints.handoff_session(sid), body)
+        return offering(app, sid, 'Hand off', endpoints.handoff_session(sid), body)(k)
 
     # outside every project only admin opens a session, and a hand-off opens one
     doc.act('H', 'Hand off', 'control' if x.get('project_id') else 'admin', hand_off,
             fields=fields, reread=reread, ident='handoffs:' + sid)
     doc.hint('Hand off: a new session starts on the harness you choose, with what Core renders '
              'of the current state. This session is not changed.')
+    offer = app.ui.get('offer')
+    if offer and offer[0] == sid:
+        _sid, label, at, body, pick = offer
+        names = tools.get(body.get('harness_id') or x.get('harness_id')) or []
+        scope = 'control' if label == 'Resume' or x.get('project_id') else 'admin'
+        for key, mode in zip('MO', pick):
+            doc.act(key, '%s in %s' % (label, mode_name(names, mode)), scope,
+                    lambda k, v, mode=mode: offering(app, sid, label, at, body)(k, mode),
+                    reread=reread, ident='offer:%s:%s:%s' % (label, mode, sid))
     if tab == 'brief':
         session_brief(app, doc, sid)
     elif tab == 'transcript':

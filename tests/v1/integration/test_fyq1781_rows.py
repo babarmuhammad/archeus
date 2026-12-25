@@ -61,7 +61,7 @@ def launch(x, harness='claude_code', model='claude-x', fail=NO_TERMINAL):
 
 
 def resume(x, sid, request='r1'):
-    return x.sessions.resume(x.user, session_id=sid, request_id=request).get('launch')
+    return x.sessions.resume(x.user, session_id=sid, request_id=request, here=True).get('launch')
 
 
 def conversation(x, sid):
@@ -186,7 +186,7 @@ def test_a_hand_off_that_never_opened_still_gets_its_context(x):
     with open(conversation(x, src), 'w', encoding='utf-8') as f:
         f.write('{"type":"user","message":{"role":"user","content":"fix the login"}}\n')
     x.term.fail = NO_TERMINAL
-    out = x.sessions.handoff(x.user, source_session_id=src, request_id='h1',
+    out = x.sessions.handoff(x.user, source_session_id=src, request_id='h1', here=True,
                              harness_id='claude_code')
     x.term.fail = None
     opening = x.term.opened[-1]['argv']

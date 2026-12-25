@@ -182,7 +182,7 @@ def test_a_hand_off_from_a_closed_session_leaves_the_source_closed_and_unwritten
     w = world()
     src = w.session(state='CLOSED', mission_id=w.mid, project_id=w.pid)
     before = w.s(src).version
-    out = w.do(S.handoff, source_session_id=src, request_id='h1', harness_id='fake_a')
+    out = w.do(S.handoff, source_session_id=src, request_id='h1', here=True, harness_id='fake_a')
     assert out['duplicate'] is False
     assert out['handoff_from_session_id'] == src
     assert out['state'] == 'OPEN'

@@ -84,7 +84,7 @@ def test_T02_only_a_user_device_changes_a_session(x):
         with pytest.raises(authorization.NotPermitted):
             x.do(S.resume, who=who, session_id=s['id'], request_id='r')
         with pytest.raises(authorization.NotPermitted):
-            x.do(S.handoff, who=who, source_session_id=s['id'], request_id='h',
+            x.do(S.handoff, who=who, source_session_id=s['id'], request_id='h', here=True,
                  harness_id='fake_b', turns=[['user', 'x']])
 
 
@@ -195,7 +195,7 @@ def test_T20_a_handoff_is_a_new_linked_session_and_the_source_is_untouched(x):
     with x.db.read() as r:
         from archeus.infra.db import rows
         before = rows.get(r, entities.Session, s['id'])
-    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                              harness_id='fake_b', model='b-large', reason='try pi')
     t = x.s(out['id'])
     assert (t.handoff_from_session_id, t.harness_id, t.model, t.mode) == (
@@ -210,7 +210,7 @@ def test_T21_the_target_gets_the_rendered_artifact_and_none_of_the_source_s_own_
     s = x.session(turns=[('user', 'fix the login'), ('assistant', 'token sk-' + 'a' * 20),
                          ('tool', 'TOOL-OUTPUT-LINE'), ('assistant', 'done with step one')])
     src = x.s(s['id'])
-    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                              harness_id='fake_b')
     (spec,) = x.fb.launched
     assert spec.resume_ref is None and src.provider_session_ref not in json.dumps(
@@ -226,9 +226,9 @@ def test_T21_the_target_gets_the_rendered_artifact_and_none_of_the_source_s_own_
 
 def test_T22_the_same_handoff_request_makes_one_target(x):
     s = x.session()
-    a = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    a = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                            harness_id='fake_b')
-    b = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    b = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                            harness_id='fake_b')
     assert a['id'] == b['id'] and b['duplicate']
     assert len(x.all(entities.Session)) == 2 and len(x.term.opened) == 1
@@ -237,9 +237,9 @@ def test_T22_the_same_handoff_request_makes_one_target(x):
 def test_T23_an_unknown_model_is_refused_and_an_inherited_one_dropped(x):
     s = x.session(model='fake-model', effort='low')
     with pytest.raises(ValueError, match='does not offer'):
-        x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+        x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                            harness_id='fake_b', model='fake-model')
-    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h2',
+    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h2', here=True,
                              harness_id='fake_b')
     assert (x.s(out['id']).model, x.s(out['id']).effort) == (None, None)
 
@@ -248,7 +248,7 @@ def test_T24_a_mission_session_hands_off_current_state_not_the_transcript(x):
     mid = x.mission()
     x.propose(mid, task('t1', 'write_repo'))
     s = x.session(mission=mid, turns=[('user', 'SECRET-TRANSCRIPT-LINE')])
-    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                              harness_id='fake_b')
     text = artifacts.get(x.s(out['id']).handoff_artifact_sha).decode('utf-8')
     assert 'SECRET-TRANSCRIPT-LINE' not in text and mid in text and 't1' in text
@@ -257,10 +257,10 @@ def test_T24_a_mission_session_hands_off_current_state_not_the_transcript(x):
 
 def test_T25_lineage_chains(x):
     s = x.session()
-    b = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    b = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                            harness_id='fake_b')
     x.fb.write(x.s(b['id']).provider_session_ref, [('user', 'carry on in b')])
-    c = x.sessions.handoff(x.user, source_session_id=b['id'], request_id='h2',
+    c = x.sessions.handoff(x.user, source_session_id=b['id'], request_id='h2', here=True,
                            harness_id='fake_a')
     with x.db.read() as r:
         v = S.view(r, c['id'])
@@ -302,7 +302,7 @@ def test_T32_the_sweep_marks_a_vanished_provider_session_lost(x):
 
 def test_T33_nothing_in_a_session_its_events_or_artifacts_carries_a_secret(x):
     s = x.session(turns=[('user', 'export TOKEN=ghp_' + 'z' * 30)])
-    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
+    out = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1', here=True,
                              harness_id='fake_b')
     x.sessions.resume(x.user, session_id=s['id'], request_id='r1')
     blobs = [artifacts.get(x.s(out['id']).handoff_artifact_sha).decode('utf-8')]
@@ -371,7 +371,8 @@ def test_T35_two_concurrent_requests_with_one_key_open_one_terminal(x, what):
                                               key='k1'))
     else:
         out = _both(lambda: x.sessions.handoff(x.user, source_session_id=s['id'],
-                                               request_id='h1', harness_id='fake_b', key='k1'))
+                                               request_id='h1', here=True,
+                                               harness_id='fake_b', key='k1'))
     assert len(term.opened) == 1
     assert sorted(o['launch']['launched'] for o in out) == [False, True]
 
