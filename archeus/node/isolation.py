@@ -729,6 +729,8 @@ class Isolation:
         self._ledger_lock = threading.RLock()   # guards the cursor above, read by several passes
         #: verifier attempts this Core is running now: live whatever a caller says (A6-3)
         self._confined = set()
+        #: principals being established, and being swept: one is never both (under `_state`)
+        self._establishing, self._reclaiming = [], []
         self._admitted = set()        # verifier keys this Core admitted, not yet established
         self.closed = False             # Core is stopping: nothing new is established
         # Lock order: `_lock` (the whole establishment, held across OS calls) before `_state`
@@ -896,7 +898,20 @@ class Isolation:
         `IsolationUnavailable` when any of the six conditions does not hold, and
         records which ones did not. A write that fails (`OSError`: the record, a
         quarantine line, a registry note) is an establishment failure like any other:
-        nothing starts, and what is on disk decides what cleanup may do."""
+        nothing starts, and what is on disk decides what cleanup may do. A principal
+        the sweep is letting go at this moment is refused, not waited for."""
+        key = request.execution_id
+        with self._state:
+            if key in self._reclaiming:
+                raise IsolationUnavailable('being_reclaimed', key)
+            self._establishing.append(key)
+        try:
+            return self._establish_locked(request, paths)
+        finally:
+            with self._state:
+                self._establishing.remove(key)
+
+    def _establish_locked(self, request, paths):
         with self._lock:
             self._check_establishment()
             for _ in range(RECORD_RETRIES):
@@ -1025,6 +1040,11 @@ class Isolation:
             return self._fail(rec, 'record_unsettled', 'a concurrent Core settled it as %s'
                               % rec.state, paths)
         try:
+            # a boundary that writes its own grants does so here: the identity is recorded,
+            # and a failure from here on releases it. Read off the type, as `context` is
+            apply_grants = getattr(type(api), 'apply_grants', None)
+            if apply_grants is not None:
+                apply_grants(api, request, rec.sid)
             job = self._ensure_job(request.execution_id)
             facts = api.job_facts(job)
             # a boundary read that fails (the token, a DACL) is an establishment
@@ -1316,6 +1336,16 @@ class Isolation:
         somebody else's. Absent, the record is finished with; standing, or in a state
         that cannot be read, it is kept as evidence with the SID its name derives,
         failed as `provenance_unknown`, and every later pass leaves it as it is."""
+        # an AppContainer profile is gone with its process, so absence is the usual state: a
+        # boundary that wrote entries gives them back before the record goes
+        remove = getattr(type(self.boundary), 'remove_grants', None)
+        if remove is not None:
+            try:
+                remove(self.boundary, rec.execution_id)
+            except IsolationUnavailable as err:
+                rec.sid = rec.sid or _derive(self.boundary, rec.execution_id) or ''
+                self.quarantine(rec, '%s: %s' % (err.reason, err.detail))
+                return 'quarantined'
         if self._presence(rec.execution_id) == 'absent':
             return 'torn_down' if self._remove_record(rec.execution_id, rec.gen) else 'record_kept'
         if rec.state != 'failed' or rec.reason != 'provenance_unknown':
@@ -1450,7 +1480,8 @@ class Isolation:
         identity belonging to an execution that is not live is torn down. Returns the
         executions whose identity is now gone; a quarantine that still will not go,
         and an untrusted record or ledger line, stay where they are and are not in it.
-        Nothing here changes an ACL: S1 applies none.
+        A boundary that logs the entries it wrote (`grant_logs`) has the logs of
+        principals that are not live emptied here too, also those no record leads to.
 
         `released` is appended only for a profile seen gone, and a `released` line is
         believed only while it is: a record of a later lifecycle governs instead, and a
@@ -1473,11 +1504,23 @@ class Isolation:
                     or os.path.lexists(isolation_state(execution_id))):
                 continue                        # settled, or a later record governs
             seen.add(execution_id)              # one attempt per execution per pass
-            if self._contained(execution_id, self._reclaim_entry, execution_id, n, entry):
+            if self._contained(execution_id, self._claimed, execution_id,
+                               self._reclaim_entry, execution_id, n, entry):
                 done.append(execution_id)
         for execution_id in sorted(set(self.stale(live)) - seen):
-            if self._contained(execution_id, self._reclaim_stale, execution_id):
+            if self._contained(execution_id, self._claimed, execution_id,
+                               self._reclaim_stale, execution_id):
                 done.append(execution_id)
+        listing = getattr(type(self.boundary), 'grant_logs', None)
+        if listing is not None:
+            keys, strays = listing(self.boundary)
+            for name in strays:
+                self._report_invalid(name, 'not_a_principal_log')
+            for execution_id in sorted(set(keys) - live):
+                if self._contained(execution_id, self._claimed, execution_id,
+                                   self._reclaim_grants, execution_id) \
+                        and execution_id not in done:
+                    done.append(execution_id)
         return done
 
     def _contained(self, execution_id, step, *args):
@@ -1491,6 +1534,35 @@ class Isolation:
             return False
         self.faults.pop(execution_id, None)
         return gone
+
+    def _claimed(self, execution_id, step, *args):
+        """*step* for a principal nothing is establishing, and nothing establishes until it
+        returns. One being established is live, whatever the caller's list says."""
+        with self._state:
+            if execution_id in self._establishing:
+                return False
+            self._reclaiming.append(execution_id)
+        try:
+            return step(*args)
+        finally:
+            with self._state:
+                self._reclaiming.remove(execution_id)
+
+    def _reclaim_grants(self, execution_id):
+        """A log whose record does not lead to its removal: there is none, it cannot be
+        trusted, or it is of a profile Core never owned. Any other record's teardown
+        removes it, once its process is gone. True when nothing of the principal is left."""
+        rec = self.record(execution_id)
+        if rec is not None and rec.state != 'invalid' and not rec.preexisting \
+                and not (rec.state == 'torn_down' and not rec.sid):
+            return False
+        self._close_job(execution_id)
+        try:
+            self.boundary.remove_grants(execution_id)
+        except IsolationUnavailable as err:
+            self._report_invalid(execution_id + '.grants', '%s: %s' % (err.reason, err.detail))
+            return False
+        return rec is None and self._presence(execution_id) == 'absent'
 
     def _reclaim_entry(self, execution_id, n, entry):
         if entry['op'] == 'released':
