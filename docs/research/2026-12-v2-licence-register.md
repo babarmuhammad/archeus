@@ -1,5 +1,13 @@
 # V2 licence register
 
+**Owner rule, 2026-12-25 (answers section 4, question 1; wins over any "CLEAR" below).** Archeus ships only parts under permissive licences such as MIT, Apache-2.0, BSD or ISC. One exception: LGPL for the desktop window, which moves from PyQt6 to PySide6. "CLEAR" in this register means that the licence is known, not that the rule allows the part. What the rule does to the rows:
+
+- Out: 11 and 12 (Parakeet weights), 16 (TEN VAD, Apache with extra conditions), 22 (openWakeWord pre-trained models, non-commercial), 25 and 26 (Piper and its voices), 28 (espeakng-loader), 33 and 34 (XTTS-v2), 35 and 36 (PyQt6), 40 (pynput: LGPL, and not the window), 45 (reference only, no code taken).
+- In by the exception: 37 and 38 (Qt libraries and PySide6, under their LGPL-3.0 option).
+- In: 2 (Whisper weights: MIT or Apache-2.0, both permissive, so the open disagreement no longer holds anything up), 13 (Silero), 14, 15, 17, 29, 30, 41 and the other MIT, Apache-2.0, BSD and ISC rows.
+- Needs work before use: 29 and 30 (Kokoro) are permissive, but the runner pulls row 28 and phonemizer (GPL-3.0). They stay out until text can be turned into sounds without either.
+- Not decided by the rule: components of Windows itself (20, 24), test recordings that are not shipped (48, 49, DEMAND), packaging tools that leave no code under their own licence in the result (42, 43).
+
 Updated 2026-12-11 (fyq1434 re-attempt): row 52 (winrt-Windows.Media.SpeechSynthesis 3.2.1) stays CLEAR; PyPI `license_expression` "MIT" (https://pypi.org/pypi/winrt-Windows.Media.SpeechSynthesis/3.2.1/json) and LICENSE on main re-read (PRIM:81, PRIM:82). Rows 20, 24, 26b, 26d, 61, 62 and 63 stay UNKNOWN; no speech licence page reachable (PRIM:85 to PRIM:87), Piper amy and riccardo MODEL_CARDs re-read (PRIM:83, PRIM:84), caito.de does not resolve (PRIM:88), sherpa-onnx and corpus HF pages return 401 or gated (PRIM:89 to PRIM:91), other URLs 404 (PRIM:92, PRIM:93). Source: docs/research/2026-12-v2-licence-register-r3.md.
 
 Updated 2026-12-11 (fyq1407 scan): row 21 (openWakeWord code) gains the release v0.6.0, published 2024-02-11 (GitHub API, https://api.github.com/repos/dscripka/openWakeWord/releases/latest; read 2026-12-11). Status CLEAR unchanged; under PV21R-Q3 the code alone passes condition (a) only. Source: docs/research/2026-12-v2-wake-word-detector-licence-scan.md, S1 and S5.
