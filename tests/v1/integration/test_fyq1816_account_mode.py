@@ -14,7 +14,7 @@ from claude_sessions import paths
 from .test_fyq1794_permission_modes import X, _flag, phone, x  # noqa: F401  (fixtures)
 
 PICK = ['default', 'plan']
-SECRET = 'sk-ant-PLANTED-0123456789abcdef'
+SECRET = 'planted-marker-7f3a'        # no key's shape: no masking can hide it
 
 
 def _named(mode):
@@ -227,6 +227,7 @@ def test_a_tool_whose_default_cannot_be_read_is_refused_with_nothing_to_pick(x, 
 
 def test_nothing_but_the_mode_leaves_the_reader(x, phone, archeus_home, caplog):
     caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.DEBUG, logger='archeus')
     keyed = {'env': {'ANTHROPIC_API_KEY': SECRET}, 'apiKeyHelper': SECRET,
              'permissions': {'defaultMode': 'default', 'allow': [SECRET]}}
     _put(x, 'account', json.dumps(keyed))

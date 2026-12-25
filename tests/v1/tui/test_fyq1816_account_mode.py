@@ -5,6 +5,7 @@ import pytest
 from archeus.cli._api import endpoints
 from archeus.cli.tui.screens import CoreError
 
+from .test_acceptance import press
 from .test_fyq1778_new_session import HARNESSES, PAGE, _app, _text
 from .test_fyq1794_permission_modes import WITH
 
@@ -61,6 +62,18 @@ def test_the_refusal_offers_the_modes_and_sends_the_same_again(pressed, label, p
     assert same == {k: v for k, v in again.items()
                     if k not in ('request_id', 'idempotency_key', 'permission_mode')}
     assert _act(app, label + ' manual') is None          # it went through: nothing to offer
+
+
+@pytest.mark.parametrize('tab', ['overview', 'brief', 'transcript'])
+def test_the_offered_keys_are_pressed_and_shadow_nothing(tab):
+    app = _refusing()
+    app.open('session', 'ses_1', tab) if tab != 'overview' else None
+    for key, mode in (('M', 'default'), ('O', 'plan')):
+        _text(app)
+        press(app, 'R')
+        _text(app)
+        press(app, key)
+        assert app.sent[-1][1].get('permission_mode') == mode, (tab, key, app.sent[-1])
 
 
 def test_a_refusal_without_modes_offers_none():
