@@ -888,9 +888,9 @@ def test_an_ordinary_human_criterion_keeps_the_old_sentence():
     assert act(doc, 'A')['disabled'] is None
 
 
-def test_a_judging_request_cannot_be_accepted_before_what_it_asks_was_read():
+def test_a_judging_request_cannot_be_decided_before_what_it_asks_was_read():      # Q344: nor rejected
     item = attention_item(kind='verification', state='AWAITING_HUMAN', iid='v1', reason=CHANGED)
     app, _core = make_app()
     doc = render(app, SC.entry, item)
     assert _squash(CHANGED) in _squash(said(doc))
-    assert act(doc, 'A')['disabled'] and act(doc, 'R')['disabled'] is None
+    assert act(doc, 'A')['disabled'] and act(doc, 'R')['disabled']

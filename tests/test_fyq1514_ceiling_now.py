@@ -9,6 +9,7 @@ feed (one window at 95 %), the per-execution watch step (_step calls _control di
 the watch reads a real process), and the orphan and spend passes. No process, no native call."""
 
 import contextlib
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -50,7 +51,8 @@ def world(monkeypatch):
     m.broker = None
     m.pause_timeout, m.grace_s = M.PAUSE_TIMEOUT_S, 10.0
     m.db = SimpleNamespace(read=lambda: contextlib.nullcontext(object()))
-    m.usage = SimpleNamespace(read=lambda account: {'windows': {'5h': 95.0}})
+    m.usage = SimpleNamespace(read=lambda account: {
+        'windows': {'5h': 95.0}, 'observed_at': time.time(), 'source': 'feed'})
     m._ask_usage = lambda: None
     m._procs = {'x': {'adapter': object(), 'handle': object(), 'since': None, 'flagged': False}}
     m._clock = {'accounts': 1000.0, 'usage': 0.0, 'isolation': 1000.0}
