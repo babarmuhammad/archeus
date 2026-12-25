@@ -1241,10 +1241,18 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
       throw e;
     });
   };
-  const resume = (key: string, permission_mode: string | null) =>
-    offering('resume', api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, permission_mode, idempotency_key: key }));
-  const handOff = (key: string, permission_mode: string | null) =>
-    offering('handoff', api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode, idempotency_key: key }));
+  // picking one sets the mode above; the command's own button sends it again
+  const offered = (act: 'resume' | 'handoff', of: ReturnType<typeof tool>, value: string, set: (v: string) => void, then: string) =>
+    offer?.act === act && offer.modes.length ? (
+      <div className="row" role="group" aria-label="Modes that ask first">
+        <span className="hint">Pick one, then press {then}:</span>
+        {offer.modes.map((m) => (
+          <button key={m} type="button" className="btn secondary" aria-pressed={value === m} onClick={() => set(m)}>
+            {modeName(of, m)}
+          </button>
+        ))}
+      </div>
+    ) : null;
   const reread = [paths.listSessions()];
   const modeSelect = (label: string, value: string, set: (v: string) => void, of: ReturnType<typeof tool>, empty: string) =>
     of?.permission_modes?.length ? (
@@ -1270,11 +1278,9 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
       {modeName(own, x.permission_mode) ? <p className="hint">Permissions: {modeName(own, x.permission_mode)}</p> : null}
       {resumable ? modeSelect('Permissions for the resume', again, setAgain, own, 'as before') : null}
       {resumable ? (
-        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => resume(key, again || null)} sig={tupleKey(x.id, again)} reread={reread} />
+        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => offering('resume', api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, permission_mode: again || null, idempotency_key: key }))} sig={tupleKey(x.id, again)} reread={reread} />
       ) : null}
-      {offer?.act === 'resume'
-        ? offer.modes.map((m) => <ActionButton key={m} label={`Resume in ${modeName(own, m)}`} scope="control" run={(key) => resume(key, m)} sig={tupleKey(x.id, m)} reread={reread} />)
-        : null}
+      {resumable ? offered('resume', own, again, setAgain, 'Resume') : null}
       {x.state === 'OPEN' ? <ActionButton label="Close" scope="control" run={(key) => api.closeSession(send(), x.id, { idempotency_key: key })} reread={reread} /> : null}
       {!resumable && !later ? (
         <p className="hint" data-dead-end="">
@@ -1320,15 +1326,11 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           // outside every project only admin opens a session, and a hand-off opens one
           scope={x.project_id ? 'control' : 'admin'}
           disabled={harness ? null : 'Choose the target harness.'}
-          run={(key) => handOff(key, mode || null)}
+          run={(key) => offering('handoff', api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, permission_mode: mode || null, idempotency_key: key }))}
           sig={tupleKey(x.id, harness, account, model, reason, mode)}
           reread={reread}
         />
-        {offer?.act === 'handoff'
-          ? offer.modes.map((m) => (
-              <ActionButton key={m} label={`Hand off in ${modeName(tool(harness), m)}`} scope={x.project_id ? 'control' : 'admin'} run={(key) => handOff(key, m)} sig={tupleKey(x.id, harness, account, model, reason, m)} reread={reread} />
-            ))
-          : null}
+        {offered('handoff', tool(harness), mode, setMode, 'Hand off')}
       </details>
     </div>
   );

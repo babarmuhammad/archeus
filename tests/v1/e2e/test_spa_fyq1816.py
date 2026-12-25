@@ -23,22 +23,23 @@ def test_the_refusal_offers_manual_and_plan_right_there(browser, x):  # noqa: F8
     page.get_by_role('heading', name='Now', exact=True).wait_for()
     _go(page, '#/o/session/' + sid)
     page.get_by_role('button', name='Resume', exact=True).click()
-    page.get_by_role('button', name='Resume in manual').wait_for()
+    offered = page.get_by_role('group', name='Modes that ask first')
+    offered.wait_for()
     assert x.count() == 1
-    assert page.get_by_role('button', name='Resume in plan').is_visible()
     assert 'account’s own permission mode' in page.locator('.session-actions').inner_text()
+    offered.get_by_role('button', name='manual').wait_for()
+    offered.get_by_role('button', name='plan').click()
     assert page.evaluate('() => document.documentElement.scrollWidth') <= PHONE['width']
-    page.get_by_role('button', name='Resume in plan').click()
+    page.get_by_role('button', name='Resume', exact=True).click()
     wait(page, lambda: x.count() == 2, what='the resume in plan')
     assert _flag(x.argv()) == 'plan'
-    wait(page, lambda: not page.get_by_role('button', name='Resume in manual').count(),
-         what='the offer is gone once it went through')
+    wait(page, lambda: not offered.count(), what='the offer is gone once it went through')
     page.locator('summary', has_text='Hand off').click()
     page.get_by_label('Target harness').select_option('claude_code')
     page.get_by_label('Permissions', exact=False).last.select_option('account')
     page.get_by_role('button', name='Hand off', exact=True).click()
-    page.get_by_role('button', name='Hand off in manual').wait_for()
-    page.get_by_role('button', name='Hand off in manual').click()
+    offered.get_by_role('button', name='manual').click()
+    page.get_by_role('button', name='Hand off', exact=True).click()
     wait(page, lambda: x.count() == 3, what='the hand-off in manual')
     assert _flag(x.argv()) == 'default' and not errors, errors
     context.close()
