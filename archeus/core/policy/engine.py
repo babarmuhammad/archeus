@@ -134,6 +134,11 @@ def _result(decision, cls, action, matched, effective, deciding, conflicts, boun
             'step_up': decision == 'ASK' and cls in R.STEP_UP_CLASSES, 'reason': why}
 
 
+def label_of(action):
+    """The class Core could still read off a call it holds whole, or None."""
+    return action.action_class if action.action_class not in ('exec', 'read') else None
+
+
 def evaluate_item(action, ctx):
     """The engine's answer for one canonical action in one context (a dict,
     everything that led to it included)."""
@@ -143,9 +148,8 @@ def evaluate_item(action, ctx):
                        'emergency stop armed: every action is denied')
     if ctx.get('unclassified'):
         # the strictest of every class the task holds, and exec (§6.3). A label Core could
-        # still read (Q510) is judged too, and wins a tie so that its step-up is not lost;
-        # `exec` and `read` are never such a label
-        label = action.action_class if action.action_class not in ('exec', 'read') else None
+        # still read (Q510) is judged too, and wins a tie so that its step-up is not lost
+        label = label_of(action)
         classes = set(ctx.get('task_classes') or ()) | {'exec', label or 'exec'}
         results = [_one(action, c, ctx) for c in sorted(classes)]
         worst = max(results, key=lambda r: (R.STRICTNESS[r['decision']],

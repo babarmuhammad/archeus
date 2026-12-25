@@ -414,11 +414,13 @@ def _behind_option(program, words, branch, argv):
     found = {}
     for i, verb in enumerate(words):
         cls = _HELD_SUBCOMMAND_CLASSES.get((program, verb))
-        if not cls:
+        if not cls or cls in found:
             continue
-        found.setdefault(cls, program + ' ' + verb)
-        if (program, verb) == ('git', 'push') and _push_parts(words[i + 1:], branch)[2]:
-            found.setdefault('destructive', 'git push')
+        found[cls] = program + ' ' + verb
+        if cls == 'git_push':           # once, from the first push: it sees what a later one would
+            rest = words[i + 1:]
+            if _push_parts(rest, branch)[2] or any(a.startswith(':') for a in rest):
+                found.setdefault('destructive', 'git push')
     return [Action(action_class=cls, target=target, argv=argv) for cls, target in found.items()]
 
 
@@ -1170,7 +1172,7 @@ def _push_parts(rest, branch):
     ref = pos[1] if len(pos) > 1 else branch
     deletes = bool(ref) and ref.startswith(':')
     forced = any(_abbrev(a, ('force', 'delete', 'mirror')) or a.startswith('--force')
-                 or re.fullmatch(r'-[a-zA-Z]*[fd][a-zA-Z]*', a) for a in rest) or any(
+                 or re.fullmatch(r'-[a-zA-Z]+', a) and re.search('[fd]', a) for a in rest) or any(
         a.startswith('+') for a in pos)
     return remote, ref, deletes or forced
 

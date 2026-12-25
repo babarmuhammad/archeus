@@ -25,7 +25,7 @@ STEP_UP_CLASSES = ('deploy', 'destructive')
 IMPLIED = {'code_edit': 'write_repo', 'shell': 'exec', 'web': 'web'}
 COST_BANDS = ('low', 'medium', 'high')
 PROFILES_VERSION = 2          # 2: `mission.start` (P19 B6)
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2            # 2: a held call is judged as its label too (Q510)
 #: the task's own workspace: its worktree, or the execution's own directory (§5.2)
 WORKSPACE = '@workspace'
 

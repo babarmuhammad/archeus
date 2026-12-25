@@ -1,5 +1,7 @@
 """Q510: a listed verb written after an option is judged as the verb too. The
 commands below are only judged as text; nothing runs."""
+import time
+
 import pytest
 
 from archeus.core.domain.actions import ACTION_CLASSES, BINDING_KEYS, action_hash, item
@@ -149,3 +151,18 @@ def test_the_emergency_stop_and_a_replay_see_the_same(command):
         # from the record's own rules alone (one class's), never weaker
         again = E.evaluate_item(action, dict(ctx, candidates=live['matched']))
         assert R.STRICTNESS[again['decision']] >= R.STRICTNESS[live['decision']]
+
+
+@pytest.mark.parametrize('command', ('git -C x ' + 'push ' * 20000,
+                                     'git push -' + 'f' * 100000 + '1'),
+                         ids=('many-pushes', 'long-option'))
+def test_a_long_command_is_judged_at_once(command):
+    began = time.perf_counter()
+    assert _actions(command)[0][0].action_class == 'git_push'
+    assert time.perf_counter() - began < 2
+
+
+@pytest.mark.parametrize('command', ('git -C x push origin main push --force',
+                                     'git -C x push origin a :b', 'git -C push push origin :b'))
+def test_a_forced_or_deleting_push_is_seen_wherever_it_stands(command):
+    assert [a.action_class for a in _actions(command)[0]] == ['git_push', 'destructive']

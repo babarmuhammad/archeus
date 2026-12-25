@@ -422,3 +422,15 @@ def test_a_verb_that_is_only_an_options_value_never_runs_unasked(profile, comman
     mid = x.ready(task('t1', *CLASSES))
     x.drive(mid, lambda: _answers(x))
     assert _answers(x)[0] in ('halt', 'deny')
+
+
+@pytest.mark.parametrize('command', ('npm -q i', 'npm i'))
+def test_always_ask_before_installs_asks_each_time_also_behind_an_option(x, command):
+    x.rule('USER', 'install', 'ASK')
+    x.scenarios['t1'] = [_bash(command), _bash(command), DONE]
+    mid = x.ready(task('t1', *CLASSES))
+    first = _asks(x, mid, 1)
+    assert first.items[0]['action']['class'] == 'install'
+    assert first.presented['reusable'] == 'single-use'
+    x.decide(first)
+    assert _asks(x, mid, 2).id != first.id
