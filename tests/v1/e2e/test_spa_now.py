@@ -187,6 +187,9 @@ def test_the_sentence_upcoming_decisions_and_the_automation_line(browser, held, 
         kind, oid = r.get_attribute('data-ref').split(':', 1)
         check(r.locator('a').first.get_attribute('href') == '#/o/%s/%s' % (kind, oid), 'the row links its object: %s' % kind)
         check(r.get_attribute('data-thread') is not None, 'the row can carry the change rule: %s' % kind)
+    # a row is there before its object's title, which is a read of its own
+    wait(page, lambda: all(t in ' '.join(rows.all_inner_texts()) for t in ('Deploys go out on Fridays', 'Deploy the docs')),
+         what='the titles of the decisions')
     text = rows.all_inner_texts()
     check(any('approved' in t and 'Deploy the docs' in t for t in text), 'the approval says approved, for its mission: %s' % text)
     check(any('fell back' in t for t in text), 'the route says it fell back: %s' % text)

@@ -42,7 +42,9 @@ export function coreQuery(f: KnowledgeFilter): { project?: string; state?: 'CAND
 /** As Core's context assembly reads it: an end that cannot be read has passed. */
 export function pastDue(k: { valid_until?: unknown }, now: number): boolean {
   if (k.valid_until == null) return false;
-  const at = Date.parse(String(k.valid_until));
+  // a time without a zone is UTC, as Core reads it; the browser would take its own
+  const said = String(k.valid_until);
+  const at = Date.parse(/[T ]\d\d:[^Z+-]*$/i.test(said) ? `${said}Z` : said);
   return Number.isNaN(at) || now > at;
 }
 

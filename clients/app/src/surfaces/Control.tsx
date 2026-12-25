@@ -39,7 +39,7 @@ import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '.
 import { ONLY_ENTRY, SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
 import { modeName } from '../state/newsession.ts';
-import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
+import { atFilters, FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
 import { accountAdded, accountForm, automationForm, simulationText, offers, ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, ruleForm, ruleLimits, type RuleDraft, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
@@ -928,7 +928,7 @@ function Sessions({ query = '' }: { query?: string }) {
   const here = (next: Filters) => href({ view: 'control', section: 'sessions', query: writeFilters(next) });
   useEffect(() => {
     // Back, a link or a reload changed the address; an older hashchange still in the queue must not undo typing
-    if (location.hash === here(readFilters(query))) setF(readFilters(query));
+    if (atFilters(location.hash, query)) setF(readFilters(query));
   }, [query]);
   const set = (patch: Partial<Filters>) => {
     const next = { ...f, ...patch };

@@ -158,7 +158,7 @@ export const RULES: Record<string, string[]> = {
   "session": [
     "/v1/world/graph**",
     "/v1/sessions**",
-    "/v1/accounts/{id}/conversations"
+    "/v1/accounts/*/conversations"
   ],
   "context_package": [
     "/v1/world/graph**",

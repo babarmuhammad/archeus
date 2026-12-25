@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { accountsFor, effortsFor, launchBody, launchProblem, startable, whyNot } from '../src/state/newsession.ts';
+import { accountsFor, defaultsProblem, effortsFor, launchBody, launchProblem, startable, whyNot } from '../src/state/newsession.ts';
 import type { Account, Harness } from '../src/api/generated.ts';
 
 const project = { id: 'prj_1', root_paths: ['/work/one', '/work/two'] };
@@ -38,6 +38,13 @@ test('a project without a folder, and no tool, say why nothing can start', () =>
   assert.match(whyNot({ id: 'p', root_paths: [] }, tool('a'))!, /no folder/);
   assert.match(whyNot(project, undefined)!, /No coding tool/);
   assert.equal(whyNot(project, tool('a')), null);
+});
+
+test('nothing starts before the project’s defaults are read, nor when they cannot be', () => {
+  assert.match(defaultsProblem(project, {})!, /Reading/);
+  assert.match(defaultsProblem(project, { error: new Error('gone') })!, /could not be read/);
+  assert.equal(defaultsProblem(project, { data: {}, error: new Error('a later read') }), null);
+  assert.equal(defaultsProblem(undefined, {}), null);
 });
 
 test('a failed launch is said with its reason', () => {

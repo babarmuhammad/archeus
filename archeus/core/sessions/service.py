@@ -586,9 +586,10 @@ class SessionService:
             raise NotFound(file_id)
         if max(sizes[old], sizes[new]) > DIFF_BYTES:
             return dict(out, status='too_large')
-        raw, endings = [], []
+        raw, endings, whole = [], [], []
 
         def clean(text):
+            whole.append(text)
             endings.append(('\r\n' in text, '\r' in text.replace('\r\n', '')))
             raw.append(text.replace('\r\n', '\n').replace('\r', '\n'))
             return masked(text, homes)
@@ -607,7 +608,9 @@ class SessionService:
         if not lines and raw[0] == raw[1] and '\ufffd' in raw[0]:
             return dict(out, status='binary')    # bytes that are no UTF-8 all read the same
         out['masked_only'] = not lines and raw[0] != raw[1]
-        out['line_endings_changed'] = endings[0] != endings[1]
+        # the kinds used, or, where the text is the same, which line has which
+        out['line_endings_changed'] = endings[0] != endings[1] or (
+            raw[0] == raw[1] and whole[0] != whole[1])
         out['omitted'] = max(0, len(lines) - DIFF_SHOWN)
         out['lines'], out['cut_lines'] = drawn(lines[:DIFF_SHOWN], DIFF_LINE_CHARS)
         return out
@@ -847,9 +850,9 @@ class SessionService:
             if tool not in updates.TOOLS or row['state'] not in updates.RUNNABLE:
                 continue
             with self.db.read() as r:
-                live = [e for state in LIVE
+                live = [e.entity for state in LIVE
                         for e in rows.listed(r, entities.Execution, state=state)
-                        if e.harness_id == tool]
+                        if e.entity.harness_id == tool]
             said = ('A terminal window opens on the computer running Archeus and runs: %s. '
                     % row['command'])
             if live:        # every live execution is a session, and belongs to a mission

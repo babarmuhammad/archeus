@@ -245,6 +245,15 @@ def test_changed_line_endings_are_said_once(core, tmp_path):
     assert diff(core, sid, fid, 2, 4).json()['line_endings_changed']
 
 
+def test_line_endings_that_only_changed_places_are_said(core, tmp_path):
+    sid, _ = saved(core, tmp_path, {'e': ['a\r\nb\n', 'a\nb\r\n', 'a\nb\r\nc\n']})
+    fid = listed(core, sid).json()['files'][0]['id']
+    moved = diff(core, sid, fid, 1, 2).json()
+    assert moved['lines'] == [] and moved['line_endings_changed'] and not moved['masked_only']
+    # a line that was added brings its own ending: that is no change of the others
+    assert not diff(core, sid, fid, 2, 3).json()['line_endings_changed']
+
+
 def test_bytes_that_are_no_text_are_not_called_equal(core, tmp_path):
     sid, _ = saved(core, tmp_path, {'latin': [b'caf\xe9\n', b'caf\xe8\n']})
     fid = listed(core, sid).json()['files'][0]['id']
