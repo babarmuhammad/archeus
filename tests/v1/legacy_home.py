@@ -65,6 +65,8 @@ def _files():
         'work-account/CLAUDE.md': ('D', 'global-instructions'),
         'work-account/projects/%s/%s.jsonl' % (_ENC, _SID): ('D', 'transcript'),
         '.claude.json': ('C', 'credentials'),
+        '.claude.json.backup': ('C', 'credentials'),
+        '.pi/agent/models.json.bak': ('C', 'credentials'),
         '.codex/auth.json': ('C', 'credentials'),
         '.codex/config.toml': ('D', 'harness-settings'),
         '.codex/state_5.sqlite': ('D', 'codex-state'),

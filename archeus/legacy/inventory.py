@@ -185,7 +185,8 @@ def _roots(home, projects, notes):
             if path and os.path.normcase(path) not in seen:
                 seen.add(os.path.normcase(path))
                 found[kind].append(path)
-    roots = [('home', 'home', home, ('.claude.json',))]
+    backups = sorted(n for n in os.listdir(_long(home)) if n.startswith('.claude.json'))
+    roots = [('home', 'home', home, tuple(backups))]
     roots += [('%s%d' % (kind, i), kind, p, None)
               for kind, ps in found.items() for i, p in enumerate(ps, 1)]
     for i, p in enumerate(sorted({os.path.normcase(p): p for p in projects}.values(),
@@ -229,7 +230,8 @@ def _walk(rid, kind, base, rel, others, out):
                     st, entry['sha256'] = got
                 else:
                     entry['status'] = 'changed'
-            entry.update(size=st.st_size, mtime_ns=st.st_mtime_ns)
+            if category != 'C':          # a login file or key is listed by path only
+                entry.update(size=st.st_size, mtime_ns=st.st_mtime_ns)
     except FileNotFoundError:
         entry['status'] = 'vanished'
     except OSError:

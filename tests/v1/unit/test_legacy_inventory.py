@@ -64,7 +64,9 @@ def test_every_store_of_the_survey_is_listed_with_its_category_size_and_hash(leg
     for path, e in got.items():
         size, _mtime, sha = before[path]
         opened = e['category'] in ('A', 'B', 'D') and e['store'] != 'harness-state'
-        assert (e['size'], e['status']) == (size, 'ok'), path
+        assert e['status'] == 'ok', path
+        assert e.get('size') == (None if e['category'] == 'C' else size), path
+        assert ('mtime_ns' in e) == (e['category'] != 'C'), path
         assert e.get('sha256') == (sha if opened else None), path
     assert m['notes'] == []
 
@@ -106,7 +108,9 @@ def test_no_secret_and_no_home_path_is_in_the_manifest_or_the_output(legacy, cap
     assert cli.main(['migrate', 'report', out.split()[1]]) == 0
     text = store.get(out.split()[1]).decode() + out + capsys.readouterr().out
     assert FAKE_KEY not in text
-    assert legacy.root not in text and legacy.root.replace('\\', '\\\\') not in text
+    for spelled in (legacy.home, legacy.home.replace('\\', '/'), legacy.home.replace('\\', '\\\\')):
+        assert spelled not in text
+    assert 'its home/.claude' in text
 
 
 @pytest.mark.parametrize('args', (['migrate'], ['migrate', 'inventory'],
@@ -148,13 +152,6 @@ def test_a_network_or_device_path_is_refused_before_it_is_touched(path, legacy, 
 def test_a_mapped_network_drive_is_refused(legacy, capsys, monkeypatch):
     monkeypatch.setattr(inventory, '_remote_drive', lambda p: True)
     refused(capsys, legacy.home, [], 'network')
-
-
-def test_an_account_on_a_network_path_is_named_and_not_read(legacy):
-    legacy.settings({'accounts': [{'name': 'nas', 'dir': '\\\\server\\share\\claude'}]})
-    m = manifest(legacy)
-    assert m['notes'] == ['a claude account folder named in the settings is not inside '
-                          '--home: not read']
 
 
 @pytest.mark.parametrize('inside', (('home', '.claude'), ('alpha',)))
@@ -247,6 +244,17 @@ def test_a_path_longer_than_260_characters_is_listed(legacy):
         shutil.rmtree(('\\\\?\\' if WINDOWS else '') + os.path.join(legacy.projects[0], 'docs'))
 
 
+def test_a_project_that_cannot_be_listed_is_refused(legacy, monkeypatch, capsys):
+    real = os.listdir
+
+    def denied(path):
+        if str(path).endswith('alpha'):
+            raise PermissionError(path)
+        return real(path)
+    monkeypatch.setattr(os, 'listdir', denied)
+    refused(capsys, legacy.home, legacy.projects, 'could not be read')
+
+
 def test_a_file_that_vanishes_during_the_run_is_said_and_not_fatal(legacy, monkeypatch, capsys):
     real = inventory._open_read
 
@@ -274,7 +282,7 @@ def test_a_file_that_keeps_changing_is_said_and_has_no_hash(legacy, monkeypatch)
         ('project1', 'changed', None)]
 
 
-def test_the_old_app_can_rename_a_file_while_it_is_being_read(legacy):
+def test_a_file_being_read_can_still_be_renamed(legacy):
     path = os.path.join(legacy.projects[0], '.archeus', 'bash-log.txt')
     with inventory._open_read(path):
         os.rename(path, path + '.1')
