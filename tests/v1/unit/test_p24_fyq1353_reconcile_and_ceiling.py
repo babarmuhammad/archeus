@@ -163,8 +163,5 @@ def test_a_reading_with_a_malformed_observed_at_never_stops_work(monkeypatch):
     assert _ceiling(monkeypatch, bad) == []
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a reading with no observed_at has no age to '
-                   'check and still stops work (pinned by test_gaps27 and test_fyq418). '
-                   'Recommendation: a reading without observed_at never stops work.')
-def test_a_reading_without_observed_at_does_not_stop_work(monkeypatch):
-    assert _ceiling(monkeypatch, {'windows': {'5h': 99.0}}) == []
+def test_a_reading_without_observed_at_does_not_stop_work(monkeypatch):    # Q132
+    assert _ceiling(monkeypatch, {'windows': {'5h': 99.0}, 'source': 'feed'}) == []

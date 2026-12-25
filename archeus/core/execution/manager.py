@@ -184,11 +184,8 @@ def _shaped_pid(pid, create_time):
 
 
 def _fresh_reading(reading):
-    """fyq1320's feed rule: a malformed reading, or one with an expired window, is unknown and
-    never stops work. A reading with no observed_at has no age to check, so it keeps the old
-    rule (OWNER: strict xfail in tests/v1/unit/test_p24_fyq1353_reconcile_and_ceiling.py)."""
-    if 'observed_at' not in reading:
-        return True
+    """fyq1320's feed rule: a malformed reading, one with an expired window or one that does not
+    say when it was taken (Q132) is unknown and never stops work."""
     return resources._feed_reading_ok(reading) \
         and resources._unexpired(reading, time.time()) is not None
 

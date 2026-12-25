@@ -6,6 +6,7 @@ writer seam is a fake; the stream files live under tmp_path; no process starts.
 """
 
 import contextlib
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -162,7 +163,8 @@ def _ceilings(monkeypatch, windows, allocation=80):
     monkeypatch.setattr(M.rows, 'where', lambda r, kind, **kw: [
         SimpleNamespace(entity=SimpleNamespace(allocation_pct=allocation))])
     stops = []
-    m = _bare(usage=SimpleNamespace(read=lambda a: {'windows': windows}))
+    m = _bare(usage=SimpleNamespace(read=lambda a: {
+        'windows': windows, 'observed_at': time.time(), 'source': 'feed'}))
     m._stop_account = lambda aid, reason, why: stops.append((aid, reason))
     m._ceilings([SimpleNamespace(account_id='acc', state='RUNNING')])
     return stops
@@ -170,13 +172,13 @@ def _ceilings(monkeypatch, windows, allocation=80):
 
 @pytest.mark.parametrize('windows, stopped', [
     ({'5h': 80.0}, True), ({'5h': 79.9}, False), ({'5h': float('inf')}, True),
-    ({'5h': 10.0, 'week': 85.0}, True)])
+    ({'5h': 10.0, '7d': 85.0}, True)])
 def test_a_window_at_or_over_the_allocation_stops_its_account(monkeypatch, windows, stopped):
     assert bool(_ceilings(monkeypatch, windows)) is stopped
 
 
 def test_a_nan_window_does_not_mask_a_breached_window(monkeypatch):
-    assert _ceilings(monkeypatch, {'5h': float('nan'), 'week': 90.0}) == [('acc', 'ceiling')]
+    assert _ceilings(monkeypatch, {'5h': float('nan'), '7d': 90.0}) == [('acc', 'ceiling')]
 
 
 # ── manager.py: limits given to the constructor ─────────────────────────────

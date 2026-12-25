@@ -798,12 +798,17 @@ def test_the_allocation_ceiling_is_strict_and_reads_live_work_only(monkeypatch):
     acc = SimpleNamespace(id='account-1', harness_id='fake', home_ref='h')
     asked = []
 
+    at = time.time()
+
+    def reading(worst):
+        return {'windows': {'5h': 0.0, '7d': worst, 'monthly': worst / 2.0},
+                'observed_at': at, 'source': 'feed'}
+
     def run(worst, states=('RUNNING',)):
         m = _mgr()
         _rows(monkeypatch, Account=acc, ResourcePolicy=[SimpleNamespace(allocation_pct=80.0)])
         # the worst of several windows is the one that trips the allocation
-        m.usage = SimpleNamespace(read=lambda q: asked.append(q) or {'windows': {
-            'quiet': 0.0, 'hot': worst, 'mid': worst / 2.0}})
+        m.usage = SimpleNamespace(read=lambda q: asked.append(q) or reading(worst))
         stopped = []
         m._stop_account = lambda aid, reason, why: stopped.append((aid, reason))
         live = [_e(state=s, account_id='account-1') for s in states]
@@ -813,8 +818,7 @@ def test_the_allocation_ceiling_is_strict_and_reads_live_work_only(monkeypatch):
         asked.clear()
         m, stopped = run(worst)
         assert _names(m) == ['observe'], worst
-        assert _kw(m, 'observe')[0]['readings'] == {
-            'account-1': {'windows': {'quiet': 0.0, 'hot': worst, 'mid': worst / 2.0}}}, worst
+        assert _kw(m, 'observe')[0]['readings'] == {'account-1': reading(worst)}, worst
         assert asked == [{'id': 'account-1', 'harness_id': 'fake', 'home_ref': 'h'}], worst
         assert stopped == ([('account-1', 'ceiling')] if worst >= 80.0 else []), worst
     # an account whose work is only waiting for approval is not polled at all
