@@ -337,7 +337,7 @@ def test_the_map_under_reduced_motion_and_forced_colours(browser, slow):  # noqa
         wait(page, lambda g=g: int(g.get_attribute('data-graph-halos') or 0) >= 1, what='the halo (%s)' % ctx)
         wait(page, lambda p=page: canvas_ink(p, '.live-map canvas.graph-canvas') > 200, what='the map is drawn (%s)' % ctx)
         check(int(g.get_attribute('data-graph-halos')) >= 1, 'the halo stays: %s' % ctx)
-        check(_said(page) == _sentence(slow), 'the sentence says it in words: %s' % ctx)
+        wait(page, lambda p=page: _said(p) == _sentence(slow), what='the sentence says it in words: %s' % ctx)
         check(not errors, errors)
         context.close()
     assert check.n >= 6

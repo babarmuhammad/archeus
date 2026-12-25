@@ -36,7 +36,7 @@ def test_create_try_and_enable(browser, core, tmp_path, width, theme):
     check(create.is_disabled(), 'nothing to send yet')
     form.get_by_label('Name').fill('Nightly')
     form.get_by_label('How often: every').fill('8')
-    check('from 1 minute to 7 days' in form.inner_text(), 'the period is bounded')
+    wait(page, lambda: 'from 1 minute to 7 days' in form.inner_text(), what='the period is bounded')
     form.get_by_label('How often: every').fill('2')
     _field(form, 'Unit').select_option('h')
     check('one period after you turn it on' in form.inner_text(), 'not a clock time')
