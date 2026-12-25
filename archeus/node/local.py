@@ -2220,8 +2220,15 @@ def _include_matters(ask, env, origin, value):
     change what git writes: it sets such a key, includes another file, or cannot be read."""
     if value.startswith('~/'):
         value = os.path.join(env.get('HOME') or env.get('USERPROFILE') or '', value[2:])
+    if value.startswith(('~', '%')):
+        return True
     path = os.path.join(os.path.dirname(origin.partition(':')[2]), value)
-    if value.startswith(('~', '%')) or not os.path.isfile(path):
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return True
+    except FileNotFoundError:
+        return False                    # git ignores it
+    except OSError:
         return True
     try:
         out = ask('config', '--file', path, '--no-includes', '-z', '--list')
@@ -2391,16 +2398,9 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                 # Another writer can create that file after this check, so the command is pinned
                 # as well: a filter, merge or diff driver runs only if the repository configuration
                 # defines it, and each such driver is emptied on the command line.
-                drivers = run(argv + ['config', '-z', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
-                if drivers.returncode not in (0, 1):
+                pins = _driver_pins(run, argv, root)
+                if pins is None:
                     return None
-                pins = []
-                for name in filter(None, drivers.stdout.decode('utf-8', 'replace').split('\0')):
-                    if '=' in name or '\ufffd' in name:    # `-c` could not name it
-                        return None
-                    # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
-                    pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
-                             if name.startswith('hook.') else name + '=']
                 if _reads_inside(args):
                     pinned = argv
 
@@ -2428,10 +2428,27 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
     return r
 
 
+def _driver_pins(run, argv, cwd):
+    """`-c` options emptying every driver and hook the repository's configuration names,
+    or None when they cannot be told."""
+    drivers = run(argv + ['config', '-z', '--name-only', '--get-regexp', _DRIVER_KEYS], cwd)
+    if drivers.returncode not in (0, 1):
+        return None
+    pins = []
+    for name in filter(None, drivers.stdout.decode('utf-8', 'replace').split('\0')):
+        if '=' in name or '\ufffd' in name:    # `-c` could not name it
+            return None
+        # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
+        pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
+                 if name.startswith('hook.') else name + '=']
+    return pins
+
+
 def _frozen_ask(root, argv, env, run, empty, expect):
     """The ``ask`` of a session: each git process runs under its own freeze, from the
     empty folder, and what was judged is judged again only when its content changed.
-    None of a session's commands reads a working file, so none runs a driver."""
+    None of a session's commands reads a working file, so no filter or textconv runs; a
+    merge driver needs none, so `merge-tree` runs with every driver emptied."""
     judged = {}
 
     def ask(args, max_bytes=None, text=None, tree=None):
@@ -2446,7 +2463,11 @@ def _frozen_ask(root, argv, env, run, empty, expect):
                     if any(x.strip() and not x.lstrip().startswith(b'#') for x in f):
                         raise OSError('the repository sets attributes')
             cwd = tree or empty
-            return run(pinned + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
+            # info/attributes is not held: written after the look above, it could name one
+            pins = _driver_pins(run, pinned, empty) if 'merge-tree' in args else []
+            if pins is None:
+                raise OSError('the drivers of the repository cannot be told: %s' % root)
+            return run(pinned + pins + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
     return ask
 
 

@@ -320,6 +320,7 @@ computer that is not Windows. Where your global
 or system settings take in a file under a condition (`includeIf`), Archeus cannot
 tell whether it holds here: it refuses when that file sets line endings or an
 attributes file, takes in another file, or cannot be read.
+A file that is not there is skipped, as git skips it.
 
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The

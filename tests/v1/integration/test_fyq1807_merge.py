@@ -965,14 +965,16 @@ SETS = {'autocrlf': '[core]\n\tautocrlf = false\n', 'eol': '[core]\n\teol = lf\n
         'attributes': '[core]\n\tattributesFile = elsewhere\n',
         'include': '[include]\n\tpath = more\n',
         'includeif': '[includeIf "gitdir:x/"]\n\tpath = more\n',
-        'broken': '[core\n', 'missing': None}
+        'broken': '[core\n', 'folder': None}
 
 
 @pytest.mark.parametrize('where, what', [('global', w) for w in SETS] + [('system', 'autocrlf')])
 def test_refused_a_conditional_include_that_could_change_what_is_written(core, tmp_path, where,
                                                                          what):
     person, main, _side, rid = make(core, tmp_path)
-    if SETS[what] is not None:
+    if SETS[what] is None:                  # there, and cannot be read
+        (tmp_path / 'cond.inc').mkdir()
+    else:
         write(tmp_path, 'cond.inc', SETS[what])
     said = '[includeIf "gitdir:**/repo/"]\n\tpath = %s\n' % (
         'cond.inc' if where == 'global' else (tmp_path / 'cond.inc').as_posix())
@@ -1067,3 +1069,31 @@ def test_the_repositorys_identity_settings_do_not_sign_cores_commit(core, tmp_pa
     assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
     assert person.git(main, 'log', '-1', '--format=%an|%ae|%cn|%ce').strip() == \
         'Archeus|archeus@localhost|Archeus|archeus@localhost'
+
+
+# ── third look ──
+
+def test_a_conditional_include_of_a_file_that_is_not_there_does_not_refuse(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    person.config.write_text('[includeIf "gitdir:**/repo/"]\n\tpath = absent.inc\n')
+    tree, p = looked(core, rid)             # git ignores it, so nothing can come of it
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+
+
+def test_attributes_appearing_as_the_merge_is_foreseen_start_no_driver(core, tmp_path,
+                                                                       monkeypatch):
+    person, main, _side, rid = make(core, tmp_path, files={'a.txt': '1\n2\n3\n4\n5\n'},
+                                    theirs={'a.txt': '1\n2\n3\n4\nfive\n'})
+    commit(person, main, {'a.txt': 'one\n2\n3\n4\n5\n'})       # both changed: a content merge
+    ran = tmp_path / 'ran'
+    person.git(main, 'config', 'merge.x.driver', 'echo ran > "%s"' % ran.as_posix())
+    tree = tree_of(core, rid)
+    real, raced = subprocess.run, []
+
+    def run(argv, *a, **kw):
+        if 'merge-tree' in argv:            # written after the look for it, before git starts
+            raced.append(write(main, '.git/info/attributes', '* merge=x\n'))
+        return real(argv, *a, **kw)
+    monkeypatch.setattr(subprocess, 'run', run)
+    preview(core, rid, tree)
+    assert raced and not ran.exists()
