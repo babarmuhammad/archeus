@@ -1,4 +1,4 @@
-"""The terminal app's tool list offers "Update" where Core gave it words to confirm with."""
+"""The terminal app's tool list offers "Run its updater" where Core gave it words to confirm with."""
 import pytest
 
 from archeus.cli._api import endpoints
@@ -44,9 +44,9 @@ def _text(app):
     return ' '.join(' '.join(x['text'] for x in app._doc.lines).split())
 
 
-def test_update_asks_first_in_core_s_words_and_then_sends_the_tool_alone():
+def test_the_updater_asks_first_in_core_s_words_and_then_sends_the_tool_alone():
     app = _app()
-    (act,) = _acts(app, 'Update')
+    (act,) = _acts(app, 'Run its updater')
     assert (act['key'], act['scope'], act['confirm']) == ('U', 'admin', SAYS)
     app.press(act)
     assert app.sent == []
@@ -65,7 +65,7 @@ def test_a_refusal_takes_the_earlier_words_away():
     def refused(path, body):
         raise CoreError(409, 'conflict', {'why': 'already opening'})
     app.core.post = refused
-    app.press(_acts(app, 'Update')[0])
+    app.press(_acts(app, 'Run its updater')[0])
     app.handle(('char', 'y'))
     app.frame()
     assert OPENED not in _text(app)
@@ -74,14 +74,13 @@ def test_a_refusal_takes_the_earlier_words_away():
 @pytest.mark.parametrize('origin,confirm', [('local', None), ('paired', SAYS)])
 def test_no_button_without_a_known_update_or_from_another_device(origin, confirm):
     app = _app(origin, confirm)
-    assert not _acts(app, 'Update')
-    assert ('Update on the computer running Archeus' in _text(app)) is bool(confirm)
+    assert not _acts(app, 'Run its updater')
+    assert ('Run its updater on the computer running Archeus' in _text(app)) is bool(confirm)
 
 
 @pytest.mark.parametrize('origin', ['local', 'paired'])
 def test_a_tool_archeus_does_not_check_offers_to_run_its_updater(origin):
     app = _app(origin, state='no_check')
-    assert not _acts(app, 'Update')
     if origin == 'paired':
         assert 'Run its updater on the computer running Archeus' in _text(app)
     else:

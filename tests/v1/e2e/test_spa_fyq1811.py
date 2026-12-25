@@ -1,4 +1,4 @@
-"""Row 20 (fyq1811) in a real browser: "Update" on a tool with a newer version confirms, then
+"""Row 20 (fyq1811) in a real browser: "Run its updater" confirms, then
 reaches the terminal, here a recorder: nothing is opened and no updater is started."""
 import os
 
@@ -49,12 +49,12 @@ def test_update_is_confirmed_and_opens_one_window(browser, rig, name, view):
         page.set_viewport_size({'width': 400, 'height': 860})
     page.evaluate("() => { location.hash = '#/control/resources' }")
     tool = page.locator('[data-tool-setup="claude_code"]')
-    button = tool.get_by_role('button', name='Update', exact=True)
+    button = tool.get_by_role('button', name='Run its updater', exact=True)
     button.click()
     dialog = page.get_by_role('dialog')
     assert 'runs: claude update' in dialog.inner_text()
     assert rig.terminal.launches() == []                    # asked first
-    dialog.get_by_role('button', name='Update', exact=True).click()
+    dialog.get_by_role('button', name='Run its updater', exact=True).click()
     tool.get_by_role('status').filter(has_text='Close the window when it is done').wait_for()
     (launch,) = rig.terminal.launches()
     assert launch['argv'][-1] == 'update'
@@ -64,7 +64,7 @@ def test_update_is_confirmed_and_opens_one_window(browser, rig, name, view):
         tool.scroll_into_view_if_needed()
         page.screenshot(path=os.path.join(SHOTS, name + '.png'))
     button.click()
-    dialog.get_by_role('button', name='Update', exact=True).click()
+    dialog.get_by_role('button', name='Run its updater', exact=True).click()
     tool.get_by_text('already opening').wait_for()
     assert not tool.get_by_role('status').count() and len(rig.terminal.launches()) == 1
     assert all('409' in e for e in errors), errors          # the refused second press
@@ -77,7 +77,6 @@ def test_codex_offers_to_run_its_updater_and_claims_no_update(browser, rig):
     tool = page.locator('[data-tool-setup="codex"]')
     button = tool.get_by_role('button', name='Run its updater', exact=True)
     button.click()
-    assert not tool.get_by_role('button', name='Update', exact=True).count()
     dialog = page.get_by_role('dialog')
     said = dialog.inner_text()
     assert 'does not check for newer versions of Codex' in said and 'runs: codex update' in said
@@ -100,8 +99,8 @@ def test_on_another_device_there_is_no_button_and_the_reason_is_shown(browser, r
     page.reload()
     page.evaluate("() => { location.hash = '#/control/resources' }")
     tool = page.locator('[data-tool-setup="claude_code"]')
-    tool.get_by_text('Update on the computer running Archeus').wait_for()
-    assert not tool.get_by_role('button', name='Update', exact=True).count()
+    tool.get_by_text('Run its updater on the computer running Archeus').wait_for()
+    assert not tool.get_by_role('button', name='Run its updater', exact=True).count()
     assert rig.terminal.launches() == []
     context.unroute_all(behavior='ignoreErrors')
     context.close()

@@ -40,11 +40,10 @@ and signs in to nothing from this list.
 
 ## Update a tool
 
-When a newer version of Claude Code is known, the list offers **Update** (in the
-terminal app, `U` on the tool's line) on the computer running Archeus. Archeus has
-no release list for Codex or pi, so for an installed one it offers **Run its
-updater** instead, and says that the tool's own updater tells you whether there
-is a newer version (`codex update`, `pi update`). It asks
+The list offers **Run its updater** (in the terminal app, `U` on the tool's line)
+on the computer running Archeus: for Claude Code when a newer version is known,
+and for an installed Codex or pi always, because Archeus has no release list for
+them and their own updater says whether there is a newer version. It asks
 first and says the command. When missions are running on that tool, it also says
 how many sessions of how many missions: they may be interrupted, or keep the old
 version until they are started again. Sessions you opened in a terminal are not
