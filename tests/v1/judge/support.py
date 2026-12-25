@@ -457,7 +457,9 @@ class Rig:
         return got
 
     def fixture_legacy_home(self, name):
-        self._pending('fixture legacy homes', 'P22')
+        from v1.legacy_home import LegacyHome
+        assert name == 'two-projects', name
+        return LegacyHome()
 
     def import_legacy(self, legacy_home):
         self._pending('the legacy importer', 'P22')

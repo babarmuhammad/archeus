@@ -28,7 +28,7 @@ from ._api import endpoints
 DEFERRED = {}
 VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pair',
          'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
-         'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory')
+         'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate')
 
 USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 run Archeus Core in the foreground (Ctrl+C stops it);
@@ -73,6 +73,12 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 write the project's confirmed knowledge as one markdown
                                 file (read-only on the database; redacted; byte-identical
                                 on a rerun)
+       archeus migrate inventory --home DIR [--project P]...
+                                list the old Archeus's stores under DIR and the projects,
+                                with size and hash (read only; no login file or key is
+                                opened); runs on this computer, without Core
+       archeus migrate report <sha>
+                                read an inventory back
        archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
@@ -232,6 +238,10 @@ def _main(argv):
         if opts is not None and set(opts) == {'project', 'out'}:
             from ..core.memory_export import export
             return export(opts['project'], opts['out'])
+    if verb == 'migrate':
+        wanted = _migrate_args(args)
+        if wanted:
+            return migrate(*wanted)
     if verb == 'route' and len(args) == 2 and args[0] == 'why' and args[1]:
         return route_why(args[1])
     if (verb == 'estop' and not args) or (verb == 'pause' and args == ['all', '--now']):
@@ -282,6 +292,41 @@ def _core_args(args):
         elif a != '--open':
             return None
     return hosts
+
+
+def _migrate_args(args):
+    """('report', sha) or ('inventory', home, projects), else None."""
+    if args[:1] == ['report'] and len(args) == 2:
+        return 'report', args[1]
+    pairs = list(zip(args[1::2], args[2::2]))
+    homes = [v for k, v in pairs if k == '--home']
+    projects = [v for k, v in pairs if k == '--project']
+    if (args[:1] != ['inventory'] or not len(args) % 2 or len(homes) != 1
+            or len(homes) + len(projects) != len(pairs)
+            or any(not v or v.startswith('--') for _, v in pairs)):
+        return None
+    return 'inventory', homes[0], projects
+
+
+def migrate(what, where, projects=()):
+    from ..infra.artifacts import store
+    from ..legacy import inventory
+    try:
+        if what == 'report':
+            lines = inventory.report(inventory.load(where))
+        else:
+            data = inventory.build(where, projects)
+            try:
+                sha = store.put(data)
+            except OSError as e:
+                print('could not store the inventory: %s' % e, file=sys.stderr)
+                return 1
+            lines = ['inventory %s' % sha, *inventory.summary(json.loads(data))]
+    except inventory.Refused as e:
+        print('%s; nothing was listed' % e, file=sys.stderr)
+        return 2
+    print('\n'.join(lines))
+    return 0
 
 
 def core(*, open_browser=False, remote_hosts=()):
