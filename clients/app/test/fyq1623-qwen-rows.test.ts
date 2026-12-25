@@ -79,7 +79,13 @@ test('a chip whose read Core did not answer is not marked heard: the same frame 
   assert.equal(c.chips('mi_a').length, 1, 'the re-sent frame chips');
 });
 
-test('Attention\'s Mark failed still has no confirm step: pinned until the owner answers Q-T-9540-F3', () => {
+test('Mark failed is held and confirmed as Mark passed is (Q344)', () => {
   const src = readFileSync(new URL('../src/surfaces/Attention.tsx', import.meta.url), 'utf8');
-  assert.match(src, /<ActionButton label="Mark failed" scope="approve" run=\{\(key\) => api\.decideVerification\(send\(\), item\.ref\.id, \{ decision: 'reject'/);
+  for (const [label, word] of [['Mark passed', 'accept'], ['Mark failed', 'reject']]) {
+    const button = src.slice(src.indexOf(`label="${label}"`)).split('/>')[0]!;
+    assert.match(button, /disabled=\{undecidable\}/, label);
+    assert.match(button, /confirm="Mark this verification /, label);
+    assert.match(button, new RegExp(`decision: '${word}'`), label);
+  }
+  assert.match(src, /const undecidable = fresh\.data\?\.state === 'AWAITING_HUMAN' \? null : /);
 });

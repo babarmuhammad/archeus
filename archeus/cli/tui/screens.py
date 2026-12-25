@@ -1433,7 +1433,7 @@ def verification_decision(app, doc, item, head):
                     lambda key, v: app.core.post(path, {'decision': 'reject',
                                                         'note': v.get('note', ''),
                                                         'idempotency_key': key}),
-                    fields=note, reread=reread, ident='rejectv:' + vid,
+                    fields=note, reread=reread, ident='rejectv:' + vid, disabled=unread,
                     confirm='Mark this verification failed? It cannot be undone.')]
     doc.add(head, target=open_('verification', vid), acts=acts)
     if why:

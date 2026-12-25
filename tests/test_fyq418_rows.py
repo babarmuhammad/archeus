@@ -2,6 +2,7 @@
 p11-design-gate §12.2) and still checks the other accounts; unreadable usage is skipped."""
 
 import contextlib
+import time
 from types import SimpleNamespace
 
 from archeus.core.application import executions as X
@@ -46,7 +47,8 @@ def test_a_broken_account_does_not_stop_the_check_of_the_others(monkeypatch):
     stops = _ceilings(monkeypatch, {'a_nopolicy': 'fake', 'b_unread': 'fake', 'c_breach': 'fake'},
                       {'a_nopolicy': None, 'b_unread': 80, 'c_breach': 80},
                       {'a_nopolicy': {'windows': {'5h': 10.0}}, 'b_unread': None,
-                       'c_breach': {'windows': {'5h': 90.0}}})
+                       'c_breach': {'windows': {'5h': 90.0}, 'observed_at': time.time(),
+                                    'source': 'feed'}})
     assert stops == [('a_nopolicy', 'policy_missing'), ('c_breach', 'ceiling')]
 
 
