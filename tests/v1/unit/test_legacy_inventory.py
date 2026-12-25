@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from archeus.cli import main as cli
+from archeus.infra import folders
 from archeus.infra.artifacts import store
 from archeus.legacy import inventory
 from v1.legacy_home import FAKE_KEY, HOME_FILES, PROJECT_FILES, LegacyHome, write
@@ -152,6 +153,18 @@ def test_a_network_or_device_path_is_refused_before_it_is_touched(path, legacy, 
 def test_a_mapped_network_drive_is_refused(legacy, capsys, monkeypatch):
     monkeypatch.setattr(inventory, '_remote_drive', lambda p: True)
     refused(capsys, legacy.home, [], 'network')
+
+
+@pytest.mark.parametrize('what', ('home', 'project'))
+def test_a_source_behind_a_link_to_a_network_is_refused(what, legacy, capsys, monkeypatch):
+    alias = os.path.join(legacy.root, 'alias')
+    source = legacy.home if what == 'home' else legacy.projects[0]
+    link(os.path.dirname(source), alias)
+    at = os.path.join(alias, os.path.basename(source))
+    # the link leads to a local folder; only what is read off it says a share
+    monkeypatch.setattr(folders, '_target', lambda p: '\\\\made-up\\share' if p == alias
+                        else os.readlink(p))
+    refused(capsys, *((at, []) if what == 'home' else (legacy.home, [at])), 'network')
 
 
 @pytest.mark.parametrize('inside', (('home', '.claude'), ('alpha',)))
