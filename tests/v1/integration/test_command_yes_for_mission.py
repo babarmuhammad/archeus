@@ -410,3 +410,27 @@ def test_a_later_no_to_the_same_command_ends_the_yes(remembered, when):
         tx.append(new_event('approval.requested', Ref('approval', no.id), actor, payload={}))
     x.do(refuse)
     assert serve() == 'halt'
+
+
+@pytest.mark.parametrize('command', ('git -C push status', 'kubectl -n delete get pods',
+                                     'terraform -chdir=destroy plan'))
+def test_a_verb_that_is_only_an_options_value_never_runs_unasked(profile, command):
+    """Q510: judged as the verb, so at worst asked or refused - even where every class is
+    allowed."""
+    x = profile
+    x.scenarios['t1'] = [_bash(command), DONE]
+    mid = x.ready(task('t1', *CLASSES))
+    x.drive(mid, lambda: _answers(x))
+    assert _answers(x)[0] in ('halt', 'deny')
+
+
+@pytest.mark.parametrize('command', ('npm -q i', 'npm i'))
+def test_always_ask_before_installs_asks_each_time_also_behind_an_option(x, command):
+    x.rule('USER', 'install', 'ASK')
+    x.scenarios['t1'] = [_bash(command), _bash(command), DONE]
+    mid = x.ready(task('t1', *CLASSES))
+    first = _asks(x, mid, 1)
+    assert first.items[0]['action']['class'] == 'install'
+    assert first.presented['reusable'] == 'single-use'
+    x.decide(first)
+    assert _asks(x, mid, 2).id != first.id

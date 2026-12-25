@@ -407,6 +407,23 @@ def _shell_words(cmd):
         return None
 
 
+def _behind_option(program, words, branch, argv):
+    """Q510: a label for each listed verb of *program* written after an option. An option's value
+    cannot be told from the verb, so every later word that spells one counts. The call stays
+    unclassified, so a label only adds to the classes it is judged as."""
+    found = {}
+    for i, verb in enumerate(words):
+        cls = _HELD_SUBCOMMAND_CLASSES.get((program, verb))
+        if not cls or cls in found:
+            continue
+        found[cls] = program + ' ' + verb
+        if cls == 'git_push':           # once, from the first push: it sees what a later one would
+            rest = words[i + 1:]
+            if _push_parts(rest, branch)[2] or any(a.startswith(':') for a in rest):
+                found.setdefault('destructive', 'git push')
+    return [Action(action_class=cls, target=target, argv=argv) for cls, target in found.items()]
+
+
 def canonicalise_hook(tool, tool_input, ctx, command_context=None):
     tool = _tool_name(tool)
     if tool in STRUCTURED_TOOLS:
@@ -453,6 +470,11 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
                         paths = None
                     return ([Action(action_class=cls, target=target, argv=argv, paths=paths)],
                             False), result
+                if sub and sub.startswith('-'):
+                    labels = _behind_option(program, [t.text for t in tokens[2:]],
+                                            ctx.get('branch'), _stored_command(cmd, tool))
+                    if labels:
+                        return (labels, True), result
         # Digest binds truncated input without retaining its unbounded representation.
         return ([_unclassified('command', _stored_command(cmd, tool))], True), result
     row = next(row for row in command_allowlist.ROWS if row.id == result.row_id)
@@ -1150,7 +1172,7 @@ def _push_parts(rest, branch):
     ref = pos[1] if len(pos) > 1 else branch
     deletes = bool(ref) and ref.startswith(':')
     forced = any(_abbrev(a, ('force', 'delete', 'mirror')) or a.startswith('--force')
-                 or re.fullmatch(r'-[a-zA-Z]*[fd][a-zA-Z]*', a) for a in rest) or any(
+                 or re.fullmatch(r'-[a-zA-Z]+', a) and re.search('[fd]', a) for a in rest) or any(
         a.startswith('+') for a in pos)
     return remote, ref, deletes or forced
 

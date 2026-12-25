@@ -569,8 +569,8 @@ def test_a_human_criterion_is_never_verified_and_never_passes_on_its_own():
 def test_a_mission_with_only_human_criteria_asks_the_verifier_nothing():
     """engine.py:313-316, the empty case: with no automatic criterion nothing is
     put to the verifier and no Verification row is made; the mission goes to a human
-    (`awaiting_human_acceptance`), never to review on a vacuous pass (`verified`
-    refuses 'no automatic success criterion')."""
+    (`awaiting_human_acceptance`), never to review before they accept (`verified`
+    refuses an open criterion)."""
     rig = Rig(verifier=Verifier())
     try:
         mid = rig.mission(state='VERIFYING', criteria=(HUMAN,))
@@ -579,6 +579,37 @@ def test_a_mission_with_only_human_criteria_asks_the_verifier_nothing():
         assert rig.verifier.subjects == []
         assert rig.all(entities.Verification, plan_id=pid) == []
         assert (out['did'], out['state']) == ('verify_mission', 'BLOCKED')
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize('verifier', [None, Verifier])
+def test_a_mission_stuck_in_verifying_after_the_persons_yes_moves_on(verifier):
+    """Q509: left in VERIFYING with its only, human, criterion PASSED, it reaches
+    the review at the next pass."""
+    rig = Rig(verifier=verifier and verifier())
+    try:
+        mid = rig.mission(state='VERIFYING', criteria=(HUMAN,))
+        pid, _ = rig.plan_with_tasks(mid, 'work', work={'state': 'SUCCEEDED'})
+        vid = ids.new_id('verification')
+        rig.insert(entities.Verification(
+            id=vid, subject=Ref('mission', mid), verifier='generic_human', plan_id=pid,
+            criterion=0, state='PASSED'), subject=Ref('mission', mid))
+        assert rig.engine.step(mid)['state'] == 'REVIEWING'
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize('state', ['PLANNING', 'REPLANNING'])
+def test_a_mission_with_no_criteria_takes_the_plans_at_any_planning_state(state):
+    """Q509: a plan accepted on the strength of its own criteria leaves them on the
+    mission, not only on the first plan."""
+    rig = Rig()
+    try:
+        mid = rig.mission(state=state, criteria=())
+        assert rig.engine.step(mid)['did'] == 'propose_plan'
+        assert rig.row(entities.Mission, mid).success_criteria == tuple(
+            dict(c, origin='inferred') for c in engine.SKELETON_PLAN['success_criteria'])
     finally:
         rig.close()
 

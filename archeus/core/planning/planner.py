@@ -93,7 +93,8 @@ PREFIX = (
     "git_commit, …), depends_on (the ids of tasks that must finish first), touches (the path "
     "globs it will change, relative to the repository), and at least one acceptance "
     "criterion (automatic when a check can decide it, human when only a person can); a human "
-    "task's criteria are all human. Give each task an estimate from 1 (trivial) to 5 (large) "
+    "task's criteria are all human. When the mission states no success criterion, list at "
+    "least one for the whole mission in success_criteria. Give each task an estimate from 1 (trivial) to 5 (large) "
     "and the model tier it needs (small, mid, large). Do not state a cost band.\n"
     "Refer to things ONLY by the handles in brackets below; never invent one. Every "
     "requirement marked explicit must be served by at least one task (list its handle in "
@@ -205,11 +206,12 @@ def blocking(parsed):
             'conflicts': conflicts}
 
 
-def check(parsed, facts, *, criteria=()):
+def check(parsed, facts, *, criteria=None):
     """Core's checks beyond the schema (P8 §9, §11): every handle is one the
     prompt gave, of the right kind where it is used; and, when the answer is a
     plan rather than a blocking question, the structural contract. A list of
-    problems; empty when the answer holds."""
+    problems; empty when the answer holds. *criteria* are the mission's own; None
+    when the caller does not say, and then none is required of the answer."""
     p, bad = parsed, []
 
     def known(h, where, ok, what):
@@ -257,6 +259,8 @@ def check(parsed, facts, *, criteria=()):
                     if f['kind'] == 'requirement' and f['origin'] == 'explicit']
         asked = {q.get('about') for q in p.get('questions') or () if q['blocking']}
         crit = criteria or tuple(p.get('success_criteria') or ())
+        if criteria is not None and not crit:
+            bad.append(validate.NO_CRITERIA)
         bad += validate.problems(_as_tasks(p['tasks'], input_edges=True), criteria=crit,
                                  explicit=explicit, asked=asked)
     return bad

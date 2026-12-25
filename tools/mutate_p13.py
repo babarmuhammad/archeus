@@ -72,8 +72,8 @@ MUTATIONS = [
      "    if False:\n        raise Refused(")],
      [I + '::test_a_verification_whose_plan_is_superseded_while_it_runs_cannot_be_recorded']),
     ('Z07', 'one automatic criterion skipped by the mission verification', [(GRD,
-     "    pending = [c for c in auto if c.verification != 'PASSED']",
-     "    pending = [c for c in auto[:1] if c.verification != 'PASSED']")],
+     "    pending = [c for c in f.criteria if c.verification != 'PASSED']",
+     "    pending = [c for c in f.criteria[:1] if c.verification != 'PASSED']")],
      [U + '::test_every_automatic_criterion_must_pass_not_only_the_first']),
     # ── a verifier fault is not a verdict (§6, §16) ──
     ('Z08', 'ERROR treated as PASSED', [(VER,

@@ -1059,14 +1059,15 @@ def next_expiry(conn):
 
 def _vetted_would_pass(policy, action, ctx, branch):
     """Would the rules allow this command if Archeus could vet it: plain `exec` in the task's
-    folder, still judged as every class the task holds? A restrictive rule about a path, host or
+    folder, still judged as every class the task holds and as its label? A restrictive rule about a path, host or
     environment cannot be ruled out for an unvetted command, so it counts as asking."""
-    classes = {'exec', *(ctx['task_classes'] or ())}
+    label = engine.label_of(action) or 'exec'
+    classes = {'exec', label, *(ctx['task_classes'] or ())}
     if any(r['decision'] in R.RESTRICTIVE and r['action_class'] in classes
            and engine.in_force(r, ctx)
            and set(r.get('match') or ()) - {'command_glob', 'branch_glob'} for r in ctx['rules']):
         return False
-    vetted = Action(action_class='exec', target=action.target, argv=action.argv, paths=('.',),
+    vetted = Action(action_class=label, target=action.target, argv=action.argv, paths=('.',),
                     branch=branch)
     return judge(policy, vetted, dict(ctx, unclassified=True))['decision'] in (
         'ALLOW', 'ALLOW_WITHIN_BOUNDARY')

@@ -140,7 +140,8 @@ A, H = 'automatic', 'human'
     ((CriterionFact(A, 'PASSED'), CriterionFact(H, None)), False, True),
     ((CriterionFact(A, 'PASSED'), CriterionFact(H, 'AWAITING_HUMAN')), False, True),
     ((CriterionFact(A, 'PASSED'), CriterionFact(H, 'PASSED')), True, False),
-    ((CriterionFact(H, 'PASSED'),), False, False),           # nothing automatic to verify
+    ((CriterionFact(H, 'PASSED'),), True, False),            # Q509: the person's yes counts
+    ((CriterionFact(H, 'PASSED'), CriterionFact(H, 'PASSED')), True, False),
     ((), False, False),                                      # no criteria: refused
 ])
 def test_verified_and_awaiting_human_acceptance(criteria, verified, awaiting):

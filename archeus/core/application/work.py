@@ -179,6 +179,8 @@ class Work:
             raise ValueError('a plan does not state its cost band: Core computes it (D9)')
         specs = [dict(s, depends_on=tuple(s.get('depends_on', ()))) for s in plan.get('tasks') or ()]
         criteria = m.entity.success_criteria or tuple(plan.get('success_criteria') or ())
+        if not criteria:
+            raise ValueError('the plan is not valid: %s' % validate.NO_CRITERIA)
         found = validate.problems(specs, criteria=criteria, explicit=explicit, asked=asked)
         if found:
             raise ValueError('the plan is not valid: %s' % '; '.join(found))
@@ -231,10 +233,14 @@ class Work:
             tx.update(entities.Mission, mission_id, {'planning_blocked': None}, actor=actor)
             self._event(tx, 'mission.updated', Ref('mission', mission_id), actor, m.entity,
                         {'fields': ['planning_blocked'], 'cleared': True, 'plan_id': p.id})
+        inferred = None
+        if not m.entity.success_criteria:
+            inferred = tuple(dict(c, origin='inferred') for c in criteria)
+        if inferred and m.entity.state != 'REASONING':
+            tx.update(entities.Mission, mission_id, {'success_criteria': inferred}, actor=actor)
+            self._event(tx, 'mission.updated', Ref('mission', mission_id), actor, m.entity,
+                        {'fields': ['success_criteria']})
         if m.entity.state == 'REASONING':
-            inferred = None
-            if not m.entity.success_criteria and plan.get('success_criteria'):
-                inferred = tuple(dict(c, origin='inferred') for c in plan['success_criteria'])
             self.missions.reasoned(tx, actor=actor, mission_id=mission_id,
                                    reason='plan v%d proposed' % p.plan_version,
                                    success_criteria=inferred)

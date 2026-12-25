@@ -175,6 +175,11 @@ def cost_band(tasks):
     return next((band for band, ceiling in BAND_CEILINGS if score <= ceiling), BAND_ABOVE)
 
 
+#: Q509: a mission with no success criterion could never pass `verified`
+NO_CRITERIA = ('the plan states no success criterion and the mission has none, so nothing '
+               'could say the mission is done')
+
+
 def problems(tasks, *, criteria=(), explicit=(), asked=()):
     """Every way *tasks* break the structural contract (§11.1-§11.2), as
     sentences; empty when it holds. *criteria* are the mission-level success

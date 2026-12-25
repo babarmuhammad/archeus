@@ -67,7 +67,7 @@ def test_held_risk_labels_never_call_legacy(monkeypatch, command, cls):
 
 @pytest.mark.parametrize('command', (
     'unknown destroy', 'terraform destroyer', 'terraform DESTROY',
-    'git --no-pager push origin main', 'git pusher',
+    'git pusher',
     'RM file', 'rm.exe file', '/bin/rm file', 'git c"l"ean $HOME',
     'env terraform destroy', 'terraform destroy; pwd',
 ))
@@ -78,6 +78,18 @@ def test_held_risk_lookup_is_exact(monkeypatch, command):
     (actions, unclassified), result = C.canonicalise_hook('Bash', command, {'workdir': '.'})
     assert isinstance(result, Held) and unclassified
     assert actions[0].action_class == 'exec' and actions[0].target == 'command'
+    assert actions[0].argv == (command, 'Bash')
+
+
+def test_a_listed_verb_behind_an_option_is_held_with_its_label(monkeypatch):
+    def forbidden(*args):
+        pytest.fail('legacy classifier reached HELD input')
+    monkeypatch.setattr(C, 'canonicalise', forbidden)
+    monkeypatch.setattr(C, '_norm', forbidden)
+    command = 'git --no-pager push origin main'
+    (actions, unclassified), result = C.canonicalise_hook('Bash', command, {'workdir': '.'})
+    assert isinstance(result, Held) and unclassified
+    assert [(a.action_class, a.target) for a in actions] == [('git_push', 'git push')]
     assert actions[0].argv == (command, 'Bash')
 
 

@@ -913,8 +913,11 @@ Each breaks one safety property; each must be caught.
 7. **A second state column** (`Task.integration_state`) needs the writer/lifecycle to take a named
    machine for an entity (D22): Task keeps `_STATE` for its main machine and declares
    `integration_state` as a secondary machine column.
-8. **Human-only missions** (no automatic success criterion) still cannot pass `verified` (P3 guard,
-   unchanged); P8's validator does not require an automatic criterion. Recorded, not changed.
+8. **Human-only missions** (no automatic success criterion): changed on 25 December 2026 (Q509).
+   As built they could not pass `verified`, so they stayed in VERIFYING for good after the person
+   accepted. Now the person's acceptance counts: `verified` passes when there is at least one
+   criterion and every one has PASSED. A plan that would leave a mission with no criterion is
+   refused.
 
 ## 29. Implementation order
 

@@ -219,15 +219,10 @@ def all_tasks_done(mission, f):
 def verified(mission, f):
     if not f.criteria:
         return _r('verified', False, 'no success criteria to verify')
-    auto = [c for c in f.criteria if c.check == 'automatic']
-    if not auto:
-        return _r('verified', False, 'no automatic success criterion')
-    pending = [c for c in auto if c.verification != 'PASSED']
+    pending = [c for c in f.criteria if c.verification != 'PASSED']
     if pending:
-        return _r('verified', False, '%d automatic criteria have not passed' % len(pending))
-    if any(c.check == 'human' and c.verification != 'PASSED' for c in f.criteria):
-        return _r('verified', False, 'a human criterion is still open')
-    return _r('verified', True, 'every automatic criterion passed')
+        return _r('verified', False, '%d success criteria have not passed' % len(pending))
+    return _r('verified', True, 'every success criterion passed')
 
 
 def awaiting_human_acceptance(mission, f):

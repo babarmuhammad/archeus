@@ -126,7 +126,11 @@ def test_line_breaks_nul_and_lookalike_characters_are_held(command, reason, tmp_
 ])
 def test_leading_option_words_on_programs_outside_the_table_are_held(command, tmp_path):
     (actions, unclassified), result = _hook(command, tmp_path)
-    assert unclassified is True and actions[0].action_class == 'exec'
+    # Q510: a listed verb behind the option labels the call; it stays held
+    words = command.split()
+    labels = {('git', 'push'): ['git_push', 'destructive'], ('npm', 'install'): ['install']}
+    want = next((labels[words[0], w] for w in words if (words[0], w) in labels), ['exec'])
+    assert unclassified is True and [a.action_class for a in actions] == want
 
 
 @pytest.mark.parametrize('command', [

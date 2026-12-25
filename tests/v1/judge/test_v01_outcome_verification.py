@@ -147,3 +147,36 @@ def test_V05_a_failing_criterion_among_passing_ones_replans(client, rig):
     assert human, crit
     client.decide_verification(human[0]['id'], 'reject', note='not what I wanted')
     wait_for(lambda: 'REPLANNING' in mission_states(client, m['id']), timeout=120)
+
+
+def test_a_mission_only_a_person_can_judge_ends_when_they_accept(client, rig):
+    repo = rig.fixture_repo('verify-python')
+    m = client.create_mission(title='Fix add', objective='Make add add', project_id=repo.project_id,
+                              success_criteria=[{'text': 'you like it', 'check': 'human'}])
+    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary':
+                              'Goal: done\nDecisions taken: none\nNext steps: none'}}])
+    wait_state(client, m['id'], 'BLOCKED', timeout=60)
+    (v,) = wait_for(lambda: [x for x in client.verifications(m['id'])
+                             if x['subject']['kind'] == 'mission' and x['state'] == 'AWAITING_HUMAN'])
+    assert client.decide_verification(v['id'], 'accept')['resumed'] is True
+    wait_state(client, m['id'], 'COMPLETED', timeout=25)
+
+
+def test_a_mission_an_automation_made_from_the_form_ends_when_they_accept(client, rig):
+    from archeus.cli.tui.present import automation_form
+    repo = rig.fixture_repo('verify-python')
+    body = automation_form(dict(name='n', count='1', unit='h', title='Fix add', objective='Make add add',
+                                project=repo.project_id, criteria='you like it'))['body']
+    a = client.create_automation(name='n', project_id=repo.project_id, template=body['template'],
+                                 trigger={'type': 'repository.model_added', 'where': {}})
+    client.set_automation_state(a['id'], 'enable')
+    rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary':
+                              'Goal: done\nDecisions taken: none\nNext steps: none'}}])
+    repo.commit('add model', {'billing/models/invoice.py': 'class Invoice: ...\n'})
+    (m,) = wait_for(lambda: [m for m in client.list_missions(project_id=repo.project_id)
+                             if m['origin'] == 'automation'])
+    wait_state(client, m['id'], 'BLOCKED', timeout=60)
+    (v,) = wait_for(lambda: [x for x in client.verifications(m['id'])
+                             if x['subject']['kind'] == 'mission' and x['state'] == 'AWAITING_HUMAN'])
+    client.decide_verification(v['id'], 'accept')
+    wait_state(client, m['id'], 'COMPLETED', timeout=25)
