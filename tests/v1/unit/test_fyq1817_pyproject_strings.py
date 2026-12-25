@@ -36,3 +36,8 @@ def test_a_string_or_a_comment_ends_no_table(text):
 ])
 def test_a_change_outside_tool_does_not_ask(text):
     assert not _asks(text % '1', text % '2')
+
+
+def test_a_written_backslash_n_is_not_a_line_break():
+    text = "[tool.pytest.ini_options]\naddopts = '''--ignore=a%s--ignore=b'''\n"
+    assert _asks(text % '\\n', text % '\n')
