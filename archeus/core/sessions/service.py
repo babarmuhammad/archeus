@@ -363,7 +363,7 @@ class SessionService:
             return out
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],
                                              'the context handed over from session %s'
-                                             % source_session_id))
+                                             % source_session_id, asks))
 
     # ── conversations started outside Archeus ──
 
