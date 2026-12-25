@@ -326,7 +326,9 @@ class SessionService:
                        models=models, efforts=efforts, model=model, effort=effort,
                        permission_mode=permission_mode, modes=self.modes(a.id, models),
                        with_brief=deliver_brief, here=here,
-                       account_asks=not here and self._account_asks(a, home, s.cwd))
+                       # read only where a text would go (a brief, or a hand-over never delivered)
+                       account_asks=not here and (deliver_brief or unopened)
+                       and self._account_asks(a, home, s.cwd))
         if out['duplicate']:
             return out
         sha = out['artifact_sha'] if deliver_brief else None

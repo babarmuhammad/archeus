@@ -203,7 +203,10 @@ def test_on_this_computer_nothing_is_read_or_refused(x, monkeypatch, how):
     assert r.status == 200 and r.json()['launch']['launched'], r.body
 
 
-def test_a_new_session_and_a_resume_without_a_text_are_as_before(x, phone):
+def test_a_new_session_and_a_resume_without_a_text_are_as_before(x, phone, monkeypatch):
+    def read(*a):
+        raise AssertionError('the settings were read with no text to send')
+    monkeypatch.setattr(SA.ClaudeCodeSessions, 'asks_first', read)
     _put(x, 'account', _named('auto'))
     sid = x.start(phone).json()['id']
     assert x.count() == 1

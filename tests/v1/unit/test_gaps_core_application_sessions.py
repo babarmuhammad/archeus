@@ -362,7 +362,7 @@ def test_a_session_that_continues_nothing_and_has_no_turns_hands_over_nothing(wo
     sid = w.session(mission_id=None, project_id=w.pid)
     n = len(w.sessions())
     with pytest.raises(lifecycle.IllegalTrigger, match='nothing to hand over'):
-        w.do(S.handoff, source_session_id=sid, request_id='h1', harness_id='fake_a',
+        w.do(S.handoff, source_session_id=sid, request_id='h1', here=True, harness_id='fake_a',
              turns=turns)
     assert len(w.sessions()) == n
     assert w.events('session.created') == [] and w.events('session.handed_off') == []
@@ -820,7 +820,7 @@ def test_a_hand_off_of_a_mission_source_never_reads_a_transcript(world):
     ADR-0023)."""
     w = world()
     sid = w.session(mission_id=w.mid)
-    out = w.do(S.handoff, source_session_id=sid, request_id='h1', harness_id='fake_a',
+    out = w.do(S.handoff, source_session_id=sid, request_id='h1', here=True, harness_id='fake_a',
                turns=[['user', 'FORGED LINE OF A TRANSCRIPT']])
     assert out['duplicate'] is False and out['handoff_from_session_id'] == sid
     assert (out['launch_seq'], out['launched_seq'], out['mode']) == (1, 0, 'interactive_attached')
