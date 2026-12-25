@@ -11,6 +11,7 @@ from archeus.core.domain import entities
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.harnesses import sessions as SA
+from archeus.harnesses import sources
 from archeus.harnesses.fake import FakeHarness
 from claude_sessions import config, launch, models, paths
 from v1.judge.http import TUNNEL, HttpClient, TempCore
@@ -80,6 +81,7 @@ class X:
 def x(archeus_home, tmp_path, monkeypatch):
     cfg = tmp_path / 'claude-home'
     cfg.mkdir()
+    monkeypatch.setattr(sources, 'MANAGED', str(tmp_path / 'no-managed.json'))
     monkeypatch.setattr(config, 'get_claude_exe', lambda: 'claude')
     monkeypatch.setattr(launch, 'get_claude_exe', lambda: 'claude')
     monkeypatch.setattr(models, 'roster', lambda *a, **k: [dict(r) for r in ROSTER])
@@ -231,7 +233,8 @@ def test_a_remote_device_may_not_loosen_a_kept_mode_to_the_accounts_own(x, phone
     for got in (x.resume(sid, phone, permission_mode='account', deliver_brief=True),
                 x.handoff(sid, phone, permission_mode='account')):
         assert got.status == 403, got.body
-    # a session that never had one is resumed from the phone as before
+    # a session that never had one is resumed from the phone when the account asks (Q502)
+    (x.cfg / 'settings.json').write_text('{"permissions": {"defaultMode": "default"}}')
     plain = x.start().json()['id']
     assert x.resume(plain, phone, deliver_brief=True).status == 200
 

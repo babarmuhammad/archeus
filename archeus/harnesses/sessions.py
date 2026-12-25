@@ -243,6 +243,30 @@ class FakeSessions:
 #: adds is not offered by itself, and the two that skip its checks never are (Q491)
 CLAUDE_MODES = ('default', 'plan', 'acceptEdits', 'auto')
 
+def _says_it_asks(path, asking):
+    """Whether one settings file names an asking mode (True) or none (None); False when it
+    names another, or cannot be read or understood."""
+    from . import sources
+    got, err = sources._json(path)
+    if got is None:
+        return False if err else None
+    perms = got.get('permissions', {})
+    if not isinstance(perms, dict):
+        return False
+    return perms['defaultMode'] in asking if 'defaultMode' in perms else None
+
+
+def _to_repository(cwd):
+    """*cwd* and its parents up to the repository that holds it, else *cwd* alone."""
+    out = [cwd]
+    while not os.path.exists(os.path.join(out[-1], '.git')):
+        up = os.path.dirname(out[-1])
+        if up == out[-1]:
+            return [cwd]
+        out.append(up)
+    return out
+
+
 class ClaudeCodeSessions:
     """`claude [-r <ref>] [--model] [--effort] ["<opening>"]`, on one config dir.
     Transcripts are `<home>/projects/<enc(cwd)>/<ref>.jsonl`."""
@@ -281,6 +305,33 @@ class ClaudeCodeSessions:
                  'meaning': config.PERM_PROFILES[i],
                  'not_for': [m for m in models if silent(m)] if i == 'auto' else []}
                 for i in ('', *CLAUDE_MODES)]
+
+    def asks_first(self, home, cwd, asking):
+        """Is it certain that, sent no mode, the tool starts here in one of *asking*? Of
+        the settings files only `permissions.defaultMode` is looked at: they hold keys."""
+        from claude_sessions import config, paths, store
+        from . import sources
+        if folders.unlookable(cwd):
+            return False
+        cfg = config.resolve_config_dir(self._home(home))
+        # the account's folder may itself be off this machine: that was the owner's choice
+        away = bool(folders.unlookable(cfg))
+
+        def says(p, own):
+            if folders.unlookable(p) and not (own and away):
+                return False
+            return _says_it_asks(p, asking)
+
+        tool = [says(sources.managed_path() if sources.MANAGED is None else sources.MANAGED,
+                     False),
+                says(os.path.join(store.project_folder(cfg, paths.encode_component(cwd)),
+                                  'claude-settings.json'), True),     # passed as --settings
+                says(os.path.join(cfg, 'settings.json'), True)]
+        # a repository's own files may only say no: whether the tool takes a mode from
+        # them is not known, and in a folder not yet trusted it may not
+        theirs = [says(os.path.join(d, '.claude', name), False) for d in _to_repository(cwd)
+                  for name in ('settings.json', 'settings.local.json')]
+        return True in tool and False not in tool + theirs
 
     def presets(self, models, efforts):
         """The ready pairs of model and effort that *models* and *efforts* offer now.

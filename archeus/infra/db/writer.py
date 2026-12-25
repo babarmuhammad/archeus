@@ -101,7 +101,7 @@ PROOF_ARGS = frozenset({'step_up'})
 #: arguments a caller passes for the command's own use, not part of the request (a callable
 #: that builds the read homes; what Core itself read from a file, which may differ on a
 #: retry): left out of the hash, which must be JSON
-SERVER_ARGS = frozenset({'homes', 'derived'})
+SERVER_ARGS = frozenset({'homes', 'derived', 'account_asks'})
 #: the longest idempotency key the writer stores; a key is stored and compared per row. The API
 #: schema caps what a caller sends at 128, and the server prefixes the actor (`<actor id>:`).
 MAX_KEY_CHARS = 192

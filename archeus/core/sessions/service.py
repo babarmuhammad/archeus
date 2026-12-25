@@ -215,6 +215,11 @@ class SessionService:
         got = getattr(self.adapters.get(harness_id), 'permission_modes', None)
         return list(got(models)) if got else []
 
+    def _account_asks(self, a, home, cwd):
+        """Read for this very start; a tool whose default cannot be read does not ask."""
+        got = getattr(a, 'asks_first', None)
+        return bool(got and got(home, cwd, S.ASKING_MODES))
+
     def offers(self, harness):
         """What the screens offer with the tool of one harness view."""
         a = self.adapters.get(harness['id'])
@@ -320,7 +325,8 @@ class SessionService:
         out = self._do(S.resume, actor, key, session_id=session_id, request_id=request_id,
                        models=models, efforts=efforts, model=model, effort=effort,
                        permission_mode=permission_mode, modes=self.modes(a.id, models),
-                       with_brief=deliver_brief, here=here)
+                       with_brief=deliver_brief, here=here,
+                       account_asks=not here and self._account_asks(a, home, s.cwd))
         if out['duplicate']:
             return out
         sha = out['artifact_sha'] if deliver_brief else None
@@ -347,7 +353,9 @@ class SessionService:
                        request_id=request_id, harness_id=harness_id, account_id=account_id,
                        model=model, effort=effort, reason=reason, turns=turns, models=models,
                        efforts=efforts, permission_mode=permission_mode,
-                       modes=self.modes(a.id, models), here=here)
+                       modes=self.modes(a.id, models), here=here,
+                       account_asks=not here and self._account_asks(
+                           a, self._home(account_id), src.cwd))
         if out['duplicate']:
             return out
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],

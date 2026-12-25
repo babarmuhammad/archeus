@@ -1,6 +1,7 @@
 // Starting a session: what Core reports as possible, and the launch body. An
 // empty choice is sent as not chosen, so Core takes its own default.
 import type { Account, CreateSessionRequest, Harness, Project } from '../api/generated.ts';
+import { CoreError } from '../api/transport.ts';
 
 export interface Choice {
   harness: string;
@@ -78,3 +79,7 @@ export function launchProblem(error: unknown): string | null {
   if (!error) return null;
   return `Launch failed: ${error === 'launch_expired' ? 'Core restarted before the window was opened.' : String(error)}`;
 }
+
+/** The modes Core's refusal offers instead (owner Q502); none for any other failure. */
+export const offeredModes = (e: unknown): string[] =>
+  e instanceof CoreError && Array.isArray(e.detail.pick) ? (e.detail.pick as string[]) : [];
