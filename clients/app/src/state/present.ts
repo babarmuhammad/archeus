@@ -431,6 +431,7 @@ const REASON_LABEL: Record<string, string> = {
   'account.limited': 'Account at its usage limit',
   'account.degraded': 'Account failing',
   'account.open': 'Account stopped after repeated errors',
+  'mission.policy': 'The policy denies this plan',
   'mission.denial_limit': 'Paused after repeated refusals',
   'mission.no_resource': 'No resource can run this mission',
   'mission.cancelled_tasks': 'Accept the result without cancelled tasks?',

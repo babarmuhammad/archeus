@@ -37,6 +37,15 @@ test('an item notifies once, however often it is read again', () => {
   assert.equal(shown.length, 1);
 });
 
+test('another question on the same mission notifies again, the same one does not', () => {
+  const { n, shown } = rig();
+  n.read([], 1);
+  n.read([item('mission', 'msn_1', 'Which branch?')], 2);
+  n.read([item('mission', 'msn_1', 'Which branch?')], 3);
+  n.read([item('mission', 'msn_1', 'Which port?')], 4);
+  assert.deepEqual(shown.map((x) => x.body), ['Which branch?', 'Which port?']);
+});
+
 test('an older or the same read changes nothing', () => {
   const { n, shown } = rig();
   n.read([], 5);
@@ -63,7 +72,7 @@ test('only an approval, a verification and a planning question notify', () => {
   const { n, shown } = rig();
   n.read([], 1);
   n.read(['approval', 'verification', 'mission', 'knowledge', 'drift', 'automation', 'account'].map((k) => item(k as AttentionItem['kind'], 'id_' + k)), 2);
-  assert.deepEqual(shown.map((x) => x.key), ['approval:id_approval', 'verification:id_verification', 'mission:id_mission']);
+  assert.deepEqual(shown.map((x) => x.key), ['approval:id_approval', 'verification:id_verification', 'mission:id_mission:x:']);
 });
 
 test('the title is the fixed label, the body Core\'s reason with ids said as their kind and a length cap', () => {

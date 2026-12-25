@@ -56,7 +56,8 @@ export function next(s: ConnState, sig: Signal, now = Date.now()): ConnState {
       // coming back from a drop is a resync: what was read before may be old
       return s.conn === 'reconnecting' || s.conn === 'offline' ? to('resynced', true) : s.conn === 'connecting' ? to('live') : s;
     case 'frame':
-      return s.conn === 'connecting' ? to('live') : s;
+      // a stream to Core on this computer outlives the network and is not opened again
+      return s.conn === 'reconnecting' ? to('resynced', true) : s.conn === 'connecting' ? to('live') : s;
     case 'settled':
       return s.conn === 'resynced' ? to('live') : s;
   }

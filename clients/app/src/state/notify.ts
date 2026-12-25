@@ -32,7 +32,8 @@ export function noteOf(i: AttentionItem): Note {
     .join('')
     .trim();
   return {
-    key: `${i.kind}:${i.ref?.id ?? ''}`,
+    // a mission can ask one thing after another; the others are one item each
+    key: `${i.kind}:${i.ref?.id ?? ''}${i.kind === 'mission' ? `:${i.reason_code}:${i.reason ?? ''}` : ''}`,
     title: attentionLabel(i),
     body: text.length > BODY_MAX ? `${text.slice(0, BODY_MAX - 1)}…` : text,
   };
