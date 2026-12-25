@@ -69,7 +69,8 @@ class AppContainerBoundary(CoreHeld):
         self._bound = bindings is not None
         self.bindings, self.jobs = _Part(bindings), _Part(jobs)
         self.ledger, self.process_reader, self.watchdog = ledger, process_reader, watchdog
-        self.grant_log = appcontainer_grants.GrantLog(getattr(ledger, 'root', None), writer)
+        self.grant_log = appcontainer_grants.GrantLog(getattr(ledger, 'root', None), writer,
+                                                      derive=self.derive_sid)
 
     def available(self):
         return enabled(self.switches, 'native_run', mxc.NATIVE_RUN_ENABLED) is True \
@@ -104,10 +105,21 @@ class AppContainerBoundary(CoreHeld):
         if self.grant_log.writer is not None:
             self.grant_log.apply(request.execution_id, sid, request.grants)
 
+    def grant_logs(self):
+        """`Isolation`'s hook for the sweep: `(keys, stray names)`."""
+        return self.grant_log.principals()
+
+    def remove_grants(self, execution_id):
+        """`Isolation`'s hook wherever a principal is let go. Without a log nothing is
+        called, `derive_sid` neither."""
+        key = iso.principal(execution_id).key
+        if self.grant_log.stands(key):
+            self.grant_log.remove(key, self.derive_sid(execution_id))
+
     def delete_profile(self, execution_id):
         name = iso.validated_profile(execution_id)
         # first: the entries go whether or not a profile stands, and before it does
-        self.grant_log.remove(iso.principal(execution_id).key, self.derive_sid(execution_id))
+        self.remove_grants(execution_id)
         if self.bindings.profile_exists(name) is False:
             self._identities.pop(name, None)
             return

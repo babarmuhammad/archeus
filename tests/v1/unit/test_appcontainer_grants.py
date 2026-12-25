@@ -2,12 +2,13 @@
 a real access list, and every folder is inside the test's own temporary directory."""
 import json
 import os
+import threading
 from types import SimpleNamespace
 
 import pytest
 
 from archeus.core.domain import ids
-from archeus.infra.paths import ExecPaths, VerifyPaths, run_dir
+from archeus.infra.paths import ExecPaths, VerifyPaths, isolation_state, run_dir
 from archeus.node import appcontainer_grants as G
 from archeus.node import isolation as iso
 from archeus.node import staging
@@ -97,12 +98,13 @@ def world(tmp_path, stage):
     from archeus.node import mxc_ledger
     w.ledger = lambda: mxc_ledger.Ledger(ledger_dir)
     w.start = start
-    w.log = lambda req=None: ledger_dir / (
-        iso.profile_name((req or w.req).execution_id) + G.SUFFIX)
+    w.log = lambda req=None: ledger_dir / ((req or w.req).execution_id + G.SUFFIX)
     w.logged = lambda req=None: [(r['path'], r['access']) for r in json.loads(
         w.log(req).read_text(encoding='utf-8'))['entries']]
     w.sid = lambda req=None: 'S-1-15-2-%s' % iso.profile_name(
         (req or w.req).execution_id).rpartition('.')[2]
+    w.grants = lambda writer=writer, derive=None: G.GrantLog(
+        w.ledger().root, writer, derive=derive or (lambda key: w.sid()))
     w.held = lambda sid: sorted(p for p, es in jobs.acl.items() if any(e[1] == sid for e in es))
     return w
 
@@ -310,7 +312,7 @@ def test_a_log_that_cannot_be_written_means_no_write(world, monkeypatch):
 
 
 def test_without_a_writer_granting_refuses_and_logged_entries_stay(world):
-    log = G.GrantLog(world.ledger().root)
+    log = world.grants(None)
     with pytest.raises(iso.IsolationUnavailable, match='grant_writer'):
         log.apply(world.req.execution_id, world.sid(), world.req.grants)
     assert not world.log().exists()
@@ -334,7 +336,7 @@ def _refused(world, path, access='rw', at_end=True):
     good = world.req.grants
     grants = good + (iso.Grant(str(path), access, 'extra'),) if at_end else good
     with pytest.raises(iso.IsolationUnavailable) as err:
-        G.GrantLog(world.ledger().root, world.writer).apply(
+        world.grants().apply(
             world.req.execution_id, world.sid(), grants)
     assert err.value.reason == 'grant_refused', err.value.detail
     assert world.writer.applied == [] and not world.log().exists()
@@ -382,7 +384,7 @@ def test_a_folder_outside_is_refused_without_looking_at_it(world, monkeypatch, w
         monkeypatch.setattr(os, name, lambda p, *a, _r=real, **k: (
             looked.append(os.path.normcase(str(p))), _r(p, *a, **k))[1])
     with pytest.raises(iso.IsolationUnavailable):
-        G.GrantLog(world.ledger().root, world.writer).apply(
+        world.grants().apply(
             world.req.execution_id, world.sid(), [iso.Grant(path, 'rw')])
     assert os.path.normcase(path) not in looked
 
@@ -423,9 +425,294 @@ def test_a_verifiers_folders_and_its_stage_are_granted(world):
     scratch = os.path.dirname(p.checkout)
     os.makedirs(p.checkout)
     key = iso.Principal('verify', vid, 1).key
-    log = G.GrantLog(world.ledger().root, world.writer)
+    log = world.grants(derive=lambda k: 'S-1-15-2-1-1')
     log.apply(key, 'S-1-15-2-1-1', [iso.Grant(p.checkout, 'rw'), iso.Grant(scratch, 'rw'),
                                     iso.Grant(world.stage, 'rx')])
     assert [a for _, _, a in world.writer.applied] == ['rw', 'rw', 'rx']
     log.remove(key, 'S-1-15-2-1-1')
     assert [p_ for p_, _ in world.writer.removed] == [p_ for p_, _, _ in world.writer.applied]
+
+
+# ── removal does not depend on the isolation record ──
+
+def _fail_the_ownership_save(authority):
+    real, seen = authority._save, []
+
+    def save(rec):
+        seen.append(rec)
+        if len(seen) == 2:          # the save inside `_own`
+            raise OSError('the record is busy')
+        return real(rec)
+    authority._save = save
+    return lambda: setattr(authority, '_save', real)
+
+
+def _resumed_and_failed(world):
+    authority = world.start()
+    authority.establish(world.req)
+    restore = _fail_the_ownership_save(authority)
+    with pytest.raises(iso.IsolationUnavailable):
+        authority.establish(world.req)
+    restore()
+    assert authority.record(world.req.execution_id).owned is False
+    return authority
+
+
+@pytest.mark.parametrize('end', ['teardown', 'reclaim'])
+def test_a_record_that_lost_its_ownership_still_gives_the_entries_back(world, end):
+    authority = _resumed_and_failed(world)
+    eid = world.req.execution_id
+    if end == 'teardown':
+        assert authority.teardown(eid)['profile'] == 'torn_down'
+    else:
+        assert authority.reclaim() == [eid]
+    assert world.held(world.sid()) == [] and not world.log().exists()
+    assert authority.record(eid) is None
+
+
+def test_an_unowned_record_stays_while_its_entries_do(world):
+    authority = _resumed_and_failed(world)
+    eid = world.req.execution_id
+    world.writer.on_remove = raising(OSError('remove'))
+    assert authority.teardown(eid)['profile'] == 'quarantined'
+    assert authority.record(eid) is not None and world.log().exists()
+    assert authority.reclaim() == [eid]
+    assert authority.record(eid) is None and not world.log().exists()
+
+
+def _spoil(world, how):
+    path = isolation_state(world.req.execution_id)
+    if how == 'lost':
+        os.remove(path)
+    elif how == 'unreadable':
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('{')
+    else:                           # 'preexisting': a profile Core refused to adopt
+        rec = world.authority.record(world.req.execution_id)
+        rec.state, rec.owned, rec.preexisting = 'failed', False, True
+        world.authority._save(rec)
+
+
+@pytest.mark.parametrize('how', ['lost', 'unreadable', 'preexisting'])
+def test_reclaim_removes_what_no_record_would(world, how):
+    authority = world.start()
+    authority.establish(world.req)
+    eid = world.req.execution_id
+    _spoil(world, how)
+    done = world.start().reclaim()
+    assert world.held(world.sid()) == [] and not world.log().exists()
+    assert done == ([eid] if how == 'lost' else [])
+    assert os.path.exists(isolation_state(eid)) is (how != 'lost')
+
+
+@pytest.mark.parametrize('how', ['lost', 'unreadable'])
+def test_a_live_principals_log_is_left(world, how):
+    world.start().establish(world.req)
+    _spoil(world, how)
+    assert world.start().reclaim([world.req.execution_id]) == []
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+def test_entries_that_stay_are_not_reported_gone_and_are_tried_again(world):
+    world.start().establish(world.req)
+    _spoil(world, 'lost')
+    authority = world.start()
+    world.writer.on_remove = raising(OSError('remove'))
+    assert authority.reclaim() == []
+    assert world.log().exists()
+    assert authority.reclaim() == [world.req.execution_id]
+
+
+def test_the_sweep_leaves_the_entries_of_a_process_still_running(world):
+    authority = world.start()
+    authority.establish(world.req)
+    authority._live[world.req.execution_id] = SimpleNamespace(wait=lambda s: None)
+    assert authority.reclaim() == []
+    assert authority.record(world.req.execution_id).state == 'quarantined'
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+def test_a_log_with_no_principals_name_is_reported_and_left(world):
+    authority = world.start()
+    strays = [world.log().parent / n for n in ('notes.grants', 'verify.x.1.grants')]
+    for stray in strays:
+        stray.write_text('{}', encoding='utf-8')
+    assert authority.reclaim() == []
+    assert world.writer.removed == [] and all(s.exists() for s in strays)
+    assert {'notes.grants', 'verify.x.1.grants'} <= set(authority.invalid)
+
+
+def test_a_verifiers_log_without_a_record_is_reclaimed(world):
+    vid = ids.new_id('verification')     # attempt 7: the fake's SID ends in the attempt
+    checkout = VerifyPaths(vid, 7).checkout
+    os.makedirs(checkout)
+    key = iso.Principal('verify', vid, 7).key
+    authority = world.start()
+    sid = world.boundary.derive_sid(key)
+    world.boundary.grant_log.apply(key, sid, [iso.Grant(checkout, 'rw')])
+    assert authority.reclaim() == [key]
+    assert world.held(sid) == []
+
+
+def _beside(call, seen):
+    """*call* on its own thread, waited for briefly: a sweep or a resume runs beside the writer,
+    and one that had to wait for it shows as a missing answer instead of a hang."""
+    thread = threading.Thread(target=lambda: seen.append(call()), daemon=True)
+    thread.start()
+    thread.join(2)
+    return thread
+
+
+def test_reclaim_during_an_establishment_leaves_it(world):
+    authority = world.start()
+    seen, threads = [], []
+    world.writer.after_apply = lambda path: threads.append(_beside(authority.reclaim, seen))
+    assert authority.establish(world.req).state == 'established'
+    for thread in threads:
+        thread.join(10)
+    assert seen == [[]] * len(rows(world.req))
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+def test_nothing_is_established_while_its_entries_are_being_swept(world):
+    world.start().establish(world.req)
+    _spoil(world, 'lost')
+    authority = world.start()
+    seen, threads = [], []
+
+    def establish():
+        try:
+            authority.establish(world.req)
+        except iso.IsolationUnavailable as err:
+            return err.reason
+        return 'established'
+    world.writer.on_remove = lambda path: threads.append(_beside(establish, seen))
+    assert authority.reclaim() == [world.req.execution_id]
+    for thread in threads:
+        thread.join(10)
+    assert set(seen) == {'being_reclaimed'} and len(seen) == len(rows(world.req))
+    assert not os.path.exists(isolation_state(world.req.execution_id))
+
+
+# ── one principal's log, one at a time ──
+
+def test_a_grant_waits_for_a_removal_of_the_same_principal(world):
+    log = world.grants()
+    first, second = (iso.Grant(world.req.grant_for(r).path, 'rw') for r in ('request', 'state'))
+    eid = world.req.execution_id
+    log.apply(eid, world.sid(), [first])
+    other = threading.Thread(target=lambda: log.apply(eid, world.sid(), [first, second]))
+    early = []
+
+    def during_remove(path):
+        if not other.ident:
+            other.start()
+            other.join(0.5)
+            early.append(not other.is_alive())
+    world.writer.on_remove = during_remove
+    log.remove(eid, world.sid())
+    other.join(10)
+    assert early == [False]
+    held = world.held(world.sid())
+    assert held == sorted(_key(p) for p, _ in world.logged()) and len(held) == 2
+
+
+def test_a_write_answered_but_not_landed_means_no_call(world, monkeypatch):
+    real = G.config.write_json_atomic
+    monkeypatch.setattr(G.config, 'write_json_atomic', lambda path, *a, **k: True
+                        if str(path).endswith(G.SUFFIX) else real(path, *a, **k))
+    with pytest.raises(iso.IsolationUnavailable, match='grant_log'):
+        world.grants().apply(world.req.execution_id, world.sid(), world.req.grants)
+    assert world.writer.applied == []
+
+
+# ── the SID ──
+
+@pytest.mark.parametrize('sid', ['', None, 'garbage', 'S-1-1-0', 'S-1-5-18', 'S-1-15-2-',
+                                 'S-1-15-2-1', 'S-1-15-2-2', 'S-1-15-3-1'])
+def test_only_one_app_containers_sid_is_taken(world, sid):
+    log = world.grants(derive=lambda key: sid)     # even where the boundary derives it
+    eid = world.req.execution_id
+    for call in (lambda: log.apply(eid, sid, world.req.grants), lambda: log.remove(eid, sid)):
+        with pytest.raises(iso.IsolationUnavailable, match='grant_sid'):
+            call()
+    assert world.writer.applied == [] and world.writer.removed == [] and not world.log().exists()
+
+
+def test_another_principals_sid_is_not_taken(world):
+    log = world.grants()
+    eid = world.req.execution_id
+    for call in (lambda: log.apply(eid, 'S-1-15-2-9-9', world.req.grants),
+                 lambda: log.remove(eid, 'S-1-15-2-9-9')):
+        with pytest.raises(iso.IsolationUnavailable, match='grant_sid'):
+            call()
+    assert world.writer.applied == [] and not world.log().exists()
+
+
+def test_a_boundary_that_derives_no_sid_writes_nothing(world):
+    authority = world.start()
+    world.boundary.bindings._part.derive_sid = lambda name: ''
+    with pytest.raises(iso.IsolationUnavailable, match='grant_sid'):
+        authority.establish(world.req)
+    assert world.writer.applied == []
+
+
+# ── what a log may name ──
+
+@pytest.mark.parametrize('row', ['a user folder', 'another execution', 'a stage for writing'])
+def test_a_logged_row_that_could_not_be_granted_refuses_the_whole_log(world, row):
+    authority = world.start()
+    authority.establish(world.req)
+    bad = {'a user folder': {'path': str(world.tmp / 'Documents'), 'access': 'rw'},
+           'another execution': {'path': ExecPaths(new_execution_id()).state, 'access': 'rw'},
+           'a stage for writing': {'path': os.path.normpath(world.stage), 'access': 'rw'}}[row]
+    data = json.loads(world.log().read_text(encoding='utf-8'))
+    data['entries'].append(bad)                     # last, so a good row would be removed first
+    world.log().write_text(json.dumps(data), encoding='utf-8')
+    left = world.log().read_bytes()
+    assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
+    assert world.writer.removed == [] and world.log().read_bytes() == left
+
+
+@pytest.mark.parametrize('entries', [{}, ''])
+def test_entries_that_are_no_list_are_not_an_empty_log(world, entries):
+    world.log().parent.mkdir(exist_ok=True)
+    world.log().write_text(json.dumps({'sid': world.sid(), 'entries': entries}),
+                           encoding='utf-8')
+    with pytest.raises(iso.IsolationUnavailable, match='grant_log'):
+        world.grants().remove(world.req.execution_id, world.sid())
+    assert world.log().exists()
+
+
+def test_without_a_log_deleting_a_profile_derives_nothing(tmp_path):
+    boundary = make(tmp_path)
+    boundary.bindings._part.errors['derive_sid'] = OSError('derive')
+    boundary.delete_profile(new_execution_id())
+
+
+def test_a_log_that_names_nothing_is_removed_and_reported_once(world):
+    authority = world.start()
+    world.log().parent.mkdir(exist_ok=True)
+    sid = world.boundary.derive_sid(world.req.execution_id)
+    world.log().write_text(json.dumps({'sid': sid, 'entries': []}), encoding='utf-8')
+    assert authority.reclaim() == [world.req.execution_id]
+    assert not world.log().exists() and authority.reclaim() == []
+
+
+def test_a_torn_down_record_with_a_log_left_is_swept(world):
+    authority = world.start()
+    authority.establish(world.req)
+    rec = authority.record(world.req.execution_id)
+    rec.state, rec.sid = 'torn_down', ''
+    authority._save(rec)
+    world.start().reclaim()
+    assert world.held(world.sid()) == [] and not world.log().exists()
+
+
+def test_the_sweep_calls_nothing_where_there_is_no_log(world, monkeypatch):
+    authority = world.start()
+    called = []
+    for name in ('derive_sid', 'profile_exists', 'delete_profile'):
+        monkeypatch.setattr(world.boundary.bindings._part, name,
+                            lambda *a, _n=name: called.append(_n))
+    assert authority.reclaim() == [] and called == []
