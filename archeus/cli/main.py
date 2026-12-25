@@ -35,7 +35,7 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 --remote-host accepts requests for H, a tunnel's https
                                 name (Tailscale Serve, a reverse proxy) — tokens still
                                 required
-       archeus pair [--name N] [--host-label H] [--scopes observe,control,approve]
+       archeus pair [--name N] [--host-label H] [--scopes observe,control,approve[,admin]]
                                 pair a phone or another browser: a one-time code for
                                 120 s, and the link to open on it
        archeus devices          the clients paired or signed in, and which are connected
@@ -365,6 +365,9 @@ def pair(opts):
             print('--scopes names no scope: leave it out for the default, or name at least '
                   'observe', file=sys.stderr)
             return 2
+    if 'admin' in body.get('scopes', ()):
+        from .tui.present import ADMIN_WARNING
+        print(ADMIN_WARNING)
     out = _get(info, 'POST', endpoints.pair_start(), body)
     if out is None:
         print('Core refused to start a pairing (the scopes must include observe)',

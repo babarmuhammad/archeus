@@ -1,8 +1,9 @@
 """fyq1453 (Codex r85): the TUI Clients screen's pairing form.
 
 r85-1: the form asked "Also grant admin?" and a yes sent the admin scope, which
-pair/start refuses (routes.py pair_start: scopes outside auth.PAIR_SCOPES -> 400).
-Decision 180 (owner-answers-r52.md:39) refuses the admin scope for pairing.
+pair/start then refused (routes.py pair_start: scopes outside auth.PAIR_SCOPES -> 400).
+Since fyq1815 (owner Q505) admin is given by the unticked box only (test_fyq1815_tui_admin.py),
+never by a form field.
 
 r85-2: when the pair/start reply has url null, the screen showed no code, so the
 user had nothing usable to type on the new client.

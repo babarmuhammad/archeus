@@ -1940,7 +1940,7 @@ export interface RevokeDeviceRequest {
 export interface PairStartRequest {
   name?: string | null;
   host_label?: string | null;
-  scopes?: Array<'observe' | 'control' | 'approve'> | null;
+  scopes?: Array<'observe' | 'control' | 'approve' | 'admin'> | null;
 }
 
 export interface PairRedeemRequest {

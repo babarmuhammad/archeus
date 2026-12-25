@@ -227,6 +227,8 @@ class App:
         self.ui.pop('pairing', None)
 
     def go(self, route):
+        if not (route.get('view') == 'control' and route.get('section') == 'devices'):
+            self.ui.pop('pair_admin', None)
         if 'pairing' in self.ui and not (route.get('view') == 'control'
                                          and route.get('section') == 'devices'):
             self.hide_pairing()

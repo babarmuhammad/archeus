@@ -592,8 +592,14 @@ class Handler(BaseHTTPRequestHandler):
                     credentials[0] if len(credentials) == 1 else None)
                 if self.principal is None:
                     raise Refused(401, 'unauthenticated')
+                held = self.principal['scopes']
+                if (self.principal['paired'] and 'admin' in held
+                        and (route.method, route.path) not in routes.PAIRED_ADMIN):
+                    self.principal['scopes'] = tuple(s for s in held if s != 'admin')
                 if route.scope not in self.principal['scopes'] and not self._own_revoke(route):
-                    raise Refused(403, 'scope_required', {'scope': route.scope})
+                    raise Refused(403, 'scope_required', dict(
+                        {'scope': route.scope},
+                        **({'why': 'only on this computer'} if route.scope in held else {})))
                 host = self.headers.get('Host')
                 if self.principal['origin'] != 'paired':
                     if not self.api.origin.local_host(host):

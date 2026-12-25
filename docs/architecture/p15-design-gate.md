@@ -219,6 +219,40 @@ HTTP layer (the P3.5b structure test stays green).
 ### 6.5 Scopes of a paired client
 
 Default `observe control approve`; `admin` only when the starter asks for it explicitly (plan §22).
+
+**What a paired admin reaches** (owner Q505, fyq1815). `admin` is asked for by name at
+`POST /v1/devices/pair/start`, which stays local only; nothing raises a device later. Of the 35
+`admin` routes, 17 are local only (`_loopback`) and stay so. The other 18, with what a lost phone
+could do with each:
+
+| Route | Paired admin | A lost phone could |
+|---|---|---|
+| `POST /v1/devices/{id}/revoke` | yes, paired devices and itself only | cut off your other paired devices; never a client of this computer, so you can always revoke it here |
+| `POST /v1/projects/{id}/folders` | yes (Q496) | add any local folder of this computer to a project, where agents may then work |
+| `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
+| `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
+| `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491) |
+| `POST /v1/provider-terms/{id}` | yes | accept a provider's terms for Archeus' own calls in your name, or refuse them |
+| `POST /v1/resource-policies/{id}` | yes | raise an account's priority, allocation and budgets, so more of it is spent |
+| `POST /v1/missions/{id}/resources` | yes | change a mission's accounts and raise its cost ceiling, so plans run without asking |
+| `POST /v1/policies/rules` | yes | allow agents to do more without asking |
+| `POST /v1/policies/rules/{id}/retire` | yes | remove a rule that held agents back |
+| `POST /v1/policies/rules/retire-unused` | yes | remove rules that held agents back |
+| `POST /v1/policies/profile` | yes | raise how much agents do on their own |
+| `POST /v1/automations` | yes | schedule unattended work, which starts agents later |
+| `POST /v1/automations/{id}/state` | yes | switch automations on or off |
+| `POST /v1/disk-cleanup/apply` | **no** | (removes files inside accounts' own folders) |
+| `POST /v1/sessions/{id}/delete` | **no** | (deletes the conversation file in the account's folder) |
+| `POST /v1/opt-ins` | **no** | (switches on hooks, plugins and MCP servers that the next run starts; reads `.mcp.json`) |
+| `POST /v1/accounts/{id}/state` | **no** | (reads the account's login file) |
+
+Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
+or handing off a session outside every project (it starts a program in a folder the request names),
+and a worktree review that reads the project's `CLAUDE.md`, or shows one made with it.
+
+Core drops `admin` from a paired credential on every route outside `routes.PAIRED_ADMIN`, so a new
+route or a new check is refused until someone lists it there. A future merge route (Q503) has to be
+listed to be reached from a phone.
 A scope list must be a non-empty subset of the four coarse scopes, and `observe` is always included
 (a client that cannot read cannot show what it approves).
 
@@ -467,6 +501,7 @@ Threats and controls are §8.4. Residual risks, stated rather than implied:
 1. **A leaked pairing code** within its 120 s by someone who can reach the tunnel pairs a client with
    the start's scopes (not admin unless chosen). Announced on every connected client; revocable.
    *Amended 2026-12-11 (owner answer 180, round 52 follow-up at owner-answers-r52.md:39; Codex r80-3):* pairing refuses admin. A grant asking for a scope outside `auth.PAIR_SCOPES` (observe, control, approve) is refused with 400 `invalid_request` (`archeus/api/routes.py:288-289`; `Invalid` maps to 400 in `archeus/api/server.py:175-176`), so admin is never granted by pairing, even when the starter holds admin.
+   *Amended 2026-12-25 (owner Q505, fyq1815):* the starter may give `admin` by name, off by default, with a warning; what a paired admin reaches is listed in §6.5. This replaces the pairing half of answer 180 only.
 2. **A stolen unlocked phone** holds a valid credential until revoked or 180 days pass; it can
    observe, control and approve non-step-up items. Step-up items need the PIN.
 3. **A cloned credential** is indistinguishable from its client (no attestation, D2).
