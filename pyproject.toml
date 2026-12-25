@@ -114,6 +114,7 @@ packages = [
     "archeus.infra.db",
     "archeus.infra.eventlog",
     "archeus.infra.search",
+    "archeus.legacy",
     "archeus.node",
 ]
 

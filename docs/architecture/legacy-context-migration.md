@@ -515,7 +515,9 @@ Built in **P22** (extending `legacy/importers.py`), audited in **P24**, run in *
 
 ## 20. Security
 
-- The migration runs under the existing authorisation: `admin` scope from a user device; P9
+- The migration runs under the existing authorisation: `admin` scope from a user device, and a run
+  starts only on the computer Archeus runs on (owner decision Q507: the legacy home is a path on
+  that computer; a paired device with `admin` does not start one); P9
   policy, P10 account protections, P11 execution boundaries, P13 verification and P15 device
   controls are unchanged; the tool is audited in P24 with the cross-phase question below.
 - **Credentials are never copied**: account credential stores (e.g. the legacy account-credential
