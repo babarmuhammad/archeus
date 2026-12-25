@@ -8,10 +8,11 @@ import pytest
 
 from archeus.core import engine, ports, runtime
 from archeus.core.application import executions, updates
-from archeus.core.domain import entities
+from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
 from archeus.core.sessions import service as SV
 from archeus.harnesses.sessions import FakeSessions
-from archeus.infra.db import rows
 from claude_sessions import config, harnesses, pi, proc, versions
 from v1.judge.http import TUNNEL, HttpClient, TempCore, request
 
@@ -220,15 +221,39 @@ def test_a_session_that_is_only_listed_is_not_called_running(x):
     assert 'runs: claude update. ' + UNSEEN in said and 'still running' not in said
 
 
+def _running(tc, *tools_of_a_mission):
+    """A mission per argument, with one held execution for each tool it names."""
+    actor = tc.core.system
+
+    def seed(tx):
+        for tools in tools_of_a_mission:
+            mid, pid = ids.new_id('mission'), ids.new_id('plan')
+            tx.insert(entities.Mission(id=mid, workspace_id=ids.GLOBAL_WORKSPACE, title='M',
+                                       objective='o', state='EXECUTING'), actor=actor)
+            tx.insert(entities.Plan(id=pid, mission_id=mid, state='APPROVED'), actor=actor)
+            for n, tool in enumerate(tools):
+                tid = ids.new_id('task')
+                tx.insert(entities.Task(id=tid, plan_id=pid, mission_id=mid, key='t%d' % n,
+                                        title='T', kind='code_change', state='RUNNING',
+                                        max_attempts=2), actor=actor)
+                tx.insert(entities.Execution(id=ids.new_id('execution'), task_id=tid,
+                                             mission_id=mid, plan_id=pid, attempt=1,
+                                             state='PAUSED', harness_id=tool), actor=actor)
+            tx.append(new_event('mission.updated', Ref('mission', mid), actor, payload={},
+                                workspace=ids.GLOBAL_WORKSPACE))
+    tc.core.db.writer.execute(seed)
+
+
 def test_the_confirmation_says_what_is_still_running(x, monkeypatch):
-    def live(state, mission, harness='claude_code'):
-        return type('E', (), {'state': state, 'mission_id': mission, 'harness_id': harness})()
-    made = [live('RUNNING', 'm1'), live('PAUSED', 'm1'), live('RUNNING', 'm2', 'codex')]
-    monkeypatch.setattr(rows, 'listed', lambda conn, cls, **eq: [
-        e for e in made if cls is entities.Execution and e.state == eq['state']])
-    said = x.core.sessions.offer_updates(updates.report())['tools'][1]['confirm']
+    # no process stands behind these rows: Core's own passes would end them
+    monkeypatch.setattr(engine.Engine, 'step', lambda self, mission_id: None)
+    monkeypatch.setattr(engine.Engine, 'reconcile_orphans', lambda self: None)
+    _running(x, ['claude_code', 'claude_code'], ['codex'])
+    said = _says(x)
     assert 'Claude Code is still running in 2 sessions of 1 mission' in said
     assert 'interrupted' in said and 'until they are started again' in said and UNSEEN in said
+    assert 'in 1 session of 1 mission' in _rows(x)['codex']['confirm']
+    assert x.http('POST', '/v1/updates/check', body={}).status == 200
     assert _press(x, 'claude_code').status == 200          # said, not refused
 
 

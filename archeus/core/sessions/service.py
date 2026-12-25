@@ -850,9 +850,9 @@ class SessionService:
             if tool not in updates.TOOLS or row['state'] not in updates.RUNNABLE:
                 continue
             with self.db.read() as r:
-                live = [e for state in LIVE
+                live = [e.entity for state in LIVE
                         for e in rows.listed(r, entities.Execution, state=state)
-                        if e.harness_id == tool]
+                        if e.entity.harness_id == tool]
             said = ('A terminal window opens on the computer running Archeus and runs: %s. '
                     % row['command'])
             if live:        # every live execution is a session, and belongs to a mission
