@@ -1,7 +1,7 @@
 // Finding a session and saying which mission it continues (fyq1785).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, stateOf, writeFilters, type Filters } from '../src/state/sessions.ts';
+import { atFilters, FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, stateOf, writeFilters, type Filters } from '../src/state/sessions.ts';
 import { href, parse } from '../src/nav/destinations.ts';
 import type { Mission, Session } from '../src/api/generated.ts';
 
@@ -53,6 +53,14 @@ test('the address keeps the filters', () => {
   assert.equal(filtering(FILTERS), false);
   assert.equal(filtering({ ...FILTERS, state: 'open' }), true);
   assert.equal(filtering({ ...FILTERS, q: '  ' }), false);
+});
+
+test('an address typed by hand is the same address', () => {
+  assert.equal(atFilters('#/control/sessions?q=hello%20world', 'q=hello%20world'), true);
+  assert.equal(atFilters('#/control/sessions?q=hello+world', 'q=hello%20world'), true);
+  // an older change still in the queue, and another page
+  assert.equal(atFilters('#/control/sessions?q=hello+world', 'q=hello'), false);
+  assert.equal(atFilters('#/control/accounts', ''), false);
 });
 
 test('a page is 100 sessions', () => assert.equal(PAGE, 100));

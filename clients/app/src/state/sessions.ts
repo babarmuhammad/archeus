@@ -1,6 +1,7 @@
 // Finding a session: the filters, how the address keeps them, and the missions
 // a session may continue. The list is filtered here, over Core's whole answer.
 import type { Mission, Session } from '../api/generated.ts';
+import { parse } from '../nav/destinations.ts';
 
 export interface Filters {
   q: string;
@@ -28,6 +29,13 @@ export function readFilters(query = ''): Filters {
 }
 
 export const writeFilters = (f: Filters) => String(new URLSearchParams(KEYS.filter((k) => f[k]).map((k) => [k, f[k]])));
+
+/** Whether the address *hash* shows the session list with the filters *query* names, however
+ *  it is spelled (`%20` or `+`). */
+export function atFilters(hash: string, query: string): boolean {
+  const r = parse(hash);
+  return r.view === 'control' && r.section === 'sessions' && writeFilters(readFilters(r.query)) === writeFilters(readFilters(query));
+}
 
 export const filtering = (f: Filters) => KEYS.some((k) => f[k].trim());
 
