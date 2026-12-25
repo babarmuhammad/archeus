@@ -51,9 +51,11 @@ def _refused(r, started):
     assert 'this computer' in detail['why'], r.body
 
 
-def _started(x, r, started):
+def _started(x, r, started, mode='default'):
     assert r.status == 200 and started == 1, r.body
-    assert _flag(x.argv()) is None and any('read ' in a for a in x.argv())
+    # said outright: a resumed conversation goes back to the mode it was last in, and a
+    # source nobody read (a policy, a worktree's main checkout) could name another
+    assert _flag(x.argv()) == mode and any('read ' in a for a in x.argv())
 
 
 HOW = ['resume', 'handoff']
@@ -64,6 +66,24 @@ HOW = ['resume', 'handoff']
 @pytest.mark.parametrize('mode', ['default', 'plan'])
 def test_an_account_that_asks_lets_the_text_through(x, phone, how, where, mode):
     _put(x, where, _named(mode))
+    _started(x, *_from_phone(x, phone, how), mode)
+
+
+@pytest.mark.parametrize('how', HOW)
+def test_the_mode_said_at_this_start_is_not_kept(x, phone, how):
+    _put(x, 'account', _named('plan'))
+    r, started = _from_phone(x, phone, how)
+    _started(x, r, started, 'plan')
+    sid = r.json()['id']
+    kept = x.tc.http('GET', '/v1/sessions/%s' % sid).json()
+    assert kept['permission_mode'] is None
+    assert x.resume(sid, deliver_brief=True).status == 200
+    assert _flag(x.argv()) is None
+
+
+@pytest.mark.parametrize('how', HOW)
+def test_manual_is_another_word_for_default(x, phone, how):
+    _put(x, 'account', _named('manual'))
     _started(x, *_from_phone(x, phone, how))
 
 
@@ -77,10 +97,10 @@ def test_no_mode_named_anywhere_is_not_certain(x, phone, how):
 @pytest.mark.parametrize('how', HOW)
 @pytest.mark.parametrize('text', [
     _named('acceptEdits'), _named('auto'), _named('bypassPermissions'), _named('dontAsk'),
-    _named('manual'), _named(None), _named(['plan']), json.dumps({'permissions': ['plan']}),
+    _named(None), _named(['plan']), json.dumps({'permissions': ['plan']}),
     json.dumps({'permissions': None}), '{"permissions": ', '["plan"]',
     '{"permissions": {"defaultMode": "auto", "defaultMode": "plan"}}'],
-    ids=['edits', 'auto', 'bypass', 'dont-ask', 'manual', 'null', 'list-mode', 'list-block',
+    ids=['edits', 'auto', 'bypass', 'dont-ask', 'null', 'list-mode', 'list-block',
          'null-block', 'broken', 'not-an-object', 'repeated-key'])
 def test_an_account_that_does_not_surely_ask_is_refused(x, phone, how, text):
     _put(x, 'account', text)

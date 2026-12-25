@@ -216,9 +216,10 @@ class SessionService:
         return list(got(models)) if got else []
 
     def _account_asks(self, a, home, cwd):
-        """Read for this very start; a tool whose default cannot be read does not ask."""
+        """The asking mode the account names, read for this very start and sent with it;
+        None too for a tool whose default cannot be read."""
         got = getattr(a, 'asks_first', None)
-        return bool(got and got(home, cwd, S.ASKING_MODES))
+        return got(home, cwd, S.ASKING_MODES) if got else None
 
     def offers(self, harness):
         """What the screens offer with the tool of one harness view."""
@@ -322,13 +323,13 @@ class SessionService:
             if s.state == 'LOST':                 # found again: a remounted drive
                 self._do(S.reappeared, self.system, session_id=s.id,
                          transcript_path=got.transcript_path)
+        # read only where a text would go (a brief, or a hand-over never delivered)
+        asks = (self._account_asks(a, home, s.cwd)
+                if not here and (deliver_brief or unopened) else None)
         out = self._do(S.resume, actor, key, session_id=session_id, request_id=request_id,
                        models=models, efforts=efforts, model=model, effort=effort,
                        permission_mode=permission_mode, modes=self.modes(a.id, models),
-                       with_brief=deliver_brief, here=here,
-                       # read only where a text would go (a brief, or a hand-over never delivered)
-                       account_asks=not here and (deliver_brief or unopened)
-                       and self._account_asks(a, home, s.cwd))
+                       with_brief=deliver_brief, here=here, account_asks=bool(asks))
         if out['duplicate']:
             return out
         sha = out['artifact_sha'] if deliver_brief else None
@@ -336,7 +337,7 @@ class SessionService:
         if unopened and s.handoff_artifact_sha:     # it never received its hand-over
             sha = s.handoff_artifact_sha
             what = 'the context handed over from session %s' % s.handoff_from_session_id
-        return dict(out, launch=self._launch(session_id, sha, what))
+        return dict(out, launch=self._launch(session_id, sha, what, asks))
 
     def handoff(self, actor, *, source_session_id, request_id, harness_id, account_id=None,
                 model=None, effort=None, permission_mode=None, reason='', here=False,
@@ -351,13 +352,13 @@ class SessionService:
             got = self._ask(src, sa.locate, src.provider_session_ref, home, src.cwd) \
                 if sa is not None and src.provider_session_ref else None
             turns = [list(t) for t in sa.turns(got.transcript_path, 400)] if got else None
+        asks = None if here else self._account_asks(a, self._home(account_id), src.cwd)
         out = self._do(S.handoff, actor, key, source_session_id=source_session_id,
                        request_id=request_id, harness_id=harness_id, account_id=account_id,
                        model=model, effort=effort, reason=reason, turns=turns, models=models,
                        efforts=efforts, permission_mode=permission_mode,
                        modes=self.modes(a.id, models), here=here,
-                       account_asks=not here and self._account_asks(
-                           a, self._home(account_id), src.cwd))
+                       account_asks=bool(asks))
         if out['duplicate']:
             return out
         return dict(out, launch=self._launch(out['id'], out['handoff_artifact_sha'],
@@ -753,7 +754,8 @@ class SessionService:
 
     # ── the launcher (§14.4) ──
 
-    def _launch(self, session_id, artifact_sha=None, what=''):
+    def _launch(self, session_id, artifact_sha=None, what='', asks=None):
+        """*asks*: the account's own mode, sent with this start only and not kept."""
         s, home = self._session(session_id)
         if not self._do(S.claim_launch, self.system, session_id=s.id,
                         launch_seq=s.launch_seq)['won']:
@@ -770,7 +772,7 @@ class SessionService:
             # new when created, and again while no window ever opened (no ref then);
             # any other launch follows a resume, which is what `last_request` records
             spec = SA.SessionSpec(session_id=s.id, cwd=s.cwd, home=home, model=s.model,
-                                  effort=s.effort, permission_mode=s.permission_mode,
+                                  effort=s.effort, permission_mode=s.permission_mode or asks,
                                   resume_ref=s.provider_session_ref
                                   if s.last_request else None, opening=first)
             got = a.launch_argv(spec)

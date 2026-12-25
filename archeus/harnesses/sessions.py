@@ -244,7 +244,7 @@ class FakeSessions:
 CLAUDE_MODES = ('default', 'plan', 'acceptEdits', 'auto')
 
 def _says_it_asks(path, asking):
-    """Whether one settings file names an asking mode (True) or none (None); False when it
+    """The asking mode one settings file names, or None when it names none; False when it
     names another, or cannot be read or understood."""
     from . import sources
     got, err = sources._json(path)
@@ -253,7 +253,11 @@ def _says_it_asks(path, asking):
     perms = got.get('permissions', {})
     if not isinstance(perms, dict):
         return False
-    return perms['defaultMode'] in asking if 'defaultMode' in perms else None
+    if 'defaultMode' not in perms:
+        return None
+    mode = perms['defaultMode']
+    mode = 'default' if mode == 'manual' else mode      # the tool's other word for it
+    return mode if mode in asking else False
 
 
 def _to_repository(cwd):
@@ -307,12 +311,14 @@ class ClaudeCodeSessions:
                 for i in ('', *CLAUDE_MODES)]
 
     def asks_first(self, home, cwd, asking):
-        """Is it certain that, sent no mode, the tool starts here in one of *asking*? Of
-        the settings files only `permissions.defaultMode` is looked at: they hold keys."""
+        """The mode of *asking* this account names for its sessions here, or None when it
+        names none or any file says otherwise. The start must be sent it: the tool can take
+        another from a source not read here, or from the conversation it resumes. Of the
+        settings files only `permissions.defaultMode` is looked at: they hold keys."""
         from claude_sessions import config, paths, store
         from . import sources
         if folders.unlookable(cwd):
-            return False
+            return None
         cfg = config.resolve_config_dir(self._home(home))
         # the account's folder may itself be off this machine: that was the owner's choice
         away = bool(folders.unlookable(cfg))
@@ -331,7 +337,7 @@ class ClaudeCodeSessions:
         # them is not known, and in a folder not yet trusted it may not
         theirs = [says(os.path.join(d, '.claude', name), False) for d in _to_repository(cwd)
                   for name in ('settings.json', 'settings.local.json')]
-        return True in tool and False not in tool + theirs
+        return None if False in tool + theirs else next(filter(None, tool), None)
 
     def presets(self, models, efforts):
         """The ready pairs of model and effort that *models* and *efforts* offer now.
