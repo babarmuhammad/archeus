@@ -9,4 +9,5 @@ test('each wait has its own label', () => {
   assert.equal(label('stopped'), 'Stopped: resume or cancel');
   assert.equal(label('estopped'), 'Stopped by the emergency stop');
   assert.equal(label('replans_spent'), 'No replan left: resume or cancel');
+  assert.equal(label('policy'), 'The policy denies this plan');
 });

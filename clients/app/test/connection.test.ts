@@ -32,7 +32,14 @@ test('offline and back', () => {
   const off = run('stream_open', 'offline');
   assert.equal(off.conn, 'offline');
   assert.equal(next(off, 'stream_lost', 1).conn, 'offline');
-  assert.equal(next(off, 'online', 1).conn, 'reconnecting');
+  const back = next(off, 'online', 1);
+  assert.equal(back.conn, 'reconnecting');
+  // a stream to Core on the same computer outlives the network: nothing opens it again, its next frame says it is there
+  const heard = next(back, 'frame', 2);
+  assert.equal(heard.conn, 'resynced');
+  assert.ok(heard.gen > off.gen);
+  assert.equal(next(next(heard, 'frame', 3), 'settled', 4).conn, 'live');
+  assert.equal(next(off, 'frame', 1).conn, 'offline');
 });
 
 test('commands are sent only on a live connection', () => {

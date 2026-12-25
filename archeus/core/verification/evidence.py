@@ -392,6 +392,9 @@ _OTHER_TESTS = re.compile(r'(_test\.go|(^|/|[A-Za-z0-9])Tests?\.(java|kt|cs)|_(t
 #: a TOML table header
 _KEY = r'(?:"[^"]*"|\'[^\']*\'|[A-Za-z0-9_-]+)'
 _TABLE = re.compile(r'^\[\[?\s*(%s(?:\s*\.\s*%s)*)\s*\]\]?\s*(?:#.*)?$' % (_KEY, _KEY))
+#: a TOML string or comment; the multi-line strings come first
+_TOKEN = re.compile(r'"""(?:\\.|[^\\])*?"{3,5}|\'\'\'.*?\'{3,5}'
+                    r'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#[^\n]*', re.S)
 #: `[tool.*]` tables that hold dependencies, not how checks run
 _DEPENDENCY_TABLE = re.compile(r'tool\.(poetry\.(.+\.)?(dev-)?dependencies|(uv|pdm)\.dev-dependencies)')
 _LISTED = 20
@@ -407,9 +410,11 @@ def _bare(name):
 def _tool_tables(text):
     """The lines of a pyproject.toml that sit under `tool`, by table. Read by
     header, as `world/inspection.py` does: 3.10 has no tomllib."""
-    # ponytail: a multi-line string holding a header-like line would end its table
     table, out = '', {}
-    for line in text.splitlines():
+    # each string on one line: text in it that looks like a header ends no table. A line ends
+    # at \n only, as TOML has it: splitlines also cuts at characters a string or comment may hold
+    text = _TOKEN.sub(lambda m: m.group().replace('\n', '\\n'), text)
+    for line in text.split('\n'):
         m = _TABLE.match(line)
         if m:
             table = _bare(m.group(1))
