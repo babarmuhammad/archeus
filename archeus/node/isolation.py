@@ -1517,7 +1517,7 @@ class Isolation:
             for name in strays:
                 self._report_invalid(name, 'not_a_principal_log')
             for execution_id in sorted(set(keys) - live):
-                if self._contained(execution_id, self._claimed, execution_id,
+                if self._contained(execution_id + '.grants', self._claimed, execution_id,
                                    self._reclaim_grants, execution_id) \
                         and execution_id not in done:
                     done.append(execution_id)
@@ -1537,9 +1537,9 @@ class Isolation:
 
     def _claimed(self, execution_id, step, *args):
         """*step* for a principal nothing is establishing, and nothing establishes until it
-        returns. One being established is live, whatever the caller's list says."""
+        returns. One being established or verified is live, whatever the caller's list says."""
         with self._state:
-            if execution_id in self._establishing:
+            if execution_id in self._establishing or execution_id in self._confined:
                 return False
             self._reclaiming.append(execution_id)
         try:

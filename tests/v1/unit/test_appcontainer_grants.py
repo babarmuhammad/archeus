@@ -532,6 +532,35 @@ def test_the_sweep_leaves_the_entries_of_a_process_still_running(world):
     assert world.writer.removed == [] and world.logged() == rows(world.req)
 
 
+def test_a_verifier_that_started_during_the_sweep_is_left(world, monkeypatch):
+    authority = world.start()
+    authority.establish(world.req)
+    listed = authority.stale
+
+    def stale(live):
+        found = listed(live)
+        authority._confined.add(world.req.execution_id)      # after the sweep read who is live
+        return found
+    monkeypatch.setattr(authority, 'stale', stale)
+    assert authority.reclaim() == []
+    assert authority.record(world.req.execution_id).state == 'established'
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+def test_a_fault_that_stays_is_noted_once_with_a_log_beside_it(world, monkeypatch):
+    authority = world.start()
+    authority.establish(world.req)
+    notes = []
+    monkeypatch.setattr(authority, '_note', notes.append)
+
+    def teardown(*args, **kw):
+        raise OSError('disk full')
+    monkeypatch.setattr(authority, 'teardown', teardown)
+    for _ in range(3):
+        assert authority.reclaim() == []
+    assert [n['op'] for n in notes] == ['isolation_fault']
+
+
 def test_a_log_with_no_principals_name_is_reported_and_left(world):
     authority = world.start()
     strays = [world.log().parent / n for n in ('notes.grants', 'verify.x.1.grants')]
