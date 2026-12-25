@@ -245,6 +245,7 @@ function VerificationDecision({ item }: { item: AttentionItem }) {
   const fresh = useRead<Verification>(paths.getVerification(item.ref.id));
   const human = item.state === 'AWAITING_HUMAN';
   const ask = humanAsk(item.reason, fresh.data?.criteria);
+  const undecidable = fresh.data?.state === 'AWAITING_HUMAN' ? null : 'Not decidable now: its state was not read as waiting for you.';
   return (
     <div>
       <p className="att-why">
@@ -267,8 +268,8 @@ function VerificationDecision({ item }: { item: AttentionItem }) {
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="row">
-            <ActionButton label="Mark passed" scope="approve" kind="primary" disabled={fresh.data?.state === 'AWAITING_HUMAN' ? null : 'Not decidable now: its state was not read as waiting for you.'} confirm="Mark this verification passed? This records your decision." run={(key) => api.decideVerification(send(), item.ref.id, { decision: 'accept', note, idempotency_key: key })} sig={note} reread={[paths.attentionItems(), paths.getVerification(item.ref.id), paths.listMissions()]} />
-            <ActionButton label="Mark failed" scope="approve" run={(key) => api.decideVerification(send(), item.ref.id, { decision: 'reject', note, idempotency_key: key })} sig={note} reread={[paths.attentionItems(), paths.getVerification(item.ref.id), paths.listMissions()]} />
+            <ActionButton label="Mark passed" scope="approve" kind="primary" disabled={undecidable} confirm="Mark this verification passed? This records your decision." run={(key) => api.decideVerification(send(), item.ref.id, { decision: 'accept', note, idempotency_key: key })} sig={note} reread={[paths.attentionItems(), paths.getVerification(item.ref.id), paths.listMissions()]} />
+            <ActionButton label="Mark failed" scope="approve" disabled={undecidable} confirm="Mark this verification failed? This records your decision." run={(key) => api.decideVerification(send(), item.ref.id, { decision: 'reject', note, idempotency_key: key })} sig={note} reread={[paths.attentionItems(), paths.getVerification(item.ref.id), paths.listMissions()]} />
           </div>
         </>
       ) : null}

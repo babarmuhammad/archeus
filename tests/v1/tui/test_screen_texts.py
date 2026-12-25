@@ -53,6 +53,16 @@ def test_the_verification_buttons_are_named_as_in_the_web_app():
     assert [a['label'] for x in doc.lines for a in x['acts']] == ['Mark passed', 'Mark failed']
 
 
+def test_neither_verification_button_works_before_what_it_asks_is_read():
+    app, _core = make_app({})
+    item = {'kind': 'verification', 'ref': {'kind': 'verification', 'id': 'ver_1'},
+            'state': 'AWAITING_HUMAN', 'reason': 'a test was changed', 'mission_id': None}
+    doc = SC.Doc(app, 120)
+    SC.verification_decision(app, doc, item, 'head')
+    assert ['was not read' in (a['disabled'] or '') for x in doc.lines for a in x['acts']] == [
+        True, True]
+
+
 def test_no_internal_id_in_what_the_terminal_shows():
     import ast
     import re
