@@ -1,6 +1,6 @@
 # Working with agents: what Archeus does, and what it still has to do
 
-22 December 2026. Sources: *Rethinking Claude Code best practices* (16 December 2026) and *Getting the most out of Opus 5.6* (21 December 2026), both on claude.dev/blog, read in full. The gaps were found in the code on commit `77dd6a91a`; "Built" means the change is in the code next to this note.
+22 December 2026, second round added on 26 December. Sources of the first round: *Rethinking Claude Code best practices* (16 December 2026) and *Getting the most out of Opus 5.6* (21 December 2026), both on claude.dev/blog, read in full. The gaps were found in the code on commit `77dd6a91a`; "Built" means the change is in the code next to this note.
 
 ## The idea
 
@@ -43,7 +43,7 @@ A person used to steer an agent, approve its commands and check its work. In ses
 
 **Built: a new plan learns why the last one failed.** It gets the details of the failed check and the missing requirements that §14.4 promises (fyq1687). A reviewer's objection is passed on as a claim and never as a rule (fyq1686).
 
-**Missing: nobody checks the reviewer.** A finding sends work back without being verified. One check of each finding against the code, one round by default and a cap on minor remarks keep a review from going round in circles.
+**Built: a reviewer's objection is checked before it sends work back.** A second call reads the same change and the objections; one that it does not confirm is dropped and recorded with the reason, and one it did not answer is kept (owner Q433 and Q449, `archeus/core/verification/reviewer.py`). An earlier version of this note called this missing; that was out of date. How often reviewer and check are right has not been measured.
 
 ## Orchestrating
 
@@ -70,8 +70,37 @@ None of the built changes needed a new database schema.
 | 7 | Edits to existing tests and check configuration need a person | fyq1688, PV-34 | built |
 | 8 | List and retire unused ALLOW rules | fyq1691 | built |
 | 9 | The limit of three workers as a setting | fyq1692 | built |
-| 10 | One verification of review findings, capped rounds | none yet | open, owner decision |
+| 10 | One verification of review findings | Q433, Q449 | built |
 | 11 | Isolation of the process | PV-20 | own plan |
+
+## Second round, 26 December 2026
+
+Six areas were compared with vendor documentation, engineering posts and papers from 2025 and 2026, then the claims about our code were looked up. Vendor pages mostly carry no date, so they show what was published on the day they were read.
+
+**In line with current practice.** Written hand-overs into a fresh session. Few workers, one coordinator, no two tasks on the same files at once. A limited number of attempts. A fresh reviewer whose objections are checked. Memory that is off by default and holds only confirmed items. Rules with "deny" first, approvals bound to the exact action, and a hook that answers before the harness's own time limit, because a timed-out hook does not block. One configuration folder per account.
+
+**Different on purpose.** No model decides what is allowed: Anthropic reports that its own classifier misses 17 % of overeager actions. No vector store: a 2026 comparison found word search level with it on code once the query is expanded, and we have no count of our own misses. No scheduled cloud tasks for work that needs local files.
+
+**Out of date or wrong here.**
+
+| Finding | State |
+| --- | --- |
+| Claude Code's models declared no context window, so the hand-off at 0.75 never started for them; only the signal before compaction did | fixed with this note |
+| A mission's executions do not switch off the harness's own automatic memory, which Archeus neither shows nor reviews; Archeus's own model calls do | open, small |
+| A limit is recognised by the text of the error. Claude Code now also reports it as a field with the time it ends | open, small |
+| `AGENTS.md` is not listed among the instruction files, although Claude Code reads it when a project has no `CLAUDE.md` | open, small |
+| The adapter offers effort levels up to `high`; newer models also accept `xhigh` and `max` | open, small |
+
+**Missing.**
+
+- A choice between an existing session, a new one and an automatic decision: ADR-0055, proposed.
+- A lesson confirms itself when two missions report it, with no person involved. Both reports are a model's words, and 2026 papers on poisoned memory describe how such an item reaches later work. Owner decision.
+- No measure of how often a person approves without reading. Anthropic saw 93 % of requests accepted.
+- No rule against one task that reads untrusted content, holds private data and can send data out. The isolation work removes the network by default and covers much of it.
+- No measure of the reviewer against defects planted on purpose.
+- A test that the policy hook still runs with each new version of the harness. A mode announced as the future default for `claude -p` ignores hooks passed the way Archeus passes them.
+
+**Terms of the providers.** ADR-0021 stays open and only the owner can close it. Anthropic's page allows a person to sign in to the unmodified program with their own subscription and documents one folder per account; it says that plan limits assume ordinary, individual use. No page that was read covers a local program that starts it unattended, or moving to another account when a limit is reached. OpenAI's terms forbid getting around rate limits and its documentation recommends an API key for automation. Archeus treats an unanswered question as a refusal.
 
 ## How this repository is worked on
 
