@@ -27,7 +27,8 @@ GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_s
          'tests/v1/unit/test_pv20_activate.py', 'tests/v1/unit/test_t144_log_guard.py',
          'tests/v1/unit/test_v2_pv3_modality_pin.py', 'tests/v1/unit/test_v2_seams_pin.py',
          'tests/test_encoding_and_atomicity.py', 'tests/test_persisted_scrub.py',
-         'tests/test_no_shadowed_tests.py')
+         'tests/test_no_shadowed_tests.py', 'tests/test_no_old_brand_string.py',
+         'tests/v1/judge/test_traceability.py')
 #: too slow for a gate that runs after every card; CI runs it
 SLOW = ('tests/v1/integration/test_verification.py',)
 #: patterns of tests that fail on the base too; the reason stands beside each

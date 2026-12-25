@@ -55,6 +55,11 @@ SKIP = {
     # string — it names no domain — so skipping it cannot strand one.
     'notes/harness-integration-and-the-migration.md',
     'claude_sessions/migrate.py',      # the one module that must know both names
+    # the history copy reads folders of the old program, whose settings file kept the old
+    # name; no held string in any of the three
+    'archeus/legacy/sources.py',
+    'archeus/legacy/inventory.py',
+    'tests/v1/legacy_home.py',
     # the final release under the old name: it ships no code, and its whole job
     # is to BE that name on PyPI and depend on this one. Both files deliberately
     # link to the repository rather than the documentation domain, so skipping

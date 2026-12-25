@@ -163,11 +163,10 @@ def test_a_mission_only_a_person_can_judge_ends_when_they_accept(client, rig):
 
 
 def test_a_mission_an_automation_made_from_the_form_ends_when_they_accept(client, rig):
-    from archeus.cli.tui.present import automation_form
     repo = rig.fixture_repo('verify-python')
-    body = automation_form(dict(name='n', count='1', unit='h', title='Fix add', objective='Make add add',
-                                project=repo.project_id, criteria='you like it'))['body']
-    a = client.create_automation(name='n', project_id=repo.project_id, template=body['template'],
+    template = {'title': 'Fix add', 'objective': 'Make add add',        # as both forms send it
+                'success_criteria': [{'text': 'you like it', 'check': 'human'}]}
+    a = client.create_automation(name='n', project_id=repo.project_id, template=template,
                                  trigger={'type': 'repository.model_added', 'where': {}})
     client.set_automation_state(a['id'], 'enable')
     rig.script_harness('t1', [_write(FIX), {'emit': {'type': 'result', 'summary':
