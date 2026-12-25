@@ -471,13 +471,15 @@ def test_an_open_human_criterion_blocks_instead_of_completing(core):
     assert last['trigger'] == 'awaiting_human_acceptance'
 
 
-def test_a_mission_without_criteria_cannot_be_verified(core):
-    """No criterion from the caller and none from the plan: `verified` refuses
-    and the engine stops in VERIFYING instead of passing vacuously."""
+def test_a_plan_that_leaves_a_mission_without_criteria_is_refused(core):
+    """Q509: no criterion from the caller and none from the plan: the plan is
+    refused before anything is written."""
     core.brain.plan = dict(engine.SKELETON_PLAN, success_criteria=[])
     mid = core.mission(criteria=())
-    out = core.engine.run(mid)
-    assert (out['state'], out['stop']) == ('VERIFYING', 'unverifiable')
+    with pytest.raises(ValueError, match='states no success criterion'):
+        core.engine.run(mid)
+    with core.db.read() as r:
+        assert rows.where(r, entities.Plan, mission_id=mid) == []
 
 
 def test_a_plan_without_criteria_gets_the_brains_marked_inferred(core):
