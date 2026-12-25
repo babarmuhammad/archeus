@@ -8,14 +8,14 @@ import { TOOL_STATES, toolSetup } from '../state/toolsetup.ts';
 import { ActionButton, Empty, KV, Loadable, Section, useMe } from '../components/ui.tsx';
 
 /** The tool's own updater in a window on the computer running Archeus (fyq1811); `confirm` is Core's. */
-function Update({ tool, confirm, label }: { tool: string; confirm: string; label: string }) {
+function Update({ tool, confirm }: { tool: string; confirm: string }) {
   const { me, local } = useMe();
   const [said, setSaid] = useState('');
   if (!me) return null;
-  if (!local) return <p className="hint">{label} on the computer running Archeus: its window opens there.</p>;
+  if (!local) return <p className="hint">Run its updater on the computer running Archeus: its window opens there.</p>;
   return (
     <>
-      <ActionButton label={label} scope="admin" confirm={confirm} run={() => { setSaid(''); return api.runUpdate(send(), tool, {}); }} onDone={(out) => setSaid((out as UpdateOpened).text)} />
+      <ActionButton label="Run its updater" scope="admin" confirm={confirm} run={() => { setSaid(''); return api.runUpdate(send(), tool, {}); }} onDone={(out) => setSaid((out as UpdateOpened).text)} />
       {said ? (
         <>
           <p role="status">{said}</p>
@@ -49,7 +49,7 @@ export function ToolSetup() {
               <p className="break">
                 <strong>Next:</strong> {x.next}
               </p>
-              {x.update?.confirm ? <Update tool={x.id} confirm={x.update.confirm} label={x.update.state === 'no_check' ? 'Run its updater' : 'Update'} /> : null}
+              {x.update?.confirm ? <Update tool={x.id} confirm={x.update.confirm} /> : null}
               <KV
                 rows={[
                   ['Version', x.update ? `${x.update.installed ?? '—'} · newest known ${x.update.newest ?? '—'} · ${x.update.status}${x.update.checked_at ? `, checked ${ago(x.update.checked_at)}` : ''}` : '—'],

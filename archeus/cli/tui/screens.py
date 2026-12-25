@@ -2035,12 +2035,10 @@ def _tool_setup(app, doc):
     for x in rows:
         u, here = x['update'], _here(app)
         offered = u and u.get('confirm')
-        # no release list for this tool: no update is claimed
-        label = 'Run its updater' if offered and u['state'] == 'no_check' else 'Update'
         doc.add('  ' + T(app, x['name'], bold=True) + '  ' + T(app, P.TOOL_STATES[x['state']]),
-                acts=_update(app, x['id'], label, offered) if offered and here else [])
+                acts=_update(app, x['id'], offered) if offered and here else [])
         if offered and not here:
-            doc.hint('%s on the computer running Archeus: its window opens there.' % label, 4)
+            doc.hint('Run its updater on the computer running Archeus: its window opens there.', 4)
         elif offered and x['id'] in app.ui.get('updating', ()):
             doc.add('    ' + T(app, app.ui['updating'][x['id']]), acts=[_check_updates(app)])
         doc.hint(x['why'], 4)
@@ -2057,7 +2055,7 @@ def _tool_setup(app, doc):
             doc.hint('Account ' + line, 4)
 
 
-def _update(app, tool, label, confirm):
+def _update(app, tool, confirm):
     """The tool's own updater in a window on this computer (fyq1811)."""
     path = endpoints.run_update(tool)
 
@@ -2068,7 +2066,7 @@ def _update(app, tool, label, confirm):
         app.ui.get('updating', {}).pop(tool, None)      # said again only if this one opens
         return app.core.post(path, {})
 
-    return [Act('U', label, 'admin', run, done=done, confirm=confirm, ident='update:' + tool,
+    return [Act('U', 'Run its updater', 'admin', run, done=done, confirm=confirm, ident='update:' + tool,
                 sent='Window opened.', reread=[])]
 
 
