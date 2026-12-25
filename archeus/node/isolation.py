@@ -1025,6 +1025,11 @@ class Isolation:
             return self._fail(rec, 'record_unsettled', 'a concurrent Core settled it as %s'
                               % rec.state, paths)
         try:
+            # a boundary that writes its own grants does so here: the identity is recorded,
+            # and a failure from here on releases it. Read off the type, as `context` is
+            apply_grants = getattr(type(api), 'apply_grants', None)
+            if apply_grants is not None:
+                apply_grants(api, request, rec.sid)
             job = self._ensure_job(request.execution_id)
             facts = api.job_facts(job)
             # a boundary read that fails (the token, a DACL) is an establishment

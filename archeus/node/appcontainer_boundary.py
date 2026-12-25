@@ -3,7 +3,8 @@ Nothing builds it.
 
 The profile lives for one process: `AppContainerLaunch` creates and deletes it. Core's side of the
 identity is the SID its name derives, and only a leftover the ledger shows as this execution's is
-deleted here. Nothing here writes an access list, so a grant holds only if it is already there.
+deleted here. Nothing here writes an access list: a grant holds only if it is already there, or the
+injected writer (`appcontainer_grants`, none in production) put it there.
 
 Every native part comes in through the constructor. A missing one refuses, and every error of one
 is `IsolationUnavailable`, so a sweep never sees a raw one.
@@ -21,7 +22,8 @@ import logging
 import math
 import os
 
-from . import appcontainer_launch, appcontainer_spec, attest, isolation as iso, local, mxc
+from . import appcontainer_grants, appcontainer_launch, appcontainer_spec, attest
+from . import isolation as iso, local, mxc
 from . import mxc_ledger, mxc_verifier, staging
 from .appcontainer_run import AppContainerRun
 from .isolation import IsolationUnavailable
@@ -59,7 +61,7 @@ class AppContainerBoundary(CoreHeld):
     context = MxcIsolationContext
 
     def __init__(self, *, bindings=None, jobs=None, ledger=None, process_reader=None,
-                 watchdog=None, transport=None, timeout_ms=None, switches=None):
+                 watchdog=None, transport=None, timeout_ms=None, switches=None, writer=None):
         self.switches = checked(switches)
         self.transport, self.timeout_ms = transport, timeout_ms
         self._identities = {}           # profile -> (principal key, sid, {path: access})
@@ -67,6 +69,7 @@ class AppContainerBoundary(CoreHeld):
         self._bound = bindings is not None
         self.bindings, self.jobs = _Part(bindings), _Part(jobs)
         self.ledger, self.process_reader, self.watchdog = ledger, process_reader, watchdog
+        self.grant_log = appcontainer_grants.GrantLog(getattr(ledger, 'root', None), writer)
 
     def available(self):
         return enabled(self.switches, 'native_run', mxc.NATIVE_RUN_ENABLED) is True \
@@ -95,8 +98,16 @@ class AppContainerBoundary(CoreHeld):
         return {'profile': name, 'sid': sid, 'created': True, 'existed': existed,
                 'package_dir': ''}
 
+    def apply_grants(self, request, sid):
+        """`Isolation`'s hook between the recorded identity and the conditions. Without a
+        writer nothing is granted, and the conditions read what is already there."""
+        if self.grant_log.writer is not None:
+            self.grant_log.apply(request.execution_id, sid, request.grants)
+
     def delete_profile(self, execution_id):
         name = iso.validated_profile(execution_id)
+        # first: the entries go whether or not a profile stands, and before it does
+        self.grant_log.remove(iso.principal(execution_id).key, self.derive_sid(execution_id))
         if self.bindings.profile_exists(name) is False:
             self._identities.pop(name, None)
             return
@@ -125,7 +136,7 @@ class AppContainerBoundary(CoreHeld):
                 and any(r['op'] == 'ownership' and tag in r['owned'] for r in records)
                 and not any(r['op'] == 'disposal' for r in records))
 
-    # ── the grants: read, never written ──
+    # ── the grants: read here, written by `apply_grants` ──
 
     def grant_established(self, path, sid, access):
         if not self._holds(path, sid, access):
