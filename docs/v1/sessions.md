@@ -316,8 +316,10 @@ any of these; a file name Windows cannot safely hold; a path too long for your
 git without `core.longpaths` in the repository; a main worktree that is not in a
 folder of the project (add that folder first); a submodule or nested repository;
 a worktree that an execution or an unfinished mission uses; and, for now, any
-computer that is not Windows. Settings your git applies only under conditions on
-the repository's folder (`includeIf`) are not seen.
+computer that is not Windows. Where your global
+or system settings take in a file under a condition (`includeIf`), Archeus cannot
+tell whether it holds here: it refuses when that file sets line endings or an
+attributes file, takes in another file, or cannot be read.
 
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The

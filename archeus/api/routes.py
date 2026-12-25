@@ -510,7 +510,7 @@ def merge_worktree(req):
         recorded = worktree_merge.recorded(conn, req.params['id'])
         # git comes first and the writer after it: a key of another request stops here
         req.api.db.writer.check_key(conn, '%s:%s' % (actor.id, b['idempotency_key']),
-                                    worktree_merge.record.__name__, dict(asked, actor=actor))
+                                    worktree_merge.record, dict(asked, actor=actor))
     # git runs here, not in the writer: a merge is not one transaction
     said, merged = worktree_merge.merge(
         req.params['id'], recorded[0], b['tree'], b['head'], b['into'], b['into_head'],

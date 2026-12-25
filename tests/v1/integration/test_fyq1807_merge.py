@@ -1,6 +1,7 @@
 """Inventory row 47, last piece: a worktree's committed head merged into the branch of the
 repository's main worktree, from any `admin` device. Real temporary repositories only."""
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -103,6 +104,8 @@ def tree_of(tc, rid, name='side'):
 
 #: seconds a test waits for an answer: a loaded machine takes longer than the client's 15
 WAIT = 180
+#: 89 before the reads were asked in one session
+MOST_STARTS = 45
 
 
 def preview(tc, rid, tree, **kw):
@@ -954,3 +957,113 @@ def test_an_edit_made_after_the_reads_is_not_stashed_away(core, tmp_path, monkey
     assert r.status == 409 and 'Nothing was changed' in r.json()['detail']['why'], r.json()
     assert (main / 'a.txt').read_bytes() == b'MINE\n' and person.head(main) == head
     assert not person.git(main, 'stash', 'list') and not events(core)
+
+
+# ── second look: what was still open ──
+
+SETS = {'autocrlf': '[core]\n\tautocrlf = false\n', 'eol': '[core]\n\teol = lf\n',
+        'attributes': '[core]\n\tattributesFile = elsewhere\n',
+        'include': '[include]\n\tpath = more\n',
+        'includeif': '[includeIf "gitdir:x/"]\n\tpath = more\n',
+        'broken': '[core\n', 'missing': None}
+
+
+@pytest.mark.parametrize('where, what', [('global', w) for w in SETS] + [('system', 'autocrlf')])
+def test_refused_a_conditional_include_that_could_change_what_is_written(core, tmp_path, where,
+                                                                         what):
+    person, main, _side, rid = make(core, tmp_path)
+    if SETS[what] is not None:
+        write(tmp_path, 'cond.inc', SETS[what])
+    said = '[includeIf "gitdir:**/repo/"]\n\tpath = %s\n' % (
+        'cond.inc' if where == 'global' else (tmp_path / 'cond.inc').as_posix())
+    own = person.config if where == 'global' else tmp_path / 'system.gitconfig'
+    tree = tree_of(core, rid)
+    head = person.head(main)
+    before = files_of(main)
+    own.write_text(said)
+    p = preview(core, rid, tree).json()
+    assert p['status'] == 'refused' and 'conditional include' in p['why'], p
+    r = press(core, rid, {'tree': tree, 'head': '0' * 40, 'into': 'main', 'into_head': head})
+    assert r.status == 409, r.json()
+    own.write_text('')
+    assert (files_of(main), person.head(main)) == (before, head) and not events(core)
+
+
+def test_a_conditional_include_of_other_settings_does_not_refuse(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    write(tmp_path, 'cond.inc', '[user]\n\temail = w@example.invalid\n')
+    person.config.write_text('[includeIf "gitdir:**/repo/"]\n\tpath = ~/cond.inc\n')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+
+
+def test_the_same_request_asked_again_is_given_the_same_answer(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    tree, p = looked(core, rid)
+    sent = dict(body(p, tree), idempotency_key='k')
+    first, again = press(core, rid, sent), press(core, rid, sent)
+    assert first.status == 200 and again.status == 200, again.json()
+    assert again.json() == first.json() and len(events(core)) == 1
+
+
+@pytest.mark.parametrize('mode', ['file', 'gitlink'])
+def test_a_name_in_the_main_index_is_judged_before_it_is_looked_at(core, tmp_path, monkeypatch,
+                                                                   mode):
+    person, main, _side, rid = make(core, tmp_path / 'deep')
+    write(tmp_path, 'outside/.git/HEAD', 'x\n')
+    target = (tmp_path / 'outside').as_posix()
+    if mode == 'file':
+        target += '/.git/HEAD'
+    # sorts where the name it is swapped for does: git dies of an unordered index
+    stand_in = target[0] + '_' * (len(target) - 1)
+    what = person.git(main, 'rev-parse', 'HEAD:a.txt' if mode == 'file' else 'HEAD').strip()
+    person.git(main, 'update-index', '--add', '--cacheinfo',
+               '%s,%s,%s' % ('100644' if mode == 'file' else '160000', what, stand_in))
+    index = (main / '.git' / 'index').read_bytes()[:-20]
+    assert index.count(stand_in.encode()) == 1
+    index = index.replace(stand_in.encode(), target.encode())
+    (main / '.git' / 'index').write_bytes(index + hashlib.sha1(index).digest())
+    assert target in person.git(main, 'ls-files', '-s')
+    looked_at = []
+
+    def spy(real):
+        def f(path, *a, **k):
+            looked_at.append(str(path).replace('\\', '/'))
+            return real(path, *a, **k)
+        return f
+    tree = tree_of(core, rid)
+    for owner, name in ((os, 'lstat'), (os.path, 'isfile'), (os.path, 'lexists'), (os, 'stat')):
+        monkeypatch.setattr(owner, name, spy(getattr(owner, name)))
+    p = preview(core, rid, tree).json()
+    monkeypatch.undo()
+    assert not [x for x in looked_at if x.startswith(target)], p['why']
+    assert p['status'] == 'refused' and 'safely' in p['why'], p
+
+
+def test_a_preview_starts_few_git_processes(core, tmp_path, monkeypatch):
+    """What makes a preview slow on a large repository is how often git is started: each
+    start costs a tenth of a second and more on Windows."""
+    person, main, _side, rid = make(core, tmp_path)
+    tree = tree_of(core, rid)
+    real, started = subprocess.run, []
+
+    def spy(argv, *a, **k):
+        if 'git' in os.path.basename(str(argv[0])):
+            started.append(argv)
+        return real(argv, *a, **k)
+    monkeypatch.setattr(subprocess, 'run', spy)
+    p = preview(core, rid, tree).json()
+    monkeypatch.setattr(subprocess, 'run', real)
+    assert p['status'] == 'ok', p
+    assert len(started) <= MOST_STARTS, len(started)
+
+
+def test_the_repositorys_identity_settings_do_not_sign_cores_commit(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path)
+    for who in ('user', 'author', 'committer'):
+        person.git(main, 'config', who + '.name', 'Forged')
+        person.git(main, 'config', who + '.email', 'forged@example.invalid')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+    assert person.git(main, 'log', '-1', '--format=%an|%ae|%cn|%ce').strip() == \
+        'Archeus|archeus@localhost|Archeus|archeus@localhost'

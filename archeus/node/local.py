@@ -1608,30 +1608,38 @@ class LocalNode:
                             deadline=deadline, timeout=timeout)
 
     @staticmethod
-    def person_git_settings(root, keys):
+    def person_git_settings(root):
         """What the person's own git would use in *root* and the guarded call does not see:
-        (the values of *keys*, the texts of their global and system attribute files). git
-        is only asked, from an empty folder, so nothing of theirs runs. None when it cannot
-        be told."""
-        exe = proc.which('git', avoid=[root])
-        if exe is None:
+        (their global and system settings by key, the texts of their attribute files,
+        whether a conditional include could change either). git is only asked, from an
+        empty folder, so nothing of theirs runs. None when it cannot be told."""
+        git = proc.which('git', avoid=[root])
+        if git is None:
             return None
-        values, files = {}, []
+        files = []
         try:
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
-                env = dict(_person_env(), PATH=os.path.dirname(exe))
+                env = dict(_person_env(), PATH=os.path.dirname(git))
 
                 def ask(*args):
                     # a git directory that is none: no repository's settings, only theirs
-                    r = subprocess.run([exe, '--git-dir=' + empty, *args], cwd=empty, env=env,
+                    r = subprocess.run([git, '--git-dir=' + empty, *args], cwd=empty, env=env,
                                        capture_output=True,
                                        timeout=5, stdin=subprocess.DEVNULL,
                                        creationflags=proc.no_window_flags)
                     if r.returncode not in (0, 1):
                         raise OSError('git could not say a setting')
-                    return None if r.returncode else r.stdout.decode('utf-8', 'replace').strip()
-                for key in keys:
-                    values[key] = ask('config', '--get', key)
+                    return None if r.returncode else r.stdout.decode('utf-8', 'replace')
+                out = ask('config', '-z', '--show-origin', '--list') or ''
+                parts = out.split('\0')
+                entries = [(origin, *entry.partition('\n'))
+                           for origin, entry in zip(parts[::2], parts[1::2])]
+                # a key with no value means true
+                values = {key: value if sep else 'true' for _, key, sep, value in entries}
+                conditional = any(
+                    key.startswith('includeif.') and key.endswith('.path')
+                    and _include_matters(ask, env, origin, value)
+                    for origin, key, _, value in entries)
                 for name in ('GIT_ATTR_SYSTEM', 'GIT_ATTR_GLOBAL'):
                     for path in (ask('var', name) or '').splitlines():
                         if os.path.isfile(path):
@@ -1640,11 +1648,7 @@ class LocalNode:
         except (OSError, subprocess.SubprocessError):
             logging.getLogger(__name__).exception('the person\'s git settings could not be read')
             return None
-        return values, files
-
-    @staticmethod
-    def nested_repositories(workdir):
-        return _nested(workdir)
+        return values, files, conditional
 
     @staticmethod
     def git_merge(workdir, rev, message):
@@ -2205,6 +2209,27 @@ def _person_env():
     return {k: os.environ[k] for k in (
         'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'USERPROFILE',
         'XDG_CONFIG_HOME', 'PROGRAMDATA', 'PROGRAMFILES') if k in os.environ}
+
+
+#: what a conditionally included file must not set: each changes what is written or merged
+_CONDITIONAL_KEYS = ('core.autocrlf', 'core.eol', 'core.attributesfile')
+
+
+def _include_matters(ask, env, origin, value):
+    """Whether the file a conditional include names, from the settings file *origin*, could
+    change what git writes: it sets such a key, includes another file, or cannot be read."""
+    if value.startswith('~/'):
+        value = os.path.join(env.get('HOME') or env.get('USERPROFILE') or '', value[2:])
+    path = os.path.join(os.path.dirname(origin.partition(':')[2]), value)
+    if value.startswith(('~', '%')) or not os.path.isfile(path):
+        return True
+    try:
+        out = ask('config', '--file', path, '--no-includes', '-z', '--list')
+    except OSError:
+        return True
+    keys = [e.partition('\n')[0] for e in (out or '').split('\0')]
+    return out is None or any(
+        k in _CONDITIONAL_KEYS or k.startswith(('include.', 'includeif.')) for k in keys)
 
 
 def _project_git_text(root, args, timeout=60):

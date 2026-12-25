@@ -555,9 +555,10 @@ class Writer:
         return json.loads(response), False, tx.proven
 
     @staticmethod
-    def check_key(conn, key, name, kwargs):
+    def check_key(conn, key, command, kwargs):
         """Refuse a key already used for another request, before a command with effects
         outside the writer does anything."""
+        name = command_name(command)
         hit = conn.execute('SELECT command, request_hash, created_at FROM idempotency_keys '
                            'WHERE key = ?', (key,)).fetchone()
         if hit is not None \

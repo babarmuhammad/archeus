@@ -7,6 +7,7 @@ import contextvars
 import logging
 import os
 import re
+import stat
 import threading
 import time
 
@@ -41,6 +42,11 @@ SECONDS = 8
 _BY = contextvars.ContextVar('merge_preview_by', default=None)
 #: the person's line-ending settings, for the git calls of one request
 _PINS = contextvars.ContextVar('merge_pins', default=())
+#: (worktree, the ask of a session on it, what to call it): one git process a question
+_ASK = contextvars.ContextVar('merge_ask', default=None)
+UNSAFE_INDEX = ('A file the main worktree has on record has a name Windows cannot safely hold '
+                '(it would leave the folder, or Windows or git keeps it for itself): merge in a '
+                'terminal.')
 
 
 INSIDE = ('There is a repository inside a worktree (a submodule or a nested clone): merge it '
@@ -73,10 +79,42 @@ def _run(path, *args, stdin=None, timeout=60):
 
 
 def _git(path, *args, stdin=None, codes=(0,)):
+    session = _ASK.get()
+    # hash-object reads working files, so it gets the whole guarded call
+    if session and session[0] == path and 'hash-object' not in args:
+        try:
+            got = session[1]([*_PINS.get(), *args], text=stdin, codes=codes)
+        except Exception:               # out of time, or the configuration cannot be held
+            log.exception('a git question about a worktree was not answered')
+            got = None
+        if got is None:
+            raise _unreadable(*session[2])
+        return got[0].decode('utf-8', 'replace')
     r = _run(path, *args, stdin=stdin)
     if r is None or r.returncode not in codes:
         raise _Refused('Git could not read the repository.')
     return r.stdout
+
+
+def _in_session(t, what, body):
+    """*body*'s result, its git questions about worktree *t* asked in one session."""
+    from ...node.local import LocalNode
+
+    def run(ask):
+        token = _ASK.set((t['path'], ask, (t['record'], what)))
+        try:
+            return True, body()
+        except Exception as e:              # the node would log it and answer None
+            return False, e
+        finally:
+            _ASK.reset(token)
+    got = LocalNode.tree_session(t['path'], run, timeout=60, deadline=_BY.get(),
+                                 expect=(t['record'], t['common']))
+    if got is None:
+        raise _unreadable(t['record'], what)
+    if not got[0]:
+        raise got[1]
+    return got[1]
 
 
 def _names(out):
@@ -91,47 +129,49 @@ def _head(path):
             _git(path, 'rev-parse', '-q', '--verify', 'HEAD', codes=(0, 1)).strip())
 
 
-def _remembered(path, gitdir):
-    """The tracked files whose size and time are what the index remembers."""
-    try:
-        written = os.lstat(os.path.join(gitdir, 'index')).st_mtime_ns
-    except OSError:
-        return set()
+def _listed(path):
+    """Every entry of the index as (mode, id, name, what the index remembers of the file),
+    each name judged before anything looks at it."""
     out = _git(path, 'ls-files', '-s', '-z', '--debug').encode('utf-8', 'replace')
-    at, same = 0, set()
+    at, entries = 0, []
     while at < len(out):
         head = worktrees._ENTRY.match(out, at)
         info = head and worktrees._STAT.match(out, head.end())
         if not info:
-            return same
+            raise _Refused('Git could not read the repository.')
         at = info.end()
-        name = head[4].decode('utf-8', 'replace')
         meta = (int(info[1]) * 10 ** 9 + int(info[2]), int(info[3]), int(info[4], 16))
-        try:
-            if worktrees._unchanged(os.lstat(os.path.join(path, name)), meta, written):
-                same.add(name)
-        except OSError:
-            pass
-    return same
+        entries.append((head[1].decode(), head[2].decode(), head[4].decode('utf-8', 'replace'),
+                        meta))
+    # whoever can write the git folder can write any name into the index
+    if any(_unsafe(e[2]) for e in entries):
+        raise _Refused(UNSAFE_INDEX)
+    return entries
 
 
-def _changed(path, skip=frozenset()):
+def _filled(path, entries):
+    return any(mode == '160000' and os.path.lexists(os.path.join(path, name, '.git'))
+               for mode, _, name, _ in entries)
+
+
+def _changed(path, gitdir, full):
     """(the tracked files that differ from HEAD, those of them that differ in line endings
-    only, every tracked name). Contents are compared, except of the files in *skip*: git's
-    remembered size and time would hide a checkout Core's git reads otherwise than the
-    person's, so the press skips none."""
-    entries = [(e.split(), name) for e, _, name in
-               (x.partition('\t') for x in _names(_git(path, 'ls-files', '-s', '-z')))]
-    if any(meta[0] == '160000' and os.path.lexists(os.path.join(path, name, '.git'))
-           for meta, name in entries):
+    only, every tracked name). Without *full*, a file whose size and time are what the index
+    remembers is taken as it is; that would hide a checkout Core's git reads otherwise than
+    the person's, so the press reads every file."""
+    entries = _listed(path)
+    if _filled(path, entries):
         raise _Refused(INSIDE)
-    files = [(meta[1], name) for meta, name in entries if meta[0] in ('100644', '100755')]
-    if any('\n' in n or '\ufffd' in n for _, n in files):
-        raise _Refused('A file name here cannot be read.')
-    changed = set(_names(_git(path, 'diff', '--cached', '--name-only', '--no-renames', '-z',
-                              'HEAD', '--')))
+    try:
+        written = 0 if full else os.lstat(os.path.join(gitdir, 'index')).st_mtime_ns
+    except OSError:
+        written = 0
+    files = [(oid, name, meta) for mode, oid, name, meta in entries
+             if mode in ('100644', '100755')]
+    changed = set(_names(_git(path, 'diff', '--cached', '--name-only', '--no-renames',
+                              '--no-ext-diff', '--ignore-submodules=dirty', '-z', 'HEAD', '--')))
     # git would read through a junction, wherever it leads
-    for folder in {n.rsplit('/', k)[0] for _, n in files for k in range(1, n.count('/') + 1)}:
+    for folder in {n.rsplit('/', k)[0] for _, n, _ in files for k in range(1, n.count('/') + 1)}:
         try:
             st = os.lstat(os.path.join(path, folder))
         except OSError:
@@ -139,9 +179,17 @@ def _changed(path, skip=frozenset()):
         if worktrees._is_link(st):
             raise _Refused('A folder inside the main worktree is a link or junction: merge '
                            'in a terminal.')
-    there = [(oid, n) for oid, n in files if os.path.isfile(os.path.join(path, n))]
-    changed.update(n for _, n in set(files) - set(there))
-    there = [(oid, n) for oid, n in there if n not in skip]
+    there = []
+    for oid, name, meta in files:
+        at = os.path.join(path, name)
+        try:
+            st = os.lstat(at)
+        except OSError:
+            st = None
+        if st is None or not stat.S_ISREG(st.st_mode) and not os.path.isfile(at):
+            changed.add(name)
+        elif not (written and worktrees._unchanged(st, meta, written)):
+            there.append((oid, name))
     got = _git(path, 'hash-object', '--stdin-paths',
                stdin=''.join(n + '\n' for _, n in there)).split() if there else []
     if len(got) != len(there):
@@ -161,7 +209,7 @@ def _changed(path, skip=frozenset()):
         changed.add(name)
         if data is not None and worktrees._only_endings(data, oid):
             endings.add(name)
-    return changed, endings, {name for _, name in entries}
+    return changed, endings, {e[2] for e in entries}
 
 
 def _foreseen(path, into_head, head):
@@ -205,10 +253,6 @@ def _in_the_way(path, written, names):
     return None
 
 
-def _config(path, key, *how):
-    return _git(path, 'config', *how, '--get', key, codes=(0, 1)).strip().lower()
-
-
 def _attributes(path, source, names, *attributes):
     got = _git(path, 'check-attr', '--source=' + source, '-z', '--stdin', *attributes,
                stdin=''.join(n + '\0' for n in names)).split('\0')
@@ -219,17 +263,15 @@ def _binary(path, tree, name):
     return '\0' in _git(path, 'cat-file', 'blob', '%s:%s' % (tree, name))
 
 
-def _would_write_otherwise(path, tree, names):
+def _would_write_otherwise(path, tree, names, settings):
     """(attribute, file) for the first file the merge writes whose bytes a setting changes."""
     if not names:
         return None
-    # a key with no value means true
-    autocrlf = _git(path, 'config', '--get', 'core.autocrlf', codes=(0, 1))
-    autocrlf = (autocrlf.strip().lower() or 'true') if autocrlf else 'false'
+    autocrlf = settings.get('core.autocrlf', 'false').lower()
     crlf = autocrlf in ('true', 'yes', 'on', '1')
     # what a text file gets on Windows when autocrlf does not decide
     native = not crlf and autocrlf != 'input' \
-        and _config(path, 'core.eol') in ('', 'native', 'crlf')
+        and settings.get('core.eol', '').lower() in ('', 'native', 'crlf')
     found = list(_attributes(path, tree, names, *ATTRIBUTES))
     eols = {name for name, attribute, value in found
             if attribute == 'eol' and value != 'unspecified'}
@@ -250,12 +292,18 @@ def _would_write_otherwise(path, tree, names):
 def _own_settings(path):
     """Ask the person's git for what Core's git does not read: their line endings are
     passed on to this request's calls where the repository sets none, and attributes of
-    theirs that change what is written or merged refuse it."""
+    theirs that change what is written or merged refuse it. The settings in force, by
+    key."""
     from ...node.local import LocalNode
-    got = LocalNode.person_git_settings(path, ('core.autocrlf', 'core.eol'))
+    got = LocalNode.person_git_settings(path)
     if got is None:
         raise _Refused('Your own git settings could not be read: merge in a terminal.')
-    values, files = got
+    values, files, conditional = got
+    if conditional:
+        raise _Refused('Your git settings have a conditional include (includeIf) whose file '
+                       'sets line endings or an attributes file, takes in another file, or '
+                       'cannot be read. Archeus cannot tell whether it applies here: merge in '
+                       'a terminal.')
     for text in files:
         for line in text.splitlines():
             if not line.lstrip().startswith('#') and any(
@@ -264,13 +312,19 @@ def _own_settings(path):
                 raise _Refused('One of your own git attributes files (global or system) sets '
                                'how files are written or merged. Archeus does not apply it: '
                                'merge in a terminal.')
+    repo = {}
+    for entry in _names(_git(path, 'config', '-z', '--list')):
+        key, sep, value = entry.partition('\n')
+        repo[key] = value if sep else 'true'
     pins = []
-    for key, value in values.items():
-        if value is not None and not _git(path, 'config', '--get', key, codes=(0, 1)):
-            if not re.fullmatch('[A-Za-z0-9]*', value):
+    for key in ('core.autocrlf', 'core.eol'):
+        if key in values and key not in repo:
+            if not re.fullmatch('[A-Za-z0-9]*', values[key]):
                 raise _Refused('Your own %s setting could not be read.' % key)
-            pins += ['-c', '%s=%s' % (key, value or 'true')]
+            pins += ['-c', '%s=%s' % (key, values[key])]
+            repo[key] = values[key]
     _PINS.set(tuple(pins))
+    return repo
 
 
 def _unreadable(record, what):
@@ -343,7 +397,6 @@ def _in_use(trees, main, source, branches, executions, missions):
 def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     """Everything the confirmation names and the merge needs; _Refused says why there is
     none."""
-    from ...node.local import LocalNode
     if not worktrees.WINDOWS:
         raise _Refused('Archeus merges worktrees on Windows only for now.')
     trees, main, source = _pick(path, tree_id_, repo_id)
@@ -354,11 +407,14 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
                        'Add that folder to the project first, then merge.' % shown(main['path']))
     if not into:
         raise _Refused('The main worktree is not on a branch (detached HEAD).')
-    r = _run(main['path'], 'for-each-ref', '--format=%(objectname) %(refname)',
-             'refs/heads/' + into, 'refs/heads/' + (branch or into))
-    if r is None or r.returncode:
-        raise _unreadable(main['record'], 'the main worktree')
-    refs = dict(line.split(' ', 1)[::-1] for line in r.stdout.splitlines())
+    return _in_session(main, 'the main worktree', lambda: _judged(
+        trees, main, source, into, branch, executions, missions, full))
+
+
+def _judged(trees, main, source, into, branch, executions, missions, full):
+    refs = dict(line.split(' ', 1)[::-1] for line in _git(
+        main['path'], 'for-each-ref', '--format=%(objectname) %(refname)',
+        'refs/heads/' + into, 'refs/heads/' + (branch or into)).splitlines())
     into_head, head = (refs.get('refs/heads/' + b, '') for b in (into, branch))
     if not into_head:
         raise _Refused('The main worktree has no commit yet.')
@@ -370,21 +426,16 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     if _in_use(trees, main, source, (into, branch), executions, missions):
         raise _Refused('One of the two worktrees is in use by a running execution or a mission '
                        'that has not ended. Its own checks decide that merge.')
-    r = _run(source['path'], 'ls-files', '-s', '-z')
-    if r is None or r.returncode:
-        raise _unreadable(source['record'], 'that worktree')
-    # before git, or Core, looks for a repository at a name its author chose
-    if any(e.startswith('160000 ') and _unsafe(e.partition('\t')[2])
-           for e in _names(r.stdout)):
+    # before Core looks for a repository at a name its author chose
+    there = [(e[:6], None, e.partition('\t')[2], None) for e in _in_session(
+        source, 'that worktree',
+        lambda: _names(_git(source['path'], 'ls-files', '-s', '-z')))]
+    if any(mode == '160000' and _unsafe(name) for mode, _, name, _ in there):
         raise _Refused(UNSAFE_NAME)
-    inside = LocalNode.nested_repositories(source['path'])
-    if inside is None:
-        raise _unreadable(source['record'], 'the repositories inside that worktree')
-    if inside:
+    if _filled(source['path'], there):
         raise _Refused(INSIDE)
-    _own_settings(main['path'])
-    changed, endings, names = _changed(
-        main['path'], frozenset() if full else _remembered(main['path'], main['record']))
+    settings = _own_settings(main['path'])
+    changed, endings, names = _changed(main['path'], main['record'], full)
     if changed:
         if changed == endings:
             raise _Refused(
@@ -409,7 +460,8 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     full = [os.path.join(main['path'], n) for x, n in written if x != 'D']
     longest = max((len(p) for p in full
                    if len(p) >= MAX_PATH or len(os.path.dirname(p)) >= MAX_DIR), default=0)
-    if longest and _config(main['path'], 'core.longpaths', '--local', '--type=bool') != 'true':
+    if longest and _git(main['path'], 'config', '--local', '--type=bool', '--get',
+                        'core.longpaths', codes=(0, 1)).strip() != 'true':
         raise _Refused('A file the merge writes has a path too long for your git to read '
                        '(%d characters). Set it in this repository: git config core.longpaths '
                        'true, or merge in a terminal.' % longest)
@@ -425,18 +477,21 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
         if value not in ('unspecified', 'set'):
             raise _Refused('A .gitattributes setting (merge) applies to %s, which both branches '
                            'changed. Archeus does not apply it: merge in a terminal.' % name)
-    other = _would_write_otherwise(main['path'], tree, [n for x, n in written if x != 'D'])
+    other = _would_write_otherwise(main['path'], tree, [n for x, n in written if x != 'D'],
+                                   settings)
     if other:
         raise _Refused('A .gitattributes setting (%s) applies to %s. Archeus does not apply it, '
                        'so the file would be written differently: merge in a terminal.' % other)
+    # cheap before the count of what stays behind, which may use up what is left of the time
+    commits = int(_git(main['path'], 'rev-list', '--count',
+                       '%s..%s' % (into_head, head)).strip())
     left, left_more = worktrees.uncommitted(
         source, _BY.get() or time.monotonic() + SECONDS)
     return {'gitdir': main['record'], 'path': main['path'], 'source': source['path'],
             'into': into, 'into_head': into_head, 'branch': branch, 'head': head, 'tree': tree,
             'conflicts': conflicts, 'written': [n for _, n in written],
             'common': os.path.normcase(main['common']), 'files': len(written),
-            'commits': int(_git(main['path'], 'rev-list', '--count',
-                                '%s..%s' % (into_head, head)).strip()),
+            'commits': commits,
             'left_behind': left or 0, 'left_more': left_more}
 
 
@@ -576,8 +631,11 @@ def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions,
     if got['conflicts']:
         return conflicted(got['conflicts'], 'Nothing was changed.')
     # the commit is made from the tree that was foreseen; the checkout then only moves to it
-    commit = _git(got['path'], '-c', 'user.name=' + CORE_GIT_NAME,
-                  '-c', 'user.email=' + CORE_GIT_EMAIL, 'commit-tree', '--no-gpg-sign',
+    # git prefers author.* and committer.* of the repository to user.*
+    identity = [a for who in ('user', 'author', 'committer')
+                for a in ('-c', '%s.name=%s' % (who, CORE_GIT_NAME),
+                          '-c', '%s.email=%s' % (who, CORE_GIT_EMAIL))]
+    commit = _git(got['path'], *identity, 'commit-tree', '--no-gpg-sign',
                   got['tree'], '-p', got['into_head'], '-p', got['head'],
                   '-m', MESSAGE + got['branch']).strip()
     before = _as_it_was(got)
