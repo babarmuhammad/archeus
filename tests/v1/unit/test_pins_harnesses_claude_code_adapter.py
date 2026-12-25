@@ -185,3 +185,8 @@ def test_stop_refuses_a_pid_that_is_not_its_process(tmp_path, monkeypatch):
     gone = _handle(str(tmp_path))
     a.stop(gone)
     assert gone.execution_id not in a._stopped
+
+
+def test_an_execution_runs_without_the_harness_s_own_memory(tmp_path):
+    # ADR-0049: what it wrote for itself is a source nobody reviewed
+    assert cc.ClaudeCodeAdapter()._env(_spec(tmp_path))['CLAUDE_CODE_DISABLE_AUTO_MEMORY'] == '1'

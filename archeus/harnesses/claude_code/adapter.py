@@ -256,6 +256,9 @@ class ClaudeCodeAdapter:
             env['CLAUDE_CONFIG_DIR'] = os.path.expanduser(home)
         env.update(dict.fromkeys(('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
                                   'CLAUDE_CODE_OAUTH_TOKEN')))
+        # its own memory is a source nobody reviewed (ADR-0049); an isolated one's folder
+        # is new each time and holds none
+        env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'] = '1'
         return env
 
     def start(self, spec):

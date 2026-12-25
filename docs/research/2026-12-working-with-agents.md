@@ -86,7 +86,7 @@ Six areas were compared with vendor documentation, engineering posts and papers 
 | Finding | State |
 | --- | --- |
 | Claude Code's models declared no context window, so the hand-off at 0.75 never started for them; only the signal before compaction did | fixed with this note |
-| A mission's executions do not switch off the harness's own automatic memory, which Archeus neither shows nor reviews; Archeus's own model calls do | open, small |
+| A mission's executions did not switch off the harness's own automatic memory, which Archeus neither shows nor reviews; Archeus's own model calls did | fixed with this note |
 | A limit is recognised by the text of the error. Claude Code now also reports it as a field with the time it ends | open, small |
 | `AGENTS.md` is not listed among the instruction files, although Claude Code reads it when a project has no `CLAUDE.md` | open, small |
 | The adapter offers effort levels up to `high`; newer models also accept `xhigh` and `max` | open, small |
