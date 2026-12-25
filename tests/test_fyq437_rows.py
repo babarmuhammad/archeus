@@ -3,6 +3,7 @@
 Each test fails before its guard and passes after it."""
 
 import contextlib
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -70,7 +71,8 @@ def _ceiling_pass(monkeypatch, usage, stop_raises):
 
 
 def test_a_lost_race_on_one_account_does_not_skip_the_others(monkeypatch):
-    usage = {'a_race': {'windows': {'5h': 90.0}}, 'b_breach': {'windows': {'5h': 90.0}}}
+    full = {'windows': {'5h': 90.0}, 'observed_at': time.time(), 'source': 'feed'}
+    usage = {'a_race': full, 'b_breach': full}
     assert _ceiling_pass(monkeypatch, usage, stop_raises={'a_race'}) == [('b_breach', 'ceiling')]
 
 
