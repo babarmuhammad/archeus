@@ -687,7 +687,8 @@ def test_the_schema_accepts_the_shape_core_stores(field, value):
 def test_an_answer_that_would_leave_a_mission_without_criteria_is_refused():
     """Q509: the mission states none (`criteria=()`) and neither does the plan."""
     plan = {'summary': 's', 'tasks': [pt('a')]}
-    assert planner.check(plan, FACTS, criteria=()).count(validate.NO_CRITERIA) == 1
+    refused = 'states no success criterion'
+    assert sum(refused in x for x in planner.check(plan, FACTS, criteria=())) == 1
     for held in (planner.check(dict(plan, success_criteria=OK), FACTS, criteria=()),
                  planner.check(plan, FACTS, criteria=OK)):
-        assert validate.NO_CRITERIA not in held
+        assert not any(refused in x for x in held)
