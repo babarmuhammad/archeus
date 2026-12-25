@@ -413,7 +413,7 @@ def _tool_tables(text):
     table, out = '', {}
     # each string on one line: text in it that looks like a header ends no table. A line ends
     # at \n only, as TOML has it: splitlines also cuts at characters a string or comment may hold
-    text = _TOKEN.sub(lambda m: m.group().replace('\n', '\\n'), text)
+    text = _TOKEN.sub(lambda m: m.group().replace('\n', '\0'), text)     # no TOML file holds a \0
     for line in text.split('\n'):
         m = _TABLE.match(line)
         if m:

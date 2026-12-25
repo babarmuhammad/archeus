@@ -13,7 +13,7 @@ import re
 import stat
 
 from ..core import homes as H
-from ..infra import paths
+from ..infra import folders, paths
 from ..infra.artifacts import store
 from . import sources
 
@@ -59,6 +59,8 @@ def _local(path):
             path = s = s[4:]
         if s.startswith('\\\\') or _remote_drive(s):
             raise Refused('a network or device path is not inventoried')
+    if folders.unlookable(path):            # a link above the source may lead to a share
+        raise Refused('a path that leads to a network or device is not inventoried')
     return path
 
 
