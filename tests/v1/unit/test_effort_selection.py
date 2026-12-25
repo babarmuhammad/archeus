@@ -99,6 +99,27 @@ def test_claude_models_carry_the_efforts_the_catalogue_gives_and_an_alias_its_fa
     assert by['haiku'] == by['claude-haiku-4-5'] == () and by['opus'] == ()
 
 
+def test_claude_models_carry_the_window_so_an_execution_has_a_pressure(monkeypatch):
+    from types import SimpleNamespace
+
+    from archeus.core.execution.manager import ExecutionManager
+    from archeus.harnesses.claude_code.adapter import ClaudeCodeAdapter
+    from claude_sessions import models
+    monkeypatch.setattr(models, 'roster', lambda: [
+        {'id': 'claude-sonnet-5', 'family': 'sonnet', 'context': 200000},
+        {'id': 'claude-opus-5', 'family': 'opus', 'context': 1000000},
+        {'id': 'claude-haiku-4-5', 'family': 'haiku', 'context': 0}])
+    by = {m.id: m.context_window for m in calls.claude_models()}
+    assert by['sonnet'] == by['claude-sonnet-5'] == 200000 and by['opus'] == 1000000
+    assert by['haiku'] is by['claude-haiku-4-5'] is by['fable'] is None      # unknown, never 0
+
+    def window(model):
+        e = SimpleNamespace(model=model, account_id=None, harness_id='claude_code')
+        return ExecutionManager._window(None, e, ClaudeCodeAdapter(exe='x'))
+    assert window('opus') == (1000000, 'offer')
+    assert window('fable') == (200000, 'harness_smallest')
+
+
 
 def test_a_model_that_states_efforts_its_harness_lacks_takes_no_effort():
     s, _ = _model(('max',))
