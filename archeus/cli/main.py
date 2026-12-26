@@ -83,6 +83,9 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 this computer, without Core)
        archeus migrate report <sha>
                                 read an inventory or a snapshot back
+       archeus migrate diff <a> <b>
+                                what two snapshots hold, per file: unchanged, changed,
+                                new or gone
        archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
@@ -299,9 +302,12 @@ def _core_args(args):
 
 
 def _migrate_args(args):
-    """('report', sha) or ('inventory' | 'snapshot', home, projects), else None."""
+    """('report', sha), ('diff', (a, b)) or ('inventory' | 'snapshot', home, projects),
+    else None."""
     if args[:1] == ['report'] and len(args) == 2:
         return 'report', args[1]
+    if args[:1] == ['diff'] and len(args) == 3:
+        return 'diff', args[1:]
     pairs = list(zip(args[1::2], args[2::2]))
     homes = [v for k, v in pairs if k == '--home']
     projects = [v for k, v in pairs if k == '--project']
@@ -321,6 +327,8 @@ def migrate(what, where, projects=()):
                 lines = inventory.report(inventory.load(where))
             except inventory.Refused:
                 lines = snapshot.report(snapshot.load(where))
+        elif what == 'diff':
+            lines = snapshot.diff(*map(snapshot.load, where))
         elif what == 'snapshot':
             try:
                 sha, manifest = snapshot.take(where, projects)

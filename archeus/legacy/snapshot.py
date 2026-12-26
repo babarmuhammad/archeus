@@ -199,3 +199,32 @@ def report(manifest):
     return (['%s  %s' % (r['id'], inventory._shown(r['path'])) for r in manifest['roots']]
             + [_line(i) for i in manifest['items']]
             + summary(manifest))
+
+
+def _compared(manifest):
+    """{(root folder, path): (the item, what is known of the file's content)}."""
+    at = {r['id']: os.path.normcase(r['at']) for r in manifest['roots']}
+    out = {}
+    for i in manifest['items']:
+        content = i.get('blob') or i.get('sha256') or (i.get('size'), i.get('mtime_ns'))
+        out[at[i['root']], i['path']] = i, (i['classification'], i['status'], content)
+    return out
+
+
+def diff(a, b):
+    """One line per file of either snapshot, then the counts."""
+    old, new = _compared(a), _compared(b)
+    counts = dict.fromkeys(('unchanged', 'changed', 'new', 'gone'), 0)
+    lines = []
+    for key in sorted(old.keys() | new.keys()):
+        if key not in new:
+            answer, item = 'gone', old[key][0]
+        elif key not in old:
+            answer, item = 'new', new[key][0]
+        else:
+            item = new[key][0]
+            unread = CHANGED in (old[key][0]['status'], item['status'])
+            answer = 'changed' if unread or old[key][1] != new[key][1] else 'unchanged'
+        counts[answer] += 1
+        lines.append(inventory._shown('%-9s %s' % (answer, _place(item))))
+    return lines + [', '.join('%s %d' % c for c in counts.items())]

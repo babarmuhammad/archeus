@@ -365,3 +365,66 @@ def test_snapshot_imports_no_old_loader(legacy, tmp_path):
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr
     assert os.listdir(str(decoy / '.claude')) == ['archeus.json']
+
+
+def differ(a, b, capsys):
+    """{answer: the files it was said about, the counts line} of `migrate diff`."""
+    assert cli.main(['migrate', 'diff', a, b]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    got = {}
+    for line in lines[:-1]:
+        answer, place = line.split(None, 1)
+        got.setdefault(answer, []).append(place)
+    return got, lines[-1]
+
+
+def test_diff_says_unchanged_changed_new_and_gone_per_file(legacy, capsys):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    a, m, _ = take(legacy, capsys)
+    total = len(m['items'])
+    write(plan, b'another plan\n')
+    write(at(legacy, 'notes', 'added.md', project=0), b'new\n')
+    os.remove(at(legacy, 'next-handoff.md', project=0))
+    log = at(legacy, '.archeus', 'bash-log.txt', project=0)       # D: known by its hash
+    write(log, b'other commands\n')
+    os.utime(graph_of(legacy), ns=(1, 1))                         # touched, not changed
+    b, _m, _ = take(legacy, capsys)
+    got, counts = differ(a, b, capsys)
+    assert sorted(got['changed']) == ['project1/.archeus/bash-log.txt',
+                                      'project1/.archeus/plan-latest.md']
+    assert got['new'] == ['project1/notes/added.md']
+    assert got['gone'] == ['project1/next-handoff.md']
+    assert 'project1/.archeus/memory/graph.json' in got['unchanged']
+    assert counts == 'unchanged %d, changed 2, new 1, gone 1' % (total - 3)
+
+
+def test_diff_follows_a_project_whose_number_moved(legacy, capsys):
+    a, _m, _ = take(legacy, capsys)
+    write(os.path.join(legacy.root, 'aaa', 'CLAUDE.md'), b'x\n')
+    legacy.projects.append(os.path.join(legacy.root, 'aaa'))      # sorts first: ids shift
+    b, _m, _ = take(legacy, capsys)
+    got, counts = differ(a, b, capsys)
+    assert got['new'] == ['project1/CLAUDE.md'] and 'changed' not in got and 'gone' not in got
+
+
+def test_diff_never_calls_a_file_unchanged_that_was_not_read(legacy, capsys, monkeypatch):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    a, _m, _ = take(legacy, capsys)
+    real, count = snapshot._once, []
+
+    def once(p, upto):
+        got = real(p, upto)
+        if os.path.normpath(p) == plan and upto is None:
+            count.append(p)
+            write(plan, b'x' * len(count))
+        return got
+    monkeypatch.setattr(snapshot, '_once', once)
+    b, _m, _ = take(legacy, capsys)
+    assert differ(b, b, capsys)[0]['changed'] == ['project1/.archeus/plan-latest.md']
+
+
+def test_diff_of_what_is_no_snapshot_is_refused(legacy, capsys):
+    a, _m, _ = take(legacy, capsys)
+    assert cli.main(['migrate', 'diff', a, store.put(b'{"kind": "other"}')]) == 2
+    assert 'no inventory or snapshot' in capsys.readouterr().err
+    assert cli.main(['migrate', 'diff', a]) == 2
