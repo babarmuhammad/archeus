@@ -459,7 +459,7 @@ def test_a_file_that_is_not_utf8_is_copied_and_marked(legacy, capsys):
 
 
 def test_a_changed_copy_is_redacted_even_when_no_place_is_listed(legacy, capsys, monkeypatch):
-    monkeypatch.setattr(secrets, 'clean', lambda data, settings: (data[1:], [], None))
+    monkeypatch.setattr(secrets, 'clean', lambda data, settings, name: (data[1:], [], None))
     item = items(take(legacy, capsys)[1])[graph_of(legacy)]
     assert item['classification'] == 'redacted' and not {'sha256', 'size'} & set(item)
 

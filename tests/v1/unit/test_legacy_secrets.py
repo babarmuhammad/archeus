@@ -83,7 +83,7 @@ def test_a_secret_in_plain_text_is_cut_and_its_line_said(text):
     (('{broken "a": "\\u0067hp_%s"' % TOKEN[4:]).encode(), False, 'escape'),
 ), ids=('not-utf8', 'utf16', 'settings-broken', 'twice', 'deep', 'escaped-in-broken'))
 def test_what_cannot_be_told_apart_is_not_kept(data, settings, word):
-    out, where, reason = secrets.clean(data, settings=settings)
+    out, where, reason = secrets.clean(data, settings=settings, name='x.json')
     assert (out, where) == (None, [])
     assert word in reason
 
@@ -133,14 +133,14 @@ BROKEN = {
 
 @pytest.mark.parametrize('escape', BROKEN, ids=('n', 't', 'r', 'slash', 'quote'))
 def test_a_secret_that_shows_only_when_a_broken_file_is_decoded_is_not_kept(escape):
-    out, _where, reason = secrets.clean(BROKEN[escape].encode(), settings=False)
+    out, _where, reason = secrets.clean(BROKEN[escape].encode(), settings=False, name='x.jsonl')
     assert out is None, out
     assert 'escape' in reason
 
 
 def test_a_broken_file_with_escapes_and_no_hidden_secret_is_kept():
     data = b'{broken "a": "one\\ntwo \\"q\\" a\\/b c:\\\\new\\\\t"'
-    assert secrets.clean(data, settings=False) == (data, [], None)
+    assert secrets.clean(data, settings=False, name='x.json') == (data, [], None)
 
 
 def test_scanning_non_ascii_text_does_not_cost_memory_per_character_in_python_ints():
@@ -179,3 +179,17 @@ def test_the_records_of_a_store_that_is_not_utf8_are_its_own_bytes():
     record = b'{"name":"caff\xe8"}'
     assert secrets.pieces('memory-graph', b'{"entities":[%s]}' % record) == (
         None, [('entity', 'entities[0]', record)])
+
+
+@pytest.mark.parametrize('text', (
+    'print("Password:\\nEnter it")\n', 'open C:\\new\\token=abc\n', '- see `Bearer\\tabcdefghij`\n',
+), ids=('print', 'path', 'markdown'))
+def test_a_backslash_in_an_ordinary_text_file_is_not_an_escape(text):
+    out, _where, reason = secrets.clean(text.encode(), settings=False, name='notes/a.md')
+    assert reason is None and out is not None
+
+
+def test_json_lines_are_known_by_their_first_line_whatever_their_name():
+    data = BROKEN['\\n'].encode()
+    out, _where, reason = secrets.clean(data, settings=False, name='memory/hits.log')
+    assert out is None and 'escape' in reason

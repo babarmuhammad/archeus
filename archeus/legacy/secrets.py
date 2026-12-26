@@ -111,11 +111,22 @@ def _decoded(text):
                        else _ESCAPED.get(m[1], m[1]), text)
 
 
-def _clean_text(text):
+def _holds_json(text, name):
+    """A JSON or JSON-lines file, by its name or its first line: only there does a
+    backslash start an escape."""
+    if '.json' in name.lower():
+        return True
+    try:
+        return isinstance(json.loads(text.removeprefix('\ufeff').lstrip().split('\n', 1)[0]), dict)
+    except (ValueError, RecursionError):
+        return False
+
+
+def _clean_text(text, escapes):
     out = redact(text)
     # a file that does not parse may still hold JSON strings: when decoding them shows
     # more to mask than the mask already covers, it cannot be placed: not kept
-    if '\\' in text and redact(_decoded(text)) != _decoded(out):
+    if escapes and '\\' in text and redact(_decoded(text)) != _decoded(out):
         return None, []
     if out == text:
         return text, []
@@ -139,7 +150,7 @@ def _names_a_secret(data, text):
                for read in (text, data.decode('utf-8', 'replace')))
 
 
-def clean(data, *, settings):
+def clean(data, *, settings, name=''):
     """(*data* without its secrets, where they were, None), or (None, [], why) when the
     secret part cannot be told apart. Bytes with no secret come back as they are."""
     codec = encoding(data)
@@ -157,7 +168,7 @@ def clean(data, *, settings):
         except ValueError:
             if settings:
                 return None, [], 'settings that do not parse: their keys cannot be told apart'
-            out, where = _clean_text(text)
+            out, where = _clean_text(text, _holds_json(text, name))
             if out is None:
                 return None, [], 'a secret shows only through JSON escapes in a broken file'
         else:

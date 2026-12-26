@@ -104,7 +104,8 @@ def _keep(item, path, entry, root):
             return left('excluded', 'its folder now leads outside the source', status=CHANGED)
         if data is None:
             return reference('over the %d byte copy limit' % COPY_MAX)
-        out, where, reason = secrets.clean(data, settings=name == 'settings')
+        out, where, reason = secrets.clean(data, settings=name == 'settings',
+                                           name=entry['path'])
         if reason:
             return reference(reason)
     except FileNotFoundError:
