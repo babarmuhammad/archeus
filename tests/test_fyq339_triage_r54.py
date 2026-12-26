@@ -214,10 +214,10 @@ def test_a_failed_qt_setup_shuts_the_server_down(monkeypatch):
             self.closed = True
 
     srv = FakeServer()
-    for name in ('PyQt6', 'PyQt6.QtWidgets', 'PyQt6.QtWebEngineWidgets',
-                 'PyQt6.QtGui', 'PyQt6.QtCore'):
+    for name in ('PySide6', 'PySide6.QtWidgets', 'PySide6.QtWebEngineWidgets',
+                 'PySide6.QtGui', 'PySide6.QtCore'):
         monkeypatch.setitem(sys.modules, name, mock.MagicMock())
-    sys.modules['PyQt6.QtWidgets'].QApplication = mock.MagicMock(
+    sys.modules['PySide6.QtWidgets'].QApplication = mock.MagicMock(
         side_effect=RuntimeError('no display'))
     monkeypatch.setattr(gui_qt, '_icon_path', lambda: None, raising=False)
     from claude_sessions import gui

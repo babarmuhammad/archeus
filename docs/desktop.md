@@ -18,7 +18,7 @@ three.js and anime.js (both MIT, served from `/vendor/`, never a CDN).
 
 ![archeus dashboard](img/gui-dashboard.webp){ width="900" height="562" loading=lazy }
 
-- **Shells** — PyQt6 native window if installed, else an Edge app-mode window, else the browser (`gui_shell` setting: auto / qt / edge / browser). The bottom-left toggle (or `ui_mode`) picks which interface starts by default; `--tui`/`--gui` always override.
+- **Shells** — PySide6 native window if installed, else an Edge app-mode window, else the browser (`gui_shell` setting: auto / qt / edge / browser). The bottom-left toggle (or `ui_mode`) picks which interface starts by default; `--tui`/`--gui` always override.
 - **Open project by path** — type or complete any folder and it opens as a project
   page: its sessions, memory, CLAUDE.md and the rest, whether or not it has ever had a
   session. Launching is the page's own button, the same as for any other project.

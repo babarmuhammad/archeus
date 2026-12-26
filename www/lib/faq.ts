@@ -37,7 +37,7 @@ export const FAQ: QA[] = [
   },
   {
     q: 'How do I install archeus on Windows, macOS or Linux?',
-    a: 'The same command on all three: pipx install archeus (or pip install archeus), or npx archeus to run it without installing it first. It needs Python 3.10 or newer and at least one coding CLI on your PATH — Claude Code, OpenAI Codex or pi. Then run archeus for the terminal UI, or archeus --gui for the desktop app. On Windows the GUI opens in a native window if PyQt6 is installed; everywhere else, and without PyQt6, it opens in your browser.',
+    a: 'The same command on all three: pipx install archeus (or pip install archeus), or npx archeus to run it without installing it first. It needs Python 3.10 or newer and at least one coding CLI on your PATH — Claude Code, OpenAI Codex or pi. Then run archeus for the terminal UI, or archeus --gui for the desktop app. On Windows the GUI opens in a native window if PySide6 is installed; everywhere else, and without PySide6, it opens in your browser.',
   },
   {
     q: 'Where does Claude Code store its sessions?',
@@ -73,7 +73,7 @@ export const FAQ: QA[] = [
   },
   {
     q: 'Does archeus require any Python dependencies?',
-    a: 'No. It runs on the Python standard library alone and needs Python 3.10 or newer. PyQt6 is optional and only needed for the native desktop shell — without it the GUI opens in your browser instead.',
+    a: 'No. It runs on the Python standard library alone and needs Python 3.10 or newer. PySide6 is optional and only needed for the native desktop shell — without it the GUI opens in your browser instead.',
   },
   {
     q: 'Does archeus work on macOS and Linux, or only Windows?',
@@ -93,7 +93,7 @@ export const FAQ: QA[] = [
   },
   {
     q: 'Does archeus have a GUI, or is it terminal-only?',
-    a: 'Both, over the same engine. The terminal UI is the default. Running archeus --gui opens a desktop GUI: a native window if PyQt6 is installed, otherwise your browser, served over loopback only.',
+    a: 'Both, over the same engine. The terminal UI is the default. Running archeus --gui opens a desktop GUI: a native window if PySide6 is installed, otherwise your browser, served over loopback only.',
   },
   {
     q: 'Is archeus free and open source?',

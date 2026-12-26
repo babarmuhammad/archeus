@@ -2,6 +2,7 @@
 (review T-9337 #1). The Qt shell and the page are faked; nothing is shown."""
 
 import importlib
+import json
 import os
 import sys
 import types
@@ -10,16 +11,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def _run(monkeypatch, res):
-    qtcore = types.ModuleType('PyQt6.QtCore')
+    qtcore = types.ModuleType('PySide6.QtCore')
     qtcore.QTimer = types.SimpleNamespace(singleShot=lambda ms, fn: fn())
-    monkeypatch.setitem(sys.modules, 'PyQt6', types.ModuleType('PyQt6'))
-    monkeypatch.setitem(sys.modules, 'PyQt6.QtCore', qtcore)
+    monkeypatch.setitem(sys.modules, 'PySide6', types.ModuleType('PySide6'))
+    monkeypatch.setitem(sys.modules, 'PySide6.QtCore', qtcore)
 
     class Page:
         def runJavaScript(self, js, cb=None):
             if cb is None:
                 return
-            cb(True if 'window.NAV' in js else res)
+            cb(True if 'window.NAV' in js else json.dumps(res))
 
     class View:
         def page(self):

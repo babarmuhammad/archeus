@@ -8,7 +8,7 @@ whose default is Cancel (R13-01); the icon carries the attention colour only
 while Attention's count is non-zero; closing the window hides it to the tray.
 
 Each run is its own process (a restart is a new process), offscreen. Needs
-PyQt6-WebEngine, which the CI client job does not install: without it the test
+PySide6, which the CI client job does not install: without it the test
 skips even under ARCHEUS_E2E. Mutation-verified by tools/mutate_p19.py."""
 
 import json
@@ -29,9 +29,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 CHILD = r'''
 import json, sys
 sys.path.insert(0, %(root)r)
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from archeus.cli import gui
 from claude_sessions import gui_qt
 
@@ -58,14 +58,15 @@ class Spy(gui.Shell):
 shell, why = gui.attach(start=lambda: 'the test starts no Core')
 assert why is None, why
 shell.__class__ = Spy
-LOOK = """(() => ({theme: document.documentElement.dataset.theme,
+# PySide6 hands an object result back as '', so the page sends JSON text
+LOOK = """JSON.stringify((() => ({theme: document.documentElement.dataset.theme,
                  contrast: document.documentElement.dataset.contrast,
                  stored: localStorage.getItem('archeus-appearance'),
                  at: location.href, old: !!window.__old,
                  booting: !!document.querySelector('main.notice.boot'),
                  notice: !!document.querySelector('main.notice'), tok: window.__tok,
                  conn: (document.querySelector('.shell') || {dataset: {}}).dataset.conn || 'none',
-                 rendered: !!document.querySelector('main.notice, .shell')}))()"""
+                 rendered: !!document.querySelector('main.notice, .shell')}))())"""
 SET = "localStorage.setItem('archeus-appearance', JSON.stringify({theme: 'dark', contrast: 'high'}))"
 # T-096: what the page's IndexedDB holds under the device-token key
 KICK = """(() => { const o = indexedDB.open('archeus', 1);
@@ -74,10 +75,14 @@ KICK = """(() => { const o = indexedDB.open('archeus', 1);
     q.onsuccess = () => { window.__tok = q.result === undefined ? 'none' : 'present'; }; }; })()"""
 
 
+def look(page, then):
+    page.runJavaScript(LOOK, lambda v: then(json.loads(v) if v else None))
+
+
 def ready(view, app):
     if out.get('menu'):                          # on_ready rides every loadFinished
         return
-    from PyQt6.QtCore import Qt
+    from PySide6.QtCore import Qt
     page = view.page()
     prof = page.profile()
     out.update(off_the_record=prof.isOffTheRecord(), storage=prof.persistentStoragePath(),
@@ -95,7 +100,7 @@ def ready(view, app):
         page.runJavaScript(KICK)
 
         def wait():
-            page.runJavaScript(LOOK, lambda v: then(v['tok']) if v and v.get('tok')
+            look(page, lambda v: then(v['tok']) if v and v.get('tok')
                                else QTimer.singleShot(100, wait))
         wait()
 
@@ -140,7 +145,7 @@ def ready(view, app):
         stored_token(quit_after)
 
     def poll(then=finish):
-        page.runJavaScript(LOOK, lambda v: then(v) if v and v['theme'] and not v['old']
+        look(page, lambda v: then(v) if v and v.get('theme') and not v['old']
                            and v['rendered'] and not v['booting'] and v['conn'] != 'connecting'
                            and 'launch=' not in v['at']
                            else QTimer.singleShot(100, lambda: poll(then)))
@@ -158,9 +163,9 @@ with open(out_path, 'w') as f:
 # that is not the SPA (which would sign itself in)
 SEED = r'''
 import sys
-from PyQt6.QtCore import QTimer, QUrl
-from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PySide6.QtWidgets import QApplication
 store, url, token = sys.argv[1:4]
 app = QApplication(['seed'])
 profile = QWebEngineProfile('archeus', app)
@@ -205,9 +210,9 @@ def _run(home, mode, tmp_path):
 
 def test_the_window_keeps_its_profile_across_a_restart_and_the_tray_acts(archeus_home, tmp_path):
     try:
-        import PyQt6.QtWebEngineWidgets  # noqa: F401
+        import PySide6.QtWebEngineWidgets  # noqa: F401
     except ImportError:
-        pytest.skip('PyQt6-WebEngine is not installed')
+        pytest.skip('PySide6 is not installed')
     need(os.path.isfile(INDEX), 'the SPA is not built: npm ci && npm run build in clients/app')
     deploy = dict(engine.SKELETON_PLAN, tasks=[dict(engine.SKELETON_PLAN['tasks'][0],
                                                     action_classes=['deploy'])])

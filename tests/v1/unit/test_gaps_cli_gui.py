@@ -386,21 +386,21 @@ def test_gui_without_webengine_exits_2_saying_the_browser_route(monkeypatch, cap
     gets exit 2 and the `archeus core --open` alternative, and NOT a Core
     started behind their back (attach is never reached). Forced through
     sys.modules=None so it tests the same on a machine that has Qt."""
-    monkeypatch.setitem(sys.modules, 'PyQt6', None)
-    monkeypatch.setitem(sys.modules, 'PyQt6.QtWebEngineWidgets', None)
+    monkeypatch.setitem(sys.modules, 'PySide6', None)
+    monkeypatch.setitem(sys.modules, 'PySide6.QtWebEngineWidgets', None)
     monkeypatch.setattr(gui, 'attach', _never)
     assert gui.main() == 2
     err = capsys.readouterr().err
-    assert 'PyQt6-WebEngine' in err and 'archeus core --open' in err
+    assert 'pip install PySide6' in err and 'archeus core --open' in err
 
 
 def test_gui_exits_1_and_prints_the_attach_reason_when_no_core_can_be_had(
         monkeypatch, capsys):
     """gui.py:216-219 — the failed-attach arm of main(): the reason goes to
     stderr verbatim and the code is 1 (no window, no traceback)."""
-    monkeypatch.setitem(sys.modules, 'PyQt6', types.ModuleType('PyQt6'))
-    monkeypatch.setitem(sys.modules, 'PyQt6.QtWebEngineWidgets',
-                        types.ModuleType('PyQt6.QtWebEngineWidgets'))
+    monkeypatch.setitem(sys.modules, 'PySide6', types.ModuleType('PySide6'))
+    monkeypatch.setitem(sys.modules, 'PySide6.QtWebEngineWidgets',
+                        types.ModuleType('PySide6.QtWebEngineWidgets'))
     monkeypatch.setattr(gui, 'attach', lambda: (None, 'Archeus Core is not running'))
     assert gui.main() == 1
     assert capsys.readouterr().err == 'Archeus Core is not running\n'
@@ -410,10 +410,10 @@ def test_gui_hands_the_attached_shell_to_the_window_and_returns_its_code(monkeyp
     """gui.py:220-221 — main() must delegate to run_v1 with the shell and
     return the window's own exit code unchanged (a swallowed code here would
     hide a crashed Qt run from the CLI)."""
-    qt = types.ModuleType('PyQt6')
-    monkeypatch.setitem(sys.modules, 'PyQt6', qt)
-    monkeypatch.setitem(sys.modules, 'PyQt6.QtWebEngineWidgets',
-                        types.ModuleType('PyQt6.QtWebEngineWidgets'))
+    qt = types.ModuleType('PySide6')
+    monkeypatch.setitem(sys.modules, 'PySide6', qt)
+    monkeypatch.setitem(sys.modules, 'PySide6.QtWebEngineWidgets',
+                        types.ModuleType('PySide6.QtWebEngineWidgets'))
     shell = gui.Shell(dict(INFO), client.Core(INFO['port'], OWN_TOKEN))
     monkeypatch.setattr(gui, 'attach', lambda: (shell, None))
     seen = []

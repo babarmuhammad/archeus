@@ -658,7 +658,7 @@ MUTATIONS = [
      "    url = v1.launch_url(info)\n", "    url = 'http://127.0.0.1:%d/' % info['port']\n")],
      [SH + 'test_open_archeus_v1_from_the_legacy_gui']),
     ('P133', 'archeus gui without Qt starts Core anyway', [(GUI,
-     "        import PyQt6.QtWebEngineWidgets  # noqa: F401\n", "        pass\n")],
+     "        import PySide6.QtWebEngineWidgets  # noqa: F401\n", "        pass\n")],
      [SH + 'test_the_gui_verb_without_qt_says_so_and_starts_nothing']),
     # R13-01: the tray's Emergency stop asks first, Cancel the default
     ('P138', "the tray's e-stop stops without asking", [(QT,

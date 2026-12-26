@@ -190,7 +190,7 @@ per-project file for exactly that reason.
     ├── gui.py              # loopback HTTP server, _guard(), launch endpoint
     ├── gui_api.py          # GUI job layer — TUI flows headless + diff-approval gates
     ├── gui_html.py         # page assembly + the /vendor/ allowlist
-    ├── gui_qt.py           # optional PyQt6 native window shell
+    ├── gui_qt.py           # optional PySide6 native window shell
     ├── web\                # the SPA: app.js, app.css, stage.js, motion.js, instruments.js
     └── skills_templates\   # bundled starter SKILL.md files
 ```

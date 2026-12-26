@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The desktop window uses PySide6 instead of PyQt6. If you have the window today, install the
+  extra again:** `pip install PySide6` (or `pip install "archeus[gui]"`). Until then the GUI opens in
+  an app window or your browser, and `archeus gui` says what is missing. PySide6 is LGPL; PyQt6 is
+  GPL or commercial. Archeus no longer uses PyQt6, so you can uninstall it if nothing else needs it.
 - **A project's system prompt is added to Claude Code's own.** Worker and session launches pass it with
   `--append-system-prompt-file` instead of `--system-prompt-file`, so it no longer replaces the
   prompt Claude Code ships with.

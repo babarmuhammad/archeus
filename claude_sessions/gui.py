@@ -800,11 +800,11 @@ class _Handler(BaseHTTPRequestHandler):
         """The app icon, as the page's favicon — which is the ONLY icon most
         installs ever get.
 
-        PyQt6 is optional, so a plain `pip install archeus` opens the GUI as an
+        PySide6 is optional, so a plain `pip install archeus` opens the GUI as an
         Edge `--app` window instead: a real taskbar entry whose icon is the
         page's favicon, and the page had none, so it took Edge's. A browser tab
         took the default globe. The mark shipped inside the package all along —
-        nothing was reading it unless PyQt6 happened to be installed.
+        nothing was reading it unless PySide6 happened to be installed.
 
         Before `_guard()`, for the same reason `/vendor/` is: a `<link
         rel=icon>` cannot attach the X-Archeus header, and a browser asks for
@@ -1480,7 +1480,7 @@ def _claim_older_than(path, seconds):
 
 def run_gui(open_browser=True):
     """Show the GUI as a desktop app. Shell preference (settings gui_shell):
-    'auto' tries PyQt6 native window → Edge app-mode window → browser tab.
+    'auto' tries PySide6 native window → Edge app-mode window → browser tab.
     Blocks until the window closes / Ctrl+C. Entry for `archeus --gui`.
     One per ARCHEUS_HOME: a second call brings the first page up and returns 0."""
     global _CLAIM_PATH
@@ -1536,7 +1536,7 @@ def _serve_gui(shell, open_browser):
             return run_desktop()
         except ImportError:
             if shell == 'qt' and sys.stdout:
-                print('  PyQt6 not installed — falling back', flush=True)
+                print('  PySide6 not installed — falling back', flush=True)
         except Exception as e:
             if shell == 'qt' and isinstance(e, OSError):   # make_server's bind; explicit Qt does not retry the port
                 _bind_failed(e)

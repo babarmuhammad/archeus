@@ -15,6 +15,7 @@ on_ready=...)` and `page().runJavaScript()`.
 
 Reads only. It navigates the app you already have and prints what it measured.
 """
+import json
 import os
 import sys
 
@@ -54,7 +55,7 @@ CHECK = """(() => {
 
 
 def main():
-    from PyQt6.QtCore import QTimer
+    from PySide6.QtCore import QTimer
     from claude_sessions.gui_qt import run_desktop
     seen = {}
 
@@ -80,7 +81,9 @@ def main():
             app.quit()
 
         def measure():
-            page.runJavaScript(CHECK, done)
+            # PySide6 hands an object result back as '', so the page sends JSON text
+            page.runJavaScript('JSON.stringify(%s)' % CHECK,
+                               lambda r: done(json.loads(r) if r else None))
 
         def open_memory():
             # the Memory tab, which is where the photograph was taken

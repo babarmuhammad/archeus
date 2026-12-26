@@ -144,7 +144,7 @@ manual actually links; `tests/test_demo_fixtures.py` rejects anything else in th
 **Zero runtime dependencies.** Everything the installed package imports comes from the
 standard library. Test, docs and build tooling live in their own install steps —
 `requirements-docs.txt` and the CI job that needs them — never in `pyproject.toml`.
-PyQt6 is the one optional extra, and the GUI falls back to the browser without it.
+PySide6 is the one optional extra, and the GUI falls back to the browser without it.
 
 **Read the gotchas first.** `CLAUDE.md` in the repo root documents the traps this
 codebase has already fallen into: why animations may only touch `transform` and

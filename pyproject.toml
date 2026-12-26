@@ -78,7 +78,7 @@ archeus = "claude_sessions.cli:run"
 
 [project.optional-dependencies]
 dev = ["pytest"]
-gui = ["PyQt6", "PyQt6-WebEngine"]   # optional native desktop shell (gui_qt.py)
+gui = ["PySide6"]   # optional native desktop shell (gui_qt.py)
 
 [tool.setuptools]
 # Listed, not discovered: `find` would also pick up tests/, tools/, www/ and

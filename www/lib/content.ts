@@ -411,7 +411,7 @@ export const FEATURES: Doc = {
       lead: 'The whole thing as a desktop app, with full parity to the terminal UI.',
       blocks: [
         p(
-          'A native window when PyQt6 is present, otherwise your browser, served over loopback only. 32 palettes, 8 skins and 4 themed worlds — a skin changes the shape of the app, not just its colours.',
+          'A native window when PySide6 is present, otherwise your browser, served over loopback only. 32 palettes, 8 skins and 4 themed worlds — a skin changes the shape of the app, not just its colours.',
         ),
       ],
     },
@@ -556,7 +556,7 @@ export const DOWNLOAD: Doc = {
             ['Python', '3.10 or newer'],
             ['Claude Code', 'The CLI, auto-detected on PATH or at ~/.local/bin/'],
             ['Runtime dependencies', 'None — Python standard library only'],
-            ['Optional', 'PyQt6, for the native desktop window. Without it the GUI opens in your browser over loopback.'],
+            ['Optional', 'PySide6, for the native desktop window. Without it the GUI opens in your browser over loopback.'],
             ['Platforms', 'Windows, macOS and Linux; CI tests all three'],
             ['Licence', 'MIT'],
           ],
@@ -659,7 +659,7 @@ export const COMMUNITY: Doc = {
           },
           {
             t: 'It behaves oddly rather than failing',
-            d: 'The documentation site has a troubleshooting page covering the common causes — a Claude Code CLI that is not on PATH, an account whose config directory moved, and a GUI that opens in the browser because PyQt6 is not installed.',
+            d: 'The documentation site has a troubleshooting page covering the common causes — a Claude Code CLI that is not on PATH, an account whose config directory moved, and a GUI that opens in the browser because PySide6 is not installed.',
           },
         ]),
       ],
@@ -783,7 +783,7 @@ export const CONTRIBUTING: Doc = {
           'git clone https://github.com/babarmuhammad/archeus.git\ncd archeus\npython claude-sessions.py          # terminal UI\npython claude-sessions.py --gui    # desktop GUI\npython -m pytest                   # the suite',
         ),
         p(
-          'Python 3.10 or newer. pytest is the only development dependency; PyQt6 is optional and only affects whether the GUI opens in a native window or your browser.',
+          'Python 3.10 or newer. pytest is the only development dependency; PySide6 is optional and only affects whether the GUI opens in a native window or your browser.',
         ),
       ],
     },

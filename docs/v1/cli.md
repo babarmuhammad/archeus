@@ -37,8 +37,7 @@ archeus core --open
 
 ## archeus gui
 
-Opens the desktop app and its tray icon, starting Core if needed. No options. Needs PyQt6 and
-PyQt6-WebEngine.
+Opens the desktop app and its tray icon, starting Core if needed. No options. Needs PySide6.
 
 Exit codes: `0` you quit; `1` Core could not be started or reached; `2` Qt is not installed, or
 the window could not sign in to Core.

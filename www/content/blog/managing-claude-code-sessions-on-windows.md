@@ -137,6 +137,6 @@ Then right-click the desktop shortcut → **Pin to taskbar**.
 
 ## Terminal or window
 
-The same operations exist in both interfaces over one engine. `archeus` opens the TUI; `archeus --gui` opens a desktop window — PyQt6 native if installed, otherwise an Edge app-mode window, otherwise your browser, served on loopback only. Neither needs a third-party Python package; archeus is standard library only, and uses the Claude Code authentication you already have.
+The same operations exist in both interfaces over one engine. `archeus` opens the TUI; `archeus --gui` opens a desktop window — PySide6 native if installed, otherwise an Edge app-mode window, otherwise your browser, served on loopback only. Neither needs a third-party Python package; archeus is standard library only, and uses the Claude Code authentication you already have.
 
 Full key map and command line: [docs.claudectl.space/usage](https://docs.claudectl.space/usage/).

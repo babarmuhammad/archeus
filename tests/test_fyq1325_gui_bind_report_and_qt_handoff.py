@@ -35,8 +35,8 @@ def quiet(tmp_path, monkeypatch):
 
 @pytest.fixture
 def qt_stubs(monkeypatch):
-    for name in ('PyQt6', 'PyQt6.QtWidgets', 'PyQt6.QtWebEngineWidgets',
-                 'PyQt6.QtGui', 'PyQt6.QtCore'):
+    for name in ('PySide6', 'PySide6.QtWidgets', 'PySide6.QtWebEngineWidgets',
+                 'PySide6.QtGui', 'PySide6.QtCore'):
         monkeypatch.setitem(sys.modules, name, mock.MagicMock())
 
 

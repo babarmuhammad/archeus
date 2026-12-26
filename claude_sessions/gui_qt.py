@@ -1,5 +1,5 @@
-"""Native desktop shell for the archeus GUI — a PyQt6 window hosting the
-local web app (like Claude Desktop: web UI in a native frame). PyQt6 is an
+"""Native desktop shell for the archeus GUI — a PySide6 window hosting the
+local web app (like Claude Desktop: web UI in a native frame). PySide6 is an
 OPTIONAL dependency: gui.run_gui() only calls run_desktop() when the import
 succeeds, falling back to an Edge app-mode window, then the default browser.
 """
@@ -74,7 +74,7 @@ def _navigation_allowed(url_text, is_main_frame, origin):
 
 def run_desktop(on_ready=None):
     """Serve the GUI and show it in a native Qt window. Blocks until the
-    window closes. Raises ImportError if PyQt6/WebEngine is unavailable —
+    window closes. Raises ImportError if PySide6/WebEngine is unavailable —
     caller falls back.
 
     `on_ready(view, app)` is called once the page has loaded, and exists for
@@ -102,10 +102,10 @@ def run_desktop(on_ready=None):
     # for full software render) in the environment before launching — this
     # module no longer overrides a pre-set value.
 
-    from PyQt6.QtWidgets import QApplication, QMainWindow
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    from PyQt6.QtGui import QIcon, QDesktopServices, QColor
-    from PyQt6.QtCore import QMetaObject, Qt, QUrl
+    from PySide6.QtWidgets import QApplication, QMainWindow
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+    from PySide6.QtGui import QIcon, QDesktopServices, QColor
+    from PySide6.QtCore import QMetaObject, Qt, QUrl
 
     from . import gui
     from .gui import make_server
@@ -132,7 +132,7 @@ def run_desktop(on_ready=None):
         ico = _icon_path()
         if ico:
             win.setWindowIcon(QIcon(ico))
-        from PyQt6.QtWebEngineCore import QWebEnginePage
+        from PySide6.QtWebEngineCore import QWebEnginePage
 
         class Page(QWebEnginePage):
             def acceptNavigationRequest(self, url, kind, main):
@@ -212,11 +212,11 @@ def run_v1(shell, on_ready=None):
       window stops it.
     - GPU compositing stays on, as in `run_desktop`.
     """
-    from PyQt6.QtCore import Qt, QTimer, QUrl
-    from PyQt6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
-    from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    from PyQt6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon
+    from PySide6.QtCore import Qt, QTimer, QUrl
+    from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+    from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon
 
     app = QApplication(sys.argv[:1] or ['archeus'])
     app.setApplicationName('archeus')

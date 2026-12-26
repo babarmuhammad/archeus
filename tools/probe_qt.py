@@ -294,17 +294,15 @@ def _shoot(app, n):
     gives a small diff spread over the whole canvas; something toggling gives a
     large diff with a box around it, and the box says WHAT.
     """
-    from PyQt6.QtGui import QGuiApplication
+    from PySide6.QtGui import QGuiApplication, QImage
     scr = QGuiApplication.primaryScreen()
     os.makedirs('.qa', exist_ok=True)
     frames = []
     for i in range(n):
-        img = scr.grabWindow(0).toImage().convertToFormat(4)   # RGB32
+        img = scr.grabWindow(0).toImage().convertToFormat(QImage.Format.Format_RGB32)
         img.save(f'.qa/flicker-{i:02d}.png')
         w, h = img.width(), img.height()
-        ptr = img.constBits()
-        ptr.setsize(img.sizeInBytes())
-        frames.append((w, h, img.bytesPerLine(), bytes(ptr)))
+        frames.append((w, h, img.bytesPerLine(), bytes(img.constBits())))
         app.processEvents()
 
     print(f"\n  screen     {frames[0][0]}x{frames[0][1]}, {n} grabs -> .qa/flicker-*.png")
@@ -437,7 +435,7 @@ def main():
                          'fullscreen one can be handed direct scanout, which can')
     a = ap.parse_args()
 
-    # BEFORE PyQt6 is imported: QtWebEngine reads this when Chromium starts,
+    # BEFORE PySide6 is imported: QtWebEngine reads this when Chromium starts,
     # and run_desktop() deliberately does not override a pre-set value.
     if a.flags:
         cur = os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS', '')
@@ -445,7 +443,7 @@ def main():
         print(f"  flags      QTWEBENGINE_CHROMIUM_FLAGS="
               f"{os.environ['QTWEBENGINE_CHROMIUM_FLAGS']}")
 
-    from PyQt6.QtCore import QTimer
+    from PySide6.QtCore import QTimer
     from claude_sessions.gui_qt import run_desktop
 
     verdicts = []
@@ -513,7 +511,9 @@ def main():
                                lambda _: QTimer.singleShot(int(a.seconds * 1000), step4))
 
         def step4():
-            page.runJavaScript(REPORT, done)
+            # PySide6 hands an object result back as '', so the page sends JSON text
+            page.runJavaScript('JSON.stringify(%s)' % REPORT.strip().rstrip(';'),
+                               lambda r: done(json.loads(r) if r else None))
 
         def done(r):
             if not r or not r.get('ok'):

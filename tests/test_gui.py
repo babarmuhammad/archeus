@@ -651,7 +651,7 @@ def test_both_servers_route_their_errors_through_the_one_policy():
 #
 #     "the users installing archeus from pip are still not getting the icon"
 #
-# The .ico shipped inside the package and only `gui_qt` ever read it — and PyQt6
+# The .ico shipped inside the package and only `gui_qt` ever read it — and PySide6
 # is optional, so a plain pip install opens an Edge `--app` window instead,
 # whose taskbar icon is the PAGE's favicon. The page had none.
 
@@ -686,7 +686,7 @@ def test_the_icon_is_still_refused_to_a_rebound_host(monkeypatch, tmp_path):
 
 
 def test_one_owner_for_the_app_icon(monkeypatch):
-    """`gui_qt` cannot own it: importing that module costs PyQt6, which the
+    """`gui_qt` cannot own it: importing that module costs PySide6, which the
     installs with no icon are precisely the ones that do not have it."""
     import inspect
     from claude_sessions import config as _cfg, gui as _gui, gui_qt as _qt

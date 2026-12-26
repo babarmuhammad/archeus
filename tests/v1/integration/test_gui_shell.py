@@ -414,13 +414,13 @@ def test_the_gui_verb_without_qt_says_so_and_starts_nothing(archeus_home, monkey
     real = builtins.__import__
 
     def no_qt(name, *a, **k):
-        if name.startswith('PyQt6'):
+        if name.startswith('PySide6'):
             raise ImportError(name)
         return real(name, *a, **k)
     monkeypatch.setattr(builtins, '__import__', no_qt)
     monkeypatch.setattr(gui, 'start_core', _never)
     assert cli.main(['gui']) == 2
-    assert 'PyQt6' in capsys.readouterr().err
+    assert 'PySide6' in capsys.readouterr().err
     assert cli.main(['gui', 'x']) == 2                      # the usage
     assert 'archeus gui ' in capsys.readouterr().err
 

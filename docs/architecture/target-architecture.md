@@ -60,7 +60,7 @@ flowchart TB
    but nothing is split in V1.
 2. **Stdlib only at runtime** (ADR-0003): `sqlite3`, `http.server`, `threading`, `subprocess`,
    `json`, `hashlib`, `secrets`, `ssl` (only for optional outbound calls), `ctypes` (planned for DPAPI on
-   Windows; no DPAPI code exists, ctypes is used elsewhere). Optional extras: `gui` (PyQt6 shell, existing), `push` (Web Push, DEFERRED).
+   Windows; no DPAPI code exists, ctypes is used elsewhere). Optional extras: `gui` (PySide6 shell, existing), `push` (Web Push, DEFERRED).
 3. **Single writer** (ADR-0002). Exactly one thread holds the SQLite write connection. Every
    state change is a *command* executed on that thread; the command writes rows and events in
    one transaction. Readers use separate `query_only` connections. Only the Core process writes
