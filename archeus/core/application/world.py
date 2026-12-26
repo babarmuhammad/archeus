@@ -342,6 +342,11 @@ def set_project_defaults(tx, *, actor, project_id, expected_version, resource_pr
     changed = {}
     if resource_preferences is not None:
         changed['resource_preferences'] = _preferences(tx, resource_preferences, harnesses)
+        # every new mission copies these, so loosening them is loosening a mission (Q518)
+        from .resources import _resources_loosen
+        if _resources_loosen(tx, e.resource_preferences or {},
+                             changed['resource_preferences'] or {}):
+            A.require_step_up(tx, actor, step_up)
     if session_defaults is not None:
         changed['session_defaults'] = _session_defaults(tx, session_defaults, harnesses,
                                                         models, efforts, modes)

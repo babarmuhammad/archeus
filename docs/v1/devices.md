@@ -85,7 +85,7 @@ automations, spending limits, project defaults and a project's folders, merge a 
 revoke other paired devices.
 
 It can never add a tool's account folder (such as `.claude`), a folder inside one, or Archeus's
-own data folder to a project: do that on the computer running Core. A folder that only contains
+data folders (the current one and `~/.archeus`) to a project: do that on the computer running Core. A folder that only contains
 one of them, such as your home folder, is allowed.
 
 ## The PIN
@@ -98,8 +98,8 @@ gives admin rights. It is a second proof for the riskiest actions from that devi
 - re-arming after an emergency stop;
 - with admin rights: creating or retiring a rule; letting agents do more on their own; creating or
   switching on an automation; raising or removing a spending limit, an account or tool
-  restriction, or a mission's cost ceiling or worker count; setting a permission mode that does
-  not ask. Making any of these stricter needs no PIN.
+  restriction, or a mission's cost ceiling or worker count; loosening a project's resource
+  preferences, which its new missions copy; setting a permission mode that does not ask. Making any of these stricter needs no PIN.
 
 A device paired without a PIN cannot do these. One paired with admin rights before the PIN was
 required has to be revoked and paired again. Your own computer does not need a PIN.

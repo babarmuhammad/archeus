@@ -186,8 +186,38 @@ def _mode(mode):
     return {'harness_id': 'fake', 'permission_mode': mode}
 
 
-P = ids.new_id('project')
+def _prefs(before, after):
+    """A project's resource preferences: *before* and *after* take an account id, *seed*-ed
+    with its consumption class."""
+    def make(tc, tmp_path, seed='explicit_only'):
+        p, a = _project(tc, tmp_path), _account(tc)
+        _local(tc, '/v1/resource-policies/%s' % a, consumption=seed)
+        path, version = '/v1/projects/%s/defaults' % p['id'], p['version']
+        if before:
+            version = _local(tc, path, expected_version=version,
+                             resource_preferences=before(a))['version']
+        return path, {'expected_version': version, 'resource_preferences': after(a)}
+    return make
+
+
+def _forbidden_account(tc, tmp_path):
+    a, m = _account(tc), _mission(tc)
+    path = '/v1/missions/%s/resources' % m
+    _local(tc, path, forbidden_accounts=[a])
+    return path, {}
+
+
+P, P2 = ids.new_id('project'), ids.new_id('project')
 ASKS = {
+    'project allow widened': _policy({'project_allow': [P]}, {'project_allow': [P, P2]}),
+    'forbidden account removed': _forbidden_account,
+    'project pref forbidden account removed': _prefs(lambda a: {'forbidden_accounts': [a]},
+                                                     lambda a: {}),
+    'project pref forbidden harness removed': _prefs(
+        lambda a: {'forbidden_harnesses': ['fake']}, lambda a: {}),
+    'project pref ceiling restored': _prefs(lambda a: {'max_cost_band': 'low'}, lambda a: {}),
+    'project pref names a protected account': _prefs(None,
+                                                     lambda a: {'preferred_accounts': [a]}),
     'rule create': _rule_create,
     'rule retire': _rule_retire,
     'profile user': _profile_user,
@@ -235,7 +265,8 @@ def _automation_off(action):
 
 
 QUIET = {
-    'retire unused': _lower_retire_unused,
+    'project pref tightened': _prefs(None, lambda a: {'max_cost_band': 'low',
+                                                      'forbidden_accounts': [a]}),    'retire unused': _lower_retire_unused,
     'profile lowered': _lower_profile,
     'profile unchanged': _same_profile,
     'automation disable': _automation_off('disable'),
@@ -365,3 +396,47 @@ def test_pairing_as_admin_needs_a_pin_and_the_code_survives_the_refusal(tc):
 
 def test_a_device_without_admin_still_needs_no_pin(tc):
     _ok(_redeem(tc, _code(tc, auth.PAIR_SCOPES)))
+
+
+@pytest.mark.parametrize('key', ['max_tokens', 'max_cost_usd'])
+def test_a_raised_spend_cap_loosens(key):
+    """No route sends a spend cap, so the rule is asked directly."""
+    assert resources._resources_loosen(None, {key: 5}, {key: 9})
+    assert not resources._resources_loosen(None, {key: 9}, {key: 5})
+
+
+def test_a_later_mission_takes_nothing_looser_without_the_pin(tc, tmp_path):
+    phone = _paired(tc)
+    path, body = _prefs(lambda a: {'max_cost_band': 'low'}, lambda a: {})(tc, tmp_path)
+    project = path.split('/')[3]
+    assert _phone(tc, phone, path, _key(**body)).status == 422
+    m = _local(tc, '/v1/missions', title='m', objective='o', project_id=project)['id']
+    assert _get(tc, entities.Mission, m).resource_preferences['max_cost_band'] == 'low'
+
+
+def test_a_wrong_pin_is_said_to_be_wrong(tc):
+    phone = _paired(tc)
+    said = [_phone(tc, phone, '/v1/policies/rules', _key(**RULE, **extra)).json()['detail']['reason']
+            for extra in ({}, {'step_up': WRONG})]
+    assert said[0] == 'this needs this device\u2019s PIN (step-up)', said
+    assert said[1].startswith('that PIN was not accepted (step-up)'), said
+
+
+def test_a_locked_pin_says_for_how_long(tc):
+    phone = _paired(tc)
+    for _ in range(auth.StepUpFailures.LIMIT):
+        _phone(tc, phone, '/v1/policies/rules', _key(**RULE, step_up=WRONG))
+    r = _phone(tc, phone, '/v1/policies/rules', _key(**RULE, step_up=PIN))
+    assert r.status == 429, r.body
+    assert 0 < r.json()['detail']['retry_after_s'] <= auth.StepUpFailures.WAIT_S, r.body
+
+
+def test_the_pairing_breaker_is_read_under_its_lock():
+    codes = auth.PairingCodes()
+
+    class Watched(dict):
+        def get(self, *a):
+            assert codes._lock.locked(), 'read outside the lock'
+            return dict.get(self, *a)
+    codes._locked = Watched()
+    assert codes.redeem('nothing') is None

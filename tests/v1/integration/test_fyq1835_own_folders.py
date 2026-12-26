@@ -108,7 +108,18 @@ def _other_case(core, tool_homes, tmp_path, monkeypatch):
     return other
 
 
+def _another_known_home(core, tool_homes, tmp_path, monkeypatch):
+    """A login only the tool's own list of homes knows, with no account row."""
+    from claude_sessions import harnesses
+    home = _repo(tmp_path / 'second-login')
+    monkeypatch.setattr(harnesses, 'homes', lambda hid: [('second', home)])
+    return home
+
+
 OWN = {
+    'a home only the tool lists': _another_known_home,
+    '2.x data folder': _default('.archeus'),
+    'inside the 2.x data folder': _default('.archeus', 'memory'),
     'account home': _account_home,
     'inside an account home': _inside_account_home,
     'claude default': _default('.claude'),

@@ -260,10 +260,13 @@ refuses these without it, judging a raise against the stored value in the same t
   cap, a forbidden account or tool removed, naming an account whose consumption is protected;
 - a project's session defaults with a permission mode that does not ask, or dropping a stored
   asking mode for the account's own.
+- a project's resource preferences that allow more than the stored ones, judged as a mission's
+  are, because every new mission copies them: clearing counts by what it removes, and naming an
+  account whose consumption is protected asks too.
 
 The refusal is the one an approval's missing or wrong PIN gets (`422 guard_failed`, `step-up`), a
 wrong PIN counts for the lockout (§6.6), and a replay of a command that succeeded is answered from
-its row without asking again. A project's resource preferences ask nothing.
+its row without asking again. 
 
 **Folders another device may not add** (owner Q519). A folder that is, or lies inside, an
 account's home folder Archeus knows, a tool's default home, or Archeus's data folder is refused

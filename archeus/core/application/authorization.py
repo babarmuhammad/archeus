@@ -57,7 +57,9 @@ PAIRED_PLATFORMS = ('ios', 'android')
 #: Q518: why a paired client's change that loosens protection is refused. The first says
 #: `step-up`, which is what counts a wrong PIN and makes a screen ask; a client with no PIN
 #: has none to guess or give, so the second does not say it
-NEEDS_PIN = 'this needs a valid step-up proof: this device\u2019s PIN'
+NEEDS_PIN = 'this needs this device\u2019s PIN (step-up)'
+WRONG_PIN = ('that PIN was not accepted (step-up); five wrong ones in a row lock it for '
+             'a while')
 NO_PIN = ('this device was paired without a PIN, which this needs: revoke it on the computer '
           'running Archeus and pair it again with a PIN')
 _DECIDED = {'approve': 'APPROVED', 'reject': 'REJECTED', 'request_changes': 'REJECTED'}
@@ -721,7 +723,7 @@ def require_step_up(tx, actor, verdict):
     elif _step_up_valid(tx, actor, verdict):
         return
     else:
-        why = NEEDS_PIN
+        why = WRONG_PIN if verdict is False else NEEDS_PIN
     raise lifecycle.GuardFailed('policy', None, None, 'step_up',
                                 guards.GuardResult('step_up', False, why))
 

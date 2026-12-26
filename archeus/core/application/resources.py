@@ -1288,7 +1288,8 @@ def own_folders(conn, registry, callers):
     """The folders another device may not add to a project (Q519): every account home
     Archeus knows, each tool's default one, and Archeus's own data folder."""
     from claude_sessions import config, harnesses
-    out = [str(paths.archeus_home()), config.config_dir]
+    out = [str(paths.archeus_home()), config.config_dir,
+           os.path.join(config._USERPROFILE, paths.LEGACY_DIRNAME)]     # 2.x's data
     for hid in harnesses.ids():
         out += [harnesses.home_dir(hid), os.environ.get(harnesses.descriptor(hid)['home_env'])]
         out += [home for _name, home in harnesses.homes(hid)]

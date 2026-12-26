@@ -324,8 +324,11 @@ def pair_redeem(req):
     if b.get('name') is not None and not b['name'].strip():
         raise Invalid('name', 'is a non-empty string')
     _fits('name', b.get('name'))
-    def pin_for_admin(grant):
-        if 'admin' in grant['scopes'] and not b.get('pin'):
+    taken = []                  # (expires, grant) of the code, to put back if nothing was written
+
+    def pin_for_admin(hit):
+        taken.append(hit)
+        if 'admin' in hit[1]['scopes'] and not b.get('pin'):
             raise Invalid('pin', 'is needed: this code gives admin rights, so choose a PIN of '
                                  '6 to 12 digits')
     try:
@@ -348,6 +351,11 @@ def pair_redeem(req):
             actor_id=grant['starter'], keyed=False)
     except errors.NotFound:
         raise Refused(401, 'invalid_pairing_code') from None
+    except FutureTimeout:
+        raise                   # the write may still commit: the code stays spent
+    except BaseException:
+        req.api.pairing.put_back(b['code'], taken[0])
+        raise
     return 200, {'device_id': out['device_id'], 'token': token, 'scopes': grant['scopes'],
                  'expires_at': expires}
 
@@ -1410,7 +1418,9 @@ def _with_step_up(req, proof, call):
     counted = proof is not None and req.principal['paired']
     if counted and (not _lockout_audit_owed(req) or not req.api.step_up.begin(device)):
         left = req.api.step_up.lock_of(device) if req.api.step_up.locked(device) else None
-        raise Refused(429, 'step_up_locked', headers={'Retry-After': str(left[1] if left else 1)})
+        wait = left[1] if left else 1
+        raise Refused(429, 'step_up_locked', {'retry_after_s': wait},
+                      headers={'Retry-After': str(wait)})
     try:
         try:
             verdict = None

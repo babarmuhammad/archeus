@@ -265,18 +265,21 @@ class PairingCodes(LaunchCodes):
 
     def redeem(self, code, peer=None, check=None):
         """The grant, or None (unknown, expired, reused, malformed alike). *check* is
-        given a live code's grant before it is spent; what it raises leaves the code usable;
+        given a live code's (expires, grant) before it is spent; what it raises leaves the
+        code usable, and `put_back` with that pair undoes the spending;
         raises PairingLocked while the breaker is open for *peer* (an address or
         an (address, port) pair: the port is ignored)."""
         peer = peer[0] if isinstance(peer, tuple) else peer
         now = self.clock()
-        if now < self._locked.get(peer, float('-inf')):
+        with self._lock:
+            locked = now < self._locked.get(peer, float('-inf'))
+        if locked:
             raise PairingLocked()
         hit = self.take(code)
         if hit is not None:
             if check is not None:
                 try:
-                    check(hit[1])
+                    check(hit)
                 except BaseException:
                     self.put_back(code, hit)
                     raise
