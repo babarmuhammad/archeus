@@ -1645,7 +1645,10 @@ class LocalNode:
                     for path in (ask('var', name) or '').splitlines():
                         if os.path.isfile(path):
                             with open(path, 'rb') as f:
-                                files.append(f.read(1 << 20).decode('utf-8', 'replace'))
+                                text = f.read((1 << 20) + 1)
+                            if len(text) > 1 << 20:
+                                raise OSError('an attributes file is too large')
+                            files.append(text.decode('utf-8', 'replace'))
         except (OSError, subprocess.SubprocessError):
             logging.getLogger(__name__).exception('the person\'s git settings could not be read')
             return None

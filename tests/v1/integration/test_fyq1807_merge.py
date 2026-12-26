@@ -202,7 +202,7 @@ def test_a_paired_admin_device_may_and_a_control_device_may_not(remote, tmp_path
     assert preview(remote, rid, tree, token=control, headers=host).status == 403
     assert remote.http('POST', path, body=sent, token=control, headers=host, timeout=WAIT).status == 403
     assert person.head(main) == head and not events(remote)
-    # no pairing grants `admin` today (auth.PAIR_SCOPES): the test widens the code's grant
+    # a pairing grants `admin` only when this computer ticks it: the test widens the code's grant
     mint = remote.core.api.pairing.mint
     monkeypatch.setattr(remote.core.api.pairing, 'mint',
                         lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
@@ -713,6 +713,12 @@ def test_refused_attributes_in_the_persons_own_files(core, tmp_path, where, rule
     if where == 'set':
         person.config.write_text('[core]\n\tattributesFile = %s\n' % path.as_posix())
     refused(core, person, main, rid, 'your own git attributes')
+
+
+def test_an_own_attributes_file_too_large_to_read_whole_refuses(core, tmp_path):
+    person, main, _side, rid = make(core, tmp_path, theirs={'x.big': 'big\n'})
+    write(tmp_path, '.config/git/attributes', '# %s\n*.big -merge\n' % ('x' * (1 << 20)))
+    refused(core, person, main, rid, 'Your own git settings could not be read')
 
 
 def test_attributes_of_ones_own_that_change_no_byte_do_not_refuse(core, tmp_path):
