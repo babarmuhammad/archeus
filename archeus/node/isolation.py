@@ -2039,7 +2039,7 @@ ALLOW_ACE_TYPES = (ACCESS_ALLOWED_ACE_TYPE, ACCESS_ALLOWED_CALLBACK_ACE_TYPE)
 DENY_ACE_TYPES = (ACCESS_DENIED_ACE_TYPE, ACCESS_DENIED_CALLBACK_ACE_TYPE)
 #: an inherit-only ACE controls what is created inside a directory, not the directory
 INHERIT_ONLY_ACE = 0x08
-SYSTEM_SID = 'S-1-5-18'
+SYSTEM_SID, ADMINISTRATORS_SID = 'S-1-5-18', 'S-1-5-32-544'
 #: the two app-package groups, which `BROAD_PRINCIPALS` already counts as reaching
 #: containers: an allow ACE for either reaches the execution like one for its own SID
 APP_PACKAGE_SIDS = ('S-1-15-2-1', 'S-1-15-2-2')
@@ -2142,14 +2142,14 @@ class DaclReaders:
         return any(t in ALLOW_ACE_TYPES and s in reach for t, s, m, f in self.dacl(path))
 
     def broad_write_grant(self, path, sid):
-        """The first principal other than the execution, Core's own user and SYSTEM that
-        an allow ACE gives a write-like right — a broad principal above all (§3.1's
-        third condition) — or None. Conservative like `granted_to`. The execution's own
-        ACEs are not judged here: S1 applies none."""
-        me = self._user_sid()
+        """The first principal other than the execution, Core's own user, SYSTEM and
+        Administrators (who can change anything here anyway, owner Q520) that an allow ACE
+        gives a write-like right (§3.1's third condition), or None. Conservative like
+        `granted_to`. The execution's own ACEs are not judged here: S1 applies none."""
+        ours = (sid, SYSTEM_SID, ADMINISTRATORS_SID, self._user_sid())
         return next((s for t, s, m, f in self.dacl(path)
                      if t in ALLOW_ACE_TYPES and _write_like(m)
-                     and (s in BROAD_PRINCIPALS or s not in (sid, SYSTEM_SID, me))), None)
+                     and (s in BROAD_PRINCIPALS or s not in ours)), None)
 
     def broad_writer(self, path):
         """The first of `BROAD_PRINCIPALS` that an allow ACE on *path* gives a write-like

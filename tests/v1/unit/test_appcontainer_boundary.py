@@ -137,9 +137,13 @@ def test_a_hard_link_in_a_granted_folder_refuses_it(tmp_path):
     assert err.value.reason == 'condition_unmet:grants'
 
 
-def test_an_inherited_administrators_writer_is_a_broad_grant(tmp_path):
-    authority, boundary, req = setup(tmp_path)
+def test_administrators_may_write_a_run_folder_and_another_user_may_not(tmp_path):
+    """Owner Q520: most folders inherit a write for Administrators."""
+    authority, boundary, req = setup(tmp_path / 'a')
     boundary.jobs._part.acl[_key(req.workspace)].append((0, 'S-1-5-32-544', MASK['rw'], 3))
+    assert authority.establish(req)
+    authority, boundary, req = setup(tmp_path / 'b')
+    boundary.jobs._part.acl[_key(req.workspace)].append((0, 'S-1-5-21-9-9-9-1001', MASK['rw'], 3))
     with pytest.raises(iso.IsolationUnavailable) as err:
         authority.establish(req)
     assert err.value.reason == 'condition_unmet:no_broad_grants'
