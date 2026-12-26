@@ -74,7 +74,8 @@ class Harness:
 
     def register(self, name, constraints=(), repo=None):
         repo = repo or FixtureRepo.create(name, self.parent)
-        p = self.run(world.create_project, name=name, root_paths=[repo.path])
+        p = self.run(world.create_project, name=name, root_paths=[repo.path],
+        walked=inspection.search([repo.path]))
         repo.project_id = p['project']['id']
         repo.repository_id = p['repositories'][0]['id']
         for c in constraints:
@@ -98,7 +99,8 @@ def test_w01_a_project_registers_its_repo_submodule_and_named_worktree(h):
     main.commit('submodule', {})
     wt = os.path.join(h.parent, 'wt')
     main.git('worktree', 'add', '-q', '-b', 'feature', wt)
-    out = h.run(world.create_project, name='p', root_paths=[main.path, wt])
+    out = h.run(world.create_project, name='p', root_paths=[main.path, wt],
+        walked=inspection.search([main.path, wt]))
     assert sorted(r['kind'] for r in out['repositories']) == ['repo', 'submodule', 'worktree']
     assert all(r['architecture_state'] == 'UNKNOWN' for r in out['repositories'])
     assert len(h.events('project.created')) == 1 and len(h.events('repository.registered')) == 3
@@ -106,13 +108,16 @@ def test_w01_a_project_registers_its_repo_submodule_and_named_worktree(h):
 
 def test_w02_registration_is_idempotent_and_a_repository_has_one_project(h):
     repo = FixtureRepo.create('layered-python', h.parent)
-    first = h.run(world.create_project, key='k1', name='p', root_paths=[repo.path])
+    first = h.run(world.create_project, key='k1', name='p', root_paths=[repo.path],
+        walked=inspection.search([repo.path]))
     head = h.head()
-    assert h.run(world.create_project, key='k1', name='p', root_paths=[repo.path]) == first
+    assert h.run(world.create_project, key='k1', name='p', root_paths=[repo.path],
+        walked=inspection.search([repo.path])) == first
     assert h.head() == head
     spelled = repo.path.upper() if os.name == 'nt' else repo.path + os.sep
     with pytest.raises(world.Conflict) as e:
-        h.run(world.create_project, name='other', root_paths=[spelled])
+        h.run(world.create_project, name='other', root_paths=[spelled],
+        walked=inspection.search([spelled]))
     assert e.value.detail['repositories'][0]['project_id'] == first['project']['id']
     assert h.head() == head
 
@@ -125,7 +130,8 @@ def test_w03_a_bad_root_is_refused_and_writes_nothing(h, tmp_path, roots):
              '{file}': str(tmp_path / 'file.txt')}
     head = h.head()
     with pytest.raises(ValueError):
-        h.run(world.create_project, name='p', root_paths=[subst.get(r, r) for r in roots])
+        h.run(world.create_project, name='p', root_paths=[subst.get(r, r) for r in roots],
+        walked=inspection.search([subst.get(r, r) for r in roots]))
     assert h.head() == head and h.read(world_status.projects) == []
 
 

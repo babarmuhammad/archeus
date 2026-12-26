@@ -102,6 +102,18 @@ or **Tab** takes one, **Escape** closes the list. It lists folder names only, do
 network addresses or mapped network drives, and needs the `admin` scope. The folder must contain a
 git repository.
 
+### A folder on a network
+
+A project may live on a network folder or a mapped drive. Type the whole path of a folder in the
+share, such as `\\server\share\project` (no suggestions are offered there), and create the project or add the folder as usual. This
+works only from the computer running Core: looking into a network folder signs that computer in to
+the server, so another device is refused. Device addresses are refused everywhere.
+
+Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If
+the server does not answer in that time you are told so, nothing is saved, and everything else goes
+on meanwhile. After it is added, Archeus still reads the repository in the background to keep its
+picture current; a server that stops answering then can delay that background work.
+
 ## Hide a project
 
 A project you do not want to see every day can be hidden: **Hide project** on its page (in the
@@ -119,8 +131,9 @@ Archeus and its agents may work in that folder too: sessions can be started in i
 repositories in it are inspected. The folder goes last, so missions, the project's `CLAUDE.md`
 and its other first-folder settings stay where they were. What is already running does not move.
 
-It is refused when the path is not a whole path, is a network or device address, is not a folder,
-holds no git repository, is already in the project, is inside one of its folders or contains one,
+It is refused when the path is not a whole path, is a device address (or, from another device, a
+network address), is not a folder, does not answer within 20 seconds, holds no git repository,
+is already in the project, is inside one of its folders or contains one,
 holds a repository that is already registered, or the project is archived or full.
 
 A project with more than one folder lists them under **Folders** (in the terminal app, the folder

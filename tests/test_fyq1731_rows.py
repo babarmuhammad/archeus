@@ -12,6 +12,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.planning import worker as PW
 from archeus.core.verification import evidence
 from archeus.core.world import drift
+from archeus.core.world import inspection
 from test_fyq1678_worker_brief import _task
 from test_fyq1704_tui_shape import MISSION, _app
 from v1.conftest import archeus_home  # noqa: F401 (fixture)
@@ -144,7 +145,8 @@ def test_one_start_reads_head_once(x, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(x.manager.node, 'git_head', lambda d: asked.append(d) or 'a' * 40)
     subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
     pid = x.do(world.create_project, who=x.user, name='p',
-               root_paths=[str(tmp_path)])['project']['id']
+               root_paths=[str(tmp_path)],
+        walked=inspection.search([str(tmp_path)]))['project']['id']
     create = commands.create_mission
     monkeypatch.setattr(commands, 'create_mission',
                         lambda tx, **kw: create(tx, project_id=pid, **kw))

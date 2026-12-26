@@ -18,6 +18,7 @@ import time
 import pytest
 
 from archeus.core.domain import entities
+from archeus.core.world import inspection
 from archeus.harnesses import sources
 from archeus.harnesses.fake import FakeHarness
 from archeus.infra.paths import ExecPaths
@@ -46,7 +47,8 @@ def x(db, tmp_path, monkeypatch):
     rig = Rig(db, adapters=[FakeHarness(sources=True, tools=True)])
     rig.home, rig.root = home, root
     rig.acc = rig.account('Work', home_ref=home)
-    rig.prj = rig.do(world.create_project, who=rig.user, name='p', root_paths=[root])[
+    rig.prj = rig.do(world.create_project, who=rig.user, name='p', root_paths=[root],
+        walked=inspection.search([root]))[
         'project']['id']
     yield rig
     rig.cleanup()

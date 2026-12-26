@@ -24,6 +24,9 @@ OPENED = ' opened'
 #: a marker `events()` yields for a frame whose data is not JSON: dropped, its id still advances
 MALFORMED = ' malformed'
 TIMEOUT_S = 10
+#: creating a project and adding a folder search it first, which Core gives 20 s
+SEARCH_TIMEOUT_S = 40
+_SEARCHES = re.compile(r'/v1/projects(/[^/]+/folders)?')
 #: longer than Core's heartbeat (15 s), so a quiet stream is not a lost one
 STREAM_TIMEOUT_S = 45
 #: ASCII digits only: int() would also take '-1', '1_000' and non-ASCII digits
@@ -253,8 +256,10 @@ class Core:
             return body, seq
 
     def post(self, path, body):
+        timeout = SEARCH_TIMEOUT_S if _SEARCHES.fullmatch(path) else TIMEOUT_S
         try:
-            with self._open('POST', path, body, deadline=time.monotonic() + TIMEOUT_S) as r:
+            with self._open('POST', path, body, timeout=timeout,
+                            deadline=time.monotonic() + timeout) as r:
                 return _body(r, mutating=True)
         except TimeoutError:
             # only an answer read past the deadline gets here: Core replied, so it may have applied the change

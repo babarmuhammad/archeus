@@ -1,6 +1,6 @@
 """Inventory row 31 (Q496): an `admin` device, also a paired one, adds a folder to an existing
-project. Creation's checks apply; a network or device path is refused before anything looks
-at it. Every folder is made here; a `.git` directory is all a repository needs."""
+project. Creation's checks apply; from another device a network or device path is refused
+before anything looks at it. Every folder is made here; a `.git` directory is all a repository needs."""
 import builtins
 import os
 from types import SimpleNamespace
@@ -202,9 +202,14 @@ def test_an_archived_project_takes_no_folder(core, tmp_path):
 @pytest.mark.parametrize('path', [
     r'\\fyqhost\share', '//fyqhost/share', r'\\?\UNC\fyqhost\share', r'\\.\fyqhost',
     r'\??\UNC\fyqhost\share'])
-def test_a_network_or_device_path_is_refused_before_anything_looks(core, tmp_path, monkeypatch,
-                                                                   path):
+def test_from_another_device_a_network_or_device_path_is_refused_before_anything_looks(
+        core, tmp_path, monkeypatch, path):
     project = _project(core, _repo(tmp_path / 'a'))
+    # this computer may name a network folder (Q511, fyq1819); another device may not
+    mint = core.core.api.pairing.mint
+    monkeypatch.setattr(core.core.api.pairing, 'mint',
+                        lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
+    token = _paired(core, auth.PAIR_SCOPES)
     looked = []
 
     def guard(owner, name):
@@ -223,7 +228,7 @@ def test_a_network_or_device_path_is_refused_before_anything_looks(core, tmp_pat
                          (inspection, ('portable_key', 'discover'))):
         for name in names:
             guard(owner, name)
-    r = _add(core, project, path)
+    r = _add(core, project, path, token=token, headers={'Host': TUNNEL})
     monkeypatch.undo()
     assert looked == []
     assert r.status == 400 and r.json()['detail']['why'] == folders.NETWORK, r.body

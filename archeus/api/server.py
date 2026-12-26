@@ -44,6 +44,7 @@ from ..core.application import errors, queries
 from ..core.domain.values import Ref
 from ..core.homes import scrub_shape
 from ..core.redact import redact_json
+from ..infra.db import writer
 from ..infra.eventlog import outbox
 from . import auth, origin, presence, routes, sse
 from .routes import Refused
@@ -431,6 +432,12 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ''
 
     # ── the request object handlers see ──
+
+    def answered(self):
+        """Whether `run` would answer this request's key from its stored row."""
+        key = '%s:%s' % (self.principal['principal_id'], self.body['idempotency_key'])
+        with self.api.db.read() as conn:
+            return writer.answered(conn, key)
 
     def run(self, fn, kwargs, *, actor_id=None, keyed=True):
         actor = Ref('user_device', actor_id or self.principal['principal_id'])

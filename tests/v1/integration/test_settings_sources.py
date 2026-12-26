@@ -24,6 +24,7 @@ from archeus.cli import main as cli
 from archeus.core.application import authorization as A
 from archeus.core.application import commands, executions as X, lifecycle, optins, world
 from archeus.core.domain import entities, ids
+from archeus.core.world import inspection
 from archeus.harnesses import base, sources
 from archeus.harnesses.fake import FakeHarness
 from archeus.infra.artifacts import store
@@ -73,7 +74,8 @@ def x(db, tmp_path, monkeypatch):
     rig = Rig(db, adapters=[FakeHarness(sources=True)])
     rig.home, rig.root = home, root
     rig.acc = rig.account('Work', home_ref=home)
-    rig.prj = rig.do(world.create_project, who=rig.user, name='p', root_paths=[root])[
+    rig.prj = rig.do(world.create_project, who=rig.user, name='p', root_paths=[root],
+        walked=inspection.search([root]))[
         'project']['id']
     yield rig
     rig.cleanup()
@@ -168,7 +170,8 @@ def test_I05_an_opt_in_applies_to_exactly_its_own_account_and_project(x):
     os.makedirs(x.root + '2')
     _git_commit_empty(x.root + '2')
     other_prj = x.do(world.create_project, who=x.user, name='q',
-                     root_paths=[x.root + '2'])['project']['id']
+                     root_paths=[x.root + '2'],
+        walked=inspection.search([x.root + '2']))['project']['id']
     opt(x, x.acc, 'mcp', 'gh')
     opt(x, x.prj, 'source', 'project')
     opt(x, x.prj, 'mcp', 'db')

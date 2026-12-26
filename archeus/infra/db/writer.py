@@ -101,7 +101,7 @@ PROOF_ARGS = frozenset({'step_up'})
 #: arguments a caller passes for the command's own use, not part of the request (a callable
 #: that builds the read homes; what Core itself read from a file, which may differ on a
 #: retry): left out of the hash, which must be JSON
-SERVER_ARGS = frozenset({'homes', 'derived', 'account_asks'})
+SERVER_ARGS = frozenset({'homes', 'derived', 'account_asks', 'walked'})
 #: the longest idempotency key the writer stores; a key is stored and compared per row. The API
 #: schema caps what a caller sends at 128, and the server prefixes the actor (`<actor id>:`).
 MAX_KEY_CHARS = 192
@@ -112,6 +112,12 @@ def request_hash(name, kwargs):
     blob = json.dumps({'command': name, 'args': args}, sort_keys=True, default=_jsonable,
                       allow_nan=False)
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+
+
+def answered(conn, key):
+    """Whether a command already ran under *key* and its response is still kept."""
+    return conn.execute('SELECT 1 FROM idempotency_keys WHERE key = ? AND created_at >= ?',
+                        (key, iso(datetime.now(timezone.utc) - IDEMPOTENCY_TTL))).fetchone() is not None
 
 
 def check_expected(entity_id, expected, version):

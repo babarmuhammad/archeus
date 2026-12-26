@@ -9,6 +9,7 @@ from archeus.core.application import commands, queries, world
 from archeus.core.application.conversation import post_message
 from archeus.core.context import assemble as A
 from archeus.core.domain import entities
+from archeus.core.world import inspection
 from v1.integration.test_intent import brain, make  # noqa: F401  (fixture)
 
 
@@ -22,7 +23,8 @@ def _project(r, tmp_path, name):
     root = tmp_path / name
     root.mkdir()
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    return r.run(world.create_project, name=name, root_paths=[str(root)])['project']['id']
+    return r.run(world.create_project, name=name, root_paths=[str(root)],
+        walked=inspection.search([str(root)]))['project']['id']
 
 
 def _mission(r, project_id=None):

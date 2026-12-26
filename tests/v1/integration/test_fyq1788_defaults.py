@@ -9,6 +9,7 @@ from archeus.core import engine, ports, runtime
 from archeus.core.application import commands, resources, world
 from archeus.core.application.conversation import post_message
 from archeus.core.domain import entities, ids
+from archeus.core.world import inspection
 from archeus.harnesses.fake import FakeHarness
 from archeus.harnesses.sessions import FakeSessions
 from v1.judge.http import TempCore
@@ -22,7 +23,8 @@ from v1.integration.test_intent import WORK, brain, make  # noqa: F401 (fixture)
 def _project(rg, tmp_path, name='one'):
     root = tmp_path / name
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
-    return rg.run(world.create_project, name=name, root_paths=[str(root)])['project']['id']
+    return rg.run(world.create_project, name=name, root_paths=[str(root)],
+        walked=inspection.search([str(root)]))['project']['id']
 
 
 def _account(run, label, harness='claude_code', **kw):
