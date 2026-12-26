@@ -20,7 +20,8 @@ function Write({ project, clear, body, done }: { project: Project; clear?: boole
       scope="admin"
       kind={clear ? 'secondary' : 'primary'}
       confirm={clear ? 'Clear this project’s defaults? Missions that already exist keep theirs.' : undefined}
-      run={(key) => api.setProjectDefaults(send(), project.id, { ...body, expected_version: project.version, idempotency_key: key })}
+      stepUp
+      run={(key, pin) => api.setProjectDefaults(send(), project.id, { ...body, expected_version: project.version, idempotency_key: key, step_up: pin })}
       sig={tupleKey(...Object.values({ ...body.resource_preferences, ...body.session_defaults }).map(String))}
       reread={[paths.getProject(project.id)]}
       onDone={done}

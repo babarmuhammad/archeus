@@ -110,7 +110,7 @@ function Autonomy() {
                   label={`Use ${name}`}
                   scope="admin"
                   disabled={p.user_profile === name ? 'This is the profile in force.' : null}
-                  run={(key) => api.setProfile(send(), { scope: 'user', profile: name, idempotency_key: key })}
+                  stepUp run={(key, pin) => api.setProfile(send(), { scope: 'user', profile: name, idempotency_key: key, step_up: pin })}
                   reread={[paths.getPolicies()]}
                 />
               ))}
@@ -150,7 +150,7 @@ function Autonomy() {
                     <span className="mono">{r.scope_level}</span>
                     {r.scope_level === 'PROJECT' || r.scope_level === 'MISSION' ? <> <RefLabel kind={r.scope_level.toLowerCase()} id={String(r.scope_ref)} /></> : null}
                     {' '}· {r.action_class} → <strong>{r.decision}</strong> {ruleLimits(r) ? <span className="hint">{ruleLimits(r)}</span> : null} {r.locked ? <span className="tag">locked</span> : null} {r.retired_at ? <span className="tag">retired</span> : null}
-                    {!r.retired_at ? <ActionButton label="Retire" scope="admin" run={(key) => api.retireRule(send(), r.id, { idempotency_key: key })} reread={[paths.getPolicies()]} /> : null}
+                    {!r.retired_at ? <ActionButton label="Retire" scope="admin" stepUp run={(key, pin) => api.retireRule(send(), r.id, { idempotency_key: key, step_up: pin })} reread={[paths.getPolicies()]} /> : null}
                   </li>
                 ))}
               </ul>
@@ -277,7 +277,7 @@ function AddRule({ classes, version }: { classes: string[]; version: string }) {
             scope="admin"
             kind="primary"
             sig={key}
-            run={(k) => api.createRule(send(), { ...form.rule, idempotency_key: k } as CreateRuleRequest)}
+            stepUp run={(k, pin) => api.createRule(send(), { ...form.rule, idempotency_key: k, step_up: pin } as CreateRuleRequest)}
             reread={[paths.getPolicies()]}
             onDone={() => setTried(null)}
           />
@@ -383,7 +383,7 @@ function Automations() {
                 {a.state === 'DRAFT' ? <p className="hint">Draft: nothing happens until you turn it on.</p> : null}
                 <div className="row">
                   {a.state === 'ENABLED' ? <ActionButton label="Disable" scope="admin" run={(key) => api.setAutomationState(send(), a.id, { action: 'disable', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations()]} /> : null}
-                  {['DRAFT', 'DISABLED', 'SUSPENDED'].includes(a.state) ? <ActionButton label="Enable" scope="admin" run={(key) => api.setAutomationState(send(), a.id, { action: 'enable', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations(), paths.attentionItems()]} /> : null}
+                  {['DRAFT', 'DISABLED', 'SUSPENDED'].includes(a.state) ? <ActionButton label="Enable" scope="admin" stepUp run={(key, pin) => api.setAutomationState(send(), a.id, { action: 'enable', expected_version: a.version, idempotency_key: key, step_up: pin })} reread={[paths.listAutomations(), paths.attentionItems()]} /> : null}
                   {['ENABLED', 'DISABLED'].includes(a.state) ? <ActionButton label="Archive" scope="admin" confirm="Archive this automation: it never fires again. It cannot be undone." kind="danger" run={(key) => api.setAutomationState(send(), a.id, { action: 'archive', expected_version: a.version, idempotency_key: key })} reread={[paths.listAutomations()]} /> : null}
                 </div>
                 {a.state !== 'ARCHIVED' ? <TryAutomation a={a} /> : null}
@@ -481,7 +481,7 @@ function NewAutomation({ all }: { all: Automation[] | undefined }) {
         kind="primary"
         disabled={form.why}
         sig={Object.values(d).join('\0')}
-        run={(key) => api.createAutomation(send(), { ...form.body, idempotency_key: key })}
+        stepUp run={(key, pin) => api.createAutomation(send(), { ...form.body, idempotency_key: key, step_up: pin })}
         onDone={(out) => {
           setD(NO_AUTOMATION);
           setMade((out as { id: string }).id);
@@ -895,7 +895,7 @@ function PolicyForm({ a }: { a: Account }) {
         scope="admin"
         kind="primary"
         disabled={policyProblem(d)}
-        run={(key) =>
+        stepUp run={(key, pin) =>
           api.setResourcePolicy(send(), a.id, {
             priority: Number(d.priority),
             allocation_pct: Number(d.allocation_pct),
@@ -906,7 +906,7 @@ function PolicyForm({ a }: { a: Account }) {
             project_allow: allow,
             project_deny: deny,
             expected_version: p.version,
-            idempotency_key: key,
+            idempotency_key: key, step_up: pin,
           })
         }
         reread={[paths.listAccounts(), paths.listRouteDecisions()]}
@@ -1399,7 +1399,7 @@ function Devices() {
 }
 
 // the words of archeus/cli/tui/present.py ADMIN_WARNING
-const ADMIN_WARNING = 'With admin rights this device can add any folder on this computer to a project, change the rules for what agents may do and how much they do on their own, create and switch on automations that start agents, change what new sessions use and accounts may spend, and revoke your other paired devices. It can merge a worktree into your branch. A rule it makes can let agents act without asking for your PIN. Whoever holds the device unlocked has these rights until you revoke it, and what was changed before that stays. What is only for this computer stays refused to it.';
+const ADMIN_WARNING = 'With admin rights this device can add folders on this computer to a project (not a tool’s account folder or Archeus’s own data), change the rules for what agents may do and how much they do on their own, create and switch on automations that start agents, change what new sessions use and accounts may spend, and revoke your other paired devices. It can merge a worktree into your branch. It has to choose a PIN when it pairs, and these ask for that PIN: a change to the rules, letting agents do more on their own, creating or switching on an automation, and raising a spending limit. A rule made with it can let agents act without asking for your PIN. Whoever holds the device unlocked has these rights until you revoke it, and what was changed before that stays. What is only for this computer stays refused to it.';
 const WITH_ADMIN: ('observe' | 'control' | 'approve' | 'admin')[] = ['observe', 'control', 'approve', 'admin'];
 
 function PairStart() {

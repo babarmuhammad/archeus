@@ -107,7 +107,9 @@ function PairRedeem({ code, onPaired }: { code: string; onPaired: (t: string) =>
                 : c === 'pairing_locked'
                   ? 'Pairing is locked for a minute after too many wrong codes. Wait, then start a new pairing.'
                   : c === 'invalid_request'
-                    ? 'The PIN is 6 to 12 digits.'
+                    ? !pin
+                      ? 'This code gives admin rights, so choose a PIN of 6 to 12 digits, then press Pair.'
+                      : 'The PIN is 6 to 12 digits.'
                     : 'Archeus could not be reached.',
             );
           } finally {
@@ -120,7 +122,7 @@ function PairRedeem({ code, onPaired }: { code: string; onPaired: (t: string) =>
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
-          PIN, 6–12 digits (optional — used to confirm approvals that need step-up)
+          PIN, 6–12 digits (needed for admin rights, else optional; asked again before riskier actions)
           <input inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
         </label>
         <button type="submit" className="btn primary" disabled={busy}>

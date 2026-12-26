@@ -355,9 +355,9 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
         label="Save preferences"
         scope="admin"
         disabled={old ? 'The preferences changed since this form was filled.' : null}
-        run={(key) =>
+        stepUp run={(key, pin) =>
           api.setMissionResources(send(), m.id, {
-            idempotency_key: key,
+            idempotency_key: key, step_up: pin,
             expected_version: m.version,
             preferred_harnesses: listed(f.preferred_harnesses),
             forbidden_harnesses: listed(f.forbidden_harnesses),
