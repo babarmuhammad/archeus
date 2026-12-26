@@ -194,9 +194,12 @@ def digest(token):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
+PIPE_PREFIX = 'archeus.pv20.broker.'
+
+
 def pipe_name(b, nonce):
     """The pipe's logical name: Core's values only, so an execution cannot choose it."""
-    return 'archeus.pv20.broker.%s.%s.%d.%s' % (b.core_instance, b.execution_id,
+    return '%s%s.%s.%d.%s' % (PIPE_PREFIX, b.core_instance, b.execution_id,
                                                 b.process_seq, nonce)
 
 

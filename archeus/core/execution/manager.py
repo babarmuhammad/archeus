@@ -22,7 +22,6 @@ import json
 import logging
 import math
 import os
-import re
 import secrets
 import sys
 import time
@@ -55,8 +54,6 @@ HANDBACK_CONTRACT = ('Finish with a hand-back. Your final message must contain e
                      'labelled lines, at the start of a line: %s. Goal: the task, in your own words. '
                      'Decisions taken: what you chose and why. Next steps: what remains, or none.'
                      % ', '.join(X.HANDBACK_LABELS))
-#: the address the broker grant of an isolated start is reached at (broker_listener)
-_LOOPBACK_ADDRESS = re.compile(r'http://127\.0\.0\.1:([1-9][0-9]{0,4})')
 
 
 def mission_branch(mission_id):
@@ -483,7 +480,7 @@ class ExecutionManager:
             # call imports nothing the execution could plant (T-031 §3)
             hook_settings=hook,
             opt_ins=opt_ins, opt_pins=opt_pins,
-            broker=brk and base.BrokerLaunch(brk[1], brk[0]),
+            broker=brk and base.BrokerLaunch(brk[0]),
             task_contract={'key': t.key, 'kind': t.kind, 'estimate': t.estimate,
                            'action_classes': list(t.action_classes),
                            'continuation': continuation,
@@ -572,9 +569,9 @@ class ExecutionManager:
         return True
 
     def _broker_grant(self, e, account, seq):
-        """(token, bridge port, digest) for this isolated process's broker grant, or None
+        """(token, pipe name, digest) for this isolated process's broker grant, or None
         once it is refused: a harness/account the broker cannot serve, or a grant that
-        cannot be issued (no native pipe yet, no ceiling, a bad upstream). Nothing starts
+        cannot be issued (no pipe, no ceiling, a bad upstream). Nothing starts
         then, and nothing starts unbrokered instead. The account's recorded kind decides:
         the adapter's subscription login check is never called."""
         kind = account.entity.auth_kind if account is not None else None
@@ -599,17 +596,14 @@ class ExecutionManager:
                      stop_reason='spawn' if isinstance(err, broker_mod.BrokerClosed)
                      else 'binding', reason='no broker grant: %s' % err)
             return None
-        # BrokerLaunch takes a TCP port: an address that is not a loopback port (a pipe
-        # name, until a CLI can reach one) is refused here, never handed to the spawn
-        m = _LOOPBACK_ADDRESS.fullmatch(address) if isinstance(address, str) else None
-        port = m and int(m.group(1))
-        if not (port and port < 65536):
+        # the CLI reaches the broker through the relay on a pipe alone: a transport that
+        # answers anything else (a loopback URL, ADR-0054 decision 3) starts nothing
+        if not (isinstance(address, str) and address.startswith(broker_mod.PIPE_PREFIX)):
             b.revoke(e.id)
             self._do(X.refuse, execution_id=e.id, stop_reason='binding',
-                     reason='no broker grant: the broker address %r is not a loopback port'
-                     % (address,))
+                     reason='no broker grant: the broker address %r is not a pipe' % (address,))
             return None
-        return token, port, digest
+        return token, address, digest
 
     def _revoke_broker(self, e, brk):
         if brk is not None:

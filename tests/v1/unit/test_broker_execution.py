@@ -37,7 +37,7 @@ class Spy:
         self.calls.append(('issue', binding))
         if self.fail:
             raise self.fail
-        return 'brk_tok', 'd' * 64, 'ep', 'http://127.0.0.1:4321'   # an address since ab5e7e9a
+        return 'brk_tok', 'd' * 64, 'ep', 'archeus.pv20.broker.core1.e.1.ab'
 
     def revoke(self, execution_id):
         self.calls.append(('revoke', execution_id))
@@ -111,7 +111,7 @@ def test_an_isolated_process_is_granted_before_it_is_prepared_and_started(monkey
     assert (bd.account_id, bd.route_decision_id, bd.model, bd.core_instance) == (
         'acc_1', 'rte_1', 'claude-x', 'core1')
     (_, spec, _), = [x for x in log if x[0] == 'spawn']
-    assert spec.broker == base.BrokerLaunch(4321, 'brk_tok')
+    assert spec.broker == base.BrokerLaunch('brk_tok')
     assert [x[1]['broker_digest'] for x in log if x[0] == 'prepare_process'] == ['d' * 64]
 
 
@@ -329,15 +329,14 @@ def test_terms_withdrawn_mid_run_end_the_next_request():
 
 # ── the launch binding and the isolated environment ──
 
-@pytest.mark.parametrize('port,token', [(0, 'brk_a'), (70000, 'brk_a'), (80, 'hook_a'),
-                                        (80, 'brk_a b'), ('80', 'brk_a')])
-def test_a_launch_binding_is_a_port_and_a_broker_token(port, token):
+@pytest.mark.parametrize('token', ['hook_a', 'brk_a b', '', None])
+def test_a_launch_binding_is_a_broker_token(token):
     with pytest.raises(ValueError):
-        base.BrokerLaunch(port, token)
+        base.BrokerLaunch(token)
 
 
 def test_the_launch_binding_never_prints_its_token():
-    launch = base.BrokerLaunch(4321, 'brk_tok')
+    launch = base.BrokerLaunch('brk_tok')
     assert 'brk_tok' not in repr(launch)
     assert 'brk_tok' not in repr(base.ExecutionSpec(execution_id=ids.new_id('execution'),
                                                     prompt='p', workdir='.', broker=launch))
@@ -359,9 +358,9 @@ def _spec(tmp_path, **kw):
 
 def test_the_isolated_environment_takes_the_model_variables_from_the_binding_alone(tmp_path):
     p = _paths(tmp_path)
-    launch = base.BrokerLaunch(4321, 'brk_tok')
+    launch = base.BrokerLaunch('brk_tok')
     env = base._isolated_env(_spec(tmp_path, broker=launch, env={'ANTHROPIC_API_KEY': None}), p)
-    assert env['ANTHROPIC_BASE_URL'] == 'http://127.0.0.1:4321'
+    assert env['ANTHROPIC_BASE_URL'] == base.CLOSED_BASE_URL
     assert env['ANTHROPIC_AUTH_TOKEN'] == 'brk_tok'
     assert env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] == '1'
     assert 'ANTHROPIC_API_KEY' not in env and 'CLAUDE_CODE_OAUTH_TOKEN' not in env
@@ -385,7 +384,7 @@ def test_a_brokered_claude_code_process_skips_the_preflight_fetch():
     plain = json.load(open(a._settings(spec), encoding='utf-8'))
     brokered = json.load(open(a._settings(base.ExecutionSpec(
         execution_id=eid, prompt='p', workdir='.', hook_settings=gate,
-        broker=base.BrokerLaunch(4321, 'brk_tok'))), encoding='utf-8'))
+        broker=base.BrokerLaunch('brk_tok'))), encoding='utf-8'))
     assert 'skipWebFetchPreflight' not in plain and brokered['skipWebFetchPreflight'] is True
 
 
