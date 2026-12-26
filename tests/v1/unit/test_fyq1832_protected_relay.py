@@ -154,8 +154,8 @@ HANDLE, PROGRAM = 987654321, 'C:\\cli\\claude.exe'
 
 
 class CountingPair(Pair):
-    """PipePair's contract: the handles go once, however often `close` is called."""
-    released, _gone = 0, False
+    """Counts every `close`, though PipePair lets its handles go on the first alone."""
+    closes = 0
 
     @contextlib.contextmanager
     def client(self):
@@ -163,8 +163,7 @@ class CountingPair(Pair):
             yield HANDLE
 
     def close(self):
-        if not self._gone:              # the channel may have closed the stream already
-            self._gone, self.released = True, self.released + 1
+        self.closes += 1
         super().close()
 
 
@@ -179,12 +178,12 @@ class Child(Machine):
     root = 'root'
 
     def __init__(self):
-        self.go = threading.Event()
+        self.go, self.ends_with = threading.Event(), 0
 
         def program(ends, killed):
             for _ in range(2000):       # until the test says so, or the Job is ended
                 if self.go.wait(0.01):
-                    return 0
+                    return self.ends_with
                 if killed.is_set():
                     break
             return 1
@@ -254,10 +253,15 @@ class Path:
         self.manager._revoke_broker(self.execution, self.brk)
         self.authority.teardown(self.eid, reason='ended')
 
+    def held(self):
+        """What the run still holds: (grant live, pipe revokes, pipe closes, pipe lends,
+        profiles standing, profiles deleted, access entries removed)."""
+        pair, = self.rig.pairs
+        return (self.rig.broker.reach(self.eid) is not None, len(self.grants_closed),
+                pair.closes, pair.lent, len(self.host.profiles),
+                self.host.log.count('delete_profile'), len(self.writer.removed))
+
     def given_back_once(self):
-        # that a pipe's handles close once however often is PipePair's own contract
-        assert [p.released for p in self.rig.pairs] == [1] and self.rig.pairs[0].lent <= 1
-        assert len(self.grants_closed) == 1 and self.rig.broker.reach(self.eid) is None
         applied = [(path, sid) for path, sid, _ in self.writer.applied]
         # each once; a write that failed was logged first, so it is taken off too
         removed = self.writer.removed
@@ -277,7 +281,8 @@ class Path:
                 with open(os.path.join(folder, name), 'rb') as f:
                     said.append(f.read())
         secrets_ = (self.token, str(HANDLE), os.path.join(self.host.root, 's'))
-        return [s for s in secrets_ if any(s.encode() in text for text in said)]
+        return [s for s in secrets_ if any(
+            form.encode() in text for text in said for form in (s, json.dumps(s)[1:-1]))]
 
 
 @pytest.fixture
@@ -323,7 +328,9 @@ def test_a_protected_run_starts_the_relay_and_reaches_the_broker_through_it(path
 
     path.host.go.set()
     assert child.wait(20) == 0 and child.fault is None
+    assert path.held() == (False, 1, 2, 1, 0, 1, 0)     # the launch's own ending
     path.end()
+    assert path.held()[:6] == (False, 1, 2, 1, 0, 1)    # and Core's adds only the entries
     path.given_back_once()
     assert len(path.writer.removed) == len(path.writer.applied)
     assert path.leaks(caplog.text) == []
@@ -334,14 +341,31 @@ def test_a_lost_pipe_reaches_the_manager_as_the_childs_end(path, monkeypatch):
     _handle, child = path.start()
     path.rig.pairs[0].server.close()
     assert child.wait(20) == 1 and 'pipe' in str(child.fault)
+    assert path.held() == (False, 1, 2, 1, 0, 1, 0)
     path.end()
-    assert path.rig.pairs[0].released == 1 and len(path.grants_closed) == 1
-    assert path.host.profiles == set()
     # as after any faulted run: `Isolation` cannot tell that the process is gone while it holds
     # the child, so the access entries stay, under quarantine
     record = path.authority.record(path.eid)
     assert (record.state, record.reason) == ('quarantined', 'process_unverified')
     assert path.writer.removed == []
+
+
+@pytest.mark.parametrize('asks', [False, True])
+def test_the_relays_exit_reaches_the_manager_from_a_run(path, asks):
+    _handle, child = path.start()
+    pipe = path.rig.pairs[0].server
+    if asks:
+        pipe.ask(1, request(token=path.token).read())
+        assert pipe.answer(1)[1] == wire.END
+    path.host.ends_with = 250
+    path.host.go.set()
+    assert child.wait(20) == 250 and child.fault is None
+    m, e, p = _collect_rig(isolated=True, exit_code=250)
+    m.broker, e.broker_token_hash = path.rig.broker, path.brk[2]
+    m._collect(e, p, base.ProcStatus('exited', 250))
+    assert _kw(m, 'record_end')[0].get('start_failed', False) is not asks
+    path.end()
+    path.given_back_once()
 
 
 def _writer_refuses(path):
@@ -379,6 +403,15 @@ SAID = {'an access entry': 'grant_write', 'the relay': 'relay_program',
         'serving the pipe': 'launch_failed (BrokerUnavailable)', 'the socket path': 'socket_path',
         'create_profile': 'create_profile', 'create_suspended': 'create_suspended',
         'is_in_job': 'is_in_job', 'resume': 'resume', 'the program': 'run_program'}
+#: `held()` as the product leaves a refusal. Those made before the boundary's launch keep the
+#: grant for the manager, which revokes it on the failed start. A refused write takes back what
+#: it had put on; every other entry waits for Core's end.
+_UNLAUNCHED = (True, 0, 0, 0, 0, 0, 0)
+HELD = {'an access entry': (True, 0, 0, 0, 0, 0, 2), 'the relay': _UNLAUNCHED,
+        'serving the pipe': (False, 1, 2, 0, 0, 0, 0), 'the socket path': (False, 1, 3, 0, 0, 1, 0),
+        'create_profile': (False, 1, 3, 0, 0, 0, 0),
+        'create_suspended': (False, 1, 3, 1, 0, 1, 0), 'is_in_job': (False, 1, 3, 1, 0, 1, 0),
+        'resume': (False, 1, 3, 1, 0, 1, 0), 'the program': (False, 1, 2, 0, 0, 0, 0)}
 
 
 @pytest.mark.parametrize('step', REFUSALS)
@@ -390,7 +423,12 @@ def test_a_refusal_at_any_step_gives_everything_back_once(path, caplog, step):
         path.start(PROGRAM if step != 'the program' else 'C:\\cli\\claude.cmd')
     assert 'resume' not in path.host.log or step == 'resume'
     assert SAID[step] in str(err.value), str(err.value)
+    before = path.held()
+    assert before == HELD[step]
     path.end()
+    # Core's end takes the grant where the launch had not, and never a second time
+    assert path.held()[:6] == ((False, 1, 1, 0, 0, 0) if before[0]
+                               else before[:6])
     path.given_back_once()
     assert path.leaks(caplog.text, err.value) == []
 
