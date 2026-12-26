@@ -61,6 +61,8 @@ def _read(path, log):
                 continue
             if last.st_size > len(data):            # still being written: whole lines only
                 data = data[:data.rfind(b'\n') + 1]
+                if not data:
+                    continue
             return after, data
         if len({(s.st_size, s.st_mtime_ns) for s in (opened, after, again, last)}) == 1:
             return after, data

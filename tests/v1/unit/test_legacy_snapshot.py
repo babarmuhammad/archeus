@@ -539,3 +539,16 @@ def test_a_key_in_a_file_or_folder_name_reaches_no_manifest_or_output(legacy, ca
     assert named == ['notes/[redacted].md', 'notes/[redacted].md #2']
     kept = {store.get(i['blob']) for i in m['items'] if i['path'] in named}
     assert kept == {b'one', b'two'}
+
+
+def test_a_growing_log_with_no_whole_line_is_not_stored_empty(legacy, capsys, monkeypatch):
+    log = at(legacy, '.archeus', 'session-log.md', project=0)
+    write(log, b'no newline yet')
+
+    def grow():
+        with open(log, 'ab') as f:
+            f.write(b' and more')
+    between_the_reads(monkeypatch, log, grow)
+    item = items(take(legacy, capsys)[1])[log]
+    assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
+    assert 'blob' not in item
