@@ -487,6 +487,28 @@ def test_E24_every_claude_md_follows_its_setting_source_ancestors_too(world, tmp
     assert mds(take(world, ('project', 'source', 'local'))) >= want('excluded', 'opted_in')
 
 
+@pytest.mark.parametrize('name', ['AGENTS.md', '.claude/AGENTS.md'])
+def test_an_agents_md_follows_project_and_loads_only_without_a_claude_md(tmp_path, name):
+    """The vendor's memory page: AGENTS.md is read only when no CLAUDE.md or
+    CLAUDE.local.md is in the workdir or above."""
+    wd = str(tmp_path / 'top' / 'wd')
+    _write(os.path.join(wd, name), 'agents')
+    _write(str(tmp_path / 'top' / name), 'agents above')
+
+    def agents(*opts):
+        got = sources.take(None, wd, opts)['items']
+        mine = [i for i in got if i['type'] == 'claude_md' and i['name'].endswith('AGENTS.md')]
+        assert len(mine) == 2 and all(i['source'] == 'project' and len(i['sha256']) == 64
+                                      for i in mine)
+        return {i['status'] for i in mine}
+    project = ('project', 'source', 'project')
+    assert agents() == {'excluded'}
+    assert agents(('project', 'source', 'local')) == {'excluded'}
+    assert agents(project) == {'opted_in'}
+    _write(str(tmp_path / 'top' / 'CLAUDE.local.md'), 'local')
+    assert agents(project) == {'excluded'}
+
+
 # ── the Claude Code adapter: the argv reads the recorded inventory ───────────
 
 def _spec(**kw):
@@ -494,6 +516,18 @@ def _spec(**kw):
     kw.setdefault('hook_settings', ('python', 'hook.py'))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='p',
                               workdir=kw.pop('workdir', '.'), **kw)
+
+
+@pytest.mark.parametrize('opted, only', [([], True), (['user', 'local'], True),
+                                         (['user', 'project'], False), (None, True)])
+def test_a_run_reads_no_agents_md_of_a_project_that_is_not_opted_in(opted, only):
+    """The older id: from 2.1.285 on Claude Code reads an entry under either."""
+    inv = None if opted is None else {'flags': dict(sources.DEFAULT_FLAGS, setting_sources=opted)}
+    spec = _spec(inventory=inv)
+    with open(cc.ClaudeCodeAdapter(exe='claude')._settings(spec), encoding='utf-8') as f:
+        got = json.load(f).get('pluginConfigs')
+    assert got == ({'agents-md@builtin': {'options': {'instructionFiles': 'claude-md'}}}
+                   if only else None)
 
 
 def test_E21_claude_code_is_spawned_with_the_flags_of_its_recorded_inventory(world):

@@ -44,6 +44,8 @@ a session uses one of them.
 
 A session that you start yourself loads these files. A run that Archeus starts
 loads only the settings sources that you switched on for the account or project.
+An `AGENTS.md` goes with the project's source: while that is off, Archeus tells Claude Code to
+read `CLAUDE.md` files only.
 
 ## CLAUDE.md or AGENTS.md
 

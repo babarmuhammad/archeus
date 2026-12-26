@@ -224,6 +224,12 @@ class ClaudeCodeAdapter:
                      'PreCompact': [{'hooks': [
                          {'type': 'command', 'command': cmd, 'timeout': 30}]}]}
         doc = {'hooks': hooks}
+        flags = (spec.inventory or {}).get('flags') or sources.DEFAULT_FLAGS
+        if 'project' not in flags['setting_sources']:
+            # the vendor ties AGENTS.md to this setting and nowhere to --setting-sources; its
+            # older id, which every version that reads AGENTS.md knows
+            doc['pluginConfigs'] = {'agents-md@builtin': {
+                'options': {'instructionFiles': 'claude-md'}}}
         if spec.broker is not None:
             # PV-20 (PV20-08 §1): a brokered process reaches nothing but its bridge, so
             # Claude Code's own pre-flight fetch to the provider is switched off

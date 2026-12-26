@@ -32,7 +32,9 @@ it is a prediction (`observed: false`) by the rule PV-19 observed on Claude Code
      the CLI's and cannot be read before the spawn.
 The rule: an item follows its setting source. That includes a CLAUDE.md: the
 user's follows `user`; CLAUDE.md and .claude/CLAUDE.md in the workdir and in
-every ancestor follow `project`; CLAUDE.local.md there follows `local`. A skill
+every ancestor follow `project`; CLAUDE.local.md there follows `local`. An
+AGENTS.md follows `project` too, and loads only where there is no CLAUDE.md or
+CLAUDE.local.md: the adapter's settings file sees to the first half [DOC]. A skill
 loads only while slash commands are on and its own source (or plugin) loads.
 What a process actually loaded is its stream's `init` event, never this record:
 a PV compares the two. Any effect PV-19 has not observed is a verification
@@ -308,6 +310,13 @@ def _claude_mds(workdir):
     return out
 
 
+def _agents_mds(workdir):
+    """The AGENTS.md of every folder `_claude_mds` looks in, as it gives them."""
+    return [(src, label.replace('CLAUDE.md', 'AGENTS.md'),
+             os.path.join(os.path.dirname(path), 'AGENTS.md'))
+            for src, label, path in _claude_mds(workdir) if src == 'project']
+
+
 def _isolated_why(source, type_):
     """Why an item cannot load for an isolated execution, or None (ADR-0053 A2)."""
     if type_ == 'mcp_server':
@@ -464,12 +473,15 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     skill_in = any(status(src) != 'excluded' for src, _s in found) or dir_skills
     # CLAUDE.md follows its setting source (PV-19): none loads with none opted in
     mds = [('user', 'CLAUDE.md', os.path.join(home, 'CLAUDE.md'))] if home else []
-    for src, label, path in mds + _claude_mds(workdir):
+    instead = True                      # no CLAUDE.md but the user's: AGENTS.md is read
+    for src, label, path in mds + _claude_mds(workdir) + _agents_mds(workdir):
         data, err = _read(path)
         if data is None and not err:
             continue
-        add(src, 'claude_md', label, status(src), **({'sha256': hashlib.sha256(data).hexdigest()}
-                                                     if data is not None else {'error': err}))
+        agents = os.path.basename(path) == 'AGENTS.md'
+        instead = instead and (agents or src == 'user')
+        add(src, 'claude_md', label, status(src) if instead or not agents else 'excluded',
+            **({'sha256': hashlib.sha256(data).hexdigest()} if data is not None else {'error': err}))
     # the CLI's own, which no settings source or flag of Archeus's reaches
     # except --disable-slash-commands for the bundled skills (PV-19)
     add('cli', 'plugin', 'built-in plugins', 'builtin')
