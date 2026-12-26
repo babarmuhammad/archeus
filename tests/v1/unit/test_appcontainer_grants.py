@@ -43,6 +43,7 @@ class Folder:
         self.writer.apply(self.path, sid, access)
 
     def revoke(self, sid, *, again=False):
+        self.writer.again.append((self.path, again))
         self.writer.remove(self.path, sid)
 
 
@@ -52,7 +53,7 @@ class Writer:
 
     def __init__(self, jobs, tree):
         self.acl, self.tree, self.stands = jobs.acl, str(tree), {}
-        self.applied, self.removed = [], []
+        self.applied, self.removed, self.again = [], [], []
         self.on_apply = self.on_remove = lambda path: None
         self.after_apply = self.after_remove = lambda path: None
 
@@ -298,6 +299,9 @@ def test_a_renamed_folder_is_cleared_where_it_stands_now(world, how):
     assert authority.teardown(world.req.execution_id)['profile'] == 'torn_down'
     assert (os.path.normpath(there), world.sid()) in world.writer.removed
     assert world.held(world.sid()) == [] and not world.log().exists()
+    # only a folder still where it was logged is written when no entry is found on it
+    again = dict(world.writer.again)
+    assert again[os.path.normpath(there)] is False and again[os.path.normpath(world.stage)] is True
 
 
 def _link(link, target):
