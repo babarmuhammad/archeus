@@ -17,8 +17,11 @@ Invariants kept here, and re-checked by the commands:
 
 import json
 import logging
+import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+from ...infra import folders
 from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
 from ...infra.eventlog import retention
@@ -34,6 +37,19 @@ BACKOFF_S = 60.0
 BACKOFF_MAX_S = 3600.0
 UNCOUNTED_PAUSE_S = WORLD_POLL_S      # one poll interval, owner Q161
 RETAIN_EVERY_S = 86400.0
+NETWORK_POLL_S = 60.0       # a network repository that answers: each look is a process
+
+
+def _away(path):
+    """Whether *path* is on a network folder; nothing off this computer is looked at."""
+    return bool(folders.unlookable(os.path.normpath(path)))
+
+
+def _head(path):
+    try:
+        return inspection.look('head', path), None
+    except inspection.Unreadable as e:
+        return None, e.reason
 
 
 def backoff(attempts):
@@ -54,6 +70,8 @@ class World:
         self.stopping = lambda: False
         self.pruned_at = None
         self.unread_retry = {}       # inspection id -> (attempts, next try); in memory, so a restart reads again
+        # network repository id -> (its HEAD answer, times silent in a row, next look)
+        self.away = {}
 
     # ── planning ──
 
@@ -68,18 +86,40 @@ class World:
             return self.clock() >= at + UNCOUNTED_PAUSE_S
         return self.clock() >= at + backoff(f.attempts)
 
-    def _heads(self):
+    def _heads(self, look=True):
         """HEAD of each repository, read with git outside any snapshot (a subprocess
         must not hold the read transaction open). A repository added after this
-        read waits for the next pass."""
+        read waits for the next pass.
+
+        One on a network folder is asked from a process with a limit, all of them at
+        once. One that did not answer is left out until its pause ends; *look* False
+        never asks, and answers with what was last seen."""
         with self.db.read() as conn:
             repos = [r.entity for r in rows.repositories(conn)]
-        heads = {}
+        heads, ask = {}, []
+        # one no longer listed forgets its pause: added again, it is looked at at once
+        listed = {r.id for r in repos}
+        self.away = {k: v for k, v in self.away.items() if k in listed}
         for repo in repos:
-            try:
-                heads[repo.id] = (inspection.head_revision(repo.path), None)
-            except inspection.Unreadable as e:
-                heads[repo.id] = (None, e.reason)
+            if not _away(repo.path):
+                heads[repo.id] = _head(repo.path)
+                continue
+            seen, silent, until = self.away.get(repo.id, (None, 0, 0.0))
+            if self.clock() < until:
+                if not silent:
+                    heads[repo.id] = seen
+            elif look:
+                ask.append(repo)
+            elif seen:
+                heads[repo.id] = seen
+        if ask:
+            with ThreadPoolExecutor(8) as pool:
+                for repo, got in zip(ask, pool.map(lambda r: _head(r.path), ask)):
+                    silent = got[1] == inspection.SILENT
+                    silent = self.away.get(repo.id, (None, 0, 0.0))[1] + 1 if silent else 0
+                    pause = backoff(silent) if silent else NETWORK_POLL_S
+                    self.away[repo.id] = (got, silent, self.clock() + pause)
+                    heads[repo.id] = got
         return heads
 
     def plan(self, conn, heads):
@@ -127,7 +167,7 @@ class World:
 
     def pending(self):
         """How much world work is due now; wakes the worker when there is any."""
-        heads = self._heads()
+        heads = self._heads(look=False)     # a status request never waits for a server
         with self.db.read() as conn:
             n = len(self.plan(conn, heads))
         if n and self.on_wake is not None:
@@ -158,6 +198,8 @@ class World:
         heads = self._heads()
         with self.db.read() as conn:
             work = self.plan(conn, heads)
+        # a network repository's inspection may take its whole limit: the others first
+        work.sort(key=lambda w: w[0] == 'inspect' and _away(w[1].entity.path))
         progressed = False
         for action, r, detail in work:
             if self.stopping():
@@ -176,7 +218,7 @@ class World:
                       retry_of=retry_of)
         iid = b['inspection_id']
         try:
-            obs, payload = inspection.inspect(repo.path)
+            obs, payload = inspection.look('inspect', repo.path)
         except inspection.Unreadable as e:
             self._run(world.fail_inspection, inspection_id=iid, failure=e.reason)
             return
@@ -186,8 +228,11 @@ class World:
                       failure=redact('error: %s: %s' % (type(e).__name__, e)))
             return
         try:
-            after = inspection.head_revision(repo.path)
-        except inspection.Unreadable:
+            after = inspection.look('head', repo.path)
+        except inspection.Unreadable as e:
+            if e.reason == inspection.SILENT:
+                self._run(world.fail_inspection, inspection_id=iid, failure=e.reason)
+                return
             after = None
         if after != head:
             # the walk read files of more than one revision: nothing is kept

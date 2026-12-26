@@ -245,9 +245,7 @@ def _covers(root, path):
 
 def _folder_key(path):
     """`portable_key`, or the text alone for a stored root that may not be looked at."""
-    if folders.unlookable(path):
-        return os.path.normcase(os.path.normpath(path)).casefold()
-    return inspection.portable_key(path)
+    return inspection.known_key(path).casefold()
 
 
 def _count_roots(n):

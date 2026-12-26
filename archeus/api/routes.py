@@ -860,6 +860,11 @@ def set_opt_in(req):
     args = {'owner_id': b['owner_id'], 'kind': b['kind'], 'name': b['name'],
             'opted_in': b['opted_in'], 'expected_version': b.get('expected_version'), **extra}
     if 'shown_digest' in extra:
+        if b['kind'] == 'mcp' and b['opted_in'] and not req.answered():
+            with req.api.db.read() as conn:
+                root = loadable.network_root(conn, b['owner_id'])
+            if root:
+                args['derived'] = [root, inspection.asked('mcp', root)]
         return 200, req.run(loadable.switch, args)
     return 200, req.run(optins.set_opt_in, args)
 
@@ -868,7 +873,7 @@ def list_loadable(req):
     """What is installed for an account or a project and whether runs load it."""
     with req.api.db.read() as conn:
         facts = loadable.facts(conn, _one(req.query, 'owner') or '')
-    return 200, loadable.available(facts)
+    return 200, loadable.listing(facts, _network_too(req))
 
 
 def list_hooks(req):
@@ -1142,8 +1147,8 @@ def create_session(req):
     svc = req.api.sessions
     if launch:
         b.pop('provider_session_ref', None)
-        return 200, svc.launch(_device(req), key=key, **b)
-    return 200, svc.register(_device(req), key=key, **b)
+        return 200, svc.launch(_device(req), key=key, network=_network_too(req), **b)
+    return 200, svc.register(_device(req), key=key, network=_network_too(req), **b)
 
 
 def resume_session(req):
@@ -1152,7 +1157,8 @@ def resume_session(req):
         _device(req), session_id=req.params['id'], request_id=b['request_id'],
         model=b.get('model'), effort=b.get('effort'),
         permission_mode=b.get('permission_mode'), here=_here(req),
-        deliver_brief=bool(b.get('deliver_brief')), key=b['idempotency_key'])
+        deliver_brief=bool(b.get('deliver_brief')), key=b['idempotency_key'],
+        network=_network_too(req))
 
 
 def handoff_session(req):
@@ -1164,7 +1170,8 @@ def handoff_session(req):
         _device(req), source_session_id=req.params['id'], request_id=b['request_id'],
         harness_id=b['harness_id'], account_id=b.get('account_id'), model=b.get('model'),
         effort=b.get('effort'), permission_mode=b.get('permission_mode'), here=_here(req),
-        reason=b.get('reason') or '', key=b['idempotency_key'])
+        reason=b.get('reason') or '', key=b['idempotency_key'],
+        network=_network_too(req))
 
 
 def link_session(req):

@@ -335,7 +335,7 @@ def test_a_launch_never_carries_a_provider_session_the_client_named():
     assert args == (Ref('user_device', PRIN),)
     assert 'provider_session_ref' not in kwargs, kwargs
     assert kwargs == {'key': 'k-9', 'harness_id': 'claude', 'cwd': 'project/app',
-                      'model': 'fake-large'}
+                      'model': 'fake-large', 'network': True}
 
 
 def test_a_register_keeps_the_provider_session_it_was_given_and_opens_nothing():
@@ -350,7 +350,7 @@ def test_a_register_keeps_the_provider_session_it_was_given_and_opens_nothing():
     (args, kwargs) = svc.register.last
     assert args == (Ref('user_device', PRIN),)
     assert kwargs == {'key': 'k-9', 'harness_id': 'claude', 'cwd': 'project/app',
-                      'provider_session_ref': 'ref-mine'}
+                      'provider_session_ref': 'ref-mine', 'network': True}
 
 
 @pytest.mark.parametrize('launch', [None, False, 0], ids=['null', 'false', 'zero'])
@@ -380,7 +380,7 @@ def test_a_session_body_sends_no_field_it_nulled_out():
     status, out = routes.create_session(req)
     assert status == 200 and out == {'id': 'ses_new'}
     (_args, kwargs) = req.api.sessions.register.last
-    assert kwargs == {'key': 'k-9', 'harness_id': 'claude', 'cwd': 'project/app'}
+    assert kwargs == {'key': 'k-9', 'harness_id': 'claude', 'cwd': 'project/app', 'network': True}
     for nulled in ('account_id', 'project_id', 'mission_id', 'model', 'effort',
                    'provider_session_ref'):
         assert nulled not in kwargs, nulled
@@ -435,7 +435,7 @@ def test_a_handoff_is_recorded_as_the_person_and_a_blank_reason_is_an_empty_one(
     assert kwargs == {'source_session_id': 'ses_1', 'request_id': 'h-1',
                       'harness_id': 'fake_b', 'account_id': 'acc_2', 'model': None,
                       'effort': None, 'permission_mode': None, 'here': True, 'reason': '',
-                      'key': 'k-3'}
+                      'key': 'k-3', 'network': True}
 
 
 def test_a_reason_the_client_gave_is_carried_word_for_word():
@@ -474,7 +474,7 @@ def test_a_resume_delivers_the_brief_only_for_a_real_true(deliver, expected):
     assert args == (Ref('user_device', PRIN),), "the resume is not the principal's"
     assert kwargs == {'session_id': 'ses_1', 'request_id': 'r-1', 'model': None,
                       'effort': None, 'permission_mode': None, 'here': True,
-                      'deliver_brief': expected, 'key': 'k-5'}
+                      'deliver_brief': expected, 'key': 'k-5', 'network': True}
     assert isinstance(kwargs['deliver_brief'], bool)
 
 

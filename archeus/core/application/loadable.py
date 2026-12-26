@@ -11,9 +11,11 @@ import os
 from collections import Counter
 
 from ...harnesses import sources
+from ...infra import folders
 from ...infra.db import rows
 from ...node import isolation
 from ..domain import entities, ids
+from ..world import inspection
 from ..redact import redact
 from . import errors, lifecycle, optins
 
@@ -322,14 +324,56 @@ def available(f):
             'unreadable': [{'file': n, 'error': e} for n, e in sorted(set(unreadable))]}
 
 
-def switch(tx, *, actor, owner_id, kind, name, opted_in, shown_digest, expected_version=None):
+def _away(root):
+    path = os.path.normpath(os.path.join(root, '.mcp.json'))
+    return folders.unlookable(path) == folders.NETWORK
+
+
+def network_root(conn, owner_id):
+    """The project's first root when its `.mcp.json` must be read before the writer, or None."""
+    row = rows.get(conn, entities.Project, owner_id) if ids.is_id(owner_id, 'project') else None
+    root = next(iter(row.entity.root_paths), None) if row else None
+    return root if root and _away(root) else None
+
+
+def listing(f, here):
+    """`available`, where a network folder is read only for a request from this computer
+    (*here*) and then within the time limit: looking signs this computer in to the server."""
+    mine = bool(f['root']) and _away(f['root'])
+    away = [o for o in f['others'] if o['root'] and _away(o['root'])]
+    if not (mine or away):
+        return available(f)
+    if here:
+        try:
+            return inspection.called(available, f)
+        except TimeoutError:
+            if mine:
+                raise errors.Conflict('The folder of this project did not answer in time.',
+                                      {}) from None
+        why = 'did not answer in time'
+    else:
+        if mine:
+            raise errors.Conflict('This project is on a network folder: its switches are listed '
+                                  'on the computer running Archeus.', {})
+        why = 'is read only on the computer running Archeus'
+    note = 'A project on a network folder was left out of this list: its folder %s.' % why
+    return available(dict(f, others=[o for o in f['others'] if o not in away],
+                          notes=f['notes'] + [note]))
+
+
+def switch(tx, *, actor, owner_id, kind, name, opted_in, shown_digest, expected_version=None,
+           derived=None):
     """`optins.set_opt_in` for a project's MCP server, pinning the digest of the file
     the person was shown, and only while that is still the file."""
     if kind != 'mcp' or not ids.is_id(owner_id, 'project'):
         raise ValueError('only a project MCP opt-in pins a digest')
     if opted_in:
         root = next(iter(lifecycle.load(tx, entities.Project, owner_id).entity.root_paths), None)
-        if _sha(root) != shown_digest:
+        if root and _away(root):    # read before the writer, as [the root read, its digest]
+            now = derived[1] if derived and derived[0] == root else False
+        else:
+            now = _sha(root)
+        if now != shown_digest:
             raise errors.Conflict('The .mcp.json file changed after it was shown: look at the '
                                   'list again, then switch it on.', {})
     return optins.set_opt_in(tx, actor=actor, owner_id=owner_id, kind=kind, name=name,

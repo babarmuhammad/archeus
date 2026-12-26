@@ -83,8 +83,11 @@ class _FakeDB:
 
 def _create_req(scopes, cwd):
     return SimpleNamespace(body={'idempotency_key': 'k', 'harness_id': 'h', 'cwd': cwd},
-                           principal={'principal_id': 'p1', 'device_id': 'dev-a', 'scopes': scopes},
-                           api=SimpleNamespace(sessions=_Sessions()))
+                           principal={'principal_id': 'p1', 'device_id': 'dev-a', 'scopes': scopes,
+                                      'paired': False},
+                           peer='127.0.0.1', headers={},
+                           api=SimpleNamespace(sessions=_Sessions(), origin=SimpleNamespace(
+                               local_host=lambda host: True)))
 
 
 class _Sessions:

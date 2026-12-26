@@ -43,8 +43,10 @@ def _session_req(body, scopes):
     sessions = _Sessions()
     req = SimpleNamespace(
         body=dict({'idempotency_key': 'k', 'harness_id': 'h', 'cwd': '/w'}, **body),
-        principal={'principal_id': 'p1', 'device_id': 'dev-a', 'scopes': scopes},
-        api=SimpleNamespace(sessions=sessions))
+        principal={'principal_id': 'p1', 'device_id': 'dev-a', 'scopes': scopes, 'paired': False},
+        peer='127.0.0.1', headers={},
+        api=SimpleNamespace(sessions=sessions, origin=SimpleNamespace(
+            local_host=lambda host: True)))
     return req, sessions
 
 

@@ -10,9 +10,12 @@ rebuilt (`force=True`) because its cache key — file count and whole-second
 mtime — cannot see an edit made in the same second.
 """
 
+import base64
 import fnmatch
 import json
+import logging
 import os
+import pickle
 import re
 import subprocess
 import sys
@@ -56,6 +59,25 @@ def path_key(path):
     """One key per directory on this machine: resolved links, case folded
     where the filesystem folds case (Windows)."""
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
+
+
+def known_key(path):
+    """`path_key`, or the text alone for a folder that may not be looked at: resolving one
+    on a network contacts its server, which may not answer."""
+    if folders.unlookable(os.path.normpath(path)):
+        return os.path.normcase(os.path.normpath(path))
+    return path_key(path)
+
+
+def inside(path, root):
+    """Is *path* *root* or inside it? The root decides what is looked at: under one that may
+    not be, both are compared as text; under a local one, a path that leads away is outside and
+    is not resolved."""
+    if folders.unlookable(os.path.normpath(root)):
+        return _within(os.path.normpath(path), os.path.normpath(root))
+    if folders.unlookable(os.path.normpath(path)):
+        return False
+    return _within(path_key(path), path_key(root))
 
 
 def portable_key(path):
@@ -198,41 +220,117 @@ def search(root_paths):
 #: for a whole request, however many folders it names
 WALK_SECONDS = 20.0
 SLOW = 'The folder did not answer in time. Nothing was saved.'
-NO_ANSWER = 'The folder search gave no readable answer. Nothing was saved.'
+NO_ANSWER = 'The folder gave no readable answer. Nothing was saved.'
 #: starts the answer's own line: anything may print on the child's output, a start-up file too
 _ANSWER = b'\x01archeus-walk:'
+#: the failure recorded for a repository whose folder does not answer
+SILENT = 'folder_not_answering'
+#: the folder answers, and reading the whole repository still did not end
+TOO_LONG = 'inspection_too_long'
+#: the whole inspection of a network repository
+#: ponytail: one figure for any size; make it grow with the tree if a large share never fits
+INSPECT_SECONDS = 120.0
 _PACKAGE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 _CHILD = ('import sys; sys.path.insert(0, sys.argv[1]); '
           'from archeus.core.world import inspection; inspection.child()')
 
 
-def walk(root_paths):
-    """`search` in a process of its own: a file call on a server that does not answer cannot
-    be stopped, and a thread stuck in one is never free again. A process can be given up on."""
+def apart(what, arg, seconds):
+    """`child`'s answer about *arg*, from a process of its own: a file call on a server that
+    does not answer cannot be stopped, and a thread stuck in one is never free again. A
+    process can be given up on: TimeoutError at the limit."""
     p = subprocess.Popen([sys.executable, '-I', '-c', _CHILD, _PACKAGE], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          creationflags=proc.no_window_flags)
     try:
-        out, err = p.communicate(json.dumps(list(root_paths)).encode('ascii'), WALK_SECONDS)
+        out, err = p.communicate(json.dumps([what, arg]).encode('ascii'), seconds)
     except subprocess.TimeoutExpired:
         p.kill()            # not waited for: stuck in the kernel, it ends when its call does
-        raise ValueError(SLOW) from None
+        raise TimeoutError(what) from None
     if p.returncode:
-        raise RuntimeError('the folder search failed: %s' % err.decode('utf-8', 'replace')[-500:])
+        raise RuntimeError('the folder %s failed: %s'
+                           % (what, err.decode('utf-8', 'replace')[-500:]))
     line = next((x for x in out.splitlines() if x.startswith(_ANSWER)), b'')
     try:
-        answer = json.loads(line[len(_ANSWER):])
+        return json.loads(line[len(_ANSWER):])
     except ValueError:
         raise ValueError(NO_ANSWER) from None
+
+
+def asked(what, arg):
+    """`apart` for a request a person made: a ValueError says why nothing came of it."""
+    try:
+        answer = apart(what, arg, WALK_SECONDS)
+    except TimeoutError:
+        raise ValueError(SLOW) from None
     if 'why' in answer:
         raise ValueError(answer['why'])
     return answer['found']
 
 
-def child():
+def called(fn, *args):
+    """fn(*args) from a process with the limit, its answer as JSON: TimeoutError, or
+    ValueError as *fn* raised. *fn* is a module's function."""
+    arg = base64.b64encode(pickle.dumps((fn, args))).decode('ascii')
+    answer = apart('call', arg, WALK_SECONDS)
+    if 'why' in answer:
+        raise ValueError(answer['why'])
+    return answer['found']
+
+
+def walk(root_paths):
+    """`search`, given up on at the limit."""
+    return asked('search', list(root_paths))
+
+
+def look(what, path):
+    """`head_revision` ('head') or `inspect` of a repository. One on a network folder is
+    looked at from a process of its own with a limit; a local one as it is."""
+    if not folders.unlookable(os.path.normpath(path)):
+        return head_revision(path) if what == 'head' else inspect(path)
     try:
-        answer = {'found': search(json.load(sys.stdin))}
+        answer = apart(what, path, WALK_SECONDS if what == 'head' else INSPECT_SECONDS)
+        if 'why' in answer:
+            raise ValueError(answer['why'])
+    except TimeoutError:
+        if what == 'inspect' and _answers(path):
+            raise Unreadable('%s: the folder answers, but reading the repository takes longer '
+                             'than %d seconds' % (TOO_LONG, INSPECT_SECONDS)) from None
+        raise Unreadable(SILENT) from None
+    except (OSError, RuntimeError, ValueError) as e:
+        if what != 'head':
+            raise                   # the worker records it as this inspection's failure
+        logging.getLogger('archeus.core').warning('HEAD of %s not read: %s', path, e)
+        raise Unreadable('head_unresolvable') from None
+    if 'unreadable' in answer:
+        raise Unreadable(answer['unreadable'])
+    return answer['found']
+
+
+def _answers(path):
+    try:
+        look('head', path)
+    except Unreadable as e:
+        return e.reason != SILENT
+    return True
+
+
+def child():
+    what, arg = json.load(sys.stdin)
+    try:
+        if what == 'mcp':
+            from ..application import loadable
+            got = loadable._sha(arg)
+        elif what == 'call':             # from the parent's own `called`
+            fn, args = pickle.loads(base64.b64decode(arg))
+            got = fn(*args)
+        else:
+            got = {'search': search, 'head': head_revision, 'inspect': inspect,
+                   'isdir': os.path.isdir}[what](arg)
+        answer = {'found': got}
+    except Unreadable as e:
+        answer = {'unreadable': e.reason}
     except ValueError as e:
         answer = {'why': str(e)}
     sys.stdout.write('\n%s%s\n' % (_ANSWER.decode(), json.dumps(answer)))

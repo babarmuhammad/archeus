@@ -112,7 +112,7 @@ def test_a_search_that_hangs_holds_up_no_other_write_and_ends_at_the_limit(
 
 @pytest.mark.parametrize('before, after, why', [
     ("print('a start-up file says hello', end=''); ", "; print('and goodbye')", None),
-    ('', '', 'The folder search gave no readable answer. Nothing was saved.')])
+    ('', '', 'The folder gave no readable answer. Nothing was saved.')])
 def test_what_else_the_search_prints_is_never_what_the_person_reads(
         core, tmp_path, monkeypatch, before, after, why):
     a = _repo(tmp_path / 'a')
