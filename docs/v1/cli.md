@@ -128,14 +128,14 @@ Exit codes: `0`, `1`, `2` as above; when deciding, `1` also means Core refused.
 archeus approve apr_01EXAMPLE allow --hash abc123 --note "looks right"
 ```
 
-## archeus session-policy
+## archeus sessionpolicy
 
-`archeus session-policy <mission-id|project-id> [auto|new]` shows or sets
+`archeus sessionpolicy <mission-id|project-id> [auto|new]` shows or sets
 [which session an attempt uses](missions.md#which-session-an-attempt-uses). A
 project's choice applies to missions created afterwards. Exit codes are the usual ones.
 
 ```
-archeus session-policy msn_01EXAMPLE new
+archeus sessionpolicy msn_01EXAMPLE new
 ```
 
 ## archeus verify

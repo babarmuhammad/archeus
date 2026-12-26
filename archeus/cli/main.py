@@ -29,7 +29,7 @@ DEFERRED = {}
 VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pair',
          'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
          'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate',
-         'session-policy')
+         'sessionpolicy')
 
 USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 run Archeus Core in the foreground (Ctrl+C stops it);
@@ -108,7 +108,7 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus handoff <session> --to <harness> [--account A] [--model M] [--effort E]
                                 continue a session in a new one on another harness or
                                 account, from what Archeus hands over
-       archeus session-policy <mission|project> [auto|new]
+       archeus sessionpolicy <mission|project> [auto|new]
                                 how attempts choose their session: `auto` (Archeus may
                                 keep it for a first correction) or `new` (never); with
                                 no value, show it
@@ -282,7 +282,7 @@ def _main(argv):
     if (verb == 'handoff' and args and opts is not None and opts.get('to')
             and set(opts) <= {'to', 'account', 'model', 'effort'}):
         return handoff(args[0], opts)
-    if (verb == 'session-policy' and len(args) in (1, 2) and args[0].startswith(('msn_', 'prj_'))
+    if (verb == 'sessionpolicy' and len(args) in (1, 2) and args[0].startswith(('msn_', 'prj_'))
             and args[1:] in ([], ['auto'], ['new'])):
         return session_policy(*args)
     print(_usage(verb), file=sys.stderr)

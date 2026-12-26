@@ -188,9 +188,9 @@ def test_the_command_line_shows_and_sets_it_and_keeps_the_other_preferences(tc, 
             break
         seen = now
         time.sleep(1)
-    assert cli.main(['session-policy', mid]) == 0
+    assert cli.main(['sessionpolicy', mid]) == 0
     assert 'auto' in capsys.readouterr().out
-    assert cli.main(['session-policy', mid, 'new']) == 0
+    assert cli.main(['sessionpolicy', mid, 'new']) == 0
     assert 'always a new session' in capsys.readouterr().out
     got = tc.http('GET', '/v1/missions/%s' % mid).json()['resource_preferences']
     assert (got['session_policy'], got['forbidden_harnesses']) == ('new', ['fake'])

@@ -381,7 +381,6 @@ class ExecutionManager:
             permitted = resources.terms_permit(r, adapter)
             t = rows.get(r, entities.Task, e.task_id).entity
             account = rows.get(r, entities.Account, e.account_id) if e.account_id else None
-            home = X.home_of(_Rows(r), e)
         if not permitted:
             self._do(X.refuse, execution_id=e.id, reason='provider terms do not permit it',
                      stop_reason='binding')
@@ -456,6 +455,7 @@ class ExecutionManager:
         head = self.node.git_head(workdir) if not isolated and (judged or based) else None
         checked_here = judged and head is not None
         with self.db.read() as r:
+            home = X.home_of(_Rows(r), e)
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
             text = self._brief(r, e, m, t, checked_here)

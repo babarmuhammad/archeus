@@ -138,7 +138,7 @@ missions wait for capacity, the one with the higher **Priority** goes first.
 
 When a task's check fails, Archeus tries again. You choose how that attempt
 starts, under **Set routing preferences…** (a project has the same choice under
-**Defaults**, and `archeus session-policy` sets either):
+**Defaults**, and `archeus sessionpolicy` sets either):
 
 - **Archeus decides** (`auto`, the default). The first correction may continue
   the session of the attempt that just ended. Every other attempt starts fresh.
