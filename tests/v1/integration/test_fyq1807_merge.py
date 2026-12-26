@@ -1097,3 +1097,57 @@ def test_attributes_appearing_as_the_merge_is_foreseen_start_no_driver(core, tmp
     monkeypatch.setattr(subprocess, 'run', run)
     preview(core, rid, tree)
     assert raced and not ran.exists()
+
+
+# ── attributes that exist only on this computer ──
+
+RULE = '*.txt eol=crlf\n'
+
+
+def _theirs_in_a_folder(core, tmp_path, **kw):
+    return make(core, tmp_path, files={'a.txt': 'a\n'}, theirs={'sub/x.txt': 'theirs\n'}, **kw)
+
+
+@pytest.mark.parametrize('where', ['local', 'relative', 'worktree'])
+def test_refused_rules_in_the_repositorys_own_attributes_file(core, tmp_path, where):
+    person, main, side, rid = _theirs_in_a_folder(core, tmp_path)
+    write(tmp_path, 'own.attrs', RULE)
+    value = '../own.attrs' if where == 'relative' else (tmp_path / 'own.attrs').as_posix()
+    if where == 'worktree':
+        person.git(main, 'config', 'extensions.worktreeConfig', 'true')
+        person.git(side, 'config', '--worktree', 'core.abbrev', '12')    # each needs the file
+    person.git(main, 'config', *(['--worktree'] if where == 'worktree' else []),
+               'core.attributesFile', value)
+    refused(core, person, main, rid, 'core.attributesFile')
+
+
+@pytest.mark.parametrize('name, hidden', [('.gitattributes', True), ('.gitattributes', False),
+                                          ('sub/.gitattributes', True)])
+def test_refused_rules_in_an_attributes_file_git_does_not_track(core, tmp_path, name, hidden):
+    person, main, _side, rid = _theirs_in_a_folder(core, tmp_path)
+    if hidden:
+        write(main, '.git/info/exclude', '.gitattributes\n')
+    write(main, name, '*.txt filter=up\n')
+    refused(core, person, main, rid, name)
+
+
+def test_refused_an_edited_attributes_file_that_git_tracks(core, tmp_path):
+    person, main, _side, rid = _theirs_in_a_folder(core, tmp_path, attrs='# none\n')
+    write(main, '.gitattributes', RULE)
+    refused(core, person, main, rid, 'uncommitted changes')
+
+
+@pytest.mark.parametrize('what', ['absent', 'harmless file', 'harmless untracked',
+                                  'rules elsewhere'])
+def test_attributes_that_cannot_change_what_is_written_do_not_refuse(core, tmp_path, what):
+    person, main, _side, rid = _theirs_in_a_folder(core, tmp_path)
+    if what in ('absent', 'harmless file'):
+        if what == 'harmless file':
+            write(tmp_path, 'own.attrs', '*.txt linguist-generated\n')
+        person.git(main, 'config', 'core.attributesFile', (tmp_path / 'own.attrs').as_posix())
+    elif what == 'harmless untracked':
+        write(main, 'sub/.gitattributes', '*.txt linguist-generated\n')
+    else:                                   # a folder the merge writes nothing into
+        write(main, 'other/.gitattributes', RULE)
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'

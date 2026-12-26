@@ -1651,6 +1651,31 @@ class LocalNode:
         return values, files, conditional
 
     @staticmethod
+    def attributes_text(folder, value):
+        """The text of the attributes file *value* as git in *folder* would find it: '' when
+        there is none, None when it cannot be read safely."""
+        if value.lower() in ('', 'nul', '/dev/null'):
+            return ''
+        if value.startswith('~/'):
+            env = _person_env()
+            value = os.path.join(env.get('HOME') or env.get('USERPROFILE') or '', value[2:])
+        path = os.path.join(folder, value)
+        # looking at a share or a device could sign in to a server or never return
+        if value.startswith(('~', '%')) or path.replace('\\', '/').startswith('//'):
+            return None
+        try:
+            _reparse_free(path)
+            st = os.stat(path)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 1 << 20:
+                return None
+            with open(path, 'rb') as f:
+                return f.read().decode('utf-8', 'replace')
+        except FileNotFoundError:
+            return ''
+        except OSError:
+            return None
+
+    @staticmethod
     def git_merge(workdir, rev, message):
         """Merge commit *rev* into the branch checked out in *workdir* as Archeus
         (§12.4): ('merged', head) or ('conflict', paths); a conflict is aborted

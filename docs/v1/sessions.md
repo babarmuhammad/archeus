@@ -321,6 +321,9 @@ or system settings take in a file under a condition (`includeIf`), Archeus canno
 tell whether it holds here: it refuses when that file sets line endings or an
 attributes file, takes in another file, or cannot be read.
 A file that is not there is skipped, as git skips it.
+It also refuses when the repository's own `core.attributesFile`, or a
+`.gitattributes` that git does not track in or above a folder the merge writes
+into, has such rules.
 
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The

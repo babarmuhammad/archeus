@@ -289,6 +289,36 @@ def _would_write_otherwise(path, tree, names, settings):
     return None
 
 
+def _sets_how(text):
+    """Whether the attributes *text* has a rule that changes what is written or merged."""
+    return any(not line.lstrip().startswith('#') and any(
+        w.lstrip('-!').split('=')[0] in ATTRIBUTES + ('merge', 'binary')
+        for w in line.split()[1:]) for line in text.splitlines())
+
+
+def _rules_in(folder, value):
+    """`_sets_how` of the attributes file *value*, and true of one that cannot be read."""
+    from ...node.local import LocalNode
+    text = LocalNode.attributes_text(folder, value)
+    return text is None or _sets_how(text)
+
+
+def _untracked_rules(path, written, names):
+    """The first attributes file git does not track, in or above a folder the merge writes
+    into, with such rules. Only those folders are looked at."""
+    tracked = {_as_windows(n) for n in names}
+    folders = {''}
+    for letter, name in written:
+        if letter != 'D':
+            parts = name.split('/')[:-1]
+            folders.update('/'.join(parts[:k]) + '/' for k in range(1, len(parts) + 1))
+    for folder in sorted(folders):
+        name = folder + '.gitattributes'
+        if _as_windows(name) not in tracked and _rules_in(path, name):
+            return name
+    return None
+
+
 def _own_settings(path):
     """Ask the person's git for what Core's git does not read: their line endings are
     passed on to this request's calls where the repository sets none, and attributes of
@@ -304,18 +334,21 @@ def _own_settings(path):
                        'sets line endings or an attributes file, takes in another file, or '
                        'cannot be read. Archeus cannot tell whether it applies here: merge in '
                        'a terminal.')
-    for text in files:
-        for line in text.splitlines():
-            if not line.lstrip().startswith('#') and any(
-                    w.lstrip('-!').split('=')[0] in ATTRIBUTES + ('merge', 'binary')
-                    for w in line.split()[1:]):
-                raise _Refused('One of your own git attributes files (global or system) sets '
-                               'how files are written or merged. Archeus does not apply it: '
-                               'merge in a terminal.')
-    repo = {}
-    for entry in _names(_git(path, 'config', '-z', '--list')):
+    if any(_sets_how(text) for text in files):
+        raise _Refused('One of your own git attributes files (global or system) sets how files '
+                       'are written or merged. Archeus does not apply it: merge in a terminal.')
+    repo, named = {}, ''
+    # with the scope: Core's own pins are in the list too, and would hide the repository's
+    listed = _names(_git(path, 'config', '-z', '--show-scope', '--list'))
+    for scope, entry in zip(listed[::2], listed[1::2]):
         key, sep, value = entry.partition('\n')
         repo[key] = value if sep else 'true'
+        if key == 'core.attributesfile' and scope != 'command':
+            named = value
+    if _rules_in(path, named):
+        raise _Refused('This repository\'s core.attributesFile names a file that sets how files '
+                       'are written or merged, or cannot be read. Archeus does not apply it: '
+                       'merge in a terminal.')
     pins = []
     for key in ('core.autocrlf', 'core.eol'):
         if key in values and key not in repo:
@@ -408,10 +441,10 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     if not into:
         raise _Refused('The main worktree is not on a branch (detached HEAD).')
     return _in_session(main, 'the main worktree', lambda: _judged(
-        trees, main, source, into, branch, executions, missions, full))
+        trees, main, source, into, branch, executions, missions, shown, full))
 
 
-def _judged(trees, main, source, into, branch, executions, missions, full):
+def _judged(trees, main, source, into, branch, executions, missions, shown, full):
     refs = dict(line.split(' ', 1)[::-1] for line in _git(
         main['path'], 'for-each-ref', '--format=%(objectname) %(refname)',
         'refs/heads/' + into, 'refs/heads/' + (branch or into)).splitlines())
@@ -469,6 +502,11 @@ def _judged(trees, main, source, into, branch, executions, missions, full):
     if way:
         raise _Refused('A file of yours that git does not track is in the way: %s. Move it '
                        'first.' % way)
+    own = _untracked_rules(main['path'], written, names)
+    if own:
+        raise _Refused('An attributes file that git does not track sets how files are written '
+                       'or merged, or cannot be read: %s. Archeus does not apply it: merge in a '
+                       'terminal.' % shown(own))
     theirs = set(_names(_git(main['path'], 'diff', '--name-only', '--no-renames', '-z', base,
                              head, '--')))
     both = [n for n in _names(_git(main['path'], 'diff', '--name-only', '--no-renames', '-z',
