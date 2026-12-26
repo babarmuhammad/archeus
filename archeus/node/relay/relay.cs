@@ -48,6 +48,7 @@ static class Relay
     const int Streams = 8;              // as pipe_transport.MAX_STREAMS
     const int Connections = 32;         // accepted at once; the rest wait in the backlog
     const int Pending = 8 << 20;        // of one answer, held for a CLI that is not reading it
+    const int Look = 1000 * 1000;       // microseconds one wait for the CLI's bytes lasts
 
     [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
@@ -75,6 +76,12 @@ static class Relay
     // fromCore and toCore are the same handle for a pipe; two for the test's standard streams.
     internal static int Run(IntPtr fromCore, IntPtr toCore, string path, string[] command)
     {
+        // the system would look for a bare name, and run a batch file through cmd.exe, where an
+        // argument can carry a second command
+        string program = command[0];
+        if (program.Length < 4 || program[1] != ':' || (program[2] != '\\' && program[2] != '/')
+            || !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            return Fail("program");
         input = fromCore;
         output = toCore;
         string stage = "handle";
@@ -95,8 +102,9 @@ static class Relay
             stage = "start";
             var arguments = new StringBuilder();
             for (int i = 1; i < command.Length; i++) arguments.Append(Quote(command[i])).Append(' ');
-            var start = new ProcessStartInfo(command[0], arguments.ToString()) { UseShellExecute = false };
-            start.EnvironmentVariables["ANTHROPIC_UNIX_SOCKET"] = path;
+            var start = new ProcessStartInfo(program, arguments.ToString()) { UseShellExecute = false };
+            // inherited as it is: ProcessStartInfo's own list throws on Path beside PATH
+            Environment.SetEnvironmentVariable("ANTHROPIC_UNIX_SOCKET", path);
             using (var child = Process.Start(start))
             {
                 child.WaitForExit();            // ending resets what is still open
@@ -248,7 +256,7 @@ static class Relay
         {
             lock (table)
                 while (connections >= Connections) Monitor.Wait(table);
-            Socket socket;
+            Socket socket = null;
             try
             {
                 socket = listener.Accept();
@@ -256,6 +264,7 @@ static class Relay
             }
             catch (SocketException)             // one that was gone before it was taken
             {
+                if (socket != null) socket.Close();
                 Thread.Sleep(10);
                 continue;
             }
@@ -282,8 +291,14 @@ static class Relay
             try
             {
                 int n;
-                while ((n = socket.Receive(buffer)) > 0)
+                while (true)
+                {
+                    // never a read that simply blocks: on a socket file one now and then misses
+                    // that the CLI closed, and its place would be lost. Waiting anew finds it.
+                    while (!socket.Poll(Look, SelectMode.SelectRead)) { }
+                    if ((n = socket.Receive(buffer)) <= 0) break;
                     if (!(id != 0 || Opened()) || !Send(Data, id, buffer, n)) break;
+                }
                 if (n == 0 && id != 0) Send(End, id, null, 0);
             }
             catch (SocketException) { Fail(); }
@@ -295,7 +310,10 @@ static class Relay
             }
         }
 
-        // the stream starts with its first byte, and waits while the wire has no place
+        // the stream starts with its first byte, and waits while the wire has no place.
+        // A request the CLI gives up while it waits still goes to Core: on a socket file a close
+        // looks like a half-close (both hang up, neither has an error) until something is written
+        // to it, and nothing but Core's answer may be.
         bool Opened()
         {
             while (true)

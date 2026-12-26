@@ -105,6 +105,16 @@ def test_the_program_is_built_once_and_checked_before_every_use(home, monkeypatc
 
 
 @needs_compiler
+@pytest.mark.parametrize('added', ['relay.exe.config', 'other'])
+def test_a_built_folder_holding_anything_else_is_refused(home, added):
+    exe = R.relay_program()
+    with open(os.path.join(os.path.dirname(exe), added), 'wb') as f:
+        f.write(b'<configuration/>')
+    with refused('relay_program'):
+        R.relay_program()
+
+
+@needs_compiler
 def test_a_build_without_its_record_is_refused_and_not_written_over(home):
     exe = R.relay_program()
     os.remove(exe + '.sha256')
@@ -187,12 +197,13 @@ def relay(harness):
     """start(*child arguments) -> the relay process; its stderr is what the child says."""
     procs, folders = [], []
 
-    def start(*args, serve=None, streams=8):
+    def start(*args, serve=None, streams=8, env=None):
         folder = tempfile.mkdtemp()     # short: a socket path holds about 107 bytes
         folders.append(folder)
         proc = subprocess.Popen(
             [harness, os.path.join(folder, 's'), sys.executable, CHILD, *args],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            env=env)
         procs.append(proc)
         proc.said = []
         proc.listener = threading.Thread(
@@ -223,6 +234,17 @@ def relay(harness):
             f.close()
     for folder in folders:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def both_opened(proc):
+    """Reads what the relay sends, with no `Channel`, until both of its requests are in."""
+    got, opened = b'', 0
+    while opened < 2:
+        got += os.read(proc.stdout.fileno(), 65536)
+        while len(got) >= P.HEADER.size:
+            kind, _, size = P.HEADER.unpack(got[:P.HEADER.size])
+            opened += kind == P.OPEN
+            got = got[P.HEADER.size + size:]
 
 
 def reports(proc, code=0):
@@ -333,16 +355,11 @@ def test_the_pipes_end_cuts_every_open_connection(relay):
 
 @needs_compiler
 @pytest.mark.parametrize('frame', [(9, 1, b''), (P.OPEN, 1, b''), (P.DATA, 9, b'x'),
-                                   (P.END, 1, b'x'), (P.DATA, 1, b'x' * (P.MAX_FRAME + 1))])
+                                   (P.END, 1, b'x'), (P.DATA, 1, b''),
+                                   (P.DATA, 1, b'x' * (P.MAX_FRAME + 1))])
 def test_bytes_that_are_no_frame_end_the_pipe_and_cut_all(relay, frame):
     proc = relay('two')
-    got, opened = b'', 0
-    while opened < 2:                   # both requests are in
-        got += os.read(proc.stdout.fileno(), 65536)
-        while len(got) >= P.HEADER.size:
-            kind, _, size = P.HEADER.unpack(got[:P.HEADER.size])
-            opened += kind == P.OPEN
-            got = got[P.HEADER.size + size:]
+    both_opened(proc)
     kind, sid, payload = frame
     try:
         Stream(proc).write(P.HEADER.pack(kind, sid, len(payload)) + payload)
@@ -434,6 +451,77 @@ def test_the_exit_code_and_the_arguments_come_through(relay):
     args = ['two words', 'a"quote', 'ends\\', '', 'back\\"slash']
     got = reports(relay('exit', '37', *args), code=37)
     assert got['args']['args'] == args
+
+
+@needs_compiler
+def test_closes_at_any_moment_cost_no_place(relay):
+    """A read that simply blocks misses about one close in 300 made as it begins."""
+    def serve(rfile, write, abort):
+        read_request(rfile)
+        write(b'ok')
+    assert_whole(reports(relay('quick-closes', '6000', serve=serve))['late'], b'ok')
+
+
+@needs_compiler
+def test_a_reader_that_keeps_up_gets_more_than_one_connection_may_hold(relay):
+    def serve(rfile, write, abort):
+        read_request(rfile)
+        for _ in range(20):             # 20 MiB, never much of it unread
+            write(b'x' * (1 << 20))
+            time.sleep(0.05)
+    assert_whole(reports(relay('one', 'long', '1', serve=serve))['one'], b'x' * (20 << 20))
+
+
+@needs_compiler
+def test_a_request_the_cli_has_finished_sending_ends_for_core_too(relay):
+    seen = []
+
+    def serve(rfile, write, abort):
+        seen.append(rfile.read())       # all of it: nothing here counts the bytes
+        write(b'ok')
+    assert_whole(reports(relay('sent-all', serve=serve))['one'], b'ok')
+    assert seen == [b'word 3\nwww']
+
+
+@needs_compiler
+def test_core_learns_of_the_pipes_end_while_the_cli_still_runs(relay):
+    proc = relay('stays')
+    both_opened(proc)
+    Stream(proc).write(P.HEADER.pack(9, 1, 0))
+    since = time.monotonic()
+    while os.read(proc.stdout.fileno(), 65536):
+        pass
+    assert time.monotonic() - since < 4     # the child stays for 8 s
+    assert reports(proc)['a']['how'] == 'broken'
+
+
+@needs_compiler
+def test_names_in_the_environment_that_differ_only_in_case_do_not_stop_the_start(relay):
+    env = dict(os.environ, Path=os.environ['PATH'])
+    assert {'PATH', 'Path'} <= set(env)
+    assert reports(relay('exit', '7', env=env), code=7)['args']
+
+
+@needs_compiler
+@pytest.mark.parametrize('program', ['bare', 'relative', 'batch', 'rootless'])
+def test_only_a_full_path_to_a_program_is_started(harness, tmp_path, program):
+    mark = tmp_path / 'started'
+    batch = tmp_path / 'child.cmd'
+    batch.write_text('echo 1 > "%s"\n' % mark)
+    cmd = os.path.join(os.environ['SystemRoot'], 'System32', 'cmd.exe')
+    command = {'bare': ['cmd.exe', '/c', str(batch)],
+               'relative': [os.path.relpath(cmd, os.path.splitdrive(cmd)[0] + os.sep),
+                            '/c', str(batch)],
+               'rootless': [os.path.splitdrive(cmd)[1], '/c', str(batch)],
+               'batch': [str(batch)]}[program]
+    folder = tempfile.mkdtemp()
+    try:
+        r = subprocess.run([harness, os.path.join(folder, 's'), *command], input=b'',
+                           cwd=os.path.splitdrive(cmd)[0] + os.sep, capture_output=True,
+                           timeout=WAIT)
+        assert r.returncode == 250 and not mark.exists() and not os.listdir(folder)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @needs_compiler

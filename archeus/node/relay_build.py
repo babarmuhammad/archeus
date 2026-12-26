@@ -18,7 +18,7 @@ from . import staging
 from .isolation import IsolationUnavailable
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relay', 'relay.cs')
-SOURCE_SHA256 = '80b99b59193e4d17407c050663189472d0d2d1301dde8114b1ebf48d41cb6907'
+SOURCE_SHA256 = 'ebf7ec91f47c6ef445f2641684b6a23166d5174f550341d65a56ab7ac028be67'
 PROGRAM = 'relay.exe'
 RECORD = PROGRAM + '.sha256'
 BUILD_S = 120
@@ -77,6 +77,9 @@ def _checked(folder):
     try:
         staging._plain(folder)
         staging._entry(program, False)
+        if sorted(os.listdir(folder)) != sorted((PROGRAM, RECORD)):
+            # a relay.exe.config beside it would change how the program runs
+            raise staging.StageError('it holds something besides the program and its record')
         with open(os.path.join(folder, RECORD), encoding='ascii') as f:
             written = f.read()
         if staging._sha(program) != written:

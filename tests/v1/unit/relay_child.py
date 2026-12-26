@@ -5,6 +5,7 @@ import ctypes as c
 import hashlib
 import json
 import os
+import random
 import select
 import socket
 import sys
@@ -19,7 +20,11 @@ def connect():
     s = socket.socket(1, socket.SOCK_STREAM)
     s.settimeout(None)
     address = (1).to_bytes(2, 'little') + path.ljust(108, b'\0')
-    if ws.connect(s.fileno(), address, len(address)):
+    for _ in range(200):
+        if not ws.connect(s.fileno(), address, len(address)):
+            break
+        time.sleep(0.01)
+    else:
         raise OSError(c.get_last_error(), 'connect')
     return s
 
@@ -105,6 +110,27 @@ def main(mode, *rest):
         late.settimeout(None)
         idle.pop().close()
         answer('late', late)
+    elif mode == 'quick-closes':    # then every place but one is taken, and one request more
+        for _ in range(int(rest[0])):
+            s = connect()
+            until = time.perf_counter() + random.random() * 0.0004
+            while time.perf_counter() < until:
+                pass
+            s.close()
+        time.sleep(2)
+        idle = [connect() for _ in range(31)]
+        late = ask('late', 1)
+        if select.select([late], [], [], 8)[0]:
+            answer('late', late)
+        else:
+            say(name='late', how='not answered', bytes=0, sha='')
+    elif mode == 'sent-all':
+        s = ask('word', 3)
+        s.shutdown(socket.SHUT_WR)
+        answer('one', s)
+    elif mode == 'stays':
+        together(('a', ('aaaa', 100)), ('b', ('bbbb', 100)))
+        time.sleep(8)
     elif mode == 'gives-up':
         s = ask('forever', 1)
         recv(s)

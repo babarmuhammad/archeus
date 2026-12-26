@@ -9,9 +9,19 @@ static class Harness
     [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
     [DllImport("kernel32.dll")] static extern bool SetStdHandle(int which, IntPtr handle);
 
+    [DllImport("kernelbase.dll")] static extern bool CompareObjectHandles(IntPtr a, IntPtr b);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
     static int Main(string[] args)
     {
         IntPtr input = GetStdHandle(-10), output = GetStdHandle(-11);
+        // .NET starts with a second, inheritable handle of standard output, which would keep Core
+        // from seeing the pipe end and reach the child. The product's pipe is no standard handle.
+        for (int value = 4; value < 0x10000; value += 4)
+        {
+            IntPtr other = new IntPtr(value);
+            if (other != output && CompareObjectHandles(other, output)) CloseHandle(other);
+        }
         SetStdHandle(-10, GetStdHandle(-12));
         SetStdHandle(-11, GetStdHandle(-12));
         Environment.SetEnvironmentVariable("HARNESS_IN", input.ToInt64().ToString());
