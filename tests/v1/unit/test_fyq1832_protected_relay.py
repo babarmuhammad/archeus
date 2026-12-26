@@ -322,10 +322,14 @@ def _long_home(path):
     path.host.root = 'x' * 200
 
 
+def _fails_at(step):
+    return lambda path: setattr(path.host, 'fail', step)
+
+
 REFUSALS = {
     'an access entry': _writer_refuses, 'the relay': _relay_changed,
     'serving the pipe': _serve_refuses, 'the socket path': _long_home,
-    **{step: (lambda step: lambda path: setattr(path.host, 'fail', step))(step)
+    **{step: _fails_at(step)
        for step in ('create_profile', 'create_suspended', 'is_in_job', 'resume')},
     'the program': None,
 }
