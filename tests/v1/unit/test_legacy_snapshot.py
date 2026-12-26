@@ -13,10 +13,12 @@ import pytest
 from archeus.cli import main as cli
 from archeus.infra.artifacts import store
 from archeus.legacy import inventory, secrets, snapshot
-from v1.legacy_home import FAKE_KEY, LegacyHome, write
+from v1.legacy_home import FAKE_KEY, HOME_FILES, LegacyHome, write
 from v1.unit.test_legacy_secrets import BEARER, PEM, PLAIN, TOKEN
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+#: the settings under the app's earlier name, which only the fixture may spell
+OLD = next(n for n in HOME_FILES if n.startswith('.claude/claude') and n.endswith('.json'))
 
 
 @pytest.fixture
@@ -117,7 +119,7 @@ def plant(legacy):
                      'provider_api_key': FAKE_KEY, 'otel_headers': 'h=' + PLAIN,
                      'providers': [{'id': 'p', 'api_key': PLAIN,
                                     'gateway_target_api_key': PLAIN}]})
-    write(at(legacy, '.claude', 'claudectl.json'), j({'omniroute_api_key': PLAIN}).encode())
+    write(at(legacy, *OLD.split('/')), j({'omniroute_api_key': PLAIN}).encode())
     write(at(legacy, '.claude', 'archeus.json.corrupt-20260101'), j({'api_key': PLAIN}).encode())
     write(at(legacy, '.claude', '.credentials.json'), TOKEN.encode())
     write(graph_of(legacy), j({'entities': [{'type': 'lesson', 'name': TOKEN, 'pem': PEM}],
@@ -153,7 +155,7 @@ def test_no_planted_key_is_in_any_blob_manifest_output_or_log(legacy, capsys, ca
     by = items(m)
     changed = {p for p, i in by.items() if i['classification'] == 'redacted'}
     assert changed == {
-        at(legacy, '.claude', 'archeus.json'), at(legacy, '.claude', 'claudectl.json'),
+        at(legacy, '.claude', 'archeus.json'), at(legacy, *OLD.split('/')),
         graph_of(legacy), graph_of(legacy, 1),
         at(legacy, '.archeus', 'memory', 'worklog.json', project=0),
         at(legacy, '.archeus', 'plan-latest.md', project=0),
@@ -437,7 +439,7 @@ def test_a_file_that_had_to_be_copied_and_was_not_is_said_with_why(legacy, capsy
     said = take(legacy, capsys)[2]
     lines = [x for x in said.splitlines() if x.startswith('not copied: ')]
     assert [x for x in lines if x.endswith('project1/notes/old.md  not UTF-8 text')]
-    assert [x for x in lines if 'claudectl.json' in x and 'parse' in x]
+    assert [x for x in lines if OLD.split('/')[-1] in x and 'parse' in x]
     assert not [x for x in lines if 'transcript' in x or '.jsonl' in x]     # D is never meant to be
 
 
