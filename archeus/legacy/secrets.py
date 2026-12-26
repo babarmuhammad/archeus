@@ -8,7 +8,7 @@ import json
 import json.decoder
 import re
 
-from ..core.redact import redact, redact_json
+from ..core.redact import SECRET, redact, redact_json
 
 #: the old settings' secret fields, at any depth (providers, the `_unknown` bucket)
 NAMES = frozenset({'api_key', 'gateway_target_api_key', 'provider_api_key',
@@ -76,16 +76,21 @@ def _edits(old, new, at, path, out):
         out.append((False, at, new, path or '$'))
 
 
-def _drop_named(value):
+def _mask_named(value, settings, hidden=False):
+    """*value* with whatever stands under a secret name masked, numbers too:
+    `redact_json` only reads strings. Its own test says which names are secret."""
     if isinstance(value, dict):
-        return {k: MASK if k in NAMES and v else _drop_named(v) for k, v in value.items()}
-    return [_drop_named(v) for v in value] if isinstance(value, list) else value
+        return {k: MASK if settings and k in NAMES and v else
+                _mask_named(v, settings, hidden or bool(SECRET.search(k + ': x')))
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [_mask_named(v, settings, hidden) for v in value]
+    kept = not hidden or value is None or isinstance(value, bool) or value == ''
+    return value if kept else MASK
 
 
 def _clean_json(text, document, settings):
-    new = redact_json(document)
-    if settings:
-        new = _drop_named(new)
+    new = _mask_named(redact_json(document), settings)
     edits = []
     _edits(document, new, (), '', edits)
     if not edits:

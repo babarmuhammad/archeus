@@ -103,3 +103,18 @@ def test_pieces_are_the_exact_bytes_of_the_stored_file():
     assert secrets.pieces('memory-graph', b'{"entities": [') == ('corrupt', [])
     assert secrets.pieces('worklog', b'{}') == ('corrupt', [])
     assert secrets.pieces('memory-graph', b'{"schema_version": 4, "entities": []}') == ('newer', [])
+
+
+@pytest.mark.parametrize('settings', (False, True))
+def test_whatever_stands_under_a_secret_name_is_masked_numbers_too(settings):
+    value = {'password': 12345678, 'token': 998877665544, 'secret': {'a': [1.5, 'x y', None, True]},
+             'pin': 4321, 'api_key': [7], 'max_tokens': 5000, 'tokens_in': 12, 'spin': 2,
+             'secret_flag': None}
+    out, where = cleaned(value, settings=settings)
+    got = json.loads(out)
+    for piece in ('12345678', '998877665544', '4321', '1.5', 'x y'):
+        assert piece not in out
+    assert got['password'] == got['token'] == got['pin'] == secrets.MASK
+    assert (got['max_tokens'], got['tokens_in'], got['spin']) == (5000, 12, 2)
+    assert got['secret']['a'][2:] == [None, True]
+    assert {'field': 'password'} in where
