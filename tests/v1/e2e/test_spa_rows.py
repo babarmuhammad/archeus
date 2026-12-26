@@ -31,7 +31,7 @@ import pytest
 from .conftest import wait
 from .motion import advance, freeze, frames, hear, running_animations, settle
 from .test_spa_copy import DEPLOY
-from .test_spa_halo import _running
+from .test_spa_halo import _progress_settled, _running
 from .test_spa_marker import FENCE, _frame, _heard
 from .test_spa_p16 import Checks, _go, _mission, _open, _settled
 from .test_spa_p18 import slow  # noqa: F401 (a fixture)
@@ -314,6 +314,8 @@ def test_a_running_attempt_pulses_its_mission_row_once(browser, slow):  # noqa: 
     mid = _mission(slow, 'Pulse')
     ex = _running(slow, mid)
     other = _mission(slow, 'Beside it')
+    for x in (ex, _running(slow, other)):        # a progress frame just before the fence would
+        _progress_settled(slow, x['id'])         # pulse the row, and the fence would find it taken
     context, page, errors = _open(browser, slow)
     freeze(page)
     _go(page, '#/work')
