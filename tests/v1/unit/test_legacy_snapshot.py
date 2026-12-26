@@ -37,9 +37,10 @@ def args(legacy, what='snapshot'):
 
 
 def take(legacy, capsys):
-    """(the sha the command printed, the manifest, what it said)"""
+    """(the sha the command printed, the manifest, what it said, stderr included)"""
     assert cli.main(args(legacy)) == 0
-    said = capsys.readouterr().out
+    got = capsys.readouterr()
+    said = got.out + got.err
     sha = said.split()[1]
     return sha, json.loads(store.get(sha)), said
 
@@ -574,3 +575,45 @@ def test_a_folder_swapped_for_a_link_after_the_walk_is_not_followed_out(name, le
     assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
     assert not {'blob', 'sha256'} & set(item)
     assert not store.intact(hashed(b'outside the source'))
+
+
+def rot_the_copy_of(monkeypatch, wanted):
+    """Damage the blob of the bytes *wanted* picks, right after it is stored."""
+    real = store.put
+
+    def put(data, home=None):
+        sha = real(data, home)
+        if wanted(data):
+            with open(store.path_for(sha, home), 'ab') as f:
+                f.write(b'rot')
+        return sha
+    monkeypatch.setattr(store, 'put', put)
+
+
+def test_a_record_piece_that_does_not_read_back_leaves_no_snapshot(legacy, capsys, monkeypatch):
+    record = b'{"name":"a"}'
+    write(graph_of(legacy), b'{"entities":[%s]}' % record)
+    rot_the_copy_of(monkeypatch, lambda data: data == record)
+    assert cli.main(args(legacy)) == 1
+    assert 'read back' in capsys.readouterr().err
+    assert stored_snapshots() == []
+
+
+def test_a_manifest_that_does_not_read_back_is_not_handed_out(legacy, capsys, monkeypatch):
+    rot_the_copy_of(monkeypatch, lambda data: snapshot.KIND.encode() in data)
+    assert cli.main(args(legacy)) == 1
+    out = capsys.readouterr()
+    assert 'manifest did not read back' in out.err and not out.out
+
+
+def test_a_file_swapped_between_the_look_and_the_open_is_not_copied(legacy, capsys,
+                                                                    monkeypatch):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    other = os.path.join(legacy.root, 'elsewhere.md')
+    write(other, b'another file')
+    real = inventory._open_read
+    monkeypatch.setattr(inventory, '_open_read', lambda p: real(
+        other if os.path.normpath(p) == plan else p))
+    item = items(take(legacy, capsys)[1])[plan]
+    assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
+    assert not store.intact(hashed(b'another file'))
