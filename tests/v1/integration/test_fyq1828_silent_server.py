@@ -17,7 +17,7 @@ from archeus.core.application import errors
 from archeus.core.domain import ids
 from archeus.core.homes import Homes
 from archeus.core.world import inspection, merge
-from archeus.core.world.worker import backoff
+from archeus.core.world.worker import WORLD_POLL_S, World, backoff
 from archeus.infra import folders
 from v1.integration.test_world import Harness
 from v1.judge.http import TempCore
@@ -78,14 +78,17 @@ class Server:
 
 
 @pytest.fixture
-def srv(tmp_path, monkeypatch):
-    server = Server(tmp_path, monkeypatch)
-    yield server
-    server.release.set()
+def srv(tmp_path):
+    with pytest.MonkeyPatch.context() as mp:     # its own: `answers` undoes only this one
+        server = Server(tmp_path, mp)
+        yield server
+        server.release.set()
 
 
 @pytest.fixture
-def core(archeus_home):
+def core(archeus_home, monkeypatch):
+    # no world pass: one under way when a folder turns network would still be reading it
+    monkeypatch.setattr(World, 'pass_once', lambda self: {'changed': False})
     c = TempCore(archeus_home).start()
     yield c
     c.stop()
@@ -251,6 +254,12 @@ def test_a_silent_repository_is_unreadable_and_the_others_are_inspected(h, srv, 
     assert h.repo(away.repository_id).architecture_state == 'CONSISTENT'
     [done] = [i for i in h.inspections(away.repository_id) if i.state == 'COMPLETED']
     assert done.languages and done.payload_sha256
+
+    away.commit('more', {'added.py': 'import os\n'})      # the next one is compared with it
+    h.clock.skipped += WORLD_POLL_S + 1
+    h.pump()
+    _first, second = [i for i in h.inspections(away.repository_id) if i.state == 'COMPLETED']
+    assert second.diff_from_previous['files_added'] == 1
 
 
 def test_an_inspection_that_does_not_answer_fails_after_the_others(h, srv, monkeypatch):
