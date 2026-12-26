@@ -112,7 +112,9 @@ def test_the_relay_that_could_not_run_the_cli_is_a_start_that_failed(over, faile
 
 @pytest.mark.parametrize('failure, stop, charged', [(None, None, True), ('limit', 'limit', False)])
 def test_an_exit_250_after_a_request_is_the_attempts_own_end(failure, stop, charged):
-    told = _ended_with(asks=True, failure=failure)
+    used = {'input_tokens': 900000, 'output_tokens': 90000}
+    told = _ended_with(asks=True, failure=failure, usage=used)
+    assert told['usage'] == used and told['output'] is True
     db, user, system, k = _world(process_seq=1, isolated=True, account_id=ids.new_id('account'))
     try:
         db.writer.execute(X.record_end, dict(told, actor=system, execution_id=k['eid']))

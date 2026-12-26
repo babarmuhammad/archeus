@@ -358,7 +358,8 @@ class Broker:
         self.busy_refused = 0       # 503s for the pool or a grant's share, counted
         self._pending = {}
         self._grants = {}           # digest -> grant
-        self._unasked = set()       # digests issued and never presented; outlives revoke
+        # digests issued and never presented; outlives revoke
+        self._unasked = set()       # ponytail: one per such launch until Core restarts
         self._closed = False
         self._lock = threading.Lock()
         self._issuing = []          # the threads inside `issue`, which close waits for
