@@ -546,7 +546,7 @@ def test_a_key_in_a_file_or_folder_name_reaches_no_manifest_or_output(legacy, ca
     for piece in (TOKEN, other):
         assert piece not in out + json.dumps(m)
     named = sorted(i['path'] for i in m['items'] if '[redacted]' in i['path'])
-    assert named == ['notes/[redacted].md', 'notes/[redacted].md #2']
+    assert named == sorted(marked('notes/[redacted].md', 'notes/%s.md' % k) for k in (TOKEN, other))
     kept = {store.get(i['blob']) for i in m['items'] if i['path'] in named}
     assert kept == {b'one', b'two'}
 
@@ -625,3 +625,61 @@ def test_a_file_swapped_between_the_look_and_the_open_is_not_copied(legacy, caps
     item = items(take(legacy, capsys)[1])[plan]
     assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
     assert not store.intact(hashed(b'another file'))
+
+
+def marked(shown, real):
+    return '%s ~%s' % (shown, hashed(real.encode())[:8])
+
+
+def recorded(manifest, under):
+    return sorted(i['path'] for i in manifest['items'] if i['path'].startswith(under))
+
+
+def test_an_ordinary_name_with_a_token_head_inside_a_word_is_recorded_as_it_is(legacy, capsys):
+    names = ['notes/task-management.md', 'notes/risk-assessment.md', 'notes/desk-migration.md']
+    for name in names:
+        write(at(legacy, *name.split('/'), project=0), name.encode())
+    m = take(legacy, capsys)[1]
+    assert [n for n in recorded(m, 'notes/') if 'redacted' in n] == []
+    assert set(names) <= set(recorded(m, 'notes/'))
+
+
+@pytest.mark.parametrize('name,shown', (
+    ('sk-' + 'fake' * 3 + '.md', '[redacted].md'),
+    ('my-sk-' + 'fake' * 3 + '.md', 'my-[redacted].md'),
+    ('task-ghp_' + 'fake' * 3 + '.md', 'task-[redacted].md'),   # a token behind a mid-word match
+    ('db_pass=fake1.md', 'db_pass=[redacted]'),
+    ('PGPASSWORD=fake1.md', 'PGPASSWORD=[redacted]'),
+), ids=('start', 'after-dash', 'behind', 'key', 'glued-key'))
+def test_a_key_at_the_edge_of_a_word_in_a_name_is_masked(name, shown, legacy, capsys):
+    write(at(legacy, 'notes', name, project=0), b'x')
+    assert marked('notes/' + shown, 'notes/' + name) in recorded(take(legacy, capsys)[1], 'notes/')
+
+
+def test_a_masked_value_does_not_eat_the_folders_after_it(legacy, capsys):
+    name = 'notes/password=fake1/deploy.md'
+    write(at(legacy, *name.split('/'), project=0), b'x')
+    m = take(legacy, capsys)[1]
+    assert marked('notes/password=[redacted]/deploy.md', name) in recorded(m, 'notes/')
+
+
+@pytest.mark.parametrize('names', (
+    ['task-management.md', 'task-migration.md'],
+    ['ghp_' + 'fake1' * 4 + '.md', 'ghp_' + 'fake2' * 4 + '.md'],
+), ids=('ordinary', 'masked'))
+def test_diff_names_the_removed_file_and_no_other(names, legacy, capsys):
+    paths = [at(legacy, 'notes', n, project=0) for n in names]
+    for n, path in enumerate(paths):
+        write(path, b'file %d' % n)        # nothing to redact: each is found by its hash
+    a, _m, _ = take(legacy, capsys)
+    for gone in paths:                  # whichever sorts first: the other one never moves
+        other = paths[1 - paths.index(gone)]
+        data = read(gone)
+        os.remove(gone)
+        b, m, _ = take(legacy, capsys)
+        got, _counts = differ(a, b, capsys)
+        assert len(got['gone']) == 1 and 'changed' not in got and 'new' not in got
+        kept = [i for i in m['items'] if i['path'].startswith('notes/')
+                and i.get('sha256') == hashed(read(other))]
+        assert 'project1/' + kept[0]['path'] in got['unchanged']
+        write(gone, data)

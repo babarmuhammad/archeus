@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 
-from ..core.redact import redact
+from ..core.redact import SECRET, redact
 from ..infra.artifacts import store
 from . import inventory, secrets, sources
 
@@ -143,17 +143,33 @@ def _item(kind, base, root, entry):
     return item
 
 
-def _name_safely(items):
-    """No key in a file name reaches the manifest; two names that become one stay two."""
-    taken = set()
-    for item in items:
-        shown = name = redact(item['path'])
-        n = 1
-        while (item['root'], name) in taken:
-            n += 1
-            name = '%s #%d' % (shown, n)
-        taken.add((item['root'], name))
-        item['path'] = name
+def _masked_segment(name):
+    """`redact` for one file or folder name, except that a token's head inside a word
+    (`task-management`) is not a token there."""
+    out, last, pos, matched = [], 0, 0, False
+    while m := SECRET.search(name, pos):
+        matched, at, group = True, m.start(), m.lastgroup or ''
+        named = group == 'keep' or group.startswith('v')        # `password=`: the value is cut
+        if not named and at and name[at - 1].isalnum() and name[at].isalnum():
+            pos = at + 1
+            continue
+        kept = m.end(group) if group == 'keep' else m.start(group) if named else at
+        out += name[last:kept], secrets.MASK
+        last = pos = m.end()
+    return ''.join(out) + name[last:] if matched else redact(name)
+
+
+def _masked(path):
+    return '/'.join(map(_masked_segment, path.split('/')))
+
+
+def _recorded(path):
+    """*path* as the manifest holds it. A masked one carries a hash of the real path, so
+    the same file has the same name in every snapshot, whatever stands beside it."""
+    shown = _masked(path)
+    if shown == path:
+        return path
+    return '%s ~%s' % (shown, hashlib.sha256(path.encode('utf-8', 'surrogatepass')).hexdigest()[:8])
 
 
 def _blobs(items):
@@ -173,11 +189,12 @@ def take(home, projects):
     """Take a snapshot: (the manifest's address, the manifest)."""
     roots, listed, notes, entries = inventory.scan(home, projects, None)
     where = {r[0]: (r[1], r[2]) for r in roots}
-    listed = [dict(r, path=redact(r['path']), at=where[r['id']][1]) for r in listed]
+    listed = [dict(r, path=_masked(r['path']), at=where[r['id']][1]) for r in listed]
     try:
         real = {rid: _resolved(base) for rid, (_kind, base) in where.items()}
         items = [_item(*where[e['root']], real[e['root']], e) for e in entries]
-        _name_safely(items)
+        for item in items:
+            item['path'] = _recorded(item['path'])
         if not all(store.intact(sha) for sha in _blobs(items)):
             raise Failed('a copy did not read back from the store as it was written')
         manifest = {'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes, 'items': items}
