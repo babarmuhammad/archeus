@@ -519,3 +519,23 @@ def test_a_login_only_home_root_is_not_reported_as_not_looked_at(legacy, capsys)
     assert cli.main(['migrate', 'diff', a, b]) == 0
     out = capsys.readouterr().out
     assert 'not looked at' not in out and 'gone 2' in out
+
+
+def test_a_key_in_a_file_or_folder_name_reaches_no_manifest_or_output(legacy, capsys):
+    other = 'ghp_' + 'fake9' * 6
+    for name, data in ((TOKEN, b'one'), (other, b'two')):
+        write(at(legacy, 'notes', name + '.md', project=0), data)
+    legacy.projects.append(os.path.join(legacy.root, 'p-' + TOKEN))
+    write(os.path.join(legacy.projects[-1], 'CLAUDE.md'), b'x')
+    sha, m, said = take(legacy, capsys)
+    assert cli.main(['migrate', 'report', sha]) == 0
+    assert cli.main(['migrate', 'diff', sha, sha]) == 0
+    out = said + capsys.readouterr().out
+    real = [r.pop('at') for r in m['roots']]                   # the one place a folder stays real
+    assert any(TOKEN in p for p in real)
+    for piece in (TOKEN, other):
+        assert piece not in out + json.dumps(m)
+    named = sorted(i['path'] for i in m['items'] if '[redacted]' in i['path'])
+    assert named == ['notes/[redacted].md', 'notes/[redacted].md #2']
+    kept = {store.get(i['blob']) for i in m['items'] if i['path'] in named}
+    assert kept == {b'one', b'two'}

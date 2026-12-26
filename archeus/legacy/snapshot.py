@@ -3,13 +3,15 @@ be lost, copied once into the artifact store, exactly, without the secrets.
 
 The walk and the categories are the inventory's. A and B are copied, D is hashed,
 C and unknown files are only named. The manifest is written last, after every
-blob was read back, so a run that stops leaves no snapshot."""
+blob was read back, so a run that stops leaves no snapshot. The manifest holds the
+roots' real folder paths (LCM §7); every other path is redacted."""
 
 import datetime
 import hashlib
 import json
 import os
 
+from ..core.redact import redact
 from ..infra.artifacts import store
 from . import inventory, secrets, sources
 
@@ -125,6 +127,19 @@ def _item(kind, base, entry):
     return item
 
 
+def _name_safely(items):
+    """No key in a file name reaches the manifest; two names that become one stay two."""
+    taken = set()
+    for item in items:
+        shown = name = redact(item['path'])
+        n = 1
+        while (item['root'], name) in taken:
+            n += 1
+            name = '%s #%d' % (shown, n)
+        taken.add((item['root'], name))
+        item['path'] = name
+
+
 def _blobs(items):
     for i in items:
         yield from ([i['blob']] if 'blob' in i else [])
@@ -142,9 +157,10 @@ def take(home, projects):
     """Take a snapshot: (the manifest's address, the manifest)."""
     roots, listed, notes, entries = inventory.scan(home, projects, None)
     where = {r[0]: (r[1], r[2]) for r in roots}
-    listed = [dict(r, at=where[r['id']][1]) for r in listed]
+    listed = [dict(r, path=redact(r['path']), at=where[r['id']][1]) for r in listed]
     try:
         items = [_item(*where[e['root']], e) for e in entries]
+        _name_safely(items)
         if not all(store.intact(sha) for sha in _blobs(items)):
             raise Failed('a copy did not read back from the store as it was written')
         manifest = {'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes, 'items': items}
