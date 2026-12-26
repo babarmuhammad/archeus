@@ -1661,8 +1661,16 @@ class LocalNode:
                 with open(os.path.join(own, 'HEAD'), 'w', encoding='ascii') as f:
                     f.write(head + '\n')
                 for name in ['index', *(n for n in os.listdir(gitdir) if n.startswith('sharedindex.'))]:
-                    if its_file(gitdir, name):
-                        shutil.copyfile(os.path.join(gitdir, name), os.path.join(own, name))
+                    path = its_file(gitdir, name)
+                    if path:
+                        # read in one go: git cannot replace its index while it is open here.
+                        # And with its time, by which git knows what changed in the same moment
+                        st, copy = os.stat(path), os.path.join(own, name)
+                        with open(path, 'rb') as f:
+                            data = f.read()
+                        with open(copy, 'wb') as f:
+                            f.write(data)
+                        os.utime(copy, ns=(st.st_mtime_ns, st.st_mtime_ns))
                 # the person's own (asked from a folder that is no repository), then the
                 # project's, then this worktree's
                 tree = settings('--git-dir=' + empty, 'config',
@@ -2437,9 +2445,9 @@ def _own_git(args):
 
 #: the settings that decide whether a file counts as changed; none names a program or a file
 _BY_WORKTREE = 'extensions.worktreeconfig'
-_TREE_KEYS = (r'^(core\.(autocrlf|eol|filemode|ignorecase|symlinks|precomposeunicode)'
+_TREE_KEYS = (r'^(core\.(autocrlf|eol|filemode|ignorecase|symlinks|precomposeunicode|sparsecheckout)'
               r'|extensions\.worktreeconfig)$')
-_TREE_VALUE = re.compile(r'[A-Za-z0-9]{1,10}')
+_TREE_VALUE = re.compile(r'[A-Za-z0-9]{0,10}')
 
 
 def _is_link(st):
@@ -2449,7 +2457,7 @@ def _is_link(st):
 
 def _changed(root, head, run):
     """`LocalNode.changes` once *run* starts git on Core's own copy of the index."""
-    fold = str.casefold if sys.platform in ('win32', 'darwin') else str
+    fold = str.lower if sys.platform in ('win32', 'darwin') else str
     files, folders_, inner = set(), {''}, []
     for entry in filter(None, run('ls-files', '--stage', '-z')[1].split('\0')):
         what, _, name = entry.partition('\t')
@@ -2488,7 +2496,9 @@ def _changed(root, head, run):
                     if folder and first and fold(name) in folders_:
                         look.append(name)
                     elif not folder or not os.path.lexists(os.path.join(root, name, '.git')):
-                        new['./' + name + '/' * folder] = folder    # './': a name may start with ':'
+                        # './': a name may start with ':'. No '/' behind a folder: git would
+                        # call it left out when only what is in it is, less some exceptions
+                        new['./' + name] = folder
         first = False
         if new:
             out = run('check-ignore', '-z', '--stdin', code=(0, 1), text='\0'.join(
@@ -2496,7 +2506,7 @@ def _changed(root, head, run):
             for name in set(new) - set(out.split('\0')):
                 if not new[name]:
                     return name
-                look.append(name[2:-1])
+                look.append(name[2:])
     return ''
 
 
