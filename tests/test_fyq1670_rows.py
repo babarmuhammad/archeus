@@ -42,7 +42,8 @@ def test_create_project_refuses_a_second_spelling_of_a_stored_repository(tmp_pat
     tx = _Tx(SimpleNamespace(entity=repo))
     monkeypatch.setattr(W.inspection, 'discover', lambda roots: [(other, 'repo')])
     with pytest.raises(W.Conflict) as e:
-        W.create_project(tx, actor=None, name='again', root_paths=[other])
+        W.create_project(tx, actor=None, name='again', root_paths=[other],
+                         walked=W.inspection.search([other]))
     assert e.value.detail['repositories'][0]['repository_id'] == repo.id
 
 
@@ -85,5 +86,6 @@ def test_a_row_stored_under_the_old_key_still_conflicts_with_another_spelling(tm
     tx = _Tx(SimpleNamespace(entity=repo))
     monkeypatch.setattr(W.inspection, 'discover', lambda roots: [(other, 'repo')])
     with pytest.raises(W.Conflict) as e:
-        W.create_project(tx, actor=None, name='again', root_paths=[other])
+        W.create_project(tx, actor=None, name='again', root_paths=[other],
+                         walked=W.inspection.search([other]))
     assert e.value.detail['repositories'][0]['repository_id'] == repo.id

@@ -104,10 +104,11 @@ git repository.
 
 ### A folder on a network
 
-A project may live on a network folder or a mapped drive. Type the whole path of a folder in the
-share, such as `\\server\share\project` (no suggestions are offered there), and create the project or add the folder as usual. This
-works only from the computer running Core: looking into a network folder signs that computer in to
-the server, so another device is refused. Device addresses are refused everywhere.
+A project may live on a network folder or a mapped drive. Choose a folder inside the share, not the
+share itself: type its whole path, such as `\\server\share\project` (no suggestions are offered
+there), and create the project or add the folder as usual. This works only from the computer running
+Core: looking into a network folder signs that computer in to the server, so another device is
+refused. Device addresses are refused everywhere.
 
 Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If
 the server does not answer in that time you are told so, nothing is saved, and everything else goes

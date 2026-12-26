@@ -113,7 +113,8 @@ def test_create_project_dedupes_identical_roots_before_discovery(monkeypatch, tm
     monkeypatch.setattr(W.inspection, 'discover', discover)
     root = str(tmp_path / 'src')
     with pytest.raises(Stop):
-        W.create_project(None, actor=None, name='app', root_paths=[root, os.path.normcase(root)])
+        # as the route does: the project is built from the text, then its roots are searched
+        W.inspection.search(W.new_project('app', [root, os.path.normcase(root)]).root_paths)
     assert len(seen[0]) == 1
 
 

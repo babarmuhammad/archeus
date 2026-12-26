@@ -195,6 +195,14 @@ def test_a_repeated_key_is_answered_without_another_search(core, tmp_path, monke
     assert len(searched) == 2
 
 
+def test_a_root_named_twice_is_searched_once(core, tmp_path, monkeypatch):
+    a = _repo(tmp_path / 'a')
+    real, searched = inspection.walk, []
+    monkeypatch.setattr(inspection, 'walk', lambda roots: searched.append(list(roots)) or real(roots))
+    assert _create(core, [a, os.path.normcase(a), a + os.sep]).status == 200
+    assert searched == [[a]]
+
+
 # ── network folders: nothing below reaches the network ──
 
 NETWORK = [r'\\fyqhost\share\work', '//fyqhost/share/work'] + ([r'Q:\work'] if os.name == 'nt' else [])

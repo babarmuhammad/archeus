@@ -26,7 +26,14 @@ MALFORMED = ' malformed'
 TIMEOUT_S = 10
 #: creating a project and adding a folder search it first, which Core gives 20 s
 SEARCH_TIMEOUT_S = 40
-_SEARCHES = re.compile(r'/v1/projects(/[^/]+/folders)?')
+
+
+def _searches(path):
+    parts = path.split('/')
+    return path == endpoints.create_project() or (
+        len(parts) == 5 and path == endpoints.add_project_folder(parts[3]))
+
+
 #: longer than Core's heartbeat (15 s), so a quiet stream is not a lost one
 STREAM_TIMEOUT_S = 45
 #: ASCII digits only: int() would also take '-1', '1_000' and non-ASCII digits
@@ -256,7 +263,7 @@ class Core:
             return body, seq
 
     def post(self, path, body):
-        timeout = SEARCH_TIMEOUT_S if _SEARCHES.fullmatch(path) else TIMEOUT_S
+        timeout = SEARCH_TIMEOUT_S if _searches(path) else TIMEOUT_S
         try:
             with self._open('POST', path, body, timeout=timeout,
                             deadline=time.monotonic() + timeout) as r:

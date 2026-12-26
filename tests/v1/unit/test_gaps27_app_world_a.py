@@ -98,14 +98,16 @@ def test_a_root_that_is_a_file_is_refused_before_any_write(tmp_path):
     notes.write_text('not a repository', encoding='utf-8')
     tx = FakeTx()
     with pytest.raises(ValueError, match='is not a folder'):
-        W.create_project(tx, actor=SYS, name='app', root_paths=[str(notes)], workspace_id=WS)
+        W.create_project(tx, actor=SYS, name='app', root_paths=[str(notes)], workspace_id=WS,
+                         walked=W.inspection.search([str(notes)]))
     assert tx.log == []
 
 
 def test_an_empty_root_list_is_refused_before_any_write():
     tx = FakeTx()
     with pytest.raises(ValueError, match='at least one root path'):
-        W.create_project(tx, actor=SYS, name='app', root_paths=[], workspace_id=WS)
+        W.create_project(tx, actor=SYS, name='app', root_paths=[], workspace_id=WS,
+                         walked=W.inspection.search([]))
     assert tx.log == []
 
 
@@ -132,7 +134,8 @@ def test_a_root_with_a_trailing_separator_names_the_repository_already_registere
     tx = FakeTx(registered)
     with pytest.raises(W.Conflict, match='repository already registered') as exc:
         W.create_project(tx, actor=SYS, name='new', root_paths=[str(repo) + os.sep],
-                         workspace_id=WS)
+                         workspace_id=WS,
+                         walked=W.inspection.search([str(repo) + os.sep]))
     assert exc.value.detail == {'repositories': [
         {'path': str(repo) + os.sep, 'repository_id': REPO_A, 'project_id': OTHER_PRJ}]}
     assert tx.log == []
@@ -144,7 +147,8 @@ def test_the_default_workspace_is_the_one_whose_repositories_conflict(tmp_path, 
     _discover_fixed(monkeypatch, [(str(repo), 'repo')])
     tx = FakeTx(_repo(str(repo), workspace=ids.GLOBAL_WORKSPACE))
     with pytest.raises(W.Conflict):
-        W.create_project(tx, actor=SYS, name='new', root_paths=[str(repo)])
+        W.create_project(tx, actor=SYS, name='new', root_paths=[str(repo)],
+                         walked=W.inspection.search([str(repo)]))
     assert tx.log == []
 
 
@@ -154,7 +158,8 @@ def test_a_one_shot_iterable_of_roots_is_saved_as_the_requested_roots(tmp_path, 
     monkeypatch.setattr(W.inspection, 'discover', lambda roots: [(r, 'repo') for r in roots])
     tx = FakeTx()
     out = W.create_project(tx, actor=SYS, name='app',
-                           root_paths=(root for root in [str(tmp_path)]), workspace_id=WS)
+                           root_paths=(root for root in [str(tmp_path)]), workspace_id=WS,
+                         walked=W.inspection.search([str(tmp_path)]))
     assert out['project']['root_paths'] == (str(tmp_path),)
 
 
