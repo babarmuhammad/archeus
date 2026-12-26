@@ -12,7 +12,7 @@ import pytest
 
 from archeus.cli import main as cli
 from archeus.infra.artifacts import store
-from archeus.legacy import inventory, snapshot
+from archeus.legacy import inventory, secrets, snapshot
 from v1.legacy_home import FAKE_KEY, LegacyHome, write
 from v1.unit.test_legacy_secrets import BEARER, PEM, PLAIN, TOKEN
 
@@ -340,9 +340,10 @@ def test_report_reads_a_snapshot_and_shows_no_home_path(legacy, capsys):
         assert spelled not in said + out
 
 
-def test_a_refusal_and_a_missing_home_copy_nothing(legacy, capsys, archeus_home):
+def test_a_refusal_and_a_missing_home_copy_nothing(legacy, capsys, monkeypatch):
     assert cli.main(['migrate', 'snapshot']) == 2
-    assert cli.main(['migrate', 'snapshot', '--home', '//server/share']) == 2
+    monkeypatch.setattr(inventory, '_remote_drive', lambda p: True)
+    assert cli.main(args(legacy)) == 2
     assert 'nothing was copied' in capsys.readouterr().err
     assert not os.path.exists(store.root())
 
@@ -428,3 +429,19 @@ def test_diff_of_what_is_no_snapshot_is_refused(legacy, capsys):
     assert cli.main(['migrate', 'diff', a, store.put(b'{"kind": "other"}')]) == 2
     assert 'no inventory or snapshot' in capsys.readouterr().err
     assert cli.main(['migrate', 'diff', a]) == 2
+
+
+def test_a_file_that_had_to_be_copied_and_was_not_is_said_with_why(legacy, capsys):
+    note = at(legacy, 'notes', 'old.md', project=0)
+    write(note, b'caff\xe8\n')
+    said = take(legacy, capsys)[2]
+    lines = [x for x in said.splitlines() if x.startswith('not copied: ')]
+    assert [x for x in lines if x.endswith('project1/notes/old.md  not UTF-8 text')]
+    assert [x for x in lines if 'claudectl.json' in x and 'parse' in x]
+    assert not [x for x in lines if 'transcript' in x or '.jsonl' in x]     # D is never meant to be
+
+
+def test_a_changed_copy_is_redacted_even_when_no_place_is_listed(legacy, capsys, monkeypatch):
+    monkeypatch.setattr(secrets, 'clean', lambda data, settings: (data[1:], [], None))
+    item = items(take(legacy, capsys)[1])[graph_of(legacy)]
+    assert item['classification'] == 'redacted' and not {'sha256', 'size'} & set(item)

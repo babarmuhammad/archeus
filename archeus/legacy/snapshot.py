@@ -192,7 +192,10 @@ def summary(manifest):
     return (['id %s: %d items, %s' % (manifest['id'], len(items), counts)]
             + ['note: ' + inventory._shown(n) for n in manifest['notes']]
             + [inventory._shown('%s: %s' % (i['status'], _place(i)))
-               for i in items if i['status'] != 'ok'])
+               for i in items if i['status'] != 'ok']
+            + [inventory._shown('not copied: %s  %s' % (_place(i), i['reason']))
+               for i in items if i['category'] in ('A', 'B') and i['status'] == 'ok'
+               and i['classification'] not in ('copied', 'redacted')])
 
 
 def report(manifest):
