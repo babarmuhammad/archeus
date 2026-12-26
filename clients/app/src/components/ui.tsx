@@ -2,6 +2,7 @@
 // label; every disabled control says why; every command re-reads instead of
 // assuming its result.
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CoreError } from '../api/transport.ts';
 import { canCommand, freshness, type Freshness } from '../data/connection.ts';
 import { action, explain, keyAfter, once, retryable } from '../data/commands.ts';
@@ -312,30 +313,38 @@ export function ActionButton({
           {err}
         </span>
       ) : null}
-      {asking !== null ? (
-        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="confirm" aria-labelledby={errId + 'p'} onClose={() => { setAsking(null); setPin(''); }}>
-          <h2 id={errId + 'p'}>{label}</h2>
-          <p role="alert">{asking}</p>
-          <label className="pin">
-            This client’s PIN (step-up)
-            <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} maxLength={12} autoFocus onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!stepUpBlocked('pin', pin)) e.currentTarget.closest('dialog')!.querySelector<HTMLButtonElement>('[data-go]')!.click(); } }} />
-          </label>
-          <div className="row">
-            <button type="button" className="btn secondary" onClick={(e) => e.currentTarget.closest('dialog')!.close()}>
-              Cancel
-            </button>
-            <button type="button" data-go="" className={`btn ${kind === 'danger' ? 'danger' : 'primary'}`} disabled={!!why || busy || !!stepUpBlocked('pin', pin)}
-              onClick={(e) => {
-                const proof = pin;
-                e.currentTarget.closest('dialog')!.close();
-                void once(running, () => go(proof));
-              }}>
-              {label}
-            </button>
-          </div>
-        </dialog>
-      ) : null}
+      {asking !== null
+        ? createPortal(
+            // on the body, so this form is never inside the caller's; Enter submits it
+            <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="confirm" aria-labelledby={errId + 'p'} onClose={() => { setAsking(null); setPin(''); }}>
+              <h2 id={errId + 'p'}>{label}</h2>
+              <p role="alert">{asking}</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation(); // React bubbles it to the caller's form
+                  const proof = pin;
+                  e.currentTarget.closest('dialog')!.close();
+                  void once(running, () => go(proof));
+                }}
+              >
+                <label className="pin">
+                  This client’s PIN (step-up)
+                  <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} maxLength={12} autoFocus onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+                </label>
+                <div className="row">
+                  <button type="button" className="btn secondary" onClick={(e) => e.currentTarget.closest('dialog')!.close()}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={`btn ${kind === 'danger' ? 'danger' : 'primary'}`} disabled={!!why || busy || !!stepUpBlocked('pin', pin)}>
+                    {label}
+                  </button>
+                </div>
+              </form>
+            </dialog>,
+            document.body,
+          )
+        : null}
       {confirm ? (
         <dialog ref={dialog} className="confirm" aria-labelledby={errId + 'h'}>
           <h2 id={errId + 'h'}>{label}</h2>
