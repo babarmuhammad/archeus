@@ -205,29 +205,39 @@ def report(manifest):
 
 
 def _compared(manifest):
-    """{(root folder, path): (the item, what is known of the file's content)}."""
+    """{(root folder, path): the item}."""
     at = {r['id']: os.path.normcase(r['at']) for r in manifest['roots']}
-    out = {}
-    for i in manifest['items']:
-        content = i.get('blob') or i.get('sha256') or (i.get('size'), i.get('mtime_ns'))
-        out[at[i['root']], i['path']] = i, (i['classification'], i['status'], content)
-    return out
+    return {(at[i['root']], i['path']): i for i in manifest['items']}
+
+
+def _content(item):
+    return item.get('blob') or item.get('sha256')
+
+
+def _answer(a, b):
+    """What can be said of one file: never `unchanged` for content nobody hashed."""
+    if CHANGED in (a['status'], b['status']):
+        return 'changed'
+    if _content(a) and _content(b):
+        same = all(a[k] == b[k] for k in ('classification', 'status')) and _content(a) == _content(b)
+        return 'unchanged' if same else 'changed'
+    moved = any(k in a and k in b and a[k] != b[k] for k in ('size', 'mtime_ns'))
+    return 'changed' if moved else 'not compared'
 
 
 def diff(a, b):
     """One line per file of either snapshot, then the counts."""
     old, new = _compared(a), _compared(b)
-    counts = dict.fromkeys(('unchanged', 'changed', 'new', 'gone'), 0)
+    counts = dict.fromkeys(('unchanged', 'changed', 'new', 'gone', 'not compared'), 0)
     lines = []
     for key in sorted(old.keys() | new.keys()):
-        if key not in new:
-            answer, item = 'gone', old[key][0]
-        elif key not in old:
-            answer, item = 'new', new[key][0]
-        else:
-            item = new[key][0]
-            unread = CHANGED in (old[key][0]['status'], item['status'])
-            answer = 'changed' if unread or old[key][1] != new[key][1] else 'unchanged'
+        was, item = old.get(key), new.get(key)
+        answer = 'gone' if item is None else 'new' if was is None else _answer(was, item)
+        item, more = item or was, ''
+        if answer == 'changed':
+            more = '  %s -> %s' % (_content(was) or '-', _content(item) or '-')
+        elif answer == 'unchanged' and item['classification'] == 'redacted':
+            more = '  (hidden values not compared)'
         counts[answer] += 1
-        lines.append(inventory._shown('%-9s %s' % (answer, _place(item))))
+        lines.append(inventory._shown('%-12s %s%s' % (answer, _place(item), more)))
     return lines + [', '.join('%s %d' % c for c in counts.items())]

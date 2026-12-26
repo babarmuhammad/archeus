@@ -85,7 +85,7 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 read an inventory or a snapshot back
        archeus migrate diff <a> <b>
                                 what two snapshots hold, per file: unchanged, changed,
-                                new or gone
+                                new, gone, or not compared (nothing hashed it)
        archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on

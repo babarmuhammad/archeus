@@ -1,9 +1,11 @@
 """`archeus migrate snapshot` (P22-H step H2): what must not be lost, copied once,
 exactly, without the secrets. Made-up homes and made-up keys only."""
 
+import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -376,8 +378,8 @@ def differ(a, b, capsys):
     lines = capsys.readouterr().out.splitlines()
     got = {}
     for line in lines[:-1]:
-        answer, place = line.split(None, 1)
-        got.setdefault(answer, []).append(place)
+        answer, place = re.match(r'(unchanged|changed|new|gone|not compared) +(.*)', line).groups()
+        got.setdefault(answer, []).append(place.split('  ')[0])
     return got, lines[-1]
 
 
@@ -398,7 +400,9 @@ def test_diff_says_unchanged_changed_new_and_gone_per_file(legacy, capsys):
     assert got['new'] == ['project1/notes/added.md']
     assert got['gone'] == ['project1/next-handoff.md']
     assert 'project1/.archeus/memory/graph.json' in got['unchanged']
-    assert counts == 'unchanged %d, changed 2, new 1, gone 1' % (total - 3)
+    unread = len(got['not compared'])
+    assert counts == 'unchanged %d, changed 2, new 1, gone 1, not compared %d' % (
+        total - 3 - unread, unread)
 
 
 def test_diff_follows_a_project_whose_number_moved(legacy, capsys):
@@ -447,3 +451,43 @@ def test_a_changed_copy_is_redacted_even_when_no_place_is_listed(legacy, capsys,
     monkeypatch.setattr(secrets, 'clean', lambda data, settings: (data[1:], [], None))
     item = items(take(legacy, capsys)[1])[graph_of(legacy)]
     assert item['classification'] == 'redacted' and not {'sha256', 'size'} & set(item)
+
+
+def hashed(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_diff_never_says_unchanged_for_content_it_does_not_know(legacy, capsys):
+    login = at(legacy, '.claude', '.credentials.json')
+    other = at(legacy, '.claude', 'something-new.bin')
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    write(os.path.join(legacy.home, '.claude', 'plugins', 'a.md'), b'x')
+    before = read(plan)
+    a, _m, _ = take(legacy, capsys)
+    write(login, b'another login of another length entirely')
+    write(os.path.join(legacy.home, '.claude', 'plugins', 'b.md'), b'y')
+    write(other, b'longer than it was before this run')
+    write(plan, b'another plan\n')
+    b, _m, _ = take(legacy, capsys)
+    got, counts = differ(a, b, capsys)
+    assert {'claude1/.credentials.json', 'claude1/plugins'} <= set(got['not compared'])
+    assert 'claude1/something-new.bin' in got['changed']          # its size moved
+    assert not {'claude1/.credentials.json', 'claude1/plugins',
+                'claude1/something-new.bin'} & set(got['unchanged'])
+    assert counts.endswith('not compared %d' % len(got['not compared']))
+    assert cli.main(['migrate', 'diff', a, b]) == 0
+    line = [x for x in capsys.readouterr().out.splitlines() if 'plan-latest.md' in x
+            and x.startswith('changed') and 'project1' in x]
+    assert line[0].endswith('%s -> %s' % (hashed(before), hashed(b'another plan\n')))
+
+
+def test_diff_of_a_redacted_file_says_the_hidden_values_were_not_compared(legacy, capsys):
+    a, _m, _ = take(legacy, capsys)
+    legacy.settings({'accounts': [{'name': 'work', 'dir': at(legacy, 'work-account')}],
+                     'provider_api_key': FAKE_KEY + '-rotated'})
+    b, _m, _ = take(legacy, capsys)
+    assert cli.main(['migrate', 'diff', a, b]) == 0
+    out = capsys.readouterr().out.splitlines()
+    line = [x for x in out if x.split()[-1:] and '/archeus.json' in x]
+    assert line[0].startswith('unchanged') and line[0].endswith('(hidden values not compared)')
+    assert FAKE_KEY not in '\n'.join(out)
