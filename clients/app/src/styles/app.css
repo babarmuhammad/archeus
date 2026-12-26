@@ -1469,6 +1469,11 @@ table.canonical {
   font-family: var(--font-mono);
 }
 
+dialog .pin {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
 /* ── conversation ── */
 
 .conversation {

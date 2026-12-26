@@ -571,7 +571,7 @@ than §5 defines.
 | Method | Path | Scope | Idempotency | Notes |
 |---|---|---|---|---|
 | POST | `/v1/devices/pair/start` | admin + local | exempt (the response holds a code) | `{name?, host_label?, scopes?}` → `{code, expires_in, scopes, url}` |
-| POST | `/v1/devices/pair/redeem` | none (code) | exempt (holds a token) | `{code, platform, name?, pin?}` → `{device_id, token, scopes, expires_at}`; 401 `invalid_pairing_code`, 429 `pairing_locked` |
+| POST | `/v1/devices/pair/redeem` | none (code) | exempt (holds a token) | `{code, platform, name?, pin?}` → `{device_id, token, scopes, expires_at}`; 401 `invalid_pairing_code`, 429 `pairing_locked`; 400 `invalid_request` for an admin code with no PIN, the code unspent |
 | GET | `/v1/devices` | observe | — | clients with presence and capabilities; no hash, no PIN |
 | GET | `/v1/sync` | observe | — | §13 |
 | GET | `/v1/events/stream` | observe | — | adds `?project=` and `?type=` narrowing (§11) |

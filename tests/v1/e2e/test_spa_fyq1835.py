@@ -27,7 +27,7 @@ def remote(archeus_home):
 def _shot(page, name):
     assert page.evaluate('() => document.documentElement.scrollWidth <= innerWidth'), name
     if SHOTS:
-        page.screenshot(path=os.path.join(SHOTS, 'fyq1835-%s.png' % name))
+        page.screenshot(path=os.path.join(SHOTS, 'fyq1835-%s.png' % name), animations='disabled')
 
 
 @pytest.mark.parametrize('scheme', ['light', 'dark'])
