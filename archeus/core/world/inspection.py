@@ -272,7 +272,8 @@ def child():
             from ..application import loadable
             got = loadable._sha(arg)
         else:
-            got = {'search': search, 'head': head_revision, 'inspect': inspect}[what](arg)
+            got = {'search': search, 'head': head_revision, 'inspect': inspect,
+                   'isdir': os.path.isdir}[what](arg)
         answer = {'found': got}
     except Unreadable as e:
         answer = {'unreadable': e.reason}

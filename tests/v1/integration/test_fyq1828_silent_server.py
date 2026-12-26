@@ -13,17 +13,22 @@ import time
 
 import pytest
 
+from archeus.api import auth
+from archeus.core import engine, ports, runtime
 from archeus.core.application import errors
 from archeus.core.domain import ids
 from archeus.core.homes import Homes
 from archeus.core.knowledge import ingest
 from archeus.core.world import inspection, merge
 from archeus.core.world.worker import WORLD_POLL_S, World, backoff
+from archeus.harnesses.fake import FakeHarness
+from archeus.harnesses.sessions import FakeSessions
 from archeus.infra import folders
 from v1.integration.test_world import Harness
-from v1.judge.http import TempCore
-from v1.judge.support import FixtureRepo
+from v1.judge.http import TempCore, request
+from v1.judge.support import FixtureRepo, JudgeTerminal
 
+TUNNEL = 'archeus.example.test'
 #: how long a call on the silent server blocks: longer than any test allows
 BLOCKED = 25
 ANSWERS_AFTER = 12
@@ -90,7 +95,9 @@ def srv(tmp_path):
 def core(archeus_home, monkeypatch):
     # no world pass: one under way when a folder turns network would still be reading it
     monkeypatch.setattr(World, 'pass_once', lambda self: {'changed': False})
-    c = TempCore(archeus_home).start()
+    c = TempCore(archeus_home, remote_hosts=(TUNNEL,), ports=runtime.Ports(
+        brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), executors=[FakeHarness()],
+        sessions=[FakeSessions()], terminal=JudgeTerminal(archeus_home))).start()
     yield c
     c.stop()
 
@@ -300,15 +307,47 @@ def test_listing_conversations_asks_no_network_project_s_server(core, account, t
     assert srv.looked == []
 
 
-def test_no_session_is_started_in_a_network_folder(core, account, tmp_path, srv):
+def _open(core, account, project, root, **kw):
+    return _post(core, '/v1/sessions', harness_id='fake', account_id=account, cwd=root,
+                 project_id=project, **kw)
+
+
+def test_a_session_in_a_network_folder_waits_for_no_silent_server(core, account, tmp_path, srv):
     root = os.path.join(srv.root, 'p')
     p = _project(core, root, 'away')
+    srv.network()
+    r = _open(core, account, p, root)                    # it answers: recorded as before
+    assert r.status == 200, r.body
     srv.silent()
-    r, _ = _meanwhile(core, lambda: _post(
-        core, '/v1/sessions', harness_id='fake', account_id=account, cwd=root, project_id=p,
-        launch=True), lambda: _write(core))
-    assert r.status >= 400 and 'start it in a terminal' in r.body.decode('utf-8'), r.body
+    r, _ = _meanwhile(core, lambda: _open(core, account, p, root, launch=True),
+                      lambda: _write(core))
+    assert r.status >= 400 and 'did not answer in time' in r.body.decode('utf-8'), r.body
     assert srv.looked == []
+    assert len(core.http('GET', '/v1/sessions').json()['sessions']) == 1
+
+
+def test_another_device_starts_nothing_in_a_network_folder(core, account, tmp_path, srv,
+                                                           monkeypatch):
+    root = os.path.join(srv.root, 'p')
+    p = _project(core, root, 'away')
+    srv.network()
+    opened = _open(core, account, p, root)
+    assert opened.status == 200, opened.body
+    sid = opened.json()['id']
+    code = core.http('POST', '/v1/devices/pair/start', body={'scopes': list(auth.PAIR_SCOPES)})
+    token = request(core.base_url, 'POST', '/v1/devices/pair/redeem',
+                    body={'code': code.json()['code'], 'platform': 'web'}).json()['token']
+    srv.silent()
+    started = _children(monkeypatch)
+    for path, body in (
+            ('/v1/sessions', {'harness_id': 'fake', 'account_id': account, 'cwd': root,
+                              'project_id': p, 'launch': True}),
+            ('/v1/sessions/%s/resume' % sid, {'request_id': 'r1'})):
+        r = core.http('POST', path, body=dict(body, idempotency_key=ids.new_ulid()),
+                      token=token, headers={'Host': TUNNEL})
+        assert r.status >= 400 and 'from the computer running Archeus' in r.body.decode(
+            'utf-8'), r.body
+    assert started == [] and srv.looked == []
 
 
 def test_notes_are_judged_under_a_network_root_by_text(tmp_path, srv):

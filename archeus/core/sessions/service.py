@@ -35,6 +35,7 @@ from ..application.world import Conflict
 from ..domain import entities
 from ..homes import scrub_shape, scrub_text
 from ..redact import after, last_mark, redact, scrub
+from ..world import inspection
 from ..world.inspection import known_key
 
 log = logging.getLogger('archeus.sessions')
@@ -261,14 +262,24 @@ class SessionService:
     # ── operations ──
 
     @staticmethod
-    def _startable(cwd):
-        """Before any look at *cwd*: a start there would wait for its server, and make this
-        computer sign in to it at another device's request."""
-        if folders.unlookable(cwd) == folders.NETWORK:
-            raise Refused('That folder is on a network. Archeus starts no session there: '
-                          'start it in a terminal.')
+    def _startable(cwd, network):
+        """Before any look at *cwd*. *network*: asked from this computer, the only place a
+        start in a network folder is taken from: looking there signs it in to the server."""
+        if not network and folders.unlookable(cwd) == folders.NETWORK:
+            raise Refused('That folder is on a network. A session there is started from the '
+                          'computer running Archeus.')
 
-    def _checked_cwd(self, cwd, project_id, exists=True):
+    @staticmethod
+    def _there(cwd):
+        """`isdir`; a network folder is asked from a process with a time limit."""
+        if folders.unlookable(cwd) != folders.NETWORK:
+            return os.path.isdir(cwd)
+        try:
+            return inspection.apart('isdir', cwd, inspection.WALK_SECONDS).get('found')
+        except TimeoutError:
+            raise Refused('That folder did not answer in time. Nothing was started.') from None
+
+    def _checked_cwd(self, cwd, project_id, exists=True, network=True):
         """The cwd is an existing absolute directory, inside a root of the project
         when the session names one; a session resumed later launches there, so this
         runs at every launch too. Returns the cwd without a trailing separator, the
@@ -278,8 +289,8 @@ class SessionService:
             raise ValueError('cwd %r is not absolute' % (cwd,))
         cwd = os.path.normpath(cwd)
         if exists:
-            self._startable(cwd)
-        if exists and not os.path.isdir(cwd):
+            self._startable(cwd, network)
+        if exists and not self._there(cwd):
             raise ValueError('cwd %r is not a directory' % cwd)
         if project_id is None:
             return cwd
@@ -291,10 +302,11 @@ class SessionService:
             raise ValueError('cwd %r is outside the project' % cwd)
         return cwd
 
-    def register(self, actor, key=None, **kw):
+    def register(self, actor, key=None, *, network=False, **kw):
         ref = kw['provider_session_ref'] = kw.get('provider_session_ref') or None
         if ref is None:
-            kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
+            kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'),
+                                          network=network)
         a, models, efforts = self.adapter(kw['harness_id'], need=(),
                                           account_id=kw.get('account_id'))
         if ref is not None:
@@ -302,23 +314,23 @@ class SessionService:
         return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts,
                         modes=self.modes(a.id, models), **kw)
 
-    def launch(self, actor, key=None, **kw):
+    def launch(self, actor, key=None, *, network=False, **kw):
         """A new interactive session in a terminal."""
-        kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'))
+        kw['cwd'] = self._checked_cwd(kw.get('cwd'), kw.get('project_id'), network=network)
         a, models, efforts = self.adapter(kw['harness_id'], account_id=kw.get('account_id'))
         out = self._do(S.open_session, actor, key, mode='interactive_attached', launch=True,
                        models=models, efforts=efforts, modes=self.modes(a.id, models), **kw)
         return dict(out, launch=self._launch(out['id']))
 
     def resume(self, actor, *, session_id, request_id, model=None, effort=None,
-               permission_mode=None, deliver_brief=False, here=False, key=None):
+               permission_mode=None, deliver_brief=False, here=False, key=None, network=False):
         """*here*: asked from this computer, where a person can be at the terminal."""
         s, home = self._session(session_id)
         a, models, efforts = self.adapter(s.harness_id, need=('interactive', 'resume'),
                                           home=home)
         unopened = S.never_opened(s)      # nothing to look for: it is launched as new
         if s.last_request != request_id:
-            self._startable(s.cwd)        # before the session is marked resumed
+            self._startable(s.cwd, network)     # before the session is marked resumed
         if s.mode != 'headless' and s.last_request != request_id and not unopened:
             if not folders.unlookable(s.cwd) and not os.path.isdir(s.cwd):
                 raise Refused('its folder is no longer there, so this session cannot '
@@ -351,9 +363,9 @@ class SessionService:
 
     def handoff(self, actor, *, source_session_id, request_id, harness_id, account_id=None,
                 model=None, effort=None, permission_mode=None, reason='', here=False,
-                key=None):
+                key=None, network=False):
         src, home = self._session(source_session_id)
-        self._startable(src.cwd)          # before a new session is recorded
+        self._startable(src.cwd, network)       # before a new session is recorded
         a, models, efforts = self.adapter(harness_id, account_id=account_id)
         turns = None
         if src.mission_id is None:

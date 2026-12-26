@@ -118,8 +118,9 @@ is shown as unreadable and tried again later, and your other projects go on.
 
 Two things are not done on a network folder. Archeus does not save or restore its `CLAUDE.md`,
 because a save sent to a server that stops answering could still land after you were told it had
-not: edit the file itself. It does not merge a worktree there, and starts no session there: use a
-terminal. Switching
+not: edit the file itself. It does not merge a worktree there: merge in a terminal. A session in a network folder is
+started only from the computer running Core, after the folder has answered within the same
+20 seconds. Switching
 on one of its MCP servers reads `.mcp.json` with the same 20 second limit.
 
 ## Hide a project
