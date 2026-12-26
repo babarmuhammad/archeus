@@ -155,15 +155,24 @@ def test_scanning_non_ascii_text_does_not_cost_memory_per_character_in_python_in
 
 
 @pytest.mark.parametrize('settings', (False, True))
-def test_text_that_is_not_utf8_is_cleaned_and_kept_byte_for_byte(settings):
+def test_text_that_is_not_utf8_and_names_no_secret_is_kept_byte_for_byte(settings):
     plain = b'{"note": "caff\xe8"}' if settings else b'caff\xe8 \x92quoted\x92\r\n'
     assert secrets.clean(plain, settings=settings) == (plain, [], None)
-    keyed = (b'{"note": "caff\xe8", "api_key": "%s"}' if settings
-             else b'caff\xe8\r\ntoken is %s here\r\n') % TOKEN.encode()
-    out, where, reason = secrets.clean(keyed, settings=settings)
-    assert reason is None and where
-    assert out == keyed.replace(TOKEN.encode(), b'[redacted]')
-    assert secrets.encoding(keyed) == 'latin-1' and secrets.encoding(b'plain') == 'utf-8'
+    assert secrets.encoding(plain) == 'latin-1' and secrets.encoding(b'plain') == 'utf-8'
+
+
+@pytest.mark.parametrize('data', (
+    b'password=fake\x85TAILTAIL9\n',                    # latin-1 reads 0x85 as a line end
+    b'password=fake\xa0TAILTAIL9\n',                    # and 0xA0 as a space
+    b'caff\xe8\npassword=fake\xc3\xa0TAILTAIL9\n',      # UTF-8 with one bad byte elsewhere
+    b'caff\xe8\npassword\xef\xbc\x9dTAILTAIL9\n',       # a full-width equals sign
+    b'caff\xe8\n\xef\xbd\x90assword\xef\xbc\x9dTAILTAIL9\n',        # and a full-width name
+    b'caff\xe8 ' + TOKEN.encode(),
+), ids=('nel', 'nbsp', 'mixed', 'wide-sign', 'wide-name', 'token'))
+def test_a_secret_named_in_text_that_is_not_utf8_leaves_the_file_uncopied(data):
+    out, where, reason = secrets.clean(data, settings=False)
+    assert (out, where) == (None, [])
+    assert 'not UTF-8' in reason and 'secret' in reason
 
 
 def test_the_records_of_a_store_that_is_not_utf8_are_its_own_bytes():

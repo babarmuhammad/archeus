@@ -7,8 +7,9 @@ the stored copy, never with the value, its length or a hash of it."""
 import json
 import json.decoder
 import re
+import unicodedata
 
-from ..core.redact import SECRET, redact, redact_json
+from ..core.redact import _NEAR, SECRET, redact, redact_json
 
 #: the old settings' secret fields, at any depth (providers, the `_unknown` bucket)
 NAMES = frozenset({'api_key', 'gateway_target_api_key', 'provider_api_key',
@@ -131,6 +132,13 @@ def encoding(data):
     return 'utf-8'
 
 
+def _names_a_secret(data, text):
+    """Does a file that is not UTF-8 hint at a secret, read either way? There a byte
+    can pose as the end of a value, and a full-width sign goes unseen."""
+    return any(_NEAR.search(unicodedata.normalize('NFKC', read)) or redact(read) != read
+               for read in (text, data.decode('utf-8', 'replace')))
+
+
 def clean(data, *, settings):
     """(*data* without its secrets, where they were, None), or (None, [], why) when the
     secret part cannot be told apart. Bytes with no secret come back as they are."""
@@ -138,6 +146,9 @@ def clean(data, *, settings):
     text = data.decode(codec)
     if '\0' in text:
         return None, [], 'not plain text'
+    if codec != 'utf-8' and _names_a_secret(data, text):
+        return None, [], ('not UTF-8 and a secret-like name stands in it: where a secret '
+                          'ends cannot be told')
     try:
         try:
             document = _parse(text)
