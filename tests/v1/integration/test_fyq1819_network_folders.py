@@ -235,7 +235,10 @@ def net(archeus_home, monkeypatch):
         popen = subprocess.Popen
 
         def no_child(args, *a, **k):
-            assert not _networked(' '.join(map(str, args))), args
+            given = ' '.join(map(str, args)) + ' ' + str(k.get('cwd') or '')
+            if _networked(given):
+                looked.append(('Popen', given))
+                raise OSError('not started in a test')
             return popen(args, *a, **k)
         mp.setattr(subprocess, 'Popen', no_child)
         # what a drive letter is: the table of this machine is not asked
@@ -261,6 +264,8 @@ def _paired(core, scopes):
 
 @pytest.mark.parametrize('path', NETWORK)
 def test_a_network_folder_is_taken_from_this_computer(net, tmp_path, path):
+    if os.name != 'nt' and path.startswith('\\'):
+        pytest.skip('a backslash path is not a whole path there')
     core, looked, searched = net
     r = _create(core, [path], 'away')
     assert r.status == 200, (r.body, looked)

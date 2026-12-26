@@ -111,8 +111,9 @@ the server, so another device is refused. Device addresses are refused everywher
 
 Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If
 the server does not answer in that time you are told so, nothing is saved, and everything else goes
-on meanwhile. After it is added, Archeus still reads the repository in the background to keep its
-picture current; a server that stops answering then can delay that background work.
+on meanwhile. That limit covers this first search only. Afterwards Archeus still reads the folder, to keep its
+picture of the repository current and when you work with its `CLAUDE.md` or MCP settings; a server
+that stops answering then can delay that work and, for the last two, other changes too.
 
 ## Hide a project
 
