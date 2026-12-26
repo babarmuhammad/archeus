@@ -1131,6 +1131,19 @@ def test_refused_rules_in_an_attributes_file_git_does_not_track(core, tmp_path, 
     refused(core, person, main, rid, name)
 
 
+@pytest.mark.parametrize('rules', [False, True])
+@pytest.mark.parametrize('folder', ['~x', '%x', '~'])
+def test_a_folder_name_is_never_read_as_a_setting(core, tmp_path, folder, rules):
+    person, main, _side, rid = make(core, tmp_path, files={'a.txt': 'a\n'},
+                                    theirs={folder + '/x.txt': 'theirs\n'})
+    if rules:
+        write(main, '.git/info/exclude', '.gitattributes\n')
+        write(main, folder + '/.gitattributes', RULE)
+        return refused(core, person, main, rid, folder + '/.gitattributes')
+    tree, p = looked(core, rid)
+    assert press(core, rid, body(p, tree)).json()['outcome'] == 'merged'
+
+
 def test_refused_an_edited_attributes_file_that_git_tracks(core, tmp_path):
     person, main, _side, rid = _theirs_in_a_folder(core, tmp_path, attrs='# none\n')
     write(main, '.gitattributes', RULE)

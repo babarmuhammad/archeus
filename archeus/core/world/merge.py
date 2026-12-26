@@ -314,7 +314,8 @@ def _untracked_rules(path, written, names):
             folders.update('/'.join(parts[:k]) + '/' for k in range(1, len(parts) + 1))
     for folder in sorted(folders):
         name = folder + '.gitattributes'
-        if _as_windows(name) not in tracked and _rules_in(path, name):
+        # by its full path: `~` and `%` at the start of a setting's value mean something else
+        if _as_windows(name) not in tracked and _rules_in(path, os.path.join(path, name)):
             return name
     return None
 
