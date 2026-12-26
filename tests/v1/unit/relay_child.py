@@ -5,6 +5,7 @@ import ctypes as c
 import hashlib
 import json
 import os
+import select
 import socket
 import sys
 import threading
@@ -23,6 +24,15 @@ def connect():
     return s
 
 
+def recv(s):
+    """Waits until the socket is readable first, as a program with an event loop does: on
+    Windows a read that simply blocks on a socket file now and then misses that the other end
+    closed, also after a plain close."""
+    while not select.select([s], [], [], 1)[0]:
+        pass
+    return s.recv(65536)
+
+
 def say(**what):
     print(json.dumps(what), flush=True)
 
@@ -38,7 +48,7 @@ def answer(name, s):
     got, seen = hashlib.sha256(), 0
     try:
         while True:
-            data = s.recv(65536)
+            data = recv(s)
             if not data:
                 how = 'eof'
                 break
@@ -71,7 +81,7 @@ def main(mode, *rest):
             s.shutdown(socket.SHUT_WR)
         head = b''
         while b'first' not in head:
-            data = s.recv(65536)
+            data = recv(s)
             if not data:
                 break
             head += data
@@ -80,7 +90,7 @@ def main(mode, *rest):
     elif mode == 'slow':
         slow = ask('flood', 1)
         answer('quick', ask('quick', 1))
-        time.sleep(1)
+        answer('after', ask('after', 1))
         answer('slow', slow)
     elif mode == 'crowd':           # idle connections up to the relay's bound, then one that asks
         idle = [connect() for _ in range(32)]
@@ -97,7 +107,7 @@ def main(mode, *rest):
         answer('late', late)
     elif mode == 'gives-up':
         s = ask('forever', 1)
-        s.recv(1)
+        recv(s)
         s.close()
         answer('after', ask('quick', 1))
     elif mode == 'leaves':          # exits with a request still on its way to Core

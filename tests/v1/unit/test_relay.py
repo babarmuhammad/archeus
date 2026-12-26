@@ -383,11 +383,19 @@ def test_an_upstream_cut_without_a_length_is_not_a_complete_answer(relay):
 
 @needs_compiler
 def test_a_connection_nobody_reads_is_cut_and_holds_up_no_other(relay):
+    over = threading.Event()
+
     def serve(rfile, write, abort):
-        if read_request(rfile) == 'flood':
-            for _ in range(512):            # 32 MiB, more than one connection may hold
-                write(b'x' * 65536)
+        word = read_request(rfile)
+        if word == 'flood':
+            try:
+                for _ in range(512):        # 32 MiB, more than one connection may hold
+                    write(b'x' * 65536)
+            finally:
+                over.set()
         else:
+            if word == 'after':             # the flood is all sent, or was cut
+                assert over.wait(WAIT)
             write(b'ok')
     got = reports(relay('slow', serve=serve))
     assert_whole(got['quick'], b'ok')
