@@ -1,12 +1,20 @@
 """fyq1826: four corrections after the research round of 26 December 2026."""
 
 import json
+import os
 from types import SimpleNamespace
 
+from claude_sessions import versions
+
+from archeus.core import doctor as doc
 from archeus.core.application import executions
 from archeus.core.planning import validate
 from archeus.core.routing import router as R
 from archeus.harnesses.claude_code.adapter import ClaudeCodeAdapter, _scan, normalise
+from archeus.core.domain import ids
+from archeus.infra import paths
+from archeus.infra.db import Database
+from v1.integration.test_p21_metrics_doctor import META, mission, put
 
 
 def test_claude_code_offers_every_level_its_flag_takes_and_no_automatic_choice_passes_high():
@@ -52,3 +60,38 @@ def test_a_wait_that_ended_in_a_good_result_is_not_the_end_of_the_run(tmp_path):
     assert ends_as_limit()                                  # stopped while it waited
     assert ends_as_limit(dict(result, is_error=True))
     assert not ends_as_limit(dict(result, is_error=False))
+
+
+def test_doctor_warns_when_claude_code_is_newer_than_the_one_the_hook_last_ran_with(
+        archeus_home, monkeypatch, capsys):
+    installed = ['2.1.99']
+    monkeypatch.setattr(versions, 'installed_version', lambda: installed[0])
+    db = Database.open()
+    put(db, mission('m1'),
+        ('plans', dict(META, id='p1', mission_id='m1', plan_version=1, state='APPROVED', body='{}')),
+        ('tasks', dict(META, id='t1', plan_id='p1', mission_id='m1', key='a', state='DONE',
+                       body='{}')))
+
+    def ran(attempt, version, hook_seq):
+        xid = ids.new_id('execution')
+        put(db, ('executions', dict(META, id=xid, task_id='t1', mission_id='m1', attempt=attempt,
+                                    state='ENDED_OK', body=json.dumps(
+                                        {'harness_id': 'claude_code', 'hook_seq': hook_seq}))))
+        stream = paths.ExecPaths(xid).stream
+        os.makedirs(os.path.dirname(stream))
+        with open(stream, 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'type': 'system', 'subtype': 'init',
+                                'claude_code_version': version}) + '\n')
+
+    def said():
+        assert doc.doctor() == 0                    # a warning, not a finding
+        return capsys.readouterr().out
+
+    assert 'WARNING' not in said()                  # never seen: nothing to compare
+    ran(1, '2.1.100', hook_seq=3)
+    ran(2, '2.1.200', hook_seq=0)                   # it ran and the hook was never asked
+    assert 'WARNING' not in said()                  # 2.1.99 is older than 2.1.100
+    installed[0] = '2.1.200'
+    out = said()
+    assert 'WARNING Claude Code 2.1.200 is installed' in out and 'last seen running with 2.1.100' in out
+    db.close()

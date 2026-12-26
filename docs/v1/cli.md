@@ -314,6 +314,10 @@ Exit code `0` when nothing is found. Otherwise the sum of: `1` database missing 
 unfinished and untouched for 6 hours, `16` a safety hook is missing or broken, `32` a running
 piece of work cannot be read.
 
+It also warns, without changing the exit code, when the installed Claude Code is newer than the
+one the safety hook was last seen running with. Run a small task and then `archeus doctor` again:
+the warning goes when the hook has run with the new version.
+
 ```
 archeus doctor
 ```
