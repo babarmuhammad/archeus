@@ -248,6 +248,9 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     prefs = dict(preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
+    if prefs.get('from_session'):
+        from . import sessions                      # sessions imports from here
+        sessions.startable_from(tx, m, prefs['from_session'])
     out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('mission.updated', Ref('mission', mission_id), actor,

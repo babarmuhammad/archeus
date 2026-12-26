@@ -323,14 +323,16 @@ def test_the_breaker_and_the_uncharged_ends_are_the_gates():
                                 # FYQ-418: the ceiling has no policy; not the task's
                                 'policy_missing',
                                 # ADR-0055 clause 6: a kept session that would not resume
-                                'resume_failed'}
+                                'resume_failed',
+                                # ADR-0055 clause 2: the chosen session cannot be handed over
+                                'no_handover'}
     # P11 §28 note 11: a workspace that cannot be made is the task's own end; an execution
     # that went silent past its window is charged too (p11 §15.4, fyq1485); so is an execution
     # halted because its stream cannot be read (fyq1532)
     assert set(entities.STOP_REASONS) - set(X.UNCHARGED) == {'workspace', 'output_idle',
                                                              'stream_unreadable'}
     # T-078: a refusal every attempt would repeat blocks its mission, uncharged
-    assert X.BLOCKING == ('path_too_long',) and set(X.BLOCKING) <= set(X.UNCHARGED)
+    assert X.BLOCKING == ('path_too_long', 'no_handover') and set(X.BLOCKING) <= set(X.UNCHARGED)
 
 
 # ── O7's spawn breaker and start wait (T-106; the owner's T-110 answers) ────

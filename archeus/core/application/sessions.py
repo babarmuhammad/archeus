@@ -498,6 +498,46 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
 
 # ── hand-off (§10.2) ────────────────────────────────────────────────────────
 
+def startable_from(tx, mission, session_id):
+    """The session *mission* may start from (ADR-0055 clause 2): one of its own
+    workspace and project that was not deleted."""
+    s = lifecycle.load(tx, entities.Session, session_id).entity
+    if s.deleted_at or s.deleting_at:
+        raise ValueError('session %s was deleted' % s.id)
+    if (s.workspace_id, s.project_id) != (mission.workspace_id, mission.project_id):
+        raise ValueError("session %s is not of this mission's workspace and project" % s.id)
+    return s
+
+
+def handover_text(tx, *, actor, src, turns):
+    """§12.2: (the artifact's text, the context it was rendered from, the event it
+    describes). A source linked to a mission is told from current state; any
+    other from *turns*, its own text."""
+    head = outbox.head(tx.conn)
+    if src.mission_id is not None:
+        ctx = continuity.package(tx, actor, src)
+        text = render.handoff(view_of(src), continuity.handoff_state(
+            tx.conn, src, ctx, head, _live_homes(tx)), None)
+    elif turns:
+        ctx = continuity.package(tx, actor, src)
+        homes = _live_homes(tx)
+        text = render.handoff(view_of(src), None, [
+            (role, body if role == 'user' else scrub_text(body, homes)) for role, body in turns])
+    else:
+        raise lifecycle.IllegalTrigger('session', src.state, 'handoff',
+                                       'it continues no mission and has no readable '
+                                       'transcript: there is nothing to hand over')
+    return text, ctx, head
+
+
+def mission_handover(tx, *, actor, mission_id, session_id, turns=None):
+    """The text a mission that starts from *session_id* gives its first attempts.
+    The source's row is not written."""
+    _core(actor)
+    m = lifecycle.load(tx, entities.Mission, mission_id).entity
+    src = startable_from(tx, m, session_id)
+    return {'text': handover_text(tx, actor=actor, src=src, turns=turns)[0]}
+
 def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=None,
             model=None, effort=None, reason='', turns=None, models=(), efforts=(),
             permission_mode=None, modes=(), here=False, account_asks=False):
@@ -525,20 +565,7 @@ def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=
     mode = _mode(permission_mode, kept, model, modes, harness_id)
     if not here:        # a hand-off always opens with a text
         _asks_first(mode, permission_mode, src.permission_mode, account_asks, modes)
-    head = outbox.head(tx.conn)
-    if src.mission_id is not None:
-        ctx = continuity.package(tx, actor, src)
-        text = render.handoff(view_of(src), continuity.handoff_state(
-            tx.conn, src, ctx, head, _live_homes(tx)), None)
-    elif turns:
-        ctx = continuity.package(tx, actor, src)
-        homes = _live_homes(tx)
-        text = render.handoff(view_of(src), None, [
-            (role, body if role == 'user' else scrub_text(body, homes)) for role, body in turns])
-    else:
-        raise lifecycle.IllegalTrigger('session', src.state, 'handoff',
-                                       'it continues no mission and has no readable '
-                                       'transcript: there is nothing to hand over')
+    text, ctx, head = handover_text(tx, actor=actor, src=src, turns=turns)
     sha = artifacts.put(text.encode('utf-8'))
     t = entities.Session(
         id=ids.new_id('session'), harness_id=harness_id, workspace_id=src.workspace_id,

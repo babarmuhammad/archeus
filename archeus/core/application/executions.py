@@ -55,10 +55,10 @@ LIVE = ('INTENT', 'STARTING', 'RUNNING', 'AWAITING_APPROVAL', 'PAUSING', 'PAUSED
 #: ends the task does not own: they spend no attempt (D9)
 UNCHARGED = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
              'binding', 'disarmed', 'pressure', 'handoff_user', 'path_too_long', 'spawn',
-             'policy_missing', 'resume_failed')
+             'policy_missing', 'resume_failed', 'no_handover')
 #: refusals every later attempt would repeat: the mission waits for the user
 #: instead of re-dispatching the task (T-078)
-BLOCKING = ('path_too_long',)
+BLOCKING = ('path_too_long', 'no_handover')
 #: O7's spawn breaker and start wait, as the owner answered T-110 Q2-Q5 (2026-10-21):
 #: 3 failed starts of a harness within 10 min open it; 5 min after its last failure
 #: one task may try; a task waits 15 s after a failed start, doubling up to 5 min
@@ -334,7 +334,7 @@ def binding(conn, e):
 
 def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, process_seq,
                     isolated, inventory_sha256=None, inventory_size=None, seed_revision=None,
-                    broker_digest=None, head=None, can_resume=False):
+                    broker_digest=None, head=None, can_resume=False, handover=None):
     """Before a process starts: the binding still holds (else the execution ends
     uncharged and the task is re-dispatched), and the new process's number,
     workdir, branch and hook token hash are recorded — and (P20, ADR-0049) the
@@ -381,7 +381,8 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
     if e.process_seq == 0:
         from ..execution import session_choice
         facts = session_facts(tx, e, workdir=workdir, isolated=isolated,
-                              inventory_sha256=inventory_sha256, can_resume=can_resume)
+                              inventory_sha256=inventory_sha256, can_resume=can_resume,
+                              handover=handover)
         kept, condition = session_choice.decide(facts)
         ref = facts['session'] if kept else None
         choice = {'kept': kept, 'condition': condition, 'from': facts['from']}
@@ -431,7 +432,21 @@ def home_of(tx, e):
                  and a.get('ref') == row.entity.account_ref), None)
 
 
-def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
+def takes_handover(tx, e):
+    """The session whose hand-over *e*'s prompt carries, or None (ADR-0055 clause 2):
+    the mission starts from one, the task depends on no other, and none of its
+    attempts before this one was charged."""
+    prefs = lifecycle.load(tx, entities.Mission, e.mission_id).entity.resource_preferences or {}
+    if prefs.get('session_policy') != 'from_session':
+        return None
+    if lifecycle.load(tx, entities.Task, e.task_id).entity.depends_on or any(
+            r.entity.charged and r.entity.attempt < e.attempt
+            for r in tx.where(entities.Execution, task_id=e.task_id)):
+        return None
+    return prefs['from_session']
+
+
+def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume, handover=None):
     """What `session_choice.decide` judges for the first process of *e*, plus `from`,
     the attempt whose session it is."""
     from ..execution import session_choice
@@ -453,6 +468,7 @@ def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
     old = p or e
     return {
         'from': p.id if p else None,
+        'handover': handover,
         'policy': (m.resource_preferences or {}).get('session_policy') or 'auto',
         'verifier': t.kind == 'verification', 'handed_off': e.handoff_from is not None,
         'previous': p is not None,
