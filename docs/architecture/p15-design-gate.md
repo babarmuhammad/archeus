@@ -232,12 +232,11 @@ could do with each:
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491) |
-| `POST /v1/provider-terms/{id}` | yes | accept a provider's terms for Archeus' own calls in your name, or refuse them |
 | `POST /v1/resource-policies/{id}` | yes | raise an account's priority, allocation and budgets, so more of it is spent |
 | `POST /v1/missions/{id}/resources` | yes | change a mission's accounts and raise its cost ceiling, so plans run without asking |
-| `POST /v1/policies/rules` | yes | allow agents to do more without asking |
+| `POST /v1/policies/rules` | yes | allow agents to do more without asking, also what would ask for your PIN |
 | `POST /v1/policies/rules/{id}/retire` | yes | remove a rule that held agents back |
-| `POST /v1/policies/rules/retire-unused` | yes | remove rules that held agents back |
+| `POST /v1/policies/rules/retire-unused` | yes | remove allow rules nobody used, so agents ask more often |
 | `POST /v1/policies/profile` | yes | raise how much agents do on their own |
 | `POST /v1/automations` | yes | schedule unattended work, which starts agents later |
 | `POST /v1/automations/{id}/state` | yes | switch automations on or off |
@@ -245,6 +244,7 @@ could do with each:
 | `POST /v1/sessions/{id}/delete` | **no** | (deletes the conversation file in the account's folder) |
 | `POST /v1/opt-ins` | **no** | (switches on hooks, plugins and MCP servers that the next run starts; reads `.mcp.json`) |
 | `POST /v1/accounts/{id}/state` | **no** | (reads the account's login file) |
+| `POST /v1/provider-terms/{id}` | **no** | (consents to a provider's terms in your name, at the risk of your accounts) |
 
 Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),
@@ -254,6 +254,10 @@ Core drops `admin` from a paired credential's request on every route outside `ro
 so a new route, or a new check of the request's scopes, is refused until someone lists it there. A
 check inside a command reads the stored principal, which keeps `admin`: there the list of routes is
 what refuses. A merge route (Q503) has to be listed to be reached from a phone.
+
+Revoking ends the rights, not what was done with them: rules, automations and defaults a device
+changed stay until someone changes them back. A write whose request was already authenticated when
+the device was revoked still lands.
 
 `defaults` and `resource-policies` ask the tool's adapter what a stored account offers, which for pi
 may start `pi` to list its models. It is the fixed probe `GET /v1/projects/{id}` already makes for an

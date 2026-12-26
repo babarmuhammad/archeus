@@ -16,13 +16,13 @@ ALL = list(auth.SCOPES)
 MAY = {
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
-    'POST /v1/projects/{id}/defaults', 'POST /v1/provider-terms/{id}',
+    'POST /v1/projects/{id}/defaults',
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
     'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
     'POST /v1/automations', 'POST /v1/automations/{id}/state',
 }
-#: decided as this computer only, or one of the card's four reasons to stop
+#: decided as this computer only, or one of the reasons to stop in §6.5
 REFUSED = {
     'POST /v1/devices/launch/code', 'POST /v1/devices/pair/start', 'POST /v1/devices/pair/withdraw',
     'POST /v1/projects', 'GET /v1/folders', 'POST /v1/meetings/import', 'POST /v1/updates/{id}/run',
@@ -31,7 +31,7 @@ REFUSED = {
     'GET /v1/projects/{id}/claude-md', 'GET /v1/projects/{id}/claude-md/loaded',
     'POST /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md/restore',
     'GET /v1/opt-ins/hooks', 'POST /v1/disk-cleanup/apply', 'POST /v1/sessions/{id}/delete',
-    'POST /v1/opt-ins', 'POST /v1/accounts/{id}/state',
+    'POST /v1/opt-ins', 'POST /v1/accounts/{id}/state', 'POST /v1/provider-terms/{id}',
 }
 ADMIN = {'%s %s' % (r.method, r.path): r for r in routes.ROUTES if r.scope == 'admin'}
 

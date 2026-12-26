@@ -1877,7 +1877,7 @@ PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'autho
 PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
-    'POST /v1/projects/{id}/defaults', 'POST /v1/provider-terms/{id}',
+    'POST /v1/projects/{id}/defaults',
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
     'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',

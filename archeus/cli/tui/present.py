@@ -814,8 +814,9 @@ def known_numbers(items, now_ms):
 #: said before a code that gives `admin` is made (fyq1815); the app's form says the same words
 ADMIN_WARNING = (
     'With admin rights this device can add any folder on this computer to a project, change the '
-    'rules for what agents may do and how much they do on their own, switch automations that start '
-    'agents, change what new sessions use and accounts may spend, accept provider terms in your '
-    'name and revoke your other paired devices. Whoever holds the device unlocked has these rights '
-    'until you revoke it. What is only for this computer stays refused to it.')
+    'rules for what agents may do and how much they do on their own, create and switch on '
+    'automations that start agents, change what new sessions use and accounts may spend, and revoke '
+    'your other paired devices. A rule it makes can let agents act without asking for your PIN. '
+    'Whoever holds the device unlocked has these rights until you revoke it, and what was changed '
+    'before that stays. What is only for this computer stays refused to it.')
 
