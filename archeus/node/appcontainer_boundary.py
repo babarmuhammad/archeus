@@ -22,6 +22,9 @@ beside the request's rows.
 PATH must name read-only grants or folders under SystemRoot, and anything else refuses. A
 brokered run is given the staged runtime and System32 in place of what it came with, which is
 Core's own PATH (`base._isolated_env`).
+
+After a run that ended by a fault its access entries stay until its quarantine is released:
+`Isolation` cannot tell that the process is gone.
 """
 import logging
 import math
