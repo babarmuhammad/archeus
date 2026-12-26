@@ -198,6 +198,9 @@ def search(root_paths):
 #: for a whole request, however many folders it names
 WALK_SECONDS = 20.0
 SLOW = 'The folder did not answer in time. Nothing was saved.'
+NO_ANSWER = 'The folder search gave no readable answer. Nothing was saved.'
+#: starts the answer's own line: anything may print on the child's output, a start-up file too
+_ANSWER = b'\x01archeus-walk:'
 _PACKAGE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 _CHILD = ('import sys; sys.path.insert(0, sys.argv[1]); '
@@ -217,7 +220,11 @@ def walk(root_paths):
         raise ValueError(SLOW) from None
     if p.returncode:
         raise RuntimeError('the folder search failed: %s' % err.decode('utf-8', 'replace')[-500:])
-    answer = json.loads(out)
+    line = next((x for x in out.splitlines() if x.startswith(_ANSWER)), b'')
+    try:
+        answer = json.loads(line[len(_ANSWER):])
+    except ValueError:
+        raise ValueError(NO_ANSWER) from None
     if 'why' in answer:
         raise ValueError(answer['why'])
     return answer['found']
@@ -228,7 +235,7 @@ def child():
         answer = {'found': search(json.load(sys.stdin))}
     except ValueError as e:
         answer = {'why': str(e)}
-    json.dump(answer, sys.stdout)
+    sys.stdout.write('\n%s%s\n' % (_ANSWER.decode(), json.dumps(answer)))
 
 
 # ── the deterministic pass ─────────────────────────────────────────────────

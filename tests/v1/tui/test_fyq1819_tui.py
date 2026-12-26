@@ -1,4 +1,8 @@
 """Q511 in the terminal client: a folder that does not answer is said in Core's words."""
+import pytest
+
+from archeus.cli._api import endpoints
+from archeus.cli.tui import client as C
 from archeus.core.domain import ids
 from archeus.core.world import inspection
 
@@ -24,3 +28,22 @@ def test_a_folder_that_does_not_answer_is_said(core, tmp_path, monkeypatch):
     _key(app, ('enter',), ('char', 'y'))
     said = ' '.join(_screen(app).split())
     assert 'did not answer in time' in said and 'Nothing was saved' in said, said
+
+
+@pytest.mark.parametrize('path, searches', [
+    (endpoints.create_project(), True), (endpoints.add_project_folder('prj_1'), True),
+    (endpoints.hide_project('prj_1'), False)])
+def test_a_command_that_searches_is_waited_for_longer_than_the_search(monkeypatch, path, searches):
+    sent = []
+
+    def sends(self, method, at, body=None, headers=None, timeout=C.TIMEOUT_S, deadline=None,
+              clock=None):
+        sent.append((timeout, deadline))
+        raise LookupError
+    monkeypatch.setattr(C.Core, '_open', sends)
+    monkeypatch.setattr(C.time, 'monotonic', lambda: 1000.0)
+    with pytest.raises(LookupError):
+        C.Core(1, 'token').post(path, {})
+    wait = C.SEARCH_TIMEOUT_S if searches else C.TIMEOUT_S
+    assert sent == [(wait, 1000.0 + wait)]
+    assert not searches or wait > inspection.WALK_SECONDS + C.TIMEOUT_S

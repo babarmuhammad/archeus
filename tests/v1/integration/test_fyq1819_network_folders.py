@@ -5,9 +5,11 @@ No test here touches a network or device path. Where one is written, the search 
 and every file call that is given it raises and is recorded."""
 import builtins
 import os
+import stat
 import subprocess
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -106,6 +108,52 @@ def test_a_search_that_hangs_holds_up_no_other_write_and_ends_at_the_limit(
         p.wait(10)                  # the search was killed, not left behind
     now = core.http('GET', '/v1/projects?hidden=true').json()['projects']
     assert [p['root_paths'] for p in now] == [p['root_paths'] for p in before]
+
+
+@pytest.mark.parametrize('before, after, why', [
+    ("print('a start-up file says hello', end=''); ", "; print('and goodbye')", None),
+    ('', '', 'The folder search gave no readable answer. Nothing was saved.')])
+def test_what_else_the_search_prints_is_never_what_the_person_reads(
+        core, tmp_path, monkeypatch, before, after, why):
+    a = _repo(tmp_path / 'a')
+    # with a reason expected, a child that prints and never answers
+    monkeypatch.setattr(inspection, '_CHILD', "print('noise')" if why else
+                        before + inspection._CHILD + after)
+    r = _create(core, [a])
+    if why:
+        assert r.status == 400 and r.json()['detail']['why'] == why, r.body
+        assert _projects(core) == []
+    else:
+        assert r.status == 200, r.body
+
+
+@pytest.mark.parametrize('make, why', [
+    (lambda p: None, 'is not a folder'),
+    (lambda p: p.mkdir(), 'no git repository at or under'),
+    (lambda p: p.write_text('x'), 'is not a folder')], ids=['missing', 'empty', 'file'])
+def test_creating_on_a_bad_root_is_refused_and_stores_nothing(core, tmp_path, make, why):
+    make(tmp_path / 'x')
+    r = _create(core, [str(tmp_path / 'x')])
+    assert r.status == 400 and why in r.json()['detail']['why'], r.body
+    assert _projects(core) == []
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='device addresses are Windows')
+def test_a_link_to_a_device_is_refused_by_the_search(tmp_path, monkeypatch):
+    link, looked = str(tmp_path / 'linked'), []
+    real = os.lstat
+
+    def lstat(p, *a, **k):
+        if str(p) == link:
+            return SimpleNamespace(st_mode=stat.S_IFLNK, st_file_attributes=0x400)
+        assert not str(p).startswith('\\\\'), p
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, 'lstat', lstat)
+    monkeypatch.setattr(os, 'readlink', lambda p, *a, **k: r'\\.\pipe\fyq')
+    monkeypatch.setattr(inspection, 'discover', lambda roots: looked.append(roots) or [])
+    with pytest.raises(ValueError) as e:
+        inspection.search([link])
+    assert str(e.value) == folders.DEVICE and looked == []
 
 
 def _no_search(monkeypatch):
@@ -322,6 +370,30 @@ def test_a_paired_device_is_never_this_computer(net, tmp_path, monkeypatch, devi
         principal = {'paired': device}
         api = core.core.api
     assert routes._network_too(Req()) is (not device)
+
+
+@pytest.mark.parametrize('path', NETWORK)
+def test_the_create_route_itself_refuses_a_paired_device(net, path):
+    """`_loopback` refuses it first today: the route does not rest on that alone."""
+    from archeus.api import routes
+    core, looked, searched = net
+
+    class Req:
+        peer = '127.0.0.1'
+        headers = {'Host': core.base_url.split('//')[1]}
+        principal = {'paired': True}
+        api = core.core.api
+        body = {'name': 'away', 'root_paths': [path]}
+
+        def answered(self):
+            return False
+
+        def run(self, fn, kwargs):
+            raise AssertionError('reached the writer')
+    with pytest.raises(ValueError) as e:
+        routes.create_project(Req())
+    assert str(e.value) == folders.NETWORK
+    assert searched == [] and looked == []
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='device addresses are Windows')

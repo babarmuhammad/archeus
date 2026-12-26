@@ -49,7 +49,7 @@ def test_execution_workdir_with_a_line_break_is_refused():
 def test_create_project_refuses_a_line_break_before_discover(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(world.inspection, 'discover', lambda paths: calls.append(paths) or [])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='control character or line break'):
         world.create_project(None, actor=None, name='p', root_paths=[str(tmp_path / 'a\nb')])
     assert calls == []
 
