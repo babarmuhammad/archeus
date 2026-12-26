@@ -11,7 +11,7 @@ import stat
 import threading
 import time
 
-from ...infra import paths
+from ...infra import folders, paths
 from ..application import errors, lifecycle
 from ..domain import entities, states
 from ..domain.events import new_event
@@ -55,6 +55,16 @@ INSIDE = ('There is a repository inside a worktree (a submodule or a nested clon
 
 class _Refused(Exception):
     pass
+
+
+ON_NETWORK = ('This project is on a network folder, where Archeus does not merge. '
+              'Merge in a terminal.')
+
+
+def _not_on_network(path):
+    """Before any look at the repository, and before git."""
+    if folders.unlookable(os.path.normpath(path)) == folders.NETWORK:
+        raise _Refused(ON_NETWORK)
 
 
 def _open_missions(conn):
@@ -436,7 +446,9 @@ def _looked(repo_id, path, tree_id_, executions, missions, roots, shown, full):
     trees, main, source = _pick(path, tree_id_, repo_id)
     # each HEAD's text, as records() read it, and one question for both commits
     into, branch = main['branch'], source['branch']
-    if not any(_inside(main['path'], r) for r in roots):
+    # a network root is not resolved: its server may not answer
+    if not any(_inside(main['path'], r) for r in roots
+               if not folders.unlookable(os.path.normpath(r))):
         raise _Refused('The main worktree, %s, is not inside one of this project\u2019s folders. '
                        'Add that folder to the project first, then merge.' % shown(main['path']))
     if not into:
@@ -542,6 +554,7 @@ def preview(repo_id, path, tree_id_, executions, missions, roots, homes):
     by = time.monotonic() + SECONDS
     token, pins = _BY.set(by), _PINS.set(())
     try:
+        _not_on_network(path)
         got = _looked(repo_id, path, tree_id_, executions, missions, roots, shown, False)
     except (_Refused, OSError) as e:
         if isinstance(e, OSError):
@@ -588,6 +601,7 @@ def merge(repo_id, path, tree_id_, head, into, into_head, executions, missions, 
                             'read the worktrees again.')
     pins = _PINS.set(())
     try:
+        _not_on_network(path)
         status, trees, _cut = worktrees.records(path)
         if worktrees.WINDOWS and status == 'ok' and trees and trees[0]['state'] == 'ok':
             done = _already(trees[0]['path'], into, into_head, head, shown)

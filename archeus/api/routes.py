@@ -860,6 +860,11 @@ def set_opt_in(req):
     args = {'owner_id': b['owner_id'], 'kind': b['kind'], 'name': b['name'],
             'opted_in': b['opted_in'], 'expected_version': b.get('expected_version'), **extra}
     if 'shown_digest' in extra:
+        if b['kind'] == 'mcp' and b['opted_in'] and not req.answered():
+            with req.api.db.read() as conn:
+                root = loadable.network_root(conn, b['owner_id'])
+            if root:
+                args['derived'] = [root, inspection.asked('mcp', root)]
         return 200, req.run(loadable.switch, args)
     return 200, req.run(optins.set_opt_in, args)
 

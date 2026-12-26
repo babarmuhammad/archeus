@@ -45,6 +45,10 @@ BOM = b'\xef\xbb\xbf'
 _TMP = re.compile(r'\.claude-md-[0-9]+\.tmp')
 STALE_S = 60
 _WRITING = threading.Lock()
+#: a rename already sent to a server can land after its process is killed, so no time limit
+#: can promise that a save given up on was not made: none is made there
+ON_NETWORK = ('This project is on a network folder, where Archeus does not write CLAUDE.md. '
+              'Nothing was saved: edit the file itself.')
 #: ponytail: difflib is quadratic or worse on many or repeated lines. Past either
 #: bound the lines are paired by position, so in a file with mixed endings an ending
 #: can move (a tool's block is guarded regardless: the save is refused instead)
@@ -422,6 +426,10 @@ def _opened(tx, actor, owner, base_hash):
     """(path, the bytes on disk) for a write based on *base_hash*."""
     if actor.kind != 'user_device':
         raise errors.NotPermitted('only a user device writes a CLAUDE.md')
+    if owner.kind == 'project':             # before `_target`, which looks at the folder
+        for root in _entity(tx.conn, owner).root_paths[:1]:
+            if folders.unlookable(os.path.normpath(os.path.join(root, NAME))) == folders.NETWORK:
+                _refuse(ON_NETWORK)
     path = _target(tx.conn, owner)
     current = _read(path)
     if _sha(current) != base_hash:

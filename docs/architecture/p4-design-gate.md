@@ -454,6 +454,7 @@ added; `status`, `digest`, `ack` and the `list_missions` filter get bodies on bo
 | repository already registered | nothing | none | — | 409 with the owning project | the request |
 | repository directory deleted or unreadable | inspection FAILED `repository_missing` / `unreadable` | inspection state (system) | yes, backoff 1 min → 1 h, **3 attempts per revision**, then it waits for HEAD to move | `status()` shows the failure on the repository; architecture state unchanged | per revision |
 | HEAD unresolvable, `git` fallback fails | inspection FAILED `head_unresolvable` | same | same | same | per revision |
+| network folder does not answer in time | inspection FAILED `folder_not_answering` | same | the folder is asked again after 1 min → 1 h; the inspection itself keeps the 3 attempts | same | per revision |
 | manifest or source file that will not parse | not a failure: that extractor records a `findings[]` note and the pass completes | — | — | a note in the inspection | no |
 | graph truncated | inspection COMPLETED, `complete=false` | as usual | — | edge constraints listed as unchecked | no |
 | HEAD moved during the walk | attempt FAILED `revision_moved_during` | system | at once, at the new HEAD, not counted against the cap | nothing (transient) | no |

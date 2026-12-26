@@ -112,9 +112,14 @@ refused. Device addresses are refused everywhere.
 
 Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If
 the server does not answer in that time you are told so, nothing is saved, and everything else goes
-on meanwhile. That limit covers this first search only. Afterwards Archeus still reads the folder, to keep its
-picture of the repository current and when you work with its `CLAUDE.md` or MCP settings; a server
-that stops answering then can delay that work and, for the last two, other changes too.
+on meanwhile. Afterwards Archeus keeps reading the folder to keep its
+picture of the repository current, with a time limit too: a repository whose folder does not answer
+is shown as unreadable and tried again later, and your other projects go on.
+
+Two things are not done on a network folder. Archeus does not save or restore its `CLAUDE.md`,
+because a save sent to a server that stops answering could still land after you were told it had
+not: edit the file itself. And it does not merge a worktree there: merge in a terminal. Switching
+on one of its MCP servers reads `.mcp.json` with the same 20 second limit.
 
 ## Hide a project
 

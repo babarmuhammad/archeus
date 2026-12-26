@@ -11,6 +11,7 @@ import os
 from collections import Counter
 
 from ...harnesses import sources
+from ...infra import folders
 from ...infra.db import rows
 from ...node import isolation
 from ..domain import entities, ids
@@ -322,14 +323,31 @@ def available(f):
             'unreadable': [{'file': n, 'error': e} for n, e in sorted(set(unreadable))]}
 
 
-def switch(tx, *, actor, owner_id, kind, name, opted_in, shown_digest, expected_version=None):
+def _away(root):
+    path = os.path.normpath(os.path.join(root, '.mcp.json'))
+    return folders.unlookable(path) == folders.NETWORK
+
+
+def network_root(conn, owner_id):
+    """The project's first root when its `.mcp.json` must be read before the writer, or None."""
+    row = rows.get(conn, entities.Project, owner_id) if ids.is_id(owner_id, 'project') else None
+    root = next(iter(row.entity.root_paths), None) if row else None
+    return root if root and _away(root) else None
+
+
+def switch(tx, *, actor, owner_id, kind, name, opted_in, shown_digest, expected_version=None,
+           derived=None):
     """`optins.set_opt_in` for a project's MCP server, pinning the digest of the file
     the person was shown, and only while that is still the file."""
     if kind != 'mcp' or not ids.is_id(owner_id, 'project'):
         raise ValueError('only a project MCP opt-in pins a digest')
     if opted_in:
         root = next(iter(lifecycle.load(tx, entities.Project, owner_id).entity.root_paths), None)
-        if _sha(root) != shown_digest:
+        if root and _away(root):    # read before the writer, as [the root read, its digest]
+            now = derived[1] if derived and derived[0] == root else False
+        else:
+            now = _sha(root)
+        if now != shown_digest:
             raise errors.Conflict('The .mcp.json file changed after it was shown: look at the '
                                   'list again, then switch it on.', {})
     return optins.set_opt_in(tx, actor=actor, owner_id=owner_id, kind=kind, name=name,
