@@ -196,12 +196,15 @@ Start pairing with `archeus pair`, or **Control → Clients → Pair a client �
 Start pairing**. The code works once, for 120 seconds. Reaching the computer
 from another device needs Core to be started with `--remote-host`.
 
-On the new device you can set a PIN of 6 to 12 digits. It is optional, but
-without it the device cannot do what needs a PIN:
+On the new device you can set a PIN of 6 to 12 digits. A code that gives admin
+rights requires one. Otherwise it is optional, but without it the device cannot
+do what needs a PIN:
 
 - approve a deploy or a destructive action,
 - cancel a mission or a task,
-- re-arm after an emergency stop.
+- re-arm after an emergency stop,
+- with admin rights, anything that loosens protection: see
+  [Phones and other computers](devices.md#the-pin).
 
 The computer running Archeus needs no PIN. After 5 wrong PINs in a row, that
 device cannot use its PIN for 15 minutes, and the wait doubles each time it

@@ -44,7 +44,8 @@ archeus pair --name "Phone" --host-label "My phone"
 ```
 
 It prints a code, the access it gives (`scopes`), and a link. Open the link on the new device.
-On **Pair this client with Archeus** you can give a name and a PIN, then press **Pair**. A name
+On **Pair this client with Archeus** you can give a name and a PIN, then press **Pair**. A code
+that gives admin rights needs the PIN. A name
 given with `--name` is used instead of one typed on the device.
 
 The code works **once**, for **two minutes**. After too many wrong codes, pairing is locked for
@@ -74,16 +75,33 @@ archeus pair --scopes observe
 
 No paired device can create projects, add accounts, pair other devices or revoke devices.
 
+### Admin rights
+
+On the computer running Core you can also give a device admin rights: tick **Give this device
+admin rights** before **Start pairing**, or add `admin` to `--scopes`. Such a device has to choose
+a PIN when it pairs. It can then also change the rules for agents, how much they do on their own,
+automations, spending limits, project defaults and a project's folders, merge a worktree, and
+revoke other paired devices.
+
+It can never add a tool's account folder (such as `.claude`), a folder inside one, or Archeus's
+own data folder to a project: do that on the computer running Core. A folder that only contains
+one of them, such as your home folder, is allowed.
+
 ## The PIN
 
-The PIN (6 to 12 digits) is chosen on the new device when pairing, and is optional. It is a
-second proof for the riskiest actions from that device:
+The PIN (6 to 12 digits) is chosen on the new device when pairing. It is optional unless the code
+gives admin rights. It is a second proof for the riskiest actions from that device:
 
 - approving a step that deploys or destroys something;
 - cancelling a mission or a task;
-- re-arming after an emergency stop.
+- re-arming after an emergency stop;
+- with admin rights: creating or retiring a rule; letting agents do more on their own; creating or
+  switching on an automation; raising or removing a spending limit, an account or tool
+  restriction, or a mission's cost ceiling or worker count; setting a permission mode that does
+  not ask. Making any of these stricter needs no PIN.
 
-A device paired without a PIN cannot do these. Your own computer does not need one.
+A device paired without a PIN cannot do these. One paired with admin rights before the PIN was
+required has to be revoked and paired again. Your own computer does not need a PIN.
 
 Five wrong PINs in a row block further tries from that device for 15 minutes, and longer each
 time it happens again. There is no way to change a PIN: revoke the device and pair it again.
