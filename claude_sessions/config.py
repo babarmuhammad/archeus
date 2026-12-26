@@ -139,10 +139,10 @@ def app_icon_path():
     """`claude_sessions/archeus.ico`, or '' when it did not ship.
 
     ONE owner, because there are two consumers and only one of them is the Qt
-    window. PyQt6 is optional, so most pip installs never reach `gui_qt` at all
+    window. PySide6 is optional, so most pip installs never reach `gui_qt` at all
     — their desktop window is Edge in `--app` mode, whose taskbar icon is the
     PAGE's favicon, and the page served none. A helper inside `gui_qt` cannot be
-    that favicon's source: importing it costs PyQt6, which is exactly what the
+    that favicon's source: importing it costs PySide6, which is exactly what the
     installs missing an icon do not have.
 
     Inside the package, never at the repo root: `package-data` cannot reach

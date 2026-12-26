@@ -101,19 +101,19 @@ def test_run_gui_qt_shell_returns(monkeypatch, loops):
 
 def test_run_gui_qt_import_error_fallback(monkeypatch, loops, capsys):
     def missing():
-        raise ImportError('no PyQt6')
+        raise ImportError('no PySide6')
 
     made = _fake_server(monkeypatch)
     _qt(monkeypatch, missing)
 
     _shell(monkeypatch, 'qt')
     gui.run_gui(open_browser=False)
-    assert 'PyQt6 not installed — falling back' in capsys.readouterr().out
+    assert 'PySide6 not installed — falling back' in capsys.readouterr().out
     assert len(made) == 1 and made[0].closed == 1
 
     _shell(monkeypatch, 'auto')
     gui.run_gui(open_browser=False)
-    assert 'PyQt6' not in capsys.readouterr().out
+    assert 'PySide6' not in capsys.readouterr().out
     assert len(made) == 2 and made[1].closed == 1
 
 

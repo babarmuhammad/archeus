@@ -227,10 +227,10 @@ class Shell:
 
 def main():
     try:
-        import PyQt6.QtWebEngineWidgets  # noqa: F401
+        import PySide6.QtWebEngineWidgets  # noqa: F401
     except ImportError:
-        print('archeus gui needs PyQt6 and PyQt6-WebEngine (pip install PyQt6 '
-              'PyQt6-WebEngine); `archeus core --open` opens the app in a browser instead',
+        print('archeus gui needs PySide6 (pip install PySide6); `archeus core --open` '
+              'opens the app in a browser instead',
               file=sys.stderr)
         return 2
     shell, why = attach()

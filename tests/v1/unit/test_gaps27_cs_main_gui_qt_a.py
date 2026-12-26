@@ -6,7 +6,7 @@ Not covered here because tests/test_gaps27_main_a.py already pins them: recall
 flag-like words and non-ASCII query, review and sync-accounts exit codes,
 --failover-stop messages, --gui beating --tui, daemon default args.
 
-Not reachable without PyQt6: gui_qt.run_desktop and gui_qt.run_v1 import PyQt6
+Not reachable without PySide6: gui_qt.run_desktop and gui_qt.run_v1 import PySide6
 at call time and start a QApplication, so they are skipped.
 
 Every seam that binds a port, starts a TUI or GUI, writes a settings file or

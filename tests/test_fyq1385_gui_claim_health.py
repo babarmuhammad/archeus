@@ -168,8 +168,8 @@ def test_owner_second_gui_with_unanswering_holder_exits_nonzero(home, monkeypatc
 
 
 def test_qt_serve_thread_failure_closes_the_listener(monkeypatch):
-    for name in ('PyQt6', 'PyQt6.QtWidgets', 'PyQt6.QtWebEngineWidgets', 'PyQt6.QtGui',
-                 'PyQt6.QtCore', 'PyQt6.QtWebEngineCore'):
+    for name in ('PySide6', 'PySide6.QtWidgets', 'PySide6.QtWebEngineWidgets', 'PySide6.QtGui',
+                 'PySide6.QtCore', 'PySide6.QtWebEngineCore'):
         monkeypatch.setitem(sys.modules, name, mock.MagicMock())
 
     class _Srv:
