@@ -194,3 +194,15 @@ def test_the_command_line_shows_and_sets_it_and_keeps_the_other_preferences(tc, 
     assert 'always a new session' in capsys.readouterr().out
     got = tc.http('GET', '/v1/missions/%s' % mid).json()['resource_preferences']
     assert (got['session_policy'], got['forbidden_harnesses']) == ('new', ['fake'])
+
+
+def test_another_task_never_takes_the_session_of_the_one_before_it(x, tmp_path):
+    _root, pid = _git_project(x, tmp_path)
+    x.scenarios['t1'] = x.scenarios['t2'] = [SESSION(), USAGE(20000), DONE]
+    mid = _ready_in(x, pid, task('t1', 'write_repo'),
+                    task('t2', 'write_repo', depends_on=['t1']))
+    second = x.drive(mid, lambda: next((e for e in _execs(x, mid)
+                                        if e.task_id == x.task_of(mid, 't2').id
+                                        and e.state == 'ENDED_OK'), None))
+    assert second.session_choice == {'kept': False, 'condition': 'first_attempt', 'from': None}
+    assert all(s.resume_ref is None for s in x.started)

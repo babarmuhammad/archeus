@@ -475,7 +475,7 @@ class ExecutionManager:
         if memory:
             prompt += '\n%s\n' % memory
         prompt += '\n%s\n\n%s\n' % (brief.CLOSING, HANDBACK_CONTRACT)
-        if not e.process_seq:
+        if not e.process_seq and e.attempt > 1:
             prompt = self._after_failed_resume(e, prompt)
         if e.handoff_from is not None:
             # a continuation (p12-design-gate §10.1): the checkpoint of the
