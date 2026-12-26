@@ -162,7 +162,7 @@ class ClaudeCodeAdapter:
         return base.Capabilities(
             frozenset({'code_edit', 'shell', 'web', 'headless', 'interactive', 'resume',
                        'structured_output'}), 'hook', claude_models(),
-            structured_output='native', efforts=('low', 'medium', 'high'),
+            structured_output='native', efforts=('low', 'medium', 'high', 'xhigh', 'max'),
             usage_measures=frozenset({'tokens'}))
 
     def default_account(self):
