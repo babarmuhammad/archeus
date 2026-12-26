@@ -108,6 +108,8 @@ SITES = {
         (1, NOT_SECRET, 'the nonce that binds an answer to its request'),
     ('archeus/node/staging.py', 'stage', 'os.urandom'):
         (1, NOT_SECRET, 'a temporary directory name'),
+    ('archeus/node/relay_build.py', '_build', 'os.urandom'):
+        (1, NOT_SECRET, 'a temporary directory name'),
     ('archeus/infra/db/backup.py', 'backup', 'secrets.token_hex'):
         (1, NOT_SECRET, 'a unique temporary file name beside the backup destination'),
     ('archeus/core/memory_export.py', '_write', 'secrets.token_hex'):
