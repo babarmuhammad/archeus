@@ -22,7 +22,7 @@ from archeus.node import isolation as iso
 from archeus.node import pipe_channel as wire
 
 from .test_appcontainer_boundary import (Jobs, Machine, Sink, environment, granted, make,
-                                         no_process_lookup)  # noqa: F401
+                                         no_process_lookup, verify_request)  # noqa: F401
 from .test_appcontainer_grants import Writer, built_relay, raising
 from .test_broker_gaps import MODEL, request
 from .test_gaps_core_application_executions import _row, _world
@@ -136,6 +136,16 @@ def test_a_start_that_failed_at_its_exit_spends_no_attempt(output):
         assert _row(db, entities.Task, k['tid']).entity.state == 'READY'
     finally:
         db.close()
+
+
+def test_a_verifier_is_granted_no_relay(tmp_path):
+    boundary = make(tmp_path, writer=object(), transport=Rig().transport,
+                    relay=lambda: str(tmp_path / 'built-relay' / 'relay.exe'))
+    applied = []
+    boundary.grant_log.apply = lambda key, sid, grants: applied.extend(grants)
+    req = verify_request(tmp_path)
+    boundary.apply_grants(req, boundary.derive_sid(req.execution_id))
+    assert applied == list(req.grants)
 
 
 # ── the whole path ──

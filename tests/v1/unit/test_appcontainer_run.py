@@ -95,14 +95,15 @@ def no_input(size):
 
 
 def start(tmp_path, host, *, stdin=no_input, sink=None, timeout=30, output_limit=4 * BIG,
-          total_limit=None, drain_s=5, ledger=None):
+          total_limit=None, drain_s=5, ledger=None, pipe_over=None):
     launch = L.AppContainerLaunch(
         host, spec=LAUNCH, execution_id='e1', process_seq=1,
         ledger=ledger or mxc_ledger.Ledger(str(tmp_path / 'ledger')), watchdog=host,
         seed_recheck=host.recheck, quiescence_wait=0, pause=lambda s: None)
     launch.start(job='job')
     run = R.AppContainerRun(launch, timeout=timeout, output_limit=output_limit,
-                            total_limit=total_limit, drain_s=drain_s)
+                            total_limit=total_limit, drain_s=drain_s,
+                            pipe_over=pipe_over)
     sink = sink or Sink()
     run.process.attach(sink, stdin)
     return run, launch, sink
@@ -215,6 +216,16 @@ def test_a_held_open_stream_ends_within_the_bound_and_is_said(tmp_path, taken, c
     assert launch.end_state['state'] == mxc_ledger.DEAD_CLEAN
     assert 'still open: stderr' in caplog.text
     settled(host, before)
+
+
+def test_a_child_that_exited_after_its_pipe_ended_reports_its_exit(tmp_path, taken):
+    def program(ends, killed):
+        host.held.append(ends.stderr)       # the streams drain for longer than `drain_s`
+        return 3
+    host, over = Host(program), threading.Event()
+    over.set()
+    run, launch, _sink = start(tmp_path, host, drain_s=0.3, pipe_over=over)
+    assert run.wait() == 3 and run.incomplete == ('stderr',)
 
 
 def test_a_stream_the_end_of_the_job_does_not_free_holds_nothing_up(tmp_path, monkeypatch):
