@@ -70,7 +70,7 @@ def test_f1_anonymous_bad_codes_do_not_burn_a_live_pairing_code():
 def test_f2_a_second_pairing_with_another_pin_is_refused(monkeypatch):
     monkeypatch.setattr(authorization, 'paired_pin_hashes',
                         lambda conn, actor: [commands.hash_pin('111111')])
-    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code, peer=None: GRANT),
+    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code, peer=None, check=None: GRANT),
                                 db=_Db(), origin=SimpleNamespace(remote=()))
     req = _req({'code': 'c', 'platform': 'android', 'pin': '222222'}, api=grant_api)
     try:
@@ -159,7 +159,7 @@ def test_f7_a_control_client_cannot_run_a_real_purge():
     'except FutureTimeout, as launch_redeem does.'))
 def test_f8_a_failed_pairing_write_puts_the_code_back():
     puts = []
-    pairing = SimpleNamespace(redeem=lambda code, peer=None: GRANT,
+    pairing = SimpleNamespace(redeem=lambda code, peer=None, check=None: GRANT,
                               put_back=lambda code, hit: puts.append(code))
     req = _req({'code': 'c', 'platform': 'web'},
                api=SimpleNamespace(pairing=pairing, db=_Db(), origin=SimpleNamespace(remote=())))

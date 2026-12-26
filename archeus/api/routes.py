@@ -1390,7 +1390,10 @@ def decide_approval(req):
 
 def _proven(req, fn, kwargs):
     """A command that may ask this client's PIN (Q518): it judges whether it must."""
-    return 200, _with_step_up(req, req.body.get('step_up'),
+    proof = req.body.get('step_up')
+    if proof is None:
+        return 200, req.run(fn, kwargs)
+    return 200, _with_step_up(req, proof,
                               lambda verdict: req.run(fn, dict(kwargs, step_up=verdict)))
 
 
