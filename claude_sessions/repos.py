@@ -64,6 +64,15 @@ def _git(args, cwd, timeout=15):
     return proc.git(args, cwd, timeout)
 
 
+def _other_server(name, tree):
+    """Whether *name*, read from a file, is on a server *tree* is not on. Told from the text:
+    Windows signs in to a server as soon as something on it is looked at."""
+    drive = os.path.splitdrive(name.replace('/', '\\'))[0].lower()
+    return os.name == 'nt' and (
+        name.replace('/', '\\').startswith(('\\\\', '\\??\\'))
+        and drive != os.path.splitdrive(os.path.abspath(tree))[0].lower())
+
+
 def _gitdir(path):
     """The real git directory for a working tree, resolving a `.git` file."""
     g = os.path.join(path, '.git')
@@ -77,6 +86,8 @@ def _gitdir(path):
     if not text.startswith('gitdir:'):
         return ''
     p = text[7:].strip()
+    if _other_server(p, path):
+        return ''
     gd = p if os.path.isabs(p) else os.path.normpath(os.path.join(path, p))
     return os.path.realpath(gd) if _git_dir_contained(path, gd) else ''
 
@@ -106,9 +117,10 @@ def _linked_back(path, gd):
     root = os.path.normcase(os.path.realpath(path))
     try:
         with open(os.path.join(gd, 'gitdir'), encoding='utf-8', errors='ignore') as f:
-            if os.path.normcase(os.path.realpath(f.read(4096).strip())) == \
-                    os.path.normcase(os.path.realpath(os.path.join(root, '.git'))):
-                return True
+            back = f.read(4096).strip()
+        if not _other_server(back, path) and os.path.normcase(os.path.realpath(back)) == \
+                os.path.normcase(os.path.realpath(os.path.join(root, '.git'))):
+            return True
     except OSError:
         pass
     try:
@@ -128,9 +140,10 @@ def _linked_back(path, gd):
             continue
         key, sep, val = line.partition('=')
         # git reads section and variable names case-insensitively, and only [core] sets the tree
-        if sep and section == 'core' and key.strip().lower() == 'worktree' and os.path.normcase(
-                os.path.realpath(os.path.join(gd, _cfg_value(val)))) == root:
-            return True
+        if sep and section == 'core' and key.strip().lower() == 'worktree':
+            back = os.path.join(gd, _cfg_value(val))
+            if not _other_server(back, path) and os.path.normcase(os.path.realpath(back)) == root:
+                return True
     return False
 
 
