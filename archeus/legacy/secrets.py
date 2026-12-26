@@ -1,0 +1,170 @@
+"""What a snapshot may keep of one old file (P22-H step H2; ADR-0045 §9 C).
+
+The only patterns are `core.redact`'s; the old settings also lose the fields
+known to hold a secret, by name. A place is said as a field path or a line of
+the stored copy, never with the value, its length or a hash of it."""
+
+import json
+import json.decoder
+import re
+
+from ..core.redact import redact, redact_json
+
+#: the old settings' secret fields, at any depth (providers, the `_unknown` bucket)
+NAMES = frozenset({'api_key', 'gateway_target_api_key', 'provider_api_key',
+                   'omniroute_api_key', 'otel_headers'})
+MASK = '[redacted]'
+#: the newest memory graph whose records we know how to cut out
+GRAPH_VERSION = 3
+_WS = re.compile(r'[ \t\r\n]*')
+_DECODER = json.JSONDecoder()
+_UNICODE = re.compile(r'\\u([0-9a-fA-F]{4})')
+
+
+def _no_duplicates(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise KeyError('a field name is there twice')
+    return out
+
+
+def _parse(text):
+    return json.loads(text.removeprefix('\ufeff'), object_pairs_hook=_no_duplicates)
+
+
+def _spans(text):
+    """({path: (start, end)} of every value, the same of every field name) in *text*,
+    which parses. A path is the positions, outermost first."""
+    values, names = {}, {}
+
+    def value(i, path):
+        i = start = _WS.match(text, i).end()
+        if text[i] not in '{[':
+            i = _DECODER.raw_decode(text, i)[1]
+        else:
+            opened, n = text[i], 0
+            i = _WS.match(text, i + 1).end()
+            while text[i] not in '}]':
+                if opened == '{':
+                    end = json.decoder.scanstring(text, i + 1)[1]
+                    names[path + (n,)] = (i, end)
+                    i = _WS.match(text, end).end() + 1          # the colon
+                i = _WS.match(text, value(i, path + (n,))).end()
+                if text[i] == ',':
+                    i = _WS.match(text, i + 1).end()
+                n += 1
+            i += 1
+        values[path] = (start, i)
+        return i
+
+    value(1 if text.startswith('\ufeff') else 0, ())
+    return values, names
+
+
+def _edits(old, new, at, path, out):
+    """Where *new* (the redacted document) differs from *old*: (is a name, at, new, path)."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        for n, ((k, v), (k2, v2)) in enumerate(zip(old.items(), new.items())):
+            inner = '%s.%s' % (path, k2) if path else k2
+            if k != k2:
+                out.append((True, at + (n,), k2, inner))
+            _edits(v, v2, at + (n,), inner, out)
+    elif isinstance(old, list) and isinstance(new, list):
+        for n, (v, v2) in enumerate(zip(old, new)):
+            _edits(v, v2, at + (n,), '%s[%d]' % (path, n), out)
+    elif isinstance(old, str) and old != new or type(old) is not type(new):
+        out.append((False, at, new, path or '$'))
+
+
+def _drop_named(value):
+    if isinstance(value, dict):
+        return {k: MASK if k in NAMES and v else _drop_named(v) for k, v in value.items()}
+    return [_drop_named(v) for v in value] if isinstance(value, list) else value
+
+
+def _clean_json(text, document, settings):
+    new = redact_json(document)
+    if settings:
+        new = _drop_named(new)
+    edits = []
+    _edits(document, new, (), '', edits)
+    if not edits:
+        return text, []
+    values, names = _spans(text)
+    cuts = sorted(((*(names if is_name else values)[at], value)
+                   for is_name, at, value, _path in edits), reverse=True)
+    for start, end, value in cuts:
+        text = text[:start] + json.dumps(value) + text[end:]
+    return text, [{'field': path} for *_, path in edits]
+
+
+def _clean_text(text):
+    out = redact(text)
+    # a file that does not parse may still hold JSON strings: what only shows once
+    # they are decoded cannot be placed, so the file is not kept
+    if '\\u' in out:
+        decoded = _UNICODE.sub(lambda m: chr(int(m[1], 16)), out)
+        if redact(decoded) != decoded:
+            return None, []
+    if out == text:
+        return text, []
+    return out, [{'line': n} for n, line in enumerate(out.split('\n'), 1) if MASK in line]
+
+
+def clean(data, *, settings):
+    """(*data* without its secrets, where they were, None), or (None, [], why) when the
+    secret part cannot be told apart. Bytes with no secret come back as they are."""
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return None, [], 'not UTF-8 text'
+    if '\0' in text:
+        return None, [], 'not plain text'
+    try:
+        try:
+            document = _parse(text)
+        except KeyError:
+            return None, [], 'a field name is there twice: its values cannot be told apart'
+        except ValueError:
+            if settings:
+                return None, [], 'settings that do not parse: their keys cannot be told apart'
+            out, where = _clean_text(text)
+            if out is None:
+                return None, [], 'a secret shows only through JSON escapes in a broken file'
+        else:
+            out, where = _clean_json(text, document, settings)
+    except RecursionError:
+        return None, [], 'nested too deeply to parse'
+    return out.encode('utf-8', 'surrogatepass'), where, None
+
+
+def pieces(store, data):
+    """(None, 'corrupt' or 'newer'; [(kind, path, bytes)]) for the structured stores:
+    each record as the bytes it has in *data*, the stored copy."""
+    if store not in ('memory-graph', 'worklog'):
+        return None, []
+    try:
+        text = data.decode('utf-8')
+        document = _parse(text)
+        if store == 'worklog':
+            if not isinstance(document, list):
+                return 'corrupt', []
+            found = [('worklog-entry', '[%d]' % n, (n,)) for n in range(len(document))]
+        else:
+            version = document['schema_version'] if 'schema_version' in document else 0
+            if isinstance(version, int) and version > GRAPH_VERSION:
+                return 'newer', []
+            keys, found = list(document), []
+            for name, kind in (('entities', 'entity'), ('relations', 'relation')):
+                records = document.get(name, [])
+                if not isinstance(records, list):
+                    return 'corrupt', []
+                for n, record in enumerate(records):
+                    lesson = isinstance(record, dict) and record.get('type') == 'lesson'
+                    found.append(('lesson' if lesson and kind == 'entity' else kind,
+                                  '%s[%d]' % (name, n), (keys.index(name), n)))
+        values = _spans(text)[0]
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return 'corrupt', []
+    return None, [(kind, path, text[slice(*values[at])].encode('utf-8', 'surrogatepass'))
+                  for kind, path, at in found]

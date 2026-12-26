@@ -1,0 +1,105 @@
+"""What a snapshot may keep of one old file (P22-H step H2). Every key here is
+built at run time and made up."""
+
+import json
+
+import pytest
+
+from archeus.legacy import secrets
+
+TOKEN = 'ghp_' + 'fake0' * 6
+PLAIN = 'made-up-' + 'value' * 3            # a secret no pattern knows: only its field name says so
+BEARER = 'Bearer ' + 'fake1' * 5
+PEM = '\n'.join(['-' * 5 + 'BEGIN PRIVATE KEY' + '-' * 5, 'FAKE' * 16, 'FAKE' * 16,
+                 '-' * 5 + 'END PRIVATE KEY' + '-' * 5])
+
+
+def cleaned(value, **kw):
+    data = value.encode() if isinstance(value, str) else json.dumps(value).encode()
+    out, where, reason = secrets.clean(data, **kw)
+    assert reason is None, reason
+    return out.decode(), where
+
+
+def test_text_with_no_secret_stays_byte_for_byte():
+    for data in (b'\xef\xbb\xbfa lesson\r\n', b'{ "a" :1,\r\n "b":"\\u00e9 plain"}\n', b''):
+        assert secrets.clean(data, settings=False) == (data, [], None)
+
+
+def test_the_old_settings_lose_their_secret_fields_by_name():
+    value = {'theme': 'x', 'provider_api_key': PLAIN, 'otel_headers': 'h=' + PLAIN,
+             'providers': [{'id': 'p', 'api_key': PLAIN, 'gateway_target_api_key': PLAIN}],
+             '_unknown': {'omniroute_api_key': PLAIN}, 'api_key': ''}
+    out, where = cleaned(value, settings=True)
+    assert PLAIN not in out
+    assert json.loads(out)['theme'] == 'x' and json.loads(out)['api_key'] == ''
+    assert where == [{'field': f} for f in (
+        'provider_api_key', 'otel_headers', 'providers[0].api_key',
+        'providers[0].gateway_target_api_key', '_unknown.omniroute_api_key')]
+
+
+def test_only_the_secret_bytes_of_a_json_file_are_rewritten():
+    text = '{ "n" : 1.50,\r\n  "note":"%s",\r\n "k": "\\u00e9" }\r\n' % TOKEN
+    out, where = cleaned(text, settings=False)
+    assert out == text.replace(TOKEN, '[redacted]')
+    assert where == [{'field': 'note'}]
+
+
+@pytest.mark.parametrize('spelled', (
+    '{"a": ["\\u0067hp_%s"]}' % TOKEN[4:],                      # escaped in JSON
+    '{"a": ["%s\\n%s"]}' % (TOKEN[:12], TOKEN[12:]),            # split over two lines
+    '{"%s": 1}' % TOKEN,                                        # a key, not a value
+    json.dumps({'a': [PEM]}),
+    json.dumps({'env': {'AUTH_TOKEN': PLAIN}}),
+    json.dumps([BEARER]),
+))
+def test_a_secret_in_parsed_json_is_found_however_it_is_spelled(spelled):
+    out, where = cleaned(spelled, settings=False)
+    parsed = json.dumps(json.loads(out))
+    for piece in (TOKEN[:12], TOKEN[12:], PLAIN, 'fake1fake1', 'FAKEFAKE'):
+        assert piece not in parsed
+    assert where and TOKEN not in json.dumps(where)
+
+
+@pytest.mark.parametrize('text', (
+    'one\ntoken is %s here\n' % TOKEN, '# plan\n%s\n%s\n' % (TOKEN[:12], TOKEN[12:]),
+    'x\n%s\ny\n' % PEM, 'password=%s\n' % PLAIN, 'Authorization: %s\n' % BEARER,
+))
+def test_a_secret_in_plain_text_is_cut_and_its_line_said(text):
+    out, where = cleaned(text, settings=False)
+    for piece in (TOKEN[12:], PLAIN, 'fake1fake1', 'FAKEFAKE'):
+        assert piece not in out
+    assert where and all(set(w) == {'line'} for w in where)
+    assert '[redacted]' in out.split('\n')[where[0]['line'] - 1]
+
+
+@pytest.mark.parametrize('data,settings,word', (
+    (b'\xff\xfe\x00k', False, 'text'),
+    ('ab\0cd'.encode('utf-16-le'), False, 'text'),
+    (b'{not json', True, 'parse'),
+    (b'{"api_key": "a", "api_key": "b"}', True, 'twice'),
+    (('[' * 100000).encode(), True, 'parse'),
+    (('{broken "a": "\\u0067hp_%s"' % TOKEN[4:]).encode(), False, 'escape'),
+), ids=('not-utf8', 'utf16', 'settings-broken', 'twice', 'deep', 'escaped-in-broken'))
+def test_what_cannot_be_told_apart_is_not_kept(data, settings, word):
+    out, where, reason = secrets.clean(data, settings=settings)
+    assert (out, where) == (None, [])
+    assert word in reason
+
+
+def test_pieces_are_the_exact_bytes_of_the_stored_file():
+    one = '{ "name":"a", "type" : "module" }'
+    lesson = '{"type":"lesson","name":"\\u00e9"}'
+    rel = '["a",  "uses", 1.50]'
+    data = ('\ufeff{"schema_version": 3, "entities": [%s,\r\n %s], "relations":[%s]}'
+            % (one, lesson, rel)).encode()
+    assert secrets.pieces('memory-graph', data) == (None, [
+        ('entity', 'entities[0]', one.encode()), ('lesson', 'entities[1]', lesson.encode()),
+        ('relation', 'relations[0]', rel.encode())])
+    entry = '{"session_id": "s",  "files": []}'
+    assert secrets.pieces('worklog', ('[%s]' % entry).encode()) == (
+        None, [('worklog-entry', '[0]', entry.encode())])
+    assert secrets.pieces('plan', data) == (None, [])
+    assert secrets.pieces('memory-graph', b'{"entities": [') == ('corrupt', [])
+    assert secrets.pieces('worklog', b'{}') == ('corrupt', [])
+    assert secrets.pieces('memory-graph', b'{"schema_version": 4, "entities": []}') == ('newer', [])
