@@ -28,7 +28,10 @@ GATES = ('tests/v1/contract', 'tests/v1/design', 'tests/v1/integration/test_db_s
          'tests/v1/unit/test_v2_pv3_modality_pin.py', 'tests/v1/unit/test_v2_seams_pin.py',
          'tests/test_encoding_and_atomicity.py', 'tests/test_persisted_scrub.py',
          'tests/test_no_shadowed_tests.py', 'tests/test_no_old_brand_string.py',
-         'tests/v1/judge/test_traceability.py')
+         'tests/v1/judge/test_traceability.py',
+         # the judge reaches Core through a helper file, so no change selects these
+         'tests/v1/judge/test_c03_session_handoff.py',
+         'tests/v1/judge/test_h01_r01_session_harnesses.py')
 #: too slow for a gate that runs after every card; CI runs it
 SLOW = ('tests/v1/integration/test_verification.py',)
 #: patterns of tests that fail on the base too; the reason stands beside each
