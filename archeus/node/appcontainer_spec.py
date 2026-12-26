@@ -24,6 +24,9 @@ ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 
 BROKER_ENV = ('ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN',
               'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC')
 
+#: the relay's exit code when it could not run the program it was given (relay.cs)
+RELAY_FAILED = 250
+
 #: FILE_GENERIC_READ | FILE_GENERIC_WRITE: what GR and GW of pipe_sddl are expected to map to
 #: on a pipe (from memory; N-b2 compared the SDDL text, not the raw mask)
 PIPE_RIGHTS = 0x12019F

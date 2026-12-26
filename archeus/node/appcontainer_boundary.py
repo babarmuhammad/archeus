@@ -268,13 +268,14 @@ class AppContainerBoundary(CoreHeld):
                 broker=None if pair is None else broker, pipe=pair, relay=program,
                 watchdog=self.watchdog,
                 seed_recheck=recheck)
+            over = None
             if pair is not None:        # before the start: the child may ask at once
-                self.transport.serve(address, launch.requester)
+                over = self.transport.serve(address, launch.requester)
             launch.start(job=job)
             try:
                 return AppContainerRun(launch, timeout=timeout_ms / 1000,
                                        output_limit=limits.get('output_limit', STREAM_BYTES),
-                                       total_limit=limits.get('total_limit'))
+                                       total_limit=limits.get('total_limit'), pipe_over=over)
             except BaseException:
                 launch.cancel(reason='the run could not be set up')
                 raise

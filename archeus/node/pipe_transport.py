@@ -38,7 +38,7 @@ class _Endpoint:
     def __init__(self, name, pair):
         self.name, self.pair = name, pair
         self.limits = self.channel = None
-        self.lent = False
+        self.lent, self.over = False, threading.Event()
 
 
 class PipeTransport:
@@ -119,7 +119,8 @@ class PipeTransport:
 
     def serve(self, address, requester):
         """Answer what arrives on the pipe, once per grant. *requester()* is asked for every
-        request, twice: the principal of whoever holds the client end, or it raises."""
+        request, twice: the principal of whoever holds the client end, or it raises.
+        Returns an event set once the pipe has ended, however it ended."""
         with self._lock:
             endpoint = self._granted(address)
             if endpoint.channel is not None:
@@ -128,11 +129,17 @@ class PipeTransport:
             channel = endpoint.channel = Channel(
                 endpoint.pair.server, self._answer(endpoint, requester), streams=MAX_STREAMS,
                 request_bytes=limits.max_header_bytes + limits.max_body, write_s=WRITE_S)
+        def read():
+            try:
+                channel.run()
+            finally:
+                endpoint.over.set()
         try:
-            threading.Thread(target=channel.run, daemon=True).start()
+            threading.Thread(target=read, daemon=True).start()
         except RuntimeError as err:
             self.close(endpoint)
             raise B.BrokerUnavailable('no thread to serve the pipe') from err
+        return endpoint.over
 
     def _answer(self, endpoint, requester):
         def who():

@@ -34,6 +34,7 @@ from ...infra.artifacts import store
 from ...infra.db import rows
 from ...infra.paths import ExecPaths, task_worktree
 from ...node import broker as broker_mod, staging
+from ...node.appcontainer_spec import RELAY_FAILED
 from ...node.isolation import profile_name
 from ...node.local import LocalNode, PathTooLong, seed_ref
 from ...node.pv20_switches import checked
@@ -1291,7 +1292,10 @@ class ExecutionManager:
                  failure=result.failure, usage=usage, usage_total=total,
                  summary=result.reported_summary, adapter_state=result.adapter_state,
                  final_offset=p['offset'], output=p['offset'] > 0, facts=facts,
-                 isolated=isolated, **imp)
+                 isolated=isolated, **imp,
+                 # the relay never ran the CLI: the start failed, not the task
+                 **({'start_failed': True} if isolated and st.exit_code == RELAY_FAILED
+                    and e.broker_token_hash is not None and not killed else {}))
         if self._reload(e).state in _ENDED:
             self._release_isolation(e)                      # §3.2 Cleanup
 
