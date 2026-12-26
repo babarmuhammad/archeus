@@ -2,6 +2,7 @@
 built at run time and made up."""
 
 import json
+import tracemalloc
 
 import pytest
 
@@ -140,3 +141,14 @@ def test_a_secret_that_shows_only_when_a_broken_file_is_decoded_is_not_kept(esca
 def test_a_broken_file_with_escapes_and_no_hidden_secret_is_kept():
     data = b'{broken "a": "one\\ntwo \\"q\\" a\\/b c:\\\\new\\\\t"'
     assert secrets.clean(data, settings=False) == (data, [], None)
+
+
+def test_scanning_non_ascii_text_does_not_cost_memory_per_character_in_python_ints():
+    text = 'a line of plain made up notes – with one dash\n' * 4000
+    tracemalloc.start()
+    try:
+        assert secrets.clean(text.encode(), settings=False)[1] == []
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 45 * len(text), '%d bytes a character' % (peak // len(text))
