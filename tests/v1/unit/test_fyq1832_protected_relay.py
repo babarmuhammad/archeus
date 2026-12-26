@@ -92,12 +92,13 @@ def test_the_relay_that_could_not_run_the_cli_is_a_start_that_failed(exit_code, 
     assert _kw(m, 'record_end')[0].get('start_failed', False) is failed
 
 
-def test_a_start_that_failed_at_its_exit_spends_no_attempt():
+@pytest.mark.parametrize('output', [True, False])
+def test_a_start_that_failed_at_its_exit_spends_no_attempt(output):
     db, user, system, k = _world('STARTING', process_seq=1, isolated=True)
     try:
         db.writer.execute(X.record_end, {'actor': system, 'execution_id': k['eid'],
                                          'exit_code': 250, 'isolated': True,
-                                         'start_failed': True})
+                                         'start_failed': True, 'output': output})
         e = _row(db, entities.Execution, k['eid']).entity
         assert (e.state, e.stop_reason, e.charged) == ('ENDED_ERROR', 'spawn', False)
         assert 'relay' in e.summary
@@ -117,7 +118,8 @@ class CountingPair(Pair):
 
     @contextlib.contextmanager
     def client(self):
-        yield HANDLE
+        with super().client():
+            yield HANDLE
 
     def close(self):
         if not self._gone:              # the channel may have closed the stream already
@@ -137,7 +139,15 @@ class Child(Machine):
 
     def __init__(self):
         self.go = threading.Event()
-        super().__init__(lambda ends, killed: 0 if self.go.wait(20) else 1)
+
+        def program(ends, killed):
+            for _ in range(2000):       # until the test says so, or the Job is ended
+                if self.go.wait(0.01):
+                    return 0
+                if killed.is_set():
+                    break
+            return 1
+        super().__init__(program)
 
     def create_profile(self, name):
         sid, _ = super().create_profile(name)
@@ -204,7 +214,8 @@ class Path:
         self.authority.teardown(self.eid, reason='ended')
 
     def given_back_once(self):
-        assert [p.released for p in self.rig.pairs] == [1]
+        # that a pipe's handles close once however often is PipePair's own contract
+        assert [p.released for p in self.rig.pairs] == [1] and self.rig.pairs[0].lent <= 1
         assert len(self.grants_closed) == 1 and self.rig.broker.reach(self.eid) is None
         applied = [(path, sid) for path, sid, _ in self.writer.applied]
         # each once; a write that failed was logged first, so it is taken off too
@@ -260,9 +271,8 @@ def test_a_protected_run_starts_the_relay_and_reaches_the_broker_through_it(path
                               os.path.join(path.rows['SystemRoot'], 'System32')]),
         ANTHROPIC_BASE_URL=base.CLOSED_BASE_URL, ANTHROPIC_AUTH_TOKEN=path.token,
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1')
-    # the handle list: the pipe beside the three streams, and none of them
-    assert path.host.extra == HANDLE
-    assert HANDLE not in [f.fileno() for f in path.host.parents if not f.closed]
+    # the handle list: the pipe, lent once, beside the three streams the creation makes itself
+    assert path.host.extra == HANDLE and path.rig.pairs[0].lent == 1
     assert (os.path.dirname(path.relay), 'rx') in [(p, a) for p, _, a in path.writer.applied]
 
     pipe = path.rig.pairs[0].server
@@ -276,6 +286,21 @@ def test_a_protected_run_starts_the_relay_and_reaches_the_broker_through_it(path
     path.given_back_once()
     assert len(path.writer.removed) == len(path.writer.applied)
     assert path.leaks(caplog.text) == []
+
+
+def test_a_lost_pipe_reaches_the_manager_as_the_childs_end(path, monkeypatch):
+    monkeypatch.setitem(appcontainer_run.AppContainerRun.__init__.__kwdefaults__, 'drain_s', 0.3)
+    _handle, child = path.start()
+    path.rig.pairs[0].server.close()
+    assert child.wait(20) == 1 and 'pipe' in str(child.fault)
+    path.end()
+    assert path.rig.pairs[0].released == 1 and len(path.grants_closed) == 1
+    assert path.host.profiles == set()
+    # as after any faulted run: `Isolation` cannot tell that the process is gone while it holds
+    # the child, so the access entries stay, under quarantine
+    record = path.authority.record(path.eid)
+    assert (record.state, record.reason) == ('quarantined', 'process_unverified')
+    assert path.writer.removed == []
 
 
 def _writer_refuses(path):
@@ -330,4 +355,8 @@ def test_no_switch_is_open():
             B.BROKER_DISPATCH_ENABLED, origin.ORIGIN_ENFORCEMENT_ENABLED) == (False,) * 5
     with open(os.path.join(os.path.dirname(iso.__file__), 'mxc_pins.json'),
               encoding='utf-8') as f:
-        assert json.load(f)['claude_code']['files'] == {'claude.exe': 'UNSET'}
+        pins = json.load(f)
+    assert (pins['claude_code']['version'], pins['claude_code']['files'],
+            pins['mxc_sdk']['files'], pins['policy_schema']['path']) == (
+        'UNSET', {'claude.exe': 'UNSET'},
+        {'bin/x64/wxc-exec.exe': 'UNSET', 'package.json': 'UNSET'}, 'UNSET')

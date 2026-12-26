@@ -722,7 +722,7 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                        hook_token_hash=None, broker_token_hash=None, **end))
         return _ended(tx, actor, e, usage, facts, usage_total)
     if e.state == 'STARTING':
-        if not output:
+        if not output and not start_failed:
             return lost(tx, actor=actor, execution_id=e.id,
                         reason='the process exited without output')
         e = _fire(tx, e.id, 'first_output', actor, 'the process wrote output')
