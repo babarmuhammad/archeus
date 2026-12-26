@@ -472,7 +472,7 @@ def set_project_defaults(req):
         _a, kw['models'], kw['efforts'] = req.api.sessions.adapter(
             sd['harness_id'], account_id=sd.get('account_id') or None)
         kw['modes'] = req.api.sessions.modes(sd['harness_id'], kw['models'])
-    return _proven(req, world.set_project_defaults, kw)
+    return _proven(req, lambda pin: req.run(world.set_project_defaults, dict(kw, **pin)))
 
 
 def folder_suggestions(req):
@@ -785,10 +785,10 @@ def set_resource_policy(req):
     b = req.body
     with req.api.db.read() as conn:
         a = queries.get_account(conn, req.params['id'])
-    return _proven(req, resources.set_resource_policy, dict(
-        {k: b[k] for k in resources.POLICY_FIELDS if k in b},
-        account_id=req.params['id'], expected_version=b.get('expected_version'),
-        usage_measures=req.api.resources.usage_measures(a['harness_id'], a['home_ref'])))
+    kw = dict({k: b[k] for k in resources.POLICY_FIELDS if k in b},
+              account_id=req.params['id'], expected_version=b.get('expected_version'),
+              usage_measures=req.api.resources.usage_measures(a['harness_id'], a['home_ref']))
+    return _proven(req, lambda pin: req.run(resources.set_resource_policy, dict(kw, **pin)))
 
 
 def get_claude_md(req):
@@ -942,7 +942,7 @@ def set_mission_resources(req):
                           if b.get(k) is not None}}
     if b.get('expected_version') is not None:
         kw['expected_version'] = b['expected_version']
-    return _proven(req, resources.set_mission_resources, kw)
+    return _proven(req, lambda pin: req.run(resources.set_mission_resources, dict(kw, **pin)))
 
 
 def get_execution(req):
@@ -1319,14 +1319,15 @@ def get_policies(req):
 
 def create_rule(req):
     b = req.body
-    return _proven(req, req.api.authorization.create_rule, {
-        k: b.get(k) for k in ('scope_level', 'scope_ref', 'action_class', 'decision', 'locked',
-                              'match', 'boundary', 'expires_at', 'supersedes_rule_id')}
-        | {'outside': b.get('outside') or 'ASK', 'note': b.get('note') or ''})
+    kw = {k: b.get(k) for k in ('scope_level', 'scope_ref', 'action_class', 'decision', 'locked',
+                                'match', 'boundary', 'expires_at', 'supersedes_rule_id')}
+    kw.update(outside=b.get('outside') or 'ASK', note=b.get('note') or '')
+    return _proven(req, lambda pin: req.run(req.api.authorization.create_rule, dict(kw, **pin)))
 
 
 def retire_rule(req):
-    return _proven(req, req.api.authorization.retire_rule, {'rule_id': req.params['id']})
+    return _proven(req, lambda pin: req.run(req.api.authorization.retire_rule,
+                                            dict(pin, rule_id=req.params['id'])))
 
 
 def retire_unused_rules(req):
@@ -1336,8 +1337,8 @@ def retire_unused_rules(req):
 
 def set_profile(req):
     b = req.body
-    return _proven(req, req.api.authorization.set_profile, {
-        'scope': b['scope'], 'profile': b['profile'], 'mission_id': b.get('mission_id')})
+    kw = {'scope': b['scope'], 'profile': b['profile'], 'mission_id': b.get('mission_id')}
+    return _proven(req, lambda pin: req.run(req.api.authorization.set_profile, dict(kw, **pin)))
 
 
 def simulate_policy(req):
@@ -1388,13 +1389,13 @@ def decide_approval(req):
     return 200, out
 
 
-def _proven(req, fn, kwargs):
-    """A command that may ask this client's PIN (Q518): it judges whether it must."""
+def _proven(req, call):
+    """A command that may ask this client's PIN (Q518): it judges whether it must. *call*
+    runs it, adding what it is given to the arguments: the verdict, where a PIN was sent."""
     proof = req.body.get('step_up')
     if proof is None:
-        return 200, req.run(fn, kwargs)
-    return 200, _with_step_up(req, proof,
-                              lambda verdict: req.run(fn, dict(kwargs, step_up=verdict)))
+        return 200, call({})
+    return 200, _with_step_up(req, proof, lambda verdict: call({'step_up': verdict}))
 
 
 def _with_step_up(req, proof, call):
@@ -1548,16 +1549,16 @@ def get_automation_run(req):
 def create_automation(req):
     b = req.body
     kw = {k: b[k] for k in ('max_depth', 'rate_limit') if b.get(k) is not None}
-    return _proven(req, automations.create, dict(
-        kw, name=b['name'], trigger=b['trigger'], template=b['template'],
-        project_id=b.get('project_id')))
+    kw.update(name=b['name'], trigger=b['trigger'], template=b['template'],
+              project_id=b.get('project_id'))
+    return _proven(req, lambda pin: req.run(automations.create, dict(kw, **pin)))
 
 
 def set_automation_state(req):
     b = req.body
-    return _proven(req, automations.set_state, {
-        'automation_id': req.params['id'], 'action': b['action'],
-        'expected_version': b.get('expected_version')})
+    kw = {'automation_id': req.params['id'], 'action': b['action'],
+          'expected_version': b.get('expected_version')}
+    return _proven(req, lambda pin: req.run(automations.set_state, dict(kw, **pin)))
 
 
 def decide_verification(req):
