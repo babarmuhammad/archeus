@@ -20,7 +20,7 @@ from archeus.core.domain import ids
 from archeus.core.homes import Homes
 from archeus.core.knowledge import ingest
 from archeus.core.world import inspection, merge, review
-from archeus.core.world.worker import NETWORK_POLL_S, World, backoff
+from archeus.core.world.worker import NETWORK_POLL_S, UNCOUNTED_PAUSE_S, World, backoff
 from archeus.harnesses.fake import FakeHarness
 from archeus.harnesses.sessions import FakeSessions
 from archeus.infra import folders
@@ -310,6 +310,28 @@ def test_a_network_repository_that_answers_is_asked_once_a_minute(h, srv, monkey
     h.clock.skipped += 31
     _pass(h)
     assert len(started) == 1
+
+
+def test_a_commit_during_the_inspection_costs_one_more_and_no_repeats(h, srv, monkeypatch):
+    """The HEAD kept for a minute is older than the commit: with it every retry walks again."""
+    away, _near = _away_and_near(h, srv)
+    srv.network()
+    walks, real = [], inspection.apart
+
+    def apart(what, arg, seconds):
+        got = real(what, arg, seconds)
+        if what == 'inspect':
+            walks.append(arg)
+            if len(walks) == 1:
+                away.commit('meanwhile', {'added.py': 'import os\n'})
+        return got
+    monkeypatch.setattr(inspection, 'apart', apart)
+    h.pump()
+    assert _failures(h, away) == [('FAILED', 'revision_moved_during')]
+    h.clock.skipped += UNCOUNTED_PAUSE_S + 1
+    h.pump()
+    assert len(walks) == 2
+    assert h.repo(away.repository_id).architecture_state == 'CONSISTENT'
 
 
 def test_a_removed_folder_forgets_its_pause(h, srv):

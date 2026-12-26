@@ -98,8 +98,9 @@ class World:
             repos = [r.entity for r in rows.repositories(conn)]
         heads, ask = {}, []
         # one no longer listed forgets its pause: added again, it is looked at at once
-        listed = {r.id for r in repos}
-        self.away = {k: v for k, v in self.away.items() if k in listed}
+        if look:                        # on the worker's own thread: `pending` changes nothing
+            for gone in set(self.away) - {r.id for r in repos}:
+                del self.away[gone]
         for repo in repos:
             if not _away(repo.path):
                 heads[repo.id] = _head(repo.path)
@@ -236,6 +237,7 @@ class World:
             after = None
         if after != head:
             # the walk read files of more than one revision: nothing is kept
+            self.away.pop(repo.id, None)    # the HEAD kept there is the old one
             self._run(world.fail_inspection, inspection_id=iid, failure='revision_moved_during')
             return
         data = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('utf-8')
