@@ -62,6 +62,7 @@ def req(*, api_=None, db=None, query=None, params=None, body=None, headers=None,
         headers=headers or {},
         peer=peer,
         principal={'principal_id': 'usr_1', 'device_id': 'dvc_1', 'origin': 'local',
+                   'paired': False,
                    'scopes': list(auth.SCOPES) if scopes is None else scopes},
         run=run or recording_run,
         replayed=False,
@@ -365,7 +366,8 @@ def test_create_session_launch_keeps_the_key_and_drops_the_provider_ref():
     kind, device, kw = got[0]
     assert kind == 'launch'
     assert device == Ref('user_device', 'usr_1')
-    assert kw == {'key': 'k-1', 'mission_id': 'mis_1', 'title': 't'}
+    # no Host that names this computer, so no network folder for this request
+    assert kw == {'key': 'k-1', 'mission_id': 'mis_1', 'title': 't', 'network': False}
 
 
 def test_create_session_without_launch_registers_and_keeps_the_provider_ref():
@@ -373,7 +375,7 @@ def test_create_session_without_launch_registers_and_keeps_the_provider_ref():
     svc = SimpleNamespace(register=lambda device, **kw: got.append(kw) or {'ok': 2})
     body = {'idempotency_key': 'k-2', 'launch': False, 'provider_session_ref': 'ext'}
     routes.create_session(req(api_=api(sessions=svc), body=body))
-    assert got == [{'key': 'k-2', 'provider_session_ref': 'ext'}]
+    assert got == [{'key': 'k-2', 'provider_session_ref': 'ext', 'network': False}]
 
 
 def test_digest_ack_runs_without_an_idempotency_key():
