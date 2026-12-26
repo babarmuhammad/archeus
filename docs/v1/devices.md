@@ -73,7 +73,8 @@ A paired device gets all three unless you choose fewer:
 archeus pair --scopes observe
 ```
 
-No paired device can create projects, add accounts, pair other devices or revoke devices.
+No paired device can create projects, add accounts or pair other devices, and only one with admin
+rights can revoke other paired devices.
 
 ### Admin rights
 
