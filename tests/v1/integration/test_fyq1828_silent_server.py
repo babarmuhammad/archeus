@@ -15,12 +15,12 @@ import pytest
 
 from archeus.api import auth
 from archeus.core import engine, ports, runtime
-from archeus.core.application import errors
+from archeus.core.application import errors, world
 from archeus.core.domain import ids
 from archeus.core.homes import Homes
 from archeus.core.knowledge import ingest
-from archeus.core.world import inspection, merge
-from archeus.core.world.worker import WORLD_POLL_S, World, backoff
+from archeus.core.world import inspection, merge, review
+from archeus.core.world.worker import NETWORK_POLL_S, World, backoff
 from archeus.harnesses.fake import FakeHarness
 from archeus.harnesses.sessions import FakeSessions
 from archeus.infra import folders
@@ -264,7 +264,7 @@ def test_a_silent_repository_is_unreadable_and_the_others_are_inspected(h, srv, 
     assert done.languages and done.payload_sha256
 
     away.commit('more', {'added.py': 'import os\n'})      # the next one is compared with it
-    h.clock.skipped += WORLD_POLL_S + 1
+    h.clock.skipped += NETWORK_POLL_S + 1
     h.pump()
     _first, second = [i for i in h.inspections(away.repository_id) if i.state == 'COMPLETED']
     assert second.diff_from_previous['files_added'] == 1
@@ -283,7 +283,190 @@ def test_an_inspection_that_does_not_answer_fails_after_the_others(h, srv, monke
     monkeypatch.setattr(inspection, 'apart', apart)
     h.pump()
     assert order == ['CONSISTENT']
-    assert _failures(h, away) == [('FAILED', inspection.SILENT)]
+    [(state, why)] = _failures(h, away)                 # its HEAD still answers
+    assert state == 'FAILED' and why.startswith(inspection.TOO_LONG + ': the folder answers')
+
+
+def test_an_inspection_of_a_folder_that_went_silent_says_so(tmp_path, srv, monkeypatch):
+    srv.network()
+
+    def apart(what, arg, seconds):
+        raise TimeoutError(what)
+    monkeypatch.setattr(inspection, 'apart', apart)
+    with pytest.raises(inspection.Unreadable) as e:
+        inspection.look('inspect', srv.root)
+    assert e.value.reason == inspection.SILENT
+
+
+def test_a_network_repository_that_answers_is_asked_once_a_minute(h, srv, monkeypatch):
+    _away_and_near(h, srv)
+    srv.network()
+    started = _children(monkeypatch)
+    h.pump()
+    del started[:]
+    h.clock.skipped += 30
+    _pass(h)
+    assert started == []
+    h.clock.skipped += 31
+    _pass(h)
+    assert len(started) == 1
+
+
+def test_a_removed_folder_forgets_its_pause(h, srv):
+    near = FixtureRepo.create('layered-python', h.parent)
+    away = FixtureRepo.create('layered-ts', srv.root)
+    roots = [near.path, away.path]
+    made = h.run(world.create_project, name='p', root_paths=roots,
+                 walked=inspection.search(roots))
+    srv.silent()
+    _pass(h)
+    assert len(h.world.away) == 1
+    h.run(world.remove_folder, project_id=made['project']['id'], path=away.path,
+          expected_version=made['project']['version'])
+    _pass(h)
+    assert h.world.away == {}
+
+
+def test_a_status_request_asks_no_server_it_never_asked(h, srv, monkeypatch):
+    _away_and_near(h, srv)
+    srv.silent()
+    started = _children(monkeypatch)
+    at = time.monotonic()
+    h.world.pending()
+    assert started == [] and time.monotonic() - at < 2
+
+
+# ── containment ──
+
+def test_a_link_that_leads_away_from_a_local_project_is_outside_it(core, account, tmp_path,
+                                                                   monkeypatch):
+    root = str(tmp_path / 'near')
+    p = _project(core, root, 'near')
+    link = os.path.join(root, 'link')
+    os.makedirs(link)
+    real = folders.unlookable
+    monkeypatch.setattr(folders, 'unlookable', lambda at: folders.NETWORK
+                        if os.path.normcase(str(at)).startswith(os.path.normcase(link))
+                        else real(at))
+    assert ingest.under_roots(os.path.join(root, 'n.md'), [root])
+    assert not ingest.under_roots(os.path.join(link, 'n.md'), [root])
+    r = _open(core, account, p, link)
+    assert r.status >= 400 and 'outside the project' in r.body.decode('utf-8'), r.body
+
+
+def test_a_local_session_in_a_project_with_a_network_root_resolves_it_not(
+        core, account, tmp_path, srv):
+    near, away = str(tmp_path / 'near'), os.path.join(srv.root, 'p')
+    os.makedirs(os.path.join(away, '.git'))
+    os.makedirs(os.path.join(near, '.git'))
+    r = _post(core, '/v1/projects', name='p', root_paths=[away, near])
+    assert r.status == 200, r.body
+    srv.silent()
+    r, _ = _meanwhile(core, lambda: _open(core, account, r.json()['project']['id'], near),
+                      lambda: _write(core))
+    assert r.status == 200, r.body
+    assert srv.looked == []
+
+
+# ── another device ──
+
+def _paired(core, monkeypatch, scopes=auth.PAIR_SCOPES):
+    mint = core.core.api.pairing.mint          # no pairing grants `admin` today: widened
+    monkeypatch.setattr(core.core.api.pairing, 'mint',
+                        lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
+    code = core.http('POST', '/v1/devices/pair/start', body={'scopes': list(scopes)})
+    token = request(core.base_url, 'POST', '/v1/devices/pair/redeem',
+                    body={'code': code.json()['code'], 'platform': 'web'}).json()['token']
+    return dict(token=token, headers={'Host': TUNNEL})
+
+
+def test_another_device_neither_hands_off_nor_repeats_a_resume(core, account, tmp_path, srv,
+                                                              monkeypatch):
+    root = os.path.join(srv.root, 'p')
+    p = _project(core, root, 'away')
+    srv.network()
+    opened = _open(core, account, p, root, launch=True)
+    assert opened.status == 200, opened.body
+    sid = opened.json()['id']
+    resume = {'request_id': 'r1', 'deliver_brief': True}
+    r = _post(core, '/v1/sessions/%s/resume' % sid, **resume)
+    assert r.status == 200, r.body
+    there = _paired(core, monkeypatch)
+    srv.silent()
+    for path, body in (('resume', resume), ('handoff', {'request_id': 'h1', 'harness_id': 'fake'})):
+        r = core.http('POST', '/v1/sessions/%s/%s' % (sid, path),
+                      body=dict(body, idempotency_key=ids.new_ulid()), **there)
+        assert r.status == 409 and 'from the computer running Archeus' in r.body.decode(
+            'utf-8'), (path, r.body)
+    assert srv.looked == []
+    assert len(core.http('GET', '/v1/sessions').json()['sessions']) == 1
+
+
+# ── what a network folder holds ──
+
+def _switches(core, owner, **kw):
+    return core.http('GET', '/v1/opt-ins/available?owner=' + owner, **kw)
+
+
+def _with_server(core, srv):
+    root = os.path.join(srv.root, 'p')
+    p = _project(core, root, 'away')
+    for name, text in (('.mcp.json', json.dumps({'mcpServers': {'db': {'command': 'x'}}})),
+                       ('CLAUDE.md', 'mine\n')):
+        with open(os.path.join(root, name), 'w') as f:
+            f.write(text)
+    with open(os.path.join(root, '.mcp.json'), 'rb') as f:
+        shown = hashlib.sha256(f.read()).hexdigest()
+    srv.network()
+    return p, shown
+
+
+def test_the_switches_of_a_network_project_are_listed_within_the_limit(core, account, srv,
+                                                                       monkeypatch):
+    p, shown = _with_server(core, srv)
+    assert _switch(core, p, shown).status == 200
+    r = _switches(core, p)
+    assert r.status == 200 and '"db"' in r.body.decode('utf-8'), r.body
+    there = _paired(core, monkeypatch)
+    srv.silent()
+    started = _children(monkeypatch)
+
+    r = _switches(core, p, **there)
+    assert r.status == 409 and 'on the computer running Archeus' in r.body.decode('utf-8'), r.body
+    r = _switches(core, account, **there)
+    assert r.status == 200 and 'was left out of this list' in r.body.decode('utf-8'), r.body
+    assert started == [] and srv.looked == []
+
+    r, _ = _meanwhile(core, lambda: _switches(core, p), lambda: _write(core))
+    assert r.status == 409 and 'did not answer in time' in r.body.decode('utf-8'), r.body
+    r, _ = _meanwhile(core, lambda: _switches(core, account), lambda: _write(core))
+    assert r.status == 200 and 'its folder did not answer' in r.body.decode('utf-8'), r.body
+    assert srv.looked == []
+
+
+def test_a_switch_reads_nothing_of_a_network_folder_inside_the_writer(core, srv, monkeypatch):
+    p, shown = _with_server(core, srv)
+
+    def answered_then_silent(what, root):
+        srv.silent()
+        return shown
+    monkeypatch.setattr(inspection, 'asked', answered_then_silent)
+    r, _ = _meanwhile(core, lambda: _switch(core, p, shown), lambda: _write(core))
+    assert r.status == 200, r.body
+    assert srv.looked == []
+
+
+def test_a_network_claude_md_is_opened_within_the_limit(core, srv):
+    p, _shown = _with_server(core, srv)
+    path = '/v1/projects/%s/claude-md' % p
+    r = core.http('GET', path)
+    assert r.status == 200 and r.json()['text'] == 'mine\n', r.body
+    srv.silent()
+    r, _ = _meanwhile(core, lambda: core.http('GET', path), lambda: _write(core))
+    assert r.status == 409 and 'did not answer in time' in r.body.decode('utf-8'), r.body
+    with core.core.db.read() as conn:          # what a review reads the rules with
+        assert review._rules(conn, p, Homes()) == ('', 'unreadable')
+    assert srv.looked == []
 
 
 # ── sessions ──

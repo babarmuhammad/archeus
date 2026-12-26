@@ -13,6 +13,7 @@ rename; no portable lock stops that. Archeus's own block writers
 (`claude_md.upsert_block`) are racing writers too.
 """
 
+import base64
 import collections
 import difflib
 import hashlib
@@ -28,6 +29,7 @@ from ...harnesses import sources
 from ...infra import folders, paths
 from ...infra.db import rows
 from ..domain import entities
+from ..world import inspection
 from ..domain.events import new_event
 from ..domain.values import Ref
 from ..redact import redact
@@ -118,6 +120,10 @@ def _target(conn, owner):
             _refuse('the folder of this project does not exist on this computer')
     else:
         where, home = 'login', _account_home(e)
+    return _file(where, home)
+
+
+def _file(where, home):
     real = os.path.realpath(os.path.join(home, NAME))
     root = os.path.normcase(os.path.realpath(home))
     if not os.path.normcase(real).startswith(os.path.join(root, '')):
@@ -142,6 +148,29 @@ def _read(path):
     if len(data) > MAX_BYTES:
         _refuse('CLAUDE.md is larger than %d KiB: edit it with a text editor' % (MAX_BYTES // 1024))
     return data
+
+
+def _disk(root):
+    """A project's file, base64, or None: run in a process of its own for a network folder."""
+    if not os.path.isdir(root):
+        _refuse('the folder of this project does not exist on this computer')
+    data = _read(_file('project', root))
+    return None if data is None else base64.b64encode(data).decode('ascii')
+
+
+def _current(conn, owner):
+    """`_read` of the owner's file; a network project's within a time limit."""
+    roots = _entity(conn, owner).root_paths if owner.kind == 'project' else ()
+    if not (roots and folders.unlookable(os.path.normpath(
+            os.path.join(roots[0], NAME))) == folders.NETWORK):
+        return _read(_target(conn, owner))
+    try:
+        data = inspection.called(_disk, roots[0])
+    except TimeoutError:
+        _refuse('The folder of this project did not answer in time.')
+    except ValueError as e:
+        _refuse(str(e))
+    return None if data is None else base64.b64decode(data)
 
 
 def _text(data):
@@ -488,7 +517,7 @@ def read(conn, account_id=None, version=None, *, project_id=None):
     """What the file holds now, by part, and the kept versions newest first; with
     *version*, that version's text too."""
     owner = _owner(account_id, project_id)
-    data = _read(_target(conn, owner))
+    data = _current(conn, owner)
     text = '' if data is None else _lf(_text(data)[1])
     out = {'exists': data is not None, 'hash': _sha(data),
            'size': 0 if data is None else len(data), 'text': text,

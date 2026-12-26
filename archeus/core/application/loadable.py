@@ -15,6 +15,7 @@ from ...infra import folders
 from ...infra.db import rows
 from ...node import isolation
 from ..domain import entities, ids
+from ..world import inspection
 from ..redact import redact
 from . import errors, lifecycle, optins
 
@@ -333,6 +334,31 @@ def network_root(conn, owner_id):
     row = rows.get(conn, entities.Project, owner_id) if ids.is_id(owner_id, 'project') else None
     root = next(iter(row.entity.root_paths), None) if row else None
     return root if root and _away(root) else None
+
+
+def listing(f, here):
+    """`available`, where a network folder is read only for a request from this computer
+    (*here*) and then within the time limit: looking signs this computer in to the server."""
+    mine = bool(f['root']) and _away(f['root'])
+    away = [o for o in f['others'] if o['root'] and _away(o['root'])]
+    if not (mine or away):
+        return available(f)
+    if here:
+        try:
+            return inspection.called(available, f)
+        except TimeoutError:
+            if mine:
+                raise errors.Conflict('The folder of this project did not answer in time.',
+                                      {}) from None
+        why = 'did not answer in time'
+    else:
+        if mine:
+            raise errors.Conflict('This project is on a network folder: its switches are listed '
+                                  'on the computer running Archeus.', {})
+        why = 'is read only on the computer running Archeus'
+    note = 'A project on a network folder was left out of this list: its folder %s.' % why
+    return available(dict(f, others=[o for o in f['others'] if o not in away],
+                          notes=f['notes'] + [note]))
 
 
 def switch(tx, *, actor, owner_id, kind, name, opted_in, shown_digest, expected_version=None,

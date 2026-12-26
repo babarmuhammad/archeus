@@ -288,18 +288,21 @@ class SessionService:
         if not (isinstance(cwd, str) and is_absolute(cwd)):
             raise ValueError('cwd %r is not absolute' % (cwd,))
         cwd = os.path.normpath(cwd)
+        away = bool(folders.unlookable(cwd))
         if exists:
             self._startable(cwd, network)
-        if exists and not self._there(cwd):
+            if not away and not os.path.isdir(cwd):
+                raise ValueError('cwd %r is not a directory' % cwd)
+        if project_id is not None:
+            with self.db.read() as r:
+                p = rows.get(r, entities.Project, project_id)
+            if p is None:
+                raise ValueError('project %r is unknown' % project_id)
+            if not any(inspection.inside(cwd, root) for root in p.entity.root_paths):
+                raise ValueError('cwd %r is outside the project' % cwd)
+        # after the project: a folder that leads away from a local one is never asked
+        if exists and away and not self._there(cwd):
             raise ValueError('cwd %r is not a directory' % cwd)
-        if project_id is None:
-            return cwd
-        with self.db.read() as r:
-            p = rows.get(r, entities.Project, project_id)
-        if p is None:
-            raise ValueError('project %r is unknown' % project_id)
-        if not _within(known_key(cwd), map(known_key, p.entity.root_paths)):
-            raise ValueError('cwd %r is outside the project' % cwd)
         return cwd
 
     def register(self, actor, key=None, *, network=False, **kw):
@@ -329,8 +332,8 @@ class SessionService:
         a, models, efforts = self.adapter(s.harness_id, need=('interactive', 'resume'),
                                           home=home)
         unopened = S.never_opened(s)      # nothing to look for: it is launched as new
-        if s.last_request != request_id:
-            self._startable(s.cwd, network)     # before the session is marked resumed
+        # before the session is marked resumed; a repeat too, which still reads for the folder
+        self._startable(s.cwd, network)
         if s.mode != 'headless' and s.last_request != request_id and not unopened:
             if not folders.unlookable(s.cwd) and not os.path.isdir(s.cwd):
                 raise Refused('its folder is no longer there, so this session cannot '
@@ -464,7 +467,7 @@ class SessionService:
                     mine[k] = mine.get(k, True) and s.deleted_at is not None
                 elif s.deleted_at is None:
                     held[k] = labels.get(s.account_id)
-            projects = [(known_key(root), p.id, p.name)
+            projects = [(known_key(root), root, p.id, p.name)
                         for p in (x.entity for x in rows.where(r, entities.Project))
                         if p.state != 'ARCHIVED' for root in p.root_paths]
         projects.sort(key=lambda p: len(p[0]), reverse=True)    # the nearest root wins
@@ -506,13 +509,12 @@ class SessionService:
                 continue
             # a folder that may lead off this machine is neither resolved nor looked at
             away = folders.unlookable(cwd)
-            here = known_key(cwd)
-            project = next((p for p in projects if _within(here, [p[0]])), (None, None, None))
+            project = next((p for p in projects if inspection.inside(cwd, p[1])), (None,) * 4)
             page.append({'ref': ref, 'title': ' '.join(title.split()), 'folder': shown,
                          'last_used': _iso(mtime),
                          'folder_gone': not away and not os.path.isdir(cwd),
                          'folder_unchecked': bool(away), 'held_by': held.get(k),
-                         'project_id': project[1], 'project': project[2]})
+                         'project_id': project[2], 'project': project[3]})
         out['next_offset'] = i if i < len(pool) else None
         return out
 

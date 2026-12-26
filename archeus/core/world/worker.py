@@ -37,6 +37,7 @@ BACKOFF_S = 60.0
 BACKOFF_MAX_S = 3600.0
 UNCOUNTED_PAUSE_S = WORLD_POLL_S      # one poll interval, owner Q161
 RETAIN_EVERY_S = 86400.0
+NETWORK_POLL_S = 60.0       # a network repository that answers: each look is a process
 
 
 def _away(path):
@@ -96,6 +97,9 @@ class World:
         with self.db.read() as conn:
             repos = [r.entity for r in rows.repositories(conn)]
         heads, ask = {}, []
+        # one no longer listed forgets its pause: added again, it is looked at at once
+        listed = {r.id for r in repos}
+        self.away = {k: v for k, v in self.away.items() if k in listed}
         for repo in repos:
             if not _away(repo.path):
                 heads[repo.id] = _head(repo.path)
@@ -113,7 +117,7 @@ class World:
                 for repo, got in zip(ask, pool.map(lambda r: _head(r.path), ask)):
                     silent = got[1] == inspection.SILENT
                     silent = self.away.get(repo.id, (None, 0, 0.0))[1] + 1 if silent else 0
-                    pause = backoff(silent) if silent else WORLD_POLL_S
+                    pause = backoff(silent) if silent else NETWORK_POLL_S
                     self.away[repo.id] = (got, silent, self.clock() + pause)
                     heads[repo.id] = got
         return heads

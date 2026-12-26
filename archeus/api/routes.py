@@ -873,7 +873,7 @@ def list_loadable(req):
     """What is installed for an account or a project and whether runs load it."""
     with req.api.db.read() as conn:
         facts = loadable.facts(conn, _one(req.query, 'owner') or '')
-    return 200, loadable.available(facts)
+    return 200, loadable.listing(facts, _network_too(req))
 
 
 def list_hooks(req):
