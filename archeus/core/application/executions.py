@@ -748,7 +748,7 @@ def handback_check(text):
 def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False, failure=None,
                usage=None, summary='', adapter_state=None, final_offset=None, output=True,
                facts=None, usage_total=False, isolated=False, core_halt=False,
-               import_revision=None, no_import=None):
+               import_revision=None, no_import=None, start_failed=False):
     """A process of *execution_id* is gone. Which edge that is depends on the
     state it was observed in; a second report of the same end is an invalid
     transition (nothing changes). A vanished process is never success: without
@@ -761,7 +761,10 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
 
     A seeded execution's ENDED_OK is written with its *import_revision* in the same
     transaction (K3, T-051 §5); without one the end stands and the task takes the
-    charged failure of class `import` (§7, owner A), *no_import* saying why."""
+    charged failure of class `import` (§7, owner A), *no_import* saying why.
+
+    *start_failed*: the exit was the relay's own, the CLI never ran. The end is a failed
+    start (`spawn`): uncharged, waited for and counted by the harness's breaker."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     if len(summary or '') > PEER_TEXT_CAP and e.state in ('RUNNING', 'PAUSING', 'HANDING_OFF'):
         # fyq1592 (Q245, NQ-2): over-cap run text is refused, never stored. The run keeps its
@@ -819,10 +822,11 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
         return _ended(tx, actor, e, usage, facts, usage_total)
     # whatever the adapter calls the error (Claude says 'resource' of a resume it refuses);
     # a limit and a sign-in failure are the account's, and stay what they are
-    dead = (not killed and not halted and failure not in ('limit', 'auth')
+    dead = (not start_failed and not killed and not halted
+            and failure not in ('limit', 'auth')
             and exit_code != 0 and _no_work(e, usage))
     if e.state == 'STARTING':
-        if not output:
+        if not output and not start_failed:
             return lost(tx, actor=actor, execution_id=e.id,
                         reason='the process exited without output', resume_failed=dead)
         e = _fire(tx, e.id, 'first_output', actor, 'the process wrote output')
@@ -847,6 +851,9 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
         # the stop reason says it; the harness's word for it is no error of the account,
         # so its breaker must not read one
         fields['failure'] = None
+    if start_failed:
+        stop = 'spawn'
+        fields['summary'] = 'the relay could not start the program (exit %s)' % exit_code
     e = _fire(tx, e.id, _EXIT['ok' if ok else 'error'], actor,
               'exit code %s%s' % (exit_code, ' (halted without being asked)' if halted else ''),
               dict(fields, exit_reason='ok' if ok else 'error', exit_code=exit_code,
@@ -857,7 +864,11 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     if report:
         _event(tx, 'execution.handback_incomplete', e, actor,
                {'report_status': report, 'missing': lacking})
-    return _ended(tx, actor, e, usage, facts, usage_total, missing)
+    out = _ended(tx, actor, e, usage, facts, usage_total, missing)
+    if start_failed:
+        _spawn_failed(tx, actor, lifecycle.load(tx, entities.Execution, e.id).entity,
+                      fields['summary'])
+    return out
 
 
 def _finish(tx, actor, e, facts, session_actor=None):

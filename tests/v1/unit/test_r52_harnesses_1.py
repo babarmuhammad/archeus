@@ -48,9 +48,9 @@ def test_broker_eligibility_admits_only_api_key_and_provider_proxy_on_claude_cod
     assert not base.broker_eligible('no_such_harness', 'api_key')
 
 
-def test_broker_launch_points_only_at_its_loopback_bridge_and_repr_hides_the_token():
-    launch = base.BrokerLaunch(port=8765, token=TOKEN)
-    assert launch.env() == {'ANTHROPIC_BASE_URL': 'http://127.0.0.1:8765',
+def test_broker_launch_points_at_a_closed_port_and_repr_hides_the_token():
+    launch = base.BrokerLaunch(token=TOKEN)
+    assert launch.env() == {'ANTHROPIC_BASE_URL': 'http://127.0.0.1:9',
                             'ANTHROPIC_AUTH_TOKEN': TOKEN,
                             'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1'}
     assert TOKEN not in repr(launch)
@@ -78,7 +78,7 @@ def test_a_verifier_with_no_staged_toolchain_refuses_before_building_anything(ho
 def test_isolated_block_carries_the_broker_env_and_refuses_a_different_base_url(home):
     eid = ids.new_id('execution')
     spec = base.ExecutionSpec(execution_id=eid, prompt='go', workdir=str(home / 'work'),
-                              broker=base.BrokerLaunch(port=9, token=TOKEN))
+                              broker=base.BrokerLaunch(token=TOKEN))
     env = base._isolated_env(spec, base.ExecPaths(eid))
     assert env['ANTHROPIC_BASE_URL'] == 'http://127.0.0.1:9'
     assert env['ANTHROPIC_AUTH_TOKEN'] == TOKEN

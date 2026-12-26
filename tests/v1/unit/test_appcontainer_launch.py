@@ -1,6 +1,7 @@
 """The journalled AppContainer launch (fyq1770). Every Win32 effect is a fake; the ledger
 is the real one under tmp_path."""
 import contextlib
+import os
 import threading
 
 import pytest
@@ -128,9 +129,12 @@ class FailingLedger(mxc_ledger.Ledger):
         return super().append(execution_id, op, **facts)
 
 
+RELAY = 'C:/runtime/relay/relay.exe'
+
+
 def make(tmp_path, fake, ledger=None, **kw):
     ledger = ledger or mxc_ledger.Ledger(str(tmp_path / 'ledger'))
-    kw = {'watchdog': fake, 'seed_recheck': fake.recheck, 'quiescence_wait': 0, **kw}
+    kw = {'watchdog': fake, 'seed_recheck': fake.recheck, 'quiescence_wait': 0, 'relay': RELAY, **kw}
     return L.AppContainerLaunch(fake, spec=LAUNCH, execution_id='e1', process_seq=1,
                                 ledger=ledger, pause=lambda s: None, **kw)
 
@@ -776,8 +780,9 @@ def test_the_client_end_goes_to_the_one_creation_and_is_closed_before_the_child_
     pipe = Pipe(fake)
     launch = make(tmp_path, fake, pipe=pipe).start(job='job')
     assert (fake.extra, pipe.lent) == (77, 1)
-    assert fake.created[1] == {'PATH': 'p', L.PIPE_VARIABLE: '77'}      # or it holds what it cannot name
-    assert L.PIPE_VARIABLE not in LAUNCH['env']
+    # or the relay holds what it cannot name
+    assert fake.created[0] == (RELAY, '77', os.path.join('root', 's'), 'claude.exe', '-p')
+    assert fake.created[1] == {'PATH': 'p'}
     steps = [c for c in fake.log if c in ORDER + ['client_closed']]
     assert steps == ORDER[:2] + ['client_closed'] + ORDER[2:]
     assert 'pipe_closed' not in fake.log
@@ -906,3 +911,48 @@ def test_the_first_request_is_answered_while_the_start_is_still_returning(tmp_pa
     launch.start(job='job')
     assert got == [launch.profile]
     launch.close()
+
+
+def test_a_pipe_without_a_relay_is_refused(tmp_path):
+    fake = Fake()
+    with pytest.raises(L.LaunchError, match='relay'):
+        make(tmp_path, fake, pipe=Pipe(fake), relay=None)
+
+
+class Rooted(Fake):
+    def __init__(self, root, **kw):
+        super().__init__(**kw)
+        self.root = root
+
+    def create_profile(self, name):
+        sid, _ = super().create_profile(name)
+        return sid, self.root
+
+
+@pytest.mark.parametrize('extra, refused', [(0, False), (1, True)])
+def test_the_socket_path_is_at_most_107_bytes_of_utf8(tmp_path, extra, refused):
+    # two bytes a letter: the bound is the bytes, not the letters
+    room = 107 - len(os.path.join('', 's')) - len(os.sep)
+    root = '\u00e9' * (room // 2) + 'x' * (room % 2 + extra)
+    assert len(os.path.join(root, 's').encode()) == 107 + extra
+    fake = Rooted(root)
+    launch = make(tmp_path, fake, pipe=Pipe(fake))
+    if not refused:
+        launch.start(job='job')
+        assert fake.created[0][2] == os.path.join(root, 's')
+        launch.close()
+        return
+    with pytest.raises(isolation.IsolationUnavailable) as err:
+        launch.start(job='job')
+    assert err.value.reason == 'socket_path' and '107' in err.value.detail
+    assert root[:8] not in str(err.value)
+    assert fake.created is None and not fake.profiles and 'pipe_closed' in fake.log
+
+
+def test_something_standing_where_the_socket_goes_is_refused(tmp_path):
+    (tmp_path / 's').write_text('stale')
+    fake = Rooted(str(tmp_path))
+    with pytest.raises(isolation.IsolationUnavailable, match='socket_path') as err:
+        make(tmp_path, fake, pipe=Pipe(fake)).start(job='job')
+    assert str(tmp_path) not in str(err.value)
+    assert fake.created is None and not fake.profiles

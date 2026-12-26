@@ -25,7 +25,7 @@ from claude_sessions import config
 from ..infra import discovery, jsonstrict
 from ..infra.paths import PRIVATE_DIR, VERIFY_KEY, ExecPaths, VerifyPaths, runtime_dir
 from . import isolation as iso
-from . import mxc, staging
+from . import mxc, relay_build, staging
 from .isolation import IsolationUnavailable
 
 ACCESSES = ('rw', 'rx')
@@ -114,7 +114,9 @@ def _grantable(path, access, own):
     """*path* normalised, or a refusal."""
     try:
         path, stage = _named(path, access, own)
-        if stage:
+        if stage and os.path.basename(path) == 'relay-' + relay_build.SOURCE_SHA256:
+            relay_build._checked(path)          # no manifest: its hash, written at the build
+        elif stage:
             staging.verify(path)
         # links on the way and second names inside: an inherited entry would reach them
         mxc.scan_grant(path)

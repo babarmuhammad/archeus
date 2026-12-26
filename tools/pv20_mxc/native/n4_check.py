@@ -18,7 +18,7 @@ store_seed_ref, seed_workspace and import_workspace (Core's pinned Git store, co
 and data-only import); staging.seed_execution and recheck_execution through MxcLaunch's seed
 seam; local.MxcLaunch with Process.attach streaming and process generations; the journal names
 of mxc_ledger; isolation.Isolation over mxc_boundary.MxcBoundary through
-LocalNode.run_confined_check; base.BrokerLaunch for the broker variables; mxc.compile_policy;
+LocalNode.run_confined_check; its own loopback broker variables; mxc.compile_policy;
 win32_mxc.Win32Api; the real KILL_ON_JOB_CLOSE Job.
 
 Script-side stand-ins, each named in its row: the fake provider and its loopback listener (the
@@ -692,7 +692,10 @@ class Harness:
                 fh.write(self.seeds[label])
 
     def broker(self):
-        return self.m.base.BrokerLaunch(self.up.port, self.token).env()
+        # this MXC probe's own loopback proxy, not the pipe path `base.BrokerLaunch` now is
+        return {'ANTHROPIC_BASE_URL': 'http://127.0.0.1:%d' % self.up.port,
+                'ANTHROPIC_AUTH_TOKEN': self.token,
+                'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1'}
 
     def reader(self, execution_id, owner):
         """Proves one thing: the launcher this execution owned is gone (pid and creation time)."""
