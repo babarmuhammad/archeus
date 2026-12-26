@@ -247,8 +247,8 @@ def both_opened(proc):
             got = got[P.HEADER.size + size:]
 
 
-def reports(proc, code=0):
-    assert proc.wait(WAIT) == code, proc.said
+def reports(proc, code=0, wait=WAIT):
+    assert proc.wait(wait) == code, proc.said
     proc.listener.join(WAIT)
     return {d['name']: d for d in map(json.loads, proc.said)}
 
@@ -454,12 +454,37 @@ def test_the_exit_code_and_the_arguments_come_through(relay):
 
 
 @needs_compiler
-def test_closes_at_any_moment_cost_no_place(relay):
-    """A read that simply blocks misses about one close in 300 made as it begins."""
+def test_stress_of_closes_leaves_every_place_free(relay):
+    """A stress run, not proof that the relay waits before it reads: with that line taken out it
+    has passed every time. It shows that the relay still serves after thousands of closes. The
+    evidence for the wait is `test_control_a_plain_receive_misses_closes`."""
     def serve(rfile, write, abort):
         read_request(rfile)
         write(b'ok')
-    assert_whole(reports(relay('quick-closes', '6000', serve=serve))['late'], b'ok')
+    proc = relay('quick-closes', '8', serve=serve)        # seconds of closes, not a count
+    assert_whole(reports(proc, wait=4 * WAIT)['late'], b'ok')
+
+
+@pytest.mark.skipif(not os.environ.get('ARCHEUS_SOCKET_CONTROL'),
+                    reason='a measurement of Windows, about a minute: set ARCHEUS_SOCKET_CONTROL')
+@needs_compiler
+def test_control_a_plain_receive_misses_closes(tmp_path):
+    exe = str(tmp_path / 'control.exe')
+    r = subprocess.run([R.compiler(), '-nologo', '-out:' + exe,
+                        os.path.join(HERE, 'relay_close_control.cs')],
+                       capture_output=True, text=True, errors='replace', timeout=120)
+    assert r.returncode == 0, r.stdout
+    got = {}
+    for how in ('plain', 'poll'):
+        folder = tempfile.mkdtemp()
+        try:
+            r = subprocess.run([exe, os.path.join(folder, 's'), how, '30'], capture_output=True,
+                               text=True, timeout=90)
+            got[how] = [int(n) for n in r.stdout.split()]         # closes, never returned
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    print('closes, receives that never returned:', got)
+    assert got['plain'][1] > 0 and got['poll'][1] == 0, got
 
 
 @needs_compiler
@@ -528,6 +553,28 @@ def test_only_a_full_path_to_a_program_is_started(harness, tmp_path, program):
 def test_the_program_ends_while_its_write_to_core_is_still_waiting(relay):
     proc = relay('leaves')              # nobody reads what the relay writes
     assert reports(proc, code=5)['leaving']
+
+
+@needs_compiler
+@pytest.mark.parametrize('which', ['hStdInput', 'hStdOutput', 'hStdError'])
+def test_the_built_program_takes_no_standard_handle_for_its_pipe(home, tmp_path, which):
+    """The CLI gets those. The handle here is NUL: a pipe is never put there."""
+    import msvcrt
+    exe, mark = R.relay_program(), tmp_path / 'started'
+    folder = tempfile.mkdtemp()
+    try:
+        with open(os.devnull, 'r+b') as nothing:
+            handle = msvcrt.get_osfhandle(nothing.fileno())
+            os.set_handle_inheritable(handle, True)
+            info = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESTDHANDLES,
+                                          lpAttributeList={'handle_list': [handle]},
+                                          **{which: handle})
+            proc = subprocess.run(
+                [exe, str(handle), os.path.join(folder, 's'), sys.executable, '-c',
+                 'open(%r, "w")' % str(mark)], startupinfo=info, timeout=WAIT)
+        assert proc.returncode == 250 and not mark.exists()
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @needs_compiler
