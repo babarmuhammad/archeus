@@ -52,6 +52,7 @@ static class Relay
 
     [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
     [DllImport("kernel32.dll")]
     static extern bool PeekNamedPipe(IntPtr h, IntPtr buffer, int size, IntPtr read, out int there, IntPtr left);
 
@@ -68,6 +69,8 @@ static class Relay
     {
         long handle;
         if (args.Length < 3 || !long.TryParse(args[0], out handle)) return Fail("arguments");
+        for (int which = -12; which <= -10; which++)        // the CLI is given those
+            if (GetStdHandle(which) == new IntPtr(handle)) return Fail("handle");
         var command = new string[args.Length - 2];
         Array.Copy(args, 2, command, 0, command.Length);
         return Run(new IntPtr(handle), new IntPtr(handle), args[1], command);

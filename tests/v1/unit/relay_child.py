@@ -111,7 +111,8 @@ def main(mode, *rest):
         idle.pop().close()
         answer('late', late)
     elif mode == 'quick-closes':    # then every place but one is taken, and one request more
-        for _ in range(int(rest[0])):
+        end = time.monotonic() + float(rest[0])
+        while time.monotonic() < end:
             s = connect()
             until = time.perf_counter() + random.random() * 0.0004
             while time.perf_counter() < until:

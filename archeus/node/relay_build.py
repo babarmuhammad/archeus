@@ -18,7 +18,7 @@ from . import staging
 from .isolation import IsolationUnavailable
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'relay', 'relay.cs')
-SOURCE_SHA256 = 'ebf7ec91f47c6ef445f2641684b6a23166d5174f550341d65a56ab7ac028be67'
+SOURCE_SHA256 = '56c136500a89437f2196d18200907d06d28d50f8a95c40d57e20b6553811720c'
 PROGRAM = 'relay.exe'
 RECORD = PROGRAM + '.sha256'
 BUILD_S = 120
