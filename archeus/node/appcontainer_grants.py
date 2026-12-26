@@ -125,12 +125,14 @@ def _grantable(path, access, own):
 
 class GrantLog:
     def __init__(self, root, writer=None, *, derive=None):
+        if writer is not None and root is None:
+            raise ValueError('a writer of access entries has nowhere to log them')
         self.root, self.writer, self.derive = root, writer, derive
 
     def apply(self, key, sid, grants):
         """Every row checked, then each logged and written in turn."""
         self._require_container(key, sid)
-        if self.writer is None or self.root is None:
+        if self.writer is None:
             raise IsolationUnavailable('grant_writer', 'nothing here writes access entries')
         own = _own_folders(key)
         with _locked(self._file(key) + '.lock'):

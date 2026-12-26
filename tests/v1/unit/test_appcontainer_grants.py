@@ -631,6 +631,49 @@ def test_the_sweep_leaves_the_entries_of_a_process_still_running(world):
     assert world.writer.removed == [] and world.logged() == rows(world.req)
 
 
+@pytest.mark.parametrize('how', ['lost', 'preexisting'])
+def test_a_process_still_running_keeps_the_entries_no_record_would_remove(world, how):
+    authority = world.start()
+    authority.establish(world.req)
+    _spoil(world, how)
+    authority._live[world.req.execution_id] = SimpleNamespace(wait=lambda s: None)
+    assert authority.reclaim() == []
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+    authority._live.clear()
+    authority.reclaim()
+    assert world.held(world.sid()) == [] and not world.log().exists()
+
+
+def test_a_process_still_running_keeps_the_entries_of_an_unowned_record(world):
+    authority = _resumed_and_failed(world)
+    eid = world.req.execution_id
+    authority._live[eid] = SimpleNamespace(wait=lambda s: None)
+    assert authority.teardown(eid)['profile'] == 'busy'
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+    authority._live.clear()
+    assert authority.reclaim() == [eid]
+    assert authority.record(eid) is None and not world.log().exists()
+
+
+def test_logs_that_cannot_be_listed_lose_nothing_the_sweep_did(world, monkeypatch):
+    authority = world.start()
+    authority.establish(world.req)
+    notes = []
+    monkeypatch.setattr(authority, '_note', notes.append)
+
+    def principals():
+        raise PermissionError('the folder is held')
+    monkeypatch.setattr(world.boundary.grant_log, 'principals', principals)
+    assert authority.reclaim() == [world.req.execution_id]
+    assert authority.reclaim() == []
+    assert [n['op'] for n in notes if n['op'] == 'isolation_fault'] == ['isolation_fault']
+
+
+def test_a_writer_with_no_place_for_its_log_is_refused():
+    with pytest.raises(ValueError, match='nowhere to log'):
+        G.GrantLog(None, object())
+
+
 def test_a_verifier_that_started_during_the_sweep_is_left(world, monkeypatch):
     authority = world.start()
     authority.establish(world.req)

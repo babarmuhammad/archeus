@@ -1340,6 +1340,12 @@ class Isolation:
         # boundary that wrote entries gives them back before the record goes
         remove = getattr(type(self.boundary), 'remove_grants', None)
         if remove is not None:
+            process = self._process_state(rec, 0)
+            if process != 'gone':               # it would lose its folders at work
+                rec.sid = rec.sid or _derive(self.boundary, rec.execution_id) or ''
+                self.quarantine(rec, 'process_alive' if process == 'alive'
+                                else 'process_unverified')
+                return 'busy'
             try:
                 remove(self.boundary, rec.execution_id)
             except IsolationUnavailable as err:
@@ -1513,7 +1519,7 @@ class Isolation:
                 done.append(execution_id)
         listing = getattr(type(self.boundary), 'grant_logs', None)
         if listing is not None:
-            keys, strays = listing(self.boundary)
+            keys, strays = self._contained('.grants', listing, self.boundary) or ((), ())
             for name in strays:
                 self._report_invalid(name, 'not_a_principal_log')
             for execution_id in sorted(set(keys) - live):
@@ -1557,6 +1563,9 @@ class Isolation:
                 and not (rec.state == 'torn_down' and not rec.sid):
             return False
         self._close_job(execution_id)
+        if self._process_state(rec or IsolationRecord(
+                execution_id=execution_id, profile=profile_name(execution_id)), 0) != 'gone':
+            return False                        # the next pass asks again
         try:
             self.boundary.remove_grants(execution_id)
         except IsolationUnavailable as err:
