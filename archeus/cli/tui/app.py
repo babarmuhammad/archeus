@@ -235,6 +235,7 @@ class App:
         if not route.get('trees'):       # worktrees are read again on coming back to them
             self.ui.pop('trees_listed', None)
             self.ui.pop('trees_compared', None)
+            self.ui.pop('merge_read', None)
         if route.get('view') == 'object':
             if self.route.get('view') != 'object':
                 self.under = self.route

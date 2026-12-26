@@ -37,3 +37,21 @@ def test_a_worktree_is_merged_from_its_row_after_a_confirmation(core, tmp_path):
     assert 'Merged side into main as commit ' + person.head(main)[:8] in ' '.join(text.split())
     assert 'Nothing to merge' in text
     assert not [a for a in app._doc.acts if a['label'] == 'Merge into main']
+
+
+def test_coming_back_to_a_worktree_reads_its_merge_again(core, tmp_path):  # noqa: F811
+    person, _main, side, rid = make(core, tmp_path)
+    pid = core.http('GET', '/v1/projects').json()['projects'][0]['id']
+    here = {'view': 'world', 'project': pid, 'trees': rid, 'tree': tree_of(core, rid)}
+    app = app_on(core)
+    app.go(dict(here))
+    plain(app)
+    (side / 'later.txt').write_bytes(b'later\n')
+    person.git(side, 'add', 'later.txt')
+    person.git(side, 'commit', '-qm', 'later')
+    app.go({'view': 'world', 'project': pid})
+    plain(app)
+    app.go(dict(here))
+    plain(app)
+    act = next(a for a in app._doc.acts if a['label'] == 'Merge into main')
+    assert '2 commits changing 3 files' in act['confirm'], act['confirm']
