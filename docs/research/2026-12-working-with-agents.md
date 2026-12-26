@@ -93,14 +93,14 @@ Six areas were compared with vendor documentation, engineering posts and papers 
 
 **Missing.**
 
-- A choice between an existing session, a new one and an automatic decision: ADR-0055, proposed.
-- A lesson confirms itself when two missions report it, with no person involved. Both reports are a model's words, and 2026 papers on poisoned memory describe how such an item reaches later work. Owner decision.
+- A choice between an existing session, a new one and an automatic decision: ADR-0055, decided, not built.
+- A lesson confirms itself when two missions report it, with no person involved. Both reports are a model's words, and 2026 papers on poisoned memory describe how such an item reaches later work. The owner keeps it automatic (Q516); lessons reach agents only in projects that switched memory on.
 - No measure of how often a person approves without reading. Anthropic saw 93 % of requests accepted.
 - No rule against one task that reads untrusted content, holds private data and can send data out. The isolation work removes the network by default and covers much of it.
 - No measure of the reviewer against defects planted on purpose.
 - A test that the policy hook still runs with each new version of the harness. A mode announced as the future default for `claude -p` ignores hooks passed the way Archeus passes them.
 
-**Terms of the providers.** ADR-0021 stays open and only the owner can close it. Anthropic's page allows a person to sign in to the unmodified program with their own subscription and documents one folder per account; it says that plan limits assume ordinary, individual use. No page that was read covers a local program that starts it unattended, or moving to another account when a limit is reached. OpenAI's terms forbid getting around rate limits and its documentation recommends an API key for automation. Archeus treats an unanswered question as a refusal.
+**Terms of the providers.** The answer ADR-0021 asks for belongs to each installation: the person who runs Archeus gives it, per harness. Anthropic's page allows a person to sign in to the unmodified program with their own subscription and documents one folder per account; it says that plan limits assume ordinary, individual use. No page that was read covers a local program that starts it unattended, or moving to another account when a limit is reached. OpenAI's terms forbid getting around rate limits and its documentation recommends an API key for automation. Archeus treats an unanswered question as a refusal.
 
 ## How this repository is worked on
 
