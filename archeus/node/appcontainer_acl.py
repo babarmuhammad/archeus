@@ -8,8 +8,9 @@ rule about which folders those are, and it calls neither the log nor `Isolation`
 native runs, and nothing builds a writer: no test has run any of this against Windows.
 
 A folder is opened without following a link, checked through the handle that was opened, and
-written through that same handle. Every other entry of its list is copied back byte for byte; a
-list that cannot be read in full is refused.
+written through that same handle. Every other entry of its list is handed back unchanged and a
+list that cannot be read in full is refused. Windows then works the inherited entries out again,
+here and below (ADR-0054 says what that can change).
 """
 import ctypes as c
 import re

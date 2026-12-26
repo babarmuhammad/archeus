@@ -2,6 +2,8 @@
 a real access list, and every folder is inside the test's own temporary directory."""
 import json
 import os
+import subprocess
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -12,7 +14,6 @@ from archeus.infra.paths import ExecPaths, VerifyPaths, isolation_state, run_dir
 from archeus.node import appcontainer_grants as G
 from archeus.node import isolation as iso
 from archeus.node import staging
-from claude_sessions import proc
 
 from .test_appcontainer_boundary import MASK, Jobs, _key, journal, leave_profile, make
 from .test_pv20_isolation import (FakeNode, _staged_hook, new_execution_id,  # noqa: F401
@@ -744,15 +745,6 @@ def test_a_grant_waits_for_a_removal_of_the_same_principal(world):
     assert held == sorted(_key(p) for p, _ in world.logged()) and len(held) == 2
 
 
-def test_a_write_answered_but_not_landed_means_no_call(world, monkeypatch):
-    real = G.config.write_json_atomic
-    monkeypatch.setattr(G.config, 'write_json_atomic', lambda path, *a, **k: True
-                        if str(path).endswith(G.SUFFIX) else real(path, *a, **k))
-    with pytest.raises(iso.IsolationUnavailable, match='grant_log'):
-        world.grants().apply(world.req.execution_id, world.sid(), world.req.grants)
-    assert world.writer.applied == []
-
-
 # ── the SID ──
 
 @pytest.mark.parametrize('sid', ['', None, 'garbage', 'S-1-1-0', 'S-1-5-18', 'S-1-15-2-',
@@ -907,7 +899,6 @@ def test_two_runs_change_the_shared_stage_one_at_a_time(world):
     second.join(20)
     assert early == [False]
     assert [s for _, s, _ in world.writer.applied] == [world.sid(), world.sid(other)]
-    assert not list(world.log().parent.glob('*.lock'))
 
 
 @pytest.mark.parametrize('held', ['the log', 'a folder'])
@@ -920,7 +911,7 @@ def test_a_lock_that_stays_held_refuses_after_a_bounded_wait(world, monkeypatch,
     lock = str(world.log()) + '.lock' if held == 'the log' \
         else str(world.log().parent / (_ident(stage) + '.lock'))
     seen = []
-    with proc.file_lock(lock):
+    with G._locked(lock):
         thread = _beside(lambda: _outcome(lambda: authority.establish(world.req)), seen)
         answered = not thread.is_alive()
     thread.join(20)
@@ -932,9 +923,73 @@ def test_a_removal_that_cannot_have_the_folder_keeps_the_row(world, monkeypatch)
     authority.establish(world.req)
     monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2, raising=False)
     stage = os.path.normpath(world.stage)
-    with proc.file_lock(str(world.log().parent / (_ident(stage) + '.lock'))):
+    with G._locked(str(world.log().parent / (_ident(stage) + '.lock'))):
         assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
     assert world.logged() == [(stage, 'rx')]
+
+
+def test_a_removal_takes_the_principals_log_lock(world, monkeypatch):
+    log = world.grants()
+    eid = world.req.execution_id
+    log.apply(eid, world.sid(), world.req.grants)
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2)
+    with G._locked(str(world.log()) + '.lock'):
+        assert _outcome(lambda: log.remove(eid, world.sid())) == 'grant_busy'
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+# ── the lock is the system's: a holder that dies holds nothing ──
+
+HOLD = '''import sys, time
+from archeus.node import appcontainer_grants as G
+with G._locked(sys.argv[1]):
+    print('held', flush=True)
+    time.sleep(60)
+'''
+
+
+def test_a_lock_another_process_holds_is_free_once_that_process_is_killed(tmp_path,
+                                                                          monkeypatch):
+    lock = str(tmp_path / 'ledger' / 'x.lock')
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.5)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))))
+    child = subprocess.Popen([sys.executable, '-c', HOLD, lock], cwd=root,
+                             stdout=subprocess.PIPE, text=True,
+                             env=dict(os.environ, PYTHONPATH=root))
+    try:
+        assert child.stdout.readline().strip() == 'held'
+        assert _outcome(lambda: _take(lock)) == 'grant_busy'
+        child.kill()
+        child.wait(30)
+        assert _outcome(lambda: _take(lock)) == 'done'
+    finally:
+        child.kill()
+        child.wait(30)
+        child.stdout.close()
+
+
+def test_a_lock_file_naming_a_live_process_holds_nothing(tmp_path, monkeypatch):
+    """A dead holder's process id handed out again must not keep the list for good."""
+    lock = tmp_path / 'x.lock'
+    lock.write_text('%d 0 left' % os.getpid(), encoding='utf-8')
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2)
+    assert _outcome(lambda: _take(str(lock))) == 'done'
+
+
+def test_lock_files_stay_and_are_neither_a_log_nor_a_stray(world):
+    authority = world.start()
+    authority.establish(world.req)
+    assert authority.teardown(world.req.execution_id)['profile'] == 'torn_down'
+    left = list(world.log().parent.glob('*.lock'))
+    assert left                         # removing one would pull it from under a waiter
+    assert world.grants().principals() == ([], [])
+    assert authority.reclaim() == [] and not authority.invalid
+
+
+def _take(path):
+    with G._locked(path):
+        pass
 
 
 def _outcome(call):

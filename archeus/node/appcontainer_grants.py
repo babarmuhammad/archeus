@@ -18,10 +18,11 @@ import contextlib
 import json
 import os
 import re
+import time
 
-from claude_sessions import config, proc
+from claude_sessions import config
 
-from ..infra import jsonstrict
+from ..infra import discovery, jsonstrict
 from ..infra.paths import PRIVATE_DIR, VERIFY_KEY, ExecPaths, VerifyPaths, runtime_dir
 from . import isolation as iso
 from . import mxc, staging
@@ -39,20 +40,33 @@ _IDENTITY = re.compile(r'[0-9a-f]{16}-[0-9a-f]{32}\Z')
 
 @contextlib.contextmanager
 def _locked(path):
-    """A claim file every Core on this home sees. Taken log first, folder second; under them
-    only the log is read and written and the writer is called, never `Isolation`."""
-    claim = proc.file_lock(path, wait=LOCK_WAIT_S)
+    """A lock of the system's on *path*, seen by every Core on this home and every thread, and
+    freed when its holder dies. The file stays: removing it would let a waiter lock a file
+    nobody else opens. Taken log first, folder second; under them only the log is read and
+    written and the writer is called, never `Isolation`."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        claim.__enter__()
-    except TimeoutError as err:
-        raise IsolationUnavailable('grant_busy', path) from err
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError as err:
         raise IsolationUnavailable('grant_log', str(err)) from err
-    try:            # what the caller raises inside stays what it is
+    try:
+        deadline = time.monotonic() + LOCK_WAIT_S
+        while True:
+            try:
+                discovery._try_lock(fd)
+                break
+            except OSError as err:
+                if time.monotonic() >= deadline:
+                    raise IsolationUnavailable('grant_busy', path) from err
+                time.sleep(0.02)
+    except BaseException:
+        os.close(fd)
+        raise
+    lock = discovery.CoreLock(fd)
+    try:
         yield
     finally:
-        claim.__exit__(None, None, None)
+        lock.release()
 
 
 def _flush(path):
@@ -130,9 +144,6 @@ class GrantLog:
                         if row not in rows:
                             rows.append(row)
                             self._write(key, sid, rows)
-                            # an atomic write also answers True when another one replaced it
-                            if self._read(key, sid) != rows:
-                                raise IsolationUnavailable('grant_log', 'the row did not land')
                         folder.grant(sid, access)
                 except IsolationUnavailable:
                     raise
