@@ -361,9 +361,8 @@ def test_pair_start_narrows_the_grant_and_refuses_a_blank_name_or_label():
     bad = pytest.raises(Invalid, routes.pair_start, req)
     assert (bad.value.field, bad.value.why) == ('scopes', 'always includes observe')
     req = _Req(headers={'Host': LOCAL_HOST}, body={'scopes': ['observe', 'admin']})
-    bad = pytest.raises(Invalid, routes.pair_start, req)
-    assert (bad.value.field, bad.value.why) == (
-        'scopes', 'may include only observe, control and approve')
+    status, out = routes.pair_start(req)                        # fyq1815: by name
+    assert out['scopes'] == ['observe', 'admin']
     for field in ('name', 'host_label'):
         req = _Req(headers={'Host': LOCAL_HOST}, body={field: '   '})
         bad = pytest.raises(Invalid, routes.pair_start, req)

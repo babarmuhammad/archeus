@@ -609,7 +609,7 @@ class Handler(BaseHTTPRequestHandler):
                     # it keeps observe and ordinary routes (T-053 Q4-A)
                     raise Refused(403, 'remote_host_required',
                                   {'why': 'a paired client does this through its remote host'})
-                if (self.principal['paired']
+                if (self.principal.get('paired', True)
                         and (route.method, route.path) not in routes.PAIRED_ADMIN):
                     # fyq1815: no `admin` here, neither for the route nor for a check inside it
                     self.principal['scopes'] = tuple(
