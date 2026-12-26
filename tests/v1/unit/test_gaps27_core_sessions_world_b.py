@@ -26,7 +26,7 @@ def isolated(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setenv('HOME', str(home))
     monkeypatch.setenv('USERPROFILE', str(home))
-    monkeypatch.setattr(repos, '_git', lambda args, cwd, timeout=None: None)
+    monkeypatch.setattr(inspection, '_git', lambda args, cwd, timeout=None: None)
 
     def no_process(*a, **k):
         raise AssertionError('a sessions/world probe spawned a process')

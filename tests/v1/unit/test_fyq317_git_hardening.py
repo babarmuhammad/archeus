@@ -82,7 +82,7 @@ def test_a_gitdir_file_pointing_outside_the_repository_is_not_read(tmp_path, mon
     outside.mkdir(parents=True)
     (outside / 'HEAD').write_text(SHA + '\n')
     repo = _repo_with_gitdir_file(tmp_path, str(outside))
-    monkeypatch.setattr(repos, '_git', lambda *a, **k: None)
+    monkeypatch.setattr(inspection, '_git', lambda *a, **k: None)
     with pytest.raises(inspection.Unreadable):
         inspection.head_revision(str(repo))
 
@@ -107,6 +107,6 @@ def test_a_commondir_escaping_the_repository_is_not_followed(tmp_path, monkeypat
     (wt_gd / 'HEAD').write_text('ref: refs/heads/main\n')
     (wt_gd / 'commondir').write_text(str(outside) + '\n')
     wt = _repo_with_gitdir_file(tmp_path, str(wt_gd))
-    monkeypatch.setattr(repos, '_git', lambda *a, **k: None)
+    monkeypatch.setattr(inspection, '_git', lambda *a, **k: None)
     with pytest.raises(inspection.Unreadable):
         inspection.head_revision(str(wt))

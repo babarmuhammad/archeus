@@ -10,7 +10,7 @@ paths that must become a note rather than a crash.
 Style, fixtures and seams follow tests/v1/unit/test_world_units.py, with one
 difference this container forces: `git` is not installed here, so nothing in this
 file shells out. Every git answer arrives through the seams the existing tests
-already use (`repos._git`, `repos.find_git_repos`) and every OS failure is faked
+already use (`inspection._git`, `repos.find_git_repos`) and every OS failure is faked
 the way test_execution_units.py and test_pv20_isolation.py fake it (`builtins.open`,
 `os.path.realpath`). Every file is written with explicit newlines and ASCII-only
 names, no assertion reads an OS error message, and nothing is platform-skipped:
@@ -57,7 +57,7 @@ def _refuse(monkeypatch, *names):
 
 @pytest.fixture
 def git(monkeypatch):
-    """`repos._git` — the only git inspection makes (`status --porcelain`) and
+    """`inspection._git` — the only git inspection makes (`status --porcelain`) and
     the last resort of `head_revision` (`rev-parse HEAD`). A clean tree answers
     status and nothing answers anything else; every call is recorded."""
     calls = []
@@ -65,7 +65,7 @@ def git(monkeypatch):
     def run(args, cwd, timeout=None):
         calls.append((list(args), cwd, timeout))
         return '' if list(args)[0] == 'status' else None
-    monkeypatch.setattr(repos, '_git', run)
+    monkeypatch.setattr(inspection, '_git', run)
     return calls
 
 
@@ -75,7 +75,7 @@ def no_subprocess(monkeypatch):
     this test must have come from is the file it was written into."""
     def boom(*a, **k):
         raise AssertionError('HEAD was resolved with a subprocess')
-    monkeypatch.setattr(repos, '_git', boom)
+    monkeypatch.setattr(inspection, '_git', boom)
 
 
 @pytest.fixture
@@ -163,7 +163,7 @@ def test_a_failed_git_status_leaves_the_tree_dirty_and_says_so(tree, monkeypatch
     """inspection.py:259-260 and 270 — `status is None` is not `clean`: the
     note is written and `dirty` is True. A git that cannot answer must never
     hand the architecture machine a tree it believes is untouched."""
-    monkeypatch.setattr(repos, '_git', lambda args, cwd, timeout=None: None)
+    monkeypatch.setattr(inspection, '_git', lambda args, cwd, timeout=None: None)
     obs, _payload = inspection.inspect(tree)
     assert obs['dirty'] is True
     assert obs['notes'] == ['git status failed: the working tree is treated as dirty']
@@ -265,7 +265,7 @@ def test_rev_parse_is_asked_last_for_that_repository_with_that_deadline(tmp_path
     def run(args, cwd, timeout=None):
         calls.append((list(args), cwd, timeout))
         return SHA_A + '\n'
-    monkeypatch.setattr(repos, '_git', run)
+    monkeypatch.setattr(inspection, '_git', run)
     assert inspection.head_revision(root) == SHA_A
     assert calls == [(['rev-parse', 'HEAD'], root, 10)]
 
@@ -277,7 +277,7 @@ def test_a_silent_rev_parse_is_a_reason_not_a_crash(tmp_path, monkeypatch, answe
     `head_revision` call."""
     root = str(tmp_path / 'r')
     _write(root, '.git/HEAD', 'ref: refs/heads/main\n')
-    monkeypatch.setattr(repos, '_git', lambda args, cwd, timeout=None: answer)
+    monkeypatch.setattr(inspection, '_git', lambda args, cwd, timeout=None: answer)
     with pytest.raises(inspection.Unreadable) as e:
         inspection.head_revision(root)
     assert e.value.reason == 'head_unresolvable'

@@ -34,7 +34,7 @@ def test_a_git_file_over_the_cap_is_not_read_whole(name, tmp_path, monkeypatch):
                            + '\n' * 200, encoding='utf-8')
     monkeypatch.setattr(inspection, 'MANIFEST_MAX_BYTES', 100)
     asked = []
-    monkeypatch.setattr(inspection.repos, '_git', lambda args, *a, **k: asked.append(args) or SHA)
+    monkeypatch.setattr(inspection, '_git', lambda args, *a, **k: asked.append(args) or SHA)
     assert inspection.head_revision(str(tmp_path)) == SHA
     assert asked == [['rev-parse', 'HEAD']]     # git answers instead
 

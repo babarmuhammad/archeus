@@ -12,7 +12,7 @@ The rig is tests/v1/integration/test_world.py's Harness with every OS call faked
 through the seams the existing tests already use: the deterministic walk is the
 monkeypatched `inspection.inspect` (as in W05, W12 and W16), and HEAD is plain
 `.git` bytes read by the real reader under test_world_units.py's `no_subprocess`
-guard on `repos._git`, so no git binary is asked for anywhere and nothing shells
+guard on `inspection._git`, so no git binary is asked for anywhere and nothing shells
 out. Every fixture file is written as explicit bytes with explicit newlines and
 ASCII-only names; no assertion reads OS error text or an environment value; the
 same assertions hold on Linux and on Windows. One rig per test: they would all
@@ -134,7 +134,7 @@ class Rig:
         os.makedirs(self.parent)
         # test_world_units.py's `no_subprocess`: HEAD that needs a subprocess is
         # a bug the test catches, not a call the machine's git gets to answer
-        monkeypatch.setattr(repos, '_git', self._no_git)
+        monkeypatch.setattr(inspection, '_git', self._no_git)
 
     @staticmethod
     def _no_git(*a, **k):

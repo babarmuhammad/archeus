@@ -30,7 +30,7 @@ def isolated(tmp_path, monkeypatch):
 
     def git(args, cwd, timeout=None):
         return '' if list(args)[0] == 'status' else None
-    monkeypatch.setattr(repos, '_git', git)
+    monkeypatch.setattr(inspection, '_git', git)
 
     def no_process(*a, **k):
         raise AssertionError('a world test spawned a process')

@@ -103,6 +103,14 @@ def _git_store(gd):
     return p
 
 
+def _git(args, path, timeout):
+    """git's answer, or None. A project's own settings can name programs, and a project is
+    inspected as soon as it is added: the guarded call runs none of them."""
+    from ...node.local import LocalNode         # local: top-level loads subprocess
+    r = LocalNode.project_git(path, args, timeout=timeout)
+    return None if r is None or r.returncode else r.stdout
+
+
 def head_revision(path):
     """HEAD's commit SHA, from `.git` alone: HEAD, then the ref in the gitdir,
     the common dir (a linked worktree keeps its refs there) and packed-refs;
@@ -144,7 +152,7 @@ def head_revision(path):
                     return parts[0]
         except OSError:
             pass
-    out = (repos._git(['rev-parse', 'HEAD'], path, timeout=10) or '').strip()
+    out = (_git(['rev-parse', 'HEAD'], path, 10) or '').strip()
     if _SHA.fullmatch(out):
         return out
     raise Unreadable('head_unresolvable', head[:80] or 'empty HEAD')
@@ -370,7 +378,7 @@ def inspect(path):
         if lang:
             langs[lang] = langs.get(lang, 0) + 1
     top = sorted(os.listdir(root))
-    status = repos._git(['status', '--porcelain'], root, timeout=15)
+    status = _git(['status', '--porcelain'], root, 15)
     if status is None:
         notes.append('git status failed: the working tree is treated as dirty')
     truncated = bool(graph['meta'].get('truncated'))

@@ -32,7 +32,7 @@ def no_git(monkeypatch):
         calls.append(args)
         return None
 
-    monkeypatch.setattr(repos, '_git', fake)
+    monkeypatch.setattr(inspection, '_git', fake)
     return calls
 
 

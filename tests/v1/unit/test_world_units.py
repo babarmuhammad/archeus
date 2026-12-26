@@ -27,7 +27,7 @@ def no_subprocess(monkeypatch):
     """Fail if HEAD resolution falls back to `git rev-parse`."""
     def boom(*a, **k):
         raise AssertionError('HEAD was resolved with a subprocess')
-    monkeypatch.setattr(repos, '_git', boom)
+    monkeypatch.setattr(inspection, '_git', boom)
 
 
 # ── HEAD from .git alone (§6.2) ──
