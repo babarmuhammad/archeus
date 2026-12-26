@@ -450,8 +450,8 @@ MUTATIONS = [
      "GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0')")],
      ['tests/v1/unit/test_repo_store.py::test_the_guarded_project_git_call_carries_the_whole_pin']),
     ('Z109', 'a guarded project git call does not pin maintenance off', [(LOC,
-     "'gc.auto=0', 'maintenance.auto=false',\n                  'core.longpaths=true'):",
-     "'gc.auto=0',\n                  'core.longpaths=true'):")],
+     "'gc.auto=0', 'maintenance.auto=false',\n              'core.longpaths=true'):",
+     "'gc.auto=0',\n              'core.longpaths=true'):")],
      ['tests/v1/unit/test_repo_store.py::test_the_guarded_project_git_call_carries_the_whole_pin']),
     # ── R2: the frozen configuration (test_repo_config_freeze.py) ──
     ('Z110', 'the guarded call runs without the configuration freeze', [(LOC,
