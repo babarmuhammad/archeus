@@ -129,6 +129,8 @@ def _git(args, path, timeout):
     """git's answer, or None. A project's own settings can name programs, and a project is
     inspected as soon as it is added: the guarded call runs none of them."""
     from ...node.local import LocalNode         # local: top-level loads subprocess
+    if args[0] == 'status':
+        return LocalNode.changes(path, head_revision(path), timeout)
     r = LocalNode.project_git(path, args, timeout=timeout)
     return None if r is None or r.returncode else r.stdout
 

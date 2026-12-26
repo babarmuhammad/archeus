@@ -1609,6 +1609,60 @@ class LocalNode:
                             deadline=deadline, timeout=timeout)
 
     @staticmethod
+    def changes(root, head, timeout=15):
+        """`git status --porcelain` of the checkout at commit *head*, or None. For a look nobody
+        asked for: git gets a git directory of Core's own, so no setting of the project can start
+        a program, and its settings file is not held against the person's own git, as
+        `project_git` holds it. A repository inside is not looked at. A split index is not
+        found, and answers None."""
+        exe = proc.which('git', avoid=[root])
+        if exe is None:
+            return None
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+            try:
+                gitdir, common = gitfiles.git_dirs(root)
+                env, argv = _pinned(exe, empty)
+
+                def run(*args, cwd=empty, env=env):
+                    return subprocess.run([*argv, *args], cwd=cwd, env=env, capture_output=True,
+                                          timeout=timeout, stdin=subprocess.DEVNULL,
+                                          creationflags=proc.no_window_flags)
+                if exe not in _VERSION:
+                    out = run('version').stdout.decode('utf-8', 'replace').strip()
+                    if not _at_floor(out):
+                        return None
+                    _VERSION[exe] = out
+                own = os.path.join(empty, 'git')
+                os.makedirs(os.path.join(own, 'refs'))
+                with open(os.path.join(own, 'HEAD'), 'w', encoding='ascii') as f:
+                    f.write(head + '\n')
+                env['GIT_CEILING_DIRECTORIES'] = os.path.dirname(empty)
+                # the person's own settings (from a folder that is no repository), then the
+                # project's, which win
+                ask = ('-z', '--get-regexp', _TREE_KEYS)
+                theirs = run('--git-dir=' + empty, 'config', *ask,
+                             env=dict(_person_env(), PATH=os.path.dirname(exe)))
+                ours = run('config', '--no-includes', '--file', os.path.join(common, 'config'), *ask)
+                if ours.returncode not in (0, 1):
+                    return None
+                for entry in (theirs.stdout + ours.stdout).decode('utf-8', 'replace').split('\0'):
+                    key, _, value = entry.partition('\n')
+                    if _TREE_VALUE.fullmatch(value):
+                        argv += ['-c', '%s=%s' % (key, value)]
+                exclude = os.path.join(common, 'info', 'exclude')
+                if os.path.isfile(exclude):
+                    argv += ['-c', 'core.excludesFile=' + exclude]
+                env.update(GIT_INDEX_FILE=os.path.join(gitdir, 'index'),
+                           GIT_OBJECT_DIRECTORY=os.path.join(common, 'objects'))
+                r = run('--no-optional-locks', '--git-dir=' + own, '--work-tree=' + root, 'status',
+                        '--porcelain', '--ignore-submodules=all', '--untracked-files=normal',
+                        cwd=root)
+            except Exception:
+                logging.getLogger(__name__).exception('the changes of a project were not read')
+                return None
+        return None if r.returncode else r.stdout.decode('utf-8', 'replace')
+
+    @staticmethod
     def person_git_settings(root):
         """What the person's own git would use in *root* and the guarded call does not see:
         (their global and system settings by key, the texts of their attribute files,
@@ -2357,6 +2411,31 @@ def _own_git(args):
     return [*args[:at + 1], *own, *args[at + 1:]]
 
 
+#: the settings that decide whether a file counts as changed; none names a program or a file
+_TREE_KEYS = r'^core\.(autocrlf|eol|filemode|ignorecase|symlinks|precomposeunicode)$'
+_TREE_VALUE = re.compile(r'[A-Za-z0-9]{1,10}')
+
+
+def _pinned(exe, empty):
+    """(environment, start of the command) of a guarded call of git: no settings of the person
+    or the system, no hook, no signing program, and *empty* as the home."""
+    none = os.path.join(empty, 'none')
+    env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
+    env.update(PATH=os.path.dirname(exe), HOME=empty, XDG_CONFIG_HOME=empty,
+               GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=none, GIT_ATTR_NOSYSTEM='1',
+               GIT_ATTR_SOURCE=EMPTY_TREE, GIT_TERMINAL_PROMPT='0',
+               GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0', GIT_NO_LAZY_FETCH='1')
+    argv = [exe, '--no-replace-objects']
+    for c in ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
+              'core.excludesFile=' + none,
+              'log.showSignature=false', 'core.protectNTFS=true', 'core.protectHFS=true',
+              'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
+              'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
+              'core.longpaths=true'):
+        argv += ['-c', c]
+    return env, argv
+
+
 def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=None, expect=None,
                  session=None, inside=()):
     """A Git call in a project's own repository that runs none of its code: no
@@ -2377,20 +2456,8 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
     if exe is None:
         return None
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
-        none = os.path.join(empty, 'none')
-        env = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') if k in os.environ}
-        env.update(PATH=os.path.dirname(exe), HOME=empty, XDG_CONFIG_HOME=empty,
-                   GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=none, GIT_ATTR_NOSYSTEM='1',
-                   GIT_ATTR_SOURCE=EMPTY_TREE, GIT_TERMINAL_PROMPT='0',
-                   GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0', GIT_NO_LAZY_FETCH='1')
-        argv = [exe, '--no-replace-objects']
-        for c in ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
-                  'core.excludesFile=' + none,
-                  'log.showSignature=false', 'core.protectNTFS=true', 'core.protectHFS=true',
-                  'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
-                  'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
-                  'core.longpaths=true'):
-            argv += ['-c', c]
+        env, argv = _pinned(exe, empty)
+
         def run(argv, cwd, cap=None, text=stdin):
             # with a *deadline* each process gets only the time that is left of it
             left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
