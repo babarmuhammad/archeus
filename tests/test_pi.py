@@ -1,7 +1,7 @@
 """pi as a third harness: its sessions, its projects, and what it cannot do.
 
 Everything here is built against a session pi actually wrote on this machine —
-`~/.pi/agent/sessions/--C--Users-mab-AppData-Local-Temp-piprobe--/<ts>_<uuid>
+`~/.pi/agent/sessions/--C--Users-user1-AppData-Local-Temp-piprobe--/<ts>_<uuid>
 .jsonl`, whose first line is `{"type":"session","version":3,"id":…,"cwd":…}`
 followed by `model_change`, `thinking_level_change` and `message` entries. The
 fixture is a fake; the schema is the one in the package's own
@@ -9,6 +9,7 @@ fixture is a fake; the schema is the one in the package's own
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -647,6 +648,8 @@ def test_a_hand_off_to_pi_launches_pi_with_the_pointer(monkeypatch, tmp_path):
     sid = 'aaaa0000-0000-0000-0000-000000000000'
     make_jsonl(os.path.join(folder, sid + '.jsonl'), title='Fix the bug')
     monkeypatch.setattr(config, 'get_claude_exe', lambda: None)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', actual, enc, None)])
     spawned = []
     monkeypatch.setattr(proc, 'spawn_terminal',
                         lambda args, **k: (spawned.append((args, k)), (object(), ''))[1])
@@ -656,9 +659,10 @@ def test_a_hand_off_to_pi_launches_pi_with_the_pointer(monkeypatch, tmp_path):
     assert r == {'ok': True}
     args, k = spawned[0]
     assert os.path.basename(args[0]).startswith('pi')
-    assert args[-2] == '--' and 'injected-context.md' in args[-1]
+    name = re.search(r'injected-context-[0-9a-f]{8}\.md', args[-1])
+    assert args[-2] == '--' and name
     assert k['env']['PI_CODING_AGENT_DIR'] == home
-    assert os.path.isfile(os.path.join(actual, '.archeus', 'injected-context.md'))
+    assert os.path.isfile(os.path.join(actual, '.archeus', name.group(0)))
 
 
 def test_project_setup_reports_a_count_not_a_crash(monkeypatch, tmp_path):
@@ -667,6 +671,8 @@ def test_project_setup_reports_a_count_not_a_crash(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     from claude_sessions import gui_api, memory, claude_md
     monkeypatch.setattr(claude_md, 'scaffold_claude_md', lambda p, f: True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path), 'enc', None)])
     monkeypatch.setattr(memory, 'refresh_memory',
                         lambda p, f, n: {'entities': [{'name': 'a'}, {'name': 'b'}]})
     ran = {}

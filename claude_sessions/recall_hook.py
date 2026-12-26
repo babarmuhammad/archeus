@@ -14,6 +14,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale
 # codepage (cp1252 on Windows) and any non-ASCII character in the payload
 # either mojibakes or raises — silently losing the whole hook output.
@@ -33,10 +35,18 @@ def _enabled_for(cwd, settings):
         enc = encode_component(os.path.abspath(cwd))
         proj = (settings.get('project_defaults') or {}).get(enc) or {}
         if 'memory_hook' in proj:
-            return bool(proj['memory_hook'])
-    except Exception:
-        pass
-    return bool(settings.get('memory_prompt_hook', False))
+            return proj['memory_hook'] is True
+    except Exception as e:
+        # a failed gate falls through to the global default, which can switch the injection on
+        # or off for this project: leave a trace (scrubbed, the log is shared by every account)
+        try:
+            from claude_sessions import events
+            from archeus.core.homes import scrub_shape
+            events.record('recall', 'gate failed: falling back to the global memory_prompt_hook',
+                          detail=scrub_shape(str(e)))
+        except Exception:
+            pass
+    return settings.get('memory_prompt_hook', False) is True
 
 
 def _prompt_submit(cwd, prompt):
@@ -51,7 +61,18 @@ def _prompt_submit(cwd, prompt):
     if not _enabled_for(cwd, settings):
         return 0
     from claude_sessions import recall
-    r = recall.retrieve(cwd, None, prompt, settings.get('memory_budget', 600))
+    try:
+        r = recall.retrieve(cwd, None, prompt, settings.get('memory_budget', 600))
+    except Exception as e:
+        # no memory for this prompt, but say so: a silent miss would switch recall off unseen
+        try:
+            from claude_sessions import events
+            from archeus.core.homes import scrub_shape
+            events.record('recall', 'retrieve failed: no memory injected for this prompt',
+                          detail=scrub_shape(f'{type(e).__name__}: {e}'))
+        except Exception:
+            pass
+        return 0
     if r['empty']:
         return 0
     print(json.dumps({"hookSpecificOutput": {
@@ -61,15 +82,22 @@ def _prompt_submit(cwd, prompt):
 
 
 def main():
+    # An Archeus V1 execution runs on the same account, so this account-level
+    # hook fires inside it too. V1 assembles that execution's context and
+    # records its history itself; stand down (P0.5 hook guard).
+    if os.environ.get('ARCHEUS_EXECUTION_ID'):
+        return 0
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
         return 0
     if data.get('hook_event_name') == 'UserPromptSubmit':
         cwd = data.get('cwd') or os.getcwd()
-        return _prompt_submit(cwd, data.get('prompt', ''))
+        prompt = data.get('prompt', '')
+        if isinstance(cwd, str) and isinstance(prompt, str):
+            return _prompt_submit(cwd, prompt)
     return 0
 
 

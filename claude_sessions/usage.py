@@ -7,13 +7,20 @@ on a background thread; absent/expired credentials degrade to no line.
 
 import os
 import json
+import math
 import time
 import threading
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
+from archeus.core.domain.instants import instant
+
 from . import config as _c
+from . import netsafe
+from . import render
+
+netsafe.install()
 
 USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 
@@ -36,10 +43,15 @@ STATUS_TEXT = {
 }
 
 _lock       = threading.Lock()
+_refresh_lock = threading.Lock()
 _started    = False
+_gen = 0          # bumped per start: a poller of an older generation exits
 _ready      = False
 _data       = None   # active account's usage (back-compat: single-account + stats)
 _acct_state = {}     # cfgdir -> {'name','email','data','status',...} per account
+#: Claude homes `windows_snapshot` was asked to poll: an account registered only with
+#: Archeus V1 is in no settings roster
+_asked      = set()
 
 
 def _creds(cfgdir=None):
@@ -48,8 +60,9 @@ def _creds(cfgdir=None):
     write-back would log the account out of Claude Code itself."""
     try:
         p = os.path.join(cfgdir or _c.config_dir, '.credentials.json')
-        with open(p, 'r', encoding='utf-8') as f:
-            return json.load(f).get('claudeAiOauth') or {}
+        with open(p, 'r', encoding='utf-8-sig') as f:
+            oauth = json.load(f).get('claudeAiOauth')
+            return oauth if isinstance(oauth, dict) else {}
     except Exception:
         return {}
 
@@ -71,7 +84,9 @@ def _token_expired(cfgdir=None):
 def _account_email(cfgdir=None):
     """Best-effort account email/label from the account's stored credentials."""
     oauth = _creds(cfgdir)
-    acc = oauth.get('account') or {}
+    acc = oauth.get('account')
+    if not isinstance(acc, dict):
+        acc = {}
     for k in ('email_address', 'emailAddress', 'email'):
         if oauth.get(k):
             return oauth[k]
@@ -90,14 +105,23 @@ def account_meta(cfgdir=None):
 def _spend_of(data):
     """Pay-as-you-go credit spend, when the account has it enabled."""
     sp = (data or {}).get('spend') or {}
-    if not sp.get('enabled'):
+    if not isinstance(sp, dict) or not sp.get('enabled'):
         return None
     used = sp.get('used') or {}
+    if not isinstance(used, dict):
+        used = {}
+    exp = used.get('exponent')
     try:
-        amount = (used.get('amount_minor') or 0) / (10 ** (used.get('exponent') or 2))
-    except (TypeError, ValueError):
+        amount = (used.get('amount_minor') or 0) / (10 ** (2 if exp is None else exp))
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError):
         amount = 0.0
-    return {'used': round(amount, 2), 'pct': sp.get('percent') or 0,
+    if not math.isfinite(amount):
+        amount = 0.0
+    pct = sp.get('percent')
+    if (isinstance(pct, bool) or not isinstance(pct, (int, float))
+            or (isinstance(pct, float) and not math.isfinite(pct))):
+        pct = 0
+    return {'used': round(amount, 2), 'pct': pct,
             'currency': used.get('currency') or 'USD'}
 
 
@@ -113,7 +137,33 @@ def _targets():
     Anthropic request against a directory that has no Anthropic login, and a
     window nothing can refill.
     """
-    return _c.all_config_dirs()
+    roster = _c.all_config_dirs()
+    if not roster:          # a failed settings read, which _forget_departed must still see
+        return roster
+    seen = {_home_key(d) for _, d in roster}
+    with _lock:
+        more = [d for d in sorted(_asked) if _home_key(d) not in seen]
+    return roster + [(os.path.basename(d), d) for d in more]
+
+
+def _home_key(d):
+    return os.path.normcase(os.path.abspath(d))
+
+
+def _ask_for(d):
+    """Poll *d* from now on. A poller already between two passes reads it at once, on a
+    thread of its own, so a new account does not wait minutes for its first reading."""
+    with _lock:
+        if _home_key(d) in {_home_key(x) for x in _asked}:
+            return
+        _asked.add(d)
+        late = _started and _home_key(d) not in {_home_key(k) for k in _acct_state}
+
+    def first():
+        with _refresh_lock:
+            _poll_account(os.path.basename(d), d, _home_key(_c.config_dir))
+    if late:
+        threading.Thread(target=first, daemon=True).start()
 
 
 def fetch_usage(cfgdir=None):
@@ -134,7 +184,8 @@ def fetch_usage(cfgdir=None):
     })
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
-            return 'ok', json.loads(r.read().decode('utf-8', 'replace')), 0
+            data = json.loads(r.read().decode('utf-8', 'replace'))
+            return ('ok', data, 0) if isinstance(data, dict) else ('error', None, 0)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             return 'expired', None, 0
@@ -162,13 +213,15 @@ def _poll_account(name, d, active):
     except Exception:
         _c.log.exception('usage fetch failed')
         status, data, retry_after = 'error', None, 0
+    meta = account_meta(d)              # credential file reads stay outside _lock
+    email = '' if _acct_state.get(d, {}).get('email') else _account_email(d)
     with _lock:
         st = _acct_state.setdefault(d, {})
         st['name'] = name
         st['status'] = status
-        st.update(account_meta(d))
+        st.update(meta)
         if not st.get('email'):
-            st['email'] = _account_email(d)
+            st['email'] = email
         if status == 'ok':
             st['data'] = data                      # never clobbered by a failure
             st['spend'] = _spend_of(data)
@@ -189,18 +242,39 @@ def _poll_account(name, d, active):
 _stop = threading.Event()
 
 
-def _background():
+def _forget_departed(live):
+    """Drop the cached row of every cfgdir that left the roster: its frozen numbers
+    would otherwise still be drawn as live in the banner and used for rotation."""
+    if not live:      # an empty roster is a failed settings read, not every account leaving
+        return
+    with _lock:
+        for k in [k for k in _acct_state if k not in live]:
+            del _acct_state[k]
+
+
+def _background(gen=None):
     """Poll every configured account until told to stop, recording each one's
-    health."""
+    health. A poller from an earlier start exits even after _ensure_started has
+    cleared _stop, so a restart never leaves two pollers running."""
+    if gen is None:
+        gen = _gen
+
+    def current():
+        return gen == _gen and not _stop.is_set()
+
     fails = 0
-    while not _stop.is_set():
+    while current():
         active = os.path.normcase(os.path.abspath(_c.config_dir))
         any_ok = False
-        for name, d in _targets():
-            if _stop.is_set():
+        targets = _targets()
+        for name, d in targets:
+            if not current():
                 return
-            any_ok = _poll_account(name, d, active) or any_ok
-            _stop.wait(1)            # small gap between accounts (avoid a burst)
+            with _refresh_lock:      # one fetch in flight, whoever started it
+                ok = _poll_account(name, d, active)
+            any_ok = ok or any_ok
+            _stop.wait(1)           # small gap between accounts (avoid a burst)
+        _forget_departed({d for _, d in targets})
         if any_ok:
             fails = 0
             sleep = _REFRESH_SEC
@@ -211,39 +285,82 @@ def _background():
 
 
 def _ensure_started():
-    global _started
+    global _started, _gen
     with _lock:
         if _started:
             return
         _started = True
-    _stop.clear()
-    threading.Thread(target=_background, daemon=True).start()
+        _gen += 1
+        _stop.clear()
+        gen = _gen
+        try:
+            threading.Thread(target=lambda: _background(gen), daemon=True).start()
+        except RuntimeError:
+            _started = False
+            raise
 
 
 def stop_background():
     global _started
-    _stop.set()
-    with _lock:
+    with _lock:  # an unlocked set can be erased by a concurrent _ensure_started clear
+        _stop.set()
         _started = False
 
 
 def refresh_now():
     """One synchronous fetch pass over every account (GUI refresh button) —
-    ignores the per-account backoff, the user asked explicitly."""
-    _ensure_started()
-    active = os.path.normcase(os.path.abspath(_c.config_dir))
-    for name, d in _targets():
-        with _lock:
-            _acct_state.setdefault(d, {}).pop('retry_at', None)
-        _poll_account(name, d, active)
+    ignores the per-account backoff, the user asked explicitly. A second click
+    while a pass is running returns at once: the cache is what it reads."""
+    if not _refresh_lock.acquire(blocking=False):
+        return
+    try:
+        try:
+            _ensure_started()
+        except RuntimeError:
+            pass    # no poller thread: this pass still fetches; the next start retries
+        active = os.path.normcase(os.path.abspath(_c.config_dir))
+        targets = _targets()
+        for name, d in targets:
+            with _lock:
+                _acct_state.setdefault(d, {}).pop('retry_at', None)
+            _poll_account(name, d, active)
+        _forget_departed({d for _, d in targets})
+    finally:
+        _refresh_lock.release()
+
+
+def windows_snapshot(cfgdir=None, *, poll=False):
+    """(windows, observed_at, status) for one account, from the poller's cache:
+    `windows` is [(label, pct, resets_at)] as `_extract_windows` reads them,
+    `observed_at` the epoch of the last good fetch (None: never), `status` the
+    poller's last answer ('unknown' before it polled this account). Unlike
+    `quota.worst_window`, nothing unknown is reported as 0%: the V1 router
+    must tell an empty window from one nobody read (archeus P10 seam).
+    `poll=True` starts the background poller if it is not running yet, and has it read
+    this account too when no settings roster names it."""
+    if poll:
+        try:
+            _ask_for(cfgdir or _c.config_dir)
+            _ensure_started()
+        except RuntimeError:
+            pass    # no poller thread: answer from the cache as it stands
+    want = _home_key(cfgdir or _c.config_dir)
+    with _lock:
+        st = next((dict(v) for k, v in _acct_state.items()
+                   if os.path.normcase(os.path.abspath(k)) == want), None)
+    if not st:
+        return [], None, 'unknown'
+    data = st.get('data')
+    return (_extract_windows(data) if data else []), st.get('fetched_at'), \
+        st.get('status') or 'unknown'
 
 
 def _fmt_reset(iso):
     """ISO timestamp → short local time ('14:30' today, else 'Tue 09:00')."""
-    try:
-        dt = datetime.fromisoformat(str(iso).replace('Z', '+00:00')).astimezone()
-    except Exception:
+    at = instant(str(iso))
+    if at is None:
         return '?'
+    dt = at.astimezone()
     now = datetime.now(dt.tzinfo)
     if dt.date() == now.date():
         return dt.strftime('%H:%M')
@@ -272,8 +389,10 @@ def _limit_label(item):
     weekly_scoped (per-model, with scope.model.display_name, e.g. Fable)."""
     k = str(item.get('kind', '')).lower()
     g = str(item.get('group', '')).lower()
-    scope = item.get('scope') or {}
-    model = (scope.get('model') or {}) if isinstance(scope, dict) else {}
+    scope = item.get('scope')
+    model = scope.get('model') if isinstance(scope, dict) else None
+    if not isinstance(model, dict):
+        model = {}
     if k == 'weekly_scoped' or model.get('display_name'):
         return model.get('display_name') or 'wk-model'
     if k == 'session' or g == 'session' or 'five' in k or '5h' in k:
@@ -295,9 +414,10 @@ def _extract_windows(data):
 
     def norm(v):
         try:
-            return max(0.0, min(float(v), 100.0))
-        except (TypeError, ValueError):
+            f = float(v)
+        except (TypeError, ValueError, OverflowError):
             return None
+        return max(0.0, min(f, 100.0)) if math.isfinite(f) else None
 
     out = []
     # Prefer the authoritative `limits` array (explicit percent + group).
@@ -309,7 +429,7 @@ def _extract_windows(data):
             pct = norm(item.get('percent'))
             if pct is None:
                 continue
-            out.append((_limit_label(item), pct, item.get('resets_at')))
+            out.append((render.clean(_limit_label(item)), pct, item.get('resets_at')))
 
     # Fallback: top-level per-window dicts carrying `utilization`.
     if not out:
@@ -319,7 +439,7 @@ def _extract_windows(data):
             pct = norm(val.get('utilization'))
             if pct is None:
                 continue
-            out.append((_window_label(key), pct, val.get('resets_at')))
+            out.append((render.clean(_window_label(key)), pct, val.get('resets_at')))
 
     order = {'session': 0, 'weekly': 1}   # session, all-models weekly, then per-model
     out.sort(key=lambda w: order.get(w[0], 5))
@@ -343,8 +463,8 @@ def _account_grid(accts):
         w = _extract_windows(adata)
         if not w:
             if status and status != 'ok':
-                notes.append(f"  {_c.C_DIM}{email or name}: "
-                             f"{_c.C_WARN}{STATUS_TEXT.get(status, status)}{_c.C_RESET}")
+                notes.append(f"  {_c.C_DIM}{render.clean(email or name)}: "
+                             f"{_c.C_WARN}{render.clean(STATUS_TEXT.get(status, status))}{_c.C_RESET}")
             continue
         d = {}
         for lbl, pct, reset in w:
@@ -352,7 +472,7 @@ def _account_grid(accts):
             if lbl not in seen_cols:
                 seen_cols.add(lbl)
                 cols.append(lbl)
-        rows.append((email or name or '?', d))
+        rows.append((render.clean(email or name or '?'), d))
     if not rows:
         return '\n'.join(notes)
     cols = [c for c in cols if any(r[1].get(c, (0,))[0] for r in rows)]

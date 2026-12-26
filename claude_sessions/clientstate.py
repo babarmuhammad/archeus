@@ -21,13 +21,16 @@ session UUID. The documented derivation and the observed layout already
 disagree, so nothing may be built on the documented one.
 """
 
+import math
 import os
 import re
+import threading
 import time
 
 from . import config as _c
 from . import jsonstore
 from . import transcripts
+from archeus.core.redact import redact
 
 __all__ = ['client_json', 'project_state', 'usage_rollup', 'prompt_history',
            'daemon_roster', 'teams', 'disk_report', 'hook_activity']
@@ -58,7 +61,11 @@ def project_state(project_path, cfgdir=None):
     Windows ('D:/Claude'), so both sides go through normalisation rather than
     being compared as strings.
     """
+    if not project_path:
+        return {}
     projects = client_json(cfgdir).get('projects') or {}
+    if not isinstance(projects, dict):
+        return {}
     want = _norm(project_path)
     for k, v in projects.items():
         if _norm(k) == want and isinstance(v, dict):
@@ -81,9 +88,12 @@ def usage_rollup(cfgdir=None):
 
     def rows(key, count_key='usageCount'):
         out = []
-        for name, v in (d.get(key) or {}).items():
+        section = d.get(key)
+        for name, v in (section if isinstance(section, dict) else {}).items():
             if isinstance(v, dict):
                 used, last = v.get(count_key, 0), v.get('lastUsedAt', 0)
+                if isinstance(used, bool) or not isinstance(used, (int, float)) or not _finite(used):
+                    used = 0
             else:
                 used, last = 0, v            # agentLastUsed maps to a bare ms
             out.append({'name': name, 'count': used,
@@ -120,7 +130,16 @@ def _activity_cache(cfgdir=None):
     return _path('archeus-activity.json', cfgdir)
 
 
+# ponytail: one lock for the whole walk, per cfgdir if two accounts ever poll at once
+_ACTIVITY_WALK = threading.Lock()
+
+
 def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
+    with _ACTIVITY_WALK:
+        return _hook_activity(cfgdir, limit, refresh)
+
+
+def _hook_activity(cfgdir, limit, refresh):
     """{'sessions': N, 'hits': {token: {'sessions': n, 'last_days': d}}}.
 
     `token` is a lowercased word out of the hook's name or command path, which
@@ -132,8 +151,12 @@ def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
     (the reason `transcripts.iter_json` takes one), and a disk cache with a TTL.
     """
     cache = jsonstore.load(_activity_cache(cfgdir), expect=dict)
-    if (not refresh and cache.get('at')
-            and time.time() - float(cache.get('at') or 0) < ACTIVITY_TTL):
+    at = cache.get('at')
+    cached_limit = cache.get('limit', ACTIVITY_SESSIONS)
+    if (not refresh and isinstance(at, (int, float))
+            and 0 <= time.time() - at < ACTIVITY_TTL
+            and isinstance(cache.get('hits'), dict)
+            and isinstance(cached_limit, int) and cached_limit >= limit):
         return {'sessions': cache.get('sessions', 0), 'hits': cache.get('hits', {})}
 
     from . import store
@@ -169,7 +192,7 @@ def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
                         'last_days': int((now - v['last']) // 86400)}
                     for t, v in hits.items()}}
     _c.write_json_atomic(_activity_cache(cfgdir),
-                         dict(out, at=now))
+                         dict(out, at=now, limit=limit))
     return out
 
 
@@ -189,9 +212,16 @@ def _tokens(att):
             if t not in _TOKEN_SKIP}
 
 
+def _finite(x):
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
+
+
 def _age(now, ms):
     """Claude Code stores epoch MILLISECONDS. Seconds would read as 1970."""
-    if not ms:
+    if isinstance(ms, bool) or not isinstance(ms, (int, float)) or not _finite(ms) or not ms:
         return ''
     secs = now - (ms / 1000.0)
     if secs < 90:
@@ -217,8 +247,9 @@ def prompt_history(query='', limit=200, cfgdir=None):
     out = []
     for obj in transcripts.iter_json(p):
         text = obj.get('display') or ''
-        if not text:
+        if not isinstance(text, str) or not text:
             continue
+        text = redact(text)     # match what is shown: a hit on a hidden secret is a leak
         if terms and not all(t in text.lower() for t in terms):
             continue
         out.append({'text': text[:400],
@@ -262,6 +293,8 @@ def teams(cfgdir=None):
     tasks_root = _path('tasks', cfgdir)
     found = []
     for name in _listdir(root):
+        if not os.path.isdir(os.path.join(root, name)):
+            continue
         cfg = jsonstore.load(os.path.join(root, name, 'config.json'),
                              expect=dict, quarantine=False)
         members = cfg.get('members')
@@ -288,7 +321,7 @@ def _listdir(p):
 
 def _read_small(p, cap=64):
     try:
-        with open(p, encoding='utf-8', errors='replace') as f:
+        with open(p, encoding='utf-8-sig', errors='replace') as f:
             return f.read(cap).strip()
     except OSError:
         return ''
@@ -335,4 +368,4 @@ def _measure(path):
             files += 1
             if oldest is None or st.st_mtime < oldest:
                 oldest = st.st_mtime
-    return size, files, int((now - oldest) // 86400) if oldest else 0
+    return size, files, int((now - oldest) // 86400) if oldest is not None else 0

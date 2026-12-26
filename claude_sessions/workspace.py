@@ -14,14 +14,19 @@ triggered it.
 """
 
 import os
+import stat
 import json
+import math
 import re
 import time
 import hashlib
+import shutil
 import subprocess
 from datetime import datetime, timezone
 
+from archeus.core.domain.values import finite_number
 from . import config as _c
+from . import events
 from . import render
 from . import store
 
@@ -90,20 +95,51 @@ def _now_iso():
 
 
 def _git_head(path):
-    """(full_sha, short_sha, branch) for the repo at path, or ('','','')."""
+    """(full_sha, short_sha, branch) for the repo at path.
+
+    ('','','') means git ANSWERED and there is no HEAD there — the honest
+    not-a-repo answer. None means git could not be asked at all: _git returned
+    None (git missing from PATH, the 15 s timeout, a failed command, see
+    proc.py). The two are different facts, and only the first may be stored:
+    folding the second into it wrote an empty freshness baseline into the
+    manifest forever (T-3254)."""
     if not path or not os.path.isdir(os.path.join(path, '.git')):
         # still try rev-parse — path may be inside a worktree/subdir of a repo
         pass
     from .repos import _git
-    sha = (_git(['rev-parse', 'HEAD'], path) or '').strip()
+    raw = _git(['rev-parse', 'HEAD'], path)
+    if raw is None:
+        # rev-parse HEAD also fails in a repo with no commit yet; this question succeeds there
+        if _git(['rev-parse', '--is-inside-work-tree'], path) is None:
+            return None                    # could not ask git: that is not an answer
+        return ('', '', '')
+    sha = raw.strip()
     if not sha:
         return ('', '', '')
     br = (_git(['branch', '--show-current'], path) or '').strip()
     return (sha, sha[:7], br)
 
 
+def _has_git_entry(path):
+    """True when path or a folder above it holds a .git (folder or worktree file)."""
+    p = os.path.abspath(path)
+    while not os.path.lexists(os.path.join(p, '.git')):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return False
+        p = parent
+    return True
+
+
+#: a file above this is not read in full; its change token is size and mtime instead
+_HASH_CAP_BYTES = 64 * 1024 * 1024
+
+
 def _sha256_file(path):
     try:
+        st = os.stat(path)
+        if st.st_size > _HASH_CAP_BYTES:
+            return f'size-mtime:{st.st_size}:{st.st_mtime_ns}'
         h = hashlib.sha256()
         with open(path, 'rb') as f:
             for chunk in iter(lambda: f.read(65536), b''):
@@ -111,6 +147,23 @@ def _sha256_file(path):
         return h.hexdigest()
     except Exception:
         return ''
+
+
+def _mtime_of(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def _kept_on_disk(path):
+    # only a path known to be gone is absent; an unreadable one is unknown, so its prior hash stays
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
 
 
 def _file_meta(path):
@@ -195,17 +248,31 @@ def _migrate(m):
 
 def load_manifest(project_path, proj_folder=None):
     """Load the manifest (first existing candidate). Missing → empty;
-    corrupt → empty with a sentinel flag so status can show 🔴."""
+    corrupt → empty with a sentinel flag so status can show 🔴.
+    An unreadable or unrecognised-version file is flagged too, so update_manifest
+    refuses to write over it."""
     for p in _candidate_paths(project_path, proj_folder):
         if os.path.isfile(p):
             try:
-                with open(p, encoding='utf-8') as f:
+                with open(p, encoding='utf-8-sig') as f:
                     data = json.load(f)
-                if isinstance(data, dict):
-                    return _migrate(data)
-                return _corrupt()
+            except OSError:
+                m = _corrupt()
+                m['_unreadable'] = True
+                return m
             except Exception:
                 return _corrupt()
+            if not isinstance(data, dict) or not isinstance(data.get('operations', {}), dict):
+                return _corrupt()
+            version = data.get('schema_version', 0)
+            # a version that cannot be compared is refused like a newer one, not read as corrupt
+            if isinstance(version, bool) or not isinstance(version, (int, float)) \
+                    or (isinstance(version, float) and not math.isfinite(version)) \
+                    or version > SCHEMA_VERSION:
+                m = _corrupt()
+                m['_newer'] = True
+                return m
+            return _migrate(data)
     return _empty_manifest()
 
 
@@ -216,15 +283,24 @@ def _corrupt():
 
 
 def save_manifest(project_path, m, proj_folder=None):
-    """Write to the first writable candidate location. Returns True on success."""
+    """Write to the first candidate location; a failed write falls through to the next one
+    only when the first does not exist yet. Returns True on success.
+    A working dir that is gone is never recreated: the folder takes the manifest."""
+    if project_path and not os.path.isdir(project_path):
+        project_path = None
     for p in _candidate_paths(project_path, proj_folder):
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, 'w', encoding='utf-8') as f:
-                json.dump(m, f, indent=2)
-            return True
+            if _c.write_json_atomic(p, m):
+                return True
         except Exception:
-            continue
+            pass
+        # checked after the failed write: another writer may have created p meanwhile, and
+        # load reads the first existing candidate, so a copy written to a later one would never be seen
+        if os.path.isfile(p):
+            _c.log.warning('manifest not written: %s exists and could not be replaced, '
+                        'the fallback location is not used', p)
+            return False
     return False
 
 
@@ -256,7 +332,7 @@ _CLAIM_UNITS = frozenset(
     'percent pixels seconds times tokens weeks years'.split())
 #: A number, then the words it counts. The lookbehind keeps `1.9.0` and `0.5s`
 #: from being read as claims about whatever follows them.
-_CLAIM_RE = re.compile(r'(?<![\w.])(\d[\d,]*)\s+([a-z][a-z \-]{0,40})')
+_CLAIM_RE = re.compile(r'(?<![\w.,])(\d[\d,]*)\s+([a-z][a-z \-]{0,40})')
 #: A sentence carrying one of these is describing what the project USED to be.
 #: This repository's own CLAUDE.md says "an earlier design was 26 generative
 #: canvas renderers … that was deleted", and comparing that against a graph
@@ -338,7 +414,17 @@ def _gather_live(project_path, proj_folder):
     """Cheaply collect the current observable workspace facts."""
     from .claude_md import resolve_memory_files
 
-    sha, short, branch = _git_head(project_path) if project_path else ('', '', '')
+    head = _git_head(project_path) if project_path else None
+    # no answer from git and no .git above the folder: not a repo, judged by its
+    # files. With a .git above, a git that cannot be asked is an outage, not a non-repo.
+    in_repo = bool(project_path) and (head is not None or _has_git_entry(project_path))
+    if head is None and not in_repo:
+        head = ('', '', '')
+    # None is the absence of an answer, not an answer: keep the repo fields ''
+    # but say so on the snapshot, exactly as mcp_ready says the status thread
+    # has not finished, so update_manifest refuses to store the empties.
+    repo_ready = head is not None
+    sha, short, branch = head if repo_ready else ('', '', '')
 
     file_hashes = {}
     for fn in IMPORTANT_FILES:
@@ -351,6 +437,7 @@ def _gather_live(project_path, proj_folder):
             claude_md_files.append({
                 'label': label, 'path': path, 'exists': exists,
                 'sha256': _sha256_file(path) if exists else '',
+                'mtime': _mtime_of(path) if exists else None,
             })
 
     # None means "not compared", which is a different fact from "compared and
@@ -364,7 +451,7 @@ def _gather_live(project_path, proj_folder):
             from . import memory
             mem = memory.load_memory(project_path, proj_folder)
             if mem.get('entities'):
-                with open(proj['path'], encoding='utf-8', errors='ignore') as f:
+                with open(proj['path'], encoding='utf-8') as f:
                     claim_conflicts = _claim_conflicts(f.read(), mem)
     except Exception:
         pass
@@ -411,7 +498,8 @@ def _gather_live(project_path, proj_folder):
     # import-time-binding bug this codebase keeps re-learning.
     #
     # Read the cache, never spawn. `mcp.mcp_servers` is filled by a background
-    # thread at import, so reading it is free; `get_mcp_status()` shells out to
+    # thread started on the first status read (ensure_mcp_background), so reading
+    # it is free; `get_mcp_status()` shells out to
     # `claude mcp list` and took ~3 s — inside a call whose own docstring calls
     # itself read-only. An empty list is also the legitimate answer for someone
     # with no servers, so the cache is trusted only once `_mcp_ready` says the
@@ -420,13 +508,15 @@ def _gather_live(project_path, proj_folder):
     mcp_ready = False
     try:
         from . import mcp
+        getattr(mcp, 'ensure_mcp_background', lambda: None)()
         mcp_ready = bool(getattr(mcp, '_mcp_ready', False))
         cur = list(mcp.mcp_servers) if mcp_ready else []
         texts = []
         for _name, d in _global_md_paths():
             try:
                 if os.path.isfile(d):
-                    texts.append(open(d, encoding='utf-8', errors='ignore').read())
+                    with open(d, encoding='utf-8', errors='ignore') as f:
+                        texts.append(f.read())
             except Exception:
                 continue
         for n, s in cur:
@@ -449,6 +539,8 @@ def _gather_live(project_path, proj_folder):
         'sessions': sess,
         'mcp_live': servers,
         'mcp_ready': mcp_ready,
+        'repo_ready': repo_ready,
+        'git_repo': in_repo,
         'claim_conflicts': claim_conflicts,
     }
 
@@ -458,11 +550,45 @@ def update_manifest(project_path, proj_folder, op, **data):
     Best-effort: never raises."""
     try:
         m = load_manifest(project_path, proj_folder)
-        m.pop('_corrupt', None)
+        # rewriting a file a newer archeus wrote, or one we could not read, would destroy it
+        if m.get('_newer') or m.get('_unreadable'):
+            return None
+        if m.pop('_corrupt', None):
+            # the rewrite heals the file, so the unparseable bytes are copied aside first; a failed
+            # copy leaves no partial backup and refuses the rewrite
+            src = next((p for p in _candidate_paths(project_path, proj_folder) if os.path.isfile(p)), None)
+            if src:
+                backup = f'{src}.corrupt-{time.time_ns()}'
+                try:
+                    shutil.copyfile(src, backup)
+                except OSError as e:
+                    try:
+                        os.remove(backup)
+                    except OSError:
+                        pass
+                    events.record('workspace', 'corrupt manifest not moved aside; refresh refused',
+                                  detail=type(e).__name__)
+                    return None
         m['project_path'] = project_path or m.get('project_path', '')
         live = _gather_live(project_path, proj_folder)
-        m['repo'] = live['repo']
-        m['file_hashes'] = live['file_hashes']
+        # Only when the read actually answered: a git that could not be asked
+        # returns empty fields, and storing those would replace a correct
+        # record with an empty one forever — the same shape as the mcp guard
+        # below, and the same reason (T-3254).
+        if live.get('repo_ready', True):
+            m['repo'] = live['repo']
+        # file hashes need no git, so a git outage must not freeze them. While git is down, a
+        # file that could not be hashed this run keeps its prior entry only if it is still a
+        # regular file on disk (_kept_on_disk): a deleted, replaced or dangling name is not kept.
+        # A falsy project_path reads no files, so it keeps the prior hashes whole.
+        prior_fh = m.get('file_hashes') or {}
+        git_down = not live.get('repo_ready', True)
+        if not project_path:
+            m['file_hashes'] = prior_fh
+        else:
+            m['file_hashes'] = {n: prior_fh[n] if git_down and not meta.get('sha256') and n in prior_fh
+                                and _kept_on_disk(os.path.join(project_path, n))
+                                else meta for n, meta in live['file_hashes'].items()}
         m['claude_md_files'] = live['claude_md_files']
         m['sessions'] = live['sessions']
 
@@ -500,9 +626,13 @@ def update_manifest(project_path, proj_folder, op, **data):
         # operations['memory']['head_at_gen'], and old manifests only have it
         # there.
         if op in _BASELINE_OPS:
-            base = {'head_at_gen': live['repo']['head_sha'],
-                    'readme_hash': (live['file_hashes']
-                                    .get('README.md', {}).get('sha256', '')),
+            # an unmeasured read ('' from git or an unreadable README) keeps the prior baseline:
+            # an empty stored value would read as "nothing to compare" and report fresh forever
+            prior = m.get('baseline') or {}
+            readme = live['file_hashes'].get('README.md', {})
+            base = {'head_at_gen': live['repo']['head_sha'] or prior.get('head_at_gen', ''),
+                    'readme_hash': readme.get('sha256') or (
+                        prior.get('readme_hash', '') if readme.get('exists') else ''),
                     'sessions_at_gen': live['sessions']['analyzed_count']}
             m['operations'][op].update(base)
             m['baseline'] = dict(base, op=op, last_run=m['operations'][op]['last_run'])
@@ -516,7 +646,10 @@ def update_manifest(project_path, proj_folder, op, **data):
         m['freshness_score'] = score
         m['safe_to_launch'] = safe
         m['generated_at'] = _now_iso()
-        save_manifest(project_path, m, proj_folder)
+        if not save_manifest(project_path, m, proj_folder):
+            events.record('workspace', 'manifest not saved; the last copy on disk is stale',
+                          detail=project_path or proj_folder or '')
+            return None
         return m
     except Exception:
         _c.log.exception('workspace manifest update failed')
@@ -550,6 +683,10 @@ def compute_status(project_path, proj_folder=None):
     return m, live, checks, score, safe
 
 
+def _is_count(v):
+    return finite_number(v)
+
+
 def _last_gen(m):
     """The freshness baseline: what the repo looked like when the project's
     context was last regenerated.
@@ -563,7 +700,8 @@ def _last_gen(m):
     if isinstance(base, dict) and 'sessions_at_gen' in base:
         return base
     cand = [m['operations'].get(k) for k in _BASELINE_OPS]
-    cand = [c for c in cand if c and c.get('last_run') and 'sessions_at_gen' in c]
+    cand = [c for c in cand if isinstance(c, dict) and isinstance(c.get('last_run'), str)
+            and c['last_run'] and 'sessions_at_gen' in c]
     if not cand:
         return None
     return max(cand, key=lambda c: c['last_run'])
@@ -577,7 +715,7 @@ def _evaluate(m, live):
         # `label` rides along rather than being looked up per surface: the TUI
         # and the GUI both render these rows, and a second lookup is a second
         # chance for one of them to print the identifier instead.
-        checks.append({'name': name, 'state': state, 'detail': detail,
+        checks.append({'name': name, 'state': state, 'detail': render.clean(detail),
                        'label': _LABELS.get(name, name.replace('_', ' ')),
                        'applicable': applicable})
 
@@ -606,24 +744,35 @@ def _evaluate(m, live):
     if md_exists and gen:
         head_now = live['repo']['head_sha']
         readme_now = live['file_hashes'].get('README.md', {}).get('sha256', '')
+        head_known = live.get('repo_ready', True)
         head_ok = (not gen.get('head_at_gen')) or gen.get('head_at_gen') == head_now
         readme_ok = (not gen.get('readme_hash')) or gen.get('readme_hash') == readme_now
-        if head_ok and readme_ok:
+        if not head_known and readme_ok:
+            # git gave no answer: HEAD is unknown, not moved
+            add('claude_md_fresh', 'fresh', 'freshness not judged: git gave no answer',
+                applicable=False)
+        elif head_ok and readme_ok:
             add('claude_md_fresh', 'fresh', 'matches repo & README at generation')
         else:
-            why = 'repo moved' if not head_ok else 'README changed'
+            why = 'repo moved' if head_known and not head_ok else 'README changed'
             add('claude_md_fresh', 'stale', f'CLAUDE.md may be outdated ({why})')
     else:
         add('claude_md_fresh', 'stale', 'no generation baseline', applicable=initialized)
 
     # repo changed since last manifest write
-    if live['repo']['head_sha']:
-        changed = bool(gen and gen.get('head_at_gen') and
-                       gen['head_at_gen'] != live['repo']['head_sha'])
+    if live['repo']['head_sha'] and not (gen and gen.get('head_at_gen')):
+        add('repo', 'fresh', 'no generation baseline', applicable=False)
+    elif live['repo']['head_sha']:
+        changed = gen['head_at_gen'] != live['repo']['head_sha']
         add('repo', 'stale' if changed else 'fresh',
             'HEAD moved since generation' if changed else 'HEAD unchanged')
+    elif live.get('repo_ready', True):
+        if live.get('git_repo'):
+            add('repo', 'fresh', 'no commits yet', applicable=False)
+        else:
+            add('repo', 'fresh', 'not a git repo', applicable=False)
     else:
-        add('repo', 'fresh', 'not a git repo', applicable=False)
+        add('repo', 'fresh', 'git gave no answer (git is down)', applicable=False)
 
     # mcp docs: every live server documented in global CLAUDE.md?
     live_servers = live['mcp_live']
@@ -642,7 +791,7 @@ def _evaluate(m, live):
 
     # sessions: new since generation
     cur_sessions = live['sessions']['analyzed_count']
-    if gen and gen.get('sessions_at_gen') is not None:
+    if gen and _is_count(gen.get('sessions_at_gen')):
         if cur_sessions > gen['sessions_at_gen']:
             add('sessions', 'stale',
                 f"{cur_sessions - gen['sessions_at_gen']} new since generation")
@@ -653,12 +802,11 @@ def _evaluate(m, live):
 
     # conflicts: CLAUDE.md older than README
     if md_exists:
-        try:
-            md_t = os.path.getmtime(proj_md['path'])
-        except Exception:
-            md_t = 0
+        md_t = proj_md.get('mtime')
         rm = live['file_hashes'].get('README.md', {})
-        if rm.get('exists') and rm.get('mtime', 0) > md_t > 0:
+        if md_t is None:
+            add('conflicts', 'stale', 'CLAUDE.md mtime unreadable, a newer README cannot be ruled out')
+        elif rm.get('exists') and rm.get('mtime', 0) > md_t > 0:
             add('conflicts', 'stale', 'README edited after CLAUDE.md')
         else:
             add('conflicts', 'fresh', 'no conflicting inputs')
@@ -736,15 +884,17 @@ def _status_lines(project_path, proj_folder):
     if md_state == 'fresh':
         md_state = _state_of(checks, 'claude_md_fresh')
     mcp_state = _state_of(checks, 'mcp_docs')
-    repo_changed = _state_of(checks, 'repo') == 'stale'
+    repo_state = _state_of(checks, 'repo')
 
     lines = [
         field('Repo HEAD', head),
         field('Sessions analyzed', str(live['sessions']['analyzed_count'])),
-        field('MCP servers', str(len(live['mcp_live']))),
+        field('MCP servers', str(len(live['mcp_live'])) if live.get('mcp_ready', True)
+              else f"{_c.C_DIM}not read yet{R}"),
         field('CLAUDE.md status', '', md_state),
         field('MCP docs status', '', mcp_state),
-        field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_changed else f"{_c.C_OK}No{R}"),
+        field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_state == 'stale'
+              else f"{D}n/a{R}" if repo_state == 'n/a' else f"{_c.C_OK}No{R}"),
         field('Safe to launch', f"{_c.C_OK}Yes{R}" if safe else f"{_c.C_ERR}No{R}"),
         '',
         f"  {D}Workspace freshness score:{R} "
@@ -784,7 +934,7 @@ def print_workspace_status(project_path, proj_folder=None):
 def workspace_status_screen(project_path, proj_folder=None):
     """TUI screen for the sessions-menu `w` hotkey."""
     from .ui import wait_event
-    name = os.path.basename(project_path) or project_path or 'workspace'
+    name = render.clean(os.path.basename(project_path) or project_path or 'workspace')
     from . import diffview
     from .sessions import format_age
 
@@ -794,7 +944,8 @@ def workspace_status_screen(project_path, proj_folder=None):
              }.get(key, '')
         if p and os.path.isfile(p):
             try:
-                return open(p, encoding='utf-8', errors='ignore').read()
+                with open(p, encoding='utf-8', errors='ignore') as f:
+                    return f.read()
             except Exception:
                 return ''
         return ''
@@ -817,7 +968,8 @@ def workspace_status_screen(project_path, proj_folder=None):
                 if hint:
                     frame.append(f"      {_c.C_DIM}{hint}{_c.C_RESET}")
         frame += ['', render.hline()]
-        last = max((o.get('last_run', '') for o in m['operations'].values()), default='')
+        last = max((o.get('last_run', '') for o in m['operations'].values() if isinstance(o, dict)),
+                   default='')
         if last:
             frame.append(f"  {_c.C_DIM}last operation: {last}{_c.C_RESET}")
 

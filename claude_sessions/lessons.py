@@ -12,10 +12,14 @@ decay after `memory_lessons_ttl` sessions unused.
 import os
 import time
 import json
+import math
+
+from archeus.core.redact import redact
 
 from . import memory
 from . import config as _c
 from . import store
+from .conventions import _confidence
 
 TAIL_MSGS = 30
 TAIL_CHARS = 30000
@@ -61,7 +65,8 @@ def pending_sids(proj_folder, mem):
                 continue
             p = os.path.join(folder, nm)
             try:
-                if now - os.path.getmtime(p) < MIN_AGE_SEC:
+                mt = os.path.getmtime(p)
+                if now - mt < MIN_AGE_SEC:
                     continue                  # probably still running
                 if os.path.getsize(p) < 500:
                     continue                  # too small to learn from
@@ -70,7 +75,7 @@ def pending_sids(proj_folder, mem):
             if is_internal_session(p):
                 continue                      # archeus's own claude -p calls
             seen_sids.add(sid)
-            out.append((os.path.getmtime(p), sid))
+            out.append((mt, sid))
     return [sid for _mt, sid in sorted(out)]
 
 
@@ -82,7 +87,7 @@ def _transcript_tail(proj_folder, sid):
     tail = msgs[-TAIL_MSGS:]
     parts, total = [], 0
     for m in reversed(tail):                  # newest first until char cap
-        piece = f"{m['role'].upper()}: {m['text'][:2000]}"
+        piece = f"{m['role'].upper()}: {redact(m['text'])[:2000]}"
         if total + len(piece) > TAIL_CHARS:
             break
         parts.append(piece)
@@ -133,14 +138,26 @@ def extract_lessons(project_path, proj_folder, sid):
     if not isinstance(data, dict):
         return []
     out = []
-    for l in (data.get('lessons') or [])[:MAX_LESSONS]:
+    kinds = LESSONS_SCHEMA['properties']['lessons']['items']['properties']['kind']['enum']
+    items = data.get('lessons')
+    for l in (items if isinstance(items, list) else []):
         if not isinstance(l, dict) or not l.get('title'):
             continue
+        raw = l.get('confidence')
+        try:
+            conf = 0.5 if raw is None else float(raw)  # the prose fallback is not schema-checked
+        except (TypeError, ValueError, OverflowError):
+            conf = 0.5
+        if not math.isfinite(conf) or not 0.0 <= conf <= 1.0:
+            conf = 0.0
+        files = l.get('files') if isinstance(l.get('files'), list) else []
         out.append({'title': str(l['title'])[:80],
                     'summary': str(l.get('summary', ''))[:300],
-                    'kind': l.get('kind', 'decision'),
-                    'confidence': float(l.get('confidence', 0.5) or 0.5),
-                    'files': [str(f) for f in (l.get('files') or [])][:4]})
+                    'kind': l['kind'] if l.get('kind') in kinds else 'decision',
+                    'confidence': conf,
+                    'files': [str(f)[:512] for f in files][:4]})
+        if len(out) == MAX_LESSONS:
+            break
     return out
 
 
@@ -154,23 +171,35 @@ def _jaccard(a, b):
 def merge_lessons(mem, new, sid):
     """Append new lessons as pending entities; near-duplicates merge into the
     existing lesson (keep higher confidence, bump last_used). High-confidence
-    lessons auto-approve (memory_lessons_autoapprove) to cut manual review.
-    Returns #added."""
+    lessons auto-approve (memory_lessons_autoapprove, off by default); a
+    preference lesson never does. Returns #added."""
     from .config import load_settings
-    auto = load_settings().get('memory_lessons_autoapprove', 0.8) or 0
+    try:
+        auto = float(load_settings().get('memory_lessons_autoapprove', 0) or 0)
+    except (TypeError, ValueError):
+        auto = 0
+    if not 0 < auto <= 1:    # a negative saved value would approve everything; NaN fails this test and approves nothing
+        auto = 0
     existing = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
+    taken = {e.get('id') for e in mem.get('entities', [])}
     counter = mem.get('session_counter', 0)
     added = 0
     for i, l in enumerate(new):
         dup = next((e for e in existing
                     if _jaccard(e.get('summary', ''), l['summary']) > JACCARD_MERGE), None)
         if dup is not None:
-            dup['confidence'] = max(dup.get('confidence', 0), l['confidence'])
+            dup['confidence'] = max(_confidence(dup), l['confidence'])
             dup['last_used'] = counter
             dup.setdefault('sids', []).append(sid)
             continue
-        status = 'approved' if (auto and l['confidence'] >= auto) else 'pending'
-        ent = {'id': f'lesson:{sid}:{i}', 'name': l['title'], 'type': 'lesson',
+        status = ('approved' if auto and l['confidence'] >= auto and l['kind'] != 'preference'
+                  else 'pending')
+        lid, n = f'lesson:{sid}:{i}', i
+        while lid in taken:
+            n += 1
+            lid = f'lesson:{sid}:{n}'
+        taken.add(lid)
+        ent = {'id': lid, 'name': l['title'], 'type': 'lesson',
                'summary': l['summary'], 'kind': l['kind'],
                'confidence': l['confidence'], 'status': status,
                'sid': sid, 'sids': [sid], 'created_at': memory._iso(),
@@ -185,12 +214,25 @@ def merge_lessons(mem, new, sid):
 def apply_decay(mem, settings=None):
     """Evict unpinned lessons unused for > memory_lessons_ttl sessions."""
     from .config import load_settings
-    ttl = (settings or load_settings()).get('memory_lessons_ttl', 30)
+    ttl = (settings if settings is not None else load_settings()).get('memory_lessons_ttl', 30)
+    try:
+        ttl = int(ttl)
+    except (TypeError, ValueError, OverflowError):
+        ttl = 30
+    if ttl < 0:
+        ttl = 30                # a negative age window would evict every unpinned lesson
     counter = mem.get('session_counter', 0)
+    if not isinstance(counter, int) or isinstance(counter, bool):
+        counter = 0             # graph.json is outside input: no decay rather than a TypeError
     def keep(e):
         if e.get('type') != 'lesson' or e.get('status') == 'pinned':
             return True
-        return counter - e.get('last_used', counter) <= ttl
+        if not ttl:
+            return True         # 0 reads as off, as every other setting does: no age eviction
+        last = e.get('last_used', counter)
+        if not isinstance(last, int) or isinstance(last, bool):
+            return True
+        return counter - last <= ttl
     before = len(mem.get('entities', []))
     mem['entities'] = [e for e in mem.get('entities', []) if keep(e)]
     return before - len(mem['entities'])
@@ -221,28 +263,35 @@ def start_background_scan(project_path, proj_folder, sids):
 
 def scan_sessions(project_path, proj_folder, sids=None):
     """Extract + merge lessons for the given (or all pending) sids. Saves the
-    graph. Returns (n_added, n_scanned)."""
-    mem = memory.load_memory(project_path, proj_folder)
-    todo = sids if sids is not None else pending_sids(proj_folder, mem)
-    added = 0
-    for i, sid in enumerate(todo):
-        lessons = extract_lessons(project_path, proj_folder, sid)
-        memory.charge(mem)          # a lesson scan is a paid Claude call too
-        mem['session_counter'] = mem.get('session_counter', 0) + 1
-        added += merge_lessons(mem, lessons, sid)
-        mem.setdefault('lessons_scanned', {})[sid] = memory._iso()
-        # persist after EVERY transcript (each cost a Claude call) — an
-        # interrupted scan keeps its completed work and never re-scans it
-        memory.save_memory(project_path, proj_folder, mem)
-        memory._report_progress(f"lessons {i + 1}/{len(todo)}", project_path)
-    if todo:
-        apply_decay(mem)
-        memory.save_memory(project_path, proj_folder, mem)
-        try:
-            from . import conventions
-            conventions.sync_to_global()             # promote cross-project conventions
-        except Exception:
-            pass
+    graph. Returns (n_added, n_scanned). Raises MemoryBusy while another scan
+    holds the project's lock."""
+    with memory.scan_guard(project_path):
+        mem = memory.load_memory(project_path, proj_folder)
+        if not isinstance(mem.get('session_counter'), int):
+            mem['session_counter'] = 0
+        if not isinstance(mem.get('lessons_scanned'), dict):
+            mem['lessons_scanned'] = {}
+        todo = sids if sids is not None else pending_sids(proj_folder, mem)
+        added = 0
+        for i, sid in enumerate(todo):
+            memory.last_call_cost()     # discard a figure an earlier call on this thread left unbooked
+            lessons = extract_lessons(project_path, proj_folder, sid)
+            memory.charge(mem, memory.last_call_cost())   # a lesson scan is a paid Claude call too
+            mem['session_counter'] = mem.get('session_counter', 0) + 1
+            added += merge_lessons(mem, lessons, sid)
+            mem.setdefault('lessons_scanned', {})[sid] = memory._iso()
+            # persist after EVERY transcript (each cost a Claude call) — an
+            # interrupted scan keeps its completed work and never re-scans it
+            memory.save_scan(project_path, proj_folder, mem)
+            memory._report_progress(f"lessons {i + 1}/{len(todo)}", project_path)
+        if todo:
+            apply_decay(mem)
+            memory.save_scan(project_path, proj_folder, mem)
+            try:
+                from . import conventions
+                conventions.sync_to_global()             # promote cross-project conventions
+            except Exception:
+                pass
     return added, len(todo)
 
 
@@ -260,7 +309,7 @@ def review_screen(project_path, proj_folder, project_name):
     while True:
         mem = memory.load_memory(project_path, proj_folder)
         lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
-        lessons.sort(key=lambda e: (e.get('status') != 'pending', -e.get('confidence', 0)))
+        lessons.sort(key=lambda e: (e.get('status') != 'pending', -_confidence(e)))
         frame = [render.header('ARCHEUS', project_name, 'LESSONS'), '']
         if not lessons:
             frame += [f"  {C_DIM}No lessons yet. They appear after sessions are scanned",
@@ -270,10 +319,10 @@ def review_screen(project_path, proj_folder, project_name):
             mark = _MARK.get(e.get('status', 'pending'), '[?]')
             col = C_WARN if e.get('status') == 'pending' else C_OK
             cur = '▸' if i == sel else ' '
-            frame.append(f"  {cur} {col}{mark:<9}{C_RESET} {e.get('name', '')}"
-                         f"  {C_DIM}({e.get('kind', '')}, conf {e.get('confidence', 0):.1f}){C_RESET}")
+            frame.append(f"  {cur} {col}{mark:<9}{C_RESET} {render.clean(e.get('name', ''))}"
+                         f"  {C_DIM}({e.get('kind', '')}, conf {_confidence(e):.1f}){C_RESET}")
             if i == sel:
-                frame.append(f"      {C_DIM}{e.get('summary', '')}{C_RESET}")
+                frame.append(f"      {C_DIM}{render.clean(e.get('summary', ''))}{C_RESET}")
         frame += ['', render.hline(), '', render.hint_keys(
             [('↑↓', 'select'), ('a', 'approve'), ('P', 'pin'), ('x', 'evict'),
              ('A', 'approve all pending'), ('ESC', 'back')])]
@@ -307,12 +356,15 @@ def _set_status(project_path, proj_folder, lesson_id, status):
     mem = memory.load_memory(project_path, proj_folder)
     for e in mem.get('entities', []):
         if e.get('id') == lesson_id:
-            e['status'] = status
+            # approving a pinned lesson must not unpin it
+            if not (status == 'approved' and e.get('status') == 'pinned'):
+                e['status'] = status
             break
     memory.save_memory(project_path, proj_folder, mem)
 
 
 def _evict(project_path, proj_folder, lesson_id):
     mem = memory.load_memory(project_path, proj_folder)
-    mem['entities'] = [e for e in mem.get('entities', []) if e.get('id') != lesson_id]
+    mem['entities'] = [e for e in mem.get('entities', [])
+                       if e.get('id') != lesson_id or e.get('type') != 'lesson']
     memory.save_memory(project_path, proj_folder, mem)

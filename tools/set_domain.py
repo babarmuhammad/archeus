@@ -29,10 +29,13 @@ and the order there matters.
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GIT_TIMEOUT_S = 60
 
 #: The apex the sites are on today. The manual is always `docs.` + this, which
 #: is an assumption worth stating: `mkdocs.yml`'s site_url, `docs/CNAME` and
@@ -58,13 +61,40 @@ BINARY = ('.ico', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.woff', '.woff2',
           '.ttf', '.zip', '.gz', '.pdf', '.mp4', '.webm')
 
 
+def _git_ls_files(*flags):
+    # -z: without it git quotes non-ASCII names and the file is never found
+    try:
+        out = subprocess.run(['git', 'ls-files', '-z', *flags], cwd=ROOT, capture_output=True,
+                             check=True, timeout=GIT_TIMEOUT_S).stdout
+    except subprocess.TimeoutExpired:
+        raise SystemExit('git ls-files timed out; nothing was rewritten')
+    try:
+        return out.decode('utf-8').split('\0')
+    except UnicodeDecodeError:
+        raise SystemExit('git ls-files lists a name that is not UTF-8; nothing was rewritten')
+
+
+def _leaves_root(rel):
+    # islink() sees only the last component: a link or junction above it points outside
+    full = os.path.join(ROOT, rel.replace('/', os.sep))
+    root = os.path.normcase(os.path.realpath(ROOT)) + os.sep
+    return os.path.islink(full) or not os.path.normcase(os.path.realpath(full)).startswith(root)
+
+
 def tracked_text_files():
-    out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
-                         text=True, encoding='utf-8', check=True).stdout
-    for rel in out.splitlines():
+    for rel in filter(None, _git_ls_files()):
         if rel in SKIP or rel.lower().endswith(BINARY):
             continue
+        # a symlink's target is outside this file: write nothing through the link
+        if _leaves_root(rel):
+            continue
         yield rel
+
+
+def link_skipped():
+    """Tracked names tracked_text_files drops because _leaves_root catches them."""
+    return [rel for rel in filter(None, _git_ls_files())
+            if rel not in SKIP and not rel.lower().endswith(BINARY) and _leaves_root(rel)]
 
 
 def _read(rel):
@@ -79,6 +109,17 @@ def _read(rel):
             return f.read()
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def unreadable_tracked():
+    """Tracked text files that are not UTF-8. The host in one of them is never
+    counted or rewritten, so --check has to refuse them rather than skip them."""
+    return [rel for rel in tracked_text_files() if _read(rel) is None]
+
+
+def untracked_files():
+    return [rel for rel in _git_ls_files('--others', '--exclude-standard')
+            if rel and not rel.lower().endswith(BINARY)]
 
 
 def _named_in(rels, host):
@@ -103,6 +144,21 @@ def skipped_occurrences(host=CURRENT):
     return _named_in(sorted(SKIP), host)
 
 
+def _put(path, text):
+    """Replace through a temp file in the same folder: an interrupted write leaves
+    the tracked file whole, never truncated."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.tmp')
+    try:
+        with io.open(fd, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def rewrite(new_host, old_host=CURRENT):
     """Swap the host everywhere, and return the files changed."""
     changed = []
@@ -113,8 +169,7 @@ def rewrite(new_host, old_host=CURRENT):
         path = os.path.join(ROOT, rel.replace('/', os.sep))
         txt = src.replace(old_host, new_host)
         if txt != src:
-            with io.open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(txt)
+            _put(path, txt)
             changed.append(rel)
     return changed
 
@@ -122,6 +177,21 @@ def rewrite(new_host, old_host=CURRENT):
 def main(argv):
     if '--check' in argv:
         found = occurrences()
+        unread = unreadable_tracked()
+        loose = _named_in(untracked_files(), CURRENT)
+        links = link_skipped()
+        if unread or loose:
+            print('%s is named where the rewrite cannot reach:' % CURRENT)
+            for rel in unread:
+                print('  %-28s tracked, not readable as UTF-8' % rel)
+            for rel, lines in loose.items():
+                print('  %-28s untracked, lines %s' % (rel, ', '.join(map(str, lines))))
+        if links:
+            print('tracked, but a link or outside the root, so the rewrite skips it:')
+            for rel in links:
+                print('  ' + rel)
+        if unread or loose or links:
+            return 1
         print('%s is named in %d tracked files, %d lines — all reachable.'
               % (CURRENT, len(found), sum(len(v) for v in found.values())))
         held = skipped_occurrences()
@@ -138,7 +208,7 @@ def main(argv):
         print('       py tools/set_domain.py --check')
         return 2
     new_host = args[0].strip().lower().rstrip('/')
-    if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)+', new_host):
+    if not re.fullmatch(r'([a-z0-9]+(-+[a-z0-9]+)*\.)+[a-z0-9]+(-+[a-z0-9]+)*', new_host):
         print('%r does not look like a bare hostname (no scheme, no path)' % new_host)
         return 2
     if new_host == CURRENT:

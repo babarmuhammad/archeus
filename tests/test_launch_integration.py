@@ -24,6 +24,9 @@ def captured_launch(monkeypatch, sb, choice, opts, folder_files=None,
         return 0
     monkeypatch.setattr(subprocess, 'call', fake_call)
     monkeypatch.setattr(main_mod, 'get_claude_exe', lambda: r'C:\fake\claude.exe')
+    # the argv is built in the UI-free launch module now (P12), which binds its own name
+    from claude_sessions import launch as _launch_mod
+    monkeypatch.setattr(_launch_mod, 'get_claude_exe', lambda: r'C:\fake\claude.exe')
     folder = sb.projects / encoded
     folder.mkdir(exist_ok=True)
     for fname, content in (folder_files or {}).items():
@@ -94,7 +97,7 @@ def test_direct_launch_all_flags(monkeypatch, tmp_path):
     assert '--permission-mode plan' in s
     assert '-n Sess' in s
     assert '-w' in argv
-    assert '--system-prompt-file' in s
+    assert '--append-system-prompt-file' in s
     assert '--add-dir' in s and dir1 in argv
 
 
@@ -129,6 +132,8 @@ def _stub_provider(monkeypatch, **over):
                             port=20129, **over)
     s = dict(_cfg._DEFAULT_SETTINGS, providers=[prof], provider_active='p1')
     monkeypatch.setattr(_main, 'load_settings', lambda: dict(s))
+    from claude_sessions import launch as _launch_mod   # where the argv is built (P12)
+    monkeypatch.setattr(_launch_mod, 'load_settings', lambda: dict(s))
     return prof
 
 
@@ -229,7 +234,7 @@ def test_direct_launch_cwd_and_extra_paths(monkeypatch, tmp_path):
                            folder_files={'extra-paths.txt': extra})
     kw = call[1]
     assert kw['cwd'] == str(sb.root)
-    assert kw['env']['PATH'].startswith(extra + ';')
+    assert kw['env']['PATH'].startswith(extra + os.pathsep)
 
 
 def test_choice_line_matrix(monkeypatch, tmp_path):

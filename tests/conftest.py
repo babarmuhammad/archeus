@@ -21,9 +21,11 @@ a module-level pop is the only thing that runs early enough to reach it.
 The autouse fixture then covers the per-test case; `monkeypatch.setenv` inside a
 test still wins, because fixtures run before the test body.
 """
+import contextlib
 import glob
 import os
 import re
+import sys
 import urllib.parse
 import tempfile
 
@@ -52,6 +54,42 @@ from claude_sessions import stats as _stats        # noqa: E402
 _config.settings_file = os.path.join(_TMP_STATE, 'archeus.json')
 _hooks.settings_path = os.path.join(_TMP_STATE, 'settings.json')
 _stats.cache_file = os.path.join(_TMP_STATE, 'stats-cache.json')
+
+
+@pytest.fixture(autouse=True)
+def _restart_handoff_latch_per_test():
+    # the one-hand-off latch is process state: a test that hands off must not refuse the next one.
+    # _RESTART_PENDING is the 60 s window the same hand-off sets: start_job refuses every job
+    # while it is in the future, so a leaked window fails whatever test runs next (fyq1232 -> gui_parity).
+    def _clear():
+        gui = sys.modules.get('claude_sessions.gui_api')
+        if gui is not None:
+            gui._RESTART_HANDED_OFF = False
+            gui._RESTART_PENDING = 0.0
+    _clear()
+    yield
+    _clear()
+
+
+@pytest.fixture(autouse=True)
+def _headless_flag_per_test():
+    # a worker entry point run by a test leaves this thread silent, and every later
+    # progress test then takes the headless branch
+    def _clear():
+        memory = sys.modules.get('claude_sessions.memory')
+        if memory is not None:
+            memory._tls.silent = False
+    _clear()
+    yield
+    _clear()
+
+
+@pytest.fixture(autouse=True)
+def _usage_homes_per_test():
+    yield
+    usage = sys.modules.get('claude_sessions.usage')
+    if usage is not None:
+        usage._asked.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -250,6 +288,7 @@ def pytest_sessionfinish(session, exitstatus):
     thing it is cleaning up was created by a DETACHED grandchild process, and
     no in-process guard can promise to have covered every way to reach one.
     Belt and braces, and it reports rather than tidying up silently."""
+    ci_diag.record('session_end', census=ci_diag.census())
     leaked = _leaked_project_dirs()
     if not leaked:
         return
@@ -265,6 +304,10 @@ def pytest_configure(config):
         'markers', 'real_editor: allow this test to spawn a real editor process')
     config.addinivalue_line(
         'markers', 'real_process: allow this test to spawn a real child process')
+    config.addinivalue_line(
+        'markers', 'os_isolation: a G6 PV-20 scenario (fakes only; native rows are drafted)')
+    config.addinivalue_line(
+        'markers', 'real_config_freeze: keep the real repository configuration freeze off Windows')
 
 
 # ── nothing the USER owns may be written by a test ───────────
@@ -314,6 +357,19 @@ def _snapshot(paths):
 
 
 @pytest.fixture(autouse=True)
+def _auto_memory_thread_stops_with_its_test():
+    # main.run() starts the auto-memory daemon, and a test that reaches it
+    # (test_fyq913_startup_log) never stops it. Its first pass fires
+    # STARTUP_DELAY seconds later and stamps the clock through whatever
+    # config.write_atomic a LATER test has patched: test_gaps14_health_b saw one
+    # extra write. stop() wakes the thread, which then exits without a pass.
+    yield
+    gui_api = sys.modules.get('claude_sessions.gui_api')
+    if gui_api is not None:
+        gui_api.stop_auto_memory_scheduler()
+
+
+@pytest.fixture(autouse=True)
 def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     """Layer 1 — every settings writer routes through `config.write_atomic`
     (`test_no_settings_writer_bypasses_the_atomic_helper` enforces that), so one
@@ -321,17 +377,22 @@ def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     TEMP tree is allowed, not just this test's tmp_path: a test may legitimately
     use `tempfile.mkdtemp()`, and nothing there belongs to the user.
 
-    Layer 2 — the real files are snapshotted and RESTORED if a write slipped
-    past layer 1 (a plain `open(path,'w')`, a subprocess), so a leak fails the
-    test that caused it instead of surviving the run.
+    Layer 2 — the real files are snapshotted, and a change that slipped past
+    layer 1 (a plain `open(path,'w')`, a subprocess) fails the test that ran
+    while it happened. The file is left as it is: restoring the snapshot would
+    also undo a real edit another program made during the test (owner decision
+    14 Nov 2026), so the failure names the file to check by hand.
     """
     from claude_sessions import config
     real_write = config.write_atomic
-    allowed = os.path.normcase(os.path.realpath(tempfile.gettempdir()))
-    basetemp = os.path.normcase(os.path.realpath(str(tmp_path_factory.getbasetemp())))
+    # captured now: a test may patch os.path.normcase (memrules pins POSIX case rules),
+    # and the guard must still judge an in-temp path as inside
+    normcase = os.path.normcase
+    allowed = normcase(os.path.realpath(tempfile.gettempdir()))
+    basetemp = normcase(os.path.realpath(str(tmp_path_factory.getbasetemp())))
 
     def guarded(path, text, **kw):
-        p = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+        p = normcase(os.path.realpath(os.path.abspath(path)))
         if not (p.startswith(allowed) or p.startswith(basetemp)):
             raise AssertionError(
                 'test tried to write a real file outside the pytest temp area: %s' % path)
@@ -344,13 +405,8 @@ def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     yield
     after = _snapshot(paths)
     damaged = [p for p in paths if after.get(p) != before.get(p)]
-    for p in damaged:
-        if before.get(p) is not None:
-            with open(p, 'wb') as f:
-                f.write(before[p])
-        elif after.get(p) is not None:
-            os.unlink(p)
-    assert not damaged, 'test modified real user files (restored): %s' % damaged
+    assert not damaged, ('a real user file changed during this test (left as it is; '
+                         'check it by hand): %s' % damaged)
 
 
 @pytest.fixture(autouse=True)
@@ -397,6 +453,25 @@ def _stats_cache_is_never_the_real_one(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _event_log_is_never_the_real_one(monkeypatch, tmp_path_factory):
+    """`events.path()` sits beside the real `archeus.json`, and any code path
+    that fails (a quarantined registry, a refused write) records an event, so a
+    test that builds no Sandbox appended to the user's own event log. Only the
+    real location is redirected: a test that repoints `settings_file` keeps the
+    log beside its own sandboxed settings, as production does."""
+    from claude_sessions import config, events
+    real_dir = os.path.normcase(os.path.dirname(os.path.abspath(config.settings_file)))
+    fake = str(tmp_path_factory.mktemp('events') / 'archeus-events.jsonl')
+    orig = events.path
+
+    def guarded():
+        p = orig()
+        return fake if os.path.normcase(os.path.dirname(os.path.abspath(p))) == real_dir else p
+
+    monkeypatch.setattr(events, 'path', guarded)
+
+
+@pytest.fixture(autouse=True)
 def _model_catalogue_is_never_the_real_one(monkeypatch, tmp_path_factory):
     """`models._cache_path()` is `<config_dir>/archeus-models.json` — the
     account's REAL live catalogue, refreshed daily by a background thread.
@@ -438,3 +513,59 @@ def _no_network(monkeypatch):
             return real(url, *a, **kw)
         raise OSError('the test suite does not reach the network: %s' % str(full)[:80])
     monkeypatch.setattr(urllib.request, 'urlopen', guarded)
+
+
+@pytest.fixture(autouse=True)
+def _config_freeze_seam(request, monkeypatch):
+    """Off Windows the guarded Git runner refuses every repository call, because the
+    configuration freeze is Windows-only. Many tests run real Git and expect an
+    answer, so off Windows they get a pass-through freeze that yields the argv
+    unchanged. Windows keeps the real freeze, and a test that asserts the refusal
+    opts out with the `real_config_freeze` marker."""
+    if sys.platform == 'win32' or request.node.get_closest_marker('real_config_freeze'):
+        return
+    from archeus.node import local
+
+    @contextlib.contextmanager
+    def passthrough(root, argv, env, run, empty):
+        yield argv
+    passthrough._seam = True
+    monkeypatch.setattr(local, '_frozen_config', passthrough)
+
+
+# ── CI performance diagnostics (off unless ARCHEUS_CI_DIAG is set) ───────────
+# One JSON line per test: its setup/call/teardown seconds and how many processes
+# this pytest process launched during it, plus a process census at the start of
+# every V1 module. `tools/ci_diag.py` summarises the file. See tests/ci_diag.py.
+
+import ci_diag  # noqa: E402
+
+_diag = {'module': None, 'launches': 0, 'phases': {}}
+
+
+def pytest_sessionstart(session):
+    ci_diag.install()
+    ci_diag.record('session_start', census=ci_diag.census())
+
+
+def pytest_runtest_logstart(nodeid, location):
+    if not ci_diag.enabled:
+        return
+    module = nodeid.split('::')[0]
+    if module != _diag['module']:
+        _diag['module'] = module
+        if module.startswith('tests/v1/'):
+            ci_diag.record('module_start', module=module, census=ci_diag.census())
+    _diag['launches'] = ci_diag.launches
+
+
+def pytest_runtest_logreport(report):
+    if not ci_diag.enabled:
+        return
+    ph = _diag['phases'].setdefault(report.nodeid, {'outcome': 'passed'})
+    ph[report.when] = round(report.duration, 3)
+    if report.outcome != 'passed' and ph['outcome'] == 'passed':
+        ph['outcome'] = '%s@%s' % (report.outcome, report.when)
+    if report.when == 'teardown':
+        ci_diag.record('test', id=report.nodeid, **_diag['phases'].pop(report.nodeid),
+                       launches=ci_diag.launches - _diag['launches'])

@@ -12,7 +12,7 @@ from .sessions import (get_session_info, load_recent_sessions, save_last_session
                        format_age, scan_sessions, load_name, get_session_title)
 from .ui import menu, launch_options_menu, pause, help_screen, settings_menu, tour_screen
 from .session_menu import sessions_menu
-from .mcp import mcp_status_line, global_claude_md_menu, mcp_servers, mcp_manager_menu
+from .mcp import mcp_status_line, global_claude_md_menu, mcp_manager_menu
 from .usage import usage_status_line
 from .ui import _cls
 from . import render
@@ -100,8 +100,8 @@ def _bg_scan_cli(project_path, proj_folder):
         try:
             from . import notify
             if failed:
-                notify.job_finished(f'Memory update failed — {name}: {failed[:120]}',
-                                    'error', _time.time() - started)
+                notify.send(f'Memory update failed — {name}: {failed[:120]}',
+                            'See the archeus log for the error.')
             elif did_work:
                 notify.job_finished(f'{did_work} — {name}', 'done',
                                     _time.time() - started)
@@ -172,9 +172,9 @@ def _harnesses_screen():
                     doc['version'],
                     '   (%s available)' % doc['latest']
                     if doc.get('latest') and doc['latest'] != doc['version'] else ''))
-            if doc.get('auth'):
+            if doc.get('auth') not in (None, ''):
                 lines.insert(1, 'signed in           %s'
-                             % ('yes' if doc['auth'] == 'ok' else 'no'))
+                             % {'ok': 'yes', 'unknown': 'unknown'}.get(doc['auth'], 'no'))
         lines.append('WHAT WORKS HERE')
         for key, what in sorted(_h.CAPS.items()):
             ok, why = _h.cap(sel, key)
@@ -276,7 +276,36 @@ def _dim_unavailable(label, key):
     return label if ok else f"{C_DIM}{label}{C_RESET}"
 
 
+def project_defaults_of(settings, encoded_name):
+    """The launch choices remembered for one project. A hand-edited settings file
+    can hold a non-dict here; that is read as nothing remembered, not a crash."""
+    pd = settings.get('project_defaults')
+    d = pd.get(encoded_name or '', {}) if isinstance(pd, dict) else {}
+    return d if isinstance(d, dict) else {}
+
+
+def _remember_project_launch(settings, encoded_name, opts):
+    """Store this launch's choices in the project's entry, keeping the flags the
+    memory, worklog and auto-memory writers keep in the same entry."""
+    if not isinstance(settings.get('project_defaults'), dict):
+        settings['project_defaults'] = {}
+    entry = settings['project_defaults'].get(encoded_name)
+    if not isinstance(entry, dict):
+        entry = settings['project_defaults'][encoded_name] = {}
+    entry.update({
+        'effort': opts['effort'], 'model': opts['model'],
+        'permission': opts['perm'],
+        'max_thinking': opts.get('max_thinking', ''),
+        'subagent_model': opts.get('subagent_model', ''),
+    })
+
+
 def run():
+    # before the scriptable CLIs below: a cp1252 console cannot print their non-ASCII text
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
     # `archeus --help` / `-h` / `help` — FIRST: a released package must answer
     # the one thing a new user types, and it must never start a UI to do it.
     if len(sys.argv) >= 2 and sys.argv[1] in ('--help', '-h', 'help'):
@@ -292,7 +321,7 @@ def run():
         _workspace_status_cli()
         return
     # `archeus recall "<query>"` — scriptable, no TUI
-    if len(sys.argv) >= 3 and sys.argv[1] == 'recall':
+    if sys.argv[1:2] == ['recall']:
         _recall_cli(' '.join(sys.argv[2:]))
         return
     # `archeus statusline` — Claude Code's statusLine command. Reads one JSON
@@ -392,14 +421,16 @@ def run():
             from . import config as _cfg
             print(f'{_cfg.C_WARN}!{_cfg.C_RESET} {_warn}\n')
     except Exception:
-        pass          # a migration must never be the reason archeus won't start
+        # a migration must never be the reason archeus won't start, but it must not fail silently
+        _c.log.exception('startup: migration, sweep or warnings failed')
     try:
         from .config import migrate_settings
         _s, _changed = migrate_settings(load_settings())
         if _changed:
             save_settings(_s)
     except Exception:
-        pass          # a migration must never be the reason archeus won't start
+        # a migration must never be the reason archeus won't start, but it must not fail silently
+        _c.log.exception('startup: settings migration failed')
     try:
         # the private skill library moves into <account>/skills, which is the
         # only place Claude Code reads. Guarded by its own settings flag, so
@@ -407,7 +438,7 @@ def run():
         from .skills import migrate_library
         migrate_library()
     except Exception:
-        pass
+        _c.log.exception('startup: skill library migration failed')
 
     # ── is archeus itself out of date? ──────────────────────────
     # ABOVE the interface pick, so the GUI gets it too — that branch returns.
@@ -417,31 +448,37 @@ def run():
     # is deferred to exit, because pip cannot rewrite the console script of the
     # process running from it.
     from . import versions as _versions
-    _versions.start_background_check()
-    atexit.register(_versions.update_on_quit)
+    try:
+        _versions.start_background_check()
+        atexit.register(_versions.update_on_quit)   # no check, no install at quit on an unchecked answer
+    except RuntimeError:
+        pass   # no thread to start: the version answer from the last check stands
+    # a worker killed mid-update leaves no script: put it back before any launch that needs it
+    _versions.restore_orphans()
 
     # ── and is the MODEL list out of date? ────────────────────────
     # Same thread discipline, same TTL gate, same silence on failure. This is
     # what puts a model released last week into the launch picker without a
     # archeus release; nothing downstream fetches, they all read its cache.
     from . import models as _models
-    _models.refresh_in_background()
+    try:
+        _models.refresh_in_background()
+    except RuntimeError:
+        pass   # no thread to start: the picker keeps the cached or bundled list
 
     # ── interface pick: --gui / --tui flags beat the ui_mode setting ──
     if '--gui' in sys.argv[1:] or (
             '--tui' not in sys.argv[1:]
             and load_settings().get('ui_mode') == 'gui'):
         from .gui import run_gui
-        run_gui()
+        rc = run_gui()
+        if rc:
+            raise SystemExit(rc)    # a bind failure returns 1; the console entry must exit with it
         return
 
     # ── UTF-8 console ─────────────────────────────────────────────
     if os.name == 'nt':      # POSIX terminals are already UTF-8
         os.system('chcp 65001 >nul 2>&1')
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    except Exception:
-        pass
 
     # Alternate screen buffer + hidden cursor for the whole TUI session.
     # Restored before claude.exe takes the console (atexit = safety net).
@@ -745,7 +782,7 @@ def run():
         if choice == 'terminal':
             break
         settings = load_settings()
-        proj_def = settings.get('project_defaults', {}).get(encoded_name or '', {})
+        proj_def = project_defaults_of(settings, encoded_name)
         from .agents import list_all_agent_names, sync_project_agents
         from .sessions import load_session_agents
 
@@ -809,12 +846,9 @@ def run():
                             routed=bool(opts.get('provider')))
         # Remember per-project launch choices
         if encoded_name:
-            settings.setdefault('project_defaults', {})[encoded_name] = {
-                'effort': opts['effort'], 'model': opts['model'],
-                'permission': opts['perm'],
-                'max_thinking': opts.get('max_thinking', ''),
-                'subagent_model': opts.get('subagent_model', ''),
-            }
+            # the pickers can stay open for minutes: save over what is on disk now
+            settings = load_settings()
+            _remember_project_launch(settings, encoded_name, opts)
             save_settings(settings)
         # ── which backend this session runs on ───────────────────
         # The profile list is LOCAL, so offering it reaches nothing and cannot
@@ -842,13 +876,6 @@ def run():
     opts.setdefault('subagent_model', '')
     opts.setdefault('provider', '')
     opts.setdefault('provider_model', '')
-
-    # Persist last session for quick-resume (resume/fork only)
-    if choice and choice not in ('terminal', 'new', 'continue'):
-        sid = choice.split('::')[1] if '::' in choice else \
-              (choice.split(':')[1] if ':' in choice else '')
-        if sid:
-            save_last_session(path, encoded_name, sid, cfgdir=opts.get('cfgdir') or config_dir)
 
     # Validate action format before handing to the bat launcher
     valid = (
@@ -889,6 +916,14 @@ def run():
         pause("\n  Press Enter to exit...")
         sys.exit(1)
 
+    # Persist last session for quick-resume (resume/fork only), once the action
+    # is accepted: a rejected action must leave the stored session untouched.
+    if choice and choice not in ('terminal', 'new', 'continue'):
+        sid = choice.split('::')[1] if '::' in choice else \
+              (choice.split(':')[1] if ':' in choice else '')
+        if sid:
+            save_last_session(path, encoded_name, sid, cfgdir=opts.get('cfgdir') or config_dir)
+
     # cmd reads the choice file in the ANSI codepage — keep bat-bound
     # name/worktree ASCII-safe (direct launch is unaffected).
     if os.environ.get('ARCHEUS_BAT') == '1':
@@ -898,13 +933,12 @@ def run():
     # Leave the alt screen before anything else owns the console
     render.screen_restore()
 
-    with open(choice_file, 'w', encoding='utf-8', newline='') as f:
-        f.write(build_choice_line(path, encoded_name, choice, opts) + '\r\n')
-
     # Launch is unified in Python: the bat re-invokes this script with --launch
     # (so it can pass big --agents JSON the cmd choice-file can't hold), and the
-    # pipx/standalone path launches inline here.
-    if os.environ.get('ARCHEUS_BAT') != '1':
+    # pipx/standalone path launches inline here, so only the bat reads a choice file.
+    if os.environ.get('ARCHEUS_BAT') == '1':
+        _write_choice_file(build_choice_line(path, encoded_name, choice, opts))
+    else:
         _direct_launch(path, encoded_name, choice, opts)
 
 
@@ -938,6 +972,11 @@ def _pick_provider_model(prof):
     return menu(opts, 'MODEL  /  %s' % prof['name']) or default
 
 
+def _write_choice_file(line):
+    if not _c.write_atomic(choice_file, line + '\r\n'):
+        raise OSError('could not write the choice file: %s' % choice_file)
+
+
 def build_choice_line(path, encoded_name, choice, opts):
     """v8 choice-file line. Sentinel '-' for empty fields: cmd's for /f
     collapses consecutive delimiters, which silently shifted fields in the
@@ -953,7 +992,7 @@ def build_choice_line(path, encoded_name, choice, opts):
     backend identity, which is the same hole one level up."""
     def sv(x):
         return str(x).replace('|', '') if x else '-'
-    return '|'.join(['v8', path, encoded_name or '-', choice,
+    return '|'.join(['v8', path, encoded_name or '-', sv(choice),
                      sv(opts['effort']), sv(opts['model']), sv(opts['perm']),
                      sv(opts['name']), sv(opts['worktree']),
                      sv(opts.get('cfgdir') or config_dir),
@@ -1031,193 +1070,25 @@ def launch_from_choice():
         os.remove(choice_file)
     except Exception:
         pass
-    path, enc, choice, opts = parse_choice_line(line)
+    try:
+        path, enc, choice, opts = parse_choice_line(line)
+    except Exception:
+        return
+    # the file is in %TEMP%: a path and a cfgdir must be ones archeus knows, as the GUI requires
+    from .gui_api import _cfgdir_ok, known_repo_dir
+    refused = bool(path) and not known_repo_dir(path)
+    if refused:
+        _cls()
+        print("\n  ✘ not a known project, repo or worktree — cannot launch.")
+        pause("\n  Press Enter to exit...")
+        return
+    if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
+        return
     _direct_launch(path, enc, choice, opts)
 
 
-def build_launch_command(path, encoded_name, choice, opts):
-    """Pure launch assembly shared by the TUI and GUI paths. Returns
-    (args, env, proj_folder): the claude.exe argv, the child environment,
-    and the account project folder. args is None when choice == 'terminal'
-    (caller opens a plain shell) — and raises RuntimeError if claude.exe
-    can't be found."""
-    from .sessions import read_extra_paths, load_add_dirs
-
-    # config dir: from the choice line (bat path) else whichever account the
-    # rotation policy elects — which is the active one unless it has run out, so
-    # with rotation off, or nothing spent, this is the module default it always
-    # was. An EXPLICIT cfgdir always wins: picking an account in the launch
-    # window is a decision, not a preference to be second-guessed.
-    from . import rotate
-    cfgdir = opts.get('cfgdir') or rotate.elect()
-    proj_folder = store.project_folder(cfgdir, encoded_name) if encoded_name else None
-
-    # Pins the home explicitly — overriding any ambient one archeus itself was
-    # launched under — and pops the key that would shadow that home's login.
-    # Both are per harness, which is why this is `account_env` and not two
-    # lines: `CLAUDE_CONFIG_DIR` means nothing to Codex, and clearing
-    # `ANTHROPIC_API_KEY` for it would be clearing the wrong one.
-    from .config import account_env
-    env = account_env(cfgdir)
-    # OpenTelemetry export, if configured. archeus already owns the launch
-    # environment, so this is the natural place for it — and it is the step from
-    # a personal tool to one a team can point at a shared backend.
-    from .config import otel_env
-    # one read, two consumers: otel_env() would otherwise load it again, and the
-    # fallback/autocompact flags below need the same dict
-    settings = load_settings()
-    env.update(otel_env(settings))
-    extra = read_extra_paths(proj_folder)
-    if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
-
-    if choice == 'terminal':
-        return None, env, proj_folder
-
-    # ── which CLI is being launched ───────────────────────────
-    # Everything ABOVE this line is archeus's: the project folder, the extra
-    # PATH, the telemetry, the home. Everything BELOW it is Claude Code's flag
-    # vocabulary, down to the last one — so a second harness gets its own short
-    # builder rather than a branch per flag through a hundred and forty lines.
-    #
-    # The project's extra directories are archeus's too, and they were on the
-    # wrong side of it: `load_add_dirs` ran a hundred lines below this return,
-    # so `codex.launch_argv` read an `add_dirs` nothing ever set. A project's
-    # extra dirs applied under Claude Code and vanished under Codex, silently.
-    # The same argument covers the per-project system prompt, which pi takes as
-    # `--append-system-prompt`.
-    opts = dict(opts)
-    opts.setdefault('add_dirs',
-                    [x for x in load_add_dirs(proj_folder) if os.path.isdir(x)])
-    _sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
-    if _sp and os.path.exists(_sp):
-        opts.setdefault('system_prompt_file', _sp)
-    d = _harnesses.of(cfgdir)
-    if d['id'] != _harnesses.DEFAULT:
-        exe = _harnesses.exe(d['id'])
-        if not exe:
-            raise RuntimeError('%s not found' % d['label'])
-        # Quick resume (GUI and TUI) sends Claude Code's DEFAULT model and
-        # effort. This CLI cannot resolve a bare Claude id — pi answers `Model
-        # "claude-opus-5" is ambiguous across providers` and exits, which is
-        # what "resuming a pi session does nothing" was — and `max`/`ultracode`
-        # are not Codex levels. `provider/id` stays: that is pi's own form.
-        from .sessions import _is_anthropic_model
-        m = opts.get('model') or ''
-        if '/' not in m and _is_anthropic_model(m):
-            opts['model'] = ''
-        if opts.get('effort') not in d['efforts']:
-            opts['effort'] = ''
-        argv = _harnesses.impl('launch_argv', d['id'])(exe, choice, opts, path)
-        return argv, env, proj_folder
-
-    # No CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC here: it also stops feature-flag
-    # fetching, which makes Remote Control unavailable in the session.
-    # launch-economy env: cap thinking tokens / route subagents to a cheap model
-    if opts.get('max_thinking'):
-        env['MAX_THINKING_TOKENS'] = str(opts['max_thinking'])
-    if opts.get('subagent_model'):
-        env['CLAUDE_CODE_SUBAGENT_MODEL'] = opts['subagent_model']
-
-    claude = get_claude_exe()
-    if not claude:
-        raise RuntimeError('claude.exe not found')
-
-    args = [claude]
-    if choice == 'continue':
-        args += ['-c']
-    elif choice.startswith('resume:'):
-        args += ['-r', choice[7:]]
-    elif choice.startswith('resume-named::'):
-        args += ['-r', choice[14:].split('::', 1)[0]]
-    elif choice.startswith('fork:'):
-        args += ['-r', choice[5:], '--fork-session']
-    # 'new' → no extra args
-
-    if opts['effort']:
-        args += ['--effort', opts['effort']]
-    # Routed session: merge this PROFILE's env overrides + use the picked model.
-    # The profile is resolved from the id the picker chose, never from whatever
-    # is globally active — two sessions may be running on two backends.
-    prof = _c.provider_profile(opts.get('provider', ''), settings)
-    provider_model = (opts.get('provider_model') or
-                      (prof or {}).get('model') or '') if prof else ''
-    if prof:
-        from .omniroute import prepare_launch
-        pv_env, _warn = prepare_launch(provider_model, prof)
-        env.update(pv_env)
-    # ONE --model flag. The provider's model wins when there is one: it names a
-    # model that backend serves, while opts['model'] is an Anthropic id the
-    # backend cannot resolve. Both used to be emitted and the right one won only
-    # because Claude Code's parser takes the later occurrence.
-    launch_model = provider_model or opts['model']
-    if launch_model:
-        args += ['--model', launch_model]
-    # Which backend a session ran on is RECORDED, not inferred. _used_provider
-    # reads it back off the transcript's model ids, which cannot tell an
-    # Anthropic model served THROUGH a provider from a direct run — sessions.py
-    # says so itself. We know the answer here.
-    #
-    # A new session's id is ours to choose (`--session-id`), which is the only
-    # way to have one before Claude Code has written a line; a resume keeps the
-    # id it is resuming. A fork mints its own and `-c` picks one we have not
-    # seen, so those two keep falling back to the inference.
-    launched_sid = ''
-    if choice == 'new':
-        import uuid
-        launched_sid = str(uuid.uuid4())
-        args += ['--session-id', launched_sid]
-    elif choice.startswith('resume:'):
-        launched_sid = choice[7:]
-    elif choice.startswith('resume-named::'):
-        launched_sid = choice[14:].split('::', 1)[0]
-    if launched_sid and proj_folder:
-        from .sessions import save_session_provider
-        save_session_provider(proj_folder, launched_sid,
-                              prof['id'] if prof else '')
-    # `auto` is dropped where the classifier cannot run — with a provider in
-    # play the model is whatever that backend served, and the classifier is a
-    # SEPARATE request that would go to the same base URL. The model check reads
-    # the provider model when there is one, because that is the model the
-    # session will actually be on.
-    from .config import effective_perm
-    perm = effective_perm(opts['perm'], provider_model or opts['model'],
-                          provider_model)
-    if perm:
-        args += ['--permission-mode', perm]
-    # Model fallback chain for an overloaded primary. Unrelated to failover.py,
-    # which retries a DIFFERENT free-tier model through archeus's own proxy;
-    # this is Claude Code's own retry against the Anthropic API.
-    fbs = [m for m in (settings.get('launch_fallback_models') or []) if m]
-    if fbs:
-        args += ['--fallback-model', ','.join(fbs)]
-    if settings.get('launch_autocompact'):
-        args += ['--autocompact', settings['launch_autocompact']]
-    if opts.get('agent'):
-        args += ['--agent', opts['agent']]
-    # Selected library agents are NOT passed inline (--agents JSON overruns the
-    # Windows command line). They're copied into <project>/.claude/agents/ by
-    # sync_project_agents at selection time, where Claude auto-discovers them.
-    if choice == 'new':
-        if opts['name']:
-            args += ['-n', opts['name']]
-        if opts['worktree'] == '*':
-            args += ['-w']
-        elif opts['worktree']:
-            args += ['-w', opts['worktree']]
-    # both resolved above the harness dispatch, so every CLI gets them
-    if opts.get('system_prompt_file'):
-        args += ['--system-prompt-file', opts['system_prompt_file']]
-    if opts.get('add_dirs'):
-        args += ['--add-dir', *opts['add_dirs']]
-    # An opening message for an INTERACTIVE session — `claude "<text>"` submits
-    # it as the first turn and leaves you in the session. It is last because it
-    # is the CLI's positional argument, and it is the whole mechanism behind
-    # starting a `/loop` from archeus: a loop is session-scoped, so there is
-    # nothing to start except a session that begins by typing it.
-    if opts.get('prompt'):
-        args += [str(opts['prompt'])]
-    return args, env, proj_folder
+# the launch argv lives in a UI-free module (P12); re-exported here unchanged
+from .launch import build_launch_command  # noqa: E402,F401
 
 
 def _direct_launch(path, encoded_name, choice, opts):
@@ -1227,9 +1098,9 @@ def _direct_launch(path, encoded_name, choice, opts):
 
     try:
         args, env, proj_folder = build_launch_command(path, encoded_name, choice, opts)
-    except RuntimeError:
+    except RuntimeError as e:
         _cls()
-        print(f"\n  ✘ claude.exe not found — cannot launch.")
+        print(f"\n  ✘ {e} — cannot launch.")
         pause("\n  Press Enter to exit...")
         sys.exit(1)
 
@@ -1240,6 +1111,14 @@ def _direct_launch(path, encoded_name, choice, opts):
         subprocess.call(['cmd', '/k'] if os.name == 'nt'
                         else [os.environ.get('SHELL') or '/bin/sh'],
                         cwd=path, env=env)
+        return
+
+    from .proc import _cmd_unsafe
+    if _cmd_unsafe(args):
+        # a .cmd shim hands its command line to cmd.exe, which would run & | > in an argument
+        _cls()
+        print("\n  ✘ Launch refused: an argument holds a cmd.exe metacharacter.")
+        pause("\n  Press Enter to exit...")
         return
 
     try:

@@ -25,6 +25,7 @@ Notes:
 import argparse
 import io
 import os
+import pathlib
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -64,7 +65,7 @@ def main():
     if not html or not os.path.isfile(html):
         print(f"Graph HTML not found: {html}")
         sys.exit(1)
-    url = 'file:///' + os.path.abspath(html).replace('\\', '/')
+    url = pathlib.Path(os.path.abspath(html)).as_uri()
 
     interval = max(1, int(1000 / args.fps))
     frames = []
@@ -80,7 +81,10 @@ def main():
             except Exception:
                 pass
         page.wait_for_timeout(args.settle_ms)         # let the force layout settle
-        target = page.query_selector('canvas') or page
+        target = page.query_selector('canvas')
+        if target is None:
+            print('no graph canvas to capture: the page did not draw it')
+            sys.exit(1)
         print(f"Capturing {args.frames} frames @ {args.fps}fps from {os.path.basename(html)} ...")
         for i in range(args.frames):
             png = target.screenshot()

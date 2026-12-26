@@ -1,7 +1,9 @@
+import math
 import os
 import sys
 import time
 
+from archeus.infra.folders import drive_roots, split_typed
 from .config import W, EFFORTS, EFFORT_LABELS
 # MODELS/MODEL_LABELS are deliberately NOT imported here. They are the
 # bundled floor; the two screens that need a model list bind the live one
@@ -124,6 +126,7 @@ def pause(msg='  Press Enter to continue...'):
 def flash(msg, ok=True, secs=0.8):
     """One-line transient feedback shown after an action (✔/✘ + message)."""
     icon = f"{C_GREEN}✔{C_RESET}" if ok else "✘"
+    msg = render.sgr_safe(msg)
     try:
         if render.screen_active():
             rows = render.frame_height()
@@ -181,9 +184,11 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
 
     try:
         proc = subprocess.Popen(
-            args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            # the screen reads this terminal's keys: a child must not take them
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='ignore', cwd=cwd, env=env,
-            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            start_new_session=os.name != 'nt')
     except Exception:
         return None, False
 
@@ -201,11 +206,11 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     errdr.start()
 
     flush_input()
-    start = time.time()
+    start = time.monotonic()
     tick = 0
     while proc.poll() is None:
-        if time.time() - start > timeout:
-            proc.kill()
+        if time.monotonic() - start > timeout:
+            _cancel_child(proc, reader, errdr)
             return None, False
         # drain all pending input so keys don't backlog into the next screen
         while True:
@@ -213,7 +218,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
             if not ev:
                 break
             if ev[0] == 'esc':
-                proc.kill()
+                _cancel_child(proc, reader, errdr)
                 return None, True
         render.render_frame([
             render.header(*crumbs),
@@ -221,7 +226,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
             f"  {label}",
             '',
             '  ' + render.progress_bar(tick),
-            f"  {C_DIM}{int(time.time() - start)}s elapsed{C_RESET}",
+            f"  {C_DIM}{int(time.monotonic() - start)}s elapsed{C_RESET}",
             '',
             render.hint_keys([('ESC', 'cancel')]),
         ])
@@ -230,10 +235,46 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
 
     reader.join(timeout=5)
     errdr.join(timeout=5)
-    if proc.returncode:
-        _note_failure(args, env, proc.returncode, errs, chunks)
+    # stdout or stderr still open (a grandchild holds it): no result, not an empty one,
+    # and the grandchild must not outlive the run. Ended before any return, failed runs included.
+    hung = reader.is_alive() or errdr.is_alive()
+    if hung:
+        from .proc import terminate_tree
+        terminate_tree(proc, proc.pid)
+        reader.join(timeout=5)
+        errdr.join(timeout=5)     # the kill closes this pipe too; its reader must not outlive the call
+    # read after the joins: the readers append only at EOF, so a hung run's output arrives here
+    errs_at_exit, chunks_at_exit = list(errs), list(chunks)
+    if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
+        errs_at_exit.append(_OPEN_PIPE)
+    flush_input()
+    if proc.returncode or _OPEN_PIPE in errs_at_exit:
+        _note_failure(args, env, proc.returncode, errs_at_exit, chunks_at_exit)
+        return None, False
+    if hung:
         return None, False
     return (chunks[0] if chunks else ''), False
+
+
+def _cancel_child(proc, *readers):
+    """Stop a progress child and everything it spawned, then reap it and wait
+    for its pipe readers. Popen.kill reaches only the direct child, and a
+    grandchild holding the inherited stdout kept the readers blocked."""
+    import subprocess
+    from .proc import terminate_tree
+    deadline = time.monotonic() + 3
+    terminate_tree(proc, proc.pid, budget=max(0, deadline - time.monotonic()))
+    render.render_frame(['', '  stopping...'])
+    try:
+        proc.wait(timeout=max(0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        pass
+    for r in readers:
+        r.join(timeout=max(0, deadline - time.monotonic()))
+
+
+# appended to the stderr list when a descendant still holds the pipe; a fallback reason, never the stderr text
+_OPEN_PIPE = 'output still open after the kill: a descendant holds the pipe'
 
 
 def _note_failure(args, env, code, errs, chunks=()):
@@ -247,13 +288,17 @@ def _note_failure(args, env, code, errs, chunks=()):
     """
     from . import memory as _m, quota
     from .gui_api import _claude_failure_reason
-    err = ''.join(c for c in errs if c).strip()
-    out = _claude_failure_reason(''.join(c for c in chunks if c))
+    from archeus.core.redact import redact
+    err = ''.join(c for c in errs if c and c != _OPEN_PIPE).strip()
+    out_raw = ''.join(c for c in chunks if c)
+    out = _claude_failure_reason(out_raw)
+    note = _OPEN_PIPE if _OPEN_PIPE in errs else ''
+    # redact before the cut: a secret split by the 300-char cut would survive
     _m.last_call_error = 'claude exited %s: %s' % (
-        code, (err or out or '(no output)')[:300])
+        code, redact(err or out or note or '(no output)')[:300])
     # the raw text of BOTH streams, for the same reason _run_cancellable passes
     # the envelope: a marker may sit in a field the sentence does not carry
-    quota.note_failure(args, env, err + '\n' + ''.join(c for c in chunks if c))
+    quota.note_failure(args, env, redact(err + '\n' + out_raw))
     from . import events
     events.record('subprocess', _m.last_call_error,
                   detail=' '.join(str(a) for a in list(args)[:2]))
@@ -279,8 +324,14 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         except Exception:
             return None, False
     import threading
-    from . import quota
+    from . import events, proc as _proc, quota
 
+    refused = _proc._cmd_value_refused(args)
+    if refused:
+        memory.last_call_error = refused
+        events.record('subprocess', refused, detail=str(args[0]))
+        flash(refused, ok=False, secs=3)
+        return None, False
     env, blocked = quota.preflight(args, env)     # see run_with_progress
     if blocked:
         return None, False
@@ -289,17 +340,28 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         proc = subprocess.Popen(
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='ignore',
-            cwd=cwd, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            cwd=cwd, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            start_new_session=os.name != 'nt')
+        # text mode translates \n to os.linesep on Windows; the getattr default is for
+        # stand-in stdins that are no TextIOWrapper, and a refused mode still lands below.
+        getattr(proc.stdin, 'reconfigure', lambda **kw: None)(newline='')
     except Exception:
         return None, False
 
+    feed_err = []
+
     def _feed():
+        # close even when the write failed: a child waiting on stdin needs the EOF
         try:
             proc.stdin.write(stdin_text)
+        except Exception as err:
+            feed_err.append('stdin write failed: %s' % type(err).__name__)
+        try:
             proc.stdin.close()
-        except Exception:
-            pass
-    threading.Thread(target=_feed, daemon=True).start()
+        except Exception as err:
+            feed_err.append('stdin close failed: %s' % type(err).__name__)
+    feeder = threading.Thread(target=_feed, daemon=True)
+    feeder.start()
 
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()),
@@ -311,24 +373,24 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     errdr.start()
 
     flush_input()
-    start = time.time()
+    start = time.monotonic()
     tick = 0
     while proc.poll() is None:
-        if time.time() - start > timeout:
-            proc.kill()
+        if time.monotonic() - start > timeout:
+            _cancel_child(proc, reader, errdr)
             return None, False
         while True:
             ev = poll_event()
             if not ev:
                 break
             if ev[0] == 'esc':
-                proc.kill()
+                _cancel_child(proc, reader, errdr)
                 return None, True
         render.render_frame([
             render.header(*crumbs), '',
             f"  {label}", '',
             '  ' + render.progress_bar(tick),
-            f"  {C_DIM}{int(time.time() - start)}s elapsed{C_RESET}", '',
+            f"  {C_DIM}{int(time.monotonic() - start)}s elapsed{C_RESET}", '',
             render.hint_keys([('ESC', 'cancel')]),
         ])
         tick += 1
@@ -336,8 +398,24 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
 
     reader.join(timeout=5)
     errdr.join(timeout=5)
-    if proc.returncode:
-        _note_failure(args, env, proc.returncode, errs, chunks)
+    feeder.join(timeout=5)
+    # a descendant still holding stdout, stderr or stdin is ended before any return, failed runs included
+    hung = reader.is_alive() or errdr.is_alive() or feeder.is_alive()
+    if hung:
+        from .proc import terminate_tree
+        terminate_tree(proc, proc.pid)
+        reader.join(timeout=5)
+        errdr.join(timeout=5)
+        feeder.join(timeout=5)
+    # read after the joins: the readers and the feeder report only once the kill has released them
+    errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
+    if reader.is_alive() or errdr.is_alive():   # a descendant still holds a pipe: the output is partial
+        errs_at_exit.append(_OPEN_PIPE)
+    flush_input()
+    if proc.returncode or feed_at_exit:
+        _note_failure(args, env, proc.returncode, errs_at_exit + feed_at_exit, chunks_at_exit)
+        return None, False
+    if hung:
         return None, False
     return (chunks[0] if chunks else ''), False
 
@@ -356,7 +434,7 @@ def confirm(question, danger=False, yes_label='Yes', no_label='No'):
             for i, o in enumerate(opts))
         frame = [
             render.header(WORDMARK, 'CONFIRM'), '',
-            f"  {qcol}{render.trunc(question, render.content_width() - 4)}{C_RESET}",
+            f"  {qcol}{render.trunc(render.clean(question), render.content_width() - 4)}{C_RESET}",
             '', '  ' + row, '',
             render.hint_keys([('←→', 'choose'), ('ENTER', 'confirm'), ('ESC', 'cancel')]),
         ]
@@ -427,14 +505,14 @@ def multiselect(items, title, preselected=None, hint='', view_fn=None):
 
 def text_input(prompt, default=''):
     flush_input()
-    buf = list(default)
+    buf = list('' if default is None else str(default))
     while True:
         frame = [
             render.header(WORDMARK, 'INPUT'),
             '',
             f"  {C_TITLE}{prompt}{C_RESET}",
             '',
-            f"  {C_SEL}>{C_RESET} {''.join(buf)}{C_SRCH}▌{C_RESET}",
+            f"  {C_SEL}>{C_RESET} {render.tail(render.clean(''.join(buf)), render.content_width() - 6)}{C_SRCH}▌{C_RESET}",
             '',
             render.hint_keys([('ENTER', 'confirm'), ('ESC', 'cancel'), ('BACKSPACE', 'delete')]),
         ]
@@ -455,13 +533,10 @@ def path_completions(text):
     only. Empty text → drive roots. Pure (no UI) for testability."""
     raw = os.path.expandvars(os.path.expanduser(text.strip()))
     if not raw:
-        drives = [f"{d}:\\" for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-                  if os.path.isdir(f"{d}:\\")]
-        return '', '', drives
-    if raw.endswith(('\\', '/')) or os.path.isdir(raw):
-        base, partial = raw, ''
-    else:
-        base, partial = os.path.dirname(raw) or '.', os.path.basename(raw)
+        if os.name != 'nt':
+            return '', '', ['/']
+        return '', '', drive_roots(os.path.isdir)
+    base, partial = split_typed(raw, os.path.isdir)
     try:
         names = [d for d in os.listdir(base)
                  if os.path.isdir(os.path.join(base, d))]
@@ -492,10 +567,11 @@ def path_input(prompt, default=''):
         frame = [
             render.header(WORDMARK, 'OPEN PROJECT'), '',
             f"  {C_TITLE}{prompt}{C_RESET}", '',
-            f"  {C_SEL}>{C_RESET} {render.trunc(text, cw - 6)}{C_SRCH}▌{C_RESET}", '',
+            f"  {C_SEL}>{C_RESET} {render.tail(render.clean(text), cw - 6)}{C_SRCH}▌{C_RESET}", '',
         ]
         for i, n in enumerate(sugg):
-            disp = n if n.endswith(('\\', '/')) else n + '\\'
+            shown = render.clean(n)
+            disp = shown if shown.endswith(('\\', '/')) else shown + os.sep
             if i == sel:
                 frame.append(f"  {_c.C_ACCENT}▸ {render.trunc(disp, cw - 6)}{C_RESET}")
             else:
@@ -520,8 +596,10 @@ def path_input(prompt, default=''):
                 if text.strip() else ''
             if cand and os.path.isdir(cand):
                 return cand
-            if len(sugg) == 1:
+            if text.strip() and len(sugg) == 1:
                 buf = list(_join_path(base, sugg[0]) + os.sep)
+            elif not text.strip() and len(sugg) == 1 and os.path.splitdrive(sugg[0])[0]:
+                buf = list(sugg[0])                 # a drive root already ends in a separator
             else:
                 flash("Not a folder — pick a suggestion or type a valid path",
                       ok=False, secs=1.4)
@@ -530,7 +608,10 @@ def path_input(prompt, default=''):
                 buf = list(_join_path(base, sugg[sel]) + os.sep)
                 sel = -1
             elif sugg:
-                lcp = os.path.commonprefix(sugg)
+                # every name starts with the typed partial ignoring case, so keep the
+                # typed letters when the names disagree on case (Projects, programs)
+                common = os.path.commonprefix([s.lower() for s in sugg])
+                lcp = sugg[0][:max(len(common), len(partial))]
                 target = _join_path(base, lcp)
                 if len(sugg) == 1:
                     target += os.sep
@@ -585,8 +666,10 @@ def _theme_picker(s):
             _apply(idx)
         elif ev[0] == 'enter':
             s['theme'] = names[idx]
-            save_settings(s)
-            flash(f"Theme '{names[idx]}' saved", ok=True, secs=1.0)
+            if save_settings(s):
+                flash(f"Theme '{names[idx]}' saved", ok=True, secs=1.0)
+            else:
+                flash("Could not save theme", ok=False, secs=1.4)
         elif ev[0] == 'esc':
             # persist whatever is highlighted, then restore & leave
             s['theme'] = names[idx]
@@ -613,7 +696,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
             return items
         fl = search_str.lower()
         result = [(l, v) for l, v in items
-                  if v is not None and fl in _lab(l).lower()]
+                  if v is not None and fl in render.strip_ansi(_lab(l)).lower()]
         extras = [(l, v) for l, v in items
                   if v == '__global_claude_md__' and (l, v) not in result]
         return (result + extras) if result else items
@@ -629,11 +712,11 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
         frame = [render.header(WORDMARK, title), '']
         if current_banner:
             for bl in current_banner.split('\n'):
-                frame.append(bl)
+                frame.append(render.sgr_safe(bl))
             frame.append('')
 
         if search_str:
-            frame.append(f"  {C_SRCH}[ {search_str}▌ ]{C_RESET}")
+            frame.append(f"  {C_SRCH}[ {render.clean(search_str)}▌ ]{C_RESET}")
         else:
             frame.append(f"  {C_DIM}[ search... ]{C_RESET}")
         frame.append('')
@@ -673,7 +756,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
         # footer slot — may be multi-line ('\n'-joined status lines)
         if current_footer:
             for fl in current_footer.split('\n'):
-                frame.append(fl)
+                frame.append(render.sgr_safe(fl))
         else:
             frame.append('')
         return frame
@@ -897,7 +980,7 @@ def _failover_label(s):
     prof = _c.active_provider(s)
     if not prof:
         return 'no provider'
-    models = [m for m in (prof.get('failover_models') or []) if str(m).strip()]
+    models = _c.failover_models_of(prof)
     if not models:
         return 'off'
     return (f"{len(models)} fallback{'s' if len(models) != 1 else ''} on "
@@ -906,9 +989,8 @@ def _failover_label(s):
 
 def _save_profile(s, prof):
     """Write one profile back into the list, by id."""
-    s['providers'] = [prof if p['id'] == prof['id'] else p
-                      for p in _c.provider_profiles(s)]
-    save_settings(s)
+    _c.put_provider(s, prof['id'], prof)
+    return save_settings(s)
 
 
 def _failover_menu():
@@ -926,7 +1008,7 @@ def _failover_menu():
             flash('No provider profile — add one in the desktop app first',
                   ok=False, secs=2.5)
             return
-        models = [m for m in (prof.get('failover_models') or []) if str(m).strip()]
+        models = _c.failover_models_of(prof)
         port = failover.port_of(prof)
         live = failover.is_ready(prof)
         items = [
@@ -948,12 +1030,16 @@ def _failover_menu():
                            default=', '.join(models))
             if v is not None:
                 prof['failover_models'] = [m.strip() for m in v.split(',') if m.strip()]
-                _save_profile(s, prof)
-                flash("Saved")
+                if _save_profile(s, prof):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'quiet':
             prof['failover_quiet'] = not prof.get('failover_quiet')
-            _save_profile(s, prof)
-            flash(f"Log window {'hidden' if prof['failover_quiet'] else 'visible'}")
+            if _save_profile(s, prof):
+                flash(f"Log window {'hidden' if prof['failover_quiet'] else 'visible'}")
+            else:
+                flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'start':
             ok, msg = failover.ensure_running(prof)
             flash(msg if not ok else f"Failover proxy running at {msg}",
@@ -963,9 +1049,37 @@ def _failover_menu():
             flash(msg, ok=ok, secs=2)
 
 
+def _text(v):
+    """A stored setting as text; '' when a hand-edited file holds another type."""
+    return v if isinstance(v, str) else ''
+
+
+def _usd_cap(v):
+    """A stored budget as a finite non-negative float, or None when unusable."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if math.isfinite(f) and f >= 0 else None
+
+
+def _fully_qualified(path):
+    """Absolute with a drive (or a UNC share). ntpath calls '\\x' absolute on Python < 3.13,
+    and 'D:x' is drive-relative: neither names one directory."""
+    return os.path.isabs(path) and (os.name != 'nt' or bool(os.path.splitdrive(path)[0]))
+
+
 def _budget_label(s):
-    cap = s.get('headless_budget_usd') or 0
-    return f"${cap:g} per call" if cap else 'off'
+    v = s.get('headless_budget_usd')
+    cap = _usd_cap(v)
+    if cap:
+        return f"${cap:g} per call"
+    try:
+        if math.isnan(float(v)):
+            return 'not a number (set it again)'
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return 'off'
 
 
 _UPDATE_LABELS = {
@@ -976,7 +1090,7 @@ _UPDATE_LABELS = {
 
 
 def _update_label(s):
-    v = s.get('auto_update') or 'notify'
+    v = _text(s.get('auto_update')) or 'notify'
     return _UPDATE_LABELS.get(v, v)
 
 
@@ -1006,7 +1120,7 @@ def _automode_menu():
         for name, d in accts:
             mode = automode.default_mode(d) or '(inherit built-in)'
             n_env = len([e for e in automode.environment(d) if e != '$defaults'])
-            items.append((f"{name:<12}  {mode:<20}{C_DIM}{n_env} trusted entry(ies){C_RESET}",
+            items.append((f"{_text(name) or '(invalid)':<12}  {mode:<20}{C_DIM}{n_env} trusted entry(ies){C_RESET}",
                           ('acct', name, d)))
         items += [(f"{'─' * W}", None),
                   ("Show the rules the classifier actually uses", ('rules', 'config', '')),
@@ -1050,6 +1164,8 @@ def _automode_menu():
                     [x.strip() for x in v.split('|')], cfgdir)
                 flash(msg, ok=ok, secs=1.8)
         elif what == 'reset':
+            if not confirm('Remove this folder\'s autoMode rules?', danger=True):
+                continue
             ok, msg = automode.reset(cfgdir)
             flash(str(msg), ok=ok, secs=2)
 
@@ -1078,12 +1194,12 @@ def settings_menu():
                                          s.get('default_subagent_model', ''),
                                          s.get('extract_model', ''))
         wv = render.content_width() - 22
-        editor_now = render.trunc(s['editor'] or (find_editor() or 'NOT FOUND'), wv)
-        claude_now = render.trunc(s['claude_exe'] or (get_claude_exe() or 'NOT FOUND'), wv)
-        cfg_now = render.trunc(s['claude_config_dir'] or 'default (~/.claude)', wv)
+        editor_now = render.trunc(_text(s['editor']) or (find_editor() or 'NOT FOUND'), wv)
+        claude_now = render.trunc(_text(s['claude_exe']) or (get_claude_exe() or 'NOT FOUND'), wv)
+        cfg_now = render.trunc(_text(s['claude_config_dir']) or 'default (~/.claude)', wv)
         eff = s['default_effort'] or 'default'
         mod = s['default_model'] or 'default'
-        _pv = s['default_permission'] or ''
+        _pv = _text(s['default_permission'])
         perm = next((l for v, l in zip(PERMS, PERM_LABELS) if v == _pv), _pv or 'account default')
         think = s.get('default_max_thinking') or 'default'
         submod = next((l for v, l in zip(MODELS, MODEL_LABELS)
@@ -1111,7 +1227,7 @@ def settings_menu():
             (f"Auto mode   :  {_automode_label()}   {C_DIM}(classifier config, per account){C_RESET}", 'automode'),
             (f"Budget cap  :  {_budget_label(s)}   {C_DIM}(--max-budget-usd on archeus's own calls){C_RESET}", 'headless_budget_usd'),
             (f"Theme       :  {theme}", 'theme'),
-            (f"Interface   :  {s.get('ui_mode', 'tui').upper()}   {C_DIM}(TUI here / GUI in browser — or run --gui){C_RESET}", 'ui_mode'),
+            (f"Interface   :  {(_text(s.get('ui_mode')) or 'tui').upper()}   {C_DIM}(TUI here / GUI in browser — or run --gui){C_RESET}", 'ui_mode'),
             (f"Failover    :  {_failover_label(s)}   {C_DIM}(retry a dead model instead of hanging){C_RESET}", 'failover'),
             (f"Updates     :  {_update_label(s)}   {C_DIM}(new archeus releases + the model list){C_RESET}", 'auto_update'),
             (f"Notifications: {'on' if s.get('notifications', True) else 'off'}   {C_DIM}(desktop toast when a long background job ends){C_RESET}", 'notifications'),
@@ -1123,34 +1239,42 @@ def settings_menu():
             return
 
         if sel == 'editor':
-            v = text_input("Editor path (blank = auto-detect):", default=s['editor'])
+            v = text_input("Editor path (blank = auto-detect):", default=_text(s['editor']))
             if v is not None:
                 if v and not os.path.exists(v):
                     flash(f"Path not found: {v}", ok=False, secs=1.2)
                 else:
                     s['editor'] = v
-                    save_settings(s)
-                    flash("Saved")
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save editor", ok=False, secs=1.4)
         elif sel == 'claude_exe':
-            v = text_input("claude.exe path (blank = auto-detect):", default=s['claude_exe'])
+            v = text_input("claude.exe path (blank = auto-detect):", default=_text(s['claude_exe']))
             if v is not None:
                 if v and not os.path.exists(v):
                     flash(f"Path not found: {v}", ok=False, secs=1.2)
                 else:
                     s['claude_exe'] = v
-                    save_settings(s)
-                    flash("Saved")
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'claude_config_dir':
             v = text_input("CLAUDE_CONFIG_DIR (blank = default ~/.claude):",
-                           default=s['claude_config_dir'])
+                           default=_text(s['claude_config_dir']))
             if v is not None:
                 expanded = os.path.expanduser(os.path.expandvars(v)) if v else ''
-                if v and not os.path.isdir(expanded):
+                if v and not _fully_qualified(expanded):
+                    flash("Needs an absolute path", ok=False, secs=1.4)
+                elif v and not os.path.isdir(expanded):
                     flash(f"Dir not found: {expanded}", ok=False, secs=1.4)
                 else:
                     s['claude_config_dir'] = v
-                    save_settings(s)
-                    flash("Saved — restart archeus to apply", secs=1.6)
+                    if save_settings(s):
+                        flash("Saved — restart archeus to apply", secs=1.6)
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'automode':
             _automode_menu()
         elif sel == 'headless_budget_usd':
@@ -1158,11 +1282,17 @@ def settings_menu():
                            default=str(s.get('headless_budget_usd') or 0))
             if v is not None:
                 try:
-                    s['headless_budget_usd'] = max(0.0, float(v or 0))
-                    save_settings(s)
-                    flash("Saved")
+                    f = float(v or 0)
                 except ValueError:
+                    f = None
+                if f is None or not math.isfinite(f):
                     flash("Not a number", ok=False, secs=1.4)
+                else:
+                    s['headless_budget_usd'] = max(0.0, f)
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'theme':
             _theme_picker(s)
         elif sel == 'failover':
@@ -1174,33 +1304,41 @@ def settings_menu():
                         "UPDATES")
             if pick:
                 s['auto_update'] = pick
-                save_settings(s)
-                flash(f"Updates: {_UPDATE_LABELS.get(pick, pick)}", secs=2)
+                if save_settings(s):
+                    flash(f"Updates: {_UPDATE_LABELS.get(pick, pick)}", secs=2)
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'notifications':
             pick = menu([('On — tell me when a long background job finishes', 'on'),
                          ('Off — no desktop notifications', 'off')],
                         "NOTIFICATIONS")
             if pick:
                 s['notifications'] = (pick == 'on')
-                save_settings(s)
-                flash(f"Notifications: {pick}")
+                if save_settings(s):
+                    flash(f"Notifications: {pick}")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'ui_mode':
             pick = menu([('TUI — this terminal interface', 'tui'),
                          ('GUI — web app in your browser', 'gui')],
                         "DEFAULT INTERFACE")
             if pick:
                 s['ui_mode'] = pick
-                save_settings(s)
-                flash(f"Default interface: {pick.upper()} — applies next start "
-                      f"(--tui/--gui always override)", secs=2.2)
+                if save_settings(s):
+                    flash(f"Default interface: {pick.upper()} — applies next start "
+                          f"(--tui/--gui always override)", secs=2.2)
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel in _default_pickers(MODELS, MODEL_LABELS):
             values, labels = _default_pickers(MODELS, MODEL_LABELS)[sel]
             pick = menu([(l, v if v else '__default__') for l, v in zip(labels, values)],
                         f"{sel.replace('_', ' ').upper()}")
             if pick is not None:
                 s[sel] = '' if pick == '__default__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'headless_harness':
             from . import harnesses as _h
             hs = [h for h in _h.ids() if h == _h.DEFAULT
@@ -1210,22 +1348,28 @@ def settings_menu():
                         "CLI FOR ARCHEUS'S OWN CALLS")
             if pick is not None:
                 s['headless_harness'] = '' if pick == '__auto__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'headless_harness_model':
             v = text_input("Model for that CLI, e.g. provider/model (blank = its default):",
                            default=s.get('headless_harness_model', ''))
             if v is not None:
                 s['headless_harness_model'] = v.strip()
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'extract_model':
             pick = menu([(l, v if v else '__default__') for l, v in zip(MODEL_LABELS, MODELS)],
                         "ECONOMY MODEL  (archeus's own generation calls)")
             if pick is not None:
                 s['extract_model'] = '' if pick == '__default__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
 
 
 def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
@@ -1245,6 +1389,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
     header_lines = header_lines or []
     query = ''
     matches = []
+    hit = -1        # index into matches of the match the last n/p/search jumped to
     pending = None  # event carried over from the coalescing drain
 
     def _find(q):
@@ -1262,7 +1407,10 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         else:
             pos = f"{min(top + page, len(lines))}/{len(lines)}"
         if query:
-            mpos = bisect.bisect_right(matches, top)
+            # the match n/p last landed on counts even when the last-page clamp keeps it
+            # on screen while its line is after the top: bisect would show 0 there
+            in_view = hit >= 0 and top <= matches[hit] < top + page
+            mpos = hit + 1 if in_view else bisect.bisect_right(matches, top)
             pos += f"   {C_SRCH}'{query}' {mpos}/{len(matches)}{C_RESET}"
 
         match_set = set(matches) if query else ()
@@ -1271,7 +1419,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         if header_lines:
             frame.append(render.hline())
         for idx in range(top, min(top + page, len(lines))):
-            ln = lines[idx]
+            ln = render.sgr_safe(lines[idx].expandtabs(8))
             if idx in match_set:
                 frame.append(f"{C_SRCH}▌{C_RESET}" +
                              render.fit(' ' + ln, render.content_width() - 1))
@@ -1300,6 +1448,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
             if q is not None:
                 query = q
                 matches = _find(query) if query else []
+                hit = 0 if matches else -1
                 if query and not matches:
                     flash(f"No matches for '{query}'", ok=False)
                 elif matches:
@@ -1310,15 +1459,26 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         elif ev[0] == 'char' and ev[1] in extra_keys:
             return ev[1]
         elif ev[0] == 'char' and ev[1] == 'n' and matches:
-            nxt = [m for m in matches if m > top]
-            top = nxt[0] if nxt else matches[0]          # wrap to first
+            # step from the match on screen; after a manual scroll that match is gone,
+            # so the next one is the first match below the view
+            if hit >= 0 and top <= matches[hit] < top + page:
+                hit = (hit + 1) % len(matches)
+            else:
+                nxt = [i for i, m in enumerate(matches) if m > top]
+                hit = nxt[0] if nxt else 0               # wrap to first
+            top = matches[hit]
         elif ev[0] == 'char' and ev[1] == 'p' and matches:
-            prv = [m for m in matches if m < top]
-            top = prv[-1] if prv else matches[-1]        # wrap to last
+            if hit >= 0 and top <= matches[hit] < top + page:
+                hit = (hit - 1) % len(matches)
+            else:
+                prv = [i for i, m in enumerate(matches) if m < top]
+                hit = prv[-1] if prv else len(matches) - 1   # wrap to last
+            top = matches[hit]
         elif ev[0] == 'esc':
             if query:
                 query = ''
                 matches = []
+                hit = -1
             else:
                 return None
         elif ev[0] == 'enter':
@@ -1345,17 +1505,23 @@ def paths_menu(proj_folder, project_name, filename='extra-paths.txt', title='EXT
     """Edit a per-project line-list file (extra-paths.txt or add-dirs.txt)."""
     def _load():
         try:
-            with open(os.path.join(proj_folder, filename), 'r', encoding='utf-8') as f:
+            with open(os.path.join(proj_folder, filename), 'r', encoding='utf-8-sig') as f:
                 return [l.strip() for l in f if l.strip()]
-        except Exception:
+        except FileNotFoundError:
             return []
+        except Exception:
+            return None     # present but unreadable: a save would overwrite it
 
     def _save(paths):
-        with open(os.path.join(proj_folder, filename), 'w', encoding='utf-8') as f:
-            f.write('\n'.join(paths))
+        os.makedirs(proj_folder, exist_ok=True)   # a folder Claude never ran in has none yet
+        if not _c.write_atomic(os.path.join(proj_folder, filename), '\n'.join(paths)):
+            flash(f"{filename} could not be saved; nothing was changed", ok=False, secs=2)
 
     while True:
         paths = _load()
+        if paths is None:
+            flash(f"{filename} could not be read as UTF-8; fix it by hand first", ok=False, secs=2)
+            return
         items = [(f"{'─' * W}", None)]
         for p in paths:
             items.append((render.trunc(p, render.content_width() - 8), f"path:{p}"))
@@ -1557,20 +1723,20 @@ def launch_options_menu(project_name, defaults=None, is_new=False, agents=None,
             f"{C_DIM}{_c.PERM_PROFILES.get(PERMS[perm_idx], '')}{C_RESET}")
         if is_new:
             frame += [
-                f"  {sel_c(3)}{'▸' if field == 3 else ' '}  Worktree    :  [ {render.trunc(_wt_label(), 18):<18} ]{C_RESET}   {C_DIM}← → cycle, → on 'custom'{C_RESET}",
-                f"  {sel_c(4)}{'▸' if field == 4 else ' '}  Name        :  [ {render.trunc(name_val or '(none)', 18):<18} ]{C_RESET}   {C_DIM}→ edit{C_RESET}",
+                f"  {sel_c(3)}{'▸' if field == 3 else ' '}  Worktree    :  [ {render.fit(_wt_label(), 18)} ]{C_RESET}   {C_DIM}← → cycle, → on 'custom'{C_RESET}",
+                f"  {sel_c(4)}{'▸' if field == 4 else ' '}  Name        :  [ {render.fit(name_val or '(none)', 18)} ]{C_RESET}   {C_DIM}→ edit{C_RESET}",
             ]
         if agent_field >= 0:
             al = agent_opts[agent_idx] or '(none)'
             frame.append(
-                f"  {sel_c(agent_field)}{'▸' if field == agent_field else ' '}  Lead agent  :  [ {render.trunc(al, 18):<18} ]{C_RESET}   {C_DIM}← → primary --agent (~/.claude/agents){C_RESET}")
+                f"  {sel_c(agent_field)}{'▸' if field == agent_field else ' '}  Lead agent  :  [ {render.fit(al, 18)} ]{C_RESET}   {C_DIM}← → primary --agent (~/.claude/agents){C_RESET}")
         if acct_editable:
             al = acct_opts[acct_idx][0]
             frame.append(
-                f"  {sel_c(acct_field)}{'▸' if field == acct_field else ' '}  Account     :  [ {render.trunc(al, 18):<18} ]{C_RESET}   {C_DIM}← → account for new session{C_RESET}")
+                f"  {sel_c(acct_field)}{'▸' if field == acct_field else ' '}  Account     :  [ {render.fit(al, 18)} ]{C_RESET}   {C_DIM}← → account for new session{C_RESET}")
         elif acct_label:
             frame.append(
-                f"  {C_DIM}   Account     :  [ {render.trunc(acct_label, 18):<18} ]   read-only — switch in ⚙ Accounts{C_RESET}")
+                f"  {C_DIM}   Account     :  [ {render.fit(acct_label, 18)} ]   read-only — switch in ⚙ Accounts{C_RESET}")
         frame.append(
             f"  {sel_c(think_field)}{'▸' if field == think_field else ' '}  Think cap   :  [ {THINKING_LABELS[think_idx]:<18} ]{C_RESET}   {C_DIM}← → MAX_THINKING_TOKENS{C_RESET}")
         frame.append(

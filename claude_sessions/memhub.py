@@ -9,9 +9,10 @@ conflated.
 
 import os
 
+from archeus.core.domain.values import finite_number
 from . import memory
 from . import render
-from .config import C_DIM, C_RESET, C_OK, C_WARN
+from .config import C_DIM, C_RESET, C_OK, C_WARN, edits_settings
 
 
 def _newest(paths):
@@ -50,7 +51,7 @@ def last_written(project_path, proj_folder):
     rules_dir = os.path.join(project_path or '', '.claude', 'rules')
     try:
         rules = [os.path.join(rules_dir, n) for n in os.listdir(rules_dir)
-                 if n.startswith('archeus-mem-')]
+                 if n.startswith('archeus-mem-') and os.path.isfile(os.path.join(rules_dir, n))]
     except OSError:
         rules = []
     snaps = []
@@ -69,7 +70,7 @@ def last_written(project_path, proj_folder):
         'manifest': _newest(_manifest_paths(project_path, proj_folder)),
         'snapshots': _newest(snaps),
     }
-    return {k: v for k, v in out.items() if v}
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def _state(project_path, proj_folder):
@@ -81,12 +82,15 @@ def _state(project_path, proj_folder):
     ents = [e for e in mem.get('entities', []) if e.get('type') != 'lesson']
     lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     enc = encode_component(os.path.abspath(project_path))
-    proj = (s.get('project_defaults') or {}).get(enc) or {}
+    pd = s.get('project_defaults')
+    proj = pd.get(enc) if isinstance(pd, dict) else None
+    if not isinstance(proj, dict):
+        proj = {}
     hook_on = proj.get('memory_hook', s.get('memory_prompt_hook', False))
     est = recall.estimate_surfaces(project_path, proj_folder, s)
     return {'mem': mem, 'entities': ents, 'lessons': lessons,
             'pending': [l for l in lessons if l.get('status') == 'pending'],
-            'hook_on': bool(hook_on), 'rules_on': bool(s.get('memory_rules', True)),
+            'hook_on': hook_on is True, 'rules_on': s.get('memory_rules', True) is True,
             'auto_on': memory.auto_enabled(project_path, enc),
             'est': est, 'settings': s, 'enc': enc}
 
@@ -96,13 +100,21 @@ def hub_screen(project_path, proj_folder, project_name):
     while True:
         st = _state(project_path, proj_folder)
         mem, est = st['mem'], st['est']
-        gen = mem.get('generated_at', '')
+        gen = render.clean(mem.get('generated_at') or '')
 
-        frame = [render.header('ARCHEUS', project_name, 'MEMORY'), '']
+        frame = [render.header('ARCHEUS', render.clean(project_name), 'MEMORY'), '']
+        relations = mem.get('relations')
+        if not isinstance(relations, list):
+            relations = []
+        module_edges = mem.get('module_edges')
+        if not isinstance(module_edges, list):
+            module_edges = []
+        auto_at = mem.get('auto_updated')
+        auto_at = render.clean(auto_at)[:16] if isinstance(auto_at, str) else 'unknown'
         if st['entities']:
             frame.append(f"  {C_OK}● {len(st['entities'])} entities{C_RESET}"
-                         f"  {C_DIM}· {len(mem.get('relations', []))} relations"
-                         f" · {len(mem.get('module_edges', []))} module links"
+                         f"  {C_DIM}· {len(relations)} relations"
+                         f" · {len(module_edges)} module links"
                          f" · built {gen[:10] or '?'}{C_RESET}")
         else:
             frame.append(f"  {C_WARN}● no memory yet{C_RESET}  "
@@ -119,8 +131,10 @@ def hub_screen(project_path, proj_folder, project_name):
             frame.append(f"  {C_WARN}● {mem['pending_units']} module(s) still queued{C_RESET}"
                          f"  {C_DIM}(the next cycle takes them, or press b now){C_RESET}")
         if mem.get('last_cost_usd'):
+            cost = mem['last_cost_usd']
+            cost_txt = f"${cost:.3f}" if finite_number(cost) else 'cost unknown'
             frame.append(f"  {C_DIM}● last cycle: {mem.get('last_extracted', 0)} module(s), "
-                         f"${mem['last_cost_usd']:.3f}{C_RESET}")
+                         f"{cost_txt}{C_RESET}")
         frame += ['', render.hline(), '',
                   f"  {C_DIM}What Claude sees:{C_RESET}",
                   f"    always      CLAUDE.md index          ~{est['digest_tokens']} tok",
@@ -135,7 +149,7 @@ def hub_screen(project_path, proj_folder, project_name):
                   # so there was no way to see or set it from here at all
                   f"  {C_DIM}Keep updated in the background:{C_RESET} "
                   + (f"{C_OK}on{C_RESET}" if st['auto_on'] else f"{C_DIM}off{C_RESET}")
-                  + (f"  {C_DIM}(last run {mem.get('auto_updated', '')[:16]}){C_RESET}"
+                  + (f"  {C_DIM}(last run {auto_at}){C_RESET}"
                      if st['auto_on'] and mem.get('auto_updated') else ''),
                   '', render.hline(), '',
                   render.hint_keys([('b', 'build/refresh'), ('a', 'ask project'),
@@ -184,7 +198,11 @@ def hub_screen(project_path, proj_folder, project_name):
             from . import lessons as lessons_mod
             pend = lessons_mod.pending_sids(proj_folder, st['mem'])
             if pend:
-                lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                try:
+                    lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                except memory.MemoryBusy as e:
+                    flash(f'{e}; showing saved lessons',
+                          ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
         elif ch == 'h':
             _toggle_hook(project_path, st, flash)
@@ -224,42 +242,66 @@ def hub_screen(project_path, proj_folder, project_name):
 # opened under another login reported the feature on while nothing ran. Every
 # install below therefore fans out across accounts.
 
+def _project_entry(s, enc):
+    pd = s.get('project_defaults')
+    if not isinstance(pd, dict):
+        pd = {}
+    s['project_defaults'] = pd
+    entry = pd.get(enc)
+    if not isinstance(entry, dict):
+        entry = {}
+    pd[enc] = entry
+    return entry
+
+
+@edits_settings
 def set_prompt_hook(enc, on):
     """Per-project recall hook flag. Returns the resulting state."""
     from .config import load_settings, save_settings
     from . import hooks as hooks_mod
-    s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['memory_hook'] = bool(on)
-    save_settings(s)
+    if not isinstance(on, bool):
+        raise ValueError('memory hook flag is a boolean')
     if on:
         hooks_mod.across_accounts(hooks_mod.install_memory_hook)
-    return bool(on)
+    s = load_settings()
+    _project_entry(s, enc)['memory_hook'] = on
+    if save_settings(s) is False:
+        return False
+    return on
 
 
+@edits_settings
 def set_worklog(enc, on):
     """Per-project recent-work (claude-mem style) flag. Returns the state."""
     from .config import load_settings, save_settings
     from . import hooks as hooks_mod
-    s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['worklog'] = bool(on)
-    save_settings(s)
+    if not isinstance(on, bool):
+        raise ValueError('worklog flag is a boolean')
     if on:
         hooks_mod.across_accounts(hooks_mod.install_worklog_hook)
-    return bool(on)
+    s = load_settings()
+    _project_entry(s, enc)['worklog'] = on
+    if save_settings(s) is False:
+        return False
+    return on
 
 
+@edits_settings
 def set_memory_rules(on, project_path=None, proj_folder=None, mem=None):
     """Global path-scoped-rules flag. Turning it on also syncs the rules, which
     is what makes the setting visible in the very next session."""
     from .config import load_settings, save_settings
+    if not isinstance(on, bool):
+        raise ValueError('memory rules flag is a boolean')
     s = load_settings()
-    s['memory_rules'] = bool(on)
-    save_settings(s)
+    s['memory_rules'] = on
+    if save_settings(s) is False:
+        return False
     if on and project_path and proj_folder:
         from .memrules import sync_rules
         sync_rules(project_path, proj_folder,
                    mem if mem is not None else memory.load_memory(project_path, proj_folder))
-    return bool(on)
+    return on
 
 
 def _toggle_hook(project_path, st, flash):
@@ -268,14 +310,18 @@ def _toggle_hook(project_path, st, flash):
           ok=new_state, secs=1.6)
 
 
+@edits_settings
 def set_auto_memory(enc, on):
     """Per-project background auto-memory. The SAME flag the GUI checkbox
     writes and the GUI/TUI schedulers and the detached worker all read."""
     from .config import load_settings, save_settings
+    if not isinstance(on, bool):
+        raise ValueError('auto memory flag is a boolean')
     s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = bool(on)
-    save_settings(s)
-    return bool(on)
+    _project_entry(s, enc)['auto_memory'] = on
+    if save_settings(s) is False:
+        return False
+    return on
 
 
 def _toggle_auto(project_path, st, flash):

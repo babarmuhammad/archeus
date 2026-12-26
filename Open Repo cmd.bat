@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-set "CHOICE_FILE=%temp%\choice_claude.txt"
+set "CHOICE_FILE=%temp%\choice_claude_%RANDOM%%RANDOM%.txt"
 
 if exist "%CHOICE_FILE%" del "%CHOICE_FILE%"
 

@@ -7,6 +7,7 @@ of failure as the test run that once opened Notepad++ — which is why the block
 lives in conftest, on the spawn, and is asserted here.
 """
 
+import ntpath
 import os
 import re
 import sys
@@ -94,7 +95,9 @@ def test_the_suite_cannot_raise_a_real_notification(monkeypatch, tmp_path):
 def test_windows_uses_a_powershell_toast(monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', True)
     argv = notify.command('Memory updated', 'archeus')
-    assert argv[0] == 'powershell' and '-NoProfile' in argv
+    assert ntpath.isabs(argv[0]) and argv[0].lower().endswith(
+        os.path.join('v1.0', 'powershell.exe'))
+    assert '-NoProfile' in argv
     script = argv[-1]
     assert 'ToastNotificationManager' in script
     # an unregistered AppID is silently dropped by Windows, so the toast has to
@@ -115,7 +118,7 @@ def test_linux_uses_notify_send_when_present(monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', False)
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setattr(shutil, 'which', lambda n: '/usr/bin/notify-send')
-    assert notify.command('a', 'b')[0] == 'notify-send'
+    assert notify.command('a', 'b')[0] == '/usr/bin/notify-send'
     monkeypatch.setattr(shutil, 'which', lambda n: None)
     assert notify.command('a', 'b') is None       # no notifier: silence, not a crash
 

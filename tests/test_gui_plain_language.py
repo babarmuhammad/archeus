@@ -289,7 +289,8 @@ def test_the_notice_is_not_in_the_sentinel_itself():
     assert _cfg._MEMORY_START == '<!-- ARCHEUS:MEMORY:START -->'
 
 
-def test_the_tab_says_who_writes_each_block(acct, tmp_path):
+def test_the_tab_says_who_writes_each_block(acct, tmp_path, monkeypatch):
+    monkeypatch.setattr(gui_api, '_known_project', lambda raw: raw)
     proj = tmp_path / 'proj'
     proj.mkdir()
     (proj / 'CLAUDE.md').write_text(_md_with_every_block(), encoding='utf-8')

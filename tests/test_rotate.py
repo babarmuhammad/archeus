@@ -347,6 +347,8 @@ def test_rotation_resumes_the_conversation_and_forks_it(monkeypatch, tmp_path):
     open(store.transcript_path(folder, sid), 'w', encoding='utf-8').write('{}\n')
     monkeypatch.setattr(gui_api, '_folder', lambda c, e: folder)
     monkeypatch.setattr(gui_api, '_cfgdir_ok', lambda v: True, raising=False)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj), enc, None)])
 
     body = {'path': str(proj), 'enc': enc, 'sid': sid, 'cfgdir': str(cfg),
             'account': 'a', 'target_cfgdir': str(cfg), 'resume': True}

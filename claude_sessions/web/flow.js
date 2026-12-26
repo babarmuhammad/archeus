@@ -56,7 +56,8 @@ const sx = i => PAD + AX[i] * pxPer() - panX;
    whitespace. Lanes are centred for the same reason. */
 const TIER = { tool: -34, spawn: -34, result: 34, error: 34 };
 const laneTop = () => Math.max(TOP, (H - (LANES - 1) * ROW) / 2);
-const sy = e => laneTop() + (e.lane || 0) * ROW + (TIER[e.type] || 0);
+const tierOf = t => (Object.hasOwn(TIER, t) ? TIER[t] : 0);
+const sy = e => laneTop() + (e.lane || 0) * ROW + tierOf(e.type);
 
 function clampPan() {
   const span = TOTAL * pxPer() + PAD * 2;
@@ -107,7 +108,7 @@ function draw() {
     cx.strokeStyle = '#2b3550';
     cx.beginPath(); cx.moveTo(x + .5, 0); cx.lineTo(x + .5, H); cx.stroke();
     cx.fillStyle = '#6c7086'; cx.font = '11px system-ui';
-    cx.fillText((EVS[i].text || '').slice(0, 60), x + 6, H - 10);
+    cx.fillText(String(EVS[i].text || '').slice(0, 60), x + 6, H - 10);
   }
 
   // edges: along a lane, and from a tool call to the result that closed it
@@ -155,7 +156,8 @@ function draw() {
     // An assistant node's name is its MODEL, which the header already carries
     // once — labelling every one of them printed `claude-opus-5` across the
     // whole spine and said nothing. A result is named by the call above it.
-    const key = TIER[e.type] || 0, lab = LABEL[e.type] ? LABEL[e.type](e) : '';
+    const key = tierOf(e.type), raw = Object.hasOwn(LABEL, e.type) ? LABEL[e.type](e) : '';
+    const lab = raw ? String(raw) : '';
     if (lab && x - (lastLab[key] || -1e9) > 76) {
       lastLab[key] = x;
       cx.globalAlpha = on ? .8 : .18;
@@ -238,8 +240,8 @@ function fmtDur(s) {
   if (s < 3600) return Math.floor(s / 60) + 'm ' + p2(s % 60) + 's';
   return Math.floor(s / 3600) + 'h ' + p2(Math.floor(s % 3600 / 60)) + 'm';
 }
-const esc = s => String(s == null ? '' : s).replace(/[&<>]/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* The result that closed the call at `i`, if it is in the window a tool result
    can plausibly be — bounded, so a call that never returned costs a short scan
@@ -289,6 +291,10 @@ cv.addEventListener('pointerup', ev => {
   if (down && !down.moved) inspect(hit(ev));
   down = null;
 });
+cv.addEventListener('pointercancel', () => {
+  cv.classList.remove('drag');
+  down = null;
+});
 function hit(ev) {
   const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
   let best = null, bd = 14 * 14;
@@ -312,7 +318,10 @@ $('#scrub').addEventListener('input', () => {
   cur = +$('#scrub').value / 1000 * TOTAL; keepInView(); syncScrub(); draw();
 });
 addEventListener('keydown', ev => {
-  if (ev.key === ' ') { ev.preventDefault(); playing ? stop() : start(); }
+  const t = ev.target || {};
+  const ownsSpace = t.tagName === 'SELECT'
+    || (t.tagName === 'INPUT' && (t.type === 'checkbox' || t.type === 'radio'));
+  if (ev.key === ' ' && !ownsSpace) { ev.preventDefault(); playing ? stop() : start(); }
   if (ev.key === 'Escape') inspect(null);
 });
 addEventListener('resize', size);
@@ -325,8 +334,13 @@ $('#follow').addEventListener('change', () => {
   if ($('#follow').checked) poll = setInterval(tail, 1000);
   header();
 });
+/* One poll at a time: the server re-reads the transcript on every call, so a
+   long session can outlast the 1s interval, and a second request sent with the
+   same `since=` would append the same events again. */
+let tailing = false;
 async function tail() {
-  if (document.hidden) return;
+  if (document.hidden || tailing) return;
+  tailing = true;
   try {
     const r = await fetch(location.pathname + location.search + '&since=' + off,
       { headers: { 'Accept': 'application/json' } });
@@ -339,6 +353,7 @@ async function tail() {
     if (atEnd) { cur = TOTAL; keepInView(); }
     syncScrub(); header(); draw();
   } catch (e) { /* a poll that fails is a poll that retries in a second */ }
+  finally { tailing = false; }
 }
 
 function header() {

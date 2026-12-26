@@ -44,23 +44,26 @@ Five things worth knowing before changing this:
 import json
 import os
 import re
+import shutil
 import sys
+import threading
 import time
 
 from . import config as _c
 from . import jsonstore
 from . import plugins
 from . import proc
+from . import render
 
 #: `update_plugin` and `update_marketplaces` are NOT here: they are plugin
 #: mutations and live in `plugins.py` beside the other four, behind the one CLI
 #: seam that knows which binary and which verb this home takes. What stays is
 #: the READ half — `plugin_rows` compares, it does not write.
 __all__ = ['installed_version', 'install_mode', 'local_versions', 'released',
-           'status', 'update_claude', 'plugin_rows', 'updates_menu',
+           'status', 'cached_status', 'update_claude', 'plugin_rows', 'updates_menu',
            'self_installed', 'self_install_mode', 'self_released',
-           'self_status', 'update_self', 'update_notice', 'console_scripts',
-           'start_background_check', 'update_on_quit']
+           'self_status', 'update_self', 'download_update', 'update_notice', 'console_scripts',
+           'start_background_check', 'update_on_quit', 'restore_orphans']
 
 #: npm metadata for the published package. The `abbreviated` accept header keeps
 #: this ~100KB instead of ~15MB: the full document carries every version's
@@ -69,6 +72,10 @@ NPM_URL = 'https://registry.npmjs.org/@anthropic-ai/claude-code'
 NPM_ACCEPT = 'application/vnd.npm.install-v1+json'
 CACHE_TTL = 3600
 _TIMEOUT = 20
+#: a plain read after a failed fetch answers from the cache for this long. An
+#: offline registry otherwise costs the full _TIMEOUT on every page read.
+#: ponytail: one back-off for both feeds, no retry schedule; refresh=True bypasses it.
+FAIL_BACKOFF = 300
 
 #: archeus publishes to PyPI from every v* tag (.github/workflows/release.yml),
 #: so PyPI is both the release record AND the thing an update installs from —
@@ -97,18 +104,72 @@ def _self_cache_path():
     return os.path.join(_c.config_dir, 'archeus-self.json')
 
 
+def _read_cache(path):
+    """The cache document. A 'fetched' that is not a number reads as 0, which is
+    already expired, so a hand-edited timestamp refetches instead of raising."""
+    c = jsonstore.load(path, {})
+    if not isinstance(c.get('fetched'), (int, float)):
+        c['fetched'] = 0
+    return c
+
+
+_PRE_RANK = {'alpha': 0, 'beta': 1, 'rc': 2}
+
+
+def _part(p):
+    # no int() on an unbounded digit run: a registry string can carry one, and
+    # newer interpreters refuse a conversion of more than 4300 digits
+    return int(p) if len(p) <= 18 else 10 ** 18
+
+
+#: a release number, and nothing a registry could smuggle beside it
+_PLAIN = re.compile(r'[0-9]{1,6}(\.[0-9]{1,6}){1,3}'
+                    r'([-+.]?(alpha|beta|rc|a|b|dev|post)\.?[0-9]{0,6})?')
+NOT_PLAIN = 'no plain version in the answer'
+
+
+def plain(v):
+    """*v* when it is a plain version number, else ''."""
+    return v if isinstance(v, str) and len(v) <= 40 and _PLAIN.fullmatch(v) else ''
+
+
 def _ver_key(v):
-    return tuple(int(p) for p in re.findall(r'\d+', v)[:4] or [0])
+    core, *pre = re.split(r'-', v, maxsplit=1)
+    base = tuple(_part(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
+    if not pre:
+        return base
+    # a flat tuple cannot sort a pre-release below its release (a longer tuple
+    # is always greater), so its last release part steps down by half instead.
+    # The tag name ranks alpha < beta < rc before the numbers that follow it.
+    tag = re.match(r'[a-z]*', pre[0].lower()).group()
+    return (base[:-1] + (base[-1] - 0.5,) + (_PRE_RANK.get(tag, -1),)
+            + tuple(_part(p) for p in re.findall(r'\d+', pre[0])))
+
+
+#: (exe, mtime_ns), version. The updates menu asks on every redraw, and spawning
+#: `claude --version` each time is slow; an update rewrites the binary, so its mtime
+#: changes and the entry is never stale.
+_installed = None
 
 
 def installed_version():
     """'2.1.241', or '' when claude.exe is missing or does not answer."""
+    global _installed
     exe = _c.get_claude_exe()
     if not exe:
         return ''
+    try:
+        key = (exe, os.stat(exe).st_mtime_ns)
+    except OSError:
+        key = None
+    if key and _installed and _installed[0] == key:
+        return _installed[1]
     r = proc.run([exe, '--version'], timeout=60)
     m = re.search(r'\d+\.\d+\.\d+[\w.+-]*', (getattr(r, 'stdout', '') or ''))
-    return m.group(0) if m else ''
+    ver = m.group(0) if m else ''
+    if key and ver:
+        _installed = (key, ver)
+    return ver
 
 
 def install_mode():
@@ -141,32 +202,59 @@ def local_versions():
     return sorted(vs, key=_ver_key, reverse=True)
 
 
-def released(refresh=False):
+def _backing_off(cached):
+    t = cached.get('failed')
+    return isinstance(t, (int, float)) and 0 <= time.time() - t < FAIL_BACKOFF
+
+
+def _remember_failure(path, cached, err):
+    keep = dict(cached)
+    keep.setdefault('versions', [])
+    keep.update(failed=time.time(), error=err[:200])
+    jsonstore.save(path, keep)
+    return keep
+
+
+def released(refresh=False, strict=False):
     """{'latest','stable','versions'(newest first),'fetched','error'}.
 
     Served from an hourly disk cache; `refresh=True` forces the fetch. A failed
     fetch keeps the cached list and reports the error next to it, because a
-    stale answer with a note beats an empty screen.
+    stale answer with a note beats an empty screen. Plain reads do not retry a
+    failed fetch for FAIL_BACKOFF seconds.
     """
-    cached = jsonstore.load(_cache_path(), {})
-    fresh = (isinstance(cached, dict) and cached.get('versions')
-             and time.time() - float(cached.get('fetched') or 0) < CACHE_TTL)
+    cached = _read_cache(_cache_path())
+    fresh = (cached.get('versions')
+             and 0 <= time.time() - cached['fetched'] < CACHE_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
+    if not refresh and _backing_off(cached):
+        return dict(cached, error=cached.get('error', ''))
     # imported HERE, not at module level: urllib pulls ssl and http.client, and
     # this module is on the path of `archeus --version` and of the version
     # banner — neither of which fetches anything.
-    import urllib.error, urllib.request
+    import http.client, urllib.error, urllib.request
+    from . import netsafe
+    netsafe.install()
     try:
-        req = urllib.request.Request(NPM_URL, headers={'Accept': NPM_ACCEPT})
+        req = urllib.request.Request(
+            NPM_URL, headers={'Accept': NPM_ACCEPT, 'User-Agent': 'archeus'})
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        keep = dict(cached) if isinstance(cached, dict) else {}
-        keep.setdefault('versions', [])
+        if not isinstance(doc, dict):
+            raise ValueError('registry reply is not a JSON object')
+        tags = doc.get('dist-tags')
+        tags = tags if isinstance(tags, dict) else {}
+        # *strict*: refused as a failed fetch, so the last good answer stays
+        if strict and (not plain(tags.get('latest'))
+                       or tags.get('stable') and not plain(tags['stable'])):
+            raise ValueError(NOT_PLAIN)
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+        keep = _remember_failure(_cache_path(), cached, str(e))
         return dict(keep, error=str(e)[:200])
-    tags = doc.get('dist-tags') or {}
-    vs = sorted((doc.get('versions') or {}), key=_ver_key, reverse=True)
+    versions_doc = doc.get('versions')
+    versions_doc = versions_doc if isinstance(versions_doc, dict) else {}
+    vs = sorted(versions_doc, key=_ver_key, reverse=True)
     out = {'latest': str(tags.get('latest') or ''),
            'stable': str(tags.get('stable') or ''),
            'versions': vs[:60], 'fetched': time.time()}
@@ -193,6 +281,13 @@ def status(refresh=False):
             'target': target, 'versions': vs, 'local': local_versions(),
             'error': rel.get('error', ''),
             'fetched': rel.get('fetched', 0)}
+
+
+def cached_status():
+    """The Claude card's installed and latest versions from the disk cache
+    only: never fetches, so a GUI request thread cannot wait on npm."""
+    return {'installed': installed_version(),
+            'latest': _read_cache(_cache_path()).get('latest', '')}
 
 
 def update_claude(target=''):
@@ -230,10 +325,14 @@ def _source_version():
     """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
-        with open(os.path.join(root, 'pyproject.toml'), encoding='utf-8') as f:
-            m = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', f.read(), re.M)
+        with open(os.path.join(root, 'pyproject.toml'), encoding='utf-8-sig') as f:
+            text = f.read()
     except OSError:
         return ''
+    if re.search(r'^\[', text, re.M):
+        project = re.search(r'^\[project\][ \t]*$(.*?)(?=^\[|\Z)', text, re.M | re.S)
+        text = project.group(1) if project else ''
+    m = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', text, re.M)
     return m.group(1) if m else ''
 
 
@@ -327,10 +426,12 @@ def self_install_mode():
         raw = ''
     if raw:
         try:
-            if ((json.loads(raw).get('dir_info') or {}).get('editable')):
-                return 'checkout'                      # pip install -e .
+            direct = json.loads(raw)
         except ValueError:
-            pass
+            direct = None
+        info = direct.get('dir_info') if isinstance(direct, dict) else None
+        if isinstance(info, dict) and info.get('editable'):
+            return 'checkout'                          # pip install -e .
     try:
         loc = os.path.normcase(str(d.locate_file('')))
     except Exception:
@@ -344,29 +445,37 @@ def self_install_mode():
     return 'pip'
 
 
-def self_released(refresh=False):
+def self_released(refresh=False, strict=False):
     """{'latest','fetched','error'} for the published archeus, read from PyPI.
 
     Daily disk cache, and a failed fetch keeps the cached answer with the error
     beside it — the same contract as released(), for the same reason: a stale
     answer with a note beats an empty screen.
     """
-    cached = jsonstore.load(_self_cache_path(), {})
-    fresh = (isinstance(cached, dict) and cached.get('latest')
-             and time.time() - float(cached.get('fetched') or 0) < SELF_TTL)
+    cached = _read_cache(_self_cache_path())
+    fresh = (cached.get('latest')
+             and 0 <= time.time() - cached['fetched'] < SELF_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
-    import urllib.error, urllib.request     # see released(), same reason
+    if not refresh and _backing_off(cached):
+        return dict(cached, error=cached.get('error', ''))
+    import http.client, urllib.error, urllib.request     # see released(), same reason
     try:
         req = urllib.request.Request(
             PYPI_URL, headers={'Accept': 'application/json', 'User-Agent': 'archeus'})
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        keep = dict(cached) if isinstance(cached, dict) else {}
+        if not isinstance(doc, dict):
+            raise ValueError('PyPI reply is not a JSON object')
+        info = doc.get('info')
+        latest = info.get('version') if isinstance(info, dict) else None
+        if strict and not plain(latest):
+            raise ValueError(NOT_PLAIN)
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+        keep = _remember_failure(_self_cache_path(), cached, str(e))
         keep.setdefault('latest', '')
         return dict(keep, error=str(e)[:200])
-    out = {'latest': str((doc.get('info') or {}).get('version') or ''),
+    out = {'latest': str(latest or ''),
            'fetched': time.time()}
     jsonstore.save(_self_cache_path(), out)
     return dict(out, error='')
@@ -384,26 +493,66 @@ def self_status(refresh=False):
             'error': rel.get('error', ''), 'fetched': rel.get('fetched', 0)}
 
 
+_staged_this_run = False   # the TUI item downloaded a release in this run: it installs at quit
+_failure = None            # the failed-install note; None until the marker is first read
+
+
+def _newer_latest():
+    """The cached latest version when it is newer than this install, else ''. Disk only."""
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    cur = self_installed()
+    return latest if latest and cur and _ver_key(latest) > _ver_key(cur) else ''
+
+
+def _staged_latest():
+    """_newer_latest() when its release is downloaded, else ''."""
+    latest = _newer_latest()
+    return latest if latest and os.path.isdir(_staged_folder(latest)) else ''
+
+
+def _failed_note():
+    """The banner line for a failed install. The marker is read and removed once per
+    run, so the banner does not stat the file twice a second."""
+    global _failure
+    if _failure is None:
+        _failure = ''
+        path = _update_failed_path()
+        if os.path.isfile(path):
+            _failure = (f"  {_c.C_WARN}last archeus update failed{_c.C_RESET}  "
+                        f"{_c.C_DIM}(see {_update_log_path()}){_c.C_RESET}")
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    return _failure
+
+
 def update_notice():
-    """The one-line "archeus N is out" banner, or ''.
+    """The "archeus N is out" banner and the failed-install note, or ''.
 
     CACHE ONLY — never a fetch. `ui.menu()` re-polls `banner_fn()` every 0.5
     seconds, so a network call on this path would be a stall twice a second,
     which is the same rule `repos.state(refresh=False)` follows.
     """
+    failed = _failed_note()
     cached = jsonstore.load(_self_cache_path(), {})
     latest = str((cached or {}).get('latest') or '')
     cur = self_installed()
-    if not (latest and cur) or _ver_key(latest) <= _ver_key(cur):
-        return ''
-    mode = (_c.load_settings().get('auto_update') or 'notify')
-    tail = ('installing when you quit' if mode == 'auto'
-            else 'Updates ▸ Update archeus')
-    return (f"  {_c.C_WARN}archeus {latest} available{_c.C_RESET}  "
-            f"{_c.C_DIM}(you have {cur} — {tail}){_c.C_RESET}")
+    notice = ''
+    if latest and cur and _ver_key(latest) > _ver_key(cur):
+        mode = (_c.load_settings().get('auto_update') or 'notify')
+        if os.path.isdir(_staged_folder(latest)):
+            tail = ('downloaded, installs when you quit' if mode == 'auto' or _staged_this_run
+                    else 'downloaded — Updates ▸ Update archeus to install at quit')
+        else:
+            tail = 'Updates ▸ Update archeus'
+        notice = (f"  {_c.C_WARN}archeus {render.clean(latest)} available{_c.C_RESET}  "
+                  f"{_c.C_DIM}(you have {cur} — {tail}){_c.C_RESET}")
+    return '  '.join(x for x in (failed, notice) if x)
 
 
 _bg_started = False
+_bg_lock = threading.Lock()
 
 
 def start_background_check():
@@ -415,12 +564,12 @@ def start_background_check():
     is a no-op on every launch inside the day.
     """
     global _bg_started
-    import threading
     if (_c.load_settings().get('auto_update') or 'notify') == 'off':
         return
-    if _bg_started:
-        return
-    _bg_started = True
+    with _bg_lock:  # check and set in one step, so two launches never both fetch
+        if _bg_started:
+            return
+        _bg_started = True
 
     def _work():
         try:
@@ -428,24 +577,30 @@ def start_background_check():
         except Exception:
             pass          # a version check must never be why archeus misbehaves
 
-    threading.Thread(target=_work, daemon=True).start()
+    try:
+        threading.Thread(target=_work, daemon=True).start()
+    except RuntimeError:
+        with _bg_lock:
+            _bg_started = False
+        raise
 
 
 def update_on_quit():
-    """Called at exit: install a pending update when the user asked for that.
+    """Called at exit: install a release that is already downloaded, never download one.
 
-    Reads the cache only — the same discipline as update_notice(), and for a
-    stronger reason here: this runs during shutdown, where a hanging socket
-    would be an archeus that will not close.
+    Runs in auto mode, or when the TUI item downloaded a release in this run (owner
+    Q87). With nothing downloaded it does nothing: this runs during shutdown, where a
+    hanging socket would be an archeus that will not close.
     """
-    if (_c.load_settings().get('auto_update') or 'notify') != 'auto':
+    if (_c.load_settings().get('auto_update') or 'notify') != 'auto' and not _staged_this_run:
         return False, ''
-    if not update_notice():
+    # pipx stages nothing: its upgrade at quit still runs in the deferred worker
+    if not (_newer_latest() if self_install_mode() == 'pipx' else _staged_latest()):
         return False, ''
     return update_self(defer=True)
 
 
-def update_self(restart=False, defer=False, wait=0):
+def update_self(restart=False, defer=False):
     """(ok, message). Hands the upgrade to a detached, WINDOWLESS worker.
 
     By default the install happens NOW, with archeus still open: the worker
@@ -463,11 +618,6 @@ def update_self(restart=False, defer=False, wait=0):
     "Waiting for archeus to exit..." until the user quit — read, reasonably,
     as the update having hung. It is detached with its output in a log file.
 
-    *wait* (seconds) makes this call BLOCK on the worker and report what
-    actually happened, instead of reporting that a worker was started. Only
-    useful without *defer*, and only for a caller that can afford to wait — the
-    GUI job thread can, the TUI menu cannot.
-
     Both instructions travel in the ENVIRONMENT rather than in argv, so the
     command line stays exactly what __main__'s --self-update dispatch parses.
 
@@ -480,8 +630,20 @@ def update_self(restart=False, defer=False, wait=0):
     if not mode:
         return False, 'archeus is not an installed package — nothing to update'
     py = proc.python_exe()          # never pythonw: pip dies with no stdout
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
+        latest = ''                 # not a version: neither pinned nor announced
+    cur = self_installed()
+    # pip installs the version the banner names, not whatever PyPI serves later; but
+    # the update button works when current too, and a stale cache must not pin a downgrade
+    newer = latest and not (cur and _ver_key(latest) <= _ver_key(cur))
+    pin = SELF_PKG + ('==' + latest if newer else '')
     upgrade = (['pipx', 'upgrade', SELF_PKG] if mode == 'pipx' else
-               [py, '-m', 'pip', 'install', '-U', SELF_PKG])
+               [py, '-m', 'pip', 'install', '-U', pin])
+    if (restart or defer) and mode == 'pip' and latest and os.path.isdir(_staged_folder(latest)):
+        # the release download_update() already fetched: no network in the worker
+        upgrade = [py, '-m', 'pip', 'install', '--no-index', '--find-links',
+                   _staged_folder(latest), SELF_PKG + '==' + latest]
     # `-m claude_sessions`, not `-c <script>`: a script argument carrying
     # newlines or quotes is a quoting hazard on every platform. __main__
     # dispatches --self-update before it imports anything else, so the waiting
@@ -489,7 +651,6 @@ def update_self(restart=False, defer=False, wait=0):
     argv = ([py, '-m', 'claude_sessions', '--self-update',
              str(os.getpid() if (defer or restart) else 0)] + upgrade)
     env = dict(os.environ)
-    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
     env['ARCHEUS_UPDATE_TO'] = latest
     env['ARCHEUS_FREE'] = json.dumps(console_scripts())
     if restart:
@@ -505,6 +666,7 @@ def update_self(restart=False, defer=False, wait=0):
         # on python.exe would bring it back with one.
         env['ARCHEUS_RELAUNCH'] = json.dumps(
             [sys.executable, '-m', 'claude_sessions'] + tail)
+        env['ARCHEUS_UPDATE_FAILED'] = _update_failed_path()
     p, err = proc.spawn_detached(argv, env=env, log=_update_log_path())
     if not p:
         return False, err or 'could not start the update worker'
@@ -512,17 +674,45 @@ def update_self(restart=False, defer=False, wait=0):
         return True, 'Installing — archeus will close and come back'
     if defer:
         return True, 'Update staged — it installs when you close archeus'
-    if wait:
-        try:
-            rc = p.wait(timeout=wait)
-        except Exception:
-            return True, 'Still installing in the background — see the update log'
-        if rc:
-            return False, _last_update_error() or (
-                'the install failed — see %s' % _update_log_path())
-        return True, ('Installed %s — restart archeus to use it' % latest
-                      if latest else 'Installed — restart archeus to use it')
     return True, 'Installing in the background — restart archeus to use it'
+
+
+def _staged_folder(version):
+    return os.path.join(_c.config_dir, 'update-staging', version)
+
+
+def _update_failed_path():
+    return os.path.join(os.path.dirname(_update_log_path()), 'archeus-update-failed.txt')
+
+
+def download_update():
+    """Path of the staged archeus release and its dependencies, or None.
+
+    Changes nothing installed: pip only fetches the files into a `.partial`
+    folder under `update-staging`, renamed to the version's name when pip exits
+    0 with files in it, so a half download never looks ready. A folder already
+    staged for the cached version is reused.
+    """
+    # ponytail: pipx waits for the owner (design C6); `pipx runpip` download is unverified.
+    if self_install_mode() != 'pip':
+        return None
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
+        return None
+    final = _staged_folder(latest)
+    if os.path.isdir(final):
+        return final
+    part = final + '.partial'
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(os.path.dirname(final), exist_ok=True)
+    p = proc.run([proc.python_exe(), '-m', 'pip', 'download', SELF_PKG + '==' + latest,
+                  '-d', part, '--disable-pip-version-check'], timeout=900)
+    if (p is None or p.returncode or not os.path.isdir(part)
+            or not any(n.endswith(('.whl', '.tar.gz')) for n in os.listdir(part))):
+        shutil.rmtree(part, ignore_errors=True)
+        return None
+    os.replace(part, final)
+    return final
 
 
 def console_scripts():
@@ -532,9 +722,21 @@ def console_scripts():
     names out of the way, so it must not be able to name an interpreter. On
     POSIX nothing is locked and this is simply empty of effect.
     """
+    return [p for p in _own_script_paths() if os.path.isfile(p)]
+
+
+def _own_script_paths():
+    """Where this install's `<name>.exe` is, whether or not it is there now."""
     import shutil
+    # Only the scripts folder of THIS interpreter's install, the one pip
+    # rewrites. A pipx copy first on PATH is another install: renaming its
+    # script aside is never restored.
     out = []
     d = os.path.dirname(sys.executable or '')
+    here = 'Scripts' if os.name == 'nt' else 'bin'
+    # a venv keeps its python beside its scripts; a system install keeps them in a subfolder
+    scripts = os.path.normcase(
+        d if os.path.basename(d).lower() == here.lower() else os.path.join(d, here))
     for cand in (sys.argv[0] if sys.argv else '', shutil.which(SELF_PKG) or '',
                  os.path.join(d, SELF_PKG + '.exe'),
                  os.path.join(d, 'Scripts', SELF_PKG + '.exe')):
@@ -542,23 +744,24 @@ def console_scripts():
             continue
         cand = os.path.abspath(cand)
         if (os.path.basename(cand).lower() == SELF_PKG + '.exe'
-                and os.path.isfile(cand) and cand not in out):
+                and os.path.normcase(os.path.dirname(cand)) == scripts
+                and cand not in out):
             out.append(cand)
     return out
 
 
-def _last_update_error():
-    """The line pip failed on, for a message the user can act on. The log is the
-    worker's only voice — it has no console by design."""
+def restore_orphans():
+    """Start-up: put back our script when a dead update worker left only its `.old-<ts>`.
+
+    The worker moves the script aside before pip writes a new one. A worker
+    killed in between leaves archeus with no command, and only an update used
+    to put it back. Restores nothing when the script is in place, and never
+    raises: a failed restore must not stop start-up.
+    """
     try:
-        with open(_update_log_path(), encoding='utf-8', errors='replace') as f:
-            lines = [ln.strip() for ln in f.read().splitlines()[-40:] if ln.strip()]
-    except OSError:
-        return ''
-    for ln in reversed(lines):
-        if ln.startswith('ERROR') or 'Error' in ln or ln.startswith('Failed'):
-            return ln[:200]
-    return lines[-1][:200] if lines else ''
+        proc._restore_orphans(_own_script_paths(), _c.log.warning, min_age=proc.RUN_LIMIT)
+    except Exception:
+        _c.log.exception('startup: restoring an orphaned archeus script failed')
 
 
 # ── plugins ──────────────────────────────────────
@@ -607,7 +810,9 @@ def _marketplace_entries(cfg_dir=None):
     marketplace's own `.claude-plugin/marketplace.json`."""
     out = {}
     for mkt in plugins.known_marketplaces(cfg_dir):
-        root = mkt.get('path') or ''
+        root = mkt.get('path')
+        if not isinstance(root, str) or not root:
+            continue
         doc = plugins._read_json(
             os.path.join(root, '.claude-plugin', 'marketplace.json'), {})
         for e in (doc.get('plugins') or []) if isinstance(doc, dict) else []:
@@ -645,20 +850,27 @@ def _entry_version(entry):
 def _clone_head(root):
     """The marketplace clone's HEAD sha, 12 chars, read out of `.git` without
     running git — see plugin_rows for why running it is not an option."""
+    if not root:
+        return ''
     try:
-        head = open(os.path.join(root, '.git', 'HEAD'), encoding='utf-8').read().strip()
-    except OSError:
+        with open(os.path.join(root, '.git', 'HEAD'), encoding='utf-8-sig') as f:
+            head = f.read().strip()
+    except (OSError, UnicodeDecodeError):
         return ''
     if not head.startswith('ref:'):
         return head[:12]
     ref = head[4:].strip()
+    git = os.path.realpath(os.path.join(root, '.git'))
+    path = os.path.realpath(os.path.join(git, *ref.split('/')))
+    if not path.startswith(git + os.sep):
+        return ''
     try:
-        with open(os.path.join(root, '.git', *ref.split('/')), encoding='utf-8') as f:
+        with open(path, encoding='utf-8-sig') as f:
             return f.read().strip()[:12]
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
     try:
-        with open(os.path.join(root, '.git', 'packed-refs'), encoding='utf-8') as f:
+        with open(os.path.join(root, '.git', 'packed-refs'), encoding='utf-8-sig') as f:
             for line in f:
                 sha, _, name = line.strip().partition(' ')
                 if name == ref:
@@ -666,6 +878,10 @@ def _clone_head(root):
     except OSError:
         pass
     return ''
+
+
+def _is_sha(s):
+    return bool(re.fullmatch(r'[0-9a-fA-F]{7,40}', s))
 
 
 def _same_version(cur, avail, sha=''):
@@ -676,7 +892,7 @@ def _same_version(cur, avail, sha=''):
     if cur == avail or cur.lstrip('v') == avail.lstrip('v'):
         return True
     for a, b in ((cur, avail), (avail, cur), (sha, avail), (avail, sha)):
-        if a and b and len(a) >= 7 and b.startswith(a):
+        if _is_sha(a) and _is_sha(b) and b.lower().startswith(a.lower()):
             return True
     return False
 
@@ -711,15 +927,30 @@ def _models_row(mst):
     """One line for the model catalogue: how many, how fresh, or that the
     picker is running on the bundled floor."""
     if not mst['live']:
-        return (f"{_c.C_DIM}not fetched — the picker is showing "
-                f"archeus's bundled list{_c.C_RESET}")
-    age = mst['age']
-    when = ('just now' if age < 90 else
-            f"{int(age // 60)}m ago" if age < 5400 else
-            f"{int(age // 3600)}h ago" if age < 172800 else
-            f"{int(age // 86400)}d ago")
-    return (f"{mst['count']} from Anthropic across {mst['families']} families  "
-            f"{_c.C_DIM}(checked {when}){_c.C_RESET}")
+        row = (f"{_c.C_DIM}not fetched — the picker is showing "
+               f"archeus's bundled list{_c.C_RESET}")
+    else:
+        age = mst['age']
+        when = ('just now' if age < 90 else
+                f"{int(age // 60)}m ago" if age < 5400 else
+                f"{int(age // 3600)}h ago" if age < 172800 else
+                f"{int(age // 86400)}d ago")
+        row = (f"{mst['count']} from Anthropic across {mst['families']} families  "
+               f"{_c.C_DIM}(checked {when}){_c.C_RESET}")
+    if mst.get('error'):
+        row += f"  {_c.C_DIM}last check failed: {mst['error']}{_c.C_RESET}"
+    return row
+
+
+def _download_for_quit():
+    """The TUI item under pip: fetch the release now, install it when archeus quits."""
+    global _staged_this_run
+    folder = download_update()
+    if not folder:
+        return False, 'download failed — try again later'
+    _staged_this_run = True
+    return True, (f'archeus {os.path.basename(folder)} downloaded — '
+                  'installs when archeus quits')
 
 
 def updates_menu():
@@ -781,7 +1012,11 @@ def updates_menu():
         if not sel:
             return
         if sel == '__self__':
-            ok, msg = update_self()
+            if self_install_mode() == 'pip':
+                flash('Downloading archeus…', secs=0.4)
+                ok, msg = _download_for_quit()
+            else:
+                ok, msg = update_self()
             flash(msg, ok=ok, secs=4)
         elif sel == '__check__':
             refresh = True

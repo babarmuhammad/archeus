@@ -29,7 +29,8 @@ import smoke_gui                                    # noqa: E402
 from claude_sessions import gui                     # noqa: E402
 from playwright.sync_api import sync_playwright     # noqa: E402
 
-OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'cluster.png')
+OUT = pathlib.Path(next((a for i, a in enumerate(sys.argv) if i > 0 and not a.startswith('--')
+                         and sys.argv[i - 1] != '--node'), 'cluster.png'))
 NODE = int(sys.argv[sys.argv.index('--node') + 1]) if '--node' in sys.argv else -1
 LINK = '--link' in sys.argv
 
@@ -91,21 +92,26 @@ LINK_FRAME = """(sel) => {
 
 srv = ThreadingHTTPServer(('127.0.0.1', smoke_gui.PORT), smoke_gui.H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-with sync_playwright() as pw:
-    br = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
-                                  '--enable-unsafe-swiftshader',
-                                  '--ignore-gpu-blocklist'])
-    pg = br.new_page(viewport={'width': 1100, 'height': 1100})
-    pg.on('pageerror', lambda e: print('PAGE ERROR:', e))
-    pg.goto(f'http://127.0.0.1:{smoke_gui.PORT}/?k={gui.TOKEN}')
-    pg.wait_for_function("window.STAGE!==undefined", timeout=15000)
-    pg.evaluate("ST.world='graph';applyTheme(ST.theme)")
-    pg.wait_for_timeout(1500)
-    pg.evaluate("setZen(true)")
-    pg.wait_for_timeout(1500)
-    print(pg.evaluate(LINK_FRAME if LINK else FRAME, NODE))
-    pg.wait_for_timeout(3000)
-    pg.screenshot(path=str(OUT))
-    br.close()
-srv.shutdown()
+try:
+    with sync_playwright() as pw:
+        br = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader',
+                                      '--enable-unsafe-swiftshader',
+                                      '--ignore-gpu-blocklist'])
+        try:
+            pg = br.new_page(viewport={'width': 1100, 'height': 1100})
+            pg.on('pageerror', lambda e: print('PAGE ERROR:', e))
+            pg.goto(f'http://127.0.0.1:{smoke_gui.PORT}/?k={gui.TOKEN}')
+            pg.wait_for_function("window.STAGE!==undefined", timeout=15000)
+            pg.evaluate("ST.world='graph';applyTheme(ST.theme)")
+            pg.wait_for_timeout(1500)
+            pg.evaluate("setZen(true)")
+            pg.wait_for_timeout(1500)
+            print(pg.evaluate(LINK_FRAME if LINK else FRAME, NODE))
+            pg.wait_for_timeout(3000)
+            pg.screenshot(path=str(OUT))
+        finally:
+            br.close()
+finally:
+    srv.shutdown()
+    srv.server_close()
 print('wrote', OUT)

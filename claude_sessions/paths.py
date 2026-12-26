@@ -20,11 +20,16 @@ def encode_component(name):
 def resolve_dir(raw):
     """Absolute existing directory, or ''. The single validator for any path that
     arrives from a request body before it becomes a subprocess `cwd`."""
-    raw = (raw or '').strip()
+    raw = raw.strip() if isinstance(raw, str) else ''
     if not raw:
         return ''
     cand = os.path.abspath(os.path.expandvars(os.path.expanduser(raw)))
     return cand if os.path.isdir(cand) else ''
+
+
+def _is_root(p):
+    p = os.path.abspath(p)
+    return os.path.dirname(p) == p
 
 
 def path_from_transcripts(folder, max_files=3, max_lines=40):
@@ -35,12 +40,14 @@ def path_from_transcripts(folder, max_files=3, max_lines=40):
     — and for a UNC path it fails outright: `\\\\server\\share\\P` encodes to
     `--server-share-P`, whose leading '--' makes the drive-letter split below
     yield an empty drive. Reading the recorded value is both exact and cheaper
-    than the recursive directory walk it replaces."""
+    than the recursive directory walk it replaces. A filesystem root is never a
+    project: a known project at D:\\ would make the whole drive one."""
     from . import transcripts
     for n in transcripts.session_files(folder, limit=max_files):
         for obj in transcripts.iter_json(os.path.join(folder, n), limit=max_lines):
             cwd = obj.get('cwd')
-            if cwd and os.path.isdir(cwd):
+            if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) \
+                    and not _is_root(cwd):
                 return cwd
     return None
 
@@ -78,7 +85,8 @@ def find_actual_path(encoded, max_depth=8, folder=None):
             mtime = None
         hit = _path_cache.get(folder)
         if hit and mtime is not None and hit[0] == mtime \
-                and (hit[1] is not None or time.time() - hit[2] < _MISS_TTL):
+                and (os.path.isdir(hit[1]) if hit[1] is not None
+                     else time.time() - hit[2] < _MISS_TTL):
             return hit[1]
         got = path_from_transcripts(folder) or _walk_for(encoded, max_depth)
         if mtime is not None:
@@ -87,10 +95,14 @@ def find_actual_path(encoded, max_depth=8, folder=None):
     return _walk_for(encoded, max_depth)
 
 
+#: a wide tree with many prefix matches must not turn the fallback into a long scan
+WALK_MAX_DIRS = 2000
+
+
 def _walk_for(encoded, max_depth=8):
     # Fallback only — the transcript's own `cwd` above is exact, and this walk
     # is guesswork against a lossy encoding. Where it STARTS is the only
-    # platform-specific part: 'D--Claude' names a drive, '-home-mab-proj' names
+    # platform-specific part: 'D--Claude' names a drive, '-home-<user>-proj' names
     # the root.
     if os.name == 'nt':
         if '--' not in encoded:
@@ -108,25 +120,33 @@ def _walk_for(encoded, max_depth=8):
     if not os.path.exists(base):
         return None
 
+    budget = [WALK_MAX_DIRS]
+
     def match(current, remaining, depth):
         if not remaining:
             return current
-        if depth > max_depth:
+        if depth > max_depth or budget[0] <= 0:
             return None
+        budget[0] -= 1
         try:
             subdirs = [d for d in os.listdir(current)
                        if os.path.isdir(os.path.join(current, d))]
         except (PermissionError, OSError):
             return None
         rem_l = fold(remaining)
+        found = []
         for subdir in subdirs:
             enc = fold(encode_component(subdir))
             if enc == rem_l:
-                return os.path.join(current, subdir)
-            if rem_l.startswith(enc + '-'):
+                found.append(os.path.join(current, subdir))
+            elif rem_l.startswith(enc + '-') and len(remaining) > len(enc) + 1:
                 r = match(os.path.join(current, subdir), remaining[len(enc)+1:], depth+1)
                 if r:
-                    return r
-        return None
+                    found.append(r)
+        # two folders that encode alike ("my app", "my-app") are the same answer
+        # to the encoded name, and the walk cannot tell them apart: no answer
+        return found[0] if len(found) == 1 else None
 
+    if not rest:            # 'D--' and '-' name the filesystem root: never a project
+        return None
     return match(base, rest, 0)

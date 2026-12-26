@@ -44,9 +44,9 @@ def _scan_vendor():
     no path arithmetic is needed and none can be got wrong."""
     if not _VENDOR.is_dir():
         return {}
-    out = {}
+    out, root = {}, _VENDOR.resolve()
     for p in sorted(_VENDOR.rglob("*")):
-        if not p.is_file():
+        if not p.is_file() or not p.resolve().is_relative_to(root):   # a planted link out
             continue
         rel = p.relative_to(_VENDOR).as_posix()
         out[rel] = p

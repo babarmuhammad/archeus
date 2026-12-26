@@ -100,7 +100,7 @@ def test_a_hand_written_rules_file_is_never_touched(tmp_path):
     mine.write_text('# ours\nnever delete me\n', encoding='utf-8')
     # a stale generated one, which SHOULD be pruned
     stale = rules / 'archeus-mem-gone.md'
-    stale.write_text('# old unit\n', encoding='utf-8')
+    stale.write_text('---\ndescription: "archeus memory: svc/gone"\npaths:\n  - "gone/**"\n---\n# old unit\n', encoding='utf-8')
     before = mine.read_bytes()
 
     memrules.sync_rules(str(p), str(tmp_path / 'folder'), _mem())
@@ -240,7 +240,7 @@ def test_every_runner_reads_the_same_per_project_flag(tmp_path, monkeypatch):
 
     memhub.set_auto_memory(enc, True)                 # the TUI control
     assert memory.auto_enabled(actual, enc) is True   # …seen by the schedulers
-    assert [p for p, _f, _e in gui_api._auto_projects()] == [actual]
+    assert [p for p, _f, _e, _c in gui_api._auto_projects()] == [actual]
 
     memhub.set_auto_memory(enc, False)
     assert memory.auto_enabled(actual, enc) is False
@@ -288,7 +288,7 @@ def test_the_gui_asks_the_same_question_the_tui_does(tmp_path, monkeypatch):
     actual, enc, folder, _ = sb.add_project('alpha')
     started = []
     monkeypatch.setattr(gui_api, '_refresh_async',
-                        lambda p, f, auto_cap=6: started.append((p, auto_cap)))
+                        lambda p, f, auto_cap=6, cfgdir=None: started.append((p, auto_cap)))
     monkeypatch.setattr(memory, 'is_stale', lambda *a, **k: True)
 
     memhub.set_auto_memory(enc, True)
@@ -507,7 +507,11 @@ def test_a_pass_stamps_the_clock_the_next_start_reads(monkeypatch):
     try:
         gui_api.start_auto_memory_scheduler()
         assert ran.wait(5), 'no pass ran with no stamp on disk'
-        _t.sleep(0.2)
+        # the stamp is written after the pass returns, on the loop thread: wait
+        # for that write itself, not for a guessed delay that loaded runs miss
+        deadline = _t.time() + 5
+        while gui_api._last_pass() <= before and _t.time() < deadline:
+            _t.sleep(0.01)
         assert gui_api._last_pass() > before, 'the pass left no stamp behind'
     finally:
         gui_api.stop_auto_memory_scheduler()

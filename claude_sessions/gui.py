@@ -30,18 +30,23 @@ user's own browser history carrying a secret that dies with the process, which
 is the cheaper half of the trade against giving it to anyone who asks.
 """
 
+import contextlib
 import hmac
+import http.client
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 from . import config as _c
+from . import proc as _proc
 from . import themes as _themes
 from . import session_menu as _session_menu
 from .config import (load_settings, save_settings,
@@ -85,7 +90,7 @@ def list_projects():
                     'last_active': format_age(g['mtime']).strip(),
                     'accounts': [names.get(d, os.path.basename(d)) for d in dirs],
                     'primary_cfgdir': dirs[0],
-                    'auto_memory': bool((pd.get(enc) or {}).get('auto_memory')),
+                    'auto_memory': (pd.get(enc) or {}).get('auto_memory') is True,
                     # archived out of the lists, not off the disk — the sidebar
                     # filters on this and the TUI reads the same flag
                     'hidden': enc in hidden,
@@ -127,7 +132,7 @@ def list_sessions(encoded):
                         'count': count, 'account': acct_name,
                         'cfgdir': cfgdir, 'tokens': tokens, 'provider': provider})
     out.sort(key=lambda r: r['mtime'], reverse=True)
-    return out
+    return _harnesses.with_home_keys(out)
 
 
 def _harness_payload():
@@ -141,13 +146,16 @@ def _harness_payload():
     out = []
     for hid in harnesses.ids():
         d = harnesses.descriptor(hid)
+        homes = [home for h, home in harnesses._homes() if h == hid]
         out.append({
             'id': hid,
             'label': d['label'],
             'available': bool(harnesses.exe(hid)),
             # can it run archeus's own headless calls (memory, lessons, gen)
             'headless': hid == harnesses.DEFAULT or bool(d.get('headless_argv')),
-            'homes': [home for h, home in harnesses._homes() if h == hid],
+            'homes': homes,
+            # the key the page compares each home by (harnesses.home_key), one per home
+            'home_keys': {home: harnesses.home_key(home) for home in homes},
             'caps': {k: list(harnesses.cap(hid, k)) for k in harnesses.CAPS},
         })
     return out
@@ -216,12 +224,22 @@ def _clean_profile(body, prev=None):
     raw = body.get('failover_models')
     if isinstance(raw, str):
         raw = raw.replace(',', '\n').split('\n')
+    if raw is not None and not isinstance(raw, list):
+        raise BadRequest('failover_models must be a list or a string')
+    try:
+        context_tokens = max(0, min(10_000_000, int(body.get('context_tokens') or 0)))
+    except (TypeError, ValueError):
+        raise BadRequest('context_tokens must be a number')
+    base = _url(body.get('base_url'), 'Base URL')
+    if base.lower().endswith('/v1'):
+        # the client adds /v1 itself; a base ending in it forwards /v1/v1/...
+        raise BadRequest('Base URL must be the host root, without the trailing /v1')
     prof = _c.new_profile(
-        id=str(body.get('id') or prev.get('id') or ''),
+        id=str(prev.get('id') or body.get('id') or ''),
         name=name, kind=kind,
-        base_url=_url(body.get('base_url'), 'Base URL'),
+        base_url=base,
         model=str(body.get('model') or '').strip()[:120],
-        context_tokens=max(0, min(10_000_000, int(body.get('context_tokens') or 0))),
+        context_tokens=context_tokens,
         tool_search=bool(body.get('tool_search')),
         gateway_kind=gw_kind,
         gateway_target_base_url=_url(body.get('gateway_target_base_url'),
@@ -232,8 +250,10 @@ def _clean_profile(body, prev=None):
         # would strand the session already talking to it
         port=int(prev.get('port') or 0),
     )
-    for k in _PROFILE_SECRETS:
-        prof[k] = str(body.get(k) or '').strip() or prev.get(k, '')
+    # a stored key goes with the URL it was saved for: on a new URL it is cleared, never sent
+    for k, url in (('api_key', 'base_url'), ('gateway_target_api_key', 'gateway_target_base_url')):
+        same_url = prof[url] == str(prev.get(url) or '').rstrip('/')
+        prof[k] = str(body.get(k) or '').strip() or (prev.get(k, '') if same_url else '')
     return prof
 
 
@@ -247,14 +267,11 @@ def _api_provider_save(q, body):
     prof = _clean_profile(body, prev)
     if not prof['port']:
         prof['port'] = _c.free_profile_port(s)
-    if prev:
-        s['providers'] = [prof if p['id'] == prof['id'] else p for p in existing]
-    else:
-        if len(existing) >= 12:
-            raise BadRequest('12 provider profiles is already more than anyone needs')
-        s['providers'] = existing + [prof]
-        if not s.get('provider_active'):
-            s['provider_active'] = prof['id']
+    if not prev and len(existing) >= 12:
+        raise BadRequest('12 provider profiles is already more than anyone needs')
+    _c.put_provider(s, prof['id'], prof)
+    if not prev and not s.get('provider_active'):
+        s['provider_active'] = prof['id']
     save_settings(s)
     return {'ok': True, 'id': prof['id']}
 
@@ -268,9 +285,9 @@ def _api_provider_delete(q, body):
     reappear the moment an id was reused."""
     pid = str(body.get('id') or '')
     s = load_settings()
-    s['providers'] = [p for p in _c.provider_profiles(s) if p['id'] != pid]
+    _c.put_provider(s, pid, None)
     for k in ('provider_active', 'headless_provider_id'):
-        if s.get(k) == pid:
+        if str(s.get(k) or '') == pid:
             s[k] = ''
     save_settings(s)
     return {'ok': True}
@@ -299,8 +316,10 @@ def state_payload():
                                        s.get('extract_model', ''))
     return {
         'projects': list_projects(),
-        'recent': recent,
-        'accounts': [{'name': n, 'dir': d} for n, d in all_config_dirs()],
+        'recent': _harnesses.with_home_keys(recent),
+        'accounts': [{'name': r['name'], 'dir': r['cfgdir'], 'key': r['cfgdir_key']}
+                     for r in _harnesses.with_home_keys(
+                         [{'name': n, 'cfgdir': d} for n, d in all_config_dirs()])],
         'active_cfgdir': _c.config_dir,
         'options': {
             # LIVE roster (models.py), floor-backed. The three saved pins ride
@@ -330,8 +349,6 @@ def state_payload():
                      'max_thinking': s.get('default_max_thinking', ''),
                      'subagent_model': s.get('default_subagent_model', '')},
         'ui_mode': s.get('ui_mode', 'tui'),
-        'editor': s.get('editor', ''),
-        'claude_exe': s.get('claude_exe', ''),
         'claude_config_dir': s.get('claude_config_dir', ''),
         'headless_budget_usd': s.get('headless_budget_usd', 0),
         'memory_budget': s.get('memory_budget', 600),
@@ -346,8 +363,8 @@ def state_payload():
         # readable by anything that reaches the page, and a key that is never
         # sent cannot be read back out of it.
         'providers': [_public_profile(p) for p in _c.provider_profiles(s)],
-        'provider_active': s.get('provider_active', ''),
-        'headless_provider_id': s.get('headless_provider_id', ''),
+        'provider_active': str(s.get('provider_active') or ''),
+        'headless_provider_id': str(s.get('headless_provider_id') or ''),
         'headless_harness': s.get('headless_harness', ''),
         'headless_harness_model': s.get('headless_harness_model', ''),
         # Which agent CLI each account belongs to, and what that CLI can do.
@@ -361,8 +378,8 @@ def state_payload():
         # the terminal UI has to open on the same default.
         'launch_targets': _harnesses.launch_targets(),
         'launch_default': _harnesses.default_target(),
-        'harnesses_disabled': list(s.get('harnesses_disabled') or []),
-        'providers_disabled': list(s.get('providers_disabled') or []),
+        'harnesses_disabled': _harnesses._name_list(s.get('harnesses_disabled')),
+        'providers_disabled': _harnesses._name_list(s.get('providers_disabled')),
         'theme': s.get('theme', 'default'),
         'motion': _motion_level(s),
         # 0 = never dragged; the CSS default stays in charge
@@ -371,7 +388,7 @@ def state_payload():
         # '' = wear whatever skin the selected palette names as its default
         'skin': s.get('skin', ''),
         # '' = classic mode (palette x skin). A name = that world, locked.
-        'world': s.get('world', '') if s.get('world') in _themes.WORLDS else '',
+        'world': s['world'] if isinstance(s.get('world'), str) and s['world'] in _themes.WORLDS else '',
         'stage': _stage_tier(s),
         # 0 = follow whatever the look asks for; 40..100 = an explicit override
         'surface': _surface(s),
@@ -487,13 +504,15 @@ def launch_session(path, encoded, choice, opts, want_pid=False):
     and stopping it from outside means ending that process tree. The default
     shape is unchanged so the two existing callers stay as they are."""
     from .main import build_launch_command
-    from .paths import resolve_dir
+    from .gui_api import known_repo_dir
     # `path` arrives in a request body and becomes a subprocess cwd; validate
     # before spawning, not after.
     def _out(ok, err, pid=0):
         return (ok, err, pid) if want_pid else (ok, err)
-    if not resolve_dir(path):
+    resolved = known_repo_dir(path)
+    if not resolved:
         return _out(False, 'not a directory: %s' % (path or '(empty)'))
+    path = resolved
     try:
         args, env, proj_folder = build_launch_command(path, encoded, choice, opts)
     except RuntimeError as e:
@@ -532,13 +551,59 @@ def rename_session(encoded, cfgdir, sid, name):
 #: browser history. Tests read this rather than hardcoding a value.
 TOKEN = secrets.token_urlsafe(24)
 
+#: a socket read or write that stalls this long drops the connection, so a client
+#: that stops mid-request cannot hold one of the MAX_CONNECTIONS slots forever
+REQUEST_TIMEOUT_S = 30.0
+#: total time from accept until a request is dispatched (request line, headers,
+#: body). A per-read timeout alone is reset by every byte a drip client sends.
+REQUEST_DEADLINE_S = 10.0
+#: most of a refused POST body read before any auth check; a larger one closes the
+#: connection after the refusal, so an unauthenticated peer cannot pin a thread on it
+REFUSE_DRAIN = 64 * 1024
+
+
+def _refuse_constant(token):
+    """json.loads takes NaN and Infinity by default, and int(Infinity) is an
+    OverflowError that the handlers do not map, so it came back as a 500."""
+    raise ValueError('non-finite number not accepted: %s' % token)
+
 
 class _Handler(BaseHTTPRequestHandler):
+    timeout = REQUEST_TIMEOUT_S
+
     def log_message(self, *a):   # silence per-request stderr noise
         pass
 
+    def setup(self):
+        super().setup()
+        self._deadline = threading.Timer(REQUEST_DEADLINE_S, self._cut)
+        self._deadline.daemon = True
+        self._deadline.start()
+
+    def _cut(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def finish(self):
+        self._deadline.cancel()
+        super().finish()
+
+    def _single(self, name):
+        """The one value of a guarded header, '' when absent, None when it is sent
+        more than once: a repeated copy is refused whichever one a reader would pick."""
+        vals = self.headers.get_all(name) or ['']
+        return vals[0] if len(vals) == 1 else None
+
     def _send(self, code, body, ctype='application/json', cache=None):
-        data = body if isinstance(body, bytes) else json.dumps(body).encode('utf-8')
+        if isinstance(body, bytes):
+            data = body
+        else:
+            try:
+                data = json.dumps(body, allow_nan=False).encode('utf-8')
+            except ValueError:          # a NaN or Infinity is not JSON: refuse, never write it
+                code, data = 500, b'{"error":"the reply held a non-finite number"}'
         self.send_response(code)
         self.send_header('Content-Type', f'{ctype}; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
@@ -564,10 +629,28 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             left -= len(chunk)
 
+    def _refuse_unframed(self, code, body):
+        """Refuse a POST whose body has no usable length, so its end is unknown: take
+        what the peer sends (at most REFUSE_DRAIN, 1 s idle) before the reply. Closing
+        with bytes unread resets the connection on Windows and the client loses the
+        refusal, the same race _refuse drains against."""
+        self.close_connection = True
+        self.connection.settimeout(1.0)
+        try:
+            left = REFUSE_DRAIN
+            while left > 0:
+                chunk = self.rfile.read1(left)
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except OSError:
+            pass
+        self._send(code, body)
+
     def _host_ok(self):
         """A DNS-rebound request reaches us with the attacker's hostname in Host
         — this is the check that stops it. Runs even on the unguarded routes."""
-        host = (self.headers.get('Host') or '').strip().lower()
+        host = (self._single('Host') or '').strip().lower()
         port = self.server.server_address[1]
         return host in ('127.0.0.1:%d' % port, 'localhost:%d' % port,
                         '[::1]:%d' % port)
@@ -581,10 +664,12 @@ class _Handler(BaseHTTPRequestHandler):
         them) and fatal here, because the SPA's own fetch() sends both. So this
         is an allowlist rather than a rejection: same-origin only."""
         port = self.server.server_address[1]
-        sfs = self.headers.get('Sec-Fetch-Site')
-        if sfs and sfs not in ('same-origin', 'none'):
+        sfs = self._single('Sec-Fetch-Site')
+        if sfs is None or (sfs and sfs not in ('same-origin', 'none')):
             return False
-        org = self.headers.get('Origin')
+        org = self._single('Origin')
+        if org is None:
+            return False
         return not org or org.lower() in (
             'http://127.0.0.1:%d' % port, 'http://localhost:%d' % port)
 
@@ -596,20 +681,37 @@ class _Handler(BaseHTTPRequestHandler):
         return hmac.compare_digest(str(got or '').encode('latin-1', 'replace'),
                                    TOKEN.encode('latin-1'))
 
+    def _refuse(self, code, body):
+        """A refusal. A POST's declared body is read first: a reply sent with bytes
+        still unread resets the connection on Windows, and the client then never
+        sees the refusal (the same reason proxy_base.deny drains)."""
+        if self.command == 'POST':
+            lengths = self.headers.get_all('Content-Length') or []
+            digits = lengths[0].strip() if len(lengths) == 1 else ''
+            if digits.isascii() and digits.isdigit() and len(digits) <= 12:    # no int() on an unbounded digit run
+                n = int(digits)
+                self._drain(min(n, REFUSE_DRAIN))
+                if n > REFUSE_DRAIN:
+                    self.close_connection = True
+            elif digits:
+                self.close_connection = True
+        self._send(code, body)
+
     def _guard(self):
         """Reject anything a cross-origin page could send (see module doc)."""
         if not self._host_ok():
-            self._send(403, {'error': 'bad host'})
+            self._refuse(403, {'error': 'bad host'})
             return False
         if not self._fetch_metadata_ok():
-            self._send(403, {'error': 'cross-site request'})
+            self._refuse(403, {'error': 'cross-site request'})
             return False
-        if not self._token_ok(self.headers.get('X-Archeus')):
-            self._send(403, {'error': 'missing or bad X-Archeus header'})
+        if not self._token_ok(self._single('X-Archeus')):
+            self._refuse(403, {'error': 'missing or bad X-Archeus header'})
             return False
         return True
 
     def do_GET(self):
+        self._deadline.cancel()
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if not self._host_ok():
@@ -677,14 +779,17 @@ class _Handler(BaseHTTPRequestHandler):
         except gui_api.BadRequest as e:
             self._send(400, {'error': str(e)})
             return
+        except gui_api.Conflict as e:
+            self._send(409, e.body)
+            return
         except ValueError as e:
             # store.project_folder rejecting a name that could not have come
             # from the encoder is the caller's fault, not ours
             self._send(400, {'error': str(e)})
             return
-        except Exception as e:
+        except Exception:
             _c.log.exception('gui api %s %s failed', verb, path)
-            self._send(500, {'error': str(e)})
+            self._send(500, {'error': 'internal error (see archeus log)'})
             return
         dt = time.time() - t0
         if dt > 0.5:
@@ -739,9 +844,11 @@ class _Handler(BaseHTTPRequestHandler):
     def _serve_graph(self, q):
         try:
             from . import connections
+            from .gui_api import known_project_dir
             path, enc = q.get('path', ''), q.get('enc', '')
-            if not path or not os.path.isdir(path):
-                self._send(400, {'error': 'path is not a directory'})
+            path = known_project_dir(path)
+            if not path:
+                self._send(400, {'error': 'path is not a known project folder'})
                 return
             if enc and (os.sep in enc or '/' in enc or enc in ('.', '..')):
                 self._send(400, {'error': 'bad enc'})
@@ -754,8 +861,11 @@ class _Handler(BaseHTTPRequestHandler):
                 mem = None
             self._send(200, connections.render_html(g, memory=mem).encode('utf-8'),
                        ctype='text/html')
-        except Exception as e:
-            self._send(500, {'error': str(e)})
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+        except Exception:
+            _c.log.exception('gui /graph failed')
+            self._send(500, {'error': 'internal error (see archeus log)'})
 
     def _serve_flow(self, q):
         """One session as a flow graph.
@@ -800,17 +910,23 @@ class _Handler(BaseHTTPRequestHandler):
                        .encode('utf-8'), ctype='text/html')
         except ValueError as e:
             self._send(400, {'error': str(e)})
-        except Exception as e:
+        except Exception:
             _c.log.exception('gui /flow failed')
-            self._send(500, {'error': str(e)})
+            self._send(500, {'error': 'internal error (see archeus log)'})
 
     def do_POST(self):
         if not self._guard():
             return
+        if self.headers.get_all('Transfer-Encoding'):
+            self._refuse_unframed(400, {'error': 'chunked or transfer-encoded body is not accepted'})
+            return
+        lengths = self.headers.get_all('Content-Length') or ['0']
         try:
-            n = int(self.headers.get('Content-Length', 0))
-        except Exception:
-            self._send(400, {'error': 'bad content-length'})
+            n = int(lengths[0]) if len(lengths) == 1 else -1
+        except ValueError:
+            n = -1
+        if n < 0:
+            self._refuse_unframed(400, {'error': 'bad content-length'})
             return
         if n > MAX_BODY:
             # Content-Length was trusted verbatim and read unbounded: one
@@ -826,10 +942,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(413, {'error': 'body too large'})
             return
         try:
-            body = json.loads(self.rfile.read(n) or b'{}')
+            body = json.loads(self.rfile.read(n) or b'{}', parse_constant=_refuse_constant)
         except Exception:
             self._send(400, {'error': 'bad json'})
             return
+        self._deadline.cancel()
         if not isinstance(body, dict):
             self._send(400, {'error': 'body must be a JSON object'})
             return
@@ -878,8 +995,19 @@ def _api_launch(q, body):
             'worktree': '', 'agent': '', 'agents_json': '', 'cfgdir': '',
             'max_thinking': '', 'subagent_model': '',
             'provider': '', 'provider_model': ''}
-    opts.update({k: str(v) for k, v in (body.get('opts') or {}).items()
-                 if k in opts})
+    raw_opts = body.get('opts') or {}
+    if not isinstance(raw_opts, dict):
+        from .gui_api import BadRequest
+        raise BadRequest('opts must be an object')
+    opts.update({k: str(v) for k, v in raw_opts.items() if k in opts})
+    from .gui_api import BadRequest, _cfgdir_ok
+    if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
+        raise BadRequest('not a known home folder')
+    from . import harnesses as _h
+    # perm and effort are validated by the harness builder on both the TUI and GUI paths
+    vocab = _h.of(opts['cfgdir'] or None)
+    if opts['sandbox'] and opts['sandbox'] not in vocab['sandboxes']:
+        raise BadRequest('unknown sandbox')
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),
                              body.get('choice', 'new'), opts)
     if not ok:
@@ -891,10 +1019,15 @@ def _api_launch(q, body):
 
 
 def _api_rename(q, body):
+    # cfgdir is the caller's, and store.project_folder joins it as given: this is
+    # the one cfgdir-consuming route on this surface that WRITES, so it takes the
+    # same two lines the launch route has (gui.py:1004-1006) before it gets there.
+    from .gui_api import BadRequest, _cfgdir_ok
+    if body.get('cfgdir') and not _cfgdir_ok(body['cfgdir']):
+        raise BadRequest('not a known home folder')
     ok = rename_session(body.get('enc', ''), body.get('cfgdir', ''),
                         body.get('sid', ''), body.get('name', ''))
     if not ok:
-        from .gui_api import BadRequest
         raise BadRequest('could not rename that session')
     return {'ok': True}
 
@@ -903,21 +1036,40 @@ def _api_rename(q, body):
 #: owner. A sixth hand-maintained table would be a copy of _DEFAULT_SETTINGS
 #: that falls behind it — `claude_config_dir` and the paths were accepted here
 #: and had no control for exactly that reason.
-_SETTING_KEYS = tuple(sorted(set(_c._DEFAULT_SETTINGS) - _c.INTERNAL_SETTINGS))
-
-#: settings that name a file or directory: refused when they do not exist, the
-#: way the TUI refuses them (ui.py), so a save cannot silently pin something
-#: broken and leave every launch failing with no clue why.
-#: Every harness's binary, not only Claude Code's: `harnesses.exe()` reads each
-#: descriptor's `exe_setting` as an override, so a Codex installed somewhere the
-#: globs do not reach was unfindable with no field to say where it is.
-_PATH_SETTINGS = {'editor': 'file', 'claude_exe': 'file',
-                  'codex_exe': 'file', 'pi_exe': 'file',
-                  'claude_config_dir': 'dir'}
+#: TUI only (owner decision Q220): the editor and every *_exe name a program
+#: that archeus later runs, so they are set in the TUI and never cross the GUI
+#: wire, in either direction.
+_TUI_ONLY_SETTINGS = ('editor', 'claude_exe', 'codex_exe', 'pi_exe')
+_SETTING_KEYS = tuple(sorted(set(_c._DEFAULT_SETTINGS) - _c.INTERNAL_SETTINGS
+                             - set(_TUI_ONLY_SETTINGS)))
 
 
+def _check_setting_type(k, v):
+    """A key whose default fixes a type (int, float, bool or str) refuses a value of
+    another type: stored as-is it breaks whatever reads it later. A None default
+    stays free-form. bool is refused for int and float, since it is an int here."""
+    want = type(_c._DEFAULT_SETTINGS[k])
+    if want not in (int, float, bool, str):
+        return
+    if want in (int, float):
+        ok = isinstance(v, (int, float) if want is float else int) and not isinstance(v, bool)
+    else:
+        ok = isinstance(v, want)
+    if not ok:
+        from .gui_api import BadRequest
+        raise BadRequest('%s must be %s' % (k, want.__name__))
+
+#: settings that name a directory: refused when it does not exist, the way the
+#: TUI refuses it (ui.py), so a save cannot silently pin something broken.
+_PATH_SETTINGS = {'claude_config_dir': 'dir'}
+
+
+@_c.edits_settings
 def _api_settings(q, body):
     from .gui_api import BadRequest
+    for k in _TUI_ONLY_SETTINGS:
+        if k in body:
+            raise BadRequest('%s is set in the TUI, not from the GUI' % k)
     s = load_settings()
     if body.get('ui_mode') in ('tui', 'gui'):
         s['ui_mode'] = body['ui_mode']
@@ -927,15 +1079,18 @@ def _api_settings(q, body):
             raise BadRequest('%s: no such %s — %s' % (k, kind, v[:120]))
     for k in _SETTING_KEYS:
         if k in body:
+            _check_setting_type(k, body[k])
             s[k] = body[k]
     # a dollar cap on archeus's own headless calls: its own owner because it
     # is the one float, and an unclamped one silently disables the cap
     if 'headless_budget_usd' in body:
         try:
-            s['headless_budget_usd'] = max(0.0, min(1000.0,
-                                                    float(body['headless_budget_usd'] or 0)))
+            budget = float(body['headless_budget_usd'] or 0)
         except (TypeError, ValueError):
             raise BadRequest('headless_budget_usd must be a number')
+        if not budget >= 0:
+            raise BadRequest('headless_budget_usd must be zero or more')
+        s['headless_budget_usd'] = min(1000.0, budget)
     # memory limits are read by the detached memory worker and bound what it
     # may SPEND, so they are clamped here rather than trusted off the wire.
     # 0/blank means "no cap", which the backend spells as None.
@@ -964,7 +1119,8 @@ def _api_settings(q, body):
     # api_key only overwritten when the user actually typed a new one — never
     # blanked by a settings-save round-trip that omits it because the frontend
     # never receives the raw key back to resubmit
-    save_settings(s)
+    if not save_settings(s):
+        return {'ok': False, 'error': 'settings.json could not be written; not saved'}
     # The rotation mode chip IS the switch for the StopFailure hook — a second
     # toggle for the mechanism that implements a policy is a second thing to get
     # out of step with it.
@@ -992,6 +1148,8 @@ MAX_DRAIN = 8 * 1024 * 1024
 #: ThreadingHTTPServer starts one thread per connection with no ceiling. The
 #: SPA opens a handful; anything past this is a client that has gone wrong.
 MAX_CONNECTIONS = 32
+#: Connections waiting up to 5 s for a slot; past this they are dropped at once.
+MAX_WAITERS = 64
 
 
 #: How to close the window, registered by whichever shell owns it and read by
@@ -1004,6 +1162,14 @@ QUIT_HOOK = None
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Same policy as proxy_base.Server: on Windows SO_REUSEADDR would let a local
+    # process take this port first, so the bind is exclusive instead.
+    allow_reuse_address = not sys.platform.startswith('win')
+
+    def server_bind(self):
+        if sys.platform.startswith('win'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, client_address):
         _c.log_request_error('gui', client_address)
@@ -1011,17 +1177,34 @@ class _Server(ThreadingHTTPServer):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._waiters = threading.BoundedSemaphore(MAX_WAITERS)
+        self._parked = 0
+        self._parked_lock = threading.Lock()
+
+    def _park(self, delta):
+        with self._parked_lock:
+            self._parked += delta
 
     def server_close(self):
         # The two background loops outlive the server otherwise: closing the
         # socket says nothing to a thread parked in a sleep.
+        # each stop on its own: one that raises, or whose module fails to import, must not skip the others
+        stops = []
         try:
-            from .gui_api import stop_auto_memory_scheduler
-            stop_auto_memory_scheduler()
-            from .usage import stop_background
-            stop_background()
+            from .gui_api import cancel_running_jobs, stop_auto_memory_scheduler
+            stops += [cancel_running_jobs, stop_auto_memory_scheduler]
         except Exception:
-            _c.log.exception('gui: stopping background loops failed')
+            _c.log.exception('gui: importing gui_api stops failed')
+        try:
+            from .usage import stop_background
+            stops.append(stop_background)
+        except Exception:
+            _c.log.exception('gui: importing usage stop failed')
+        for stop in stops:
+            try:
+                stop()
+            except Exception:
+                _c.log.exception('gui: stopping background loops failed')
         super().server_close()
 
     def process_request_thread(self, request, client_address):
@@ -1031,10 +1214,42 @@ class _Server(ThreadingHTTPServer):
             self._slots.release()
 
     def process_request(self, request, client_address):
-        if not self._slots.acquire(timeout=5):
+        # Runs on the accept thread: never wait here. A full house hands the
+        # connection to a waiter thread that keeps the old 5 s queue. A freed
+        # slot goes to a parked waiter first, or new arrivals starve it.
+        if not self._parked and self._slots.acquire(blocking=False):
+            self._start_request(request, client_address)
+        elif self._waiters.acquire(blocking=False):
+            self._park(1)
+            try:
+                threading.Thread(target=self._queue_request,
+                                 args=(request, client_address), daemon=True).start()
+            except BaseException:
+                self._park(-1)
+                self._waiters.release()     # no waiter thread, so its finally never releases
+                self.shutdown_request(request)
+                raise
+        else:
+            self.shutdown_request(request)      # past the waiter queue a connection is dropped, not given a thread
+
+    def _queue_request(self, request, client_address):
+        try:
+            got = self._slots.acquire(timeout=5)
+        finally:
+            self._park(-1)
+            self._waiters.release()
+        if not got:
             self.shutdown_request(request)
             return
-        super().process_request(request, client_address)
+        self._start_request(request, client_address)
+
+    def _start_request(self, request, client_address):
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.shutdown_request(request)
+            self._slots.release()   # no thread started, so its finally never releases
+            raise
 
 
 def make_server(port=0):
@@ -1062,27 +1277,277 @@ else:
         _shutil.which('chromium'), _shutil.which('chromium-browser')) if p)
 
 
+#: a second --gui waits this long for a first instance that has no url recorded yet
+_CLAIM_WAIT_S = 5.0
+#: a claim with no pid or url this young is a holder still writing it, not a stale one
+_CLAIM_WRITING_S = 5.0
+#: a busy holder can miss one probe of its page: a second probe this much later decides
+_PROBE_GAP_S = 2.0
+#: one probe of a recorded page waits this long; a page that still misses two probes gets
+#: a third at three times this (Q150)
+_PROBE_TIMEOUT_S = 0.5
+#: a refused claim older than this is named as safe to delete by hand (Q156); never removed here
+_GARBLED_HINT_S = 3600
+#: the claim this process holds while run_gui runs
+_CLAIM_PATH = None
+
+
+def _claim_path():
+    """`<ARCHEUS_HOME>/gui.claim`: one archeus GUI per home (Q113)."""
+    from archeus.infra import paths
+    return os.path.join(paths.archeus_home(), 'gui.claim')
+
+
+def _read_claim(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+class _ClaimRefused(Exception):
+    """A claim that proves neither a live nor a gone holder: start nothing, evict nothing.
+    holder_alive: the claim's pid is alive, so the 'safe to delete' hint must not be given."""
+
+    def __init__(self, msg, holder_alive=False):
+        super().__init__(msg)
+        self.holder_alive = holder_alive
+
+
+def _url_ok(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        u = urlparse(url)
+        port = u.port        # ValueError for a non-numeric or out-of-range port
+    except ValueError:
+        return False
+    # only the shape _record_url writes: anything else would be probed, fail, and evict a live holder
+    return u.scheme == 'http' and u.hostname == '127.0.0.1' and port is not None
+
+
+def _holder_verdict(rec, path):
+    """The one verdict both holder checks read: 'live', 'gone', 'silent' (a recorded
+    page that refuses; only the probes in _holder_gone can call it gone), or 'unknown'
+    (no stat, or a malformed url: not proof the holder is live, not proof it is gone)."""
+    pid = rec.get('pid')
+    # no pid: liveness is unknown, not 'gone' (a hand-edited or still-writing claim)
+    alive = _proc.pid_alive(pid) if pid is not None else None
+    if alive is False:
+        return 'gone'
+    if 'url' in rec and not _url_ok(rec['url']):
+        return 'unknown'
+    if rec.get('url'):
+        return 'live' if _answers(rec['url']) else 'silent'
+    if alive is not None:
+        return 'live'
+    if path is None:      # no claim file to stat: not proof either way
+        return 'unknown'
+    try:
+        return 'live' if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S else 'gone'
+    except OSError:
+        return 'unknown'
+
+
+def _take_claim(path, evicted=False):
+    """None when this process now holds the claim, else the live holder's record
+    ({} when the claim changed hands twice during this call, or a young empty claim is
+    still being written). Raises _ClaimRefused when the claim cannot be read or created,
+    or proves neither a live nor a gone holder (Q150). evicted: a stale claim was
+    evicted before this call, so the refusal says so instead of 'nothing evicted'."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tail = ('the stale claim was evicted and another one took its place' if evicted
+            else 'nothing evicted')
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                         | getattr(os, 'O_BINARY', 0), 0o600)
+        except FileExistsError:
+            rec = _read_claim(path)
+            if rec is None:
+                if not os.path.exists(path):
+                    continue
+                if _claim_is_writing(path):
+                    return {}     # a holder has just created it and is still writing it
+                raise _ClaimRefused(f'archeus GUI not started: claim {path} cannot be read, '
+                                    f'its holder is unknown; {tail}')
+            verdict = _holder_verdict(rec, path)
+            if verdict == 'unknown':
+                raise _ClaimRefused(f'archeus GUI not started: claim {path} has no usable pid '
+                                    f'or url, its holder is unknown; {tail}',
+                                    holder_alive=_proc.pid_alive(rec.get('pid')) is True)
+            if verdict != 'gone':
+                return rec
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+            continue
+        except OSError as e:
+            raise _ClaimRefused(f'archeus GUI not started: cannot create claim {path}: {e}') from e
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(json.dumps({'pid': os.getpid()}))
+        except OSError as e:
+            with contextlib.suppress(OSError):
+                os.unlink(path)     # the 0-byte file this call created
+            raise _ClaimRefused(f'archeus GUI not started: cannot write claim {path}: {e}') from e
+        return None
+    return {}
+
+
+def _claim_is_writing(path):
+    """A 0-byte claim this young: its holder created it and has not written the pid yet."""
+    try:
+        return os.path.getsize(path) == 0 and not _claim_older_than(path, _CLAIM_WRITING_S)
+    except OSError:
+        return False
+
+
+def _answers(url, timeout=None):
+    # A pid can be reused, and a port can pass to another program: the token url goes
+    # only to a loopback page that refuses an unauthenticated GET with archeus's own 403.
+    # AttributeError: a non-string url from a hand-edited claim
+    if timeout is None:
+        timeout = _PROBE_TIMEOUT_S     # read now, so a changed constant is honoured
+    try:
+        u = urlparse(url)
+        if u.hostname != '127.0.0.1':  # the hosts _url_ok accepts, and no others
+            return False
+        conn = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
+        try:
+            conn.request('GET', '/')
+            resp = conn.getresponse()
+            body = resp.read(4096)
+        finally:
+            conn.close()
+        return resp.status == 403 and json.loads(body).get('error') == 'missing or bad token'
+    except (OSError, ValueError, TypeError, AttributeError, http.client.HTTPException):
+        return False
+
+
+def _holder_gone(holder):
+    """A dead pid, or a recorded page that refuses two probes (_PROBE_GAP_S apart) and a
+    third at three times the timeout. Anything else is not gone."""
+    verdict = _holder_verdict(holder, None)
+    if verdict == 'silent':
+        time.sleep(_PROBE_GAP_S)
+        verdict = _holder_verdict(holder, None)
+    if verdict == 'silent':
+        time.sleep(_PROBE_GAP_S)       # a busy holder gets a gap before the longer probe too
+        verdict = 'live' if _answers(holder['url'], 3 * _PROBE_TIMEOUT_S) else 'gone'
+    return verdict == 'gone'
+
+
+def _record_url(url):
+    """Put the page url in our claim so a second --gui can open it. The url carries
+    the session token, so the claim stays owner-only and is never logged."""
+    if _CLAIM_PATH:
+        _c.write_json_atomic(_CLAIM_PATH, {'pid': os.getpid(), 'url': url}, mode=0o600)
+
+
+def _evict(path, holder):
+    """Remove the claim only if it still holds the record judged dead. It is renamed
+    aside first, so a holder that wrote its claim during the probe is put back, not
+    deleted. Ceiling: a second holder may still win the window between rename and
+    restore; the restore then fails and the moved file is kept and logged."""
+    moved = f'{path}.evict-{os.getpid()}'
+    try:
+        os.replace(path, moved)
+    except OSError as e:
+        _c.log.warning('gui claim %s not evicted: %s', path, e)
+        return
+    if _read_claim(moved) == holder:
+        with contextlib.suppress(OSError):
+            os.unlink(moved)
+        return
+    _c.log.warning('gui claim %s changed or unreadable during the probe, kept', path)
+    try:
+        os.link(moved, path)   # no clobber: fails when another holder has written its claim
+    except OSError as e:
+        _c.log.warning('gui claim %s not restored (%s), moved copy kept at %s', path, e, moved)
+        return
+    with contextlib.suppress(OSError):
+        os.unlink(moved)
+
+
+def _claim_older_than(path, seconds):
+    try:
+        return time.time() - os.path.getmtime(path) > seconds
+    except OSError:
+        return False
+
+
 def run_gui(open_browser=True):
     """Show the GUI as a desktop app. Shell preference (settings gui_shell):
     'auto' tries PyQt6 native window → Edge app-mode window → browser tab.
-    Blocks until the window closes / Ctrl+C. Entry for `archeus --gui`."""
+    Blocks until the window closes / Ctrl+C. Entry for `archeus --gui`.
+    One per ARCHEUS_HOME: a second call brings the first page up and returns 0."""
+    global _CLAIM_PATH
     shell = load_settings().get('gui_shell', 'auto')
+    path = _claim_path()
+    try:
+        holder = _take_claim(path)
+        if holder and holder.get('url') and _holder_gone(holder):
+            _evict(path, holder)
+            holder = _take_claim(path, evicted=True)
+    except _ClaimRefused as e:
+        msg = str(e)
+        if not e.holder_alive and _claim_older_than(path, _GARBLED_HINT_S):
+            msg += f'; no running archeus is using it, so it is safe to delete {path}.'
+        _c.log.warning('%s', msg)
+        if sys.stderr:
+            print(msg, file=sys.stderr, flush=True)
+        return 1
+    if holder is not None:
+        deadline = time.monotonic() + _CLAIM_WAIT_S
+        while not holder.get('url') and time.monotonic() < deadline:
+            time.sleep(0.1)
+            holder = _read_claim(path) or {}
+        if _url_ok(holder.get('url')) and _answers(holder['url']):
+            webbrowser.open(holder['url'])
+        if sys.stdout:
+            print('archeus GUI already running', flush=True)
+        return 0
+    _CLAIM_PATH = path
+    try:
+        from .gui_api import start_auto_memory_scheduler
+        start_auto_memory_scheduler()   # opt-in per-project background memory refresh
+        return _serve_gui(shell, open_browser)
+    finally:
+        _CLAIM_PATH = None
+        if (_read_claim(path) or {}).get('pid') == os.getpid():
+            with contextlib.suppress(OSError):
+                os.unlink(path)
 
-    from .gui_api import start_auto_memory_scheduler
-    start_auto_memory_scheduler()   # opt-in per-project background memory refresh
 
+def _bind_failed(e):
+    _c.log.error('gui: cannot bind a local port: %s', e)
+    line = f'  archeus GUI: cannot bind a local port: {e}'
+    for stream in (sys.stdout, sys.stderr):   # stdout carries the start notice; None under pythonw
+        if stream:
+            print(line, file=stream, flush=True)
+
+
+def _serve_gui(shell, open_browser):
     if shell in ('auto', 'qt'):
         try:
             from .gui_qt import run_desktop
-            run_desktop()
-            return
+            return run_desktop()
         except ImportError:
             if shell == 'qt' and sys.stdout:
                 print('  PyQt6 not installed — falling back', flush=True)
-        except Exception:
+        except Exception as e:
+            if shell == 'qt' and isinstance(e, OSError):   # make_server's bind; explicit Qt does not retry the port
+                _bind_failed(e)
+                return 1
             _c.log.exception('gui: qt shell failed')
 
-    srv = make_server()
+    try:
+        srv = make_server()
+    except OSError as e:
+        _bind_failed(e)
+        return 1
     port = srv.server_address[1]
 
     def _quit():
@@ -1097,6 +1562,7 @@ def run_gui(open_browser=True):
     # itself be served unauthenticated (see the module doc). app.js drops it from
     # the address bar as soon as it has booted.
     url = f'http://127.0.0.1:{port}/?k={TOKEN}'
+    _record_url(url)
     if sys.stdout:   # None under pythonw (desktop shortcut launch)
         try:
             # the --gui branch runs before the TUI's UTF-8 console setup,

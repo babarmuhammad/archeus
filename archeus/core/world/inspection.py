@@ -1,0 +1,368 @@
+"""Repository discovery, the cheap HEAD check and the deterministic
+inspection pass (p4-design-gate §6.2, §6.3; context-and-knowledge §6).
+
+Everything here reads the filesystem and nothing here writes Archeus state:
+the world worker turns what it returns into writer commands. The import graph
+is `connections.build_hierarchy`, reused as-is (migration-plan §2). Its
+`.archeus/connections-cache.json` inside the inspected repository is derived,
+non-authoritative state (D8): nothing reads it back, and the graph is always
+rebuilt (`force=True`) because its cache key — file count and whole-second
+mtime — cannot see an edit made in the same second.
+"""
+
+import fnmatch
+import json
+import os
+import re
+
+from claude_sessions import connections, repos
+
+from ...infra.paths import is_absolute
+from ..redact import SECRET, redact
+
+#: Bumped whenever any extractor's output can change, so an inspection stored
+#: by an older extractor is never taken for a current one.
+EXTRACTOR_VERSION = 1
+#: a file that appears at one of these is a new model or schema: the world
+#: worker emits `repository.model_added` for it (P14, p14-design-gate D16)
+MODEL_GLOBS = ('models/*', '*/models/*', '*models.py', '*.prisma', 'schema.*', '*/schema.*')
+#: a dependency manifest larger than this is skipped with a note, never read whole
+MANIFEST_MAX_BYTES = 4 * 1024 * 1024
+
+
+def models_added(previous, payload):
+    """The model/schema files in *payload* that *previous* did not have; none
+    for a first inspection, which is a baseline, not a change."""
+    if previous is None:
+        return []
+    new = set(payload['files']) - set(previous['files'])
+    return sorted(f for f in new if any(fnmatch.fnmatchcase(f, g) for g in MODEL_GLOBS))
+
+_SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
+
+
+class Unreadable(Exception):
+    """The repository cannot be observed; `reason` is the failure recorded."""
+
+    def __init__(self, reason, detail=''):
+        super().__init__('%s%s' % (reason, ': %s' % detail if detail else ''))
+        self.reason = reason
+
+
+def path_key(path):
+    """One key per directory on this machine: resolved links, case folded
+    where the filesystem folds case (Windows)."""
+    return os.path.normcase(os.path.realpath(os.path.abspath(path)))
+
+
+def portable_key(path):
+    """The stored identity of a repository: `path_key` with the case folded on every
+    platform, so a spelling that differs only in case (or separators, which normcase
+    already unifies on Windows) reads as the same repository."""
+    return path_key(path).casefold()
+
+
+def _read(path, encoding='utf-8', limit=None):
+    try:
+        if limit is not None and os.path.getsize(path) > limit:
+            raise OSError('larger than %d bytes' % limit)
+        with open(path, encoding=encoding, errors='replace') as f:
+            text = f.read() if limit is None else f.read(limit + 1)
+    except ValueError as e:
+        raise OSError(str(e)) from e
+    if limit is not None and len(text) > limit:
+        raise OSError('larger than %d bytes' % limit)
+    return text
+
+
+def _manifest(path, encoding='utf-8'):
+    if not _within(os.path.realpath(path), os.path.realpath(os.path.dirname(path))):
+        raise OSError('a link that leaves the repository')
+    return _read(path, encoding, MANIFEST_MAX_BYTES)
+
+
+def _within(child, parent):
+    try:
+        return os.path.commonpath([os.path.normcase(child), os.path.normcase(parent)]) == \
+            os.path.normcase(parent)
+    except ValueError:
+        return False
+
+
+def _git_store(gd):
+    """The `.git` directory a linked worktree's gitdir sits in, or the gitdir itself."""
+    p = gd
+    while os.path.basename(p) != '.git':
+        parent = os.path.dirname(p)
+        if parent == p:
+            return gd
+        p = parent
+    return p
+
+
+def head_revision(path):
+    """HEAD's commit SHA, from `.git` alone: HEAD, then the ref in the gitdir,
+    the common dir (a linked worktree keeps its refs there) and packed-refs;
+    `git rev-parse HEAD` only when those cannot answer. Raises Unreadable."""
+    if not os.path.isdir(path):
+        raise Unreadable('repository_missing', path)
+    gd = repos._gitdir(path)
+    if not gd:
+        raise Unreadable('head_unresolvable', 'no .git')
+    try:
+        head = _read(os.path.join(gd, 'HEAD'), limit=MANIFEST_MAX_BYTES).strip()
+    except OSError:
+        head = ''
+    if _SHA.fullmatch(head):
+        return head
+    ref = head[4:].strip()
+    if head.startswith('ref:') and ref.startswith('refs/') and '\\' not in ref and ':' not in ref and not (
+            {'', '..'} & set(ref.split('/')[1:])):
+        common = gd
+        try:
+            common = os.path.realpath(os.path.join(
+                gd, _read(os.path.join(gd, 'commondir'), limit=MANIFEST_MAX_BYTES).strip()))
+        except OSError:
+            pass
+        if not _within(common, _git_store(gd)):
+            common = gd
+        for base in dict.fromkeys((gd, common)):
+            try:
+                sha = _read(os.path.join(base, *ref.split('/')), limit=MANIFEST_MAX_BYTES).strip()
+            except OSError:
+                continue
+            if _SHA.fullmatch(sha):
+                return sha
+        try:
+            for line in _read(os.path.join(common, 'packed-refs'),
+                              limit=MANIFEST_MAX_BYTES).splitlines():
+                parts = line.split()
+                if len(parts) == 2 and parts[1] == ref and _SHA.fullmatch(parts[0]):
+                    return parts[0]
+        except OSError:
+            pass
+    out = (repos._git(['rev-parse', 'HEAD'], path, timeout=10) or '').strip()
+    if _SHA.fullmatch(out):
+        return out
+    raise Unreadable('head_unresolvable', head[:80] or 'empty HEAD')
+
+
+def discover(root_paths):
+    """[(path, kind)] for every repository a project's roots hold: each root
+    that is itself a repository, submodule or linked worktree, and the
+    repositories and submodules below it (depth 4). Linked worktrees are found
+    only when named as a root — `find_git_repos` skips them by design, so a
+    repository's worktrees never count as extra repositories. Raises ValueError
+    for a root that is not an absolute directory, or that holds no repository."""
+    if not root_paths:
+        raise ValueError('a project needs at least one root path')
+    found = {}
+    for root in root_paths:
+        if not (isinstance(root, str) and is_absolute(root)):
+            raise ValueError('%s is not absolute' % (root,))
+        if not os.path.isdir(root):
+            raise ValueError('%s is not a folder' % root)
+        here = []
+        kind = repos.classify(root)
+        if kind == 'worktree':
+            here.append((os.path.abspath(root), 'worktree'))
+        here += [(p, repos.classify(p) or 'repo') for p in repos.find_git_repos(root)]
+        if not here:
+            raise ValueError('no git repository at or under %s' % root)
+        for p, k in here:
+            found.setdefault(path_key(p), (os.path.normpath(p), k))
+    return sorted(found.values())
+
+
+# ── the deterministic pass ─────────────────────────────────────────────────
+
+_REQ_NAME = re.compile(r'^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*)$')
+_FRAMEWORKS = {'django', 'flask', 'fastapi', 'starlette', 'pyramid', 'tornado', 'pytest',
+               'react', 'react-dom', 'next', 'vue', 'nuxt', 'svelte', '@sveltejs/kit',
+               'angular', '@angular/core', 'express', 'fastify', 'nestjs', '@nestjs/core',
+               'vite', 'jest', 'vitest', 'playwright', '@playwright/test', 'electron',
+               'actix-web', 'axum', 'rocket', 'tokio', 'gin', 'echo', 'fiber'}
+
+
+def norm_package(name):
+    return re.sub(r'[-_.]+', '-', name.strip().lower())
+
+
+def _requirement(line, manifest):
+    line = line.split('#', 1)[0].strip()
+    if not line or line.startswith('-') or re.match(r'[A-Za-z][A-Za-z0-9+.-]*://|[A-Za-z]:[\\/]|[./\\]', line):
+        return None
+    m = _REQ_NAME.match(line)
+    if not m:
+        return None
+    spec = m.group(3).split(';', 1)[0].strip()
+    # redact() has no left word edge on sk-, so it would mangle flask-sqlalchemy: only a key that starts the name counts
+    name = '[redacted]' if SECRET.match(m.group(1)) else m.group(1)
+    return {'name': norm_package(name), 'spec': redact(spec), 'manifest': manifest}
+
+
+def _pyproject(text):
+    """`[project] dependencies = [...]` read with a regex, the same on every
+    Python this package supports (3.10 has no tomllib, and two parsers would
+    make an inspection depend on the interpreter)."""
+    sect = re.search(r'^\[project\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
+    if not sect:
+        return []
+    # a ']' inside a quoted item ("requests[security]") does not close the list
+    block = re.search(r'''^dependencies\s*=\s*\[((?:"[^"]*"|'[^']*'|#[^\n]*|[^\]"'#])*)\]''',
+                      sect.group(1), re.M)
+    if not block:
+        return []
+    items = re.findall(r'#[^\n]*|"([^"]*)"|\'([^\']*)\'', block.group(1))
+    return [d for d in (_requirement(a or b, 'pyproject.toml') for a, b in items) if d]
+
+
+def _dependencies(root, notes):
+    deps = []
+    for name in sorted(os.listdir(root)):
+        p = os.path.join(root, name)
+        if not os.path.isfile(p):
+            continue
+        try:
+            low = name.lower()
+            if low == 'pyproject.toml':
+                deps += _pyproject(_manifest(p, 'utf-8-sig'))
+            elif re.fullmatch(r'requirements.*\.txt', low):
+                deps += [d for d in (_requirement(ln, name)
+                                     for ln in _manifest(p, 'utf-8-sig').splitlines()) if d]
+            elif low == 'package.json':
+                data = json.loads(_manifest(p, 'utf-8-sig'))
+                for key in ('dependencies', 'devDependencies'):
+                    for dep, spec in sorted((data.get(key) or {}).items()):
+                        deps.append({'name': norm_package(dep), 'spec': redact(str(spec)),
+                                     'manifest': 'package.json'})
+            elif low == 'cargo.toml':
+                text = _manifest(p, 'utf-8-sig')
+                sect = re.search(r'^\[dependencies\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
+                for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
+                                            sect.group(1) if sect else '', re.M):
+                    v = (re.search(r'[{,]\s*version\s*=\s*"([^"]+)"', rest)
+                         if rest.lstrip().startswith('{') else re.search(r'"([^"]+)"', rest))
+                    deps.append({'name': norm_package(dep),
+                                 'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
+                for dep, body in re.findall(
+                        r'^\[dependencies\.([A-Za-z0-9_-]+)\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)',
+                        text, re.M | re.S):
+                    v = re.search(r'^\s*version\s*=\s*"([^"]+)"', body, re.M)
+                    deps.append({'name': norm_package(dep),
+                                 'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
+            elif low == 'go.mod':
+                for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
+                                           _manifest(p, 'utf-8-sig'), re.M):
+                    deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})
+        except (OSError, ValueError, AttributeError, RecursionError) as e:
+            notes.append('%s could not be read: %s' % (name, e))
+    return deps
+
+
+def _commands(root, deps):
+    tests, builds = [], []
+    try:
+        scripts = json.loads(_manifest(os.path.join(root, 'package.json'), 'utf-8-sig')).get('scripts') or {}
+    except (OSError, ValueError, AttributeError, RecursionError):
+        scripts = {}
+    if not isinstance(scripts, dict):
+        scripts = {}
+    if 'test' in scripts:
+        tests.append('npm test')
+    if 'build' in scripts:
+        builds.append('npm run build')
+    names = {d['name'] for d in deps}
+    if 'pytest' in names or os.path.isdir(os.path.join(root, 'tests')) and (
+            os.path.isfile(os.path.join(root, 'pyproject.toml'))
+            or os.path.isfile(os.path.join(root, 'setup.py'))):
+        tests.append('python -m pytest')
+    if os.path.isfile(os.path.join(root, 'pyproject.toml')):
+        builds.append('python -m build')
+    if os.path.isfile(os.path.join(root, 'Cargo.toml')):
+        tests.append('cargo test')
+        builds.append('cargo build')
+    if os.path.isfile(os.path.join(root, 'go.mod')):
+        tests.append('go test ./...')
+        builds.append('go build ./...')
+    return tests, builds
+
+
+def _inside(rel, prefixes):
+    return any(rel == p or rel.startswith(p + '/') for p in prefixes)
+
+
+def inspect(path):
+    """(observation, payload) of the working tree at *path*. The observation
+    is what the inspection row keeps; the payload — every file, every
+    file-level import edge, the dependencies, whether the graph was truncated —
+    is what drift is evaluated on and becomes a content-addressed artifact.
+    Files of nested repositories (submodules) are excluded: each is its own
+    Repository. Raises Unreadable when the tree cannot be read at all."""
+    if not os.path.isdir(path):
+        raise Unreadable('repository_missing', path)
+    root = os.path.abspath(path)
+    nested = sorted(os.path.relpath(p, root).replace(os.sep, '/')
+                    for p in repos.find_git_repos(root) if path_key(p) != path_key(root))
+    graph = connections.build_hierarchy(root, force=True)
+    files = sorted(n['id'][5:] for n in graph['nodes']
+                   if n['type'] == 'file' and not _inside(n['id'][5:], nested))
+    fileset = set(files)
+    edges = sorted({(e['source'][5:], e['target'][5:]) for e in graph['dep_edges']
+                    if e['source'].startswith('file:') and e['target'].startswith('file:')
+                    and e['source'][5:] in fileset and e['target'][5:] in fileset})
+    notes = []
+    deps = _dependencies(root, notes)
+    unread = bool(notes)                # every note so far is a manifest that could not be read
+    tests, builds = _commands(root, deps)
+    langs = {}
+    for f in files:
+        lang = connections._EXT_LANG.get(os.path.splitext(f)[1].lower())
+        if lang:
+            langs[lang] = langs.get(lang, 0) + 1
+    top = sorted(os.listdir(root))
+    status = repos._git(['status', '--porcelain'], root, timeout=15)
+    if status is None:
+        notes.append('git status failed: the working tree is treated as dirty')
+    truncated = bool(graph['meta'].get('truncated'))
+    observation = {
+        'languages': sorted(([k, v] for k, v in langs.items()), key=lambda x: (-x[1], x[0])),
+        'dependencies': deps,
+        'frameworks': sorted({d['name'] for d in deps if d['name'] in _FRAMEWORKS}),
+        'docs': [n for n in top if re.match(r'readme', n, re.I)]
+                + (['docs/'] if os.path.isdir(os.path.join(root, 'docs')) else []),
+        'agent_config': [n for w in ('CLAUDE.md', 'AGENTS.md', '.claude') for n in top
+                         if n.lower() == w.lower()],
+        'test_commands': tests, 'build_commands': builds,
+        'dirty': status is None or bool(status.strip()),
+        'complete': not truncated,
+        'notes': notes,
+    }
+    payload = {'extractor_version': EXTRACTOR_VERSION, 'files': files,
+               'edges': [list(e) for e in edges], 'dependencies': deps,
+               'truncated': truncated, 'nested': nested}
+    if unread:
+        payload['manifests_unread'] = True
+    return observation, payload
+
+
+def diff(previous, payload, prev_obs=None, obs=None):
+    """What changed since the previous inspection (context-and-knowledge §6.5)."""
+    if previous is None:
+        return None
+    before, after = set(previous['files']), set(payload['files'])
+    def dep(p):
+        out = {}
+        for d in p['dependencies']:
+            out.setdefault((d.get('manifest'), d['name']), []).append(d['spec'])
+        return {k: sorted(v) for k, v in out.items()}
+    db, da = dep(previous), dep(payload)
+    out = {'files_added': len(after - before), 'files_removed': len(before - after),
+           'dependencies_added': sorted({n for _, n in set(da) - set(db)}),
+           'dependencies_removed': sorted({n for _, n in set(db) - set(da)}),
+           'dependencies_changed': sorted({k[1] for k in set(da) & set(db) if da[k] != db[k]})}
+    if prev_obs is not None and obs is not None:
+        for k in ('test_commands', 'build_commands', 'agent_config', 'frameworks'):
+            if list(prev_obs.get(k) or ()) != list(obs.get(k) or ()):
+                out.setdefault('changed', []).append(k)
+    return out

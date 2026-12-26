@@ -119,7 +119,7 @@ def test_audit_items_labels_tokens_lazy(monkeypatch, tmp_path):
     # understated the always-on total by its whole size — on this repo, by the
     # ~3.9k tokens of all eleven memory rules at once.
     assert by['rule globs-rule.md']['lazy'] is False
-    assert 'system-prompt.txt (--system-prompt-file)' in by
+    assert 'system-prompt.txt (--append-system-prompt-file)' in by
     mcp_rows = [l for l in by if l.startswith('MCP servers (1)')]
     assert mcp_rows and by[mcp_rows[0]]['tokens'] == ctxaudit.MCP_TOKENS_PER_SERVER
     # lazy rules excluded from the always-on total
@@ -295,3 +295,18 @@ def test_every_headless_prompt_leaves_marked(monkeypatch, tmp_path):
     memory._claude_stdin('extract this module', str(tmp_path))
     assert sessions.HEADLESS_MARK in seen['prompt']
     assert seen['prompt'].startswith('extract this module')
+
+
+def test_protect_section_puts_the_end_marker_on_its_own_line(tmp_path):
+    """A section whose last line has no terminator must not leave the END marker
+    on that line: a marker sharing a line with prose is not a marker."""
+    from claude_sessions import ctxaudit
+    from claude_sessions.config import _KEEP_START, _KEEP_END
+    md = tmp_path / 'CLAUDE.md'
+    md.write_text('# Notes\nretain this', encoding='utf-8')
+    assert ctxaudit.protect_section(str(md), 'retain this') is True
+    out = md.read_text(encoding='utf-8')
+    assert 'retain this' + _KEEP_END not in out
+    kinds = [is_start for _b, _s, is_start in
+             claude_md._markers(out, _KEEP_START, _KEEP_END)]
+    assert kinds == [True, False]

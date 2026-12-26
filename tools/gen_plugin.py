@@ -25,7 +25,7 @@ def _templates():
     for name in sorted(os.listdir(SRC)):
         p = os.path.join(SRC, name, 'SKILL.md')
         if os.path.isfile(p):
-            yield name, open(p, encoding='utf-8').read().replace('\r\n', '\n')
+            yield name, open(p, encoding='utf-8-sig').read().replace('\r\n', '\n')
 
 
 def _wanted():
@@ -47,9 +47,11 @@ def _have():
     out = {}
     for root, _dirs, names in os.walk(DST):
         for n in names:
+            if n != 'SKILL.md':
+                continue
             p = os.path.join(root, n)
             out[os.path.relpath(p, DST)] = open(
-                p, encoding='utf-8').read().replace('\r\n', '\n')
+                p, encoding='utf-8-sig').read().replace('\r\n', '\n')
     return out
 
 
@@ -58,6 +60,10 @@ def main(argv):
     if not wanted:
         print('no templates found in', SRC)
         return 1
+    for name in os.listdir(SRC):
+        if os.path.isdir(os.path.join(SRC, name)) and not os.path.isfile(os.path.join(SRC, name, 'SKILL.md')):
+            print('template folder has no SKILL.md, sync stopped:', name)
+            return 1
     if '--check' in argv:
         if _have() != wanted:
             print('plugin/skills is out of sync — run tools/gen_plugin.py')

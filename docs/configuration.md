@@ -5,8 +5,10 @@ description: >-
 
 # Configuration
 
-Where everything archeus uses lives on disk. Nothing here is a database and nothing is
-uploaded anywhere: every file below is plain text or JSON you can read, edit and delete.
+Where everything archeus uses lives on disk. Nothing here is a database. No archeus data is
+uploaded: every file below is plain text or JSON you can read, edit and delete. The usage poll
+and the version checks make outbound requests, and so does the model catalog fetch. The usage
+poll sends the account's OAuth token only to Anthropic; see [Accounts](accounts.md).
 
 ## Where the settings are, in the app
 
@@ -57,7 +59,8 @@ writes several files there:
 | `<session-id>.name` | Custom display name you set with r |
 | `extra-paths.txt` | Additional PATH directories added when launching Claude |
 | `add-dirs.txt` | Directories passed via `--add-dir` on every launch |
-| `system-prompt.txt` | System prompt injected via `--system-prompt-file` on every launch |
+| `claude-settings.json` | Claude Code settings passed via `--settings` on every launch, for this project only. Use it for `autoMode`, which Claude Code ignores in a repository's own settings |
+| `system-prompt.txt` | Text added to Claude Code's own system prompt (`--append-system-prompt-file`) on every launch |
 | `tags.json` | Per-session tags (`sid → [tags]`) |
 | `session-agents.json` | Selected agent refs, keyed by `__project__` (project-level picks) |
 | `archived/` | Archived sessions (restorable from the A view) |
@@ -100,7 +103,7 @@ sentinel-delimited section:
 ```
 
 Re-running the analysis for the same server updates only that section; other content is
-untouched. Access via: main screen → **⚙ Global CLAUDE.md / MCP Analysis**, or the Global
+untouched. The section uses the file's own line endings, so a CRLF file stays CRLF. Access via: main screen → **⚙ Global CLAUDE.md / MCP Analysis**, or the Global
 CLAUDE.md page in the [desktop app](desktop.md).
 
 Because it loads in **every** project, its size is a per-turn tax everywhere; the

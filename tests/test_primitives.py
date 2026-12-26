@@ -195,13 +195,14 @@ def test_a_default_is_copied_not_shared(tmp_path):
 def test_hooks_load_does_not_erase_a_corrupt_settings_file(tmp_path):
     """The one that matters: every writer read-modify-writes Claude Code's own
     settings.json, so treating an unparseable one as {} deletes the user's
-    hooks, permissions and outputStyle on the next save."""
+    hooks, permissions and outputStyle on the next save. The file is left in
+    place (not moved aside): its save is refused, see test_fyq1122."""
     from claude_sessions import hooks
     p = tmp_path / 'settings.json'
     p.write_text('{"hooks": {"Stop": [', encoding='utf-8')
     assert hooks._load(str(tmp_path)) == {}
-    assert not p.exists()
-    assert [f for f in os.listdir(tmp_path) if '.corrupt-' in f]
+    assert p.read_text(encoding='utf-8') == '{"hooks": {"Stop": ['
+    assert not [f for f in os.listdir(tmp_path) if '.corrupt-' in f]
 
 
 # ── proc ─────────────────────────────────────────────────────
@@ -339,7 +340,8 @@ def test_no_module_builds_its_own_headless_claude_call():
                      if isinstance(e, ast.Constant) and isinstance(e.value, str)}
             if flags & {'-p', '--print'}:
                 offenders.append('%s:%d' % (name, node.lineno))
-    # memory.py IS the seam. Each of the others has a contract the seam does not
+    # llmcall.py IS the seam (moved out of memory.py in P0.5; memory._claude_stdin
+    # is its caller). Each of the others has a contract the seam does not
     # express, rather than a second copy of one it does:
     #   claude_md / plan_execute  stream their output as it arrives
     #                             (--output-format stream-json, a live pane)
@@ -347,8 +349,8 @@ def test_no_module_builds_its_own_headless_claude_call():
     #                             own permission mode, its own quota report and
     #                             its own journal entry
     #   pi                        `headless_argv` is the seam's own argv for a
-    #                             non-Claude CLI, called only from _claude_stdin
-    waived = ('memory.py', 'claude_md.py', 'plan_execute.py', 'loops.py', 'pi.py')
+    #                             non-Claude CLI, called only from llmcall
+    waived = ('llmcall.py', 'claude_md.py', 'plan_execute.py', 'loops.py', 'pi.py')
     offenders = [o for o in offenders if not o.startswith(waived)]
     assert not offenders, ('headless claude spawned outside memory._claude_stdin: '
                            + ', '.join(offenders))

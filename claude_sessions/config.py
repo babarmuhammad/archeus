@@ -1,14 +1,57 @@
 import os
+import re
 import json
+import functools
+import itertools
+import secrets
+import threading
+import time
 import shutil
+import stat
 import logging
+import tempfile
+from time import time as _wall_time
 
 from . import themes as _themes
+from . import proc as _proc
 
 _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
-_TEMP        = os.environ.get('TEMP') or os.environ.get('TMP') or _USERPROFILE
 
-choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, 'choice_claude.txt'))
+
+def _temp_dir(os_name=os.name):
+    # POSIX /tmp is shared and the names in it are predictable: a private per-user state folder instead
+    if os_name == 'nt':
+        return tempfile.gettempdir()
+    # XDG says a relative XDG_STATE_HOME is invalid, and a relative home puts the folder under the cwd
+    home = _USERPROFILE if os.path.isabs(_USERPROFILE) else os.path.abspath(os.path.expanduser('~'))
+    base = os.environ.get('XDG_STATE_HOME')
+    if not base or not os.path.isabs(base):
+        base = os.path.join(home, '.local', 'state')
+    d = os.path.join(base, 'archeus')
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    except OSError:
+        # import must not fail here; the first real write to this folder reports the error
+        return d
+    try:
+        if _our_private_dir(base, d) and stat.S_IMODE(os.stat(d).st_mode) & 0o077:
+            os.chmod(d, 0o700)
+    except OSError as e:
+        logging.getLogger('archeus').warning('state folder %s not set to 0700: %s', d, e)
+    return d
+
+
+def _our_private_dir(base, d):
+    # chmod only a folder we own, reached without a link from XDG_STATE_HOME down
+    if os.path.islink(base) or os.path.islink(d):
+        return False
+    getuid = getattr(os, 'getuid', None)
+    return getuid is not None and os.stat(d).st_uid == getuid()
+
+
+_TEMP        = _temp_dir()
+
+choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, f'choice_claude_{secrets.token_hex(6)}.txt'))
 
 
 # ── logging ──────────────────────────────────────────────────
@@ -128,6 +171,49 @@ agents_library_dir = os.path.join(_USERPROFILE, '.claude', 'archeus-agents')
 # <project>/.claude/skills/ where Claude Code auto-discovers them on demand.
 skills_library_dir = os.path.join(_USERPROFILE, '.claude', 'archeus-skills')
 
+#: When each event fires, said the way a person would say it.
+#:
+#: `PreToolUse` is Claude Code's vocabulary, not the reader's, and a hooks
+#: screen that lists nothing but those names cannot be read by someone who has
+#: not already memorised them. The raw name still shows — it is what the
+#: documentation and settings.json use — but the phrase leads.
+#:
+#: A missing key degrades to the raw event name at every call site, so a new
+#: Claude Code event never renders as a blank.
+EVENT_WHEN = {
+    'PreToolUse': 'before Claude runs a tool',
+    'PostToolUse': 'after a tool has run',
+    'PostToolUseFailure': 'after a tool failed',
+    'PostToolBatch': 'after a batch of tools has run',
+    'UserPromptSubmit': 'when you send a message',
+    'UserPromptExpansion': 'when you type a slash command',
+    'Stop': 'when Claude finishes a turn',
+    'StopFailure': 'when a turn ends in an error',
+    'SubagentStart': 'when a subagent starts',
+    'SubagentStop': 'when a subagent finishes',
+    'SessionStart': 'when a session starts',
+    'SessionEnd': 'when a session ends',
+    'Setup': 'on first setup, and on maintenance runs',
+    'Notification': 'when Claude Code notifies you',
+    'MessageDisplay': 'when a message is shown to you',
+    'PreCompact': 'before the context is compacted',
+    'PostCompact': 'after the context is compacted',
+    'InstructionsLoaded': 'after CLAUDE.md and the rules are loaded',
+    'PermissionRequest': 'when Claude asks you for permission',
+    'PermissionDenied': 'when a permission is refused',
+    'ConfigChange': 'when a settings file changes',
+    'CwdChanged': 'when the working directory changes',
+    'DirectoryAdded': 'when a directory joins the session',
+    'WorktreeCreate': 'when a git worktree is created',
+    'WorktreeRemove': 'when a git worktree is removed',
+    'TaskCreated': 'when a task is created',
+    'TaskCompleted': 'when a task completes',
+    'TeammateIdle': 'when a teammate agent goes idle',
+    'FileChanged': 'when a watched file changes',
+    'Elicitation': 'when an MCP server asks you something',
+    'ElicitationResult': 'after you answer an MCP server',
+}
+
 #: where load_settings parks keys it does not recognise so save_settings can
 #: put them back. Not a setting itself — never written under this name.
 _UNKNOWN_KEYS = '_unknown'
@@ -157,6 +243,7 @@ _DEFAULT_SETTINGS = {
                                # the binary archeus itself runs.
     'providers_disabled': [],  # provider profile ids hidden from the launch tabs
     'perm_default_migrated': False,  # one-time '' -> 'auto' flip, see migrate_settings
+    'hooks_reinstall_noticed': False,  # one-time 'reinstall hooks' notice, see hooks.reinstall_notice_due
     'brand_migrated': False,   # one-time move off the previous name, see migrate.py
     'brand_sweep': False,      # one-time rewrite of what that MOVE could not reach:
                                # the sentinels inside a CLAUDE.md and the OS
@@ -180,8 +267,10 @@ _DEFAULT_SETTINGS = {
     'agents_auto': 'suggest',   # agent suggestions: 'off' | 'suggest' | 'auto'
     'memory_max_entities': 500, # cap on stored entities (consolidation evicts by rank)
     'memory_auto_refresh': 'open',  # 'off' | 'open' (auto-refresh on project open) | 'hub'
-    'memory_lessons_autoapprove': 0.8,  # lessons with confidence >= this auto-approve (0 = off)
+    'memory_lessons_autoapprove': 0,  # lessons with confidence >= this auto-approve (0 = off; preferences never)
     'conventions_to_global': True,  # promote cross-project conventions to ~/.claude/CLAUDE.md
+    'conventions_approved': [],     # promoted lesson texts the owner approved for that file (conventions.approve_convention)
+    'repo_graphs_approved': [],     # normalised repo paths whose repo-shipped memory graph the owner approved (memory.approve_repo_graph)
     'plan_model': 'claude-opus-5',     # Plan→Execute: model that writes the plan
     'plan_timeout_sec': 900,           # cap on one headless plan-generation call
     'exec_model': 'claude-sonnet-5',   # Plan→Execute: model that executes it
@@ -209,6 +298,7 @@ _DEFAULT_SETTINGS = {
     'hook_labels': {},
     'claude_md_sessions_cap': 10,  # SESSIONS block: keep most recent N (0 = unlimited)
     'claude_md_commits': 7,        # AUTOGEN block: git log -N per repo
+    'claude_md_repos_cap': 8,      # AUTOGEN block: first N repos (0 = unlimited)
     'default_max_thinking': '',    # MAX_THINKING_TOKENS env for launches ('' = unset)
     'default_subagent_model': '',  # CLAUDE_CODE_SUBAGENT_MODEL env ('' = unset)
     'launch_fallback_models': [],  # --fallback-model chain when the primary is
@@ -257,6 +347,7 @@ _DEFAULT_SETTINGS = {
     'notifications': True,
     #: one-time move of the pre-1.8 private skill library into <account>/skills
     'skills_migrated': False,
+    'lessons_autoapprove_migrated': False,  # one-time 0.8 -> 0 flip, see migrate_settings
     # ── GUI appearance ──
     # These MUST be declared here, not just accepted by the POST handler.
     # load_settings() drops any key it does not know, and /api/settings does
@@ -409,15 +500,37 @@ INTERNAL_SETTINGS = frozenset({
     'headless_budget_usd',                        # float clamp
     'memory_budget',                 # owned by /api/memory/toggles
     'skills_migrated',               # a migration marker, not a preference
+    'lessons_autoapprove_migrated',  # the same
+    'conventions_approved',          # written only by conventions.approve_convention, never a settings POST
+    'repo_graphs_approved',          # written only by memory.approve_repo_graph, never a settings POST
     'brand_migrated', 'brand_sweep', 'migrated_from', 'migrated_at',  # the same
 })
 
 
 def _norm_model(m):
     """Migrate legacy bare model strings ('sonnet-4-6') to full ids."""
+    if not isinstance(m, str):
+        return ''
     if m and not m.startswith('claude-'):
         return 'claude-' + m
     return m
+
+
+def sessions_cap(settings):
+    """claude_md_sessions_cap as a non-negative int: anything else is the default 10.
+    Both the CLAUDE.md writer and the audit screen read the setting through here."""
+    cap = (settings or {}).get('claude_md_sessions_cap', 10)
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        return 10
+    return cap
+
+
+def repos_cap(settings):
+    """claude_md_repos_cap as a non-negative int: anything else is the default 8."""
+    cap = (settings or {}).get('claude_md_repos_cap', 8)
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        return 8
+    return cap
 
 
 def load_settings():
@@ -506,6 +619,16 @@ def migrate_settings(s):
                     v['permission'] = 'auto'
         s['perm_default_migrated'] = True
         changed = True
+    if not s.get('lessons_autoapprove_migrated'):
+        raw = s.get('memory_lessons_autoapprove')
+        try:
+            if raw is not None and float(raw) == 0.8:      # a string "0.8" is the same saved value
+                s['memory_lessons_autoapprove'] = 0
+        except (TypeError, ValueError):
+            pass            # unreadable value: no marker, so a later load can try again
+        else:
+            s['lessons_autoapprove_migrated'] = True
+            changed = True
     return s, changed
 
 
@@ -539,9 +662,8 @@ def _take_flat(s, key):
     read off disk after these keys left _DEFAULT_SETTINGS. Popped from both, or
     save_settings() layers the bucket back over its output and the dead name
     survives every future migration."""
-    if key in s:
-        return s.pop(key)
-    return (s.get(_UNKNOWN_KEYS) or {}).pop(key, None)
+    parked = (s.get(_UNKNOWN_KEYS) or {}).pop(key, None)
+    return s.pop(key) if key in s else parked
 
 
 def _migrate_to_profiles(s):
@@ -573,7 +695,8 @@ def _profile_name_for(flat):
     """A name for the one backend that existed before names did."""
     if (flat.get('kind') or '') == 'omniroute':
         return 'OmniRoute'
-    url = (flat.get('base_url') or '').strip()
+    raw = flat.get('base_url')
+    url = raw.strip() if isinstance(raw, str) else ''
     if url:
         from urllib.parse import urlsplit
         host = urlsplit(url).hostname or ''
@@ -596,6 +719,7 @@ def new_profile(**over):
     p.update({k: v for k, v in over.items() if k in PROFILE_FIELDS})
     if not p.get('id'):
         p['id'] = uuid.uuid4().hex[:8]
+    p['id'] = str(p['id'])      # a hand-edited number must match what the page sends
     return p
 
 
@@ -622,7 +746,7 @@ def provider_profile(pid, s=None):
     if not pid:
         return None
     for p in provider_profiles(s):
-        if p['id'] == pid:
+        if p['id'] == str(pid):
             return p
     return None
 
@@ -634,6 +758,26 @@ def active_provider(s=None):
     return provider_profile(s.get('provider_active') or '', s)
 
 
+def put_provider(s, pid, prof):
+    """In `s['providers']`, replace the stored entry *pid* with *prof* (appending
+    when there is none), or drop it when *prof* is None. Works on the stored list,
+    not provider_profiles(): entries and fields archeus cannot use stay as they are."""
+    raw = s.get('providers') or []
+    if not isinstance(raw, list):
+        raise ValueError('"providers" in the settings file is not a list: correct it there first')
+    out, found = [], False
+    for p in raw:
+        if pid and isinstance(p, dict) and p.get('id') and str(p['id']) == str(pid):
+            found = True
+            if prof is not None:
+                out.append({**p, **prof})
+        else:
+            out.append(p)
+    if prof is not None and not found:
+        out.append(prof)
+    s['providers'] = out
+
+
 def free_profile_port(s=None):
     """The next unused failover port. Each profile owns a PAIR — failover on
     `port`, its gateway on `port + 1` — so they step by two.
@@ -641,18 +785,43 @@ def free_profile_port(s=None):
     THE one allocator: every place that creates a profile calls this, because
     two profiles sharing a port is two daemons racing for one bind and a session
     silently served by whichever won."""
-    used = {int(p.get('port') or 0) for p in provider_profiles(s)}
+    used = set()
+    for p in provider_profiles(s):
+        # a profile whose stored port is unusable is bound at PROFILE_PORT_BASE by
+        # its readers (gateway_port_of, failover), so the base is reserved for it here too
+        port = _usable_port(p.get('port')) or PROFILE_PORT_BASE
+        used.update((port, port + 1))
     port = PROFILE_PORT_BASE
-    while port in used:
+    while port in used or port + 1 in used:
         port += 2
     return port
+
+
+def _stored_port(raw):
+    """A hand-edited port as an int, or None. 1e400 parses to inf, which int()
+    refuses with OverflowError, not ValueError."""
+    try:
+        return int(raw or 0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _usable_port(raw):
+    """A stored port that can bind, or None. bool is an int in Python, so True
+    is refused explicitly."""
+    port = None if isinstance(raw, bool) else _stored_port(raw)
+    return port if port is not None and 0 < port < 65535 else None
 
 
 def gateway_port_of(prof):
     """A profile's gateway binds the port after its failover proxy. Derived
     rather than stored: two numbers for one allocation is two things to keep in
     step, and nothing may ever choose them independently."""
-    return int(prof.get('port') or PROFILE_PORT_BASE) + 1
+    # the gateway takes port + 1, so the stored port must leave room for it
+    port = _usable_port(prof.get('port'))
+    if port is None:
+        port = PROFILE_PORT_BASE
+    return port + 1
 
 
 def effective_perm(perm, model='', routed=''):
@@ -691,9 +860,19 @@ def launch_defaults(enc=''):
     honouring it there is safe where honouring the model is not.
     """
     s = load_settings()
-    proj = (s.get('project_defaults') or {}).get(enc or '') or {}
+    proj = _project_defaults(s).get(enc or '')
+    if not isinstance(proj, dict):
+        proj = {}
     model = s.get('default_model', '')
-    return model, effective_perm(proj.get('permission', s.get('default_permission', '')), model)
+    perm = proj.get('permission', s.get('default_permission', ''))
+    if not isinstance(perm, str):
+        perm = _DEFAULT_SETTINGS['default_permission']
+    return model, effective_perm(perm, model)
+
+
+def _project_defaults(s):
+    pd = s.get('project_defaults')
+    return pd if isinstance(pd, dict) else {}
 
 
 def hidden_projects(s=None):
@@ -702,14 +881,15 @@ def hidden_projects(s=None):
     A view flag on the project defaults already keyed by encoded name — nothing
     on disk moves, so a hidden project's sessions stay exactly where Claude Code
     put them and un-hiding is free."""
-    pd = (s or load_settings()).get('project_defaults') or {}
+    pd = _project_defaults(load_settings() if s is None else s)
     return {enc for enc, d in pd.items() if isinstance(d, dict) and d.get('hidden')}
 
 
 def set_project_hidden(enc, hidden=True):
-    s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['hidden'] = bool(hidden)
-    return save_settings(s)
+    with SETTINGS_EDIT:
+        s = load_settings()
+        s.setdefault('project_defaults', {}).setdefault(enc, {})['hidden'] = bool(hidden)
+        return save_settings(s)
 
 
 def perm_note(perm, model='', routed=''):
@@ -733,30 +913,262 @@ WORKDIR = '.archeus'
 
 
 def _ensure_dir(d):
-    """makedirs, plus the never-commit marker when this is a project workdir.
+    """makedirs, plus the never-commit marker when this lands under a project workdir.
 
     Every writer under `<project>/.archeus` reaches the filesystem through
     write_atomic, and several of them park something sensitive there —
-    `bash-log.txt` is every Bash command Claude Code ran, `injected-context.md`
+    `bash-log.txt` is every Bash command Claude Code ran, `injected-context-*.md`
     is a whole transcript. archeus's own repo gitignores the directory;
     nobody else's does. Seeding it here rather than at each writer is what makes
     the guarantee hold for the next writer too. `store.workdir` is the same
-    marker for the callers that only makedirs.
+    marker for the callers that only makedirs. A nested write (`.archeus/memory/x`)
+    seeds the marker in the `.archeus` above it, not only when `.archeus` itself
+    is created.
     """
     os.makedirs(d, exist_ok=True)
-    if os.path.basename(d.rstrip('\\/')) == WORKDIR:
-        ign = os.path.join(d, '.gitignore')
-        if not os.path.exists(ign):
+    work = os.path.abspath(d)
+    # Windows folds case: `.Archeus` is the same folder as the workdir there
+    want = os.path.normcase(WORKDIR)
+    while os.path.normcase(os.path.basename(work)) != want:
+        parent = os.path.dirname(work)
+        if parent == work:
+            return
+        work = parent
+    ign = os.path.join(work, '.gitignore')
+    if _create_new(ign, _MARKER):
+        return
+    # a dangling link is not a file: replace the link itself (os.replace never writes
+    # through it), so the marker still lands and nothing is written to its target
+    if os.path.islink(ign) and not os.path.exists(ign):
+        _prune_stale_temps(ign)
+        # exclusive, unique temp: a planted link or hard link at a fixed name is never written through
+        tmp = '%s.%d.%d.%s.tmp' % (ign, os.getpid(), threading.get_ident(), secrets.token_hex(4))
+        created = False
+        try:
+            with open(tmp, 'x', encoding='utf-8') as f:
+                created = True
+                f.write(_MARKER)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, ign)
+        except OSError:
+            if created:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+
+def _create_new(path, text):
+    """Write `text` to `path` only if nothing is there. 'x' is exclusive: an existing
+    file, directory or link (even a dangling one) is left alone, never written through.
+    ASCII: these files land in other people's repositories. True when written."""
+    try:
+        with open(path, 'x', encoding='utf-8') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())    # a crash must not leave an empty marker that is never rewritten
+        return True
+    except OSError:
+        return False
+
+
+_MARKER = '# archeus keeps machine-local state here. Never commit it.\n*\n'
+
+
+def seed_dir_ignore(d, patterns):
+    """Ignore, through `d/.gitignore`, the files archeus writes into `d` next to the
+    user's own (a `.claude/rules` folder, say). The file lists only `patterns` and
+    itself. True when that `.gitignore` is archeus's (made now, or already holding
+    exactly this text). False when the user has their own, or it is a link: then the
+    caller falls back to exclude_from_git and leaves the user's file alone."""
+    ign = os.path.join(d, '.gitignore')
+    text = ''.join(p + '\n' for p in [*patterns, '.gitignore'])
+    if _create_new(ign, text):
+        return True
+    if os.path.islink(ign):
+        return False
+    try:
+        with open(ign, encoding='utf-8') as f:
+            return f.read() == text
+    except OSError:
+        return False
+
+
+def _gi_escape(s):
+    """Literal text for a gitignore line: escape the glob characters, and a trailing
+    space (gitignore drops unescaped trailing spaces). The line starts with '/', so a
+    leading '#' or '!' cannot change its meaning."""
+    n = len(s) - len(s.rstrip(' '))
+    return re.sub(r'([\\\[\]*?])', r'\\\1', s[:len(s) - n]) + '\\ ' * n
+
+
+def _is_link(p):
+    return os.path.islink(p) or (hasattr(os.path, 'isjunction') and os.path.isjunction(p))
+
+
+def _git_argv(project_path, *args):
+    # the project's own config may name an fsmonitor or hooks program: switched off, as in proc.git
+    return ['git', *_proc.GIT_SAFE, '--literal-pathspecs', '-C', project_path, *args]
+
+
+def exclude_from_git(project_path, rel_paths, wild_name=False):
+    """Add an anchored line per path in `rel_paths` (relative to `project_path`) to the
+    repository's info/exclude, so files archeus created stay untracked without touching
+    the user's tracked .gitignore. Only inside a git work tree. Whole-line idempotent.
+    Paths are literal, except the file name when `wild_name` is set: the caller's glob.
+    Empty entries are skipped; a path with a line break is refused, with a warning.
+    Refuses, with a warning, when info/exclude or its folder is a link, or resolves
+    outside the git directory. Never raises: a failure is logged and the write
+    that caused it has already happened. True when it appended at least one line,
+    so the caller can tell the user that the repository's exclude file changed."""
+    try:
+        def git(*args):
+            r = _proc.run(_git_argv(project_path, *args), timeout=10)
+            return (1, '') if r is None else (r.returncode, r.stdout.strip())
+        rc, inside = git('rev-parse', '--is-inside-work-tree')
+        if rc or inside != 'true':
+            return False
+        prefix = git('rev-parse', '--show-prefix')[1]
+        excl = os.path.join(project_path, git('rev-parse', '--git-path', 'info/exclude')[1])
+        common = os.path.realpath(os.path.join(project_path, git('rev-parse', '--git-common-dir')[1]))
+        if _is_link(excl) or _is_link(os.path.dirname(excl)) \
+                or not os.path.realpath(excl).startswith(common + os.sep):
+            log.warning('exclude_from_git: info/exclude of %s is a link or outside the git directory; not written', project_path)
+            return False
+
+        def anchored(p):
+            p = p.replace('\\', '/')
+            if not wild_name:
+                return '/' + _gi_escape(prefix + p)
+            head, _, name = p.rpartition('/')
+            return '/' + _gi_escape(prefix + head) + ('/' if head else '') + name
+        want = []
+        for p in rel_paths:
+            if not p:
+                continue
+            if '\n' in p or '\r' in p:
+                log.warning('exclude_from_git: refused %r in %s: a line break cannot be written in an exclude file', p, project_path)
+                continue
+            want.append(anchored(p))
+        text = ''
+        if os.path.exists(excl):
+            with open(excl, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+        add = [w for w in want if w not in text.splitlines()]
+        if not add:
+            return False
+        os.makedirs(os.path.dirname(excl), exist_ok=True)
+        with open(excl, 'a', encoding='utf-8') as f:
+            f.write(('' if not text or text.endswith('\n') else '\n') + ''.join(w + '\n' for w in add))
+        return True
+    except Exception as e:
+        log.warning('exclude_from_git: could not ignore %s in %s: %s', rel_paths, project_path, e)
+        return False
+
+
+def git_tracks(project_path, rel, unknown=False):
+    """True when git already tracks `rel` (relative to `project_path`). `unknown` is
+    returned when git could not answer (missing, timed out, or a failure other than
+    "not tracked")."""
+    r = _proc.run(_git_argv(project_path, 'ls-files', '--error-unmatch', '--', rel), timeout=10,
+                  env=dict(os.environ, LC_ALL='C'))
+    if r is None:
+        return unknown
+    if r.returncode == 0:
+        return True
+    # exit 1 is "not tracked", and so is a folder outside any repository. Any other
+    # failure (unreadable index, unsafe repository) says nothing about the file: unknown.
+    if r.returncode == 1 or 'not a git repository' in (r.stderr or ''):
+        return False
+    return unknown
+
+
+def _created_rel(project_path, path):
+    """`path` relative to `project_path` when archeus may git-ignore it: a file inside
+    the project that git positively reports as untracked. '' otherwise, including when
+    git cannot say."""
+    try:
+        rel = os.path.relpath(path, project_path).replace(os.sep, '/')
+    except ValueError:
+        return ''
+    if rel in ('', '.') or rel.split('/')[0] == '..' or os.path.isdir(path):
+        return ''
+    return '' if git_tracks(project_path, rel, unknown=True) else rel
+
+
+def exclude_created(project_path, path, existed):
+    """Git-ignore `path`, a file archeus has just created in the project, through
+    exclude_from_git. Nothing when the file existed before (the user's), when git
+    already tracks it, when git cannot say, or when it lies outside the project."""
+    if existed:
+        return
+    rel = _created_rel(project_path, path)
+    if rel:
+        exclude_from_git(project_path, [rel])
+
+
+def exclude_created_many(project_path, paths):
+    """exclude_created for files that were all just created: one exclude_from_git call."""
+    rels = [r for r in (_created_rel(project_path, p) for p in paths) if r]
+    if rels:
+        exclude_from_git(project_path, rels)
+
+
+# ponytail: one lock for every path; a per-path lock if replaces ever queue
+_REPLACE_LOCK = threading.Lock()
+_WRITE_SEQ = itertools.count(1)
+_LANDED = {}      # abspath -> generation of the newest write that replaced it
+
+# ponytail: one lock for every account's settings.json, per file if writes ever queue
+SETTINGS_EDIT = threading.RLock()
+
+
+def edits_settings(fn):
+    """Run *fn* under SETTINGS_EDIT. A settings.json edit reads, changes and
+    writes back; os.replace makes each write whole but cannot stop two edits
+    from reading the same file, so the later save erased the earlier addition."""
+    @functools.wraps(fn)
+    def run(*a, **kw):
+        with SETTINGS_EDIT:
+            return fn(*a, **kw)
+    return run
+
+
+# A count of retries cannot tell a reader that is slow from one that never lets go,
+# so the budget is seconds: a descheduled reader gets time to close its handle.
+_REPLACE_BUDGET = 2.0
+
+
+_STALE_TEMP_AGE_S = 3600
+
+
+def _prune_stale_temps(path):
+    """Remove `<name>.<pid>.<tid>.<hex>.tmp` siblings left by a writer killed
+    before its except clause ran. An hour old means no live writer owns it."""
+    d, base = os.path.split(path)
+    pat = re.compile(re.escape(base) + r'\.(\d+)\.\d+\.[0-9a-f]{8}\.tmp\Z')
+    cutoff = _wall_time() - _STALE_TEMP_AGE_S
+    try:
+        it = os.scandir(d or '.')
+    except OSError:
+        return
+    from . import proc
+    with it:
+        for e in it:
+            m = pat.match(e.name)
+            if not m:
+                continue
+            # the clock alone is not proof: a forward jump makes a live temp look an hour old,
+            # so the writer's pid must also be gone (None, unknown, keeps the file)
             try:
-                with open(ign, 'w', encoding='utf-8') as f:
-                    # ASCII: this file lands in other people's repositories
-                    f.write('# archeus keeps machine-local state here. '
-                            'Never commit it.\n*\n')
+                if e.stat().st_mtime < cutoff and proc.pid_alive(int(m.group(1))) is False:
+                    os.unlink(e.path)
             except OSError:
                 pass
 
 
-def write_atomic(path, text, mode=None):
+def write_atomic(path, text, mode=None, errors='strict'):
     """Temp file in the same directory, then os.replace. Returns True on success.
 
     Several of the files archeus writes are parsed by Claude Code itself
@@ -766,39 +1178,128 @@ def write_atomic(path, text, mode=None):
     os.replace is atomic on NTFS, so a reader sees either the old file or the new
     one — never half of either.
 
-    `mode` is applied to the TEMP file, before the rename, so the permissions are
-    never briefly wrong on the real path. It is opt-in rather than a default of
-    0600: most of what goes through here is a project file (CLAUDE.md, a skill,
-    a generated agent) that other tools and other users legitimately read. Only
-    the files carrying a secret ask for it."""
+    `mode` is the permission the TEMP file is CREATED with, so the content is
+    never readable beyond it, not even briefly, and the real path never has the
+    wrong ones. It is opt-in rather than a default of 0600: most of what goes
+    through here is a project file (CLAUDE.md, a skill, a generated agent) that
+    other tools and other users legitimately read. Only the files carrying a
+    secret ask for it.
+
+    The temp name is unique per call: two threads of one process writing the
+    same path (GUI request threads) used to share `<path>.<pid>.tmp`, and all but
+    one write failed."""
+    gen = next(_WRITE_SEQ)                    # taken at start: a later call with a higher number is the newer write
+    created = False
     try:
         d = os.path.dirname(path)
         if d:
             _ensure_dir(d)
-        tmp = f'{path}.{os.getpid()}.tmp'
-        with open(tmp, 'w', encoding='utf-8', newline='') as f:
-            f.write(text)
-        if mode is not None:
+        tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}.tmp'
+        # born no wider than the target: a reader that opens a wider temp before the
+        # chmod below keeps its fd and reads the content written after it (T-3188)
+        create_mode = mode
+        if create_mode is None:
             try:
-                os.chmod(tmp, mode)
+                create_mode = os.stat(path).st_mode & 0o777
             except OSError:
-                pass          # a filesystem with no mode bits is not a failure
-        os.replace(tmp, path)
-        return True
-    except Exception:
+                create_mode = 0o666
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
+                     create_mode)
+        created = True
         try:
-            os.unlink(tmp)
-        except Exception:
-            pass
+            f = os.fdopen(fd, 'w', encoding='utf-8', errors=errors, newline='')
+        except BaseException:
+            os.close(fd)
+            raise
+        if mode is None:
+            # before the content goes in: a 0600 target must never hold its new
+            # content in a temp that still has the 0666-minus-umask default
+            try:
+                os.chmod(tmp, os.stat(path).st_mode & 0o777)
+            except OSError:
+                pass
+        with f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())    # the rename must not outlive the data it names
+        # the budget starts when the lock is first held; the backoff sleeps without it
+        # a late retry must not replace a newer write to the same path: a write that landed
+        # after this one started (higher generation) makes this temp stale, so it is dropped
+        key = os.path.abspath(path)
+        deadline = None
+        wait = 0.01
+        superseded = False
+        while True:
+            with _REPLACE_LOCK:
+                if deadline is None:
+                    deadline = time.monotonic() + _REPLACE_BUDGET
+                if _LANDED.get(key, 0) > gen:
+                    superseded = True
+                    break
+                try:
+                    os.replace(tmp, path)
+                    _LANDED[key] = gen
+                    break
+                except PermissionError:       # Windows: a reader holds the target open
+                    if time.monotonic() >= deadline:
+                        raise
+            time.sleep(wait)
+            wait = min(wait * 2, 0.1)
+        if superseded:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return True                       # the path already holds a newer write, which is the intended end state
+        _prune_stale_temps(path)
+        return True
+    except BaseException as e:
+        if created:
+            try:
+                os.unlink(tmp)
+            except Exception:
+                pass
+        if not isinstance(e, Exception):
+            raise
         return False
 
 
 def write_json_atomic(path, obj, indent=2, mode=None):
-    return write_atomic(path, json.dumps(obj, indent=indent), mode=mode)
+    # allow_nan=False: a bare NaN/Infinity token is not JSON, and Claude Code cannot
+    # parse the settings file it lands in. Raised before any temp file exists.
+    try:
+        text = json.dumps(obj, indent=indent, allow_nan=False)
+    except ValueError:
+        at = _non_finite_at(obj)
+        if at is None:
+            raise
+        raise ValueError('refusing to write a non-finite number at %s' % at) from None
+    return write_atomic(path, text, mode=mode)
+
+
+def _non_finite_at(v, at='$', seen=None):
+    """The path of the first NaN or infinity inside *v*, e.g. `$.hooks[2].cost`."""
+    if isinstance(v, float) and v - v != 0:
+        return at
+    if not isinstance(v, (dict, list, tuple)):
+        return None
+    seen = set() if seen is None else seen
+    if id(v) in seen:
+        return None
+    seen.add(id(v))
+    kids = v.items() if isinstance(v, dict) else enumerate(v)
+    for k, x in kids:
+        got = _non_finite_at(x, '%s.%s' % (at, k) if isinstance(v, dict) else '%s[%d]' % (at, k), seen)
+        if got:
+            return got
+    return None
 
 
 def save_settings(s):
     """Write settings dict. Returns True on success."""
+    from . import jsonstore     # lazy: jsonstore imports this module
+    if jsonstore.refused(settings_file):
+        return False
     out = {k: v for k, v in s.items() if k != _UNKNOWN_KEYS}
     out.update(s.get(_UNKNOWN_KEYS) or {})
     # 0600: this file carries provider_api_key and otel_headers (an
@@ -812,6 +1313,12 @@ def save_settings(s):
 # claude_config_dir setting drives BOTH session browsing (projects_dir)
 # and the CLAUDE_CONFIG_DIR env handed to claude.exe at launch, so the
 # whole tool works against one account/config dir at a time.
+
+def _absolute(path):
+    """An absolute spelling is kept as typed; a relative one is resolved against
+    the working directory, so the result never depends on where it is read."""
+    return path if os.path.isabs(path) else os.path.abspath(path)
+
 
 def get_config_dir():
     """Resolve the active config dir. Env > setting > default ~/.claude.
@@ -827,8 +1334,9 @@ def get_config_dir():
     """
     env = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip()
     override = env or load_settings().get('claude_config_dir', '')
+    override = override.strip() if isinstance(override, str) else ''
     if override:
-        return os.path.expanduser(os.path.expandvars(override))
+        return _absolute(os.path.expanduser(os.path.expandvars(override)))
     return os.path.join(_USERPROFILE, '.claude')
 
 
@@ -858,13 +1366,17 @@ def named_dirs(default_name, default_dir, entries):
     `usage._targets` was already a third copy and is now a delegate.
     """
     candidates = [(default_name, default_dir)]
-    for a in entries or []:
-        if isinstance(a, dict) and a.get('dir'):
-            candidates.append((a.get('name', a['dir']),
-                               os.path.expanduser(os.path.expandvars(a['dir']))))
+    for a in entries if isinstance(entries, list) else []:
+        if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
+            name = a.get('name', a['dir'])
+            if isinstance(name, str) and name:
+                d = os.path.expanduser(os.path.expandvars(a['dir']))
+                # a relative home would resolve against the process cwd: refused, not guessed
+                if os.path.isabs(d):
+                    candidates.append((name, d))
     seen, out = set(), []
     for name, d in candidates:
-        rp = os.path.normcase(os.path.abspath(d))
+        rp = os.path.normcase(os.path.realpath(d))
         if rp in seen:
             continue
         seen.add(rp)
@@ -888,7 +1400,7 @@ def all_config_dirs():
                       load_settings().get('accounts'))
 
 
-def account_env(cfgdir=None):
+def account_env(cfgdir=None, harness=None):
     """Environment for a `claude` invocation that must act on ONE account.
 
     `CLAUDE_CONFIG_DIR` is Claude Code's own account selector and it is honoured
@@ -899,10 +1411,13 @@ def account_env(cfgdir=None):
     Popping `ANTHROPIC_API_KEY` is the non-obvious half: a key set in the
     environment shadows the account login, so the CLI would authenticate as the
     key's owner no matter which config dir it read.
+
+    `harness` names the account's harness when the caller knows it: a registered
+    home that `of` cannot place is otherwise taken for Claude Code's (T-648#R6).
     """
-    from .harnesses import of
+    from .harnesses import descriptor, of
     env = os.environ.copy()
-    d = of(cfgdir)
+    d = descriptor(harness) if harness else of(cfgdir)
     env[d['home_env']] = resolve_config_dir(cfgdir)
     for k in d.get('env_pops', ()):
         env.pop(k, None)
@@ -924,32 +1439,53 @@ def resolve_config_dir(cfgdir=None):
     return config_dir
 
 
+def add_dir_ok(d):
+    """An account home can be added only under %USERPROFILE% (owner decision Q317).
+
+    Settings has no custom roots, so an outside directory is refused rather than
+    registered as a trusted home. The GUI and the TUI add both call this.
+    """
+    root = os.path.normcase(os.path.realpath(_USERPROFILE))
+    p = os.path.normcase(os.path.realpath(os.path.expanduser(os.path.expandvars(d))))
+    return p.startswith(root + os.sep)
+
+
 # ── executable discovery ────────────────────────────────────
+
+def _editor_which(name):
+    # proc.which never finds a name with a directory part, so a path is checked here (as
+    # shutil.which did); a bare name keeps proc.which's rules: no cwd, PATHEXT on Windows
+    if name and os.path.dirname(name):
+        path = os.path.abspath(name)
+        return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
+    return _proc.which(name) if name else None
+
 
 def _editor_candidates():
     if os.name == 'nt':
         return [
             r'C:\Program Files\Notepad++\notepad++.exe',
             r'C:\Program Files (x86)\Notepad++\notepad++.exe',
-            os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs',
-                         'Notepad++', 'notepad++.exe'),
-            shutil.which('notepad++'),
-            shutil.which('code'),
+            # without LOCALAPPDATA this would be a cwd-relative path, run from an untrusted checkout
+            os.path.join(os.environ['LOCALAPPDATA'], 'Programs', 'Notepad++', 'notepad++.exe')
+            if os.environ.get('LOCALAPPDATA') else '',
+            _editor_which('notepad++'),
+            _editor_which('code'),
             os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'notepad.exe'),
-            shutil.which('notepad'),
+            _editor_which('notepad'),
         ]
     # $VISUAL/$EDITOR first: on POSIX the user has already answered this
     # question, and answering it differently is the wrong kind of opinion.
-    return [shutil.which(os.environ.get('VISUAL', '') or os.environ.get('EDITOR', '')),
-            shutil.which('code'), shutil.which('gedit'), shutil.which('kate'),
-            shutil.which('nano'), shutil.which('vim'), shutil.which('vi')]
+    return [_editor_which(os.environ.get('VISUAL', '') or os.environ.get('EDITOR', '')),
+            _editor_which('code'), _editor_which('gedit'), _editor_which('kate'),
+            _editor_which('nano'), _editor_which('vim'), _editor_which('vi')]
 
 
 def find_editor():
     """Best available text editor. Settings override first, then a per-platform
     table."""
     override = load_settings().get('editor', '')
-    if override and os.path.exists(override):
+    if isinstance(override, str) and override and os.path.exists(override):
         return override
     for exe in _editor_candidates():
         if exe and os.path.exists(exe):
@@ -1035,7 +1571,7 @@ def theme_label(name):
 def apply_theme(name):
     """Switch the active palette. Unknown name → 'default'. Safe to call live."""
     g = globals()
-    pal = THEMES.get(name) or THEMES['default']
+    pal = (THEMES.get(name) if isinstance(name, str) else None) or THEMES['default']
     for k, v in pal.items():
         g[k] = v
 
@@ -1204,7 +1740,7 @@ def models(*extra):
     else:
         ids, labels = list(MODELS), list(MODEL_LABELS)
     for mid in extra:
-        mid = (mid or '').strip()
+        mid = mid.strip() if isinstance(mid, str) else ''
         if mid and mid not in ids:
             ids.append(mid)
             labels.append(mid[7:] if mid.startswith('claude-') else mid)
@@ -1349,10 +1885,12 @@ def otel_env(s=None):
     Pure mapping, no I/O — same contract as provider_env, so tests can call it.
     """
     s = load_settings() if s is None else s
-    endpoint = (s.get('otel_endpoint') or '').strip()
+    endpoint = s.get('otel_endpoint')
+    endpoint = endpoint.strip() if isinstance(endpoint, str) else ''
     if not s.get('otel_enabled') or not endpoint:
         return {}
-    proto = (s.get('otel_protocol') or 'http/protobuf').strip()
+    proto = s.get('otel_protocol')
+    proto = (proto.strip() if isinstance(proto, str) else '') or 'http/protobuf'
     env = {
         'CLAUDE_CODE_ENABLE_TELEMETRY': '1',
         'OTEL_EXPORTER_OTLP_ENDPOINT': endpoint,
@@ -1360,10 +1898,21 @@ def otel_env(s=None):
         'OTEL_METRICS_EXPORTER': 'otlp',
         'OTEL_LOGS_EXPORTER': 'otlp',
     }
-    headers = (s.get('otel_headers') or '').strip()
+    headers = s.get('otel_headers')
+    headers = headers.strip() if isinstance(headers, str) else ''
     if headers:                      # e.g. "Authorization=Bearer xyz"
         env['OTEL_EXPORTER_OTLP_HEADERS'] = headers
     return env
+
+
+def failover_models_of(prof):
+    # hand-editable settings: a plain string is one model, not a list of characters
+    m = (prof or {}).get('failover_models') or []
+    if isinstance(m, str):
+        m = [m]
+    elif not isinstance(m, list):
+        m = []
+    return [s for s in (str(x or '').strip() for x in m) if s]
 
 
 def provider_upstream(prof):
@@ -1415,8 +1964,9 @@ def provider_env(prof, model=None):
     # no spawning, no raising); starting a daemon belongs where prepare_launch's
     # ensure_running already governs launch failure.
     _url = provider_upstream(prof)
-    if [m for m in (prof.get('failover_models') or []) if str(m or '').strip()]:
-        _url = 'http://127.0.0.1:%d' % int(prof.get('port') or PROFILE_PORT_BASE)
+    if failover_models_of(prof):
+        _port = _usable_port(prof.get('port'))
+        _url = 'http://127.0.0.1:%d' % (_port or PROFILE_PORT_BASE)
     env = {
         'ANTHROPIC_BASE_URL': _url,
         'ANTHROPIC_AUTH_TOKEN': prof.get('api_key') or '',

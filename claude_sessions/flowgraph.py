@@ -28,9 +28,19 @@ established here. See docs/credits.md.
 """
 
 import html as _html
+import math
 import os
+import re
+import threading
+from itertools import islice
 
-from .transcripts import iter_json, iso_to_epoch
+from .transcripts import INJECTED, iter_json, iso_to_epoch
+
+_TAIL_MEMO = {}
+_TAIL_MEMO_LOCK = threading.Lock()
+_TAIL_MEMO_CAP = 4
+#: a bigger file is streamed per poll, not kept whole: these files reach 100 MB
+_TAIL_MEMO_MAX_BYTES = 2 * 1024 * 1024
 
 __all__ = ['build_events', 'tail_events', 'session_meta', 'render_flow_html',
            'harness_of', 'EVENT_COLORS', 'SUPPORTS']
@@ -96,7 +106,7 @@ def _ev(o, t, kind, **kw):
     """
     e = {'o': o, 't': t, 'type': kind}
     for k, v in kw.items():
-        if v not in (None, '', 0):
+        if v not in (None, '') and (v != 0 or k == 'dur'):
             e[k] = v
     return e
 
@@ -111,7 +121,7 @@ def _said(text):
     them one at a time.
     """
     t = (text or '').strip()
-    if not t or t.startswith('<') or t.startswith('Caveat:'):
+    if not t or INJECTED.match(t):
         return ''
     return t + ' '
 
@@ -123,12 +133,22 @@ def _clip(s):
     return s[:TEXT_CAP]
 
 
+def _num(v):
+    if isinstance(v, float) and not math.isfinite(v):
+        return 0
+    return v if isinstance(v, (int, float)) else 0
+
+
 def _blocks(content):
     """Content as a list of blocks. A user message pi (or Claude) did not have to
-    structure is a plain string."""
+    structure is a plain string. A non-list content, or a block whose text is not a
+    string, is read as empty rather than ending the stream."""
     if isinstance(content, str):
         return [{'type': 'text', 'text': content}]
-    return [b for b in (content or []) if isinstance(b, dict)]
+    if not isinstance(content, list):
+        return []
+    return [b if isinstance(b.get('text', ''), str) else {**b, 'text': ''}
+            for b in content if isinstance(b, dict)]
 
 
 #: Tool inputs, in the order a human reads them: what it acted ON beats how.
@@ -146,11 +166,12 @@ def _target(inp):
     return ''
 
 
-def _scan(path, offset):
+def _scan(path, offset, tail_bytes=None):
     """(object index, object) from *offset* on. The index counts objects yielded
     by the one reader, which is the unit `iter_json`'s own offset takes — so a
-    poll resumes exactly where the last one stopped."""
-    return enumerate(iter_json(path, offset=offset), start=offset + 1)
+    poll resumes exactly where the last one stopped. `tail_bytes` reads only the
+    end of the file (see `build_events`)."""
+    return enumerate(iter_json(path, offset=offset, tail_bytes=tail_bytes), start=offset + 1)
 
 
 # ── per-harness parsers ──────────────────────────────────────────────────────
@@ -159,7 +180,7 @@ def _scan(path, offset):
 # is the same placement the descriptor would have used.
 
 
-def _claude(path, offset):
+def _claude(path, offset, tail_bytes=None):
     """Claude Code: `{type, timestamp, uuid, parentUuid, isSidechain, message}`.
 
     Two things the file does NOT carry, both worth stating because assuming
@@ -176,10 +197,16 @@ def _claude(path, offset):
       Claude Code is known to have used are matched defensively; nothing here
       depends on seeing one.
     """
-    lane_of = {}          # sidechain uuid -> lane
+    lane_of = {}          # sidechain uuid -> lane; once full, len() settles at
+                          # _MAP_CAP + 1 (the pop runs only before an insert)
+    lane_of_agent = {}    # sidechain agentId -> lane: one subagent, one lane
+                          # (one entry per agent in this file, so not capped)
+    lane_seq = 0          # lanes handed out so far, NOT len(lane_of), which stops
+                          # growing at the cap; the 9th lane wraps to lane 1 on
+                          # purpose (owner Q283: 9+ parallel subagents are rare)
     open_calls = {}       # tool_use id -> (event index, content time)
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         kind = obj.get('type')
         msg = obj.get('message') if isinstance(obj.get('message'), dict) else {}
@@ -191,12 +218,22 @@ def _claude(path, offset):
 
         lane = 0
         if obj.get('isSidechain'):
-            lane = lane_of.get(obj.get('parentUuid'))
+            agent = obj.get('agentId')
+            parent = obj.get('parentUuid')
+            lane = None
+            if isinstance(agent, str):
+                lane = lane_of_agent.get(agent)
+            elif isinstance(parent, str):
+                lane = lane_of.get(parent)
             if lane is None:
-                lane = len(lane_of) % 8 + 1
-            if len(lane_of) > _MAP_CAP:
-                lane_of.clear()
-            lane_of[obj.get('uuid')] = lane
+                lane = lane_seq % 8 + 1
+                lane_seq += 1
+                if isinstance(agent, str):
+                    lane_of_agent[agent] = lane
+            if isinstance(obj.get('uuid'), str):
+                if len(lane_of) > _MAP_CAP:
+                    lane_of.pop(next(iter(lane_of)))
+                lane_of[obj['uuid']] = lane
 
         if obj.get('isApiErrorMessage'):
             i += 1
@@ -209,12 +246,13 @@ def _claude(path, offset):
             said = ''
             for b in _blocks(msg.get('content')):
                 if b.get('type') == 'tool_result':
-                    call = open_calls.pop(b.get('tool_use_id'), None)
+                    tid = b.get('tool_use_id')
+                    call = open_calls.pop(tid, None) if isinstance(tid, str) else None
                     ok = not b.get('is_error')
                     i += 1
                     yield _ev(o, t, 'result' if ok else 'error', lane=lane,
                               ref=i - call[0] if call else None,
-                              dur=round(t - call[1], 3) if call and t else None,
+                              dur=max(0, round(t - call[1], 3)) if call and t else None,
                               text=_clip(_result_text(obj, b)))
                 elif b.get('type') == 'text':
                     said += _said(b.get('text'))
@@ -238,18 +276,18 @@ def _claude(path, offset):
                 said = said or _clip(b.get('thinking') or '')
             elif bt == 'tool_use':
                 calls.append(b)
-        tok_in = ((use.get('input_tokens') or 0)
-                  + (use.get('cache_read_input_tokens') or 0)
-                  + (use.get('cache_creation_input_tokens') or 0))
+        tok_in = (_num(use.get('input_tokens'))
+                  + _num(use.get('cache_read_input_tokens'))
+                  + _num(use.get('cache_creation_input_tokens')))
+        tok_out = _num(use.get('output_tokens'))
         # An assistant line that is ONLY a tool_use is not a turn of its own —
         # drawing it puts a blank grey node in front of every tool call in the
         # session. A real API response always carries usage, so this drops the
         # container and never the answer.
-        if said or tok_in or use.get('output_tokens'):
+        if said or tok_in or tok_out:
             i += 1
             yield _ev(o, t, 'assistant', lane=lane, name=msg.get('model') or '',
-                      text=_clip(said), tok_in=tok_in,
-                      tok_out=use.get('output_tokens') or 0)
+                      text=_clip(said), tok_in=tok_in, tok_out=tok_out)
         for b in calls:
             name = b.get('name') or 'tool'
             i += 1
@@ -257,9 +295,10 @@ def _claude(path, offset):
             # printed the same command twice in the inspector
             yield _ev(o, t, 'spawn' if name == 'Task' else 'tool', lane=lane,
                       name=name, target=_target(b.get('input')))
-            if len(open_calls) > _MAP_CAP:
-                open_calls.clear()
-            if b.get('id') and t:
+            if isinstance(b.get('id'), str) and b['id'] and t:
+                open_calls.pop(b['id'], None)
+                if len(open_calls) > _MAP_CAP:
+                    open_calls.pop(next(iter(open_calls)))
                 open_calls[b['id']] = (i, t)
 
 
@@ -286,7 +325,7 @@ def _result_text(obj, block):
     return c if isinstance(c, str) else _text_of(c)
 
 
-def _codex(path, offset):
+def _codex(path, offset, tail_bytes=None):
     """Codex: `{timestamp, type, payload}`, verified against a real rollout.
 
     `token_count` is CUMULATIVE — the same reconstruction `codex.fold` already
@@ -298,7 +337,7 @@ def _codex(path, offset):
     prev = {}
     last_agent = ''
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         pl = obj.get('payload') if isinstance(obj.get('payload'), dict) else {}
         kind, pt = obj.get('type'), pl.get('type')
@@ -323,15 +362,15 @@ def _codex(path, offset):
                 yield _ev(o, t, 'error',
                           text=_clip(pl.get('message') or str(pl.get('error') or '')))
             elif pt == 'token_count':
-                info = pl.get('info') or {}
-                tot = info.get('total_token_usage') or {}
-                cur = {k: tot.get(k) or 0 for k in
+                info = pl.get('info')
+                tot = info.get('total_token_usage') if isinstance(info, dict) else None
+                cur = {k: _num(tot.get(k)) if isinstance(tot, dict) else 0 for k in
                        ('input_tokens', 'cached_input_tokens', 'output_tokens')}
                 if cur != prev and any(cur.values()):
                     i += 1
-                    yield _ev(o, t, 'assistant', name='usage',
-                              tok_in=cur['input_tokens'] - prev.get('input_tokens', 0),
-                              tok_out=cur['output_tokens'] - prev.get('output_tokens', 0))
+                    yield _ev(o, t, 'assistant',
+                              tok_in=max(0, cur['input_tokens'] - prev.get('input_tokens', 0)),
+                              tok_out=max(0, cur['output_tokens'] - prev.get('output_tokens', 0)))
                     prev = cur
             continue
 
@@ -358,19 +397,21 @@ def _codex(path, offset):
             i += 1
             yield _ev(o, t, 'tool', name=name, target=_clip(_codex_args(pl)))
             cid = pl.get('call_id') or pl.get('id')
-            if cid and t:
+            if isinstance(cid, str) and cid and t:
+                open_calls.pop(cid, None)
                 if len(open_calls) > _MAP_CAP:
-                    open_calls.clear()
+                    open_calls.pop(next(iter(open_calls)))
                 open_calls[cid] = (i, t)
         elif pt in ('function_call_output', 'local_shell_call_output',
                     'custom_tool_call_output'):
-            call = open_calls.pop(pl.get('call_id') or pl.get('id'), None)
+            cid = pl.get('call_id') or pl.get('id')
+            call = open_calls.pop(cid, None) if isinstance(cid, str) else None
             out = pl.get('output')
             if isinstance(out, dict):
                 out = out.get('content') or out.get('output') or ''
             i += 1
             yield _ev(o, t, 'result', ref=i - call[0] if call else None,
-                      dur=round(t - call[1], 3) if call and t else None,
+                      dur=max(0, round(t - call[1], 3)) if call and t else None,
                       text=_clip(out if isinstance(out, str) else ''))
 
 
@@ -393,7 +434,7 @@ def _codex_args(pl):
     return str(pl.get('command') or pl.get('input') or '')
 
 
-def _pi(path, offset):
+def _pi(path, offset, tail_bytes=None):
     """pi: `{type, id, parentId, timestamp, message}`.
 
     Its usage split is per message and already four-way, so nothing is
@@ -403,7 +444,7 @@ def _pi(path, offset):
     """
     open_calls = {}
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         kind = obj.get('type')
         if kind == 'model_change':
@@ -429,59 +470,95 @@ def _pi(path, offset):
                 yield _ev(o, t, 'tool', name=name,
                           target=_target(b.get('input') or b.get('args')))
                 cid = b.get('id') or b.get('toolUseId') or b.get('callId')
-                if cid and t:
+                if isinstance(cid, str) and cid and t:
+                    open_calls.pop(cid, None)
                     if len(open_calls) > _MAP_CAP:
-                        open_calls.clear()
+                        open_calls.pop(next(iter(open_calls)))
                     open_calls[cid] = (i, t)
             elif bt in ('toolResult', 'tool_result'):
                 cid = b.get('toolUseId') or b.get('tool_use_id') or b.get('callId')
-                call = open_calls.pop(cid, None)
+                call = open_calls.pop(cid, None) if isinstance(cid, str) else None
                 i += 1
                 yield _ev(o, t, 'result', ref=i - call[0] if call else None,
-                          dur=round(t - call[1], 3) if call and t else None,
+                          dur=max(0, round(t - call[1], 3)) if call and t else None,
                           text=_clip(b.get('text') or b.get('output') or ''))
 
         if m.get('stopReason') == 'error' or m.get('errorMessage'):
             i += 1
             yield _ev(o, t, 'error', text=_clip(m.get('errorMessage') or 'error'))
-        elif role in ('user', 'assistant'):
-            i += 1
-            yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
-                      name=m.get('model') or '', text=_clip(said),
-                      tok_in=(use.get('input') or 0) + (use.get('cacheRead') or 0)
-                             + (use.get('cacheWrite') or 0),
-                      tok_out=use.get('output') or 0)
+        else:
+            tok_in = _num(use.get('input')) + _num(use.get('cacheRead')) + _num(use.get('cacheWrite'))
+            tok_out = _num(use.get('output'))
+            text = _clip(said)
+            # same rules as _claude: an empty user turn is no prompt, and a tool-only message
+            # is drawn only for the tokens it spent
+            if (role == 'user' and text) or (role == 'assistant' and (said or tok_in or tok_out)):
+                i += 1
+                yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
+                          name=m.get('model') or '', text=text,
+                          tok_in=tok_in, tok_out=tok_out)
 
 
 _PARSERS = {'claude': _claude, 'codex': _codex, 'pi': _pi}
 
 
-def build_events(path, *, harness='claude', limit=None, offset=0):
+def build_events(path, *, harness='claude', limit=None, offset=0, tail_bytes=None):
     """Stream one transcript as typed events, oldest first.
 
     A GENERATOR, and it must stay one: these files reach 100 MB and every caller
     here is either paging or capped. `offset` and the `o` on each event are in
     the same unit — objects consumed — so a live poll resumes without re-emitting
-    what it already has.
+    what it already has. `tail_bytes` parses only the last that many bytes of the
+    file: a result whose call lies before that point gets no duration.
+    `offset` gives events after n, without pairings across n: a result whose
+    call lies before n gets no `dur` or `ref`.
     """
     fn = _PARSERS.get(harness) or _claude
-    n = 0
-    for e in fn(path, offset):
-        yield e
-        n += 1
-        if limit is not None and n >= limit:
-            return
+    if tail_bytes is None:
+        yield from islice(fn(path, offset), limit)
+    else:
+        yield from islice(fn(path, offset, tail_bytes), limit)
+
+
+def _events_memo(path, harness):
+    # ponytail: whole event list kept for the last few files; a file over the memo size is parsed from 0 on every poll
+    try:
+        st = os.stat(path)
+    except OSError:
+        return iter(list(build_events(path, harness=harness)))
+    if st.st_size > _TAIL_MEMO_MAX_BYTES:
+        # from the start, not the poll offset: a result after the offset needs the call before it
+        return build_events(path, harness=harness)
+    key = (os.path.abspath(path), harness)
+    sig = (st.st_size, st.st_mtime_ns)
+    hit = _TAIL_MEMO.get(key)
+    if hit and hit[0] == sig:
+        return iter(hit[1])
+    events = list(build_events(path, harness=harness))
+    with _TAIL_MEMO_LOCK:
+        if key not in _TAIL_MEMO and len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
+            del _TAIL_MEMO[next(iter(_TAIL_MEMO))]
+        _TAIL_MEMO[key] = (sig, events)
+    return iter(events)
 
 
 def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     """(new events, next offset) — what a follow poll asks for.
 
-    Re-READS the file from the start, because the one reader takes an object
-    offset rather than a byte offset; it never re-emits and never materialises,
-    which is the property that actually matters. Same contract `transcript.page`
-    has carried since it was written.
+    A file up to the memo size limit is parsed once and kept per (path, size,
+    mtime) rather than re-read per poll; a bigger, growing or unstat-able file is
+    parsed again on each call. Events at or before the offset are dropped. A batch
+    ends on an object boundary, so the next offset never splits one object's
+    events between polls.
     """
-    out = list(build_events(path, harness=harness, limit=limit, offset=offset))
+    offset = max(0, offset)
+    out = []
+    for e in _events_memo(path, harness):
+        if e['o'] <= offset:
+            continue
+        if out and len(out) >= limit and e['o'] != out[-1]['o']:
+            break
+        out.append(dict(e))
     return out, (out[-1]['o'] if out else offset)
 
 
@@ -491,7 +568,7 @@ def session_meta(path, events, *, harness='claude', sid='', project=''):
     models = []
     for e in events:
         n = e.get('name')
-        if e['type'] in ('assistant', 'model') and n and n not in models \
+        if e['type'] in ('assistant', 'model') and isinstance(n, str) and n and n not in models \
                 and not n.startswith('<'):
             models.append(n)
     return {
@@ -543,11 +620,13 @@ def render_flow_html(events, meta, *, poll=''):
     from .connections import _script_json
     from .gui_html import _read       # the cached web/ reader; one file loader
     title = meta.get('project') or meta.get('sid') or 'session'
-    return (_TEMPLATE
-            .replace('__CSS__', _read('flow.css'))
-            .replace('__JS__', _read('flow.js'))
-            .replace('__FLOW_JSON__', _script_json(events))
-            .replace('__META_JSON__', _script_json(meta))
-            .replace('__COLORS_JSON__', _script_json(EVENT_COLORS))
-            .replace('__POLL_JSON__', _script_json(poll))
-            .replace('__TITLE__', _html.escape(str(title))))
+    values = {
+        '__CSS__': _read('flow.css'),
+        '__JS__': _read('flow.js'),
+        '__FLOW_JSON__': _script_json(events),
+        '__META_JSON__': _script_json(meta),
+        '__COLORS_JSON__': _script_json(EVENT_COLORS),
+        '__POLL_JSON__': _script_json(poll),
+        '__TITLE__': _html.escape(str(title)),
+    }
+    return re.sub('|'.join(map(re.escape, values)), lambda m: values[m.group(0)], _TEMPLATE)

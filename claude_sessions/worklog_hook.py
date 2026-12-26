@@ -1,6 +1,6 @@
 """Claude Code hook — recent-work memory. Two events, one script:
 
-  - Stop / SessionEnd : capture the just-finished session (heuristic, token-free)
+  - SessionEnd        : capture the just-finished session (heuristic, token-free)
                         into <cwd>/.archeus/memory/worklog.json.
   - SessionStart      : inject a compact 'Recent work' digest as additionalContext
                         so the new session knows what the last few did.
@@ -17,6 +17,8 @@ import os
 import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from claude_sessions.hookrules import read_stdin_json
 
 # Claude Code captures stdout as a PIPE, so CPython picks the locale
 # codepage (cp1252 on Windows) and any non-ASCII character in the payload
@@ -36,14 +38,28 @@ def _enabled_for(cwd):
         s = load_settings()
         enc = encode_component(os.path.abspath(cwd))
         proj = (s.get('project_defaults') or {}).get(enc) or {}
-        return bool(proj.get('worklog'))
-    except Exception:
+        return proj.get('worklog') is True
+    except Exception as e:
+        # the gate also decides the SessionStart digest, so say both; scrub the home path
+        # because this log is shared by every account
+        try:
+            from claude_sessions import events
+            from archeus.core.homes import scrub_shape
+            events.record('worklog', 'gate failed: no episode captured and no digest injected',
+                          detail=scrub_shape(str(e)))
+        except Exception:
+            pass
         return False
 
 
 def _capture(cwd, data):
-    tp = data.get('transcript_path') or ''
-    if not tp or not os.path.isfile(tp):
+    tp = data.get('transcript_path')
+    if not isinstance(tp, str) or not os.path.isfile(tp):
+        from claude_sessions import events
+        from archeus.core.homes import scrub_shape
+        # the log is shared by every account: the transcript path carries a home folder
+        events.record('worklog', 'session not captured: missing or unreadable transcript',
+                      detail=scrub_shape(str(tp))[:200])
         return 0
     from claude_sessions import worklog
     worklog.capture_session(cwd, data.get('session_id', ''), tp)
@@ -67,17 +83,25 @@ def _inject(cwd):
 
 
 def main():
+    # An Archeus V1 execution runs on the same account, so this account-level
+    # hook fires inside it too. V1 assembles that execution's context and
+    # records its history itself; stand down (P0.5 hook guard).
+    if os.environ.get('ARCHEUS_EXECUTION_ID'):
+        return 0
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
         return 0
+    # absolute once: the inject gate's literal path and worklog_path (abspath) must name the same file
     cwd = data.get('cwd') or os.getcwd()
+    if isinstance(cwd, str):
+        cwd = os.path.abspath(cwd)
     if not _enabled_for(cwd):
         return 0
     event = data.get('hook_event_name', '')
-    if event in ('Stop', 'SessionEnd'):
+    if event == 'SessionEnd':
         return _capture(cwd, data)
     if event == 'SessionStart':
         return _inject(cwd)

@@ -16,12 +16,15 @@ import subprocess
 import sys
 
 from . import memory
+from . import render
 from . import config as _c
 
 SEV_ORDER = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}
 SEV_COLOR = {'critical': _c.C_ERR, 'high': _c.C_ERR,
              'medium': _c.C_WARN, 'low': _c.C_DIM}
 MAX_DIFF_CHARS = 60000
+CUT_NOTE = ('[The diff was cut: only the first %d bytes are shown, the rest was not '
+            'reviewed.]' % MAX_DIFF_CHARS)
 
 
 # ── git ──────────────────────────────────────────────────────
@@ -33,18 +36,42 @@ def _git(cwd, args, timeout=15):
     return proc.git(args, cwd, timeout) or ''
 
 
+def _diff(project_path, args):
+    """git diff text capped at MAX_DIFF_CHARS bytes and ending in CUT_NOTE when
+    there was more, or None when git failed or timed out: a failed run must not
+    read as an empty diff. The reviewed repo's
+    own config must not run programs, so textconv and external diff are off."""
+    from . import proc
+    d = proc.git(['diff', '--no-ext-diff', '--no-textconv', *args[1:]], project_path,
+                 max_bytes=MAX_DIFF_CHARS)
+    if getattr(d, 'cut', False):
+        return d + '\n' + CUT_NOTE
+    return d
+
+
 def get_diff(project_path, staged=False, base=None):
     """The changes to review. base → `git diff base...HEAD`; staged → index vs
-    HEAD; default → working tree vs HEAD (staged + unstaged). Truncated."""
+    HEAD; default → working tree vs HEAD (staged + unstaged). Truncated. None when
+    git failed or timed out, or when base is refused."""
     if base:
-        d = _git(project_path, ['diff', f'{base}...HEAD'])
-    elif staged:
-        d = _git(project_path, ['diff', '--staged'])
-    else:
-        d = _git(project_path, ['diff', 'HEAD'])
-        if not d.strip():                       # no commits yet → all changes
-            d = _git(project_path, ['diff'])
-    return d[:MAX_DIFF_CHARS]
+        if base.startswith('-'):            # `--output=<path>` would make git write a file
+            return None
+        return _diff(project_path, ['diff', f'{base}...HEAD'])
+    if staged:
+        return _diff(project_path, ['diff', '--staged'])
+    from . import proc
+    if proc.git(['rev-parse', '--verify', 'HEAD'], project_path) is None:
+        # no HEAD commit: HEAD names an unborn branch (orphan), or the repo has no refs at
+        # all; a failed git call on a repo that has commits is not unborn
+        ref = (proc.git(['symbolic-ref', '-q', 'HEAD'], project_path) or '').strip()
+        unborn = bool(ref) and proc.git(['for-each-ref', '--count=1', ref], project_path) == ''
+        if not unborn and proc.git(['for-each-ref', '--count=1', 'refs/heads'], project_path) != '':
+            return None
+        # no commits yet → all changes, staged too: git diff against the empty tree
+        # (mktree with no input prints its hash, sha1 or sha256 by repo format)
+        empty = (proc.git(['mktree'], project_path) or '').strip()
+        return _diff(project_path, ['diff', empty]) if empty else None
+    return _diff(project_path, ['diff', 'HEAD'])
 
 
 # ── guidance (CLAUDE.md rules + learned lessons) ─────────────
@@ -144,9 +171,15 @@ def parse_findings(text):
     return [f for f in data if isinstance(f, dict)]
 
 
+def _conf(f):
+    try:
+        return int(f.get('confidence', 0) or 0)
+    except (TypeError, ValueError, OverflowError):  # the prose fallback is not schema-checked
+        return None
+
+
 def _sev_key(f):
-    return (SEV_ORDER.get(str(f.get('severity', '')).lower(), 4),
-            -int(f.get('confidence', 0) or 0))
+    return (SEV_ORDER.get(str(f.get('severity', '')).lower(), 4), -_conf(f))
 
 
 # ── run ──────────────────────────────────────────────────────
@@ -158,46 +191,53 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
     from .config import load_settings
     s = load_settings()
     if min_confidence is None:
-        min_confidence = int(s.get('review_min_confidence', 80) or 0)
+        try:
+            min_confidence = int(s.get('review_min_confidence', 80) or 0)
+        except Exception:
+            min_confidence = 80
     model = model or s.get('review_model') or s.get('exec_model') or ''
 
     diff = get_diff(project_path, staged=staged, base=base)
+    if diff is None:
+        return {'findings': [], 'empty': False, 'failed': True, 'raw_count': 0,
+                'min': min_confidence}
     if not diff.strip():
         return {'findings': [], 'empty': True, 'raw_count': 0, 'min': min_confidence}
 
     guidance = gather_guidance(project_path, proj_folder)
     prompt = build_prompt(diff, guidance)
-    if silent:
-        memory._tls.silent = True
+    was = getattr(memory._tls, 'silent', False)
+    memory._tls.silent = silent or was
     try:
         out = memory._claude_json(prompt, project_path, FINDINGS_SCHEMA,
                                   timeout=300, crumbs=('ARCHEUS', 'REVIEW'),
                                   label='Reviewing changes with Claude...',
                                   model=model)
     finally:
-        if silent:
-            memory._tls.silent = False
+        memory._tls.silent = was
     # _claude_json already returns the parsed object (and falls back to the
     # prose recovery itself); parse_findings only has to normalise the shape
-    if isinstance(out, dict):
-        raw = out.get('findings')
-    elif isinstance(out, list):
-        raw = out
-    else:
-        raw = []
-    raw = [f for f in (raw or []) if isinstance(f, dict)]
-    kept = [f for f in raw if int(f.get('confidence', 0) or 0) >= min_confidence]
+    answer = out.get('findings') if isinstance(out, dict) else out
+    raw = [f for f in answer if isinstance(f, dict)] if isinstance(answer, list) else []
+    if not raw and answer != []:        # no answer, or one of another shape: not "no issues"
+        return {'findings': [], 'empty': False, 'failed': True, 'raw_count': 0,
+                'min': min_confidence}
+    kept = [f for f in raw if _conf(f) is not None and _conf(f) >= min_confidence]
     kept.sort(key=_sev_key)
     return {'findings': kept, 'empty': False, 'raw_count': len(raw),
-            'min': min_confidence}
+            'min': min_confidence, 'cut': diff.endswith(CUT_NOTE)}
 
 
 # ── render ───────────────────────────────────────────────────
 
 def render_lines(result):
     """Colored text lines summarizing a review result (for pager / CLI)."""
+    if result.get('cut'):
+        return [f"{_c.C_WARN}{CUT_NOTE}{_c.C_RESET}", ''] + render_lines(dict(result, cut=False))
     if result.get('empty'):
         return [f"{_c.C_DIM}No changes to review (empty diff).{_c.C_RESET}"]
+    if result.get('failed'):
+        return [f"{_c.C_ERR}The review got no answer from the model.{_c.C_RESET}"]
     findings = result['findings']
     if not findings:
         n = result.get('raw_count', 0)
@@ -205,16 +245,20 @@ def render_lines(result):
                 f"{result['min']}%){_c.C_RESET}" if n else '')
         return [f"{_c.C_OK}No issues found above the confidence threshold.{_c.C_RESET}" + tail]
     lines = [f"{_c.C_BOLD}Found {len(findings)} issue(s):{_c.C_RESET}", '']
+    # the pager cuts a row at the content width, so a long summary or fix is wrapped here
+    width = render.content_width() - 6
     for f in findings:
-        sev = str(f.get('severity', '?')).lower()
+        sev = render.clean(f.get('severity', '?')).lower()
         col = SEV_COLOR.get(sev, _c.C_RESET)
-        loc = f"{f.get('file', '?')}:{f.get('line', '?')}"
-        lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{f.get('category', '')}, "
-                     f"{f.get('confidence', '?')}%]{_c.C_RESET}  {loc}")
-        lines.append(f"    {f.get('summary', '')}")
-        detail = (f.get('detail') or '').strip()
+        loc = render.clean(f"{f.get('file', '?')}:{f.get('line', '?')}")
+        cat = render.clean(f.get('category', ''))
+        conf = render.clean(f.get('confidence', '?'))
+        lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{cat}, "
+                     f"{conf}%]{_c.C_RESET}  {loc}")
+        lines += [f"    {part}" for part in render.wrap(render.clean(f.get('summary', '')), width)]
+        detail = render.clean(f.get('detail')).strip()
         if detail:
-            lines.append(f"    {_c.C_DIM}{detail}{_c.C_RESET}")
+            lines += [f"    {_c.C_DIM}{part}{_c.C_RESET}" for part in render.wrap(detail, width)]
         lines.append('')
     return lines
 
@@ -236,6 +280,8 @@ def review_screen(project_path, proj_folder, project_name):
 # ── CLI: `archeus review [--staged|--branch BASE] [--min-confidence N] [path]` ──
 
 def review_cli(argv):
+    from .cli import _utf8_stdout
+    _utf8_stdout()
     staged = '--staged' in argv
     base = None
     min_conf = None
@@ -244,6 +290,9 @@ def review_cli(argv):
     for a in it:
         if a == '--branch':
             base = next(it, None)
+            if base is None or base.startswith('-'):
+                print("  --branch needs a BASE ref that does not start with '-'")
+                return 1
         elif a == '--min-confidence':
             try:
                 min_conf = int(next(it, '80'))

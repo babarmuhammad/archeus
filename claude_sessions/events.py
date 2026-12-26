@@ -20,18 +20,24 @@ Two rules keep it cheap enough to leave on:
   costs.
 * **`record()` never raises and never logs.** It sits on the error path; a
   writer that can fail is a second bug on top of the one being reported, and a
-  writer that logs would recurse through the handler that called it.
+  writer that logs would recurse through the handler that called it. The one
+  stderr line is a busy-lock drop, at most once a minute (`_busy_warned_at`).
 
 Reading is `transcripts.iter_json` — the one streaming reader for this format,
 exactly as `automode.denials` already does for `denied.jsonl`.
 """
 
+import contextlib
 import json
 import os
 import re
+import sys
 import time
 
+from archeus.core.redact import redact
+
 from . import config as _c
+from . import term
 
 __all__ = ['path', 'record', 'read', 'MAX_BYTES']
 
@@ -50,13 +56,14 @@ LEVELS = ('error', 'warn', 'info')
 # ponytail: in-process dedupe loses the repeat count; carry an `n` if it matters
 _DEDUPE_SEC = 60
 _recent = {}
+_busy_warned_at = float('-inf')
 
 #: DECIMALS only. Collapsing integers too was over-broad: `failover` logs
 #: 'HTTP %s' so a 429 and a 500 became one event, `gui_api` logs '... failed
 #: for %s' so two project paths differing by a digit collapsed and the
 #: second project's failure was silently dropped, and `diskgc` logs the
 #: rejected path. The measured defect was 'slow: %.2fs' — a decimal.
-_NUMS = re.compile(r'[0-9]+\.[0-9]+')
+_NUMS = re.compile(r'(?<![0-9.])[0-9]+\.[0-9]+(?![0-9]|\.[0-9])')
 
 
 def _dedupe_shape(msg):
@@ -94,30 +101,46 @@ def record(src, msg, *, level='error', detail='', proj=''):
     Truncation happens HERE rather than at the call sites: a caller reporting a
     failure should not also have to remember the budget.
     """
+    global _busy_warned_at
     try:
-        msg = str(msg or '').strip()
+        msg = redact(str(msg or '')).strip()
         if not msg:
             return False
+        src = redact(str(src or ''))
         level = level if level in LEVELS else 'error'
-        key = (str(src), _dedupe_shape(msg))
+        key = (src, _dedupe_shape(msg))
         now = time.time()
         last = _recent.get(key)
-        if last is not None and now - last < _DEDUPE_SEC:
+        if last is not None and 0 <= now - last < _DEDUPE_SEC:
             return False
-        _recent[key] = now
-        if len(_recent) > 500:                     # bounded memo, oldest out
-            for k, _ in sorted(_recent.items(), key=lambda kv: kv[1])[:250]:
-                _recent.pop(k, None)
         line = json.dumps({'ts': round(now), 'lvl': level,
-                           'src': str(src or '')[:40],
+                           'src': src[:40],
                            'msg': msg[:200],
-                           'detail': str(detail or '')[:1000],
-                           'proj': str(proj or '')[:80]}, ensure_ascii=False)
+                           'detail': redact(str(detail or ''))[:1000],
+                           'proj': redact(str(proj or ''))[:80]}, ensure_ascii=False)
         p = path()
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'a', encoding='utf-8') as f:
-            f.write(line + '\n')
-        _rotate(p)
+        with _exclusive(p) as locked:
+            if not locked:              # never append unlocked: a rotation may be running
+                # record() returns False for dedupe too, so a lost event is named on
+                # stderr, but at most once a minute: a busy lock under load must not flood it
+                mono = time.monotonic()
+                if mono - _busy_warned_at >= 60:
+                    _busy_warned_at = mono
+                    sys.stderr.write('archeus events: lock busy, dropped one event from %s\n' % src[:40])
+                return False
+            torn = False
+            if os.path.isfile(p) and os.path.getsize(p):
+                with open(p, 'rb') as f:
+                    f.seek(-1, os.SEEK_END)
+                    torn = f.read(1) != b'\n'
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(('\n' if torn else '') + line + '\n')
+            _recent[key] = now
+            if len(_recent) > 500:                 # bounded memo, oldest out
+                for k, _ in sorted(_recent.items(), key=lambda kv: kv[1])[:250]:
+                    _recent.pop(k, None)
+            _rotate(p)
         return True
     except Exception:
         return False
@@ -183,17 +206,28 @@ def _rotate(p):
         with open(p, 'rb') as f:
             f.seek(-_KEEP_BYTES, os.SEEK_END)
             tail = f.read()
-        tail = tail.split(b'\n', 1)[1] if b'\n' in tail else tail
-        # bytes in, bytes out. Reading binary and writing TEXT lets Windows
-        # translate the '\n' this joins with into '\r\n' on top of a '\r' the
-        # decoded line already ended with, which leaves a stray carriage return
-        # inside every record and an empty final line.
-        lines = [ln for ln in tail.decode('utf-8', 'ignore').splitlines()
+            f.seek(-_KEEP_BYTES - 1, os.SEEK_END)
+            before_cut = f.read(1)
+        # a newline before the cut means the cut is on a line start, so the first
+        # segment is a whole record; otherwise it is the end of one and is dropped
+        if before_cut != b'\n':
+            tail = tail.split(b'\n', 1)[1] if b'\n' in tail else b''
+        lines = [ln.rstrip('\r') for ln in tail.decode('utf-8', 'ignore').split('\n')
                  if ln.strip()]
-        with open(p, 'wb') as f:
-            f.write(('\n'.join(_thin(lines)) + '\n').encode('utf-8'))
+        # write_atomic: a temp name unique per call (two rotations never share
+        # one) and a swap that an interrupted write cannot leave half-done
+        _c.write_atomic(p, ''.join(ln + '\n' for ln in _thin(lines)))
     except Exception:
         pass
+
+
+@contextlib.contextmanager
+def _exclusive(p):
+    """Cross-process lock for an append or a rotation of `p`. The TUI, GUI
+    server, scheduler and proxy all write this file, and a rotation that reads
+    the tail and then replaces the file drops any append made in between."""
+    with open(p + '.lock', 'a+b') as f:
+        yield term.lock_file(f)
 
 
 # ── TUI screen ───────────────────────────────────────────────
@@ -201,7 +235,7 @@ def _rotate(p):
 def _fmt_time(ts):
     try:
         return time.strftime('%d %b %H:%M', time.localtime(float(ts)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError, OSError):
         return '?'
 
 
@@ -216,13 +250,14 @@ def _lines(evs, width):
         col = lv_col.get(lvl, _c.C_ERR)
         head = (f"  {_c.C_DIM}{_fmt_time(e.get('ts'))}{_c.C_RESET}  "
                 f"{col}{lvl.upper():<5}{_c.C_RESET} "
-                f"{_c.C_TITLE}{str(e.get('src') or '?')[:18]:<18}{_c.C_RESET} ")
-        out.append(head + render.trunc(str(e.get('msg') or ''), max(20, width - 42)))
+                f"{_c.C_TITLE}{render.clean(str(e.get('src') or '?'))[:18]:<18}{_c.C_RESET} ")
+        out.append(head + render.trunc(render.clean(str(e.get('msg') or '')), max(20, width - 42)))
         if e.get('proj'):
-            out.append(f"      {_c.C_DIM}{render.trunc(str(e['proj']), width - 10)}{_c.C_RESET}")
+            out.append(f"      {_c.C_DIM}{render.trunc(render.clean(str(e['proj'])), width - 10)}{_c.C_RESET}")
         for d in str(e.get('detail') or '').splitlines():
-            if d.strip():
-                out.append(f"      {_c.C_DIM}{render.trunc(d.strip(), width - 10)}{_c.C_RESET}")
+            d = render.clean(d).strip()
+            if d:
+                out.append(f"      {_c.C_DIM}{render.trunc(d, width - 10)}{_c.C_RESET}")
         out.append('')
     return out
 

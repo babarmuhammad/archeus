@@ -28,8 +28,8 @@ export function GET() {
     return [
       '    <item>',
       `      <title>${esc(p.title)}</title>`,
-      `      <link>${link}</link>`,
-      `      <guid isPermaLink="true">${link}</guid>`,
+      `      <link>${esc(link)}</link>`,
+      `      <guid isPermaLink="true">${esc(link)}</guid>`,
       `      <pubDate>${rfc822(p.date)}</pubDate>`,
       `      <description>${esc(p.description)}</description>`,
       ...p.tags.map((t) => `      <category>${esc(t)}</category>`),

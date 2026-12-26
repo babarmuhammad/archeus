@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Sandbox
 
-from claude_sessions import lessons, memory, recall
+from claude_sessions import config, lessons, memory, recall
 
 
 def _mk_transcript(folder, sid, age_sec=120):
@@ -74,6 +74,7 @@ def test_scan_extract_merge(monkeypatch, tmp_path):
 
 def test_high_confidence_lessons_auto_approve(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
+    monkeypatch.setattr(config, 'load_settings', lambda: {'memory_lessons_autoapprove': 0.8})
     actual, enc, folder, _ = sb.add_project('alpha', n_sessions=0)
     _mk_transcript(folder, 's1')
     _stub_extract(monkeypatch, [

@@ -435,7 +435,7 @@ def test_claude_json_asks_claude_code_to_enforce_the_schema(monkeypatch, tmp_pat
     # structured_output wins over the prose result, which is the whole point
     assert out == {'summary': 'from schema'}
     # and the envelope's real cost is recorded rather than estimated
-    assert memory.last_call_cost == 0.0123
+    assert memory.last_call_cost() == 0.0123
 
 
 def test_claude_json_falls_back_when_there_is_no_structured_output(monkeypatch, tmp_path):
@@ -450,7 +450,7 @@ def test_claude_json_falls_back_when_there_is_no_structured_output(monkeypatch, 
     monkeypatch.setattr(memory, '_claude_stdin',
                         lambda *a, **k: 'sure!\n{"summary":"raw"}\n')
     assert memory._claude_json('p', str(tmp_path), {}) == {'summary': 'raw'}
-    assert memory.last_call_cost is None
+    assert memory.last_call_cost() is None
 
 
 def test_the_fallback_parser_recovers_a_list_not_only_an_object():
@@ -1013,7 +1013,7 @@ def test_memory_spend_accumulates(monkeypatch, tmp_path):
     _mkfile(actual, 'mod2/b.py')
 
     def fake(corpus, cwd, unit='', progress=''):
-        memory.last_call_cost = 0.01          # what a real envelope records
+        memory._tls.last_call_cost = 0.01     # what a real envelope records
         return {'summary': f'summary of {unit}',
                 'entities': [{'name': f'E[{unit}]', 'type': 'module', 'summary': 's'}],
                 'relations': []}
@@ -1030,7 +1030,7 @@ def test_memory_spend_accumulates(monkeypatch, tmp_path):
 
     # the ring is bounded — it feeds a sparkline, not an audit log
     for _ in range(40):
-        memory.charge(mem)
+        memory.charge(mem, 0.01)
     assert len(mem['cost_history']) == memory.COST_HISTORY
 
 

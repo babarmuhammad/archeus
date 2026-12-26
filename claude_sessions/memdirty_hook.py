@@ -29,6 +29,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale codepage
 # (cp1252 on Windows) and any non-ASCII path either mojibakes or raises.
 #
@@ -53,24 +55,39 @@ def dirty_log_path(cwd):
 
 
 def record(cwd, path):
-    """Append one edited path. Best-effort, append-only."""
-    if not path:
+    """Append one edited path, relative to the payload cwd. Best-effort, append-only."""
+    if not isinstance(path, str) or not path or any(c in path for c in '\r\n\x00'):
         return 0
     p = dirty_log_path(cwd)
     try:
+        # Claude Code sends absolute file_paths, so containment is the test, not
+        # shape: a path that resolves outside the project (`..`, `/etc`, a sibling
+        # sharing the name prefix) is refused, and so is a symlink out of it
+        root = os.path.normcase(os.path.realpath(cwd))
+        target = os.path.normcase(os.path.realpath(os.path.join(cwd, path)))
+        if os.path.commonpath([root, target]) != root:
+            return 0
+        line = os.path.abspath(os.path.join(cwd, path))
+        if any(c in line for c in '\r\n\x00'):    # a line break in cwd or path would fake a second entry
+            return 0
         os.makedirs(os.path.dirname(p), exist_ok=True)
         if os.path.isfile(p) and os.path.getsize(p) > MAX_LINES * 260:
             return 0                       # the sweep will catch up instead
         with open(p, 'a', encoding='utf-8') as f:
-            f.write(os.path.abspath(path) + '\n')
+            f.write(line + '\n')
     except Exception:
         pass
     return 0
 
 
 def main():
+    # An Archeus V1 execution runs on the same account, so this account-level
+    # hook fires inside it too. V1 assembles that execution's context and
+    # records its history itself; stand down (P0.5 hook guard).
+    if os.environ.get('ARCHEUS_EXECUTION_ID'):
+        return 0
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
@@ -79,10 +96,12 @@ def main():
         return 0
     cwd = data.get('cwd') or os.getcwd()
     ti = data.get('tool_input') or {}
-    if not isinstance(ti, dict):
+    if not isinstance(ti, dict) or not isinstance(cwd, str) or not os.path.isdir(cwd):
         return 0
     # Edit/Write use `file_path`; NotebookEdit uses `notebook_path`
-    return record(cwd, ti.get('file_path') or ti.get('notebook_path') or '')
+    path = next((p for p in (ti.get('file_path'), ti.get('notebook_path'))
+                 if isinstance(p, str) and p), '')
+    return record(cwd, path)
 
 
 if __name__ == '__main__':

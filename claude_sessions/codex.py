@@ -21,11 +21,16 @@ has locked is a normal Tuesday, not an error worth showing.
 """
 
 import glob
+import math
 import os
+import re
 import sqlite3
+from urllib.parse import urlsplit
 
+from . import harnesses as _harnesses
 from . import paths as _paths
 from . import transcripts as _t
+from .claude_md import _SCP_CRED_RE
 
 #: how long to wait for a lock before giving up. Codex holds the database open
 #: while it runs, and on Windows a concurrent write answers `database is
@@ -40,30 +45,62 @@ _COLS = ('id', 'rollout_path', 'cwd', 'preview', 'first_user_message',
          'created_at_ms')
 
 
+def _state_version(path):
+    m = re.search(r'state_(\d+)\.sqlite\Z', path)
+    return int(m.group(1)) if m else -1
+
+
 def db_path(home):
-    """The newest state database under *home*, or ''."""
-    got = sorted(glob.glob(os.path.join(home or '', 'state_*.sqlite')))
-    return got[-1] if got else ''
+    """The newest state database under *home*, or ''. The version is the number
+    in the name: as text, state_10 sorts before state_5."""
+    if not home:
+        return ''
+    got = glob.glob(os.path.join(home, 'state_*.sqlite'))
+    return max(got, key=_state_version) if got else ''
 
 
 def _rows(home, where='', args=()):
     """[dict] from the threads table. Any sqlite failure is an empty list: the
     file is another program's, and it is allowed to be locked, missing, or a
     shape this version does not know."""
+    # imported here: a module-level import made the whole codex reader unloadable
+    # wherever the archeus DB package is absent
+    from archeus.infra.db.connection import read_only_uri
     p = db_path(home)
     if not p:
         return []
     try:
-        con = sqlite3.connect('file:%s?mode=ro' % p.replace(os.sep, '/'),
-                              uri=True, timeout=_TIMEOUT)
+        con = sqlite3.connect(read_only_uri(p), uri=True, timeout=_TIMEOUT)
         try:
             cur = con.execute(
                 'SELECT %s FROM threads %s' % (', '.join(_COLS), where), args)
-            return [dict(zip(_COLS, r)) for r in cur.fetchall()]
+            rows = []
+            for r in cur.fetchall():
+                d = dict(zip(_COLS, r))
+                for k in ('updated_at_ms', 'created_at_ms'):
+                    if not isinstance(d[k], (int, float)):
+                        d[k] = None
+                for k in ('cwd', 'preview', 'first_user_message', 'model'):
+                    if not isinstance(d[k], str):
+                        d[k] = None
+                rows.append(d)
+            return rows
         finally:
             con.close()
     except Exception:
         return []
+
+
+def _under_home(home, p):
+    """The index is another program's file, so its rollout_path is contained
+    under the home before it is opened; a device name resolves outside it."""
+    if not home or not isinstance(p, str) or not p:
+        return False
+    try:
+        root = os.path.normcase(os.path.realpath(home))
+        return os.path.commonpath([root, os.path.normcase(os.path.realpath(p))]) == root
+    except ValueError:
+        return False
 
 
 def real_cwd(cwd):
@@ -72,7 +109,7 @@ def real_cwd(cwd):
     must encode to the same folder either way, or a project appears twice."""
     c = (cwd or '').strip()
     for pre in ('\\\\?\\UNC\\', '\\\\?\\'):
-        if c.startswith(pre):
+        if c.upper().startswith(pre):
             c = ('\\\\' + c[len(pre):]) if pre.endswith('UNC\\') else c[len(pre):]
             break
     return c
@@ -140,8 +177,9 @@ def scan(folder, archived=False):
             continue
         mtime = (r['updated_at_ms'] or r['created_at_ms'] or 0) / 1000.0
         preview = (r['preview'] or r['first_user_message'] or '').strip()
+        path = r['rollout_path']
         out.append((mtime, r['id'], preview[:200].replace('\n', ' '),
-                    _count(r['rollout_path'])))
+                    _count(path) if _under_home(home, path) else 0))
     out.sort(reverse=True)
     return out
 
@@ -150,8 +188,10 @@ def transcript_path(folder, sid):
     """The rollout file for one session. Named BY THE INDEX — there is no rule
     that derives it from the session id, which is the whole reason this is a
     function rather than a join."""
-    for r in _rows(_home_of(folder), 'WHERE id = ?', (sid,)):
-        return r['rollout_path'] or ''
+    home = _home_of(folder)
+    for r in _rows(home, 'WHERE id = ?', (sid,)):
+        p = r['rollout_path']
+        return p if _under_home(home, p) else ''
     return ''
 
 
@@ -164,12 +204,16 @@ def _count(rollout):
     `developer` and `user`, so counting those reports three turns for a session
     in which the user said one thing.
     """
+    if not rollout:
+        return 0
     n = 0
     for obj in _t.iter_json(rollout, prefilter='event_msg'):
         if obj.get('type') != 'event_msg':
             continue
-        if (obj.get('payload') or {}).get('type') in ('user_message',
-                                                      'agent_message'):
+        payload = obj.get('payload')
+        if not isinstance(payload, dict):
+            continue
+        if payload.get('type') in ('user_message', 'agent_message'):
             n += 1
     return n
 
@@ -191,9 +235,11 @@ def fold(obj, s):
                 s['last_ts'] = ep
 
     kind = obj.get('type')
-    p = obj.get('payload') or {}
+    p = obj.get('payload')
+    if not isinstance(p, dict):
+        p = {}
     if kind == 'session_meta':
-        if p.get('cwd'):
+        if isinstance(p.get('cwd'), str) and p['cwd']:
             s['cwd'] = real_cwd(p['cwd'])
     elif kind == 'turn_context':
         # the model is named per TURN, not once per session: a session that
@@ -202,7 +248,7 @@ def fold(obj, s):
         # `models[-1]` — a session that went A, B, A would otherwise bill the
         # third stretch to B.
         m = p.get('model')
-        if m:
+        if isinstance(m, str) and m:
             if m in s['models']:
                 s['models'].remove(m)
             s['models'].append(m)
@@ -213,7 +259,8 @@ def fold(obj, s):
         if t in ('user_message', 'agent_message'):
             s['count'] += 1
         if t == 'user_message':
-            txt = (p.get('message') or '').strip()
+            msg = p.get('message')
+            txt = msg.strip() if isinstance(msg, str) else ''
             if _is_headless(txt):
                 s['headless'] = True
             elif txt:
@@ -222,6 +269,15 @@ def fold(obj, s):
             s['api_errors'] += 1
         elif t == 'token_count':
             _spend(p, s)
+
+
+def _tok(v):
+    if isinstance(v, bool):
+        return 0
+    try:
+        return max(0, int(float(v)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 #: Codex's five token fields, and what they mean next to Claude Code's four.
@@ -234,9 +290,9 @@ def fold(obj, s):
 #: adding it would count the thinking twice.
 def _split(u):
     u = u or {}
-    cr = u.get('cached_input_tokens') or 0
-    return {'in': max(0, (u.get('input_tokens') or 0) - cr),
-            'out': u.get('output_tokens') or 0,
+    cr = _tok(u.get('cached_input_tokens'))
+    return {'in': max(0, _tok(u.get('input_tokens')) - cr),
+            'out': _tok(u.get('output_tokens')),
             'cache_read': cr, 'cache_create': 0}
 
 
@@ -257,7 +313,8 @@ def _spend(p, s):
     in the schema promises that; a delta against the cumulative figure is
     correct however many arrive.
     """
-    cum = _split(((p.get('info') or {}).get('total_token_usage')))
+    info = p.get('info')
+    cum = _split(info.get('total_token_usage') if isinstance(info, dict) else None)
     if not any(cum.values()):
         return
     model = s['models'][-1] if s['models'] else 'codex'
@@ -281,21 +338,25 @@ def launch_argv(exe, choice, opts, cwd):
     which is also why nothing is recorded here the way the Claude path records
     a provider against an id it chose.
     """
+    from .launch import _value
     args = [exe]
     if choice == 'continue':
         args += ['resume', '--last']
     elif choice.startswith('resume:'):
-        args += ['resume', choice[7:]]
+        args += ['resume', _value('session', choice[7:])]
     elif choice.startswith('resume-named::'):
-        args += ['resume', choice[14:].split('::', 1)[0]]
+        args += ['resume', _value('session', choice[14:].split('::', 1)[0])]
     elif choice.startswith('fork:'):
-        args += ['fork', choice[5:]]
+        args += ['fork', _value('session', choice[5:])]
     if opts.get('model'):
-        args += ['-m', opts['model']]
+        args += ['-m', _value('model', opts['model'])]
     # reasoning effort is a CONFIG key here, not a flag: `-c` layers one value
     # over config.toml, which is the documented way to set it per invocation.
-    if opts.get('effort'):
-        args += ['-c', 'model_reasoning_effort=%s' % opts['effort']]
+    # Only Codex's own scale: a value outside it (Claude's `max`, `ultracode`)
+    # is dropped, as launch.py already does before dispatch, so argv never has it.
+    effort = opts.get('effort')
+    if effort and effort in _harnesses.HARNESSES['codex']['efforts']:
+        args += ['-c', 'model_reasoning_effort=%s' % effort]
     # The launch window offers Codex's OWN policies now, so the common case is
     # a value that is already one and passes through untouched. `PERMS` stays
     # as the translation for the other direction: a project default or a bat
@@ -311,13 +372,18 @@ def launch_argv(exe, choice, opts, cwd):
     # not. Claude Code folds both into the permission mode, which is why this
     # has no counterpart there.
     if opts.get('sandbox'):
-        args += ['-s', opts['sandbox']]
+        sandbox = _value('sandbox', opts['sandbox'])
+        if sandbox not in _harnesses.HARNESSES['codex']['sandboxes']:
+            raise RuntimeError('sandbox %r is not one of %s; session not started'
+                               % (sandbox, _harnesses.HARNESSES['codex']['sandboxes']))
+        args += ['-s', sandbox]
     for extra in (opts.get('add_dirs') or []):
         args += ['--add-dir', extra]
     if cwd:
         args += ['-C', cwd]
     if opts.get('prompt'):
-        args += [str(opts['prompt'])]
+        # '--' ends option parsing, so a prompt starting with '-' is text, not a flag
+        args += ['--', str(opts['prompt'])]
     return args
 
 
@@ -411,16 +477,19 @@ def _rl_window(d):
     if not isinstance(d, dict):
         return None
     pct = d.get('used_percent')
-    if pct is None:
+    if pct is None or isinstance(pct, bool):
         return None
     try:
-        pct = max(0.0, min(float(pct), 100.0))
-    except (TypeError, ValueError):
+        pct = float(pct)
+    except (TypeError, ValueError, OverflowError):
         return None
+    if not math.isfinite(pct):
+        return None
+    pct = max(0.0, min(pct, 100.0))
     mins = d.get('window_minutes') or d.get('window_duration_mins') or 0
     try:
         mins = int(mins)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         mins = 0
     label = 'weekly' if mins >= 2880 else 'session' if mins else 'limit'
     return (label, pct, d.get('resets_at') or d.get('reset_at') or '')
@@ -463,7 +532,8 @@ def rate_limits(home=None):
     # a json.loads for a line that cannot contain a limit
     got = []
     for obj in transcripts.iter_json(newest, prefilter='rate_limit'):
-        rl = (obj.get('payload') or {}).get('rate_limits') if isinstance(obj, dict) else None
+        pl = obj.get('payload') if isinstance(obj, dict) else None
+        rl = pl.get('rate_limits') if isinstance(pl, dict) else None
         if not isinstance(rl, dict):
             continue
         wins = [w for w in (_rl_window(rl.get('primary')),
@@ -496,7 +566,9 @@ def auth_state(home=None):
     out = ((r.stdout or '') + (r.stderr or '')).strip().lower()
     if not out:
         return 'unknown'
-    return 'missing' if 'not logged in' in out else 'ok'
+    if 'not logged in' in out:
+        return 'missing'
+    return 'ok' if 'logged in' in out else 'unknown'
 
 
 def doctor(home=None):
@@ -522,7 +594,7 @@ def doctor(home=None):
     r = proc.run([exe, 'doctor'], env=env, timeout=90)
     out = (r.stdout or '') if r else ''
     ver = latest = ''
-    auth = 'ok'
+    auth = 'unknown'
     notes = []
     m = re.search(r'Codex Doctor\s+v(\S+)', out)
     if m:
@@ -550,8 +622,18 @@ def doctor(home=None):
     return {'version': ver, 'latest': latest, 'auth': auth, 'notes': notes}
 
 
+def _no_userinfo(url):
+    """The url with any user:password before its host removed."""
+    url = _SCP_CRED_RE.sub('', url, count=1)     # scp form: urlsplit would read the user as a scheme
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return ''
+    return p._replace(netloc=p.netloc.rpartition('@')[2], query='', fragment='').geturl()
+
+
 def mcp_list(home=None):
-    """[{name, enabled, command, args, env_keys, why}] — Codex's MCP servers.
+    """[{name, enabled, command, arg_count, env_keys, why}] — Codex's MCP servers.
 
     `codex mcp list --json` is the source and it needs no login, which is what
     makes this a real surface rather than a config.toml parse: the CLI resolves
@@ -581,15 +663,24 @@ def mcp_list(home=None):
         return []
     out = []
     for row in rows if isinstance(rows, list) else []:
-        t = (row or {}).get('transport') or {}
+        if not isinstance(row, dict):
+            continue
+        t = row.get('transport')
+        if not isinstance(t, dict):
+            t = {}
+        a = t.get('args') or []
+        a = [a] if isinstance(a, str) else a if isinstance(a, list) and all(isinstance(x, str) for x in a) else []
+        env = t.get('env') or {}
+        env = env if isinstance(env, dict) else {}
+        url = t.get('url')
         out.append({
             'name': row.get('name') or '',
             'enabled': bool(row.get('enabled')),
             'why': row.get('disabled_reason') or '',
             'kind': t.get('type') or '',
-            'command': t.get('command') or t.get('url') or '',
-            'args': list(t.get('args') or []),
-            'env_keys': sorted((t.get('env') or {}).keys()),
+            'command': t.get('command') or (_no_userinfo(url) if isinstance(url, str) else ''),
+            'arg_count': len(a),
+            'env_keys': sorted(env),
         })
     return out
 
@@ -597,7 +688,7 @@ def mcp_list(home=None):
 #: an MCP server name archeus will pass to `codex mcp remove`. Validated at the
 #: SINK rather than trusted from the wire, the lesson `_managed_path_ok` carries:
 #: the argv-list form stops a shell, and this stops the name being an option.
-_NAME_RE = r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+_NAME_RE = r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z'
 
 
 def mcp_remove(name, home=None):
@@ -683,14 +774,16 @@ def _config_model(home):
     costs the modal.
     """
     import re
+    if not home:
+        return ''
     try:
-        with open(os.path.join(home or '', 'config.toml'),
-                  encoding='utf-8', errors='ignore') as f:
+        with open(os.path.join(home, 'config.toml'),
+                  encoding='utf-8-sig', errors='ignore') as f:
             head = f.read(65536)
     except OSError:
         return ''
     # top-level only: a `[profiles.x]` section may name its own model, and that
     # one is not what a bare `codex` run uses
-    top = head.split('\n[', 1)[0]
+    top = ('\n' + head).split('\n[', 1)[0]
     m = re.search(r'(?m)^\s*model\s*=\s*["\']([^"\']+)["\']', top)
     return m.group(1) if m else ''

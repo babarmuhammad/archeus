@@ -60,6 +60,11 @@ Two operational notes that are not optional:
 - Claude Code aborts a stream that goes quiet for ~90s. The gateway sends keepalive pings
   for the **whole** stream, not just until the first token, because a local model doing
   grammar-constrained tool-call decoding goes silent in the middle of a turn.
+- The gateway's **client timeout is 30 s**. Every connection it serves has a 30 s socket timeout,
+  and that covers the writes that relay a streamed response too: a client that takes no bytes for
+  30 s has its connection dropped. The keepalive pings are writes as well, so they keep a stream
+  alive only while the client keeps reading. The wait on the backend is separate and longer: the
+  gateway waits up to 600 s for the backend to answer.
 
 ## Setup
 

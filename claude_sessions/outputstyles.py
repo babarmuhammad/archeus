@@ -15,8 +15,10 @@ hand in a JSON file is exactly the friction this tool exists to remove.
 
 import os
 import re
+import stat
 
 from . import config as _c
+from .store import _DEVICE_NAMES
 
 #: shipped with Claude Code; present in the picker, not on disk
 BUILTIN = [
@@ -104,7 +106,8 @@ _FM = re.compile(r'^---\s*\n(.*?)\n---\s*\n?', re.S)
 
 
 def _dirs(project_path=None, cfgdir=None):
-    """[(scope, dir)] — user first, project second (project wins in the UI)."""
+    """[(scope, dir)] — user first, project second (project wins: listing marks
+    it active, read and delete take it first)."""
     out = [('user', os.path.join(cfgdir or _c.config_dir, 'output-styles'))]
     if project_path:
         out.append(('project',
@@ -112,12 +115,35 @@ def _dirs(project_path=None, cfgdir=None):
     return out
 
 
+_MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read only up to here
+
+
 def _parse(path):
+    if os.path.islink(path):    # a repo can ship a link to any file: listed as a stub, never read or rewritten
+        return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                'body': '', 'lines': 0, 'truncated': False, 'unreadable': True, 'link': True}
     try:
-        with open(path, encoding='utf-8', errors='replace') as fh:
-            text = fh.read()
+        with open(path, encoding='utf-8-sig') as fh:
+            # islink ran before the open; a file swapped for a link since then is refused here
+            st = os.lstat(path)
+            fs = os.fstat(fh.fileno())
+            # a hardlink shares the inode, so samestat cannot see it: more than one name means it may be an outside file
+            if stat.S_ISLNK(st.st_mode) or not os.path.samestat(st, fs):
+                return None
+            if fs.st_nlink > 1:
+                # listed as a stub like every other refusal here, so the style does not vanish; its bytes are never read
+                return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                        'body': '', 'lines': 0, 'truncated': False, 'unreadable': True,
+                        'reason': 'hard-linked to another file'}
+            text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
+    except UnicodeDecodeError:
+        # listed as a stub so the user sees it; save refuses it, so its bytes are never rewritten
+        return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                'body': '', 'lines': 0, 'truncated': False, 'unreadable': True}
     except OSError:
         return None
+    truncated = len(text) > _MAX_STYLE_CHARS
+    text = text[:_MAX_STYLE_CHARS]
     m = _FM.match(text)
     meta, body = {}, text
     if m:
@@ -131,14 +157,12 @@ def _parse(path):
             'description': meta.get('description', ''),
             'file': path,
             'body': body.strip(),
-            'lines': body.count('\n') + 1}
+            'lines': body.count('\n') + 1,
+            'truncated': truncated}
 
 
-def listing(project_path=None, cfgdir=None):
-    """Built-ins plus every custom style, with the active one marked."""
-    active = current(project_path, cfgdir)
-    styles = [{'name': n, 'description': d, 'file': '', 'builtin': True,
-               'scope': 'built-in', 'lines': 0} for n, d in BUILTIN]
+def _custom(project_path=None, cfgdir=None):
+    """[(scope, parsed)] for every custom style file, in listing order."""
     for scope, d in _dirs(project_path, cfgdir):
         try:
             names = sorted(os.listdir(d))
@@ -149,12 +173,37 @@ def listing(project_path=None, cfgdir=None):
                 continue
             s = _parse(os.path.join(d, fn))
             if s:
-                s.pop('body', None)
-                s.update(builtin=False, scope=scope)
-                styles.append(s)
+                yield scope, s
+
+
+def listing(project_path=None, cfgdir=None):
+    """Built-ins plus every custom style, with the active one marked."""
+    active = current(project_path, cfgdir)
+    styles = [{'name': n, 'description': d, 'file': '', 'builtin': True,
+               'scope': 'built-in', 'lines': 0} for n, d in BUILTIN]
+    for scope, s in _custom(project_path, cfgdir):
+        s.pop('body', None)
+        s.update(builtin=False, scope=scope)
+        styles.append(s)
+    hits = [s for s in styles if s['name'] == active]
     for s in styles:
-        s['active'] = (s['name'] == active)
+        s['active'] = bool(hits) and s is hits[-1]  # project rows come last and win
     return styles
+
+
+def _find(name, project_path=None, cfgdir=None):
+    """File behind a custom style: the one the listing shows under `name`
+    (project wins), else the file named after it."""
+    hits = [s['file'] for _scope, s in _custom(project_path, cfgdir) if s['name'] == name]
+    if hits:
+        return hits[-1]
+    slug = _slug(name)
+    for _scope, d in reversed(_dirs(project_path, cfgdir)):
+        for fn in (f'{slug}.md', f'{slug.lower()}.md'):
+            p = os.path.join(d, fn)
+            if os.path.isfile(p) and not os.path.islink(p):
+                return p
+    return None
 
 
 def _settings_path(project_path=None, cfgdir=None):
@@ -163,24 +212,51 @@ def _settings_path(project_path=None, cfgdir=None):
     return os.path.join(cfgdir or _c.config_dir, 'settings.json')
 
 
-def _load(path):
+def _read_settings(path):
+    """The settings text, read through one descriptor: a link is refused, and so is a file that
+    is not regular or larger than health.MAX_SETTINGS_BYTES, both checked on that descriptor."""
+    from . import health
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0)
+    with os.fdopen(os.open(path, flags), 'rb') as fh:
+        st = os.fstat(fh.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > health.MAX_SETTINGS_BYTES:
+            raise ValueError(f'{path} is not a regular file of at most {health.MAX_SETTINGS_BYTES} bytes')
+        return fh.read().decode('utf-8-sig')
+
+
+def _load(path, strict=False):
     import json
     try:
-        with open(path, encoding='utf-8') as fh:
-            return json.load(fh) or {}
+        data = json.loads(_read_settings(path))
+        if not isinstance(data, dict):
+            raise ValueError(f'{path} is not a JSON object')
+        return data
+    except FileNotFoundError:
+        return {}
     except Exception:
+        if strict:
+            raise
         return {}
 
 
 def current(project_path=None, cfgdir=None):
     """The style in force: project settings shadow user settings."""
     if project_path:
-        v = _load(_settings_path(project_path)).get('outputStyle')
+        v = _project_settings(project_path).get('outputStyle')
         if v:
             return v
     return _load(_settings_path(None, cfgdir)).get('outputStyle') or 'default'
 
 
+def _project_settings(project_path):
+    """The project layer; {} when health refuses it (a link, outside the project, not regular,
+    oversize), so current, active_scope and the picker never follow what select would refuse."""
+    from . import health
+    sp = _settings_path(project_path)
+    return {} if health._refusal(project_path, sp) else _load(sp)
+
+
+@_c.edits_settings
 def select(name, project_path=None, cfgdir=None):
     """Write `outputStyle` into the right settings.json, preserving the rest.
 
@@ -189,8 +265,20 @@ def select(name, project_path=None, cfgdir=None):
     that is really "no override".
     """
     import json
+    if not isinstance(name, str):
+        return False, 'output style name must be text'
     path = _settings_path(project_path, cfgdir)
-    data = _load(path)
+    if project_path:
+        from . import health
+        why = health._refusal(project_path, path)
+        if why:
+            return False, f'{path} is {why}: not read or written'
+    try:
+        data = _load(path, strict=True)
+    except Exception:
+        data = None
+    if not isinstance(data, dict):
+        return False, f'{path} is not a JSON object; left unchanged'
     if name == 'default':
         data.pop('outputStyle', None)
     else:
@@ -208,7 +296,15 @@ def _slug(name):
     `?name=../../../../Users/you/Documents/notes` read that file and delete
     removed any .md on the volume. One sanitiser, three callers.
     """
-    return re.sub(r'[^A-Za-z0-9_.-]+', '-', str(name or '')).strip('-.')
+    stem = re.sub(r'[^A-Za-z0-9_.-]+', '-', str(name or '')).strip('-.')
+    head, dot, rest = stem.partition('.')
+    # Windows reads the first dot-component as the device, and '.md' is appended later
+    return (head + '-style' if head.upper() in _DEVICE_NAMES else head) + dot + rest
+
+
+def _one_line(value):
+    """Frontmatter values are single lines: a newline would start a new key."""
+    return ' '.join(str(value).split())
 
 
 def read(name, project_path=None, cfgdir=None):
@@ -218,14 +314,10 @@ def read(name, project_path=None, cfgdir=None):
     It used to return '' for anything not on disk, and every built-in is not on
     disk, so `view` rendered "(empty)" on the three styles most people have and
     read as a dead button."""
-    slug = _slug(name)
-    for _scope, d in _dirs(project_path, cfgdir):
-        for fn in (f'{slug}.md', f'{slug.lower()}.md'):
-            p = os.path.join(d, fn)
-            if os.path.isfile(p):
-                s = _parse(p)
-                if s:
-                    return s['body']
+    p = _find(name, project_path, cfgdir)
+    s = _parse(p) if p else None
+    if s:
+        return '(not shown: %s)' % s['reason'] if s.get('reason') else s['body']
     for s in STARTERS:
         if s['name'].lower() == (name or '').lower():
             return s['body']
@@ -251,11 +343,15 @@ def active_scope(project_path=None, cfgdir=None):
     The precedence (a project settings.json shadows the account one) is the
     thing the picker could not express: two files can both name a style and
     only one of them is in force."""
-    if project_path and _load(_settings_path(project_path)).get('outputStyle'):
+    if project_path and _project_settings(project_path).get('outputStyle'):
         return 'project'
     if _load(_settings_path(None, cfgdir)).get('outputStyle'):
         return 'user'
     return ''
+
+
+def _builtin(name):
+    return (name or '').casefold() in [n.casefold() for n, _d in BUILTIN]
 
 
 def save(name, description, body, project_path=None, cfgdir=None):
@@ -263,9 +359,22 @@ def save(name, description, body, project_path=None, cfgdir=None):
     slug = _slug(name)
     if not slug:
         return False, 'A name is required'
+    if _builtin(name):
+        return False, f'{name} is a built-in style: pick another name'
     scope_dir = _dirs(project_path, cfgdir)[-1 if project_path else 0][1]
     path = os.path.join(scope_dir, f'{slug}.md')
-    text = (f'---\nname: {name}\ndescription: {description}\n---\n\n'
+    if os.path.islink(path):    # a write would replace the link, or follow it into a file the style does not own
+        return False, f'{slug}.md is a link: not overwriting it'
+    existing = _parse(path) if os.path.isfile(path) else None
+    if os.path.isfile(path) and existing is None:
+        return False, f'{slug}.md exists but cannot be read: not overwriting it'
+    if existing and existing.get('unreadable'):
+        why = existing.get('reason') or 'not UTF-8 text'  # the hard-link stub carries its own short reason
+        return False, f'{slug}.md is {why}: not overwriting it'
+    if existing and existing['truncated']:
+        # the body shown for this file was cut at the read cap; writing it back would drop the tail
+        return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS // 1024} KiB of text: edit it by hand'
+    text = (f'---\nname: {_one_line(name)}\ndescription: {_one_line(description)}\n---\n\n'
             f'{body.strip()}\n')
     if not _c.write_atomic(path, text):
         return False, f'Could not write {path}'
@@ -274,15 +383,13 @@ def save(name, description, body, project_path=None, cfgdir=None):
 
 def delete(name, project_path=None, cfgdir=None):
     """Remove a custom style. Built-ins are not on disk and cannot go."""
-    if name in [n for n, _d in BUILTIN]:
+    if _builtin(name):
         return False, f'{name} ships with Claude Code — nothing to delete'
-    slug = _slug(name)
-    for _scope, d in _dirs(project_path, cfgdir):
-        p = os.path.join(d, f'{slug}.md')
-        if os.path.isfile(p):
-            try:
-                os.remove(p)
-            except OSError as e:
-                return False, str(e)
-            return True, f'Deleted {name}'
-    return False, f'{name} not found'
+    p = _find(name, project_path, cfgdir)
+    if not p:
+        return False, f'{name} not found'
+    try:
+        os.remove(p)
+    except OSError as e:
+        return False, str(e)
+    return True, f'Deleted {name}'

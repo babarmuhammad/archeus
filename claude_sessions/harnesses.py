@@ -121,8 +121,11 @@ HARNESSES = {
         'inference_flags': ('-p', '--print'),
         'inference_verbs': (),
         #: a key in the environment shadows the account login, so the CLI would
-        #: authenticate as the key's owner whatever home it was pointed at.
-        'env_pops': ('ANTHROPIC_API_KEY',),
+        #: authenticate as the key's owner whatever home it was pointed at. The
+        #: two bearer tokens do the same: Claude Code may prefer them to the login
+        #: in CLAUDE_CONFIG_DIR. A provider's own token is set after this pop
+        #: (config.provider_env, applied by every caller that routes one).
+        'env_pops': ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_AUTH_TOKEN'),
         #: where the binary installs, RELATIVE to the user profile, with `%s`
         #: for the executable name. Relative and not `~` so the sandbox that
         #: repoints `_USERPROFILE` actually contains the search — an absolute
@@ -352,8 +355,8 @@ HARNESSES = {
         'has_project': 'pi.has_project',
         'launch_argv': 'pi.launch_argv',
         #: archeus's OWN one-shot calls (memory, lessons, generation). Only a
-        #: harness that names one can run them; Claude Code's is built inline
-        #: in `memory._claude_stdin`. ponytail: Codex has none yet — `codex
+        #: harness that names one can run them; Claude Code's is built in
+        #: `llmcall.build_headless_args`. ponytail: Codex has none yet — `codex
         #: exec` logs progress on stderr, which the runner merges into the
         #: answer; add it with `--output-last-message` when a Codex user asks.
         'headless_argv': 'pi.headless_argv',
@@ -364,6 +367,8 @@ HARNESSES = {
         'efforts': ('', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'),
         'models': 'pi.models',
         'catalogue': 'pi.catalogue',
+        #: what ONE home can run, pi's own `--list-models` (C-22) — never the catalogue
+        'configured': 'pi.configured',
         'doctor': 'pi.doctor',
         #: no login subcommand; `pi` prompts on first use and writes auth.json
         'login_argv': (),
@@ -456,7 +461,7 @@ def ids():
 def descriptor(hid=None):
     """One descriptor by id. An unknown id is the default rather than an error:
     a harness id reaches this from settings written by another version."""
-    return HARNESSES.get(hid or DEFAULT) or HARNESSES[DEFAULT]
+    return HARNESSES.get((hid if isinstance(hid, str) else None) or DEFAULT) or HARNESSES[DEFAULT]
 
 
 def of(cfgdir=None):
@@ -543,8 +548,9 @@ def homes(hid=None):
     if d['id'] == DEFAULT:
         # via the module, never by value: the test sandbox patches this name
         return _c.all_config_dirs()
+    all_homes = _c.load_settings().get('homes')
     return _c.named_dirs(d['label'], home_dir(d['id']),
-                         (_c.load_settings().get('homes') or {}).get(d['id']))
+                         (all_homes if isinstance(all_homes, dict) else {}).get(d['id']))
 
 
 def _homes():
@@ -565,8 +571,17 @@ def disabled():
     lessons, CLAUDE.md generation and every other AI feature, so switching it
     off would hide the app's own engine while it kept running.
     """
-    got = _c.load_settings().get('harnesses_disabled') or []
-    return {h for h in got if h != DEFAULT}
+    return {h for h in _name_list(_c.load_settings().get('harnesses_disabled')) if h != DEFAULT}
+
+
+def _name_list(raw):
+    """A settings value holding ids: a bare string is one id, anything that is
+    not a list of ids is none. Hand-edited settings reach here in both shapes."""
+    if isinstance(raw, str):
+        return [raw] if raw else []
+    if isinstance(raw, (list, tuple, set)):
+        return [h for h in raw if isinstance(h, str)]
+    return []
 
 
 def instances():
@@ -587,8 +602,35 @@ def instances():
     return out
 
 
+def home_key(d, fold=None):
+    """The one key the page compares a home by: normcase(realpath), folded to lower case only
+    where the filesystem folds case (Windows and macOS). Every home the server sends carries it
+    (account homes, harness homes, launch targets), so spellings of one dir agree on the page.
+
+    `fold` is passed by callers that already decided it; None asks the filesystem rule.
+    """
+    if fold is None:
+        from . import denygen
+        fold = denygen._case_insensitive_fs()
+    k = os.path.normcase(os.path.realpath(d))
+    return k.lower() if fold else k
+
+
+def with_home_keys(rows):
+    """Stamp `cfgdir_key` on every session row (dicts with a `cfgdir`): home_key of that cfgdir,
+    '' when the row names none. The fold is decided once per payload, as launch_targets does."""
+    fold = None
+    for r in rows:
+        cfgdir = r.get('cfgdir')
+        if cfgdir and fold is None:
+            from . import denygen
+            fold = denygen._case_insensitive_fs()
+        r['cfgdir_key'] = home_key(cfgdir, fold) if cfgdir else ''
+    return rows
+
+
 def launch_targets():
-    """[{key, kind, label, hid, cfgdir, provider, caps}] — everything a new
+    """[{key, kind, label, hid, cfgdir, cfgdir_key, provider, caps}] — everything a new
     session can start ON, in the order the picker shows them.
 
     ONE list for two axes that are genuinely different questions, which is why
@@ -605,7 +647,8 @@ def launch_targets():
     """
     settings = _c.load_settings()
     off = disabled()
-    off_p = set(settings.get('providers_disabled') or [])
+    off_p = set(_name_list(settings.get('providers_disabled')))
+    fold = None
     rows = []
     for hid in ids():
         if hid in off or (hid != DEFAULT and not exe(hid)):
@@ -614,19 +657,26 @@ def launch_targets():
         # it back into a harness, so a non-Claude row names its home here.
         # Claude Code's stays EMPTY on purpose: that is the row whose account
         # chips pick the home, and pinning one would override the choice.
+        cfgdir = '' if hid == DEFAULT else home_dir(hid)
+        if cfgdir and fold is None:
+            from . import denygen
+            fold = denygen._case_insensitive_fs()
         rows.append({'key': hid, 'kind': 'harness', 'label': descriptor(hid)['label'],
-                     'hid': hid, 'cfgdir': '' if hid == DEFAULT else home_dir(hid),
+                     'hid': hid, 'cfgdir': cfgdir,
+                     'cfgdir_key': home_key(cfgdir, fold) if cfgdir else '',
                      'provider': '',
                      'caps': {k: list(cap(hid, k)) for k in CAPS}})
     for prof in (settings.get('providers') or []):
-        pid = prof.get('id') or ''
-        if not pid or pid in off_p:
+        if not isinstance(prof, dict):
+            continue
+        pid = prof.get('id')
+        if not isinstance(pid, str) or not pid or pid in off_p:
             continue
         # a provider RIDES on Claude Code — it repoints the base URL of the
         # same binary — so it inherits that harness's capabilities wholesale.
         rows.append({'key': 'provider:' + pid, 'kind': 'provider',
                      'label': prof.get('name') or '(unnamed)',
-                     'hid': DEFAULT, 'cfgdir': '', 'provider': pid,
+                     'hid': DEFAULT, 'cfgdir': '', 'cfgdir_key': '', 'provider': pid,
                      'caps': {k: list(cap(DEFAULT, k)) for k in CAPS}})
     return rows
 
@@ -641,8 +691,14 @@ def skill_roots():
     everywhere (the Agent Skills standard), so this is a copy per root rather
     than a translation.
     """
-    return [(name, os.path.join(home, *descriptor(hid)['skills_rel']))
-            for name, home, hid in instances()]
+    out, seen = [], set()
+    for name, home, hid in instances():
+        d = os.path.join(home, *descriptor(hid)['skills_rel'])
+        key = os.path.normcase(os.path.realpath(d))
+        if key not in seen:
+            seen.add(key)
+            out.append((name, d))
+    return out
 
 
 def auth_state(cfgdir=None):
@@ -714,7 +770,8 @@ def default_target():
     it still has, not on whatever happens to sort first if that order ever
     changes.
     """
-    want = (_c.load_settings().get('launch_default') or '').strip()
+    want = _c.load_settings().get('launch_default')
+    want = want.strip() if isinstance(want, str) else ''
     return want if want in [r['key'] for r in launch_targets()] else DEFAULT
 
 
@@ -725,23 +782,24 @@ def exe(hid=None):
     that changes on every update, so a stored absolute path goes stale in
     silence."""
     import glob as _glob
-    import shutil
+    from . import proc as _proc
     d = descriptor(hid)
-    override = (_c.load_settings().get(d.get('exe_setting') or '') or '')
-    if override and os.path.exists(override):
+    override = _c.load_settings().get(d.get('exe_setting') or '')
+    if isinstance(override, str) and override and os.path.isfile(override):
         return override
     for name in d['exe_names']:
         found = []
         for pat in d.get('exe_globs', ()):
             found += _glob.glob(os.path.normpath(
-                os.path.join(_c._USERPROFILE, pat % name)))
+                os.path.join(_glob.escape(_c._USERPROFILE), pat % name)))
+        found = [f for f in found if os.path.isfile(f)]   # a dangling link or a folder is no binary
         if found:
             # Codex's install directory is named by a hash of the build and the
             # previous one is left behind, so the newest match is the one that
             # `codex update` just wrote.
             return max(found, key=os.path.getmtime)
     for name in d['exe_names']:
-        found = shutil.which(name)
+        found = _proc.which(name)
         if found:
             return found
     return None
@@ -803,10 +861,13 @@ def of_argv(args):
         first = str(args[0] or '').replace('\\', '/').rsplit('/', 1)[-1].lower()
     except (IndexError, TypeError, KeyError):
         return None
+    # the spellings proc.which can return for a name: bare, or a PATHEXT suffix
+    stem, ext = os.path.splitext(first)
+    if ext not in ('', '.com', '.exe', '.bat', '.cmd', '.ps1'):
+        return None
     for hid in ids():
         d = HARNESSES[hid]
-        if any(first == n.lower() or first == os.path.splitext(n)[0].lower()
-               for n in d['exe_names']):
+        if any(stem == os.path.splitext(n)[0].lower() for n in d['exe_names']):
             return d
     return None
 
@@ -827,6 +888,6 @@ def is_inference(args):
     if d is None:
         return False
     rest = list(args)[1:]
-    if any(a in d.get('inference_flags', ()) for a in rest):
-        return True
-    return bool(rest) and rest[0] in d.get('inference_verbs', ())
+    # a verb may follow global flags (`codex -m X exec`); a false True only runs the guard
+    marks = set(d.get('inference_flags', ())) | set(d.get('inference_verbs', ()))
+    return any(a in marks for a in rest)

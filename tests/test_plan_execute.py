@@ -11,6 +11,12 @@ from harness import Sandbox, run_flow, typed, ENTER, ESC
 from claude_sessions import plan_execute
 
 
+@pytest.fixture(autouse=True)
+def _home_in_tmp(monkeypatch, tmp_path):
+    # a finished plan is saved to ~/.claude/last_plan.json
+    monkeypatch.setattr(plan_execute._c, '_USERPROFILE', str(tmp_path))
+
+
 def flat(*parts):
     out = []
     for p in parts:
@@ -39,8 +45,8 @@ def test_plan_execute_happy_path(monkeypatch, tmp_path):
     # execution launched with exec model + merged system-prompt pointer file
     args = launched['args']
     assert '--model' in args and 'claude-sonnet-5' in args
-    assert '--system-prompt-file' in args
-    sp_path = args[args.index('--system-prompt-file') + 1]
+    assert '--append-system-prompt-file' in args
+    sp_path = args[args.index('--append-system-prompt-file') + 1]
     ptr = open(sp_path, encoding='utf-8').read()
     assert 'plan-latest.md' in ptr
 
@@ -98,7 +104,7 @@ def test_plan_prompt_includes_weak_model_instructions(monkeypatch, tmp_path):
 
 def test_council_synth_prompt_includes_weak_model_instructions(monkeypatch, tmp_path):
     seen = {}
-    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
         if 'CRITIQUE' not in prompt:
             return f'critique from {model}'
         seen['synth_prompt'] = prompt
@@ -132,7 +138,7 @@ def test_council_disabled_returns_plan_unchanged(monkeypatch, tmp_path):
 
 def test_council_enabled_calls_multiple_models_and_synthesizes(monkeypatch, tmp_path):
     calls = []
-    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
         calls.append(model)
         return 'FINAL MERGED PLAN' if model == plan_execute.COUNCIL_MODELS[0] and 'CRITIQUE' in prompt \
             else f'critique from {model}'
@@ -167,7 +173,7 @@ def test_council_short_plan_skipped(monkeypatch, tmp_path):
 
 def test_council_routes_through_omniroute_when_configured(monkeypatch, tmp_path):
     seen_envs = []
-    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
         seen_envs.append(prov_env)
         return f'critique from {model}'
     monkeypatch.setattr(plan_execute, '_headless', fake_headless)
@@ -266,7 +272,7 @@ def test_run_cancellable_nonzero_exit_records_job_error(monkeypatch):
 
 def test_council_uses_omni_roster_when_routed_through_omniroute(monkeypatch, tmp_path):
     calls = []
-    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+    def fake_headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
         calls.append(model)
         return f'critique from {model}'
     monkeypatch.setattr(plan_execute, '_headless', fake_headless)
@@ -485,6 +491,7 @@ def test_cancel_stops_job(monkeypatch, tmp_path):
 
     exited = threading.Event()
     loop_results = []
+    monkeypatch.setattr('claude_sessions.proc.terminate_tree', lambda p, group=None: p.kill())
 
     def _looping_fn():
         import os
@@ -619,3 +626,40 @@ def test_edit_plan_rejects_a_missing_index():
     for action in ('edit', 'delete', 'insert', 'move'):
         with pytest.raises(ValueError):
             plan_execute.edit_plan(_PLAN_3, action, index=None, text='x')
+
+
+def _unreadable(monkeypatch, path):
+    import builtins
+    target = os.path.normcase(os.path.abspath(path))
+    real_open = builtins.open
+
+    def fake_open(file, *a, **k):
+        if isinstance(file, (str, os.PathLike)) and \
+                os.path.normcase(os.path.abspath(os.fspath(file))) == target:
+            raise PermissionError(13, 'fake denied', str(file))
+        return real_open(file, *a, **k)
+    monkeypatch.setattr(builtins, 'open', fake_open)
+
+
+def test_unreadable_base_prompt_refuses_the_execute_launch(monkeypatch, tmp_path):
+    from claude_sessions import config as _config, ui
+    sb = Sandbox(monkeypatch, tmp_path)
+    actual, enc, folder, _ = sb.add_project('alpha')
+    base = os.path.join(folder, 'system-prompt.txt')
+    with open(base, 'w', encoding='utf-8') as f:
+        f.write('BASE RULE\n')
+    _unreadable(monkeypatch, base)
+    monkeypatch.setattr(plan_execute, '_plan',
+                        lambda task, m, cwd, effort='', cfgdir='': '1. do X\n2. verify Y')
+    monkeypatch.setattr(_config, 'get_claude_exe', lambda: r'C:\fake.exe')
+    launched = {}
+    flashes = []
+    monkeypatch.setattr(subprocess, 'call',
+                        lambda args, **k: launched.setdefault('args', args) or 0)
+    monkeypatch.setattr(ui, 'flash', lambda msg, **k: flashes.append(msg))
+    keys = flat(ENTER, ESC, typed('build a parser'), ENTER, ENTER)
+    res, _cap, _ = run_flow(monkeypatch, keys, plan_execute.run, actual, folder, 'alpha')
+    assert res is False
+    assert 'args' not in launched
+    assert flashes and flashes[0].startswith('Cannot ')
+    assert os.path.isfile(os.path.join(actual, plan_execute.PLAN_FILE))

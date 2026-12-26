@@ -14,9 +14,10 @@ import sys
 # waiver: `settings_path` below stays the cfgdir=None answer on purpose —
 # see settings_path_for. Nine tests monkeypatch that attribute, and every
 # account-aware caller passes a cfgdir instead of relying on it.
-from .config import W, config_dir
+from .config import EVENT_WHEN, W, config_dir
 from .ui import menu, text_input, flash, pause, confirm, _cls
 from . import config as _c
+from . import jsonstore
 from . import render
 
 settings_path = os.path.join(config_dir, 'settings.json')
@@ -63,56 +64,21 @@ EVENT_MATCHERS = {
 
 EVENTS = set(EVENT_MATCHERS)
 
-#: When each event fires, said the way a person would say it.
-#:
-#: `PreToolUse` is Claude Code's vocabulary, not the reader's, and a hooks
-#: screen that lists nothing but those names cannot be read by someone who has
-#: not already memorised them. The raw name still shows — it is what the
-#: documentation and settings.json use — but the phrase leads.
-#:
-#: A missing key degrades to the raw event name at every call site, so a new
-#: Claude Code event never renders as a blank.
-EVENT_WHEN = {
-    'PreToolUse': 'before Claude runs a tool',
-    'PostToolUse': 'after a tool has run',
-    'PostToolUseFailure': 'after a tool failed',
-    'PostToolBatch': 'after a batch of tools has run',
-    'UserPromptSubmit': 'when you send a message',
-    'UserPromptExpansion': 'when you type a slash command',
-    'Stop': 'when Claude finishes a turn',
-    'StopFailure': 'when a turn ends in an error',
-    'SubagentStart': 'when a subagent starts',
-    'SubagentStop': 'when a subagent finishes',
-    'SessionStart': 'when a session starts',
-    'SessionEnd': 'when a session ends',
-    'Setup': 'on first setup, and on maintenance runs',
-    'Notification': 'when Claude Code notifies you',
-    'MessageDisplay': 'when a message is shown to you',
-    'PreCompact': 'before the context is compacted',
-    'PostCompact': 'after the context is compacted',
-    'InstructionsLoaded': 'after CLAUDE.md and the rules are loaded',
-    'PermissionRequest': 'when Claude asks you for permission',
-    'PermissionDenied': 'when a permission is refused',
-    'ConfigChange': 'when a settings file changes',
-    'CwdChanged': 'when the working directory changes',
-    'DirectoryAdded': 'when a directory joins the session',
-    'WorktreeCreate': 'when a git worktree is created',
-    'WorktreeRemove': 'when a git worktree is removed',
-    'TaskCreated': 'when a task is created',
-    'TaskCompleted': 'when a task completes',
-    'TeammateIdle': 'when a teammate agent goes idle',
-    'FileChanged': 'when a watched file changes',
-    'Elicitation': 'when an MCP server asks you something',
-    'ElicitationResult': 'after you answer an MCP server',
-}
+_OPEN_TAIL = ' || exit 0'
 
 
-def _py_hook(script):
-    """Absolute `"<python>" "<claude_sessions/script>"` — runs regardless of the
-    hook shell (bash/cmd/pwsh) and doesn't depend on $-expansion."""
+def _py_hook(script, args='', fail=0):
+    """Absolute `"<python>" "<claude_sessions/script>" <args>` — runs regardless of
+    the hook shell (bash/cmd/pwsh) and doesn't depend on $-expansion. `fail` adds
+    `|| exit <fail>` for a missing interpreter or script (shell 127, python 2):
+    2 for a guard, so the gate fails closed; 0 (the default) for every other hook,
+    which must never block the prompt, the stop or a tool. PowerShell cannot parse
+    `||`, so no command built here may run under PowerShell."""
     import sys
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), script)
-    return f'"{sys.executable}" "{p}"'
+    tail = f' {args}' if args else ''
+    suffix = '' if fail is None else f' || exit {fail}'
+    return f'"{sys.executable}" "{p}"{tail}{suffix}'
 
 
 def _beep(times):
@@ -122,16 +88,17 @@ def _beep(times):
     if os.name == 'nt':
         one = '[console]::beep(%d,%d)' % (800 if times == 1 else 1000,
                                           200 if times == 1 else 150)
-        return 'powershell -c "%s"' % ';'.join([one] * times)
+        return 'powershell -c "%s"%s' % (';'.join([one] * times), _OPEN_TAIL)
     if sys.platform == 'darwin':
-        return ';'.join(['osascript -e "beep"'] * times)
-    return "printf '%s'" % (r'\a' * times)
+        return ';'.join(['osascript -e "beep"'] * times) + _OPEN_TAIL
+    return "printf '%s'" % (r'\a' * times) + _OPEN_TAIL
 
 
 def _guard(field, pattern, msg):
     """A PreToolUse guard: block (exit 2) when tool_input[field] matches pattern.
-    Runs guard_hook.py via Python (shell-agnostic; no PowerShell/bash quirks)."""
-    return f'{_py_hook("guard_hook.py")} {field} "{pattern}" "{msg}"'
+    Runs guard_hook.py via Python (shell-agnostic; no PowerShell/bash quirks).
+    Fails closed: a guard that cannot run blocks the tool rather than letting it through."""
+    return _py_hook('guard_hook.py', f'{field} "{pattern}" "{msg}"', fail=2)
 
 
 def _fmt(bin_name, cmd):
@@ -139,6 +106,9 @@ def _fmt(bin_name, cmd):
     (POSIX shell — the hook shell on this setup). Edit for cmd-only shells."""
     return f'command -v {bin_name} >/dev/null 2>&1 && {cmd} || true'
 
+
+# Secret file names, shared by the file-path and the shell-write guards of protect-secret-write.
+_SECRET_NAMES = '\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b|\\.p12|\\.npmrc|\\.netrc|\\.jks|\\.keystore'
 
 # Ready-made hooks the user can drop in. Blocks use a bundled Python guard
 # (shell-agnostic); formatters are guarded so a missing tool won't error.
@@ -185,53 +155,69 @@ TEMPLATES = {
     'block-rm-rf': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
-                  'hooks': [{'type': 'command', 'command': _guard('command', 'rm\\s+-rf', 'rm -rf blocked')}]},
+        'entry': {'matcher': 'Bash|PowerShell',
+                  'hooks': [{'type': 'command', 'command': _guard(
+                      'command',
+                      '\\b(?:rm(?=\\s)(?=[^;&|\\n]*(?:\\s-\\w*[rR]|\\s--recursive))(?=[^;&|\\n]*(?:\\s-\\w*[fF]|\\s--force))'
+                      '|(?i:(?:remove-item|ri)(?=\\s)(?=[^;&|\\n]*\\s-(?:r|re|rec|recu|recur|recurs|recurse)\\b)'
+                      '(?=[^;&|\\n]*\\s-(?:f|fo|for|forc|force)\\b))'
+                      '|(?i:(?:rd|rmdir)(?=\\s)(?=[^;&|\\n]*\\s/s\\b))'
+                      '|(?i:(?:powershell|pwsh)\\b[^;&|\\n]*\\s-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc'
+                      '|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\\b))',
+                      'rm -rf blocked')}]},
         'desc': 'Block rm -rf commands',
     },
     'block-git-reset-hard': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'git\\s+reset\\s+--hard', 'git reset --hard blocked')}]},
+                             'command': _guard('command', 'git(?:\\s+(?:-[Cc]\\s*\\S+|--\\S+))*\\s+reset\\s+--hard',
+                                               'git reset --hard blocked')}]},
         'desc': 'Block git reset --hard',
     },
     'block-force-push': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'push.*--force', 'force push blocked')}]},
+                             'command': _guard('command', 'push.*(--force|\\s-\\w*f|\\s\\+\\S)', 'force push blocked')}]},
         'desc': 'Block git push --force',
     },
     'block-sudo': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('command', '\\bsudo\\b', 'sudo blocked')}]},
         'desc': 'Block sudo commands',
     },
     'block-curl': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('command', '\\bcurl\\b', 'curl blocked')}]},
         'desc': 'Block bash curl commands',
     },
     'protect-env-read': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Read',
-                  'hooks': [{'type': 'command', 'command': _guard('file_path', '\\.env', 'refusing to read .env')}]},
+        'entry': {'matcher': 'Read|Grep|Bash|PowerShell',
+                  'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('path', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('glob', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b|\\.e[*?\\[]|\\.en[*?\\[]|\\.[*?\\[]nv\\b', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
     'protect-secret-write': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Write|Edit|MultiEdit',
+        'entry': {'matcher': 'Write|Edit|MultiEdit|Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('file_path', '\\.env|credentials|id_rsa|\\.pem',
+                             'command': _guard('file_path', '(?i)' + _SECRET_NAMES,
+                                               'refusing to write to a secret file')},
+                            {'type': 'command',
+                             'command': _guard('command', '(?i)(?:>|\\btee\\b|\\bset-content\\b|\\badd-content\\b|\\bout-file\\b)'
+                                                          '[^;&|\\n]*(?:' + _SECRET_NAMES + ')',
                                                'refusing to write to a secret file')}]},
         'desc': 'Block writing to .env / credential files',
     },
@@ -258,7 +244,7 @@ TEMPLATES = {
     'session-start-git-status': {
         'cat': 'Audit & notifications',
         'event': 'SessionStart',
-        'entry': {'hooks': [{'type': 'command', 'command': 'git status -sb'}]},
+        'entry': {'hooks': [{'type': 'command', 'command': 'git status -sb || exit 0'}]},
         'desc': 'Inject git branch + status at session start',
     },
     'minimal-code': {
@@ -325,7 +311,7 @@ TEMPLATES = {
         # success and every non-Bash denial was dropped on the floor.
         'event': 'PermissionDenied',
         'entry': {'hooks': [{'type': 'command',
-                             'command': _py_hook('logbash_hook.py') + ' --denied'}]},
+                             'command': _py_hook('logbash_hook.py', '--denied')}]},
         'desc': 'Record every denied permission (tool, target, reason) so the '
                 'allowlist and auto-mode proposals learn from real ones',
     },
@@ -333,7 +319,7 @@ TEMPLATES = {
         'cat': 'Lifecycle',
         'event': 'SubagentStop',
         'entry': {'hooks': [{'type': 'command',
-                             'command': 'echo "subagent finished"'}]},
+                             'command': 'echo "subagent finished" || exit 0'}]},
         'desc': 'Print a line when a subagent finishes (swap the command for your notifier)',
     },
     'learn-on-session-end': {
@@ -394,67 +380,82 @@ TEMPLATES = {
 HOOK_STATE_KEYS = ('hooks', 'hooks_disabled')
 
 
+#: the shape every command below writes: quoted interpreter, quoted script
+_OUR_CMD = re.compile(r'"[^"]+" "([^"]+)"(?: \|\| exit 0)?')
+
+
+_PKG = os.path.dirname(os.path.abspath(__file__))
+
+
+def former_script(path):
+    """Is *path* a script a former installation of this package left behind (a
+    moved checkout or venv): absolute, in a directory named like the package, and
+    gone. A relative path resolves where the hook runs, never here, so its absence
+    says nothing; `migrate._repoint` repairs by this rule too."""
+    return (os.path.isabs(path) and not os.path.exists(path)
+            and os.path.normcase(os.path.basename(os.path.dirname(path)))
+            == os.path.normcase(os.path.basename(_PKG)))
+
+
+def _is_ours(h, script):
+    """Is hook *h* Archeus's *script*: the shape we write, naming this
+    installation's copy or a former one's. `python /company/status_hook.py` is
+    someone else's, and so is a script of the same name anywhere else."""
+    m = _OUR_CMD.fullmatch(str(h.get('command', '')).strip()) if isinstance(h, dict) else None
+    if not m:
+        return False
+    if os.path.exists(m.group(1)):
+        try:
+            return os.path.samefile(m.group(1), os.path.join(_PKG, script))
+        except OSError:
+            return False
+    path = os.path.normcase(os.path.normpath(m.group(1)))
+    return (path == os.path.normcase(os.path.join(_PKG, script))
+            or (os.path.basename(path) == os.path.normcase(script) and former_script(m.group(1))))
+
+
 def _memory_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'recall_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('recall_hook.py')
 
 
+@_c.edits_settings
 def install_memory_hook(cfgdir=None):
     """Idempotently install (or repair) the UserPromptSubmit recall hook in
     user-scope settings.json. Returns True when present after the call."""
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
     entries = hooks.setdefault('UserPromptSubmit', [])
     if not isinstance(entries, list):
         return False
     cmd = _memory_hook_command()
-    for entry in entries:
-        for h in (entry.get('hooks') or []):
-            if 'recall_hook.py' in str(h.get('command', '')):
-                if h.get('command') != cmd:      # stale python/repo path → repair
-                    h['command'] = cmd
-                    h['timeout'] = 5
-                    return _save(s, cfgdir)
-                return True
-    entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
-    return _save(s, cfgdir)
+    pairs = list(_ours_pairs(s, 'UserPromptSubmit', 'recall_hook.py'))
+    if not pairs:
+        entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
+        return _save(s, cfgdir)
+    changed = False
+    for _e, h in pairs:
+        if h.get('command') != cmd:      # stale python/repo path → repair every copy
+            h['command'] = cmd
+            h['timeout'] = 5
+            changed = True
+    return _save(s, cfgdir) if changed else True
 
 
 def uninstall_memory_hook(cfgdir=None):
     """Remove the recall hook from user-scope settings.json."""
-    s = _load(cfgdir)
-    entries = (s.get('hooks') or {}).get('UserPromptSubmit')
-    if not isinstance(entries, list):
-        return True
-    changed = False
-    for entry in list(entries):
-        hs = entry.get('hooks') or []
-        kept = [h for h in hs if 'recall_hook.py' not in str(h.get('command', ''))]
-        if len(kept) != len(hs):
-            changed = True
-            if kept:
-                entry['hooks'] = kept
-            else:
-                entries.remove(entry)
-    if changed and not entries:
-        s['hooks'].pop('UserPromptSubmit', None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'recall_hook.py', ('UserPromptSubmit',), HOOK_STATE_KEYS)
 
 
 def memory_hook_installed(cfgdir=None):
-    entries = (_load(cfgdir).get('hooks') or {}).get('UserPromptSubmit') or []
-    return any('recall_hook.py' in str(h.get('command', ''))
-               for e in entries if isinstance(e, dict)
-               for h in (e.get('hooks') or []))
+    return any(True for _ in _ours_pairs(_load(cfgdir), 'UserPromptSubmit', 'recall_hook.py'))
 
 
-# ── recent-work (worklog) hook: SessionStart inject + Stop capture ──
+# ── recent-work (worklog) hook: SessionStart inject + SessionEnd capture ──
 
 def _worklog_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'worklog_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('worklog_hook.py')
 
 
 # one script serves both events; per-project opt-in is checked inside the script.
@@ -464,61 +465,119 @@ def _worklog_hook_command():
 _WORKLOG_EVENTS = ('SessionStart', 'SessionEnd')
 
 
+@_c.edits_settings
 def install_worklog_hook(cfgdir=None):
     """Idempotently install (or repair) the recent-work hook on SessionStart +
-    Stop in user-scope settings.json. Returns True when present after."""
+    SessionEnd in user-scope settings.json. Returns True when present after."""
+    if not isinstance(_load(cfgdir).get('hooks', {}), dict):
+        return False
+    stale = [e for e in _worklog_events(_load(cfgdir)) if e not in _WORKLOG_EVENTS]
+    if stale:
+        _remove_ours(cfgdir, 'worklog_hook.py', stale, HOOK_STATE_KEYS)
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
     cmd = _worklog_hook_command()
     changed = False
     for event in _WORKLOG_EVENTS:
-        entries = hooks.setdefault(event, [])
-        if not isinstance(entries, list):
-            continue
-        found = False
-        for entry in entries:
-            for h in (entry.get('hooks') or []):
-                if 'worklog_hook.py' in str(h.get('command', '')):
-                    found = True
-                    if h.get('command') != cmd:
-                        h['command'] = cmd
-                        h['timeout'] = 10
-                        changed = True
-        if not found:
+        ours = [h for _e, h in _ours_pairs(s, event, 'worklog_hook.py')]
+        for h in ours:
+            if h.get('command') != cmd:
+                h['command'] = cmd
+                h['timeout'] = 10
+                changed = True
+        if not ours:
+            entries = hooks.setdefault(event, [])
+            if not isinstance(entries, list):
+                return False
             entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 10}]})
             changed = True
     return _save(s, cfgdir) if changed else True
 
 
+def _worklog_events(s):
+    """Every event holding our worklog hook, enabled or disabled. A Stop entry an
+    older build left behind is still ours, so the sweep and the installed check
+    cannot stop at the events the installer writes today."""
+    events = {e for k in HOOK_STATE_KEYS if isinstance(s.get(k), dict) for e in s[k]}
+    return sorted(e for e in events if any(True for _ in _ours_pairs(s, e, 'worklog_hook.py')))
+
+
+@_c.edits_settings
 def uninstall_worklog_hook(cfgdir=None):
-    s = _load(cfgdir)
-    changed = False
-    for event in _WORKLOG_EVENTS:
-        entries = (s.get('hooks') or {}).get(event)
-        if not isinstance(entries, list):
-            continue
-        for entry in list(entries):
-            hs = entry.get('hooks') or []
-            kept = [h for h in hs if 'worklog_hook.py' not in str(h.get('command', ''))]
-            if len(kept) != len(hs):
-                changed = True
-                if kept:
-                    entry['hooks'] = kept
-                else:
-                    entries.remove(entry)
-        if not entries:
-            s.get('hooks', {}).pop(event, None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'worklog_hook.py', _worklog_events(_load(cfgdir)), HOOK_STATE_KEYS)
 
 
 def worklog_hook_installed(cfgdir=None):
-    hooks = _load(cfgdir).get('hooks') or {}
-    for event in _WORKLOG_EVENTS:
-        for e in hooks.get(event) or []:
-            if isinstance(e, dict) and any('worklog_hook.py' in str(h.get('command', ''))
-                                           for h in (e.get('hooks') or [])):
-                return True
-    return False
+    return bool(_worklog_events(_load(cfgdir)))
+
+
+# ── session status: working / needs input / idle ─────────────
+#
+# Opt-in from the hooks menu, never installed on its own. It writes to the same
+# user-level settings.json the other hooks here do and nowhere else; the hook
+# script touches no credentials, only a per-session state file.
+_STATUS_EVENTS = ('UserPromptSubmit', 'Notification', 'Stop', 'SessionEnd')
+
+
+def _status_hook_command():
+    # a moved or deleted checkout makes python exit 2, which blocks the prompt or the stop
+    return _py_hook('status_hook.py', fail=0)
+
+
+def _ours_pairs(s, event, script):
+    """(entry, hook) for our *script* under *event*, enabled or disabled, skipping foreign junk."""
+    for key in HOOK_STATE_KEYS:
+        block = s.get(key)
+        entries = block.get(event) if isinstance(block, dict) else None
+        for e in entries if isinstance(entries, list) else []:
+            hs = e.get('hooks') if isinstance(e, dict) else None
+            for h in hs if isinstance(hs, list) else []:
+                if isinstance(h, dict) and _is_ours(h, script):
+                    yield e, h
+
+
+def _status_hooks(s, event):
+    return (h for _, h in _ours_pairs(s, event, 'status_hook.py'))
+
+
+@_c.edits_settings
+def install_status_hook(cfgdir=None):
+    """Idempotently install (or repair) the status hook on its events. A disabled
+    copy counts as installed. False when settings.json has a shape it cannot add to."""
+    s = _load(cfgdir)
+    hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
+    cmd = _status_hook_command()
+    changed = False
+    for event in _STATUS_EVENTS:
+        ours = list(_status_hooks(s, event))
+        for h in ours:
+            # both fields of the shape this installer writes: a hand-edited or deleted
+            # timeout would otherwise never be repaired once the command matches
+            if h.get('command') != cmd or h.get('timeout') != 5:
+                h['command'] = cmd
+                h['timeout'] = 5
+                changed = True
+        if not ours:
+            entries = hooks.setdefault(event, [])
+            if not isinstance(entries, list):
+                return False
+            entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
+            changed = True
+    return _save(s, cfgdir) if changed else True
+
+
+def uninstall_status_hook(cfgdir=None):
+    """Remove only our entries, enabled or disabled; a foreign hook sharing an entry stays."""
+    return _remove_ours(cfgdir, 'status_hook.py', _STATUS_EVENTS, HOOK_STATE_KEYS)
+
+
+def status_hook_installed(cfgdir=None):
+    s = _load(cfgdir)
+    return all(any(True for _ in _status_hooks(s, event)) for event in _STATUS_EVENTS)
 
 
 # ── account rotation: StopFailure on a rate limit ────────────
@@ -533,31 +592,35 @@ _LIMIT_MATCHER = 'rate_limit'
 
 
 def _limit_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'limit_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('limit_hook.py')
 
 
+@_c.edits_settings
 def install_limit_hook(cfgdir=None):
     """Idempotently install (or repair) the rotation hook. True when present."""
     s = _load(cfgdir)
-    entries = s.setdefault('hooks', {}).setdefault('StopFailure', [])
+    hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
+    entries = hooks.setdefault('StopFailure', [])
     if not isinstance(entries, list):
         return False
     cmd = _limit_hook_command()
-    for entry in entries:
-        for h in (entry.get('hooks') or []):
-            if 'limit_hook.py' in str(h.get('command', '')):
-                # a stale interpreter or checkout path is a repair, not a second
-                # entry — the same rule `install_memory_hook` follows, and the
-                # matcher is repaired with it so a hand-edit cannot silence the
-                # hook while every surface still reports it installed.
-                if h.get('command') != cmd or entry.get('matcher') != _LIMIT_MATCHER:
-                    h['command'] = cmd
-                    h['timeout'] = 20
-                    entry['matcher'] = _LIMIT_MATCHER
-                    return _save(s, cfgdir)
-                return True
+    pairs = list(_ours_pairs(s, 'StopFailure', 'limit_hook.py'))
+    changed = False
+    for entry, h in pairs:
+        # a stale interpreter or checkout path is a repair, not a second entry.
+        # The matcher is repaired only when our hook is alone in its entry: a
+        # foreign hook sharing the entry keeps the matcher it was written with.
+        sole = len(entry.get('hooks') or []) == 1
+        if h.get('command') != cmd or (sole and entry.get('matcher') != _LIMIT_MATCHER):
+            h['command'] = cmd
+            h['timeout'] = 20
+            if sole:
+                entry['matcher'] = _LIMIT_MATCHER
+            changed = True
+    if pairs:
+        return _save(s, cfgdir) if changed else True
     entries.append({'matcher': _LIMIT_MATCHER,
                     # 20s, not the 5 the recall hook takes: in `auto` this spawns
                     # a terminal, and a hook killed half way through that is a
@@ -567,30 +630,11 @@ def install_limit_hook(cfgdir=None):
 
 
 def uninstall_limit_hook(cfgdir=None):
-    s = _load(cfgdir)
-    entries = (s.get('hooks') or {}).get('StopFailure')
-    if not isinstance(entries, list):
-        return True
-    changed = False
-    for entry in list(entries):
-        hs = entry.get('hooks') or []
-        kept = [h for h in hs if 'limit_hook.py' not in str(h.get('command', ''))]
-        if len(kept) != len(hs):
-            changed = True
-            if kept:
-                entry['hooks'] = kept
-            else:
-                entries.remove(entry)
-    if changed and not entries:
-        s['hooks'].pop('StopFailure', None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'limit_hook.py', ('StopFailure',), HOOK_STATE_KEYS)
 
 
 def limit_hook_installed(cfgdir=None):
-    entries = (_load(cfgdir).get('hooks') or {}).get('StopFailure') or []
-    return any('limit_hook.py' in str(h.get('command', ''))
-               for e in entries if isinstance(e, dict)
-               for h in (e.get('hooks') or []))
+    return any(True for _ in _ours_pairs(_load(cfgdir), 'StopFailure', 'limit_hook.py'))
 
 
 def settings_path_for(cfgdir=None):
@@ -628,26 +672,89 @@ def across_accounts(fn, *args, **kw):
 
 
 def _load(cfgdir=None):
-    """Claude Code's own settings.json. A corrupt one is MOVED ASIDE, not
-    treated as empty: every writer here read-modify-writes, so returning {}
-    for a file that exists but will not parse erases the user's hooks,
-    permissions and outputStyle on the next save."""
+    """Claude Code's own settings.json. Read without quarantine: Claude rewrites
+    it while archeus runs, so an unparseable read is most likely a live write in
+    flight, and moving the user's file aside would drop its permissions and
+    outputStyle from the live copy. The path is marked unreadable instead, and
+    _save refuses to write over it."""
     from . import jsonstore
-    return jsonstore.load(settings_path_for(cfgdir), expect=dict)
+    return jsonstore.load(settings_path_for(cfgdir), expect=dict, quarantine=False)
+
+
+def _unreadable(cfgdir=None):
+    return jsonstore.refused(settings_path_for(cfgdir))
 
 
 def _save(d, cfgdir=None):
+    # *d* was built from a read that failed, so it lacks the user's keys
+    if _unreadable(cfgdir):
+        return False
     return _c.write_json_atomic(settings_path_for(cfgdir), d)
+
+
+@_c.edits_settings
+def _remove_ours(cfgdir, script, events, keys=('hooks',)):
+    """Drop our *script* hooks under *events*. An entry or block of a shape this
+    code does not own is skipped, never written over, so a foreign item beside
+    ours survives and a list-shaped block is left as it is."""
+    s = _load(cfgdir)
+    if _unreadable(cfgdir):
+        return False
+    changed = False
+    for key in keys:
+        block = s.get(key)
+        if not isinstance(block, dict):
+            continue
+        for event in events:
+            entries = block.get(event)
+            if not isinstance(entries, list):
+                continue
+            touched = False
+            for entry in list(entries):
+                hs = entry.get('hooks') if isinstance(entry, dict) else None
+                if not isinstance(hs, list):
+                    continue
+                kept = [h for h in hs if not _is_ours(h, script)]
+                if len(kept) != len(hs):
+                    touched = True
+                    if kept:
+                        entry['hooks'] = kept
+                    else:
+                        entries.remove(entry)
+            if touched:
+                changed = True
+                if not entries:
+                    block.pop(event)
+    return _save(s, cfgdir) if changed else True
 
 
 def _count(block):
     return sum(len(v) if isinstance(v, list) else 0 for v in (block or {}).values())
 
 
+def _obj(s, key):
+    """settings[key] when it is an object, else {}: a hand-edited list or string."""
+    v = s.get(key)
+    return v if isinstance(v, dict) else {}
+
+
+def _holds(s, event, *keys):
+    """Every block in *keys* is an object whose *event* value is a list or absent."""
+    for k in keys:
+        if k is None:
+            continue
+        block = s.get(k, {})
+        if not isinstance(block, dict) or not isinstance(block.get(event, []), list):
+            return False
+    return True
+
+
 def _entry_commands(entry):
     """All hook command strings inside one settings entry."""
-    return [str(h.get('command', ''))
-            for h in (entry.get('hooks') or []) if isinstance(h, dict)]
+    hs = entry.get('hooks') if isinstance(entry, dict) else None
+    if not isinstance(hs, list):
+        return []
+    return [str(h.get('command', '')) for h in hs if isinstance(h, dict)]
 
 
 # bundled hook scripts → friendly name (matcher/event alone can't tell them apart)
@@ -662,6 +769,7 @@ _SCRIPT_LABELS = {
     'agentnudge_hook.py': 'suggest-subagent',
     'memdirty_hook.py': 'memory stale-on-edit',
     'limit_hook.py': 'account rotation on limit',
+    'status_hook.py': 'session status',
 }
 
 
@@ -672,12 +780,53 @@ _SCRIPT_LABELS = {
 #: never went "installed" because the running process had generated the other
 #: spelling. What identifies a hook is the script and its arguments, not which
 #: interpreter happens to launch it.
-_PYEXE = re.compile(r'^"?[^"]*?python(w)?(\.exe)?"?\s+', re.I)
+_PY_CORE = r'pythonw?3?(?:\.\d+)?(?:_?[td])?'
+_INTERP = r'(?:' + _PY_CORE + r'|pyw?)(?:\.exe)?'
+_PYEXE = re.compile(
+    r'^(?:"(?:[^"]*[\\/])?' + _INTERP + r'"'
+    r'|[a-z]:[\\/][^"]*?[\\/]' + _PY_CORE + r'\.exe'
+    r'|(?:[^\s"]*[\\/])?' + _INTERP + r')(?:\s+-3(?:\.\d+)?)?\s+', re.I)
 
 
 def _cmd_keys(entry):
     """A hook's commands reduced to their identity, interpreter-independent."""
     return [_PYEXE.sub('', (c or '').strip()) for c in _entry_commands(entry)]
+
+
+# A guard is named by its block message, not its pattern: the pattern changes between
+# versions, the message is what the rule is called. Group 1 is that message.
+_GUARD_RULE = re.compile(r'"[^"]*guard_hook\.py" (?:command|file_path|path|glob) "[^"]*" "([^"]*)"')
+
+
+#: a whole guard command: the interpreter, the rule, the exit suffix
+_OUR_GUARD = re.compile(r'(?:"[^"]*" )?%s(?: \|\| exit \d+)?' % _GUARD_RULE.pattern)
+
+
+def _rule_of(entry):
+    return frozenset(m for c in _entry_commands(entry) for m in _GUARD_RULE.findall(c))
+
+
+def _same_rule(entry, other):
+    """Is *entry* the same block rule as *other*, whatever pattern each carries."""
+    rule = _rule_of(entry)
+    return bool(rule) and rule == _rule_of(other)
+
+
+def place_template(s, event, entry):
+    """Put template *entry* under *event* in settings dict *s*. An older copy of the
+    same rule is replaced where it stands, so an upgrade never leaves two guards.
+    False when the identical entry is already present, enabled or disabled."""
+    want = _cmd_keys(entry)
+    if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS for e in (_obj(s, k).get(event) or [])):
+        return False
+    for k in HOOK_STATE_KEYS:
+        held = _obj(s, k).get(event) or []
+        for i, e in enumerate(held):
+            if _same_rule(e, entry):
+                held[i] = entry
+                return True
+    s.setdefault('hooks', {}).setdefault(event, []).append(entry)
+    return True
 
 
 def _hook_label(entry, event=None):
@@ -755,8 +904,14 @@ def _label_key(event, cmds):
     return '%s\x00%s' % (event or '', '\x00'.join(cmds or ()))
 
 
+def _label_map(s):
+    """hook_labels from settings as a dict; a hand-edited list or string is no map."""
+    raw = s.get('hook_labels')
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 def _labels():
-    return dict(_c.load_settings().get('hook_labels') or {})
+    return _label_map(_c.load_settings())
 
 
 def label_of(event, cmds):
@@ -765,11 +920,12 @@ def label_of(event, cmds):
     return dict(got) if isinstance(got, dict) else {}
 
 
+@_c.edits_settings
 def set_label(event, cmds, name=None, cat=None):
     """Name and/or file one hook. Either field empty clears it; a row with
     nothing left in it is dropped rather than kept as an empty dict."""
     s = _c.load_settings()
-    labels = dict(s.get('hook_labels') or {})
+    labels = _label_map(s)
     k = _label_key(event, cmds)
     row = dict(labels.get(k) or {})
     if name is not None:
@@ -785,6 +941,7 @@ def set_label(event, cmds, name=None, cat=None):
     return _c.save_settings(s)
 
 
+@_c.edits_settings
 def rekey_label(event, old_cmds, new_cmds):
     """Follow a hook whose command was rewritten.
 
@@ -799,7 +956,7 @@ def rekey_label(event, old_cmds, new_cmds):
     if not row:
         return False
     s = _c.load_settings()
-    labels = dict(s.get('hook_labels') or {})
+    labels = _label_map(s)
     labels.pop(_label_key(event, old_cmds), None)
     labels[_label_key(event, new_cmds)] = row
     s['hook_labels'] = labels
@@ -834,13 +991,18 @@ def _pick_targets(prompt):
 
 def hooks_menu(scope=None, cfgdir=None):
     """List configured hooks; insert templates; toggle/remove."""
+    if reinstall_notice_due(cfgdir):
+        flash("Old hook commands found: Remove broken/legacy hooks, then re-add them "
+              "from Add from template", ok=False, secs=6)
     while True:
         s = _load(cfgdir)
-        hooks = s.get('hooks', {})
-        disabled = s.get('hooks_disabled', {})
+        hooks = _obj(s, 'hooks')
+        disabled = _obj(s, 'hooks_disabled')
         items = []
         for event, entries in hooks.items():
             for i, e in enumerate(entries if isinstance(entries, list) else []):
+                if not isinstance(e, dict):
+                    continue
                 m = e.get('matcher', '(any)')
                 label = _hook_label(e, event)
                 items.append((f"{_c.C_OK}●{_c.C_RESET} {event}  {_c.C_DIM}{m}{_c.C_RESET}"
@@ -848,6 +1010,8 @@ def hooks_menu(scope=None, cfgdir=None):
                               f'on:{event}:{i}'))
         for event, entries in disabled.items():
             for i, e in enumerate(entries if isinstance(entries, list) else []):
+                if not isinstance(e, dict):
+                    continue
                 m = e.get('matcher', '(any)')
                 label = _hook_label(e, event)
                 items.append((f"{_c.C_DIM}○ {event}  {m}  {label} (disabled){_c.C_RESET}",
@@ -859,7 +1023,9 @@ def hooks_menu(scope=None, cfgdir=None):
                   ('✍  Write one yourself', '__new__'),
                   ('✨  AI-generate a hook (Claude)', '__ai__'),
                   ('🧹  Remove broken/legacy hooks', '__purge__'),
-                  ('📝  Edit settings.json', '__edit__')]
+                  ('📝  Edit settings.json', '__edit__'),
+                  (f"{'■' if status_hook_installed(cfgdir) else '□'}  Session status in the list "
+                   f"(working / needs input / idle)", '__status__')]
         if len(account_dirs()) > 1:
             items.append(('👤  Show another account', '__acct__'))
 
@@ -870,12 +1036,18 @@ def hooks_menu(scope=None, cfgdir=None):
         if sel == '__edit__':
             from .config import open_in_editor
             if not os.path.exists(path):
-                _save(_load(cfgdir), cfgdir)
+                with _c.SETTINGS_EDIT:
+                    _save(_load(cfgdir), cfgdir)
             open_in_editor(path)
         elif sel == '__acct__':
             pick = menu([(n, d) for n, d in account_dirs()], "SHOW ACCOUNT")
             if pick:
                 cfgdir = pick
+        elif sel == '__status__':
+            on = status_hook_installed(cfgdir)
+            ok = (uninstall_status_hook if on else install_status_hook)(cfgdir)
+            flash(f"Session status {'removed' if on else 'installed'}" if ok else "Write failed",
+                  ok=ok, secs=1.4)
         elif sel == '__tpl__':
             _add_template(cfgdir)
         elif sel == '__new__':
@@ -895,29 +1067,50 @@ def _add_template(cfgdir=None):
         return
     tpl = TEMPLATES[pick]
     targets = [(None, cfgdir)] if cfgdir else _pick_targets(f"INSTALL {pick} INTO")
-    done = []
-    for name, d in targets:
-        s = _load(d)
-        block = s.setdefault('hooks', {}).setdefault(tpl['event'], [])
-        want = _cmd_keys(tpl['entry'])
-        # the disabled block counts: re-adding a hook the user turned OFF, as a
-        # second enabled copy beside it, is the duplicate the GUI guard exists for
-        if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS
-               for e in ((s.get(k) or {}).get(tpl['event']) or [])):
-            continue
-        block.append(tpl['entry'])
-        if _save(s, d):
-            done.append(name or 'this account')
+    done, failed = [], []
+    with _c.SETTINGS_EDIT:
+        for name, d in targets:
+            s = _load(d)
+            if not _holds(s, tpl['event'], *HOOK_STATE_KEYS):
+                continue
+            # the disabled block counts: re-adding a hook the user turned OFF, as a
+            # second enabled copy beside it, is the duplicate the GUI guard exists for
+            if not place_template(s, tpl['event'], tpl['entry']):
+                continue
+            if _save(s, d):
+                done.append(name or 'this account')
+            else:
+                failed.append(name or 'this account')
     if not targets:
+        return
+    if failed:
+        flash(_partial(done, failed), ok=False, secs=4)
         return
     flash(f"Added {pick} to {', '.join(done)}" if done
           else f"{pick} was already installed", ok=bool(done), secs=1.6)
 
 
+_SCRIPT_FLAGS = re.compile(r'"[^"]+" "([^"]+)"(?: --[\w-]+)*')
+
+
+def _is_stale(cmd):
+    """A non-gate hook archeus wrote before the `|| exit 0` suffix: a script hook
+    (its flags, such as --denied, may follow) or a beep, without the tail. Such a
+    hook exits 2 when its script is gone."""
+    c = str(cmd or '').strip()
+    if c.endswith(_OPEN_TAIL):
+        return False
+    m = _SCRIPT_FLAGS.fullmatch(c)
+    if m:
+        name = os.path.basename(m.group(1))
+        return name != 'guard_hook.py' and os.path.isfile(os.path.join(_PKG, name))
+    return c in {_beep(n)[:-len(_OPEN_TAIL)] for n in (1, 2)}
+
+
 def _is_broken(cmd):
     """A hook command that errors under a bash hook shell: the old PowerShell
-    $-parsing blocks, or an unguarded formatter that fails when the tool is
-    absent."""
+    $-parsing blocks, an unguarded formatter that fails when the tool is absent,
+    or a non-gate hook written before the fail-open suffix."""
     c = str(cmd or '')
     if 'ConvertFrom-Json' in c:                      # legacy powershell block/log
         return True
@@ -925,24 +1118,61 @@ def _is_broken(cmd):
     stripped = c.strip()
     if any(stripped.startswith(b) for b in bins) and 'command -v' not in c:
         return True                                  # unguarded formatter
+    return _is_stale(c)
+
+
+def _archeus_wrote(h):
+    """Is hook *h* one archeus wrote: a command in its own template set (bare, the
+    way older versions wrote it, or guarded), or one of its script hooks. A broken
+    hook the user wrote is not archeus's to remove."""
+    cmd = str(h.get('command', '')).strip() if isinstance(h, dict) else ''
+    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or _OUR_GUARD.fullmatch(cmd) or 'ConvertFrom-Json' in cmd:
+        return True
     return False
 
 
+def _written_commands():
+    out = set()
+    for t in TEMPLATES.values():
+        for h in t['entry']['hooks']:
+            c = h.get('command', '')
+            out.add(c)
+            if ' && ' in c and c.endswith(' || true'):
+                out.add(c.split(' && ', 1)[1][:-len(' || true')])
+            if c.endswith(' || exit 2'):            # guards written before the fail-closed suffix
+                out.add(c[:-len(' || exit 2')])
+            if c.endswith(_OPEN_TAIL):              # non-gate hooks written before the fail-open suffix
+                out.add(c[:-len(_OPEN_TAIL)])
+    return out
+
+
+_WRITTEN = _written_commands()
+
+
+@_c.edits_settings
 def _purge_legacy(cfgdir=None):
     """Remove hook entries whose commands are known to error (old PowerShell
     blocks / unguarded formatters). Re-add the fixed templates afterwards."""
     s = _load(cfgdir)
     removed = 0
     for key in HOOK_STATE_KEYS:
-        block = s.get(key, {})
+        block = _obj(s, key)
         for event in list(block):
+            if not _holds(s, event, key):
+                continue
             kept = []
             for entry in block[event]:
-                hs = [h for h in (entry.get('hooks') or []) if not _is_broken(h.get('command'))]
+                hs_all = entry.get('hooks') if isinstance(entry, dict) else None
+                if not isinstance(hs_all, list):
+                    kept.append(entry)
+                    continue
+                hs = [h for h in hs_all
+                      if not (isinstance(h, dict) and _is_broken(h.get('command'))
+                              and _archeus_wrote(h))]
                 if not hs:
                     removed += 1
                     continue
-                if len(hs) != len(entry.get('hooks') or []):
+                if len(hs) != len(hs_all):
                     removed += 1
                     entry['hooks'] = hs
                 kept.append(entry)
@@ -957,6 +1187,31 @@ def _purge_legacy(cfgdir=None):
         return
     flash(f"Removed {removed} broken hook(s) — re-add from templates" if _save(s, cfgdir)
           else "Write failed", ok=bool(removed), secs=2)
+
+
+def _every_command(cfgdir=None):
+    s = _load(cfgdir)
+    for key in HOOK_STATE_KEYS:
+        for entries in _obj(s, key).values():
+            for e in entries if isinstance(entries, list) else []:
+                hs = e.get('hooks') if isinstance(e, dict) else None
+                for h in hs if isinstance(hs, list) else []:
+                    if isinstance(h, dict):
+                        yield h.get('command')
+
+
+def reinstall_notice_due(cfgdir=None):
+    """True once per install: the first time this account's hooks hold a non-gate
+    command from before the fail-open suffix. The flag lives in archeus.json, so a
+    later open of the manager says nothing."""
+    s = _c.load_settings()
+    if s.get('hooks_reinstall_noticed'):
+        return False
+    if not any(_is_stale(c) for c in _every_command(cfgdir)):
+        return False
+    s['hooks_reinstall_noticed'] = True
+    _c.save_settings(s)
+    return True
 
 
 def _ai_hook(cfgdir=None):
@@ -1021,9 +1276,15 @@ def _ai_hook(cfgdir=None):
     entry = {'hooks': [{'type': 'command', 'command': command}]}
     if matcher:
         entry['matcher'] = matcher
-    s = _load(cfgdir)
-    s.setdefault('hooks', {}).setdefault(event, []).append(entry)
-    ok = _save(s, cfgdir)
+    # only the read-modify-write holds the lock: the approve pager above must not
+    with _c.SETTINGS_EDIT:
+        s = _load(cfgdir)
+        if not _holds(s, event, 'hooks'):
+            flash(f"settings.json has a {event} block that is not a list; nothing was written",
+                  ok=False, secs=2.4)
+            return
+        s.setdefault('hooks', {}).setdefault(event, []).append(entry)
+        ok = _save(s, cfgdir)
     flash("Hook added" if ok else "Write failed", ok=ok, secs=1.4)
 
 
@@ -1042,7 +1303,13 @@ def _move(s, event, idx, src_key, dst_key):
     return entry
 
 
-def _move_across(event, index, src_key, dst_key, cfgdir=None):
+def _partial(worked, failed):
+    return 'settings.json save failed for %s; saved for %s' % (
+        ', '.join(failed), ', '.join(worked) or 'no account')
+
+
+@_c.edits_settings
+def _move_across(event, index, src_key, dst_key, cfgdir=None, problems=None):
     """Move one hook out of `src_key` in every account that has it.
 
     Installing already fans out (`_hook_targets`, and the GUI says so on the
@@ -1058,36 +1325,50 @@ def _move_across(event, index, src_key, dst_key, cfgdir=None):
     what the hook actually IS (`_cmd_keys`, interpreter-independent). Passing an
     explicit `cfgdir` still means that account alone, which is what the GUI's
     account picker sends.
+
+    True when any account moved; a fan-out with a refused save also appends the
+    sentence naming the accounts to *problems*.
     """
+    if type(index) is not int:
+        return False
     ref = _load(cfgdir)
-    entries = (ref.get(src_key) or {}).get(event) or []
-    idx = int(index)
-    if not isinstance(entries, list) or idx >= len(entries):
+    entries = _obj(ref, src_key).get(event) or []
+    idx = index
+    if not isinstance(entries, list) or not 0 <= idx < len(entries):
         return False
     if cfgdir:
-        if _move(ref, event, idx, src_key, dst_key) is None:
+        if not _holds(ref, event, src_key, dst_key) or _move(ref, event, idx, src_key, dst_key) is None:
             return False
         return _save(ref, cfgdir)
     keys = _cmd_keys(entries[idx])
-    moved = False
-    for _name, d in account_dirs():
+    worked, failed = [], []
+    for name, d in account_dirs():
         s = _load(d)
-        for i, e in enumerate((s.get(src_key) or {}).get(event) or []):
-            if _cmd_keys(e) == keys:
+        # an unreadable file loads as {}: the hook may well still be in it
+        if _unreadable(d):
+            failed.append(name)
+            continue
+        if not _holds(s, event, src_key, dst_key):
+            continue
+        for i, e in enumerate(_obj(s, src_key).get(event) or []):
+            if _cmd_keys(e) == keys and (keys or e == entries[idx]):
                 _move(s, event, i, src_key, dst_key)
-                moved = _save(s, d) or moved
+                (worked if _save(s, d) else failed).append(name)
                 break
-    return moved
+    if failed and problems is not None:
+        problems.append(_partial(worked, failed))
+    return bool(worked)
 
 
-def set_hook_enabled(event, index, enabled, cfgdir=None):
+def set_hook_enabled(event, index, enabled, cfgdir=None, problems=None):
     """Move one hook between `hooks` and `hooks_disabled`. Returns True when it
     moved. The pure half of the TUI's toggle, so the GUI does not need a second
     implementation of the move."""
     src, dst = ('hooks_disabled', 'hooks') if enabled else ('hooks', 'hooks_disabled')
-    return _move_across(event, index, src, dst, cfgdir)
+    return _move_across(event, index, src, dst, cfgdir, problems)
 
 
+@_c.edits_settings
 def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
     """Write one hand-authored hook. Returns (ok, error).
 
@@ -1101,6 +1382,8 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
     `skills.py` already demonstrates and that `tests/test_job_thread_reach.py`
     exists to enforce.
     """
+    if not all(v is None or isinstance(v, str) for v in (event, command, matcher, name, cat)):
+        return False, 'event, command, matcher, name and category must be text'
     event, command = (event or '').strip(), (command or '').strip()
     if event not in EVENTS:
         return False, 'unknown event: %s' % (event or '(blank)')
@@ -1111,27 +1394,39 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         entry['matcher'] = matcher.strip()
     want = _cmd_keys(entry)
     targets = [(None, cfgdir)] if cfgdir else account_dirs()
-    wrote = False
-    for _n, d in targets:
+    worked, failed = [], []
+    malformed = False
+    for account, d in targets:
         s = _load(d)
+        if not _holds(s, event, *HOOK_STATE_KEYS):
+            malformed = True
+            continue
         # the disabled block counts too: adding a second enabled copy beside one
         # the user turned off is the duplicate the template guard already refuses
         if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS
-               for e in ((s.get(k) or {}).get(event) or [])):
+               for e in (_obj(s, k).get(event) or [])):
             continue
         s.setdefault('hooks', {}).setdefault(event, []).append(dict(entry))
-        wrote = _save(s, d) or wrote
-    if not wrote:
+        (worked if _save(s, d) else failed).append(account or 'this account')
+    if not worked:
+        if any(_unreadable(d) for _n, d in targets):
+            return False, 'settings.json could not be read; nothing was written'
+        if failed:
+            return False, 'settings.json could not be written; nothing was written'
+        if malformed:
+            return False, 'settings.json has a %s block that is not a list; nothing was written' % event
         return False, 'that hook is already installed'
     if name or cat:
         set_label(event, want, name=name or None, cat=cat or None)
+    if failed:
+        return False, _partial(worked, failed)
     return True, ''
 
 
-def remove_hook(event, index, enabled=True, cfgdir=None):
+def remove_hook(event, index, enabled=True, cfgdir=None, problems=None):
     """Delete one hook outright, from either state block."""
     return _move_across(event, index, 'hooks' if enabled else 'hooks_disabled',
-                        None, cfgdir)
+                        None, cfgdir, problems)
 
 
 def _new_hook(cfgdir=None):
@@ -1161,9 +1456,13 @@ def _toggle_or_remove(sel, cfgdir=None):
                 ('Remove', 'remove'), ('Cancel', 'cancel')], "HOOK")
     if act not in ('toggle', 'label', 'remove'):
         return
+    problems = []
     if act == 'toggle':
-        flash("Toggled" if set_hook_enabled(event, idx, state == 'off', cfgdir)
-              else "Write failed")
+        ok = set_hook_enabled(event, idx, state == 'off', cfgdir, problems)
+        if problems:
+            flash(problems[0], ok=False, secs=4)
+        else:
+            flash("Toggled" if ok else "Write failed", ok=ok)
         return
     if act == 'label':
         d = _load(cfgdir)
@@ -1176,12 +1475,19 @@ def _toggle_or_remove(sel, cfgdir=None):
         cur = label_of(event, cmds)
         name = text_input("Name:", default=cur.get('name')
                           or _hook_label(entry, event))
+        if name is None:
+            return
         cat = text_input("Category:", default=cur.get('cat')
                          or category_of(entry, event))
-        set_label(event, cmds, name=name or '', cat=cat or '')
+        if cat is None:
+            return
+        set_label(event, cmds, name=name, cat=cat)
         flash("Saved", secs=1.2)
         return
     if not confirm("Remove this hook?", danger=True):
         return
-    flash("Hook removed" if remove_hook(event, idx, state == 'on', cfgdir)
-          else "Write failed")
+    ok = remove_hook(event, idx, state == 'on', cfgdir, problems)
+    if problems:
+        flash(problems[0], ok=False, secs=4)
+    else:
+        flash("Hook removed" if ok else "Write failed", ok=ok)

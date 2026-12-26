@@ -14,7 +14,9 @@ Same shape, and the same reason, as `tools/gen_cluster_spec.py`.
 import io
 import json
 import os
+import stat
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -69,14 +71,33 @@ def render():
 def main(argv):
     body = render()
     check = '--check' in argv
-    have = io.open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
+    if os.path.exists(OUT):
+        with io.open(OUT, encoding='utf-8') as f:
+            have = f.read()
+    else:
+        have = ''
     if have == body:
         print('www/lib/tour.ts is current')
         return 0
     if check:
         print('www/lib/tour.ts is STALE — run: py -3 tools/gen_tour.py')
         return 1
-    io.open(OUT, 'w', encoding='utf-8', newline='\n').write(body)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), suffix='.tmp')
+    try:
+        try:
+            f = io.open(fd, 'w', encoding='utf-8', newline='\n')
+        except BaseException:
+            os.close(fd)
+            raise
+        with f:
+            f.write(body)
+        if os.path.exists(OUT):
+            os.chmod(tmp, stat.S_IMODE(os.stat(OUT).st_mode))
+        os.replace(tmp, OUT)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.remove(tmp)
+        raise
     print('wrote', OUT)
     return 0
 

@@ -101,7 +101,7 @@ Alongside that, entities recalled often gain weight and survive consolidation; k
 
 ## Learning from finished sessions
 
-The transcript nobody reads does contain something worth keeping: the moment you told Claude its fix was wrong, and the fix that actually worked. After each session archeus distils durable **lessons** — error→fix pairs, decisions, preferences — from the transcript. High-confidence ones auto-approve; the rest wait in a review screen. Approved lessons boost recall and decay if never used again.
+The transcript nobody reads does contain something worth keeping: the moment you told Claude its fix was wrong, and the fix that actually worked. After each session archeus distils durable **lessons** — error→fix pairs, decisions, preferences — from the transcript. They wait in a review screen until you approve them; an optional confidence threshold can auto-approve the strong ones. Approved lessons boost recall and decay if never used again.
 
 The load-bearing detail is that this runs at `SessionEnd`, not `Stop`. `Stop` fires on every turn, and binding a whole-transcript scan to it means re-streaming a growing file dozens of times per session for a heuristic that only needs to run once.
 

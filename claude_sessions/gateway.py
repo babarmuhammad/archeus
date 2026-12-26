@@ -37,17 +37,26 @@ upstream chunk, not just until the first byte.
 import json
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
-from . import config as _c
-from . import proxy_base as _proxy
+from archeus.core.redact import redact
 
-_CONNECT_TIMEOUT = 15
+from . import config as _c
+from . import netsafe
+from . import proxy_base as _proxy
+from .omniroute import _banner_url
+
+netsafe.install()
+
 _READ_TIMEOUT = 600        # a local model can be slow; the ping keeps the client alive
 _PING_EVERY = 20           # well inside Claude Code's ~90s idle abort
 _CHUNK = 65536
+# one upstream SSE line past this is dropped whole (same policy as transcripts.MAX_LINE);
+# a literal, not imported, because transcripts.capped_lines is text-only
+SSE_MAX_LINE = 8 * 1024 * 1024
 
 #: ONE DAEMON PER PROFILE, named after it — same reasoning as failover.py: the
 #: lock file and the readiness marker are derived from the name, and a singleton
@@ -75,9 +84,14 @@ def _marker_path():
 #: Anthropic has taken enforcement action against elsewhere. It costs nothing to
 #: refuse, and refusing here means nobody can later "generalize" this module into
 #: that without deleting a line that says why.
-_FORBIDDEN_HOSTS = ('api.anthropic.com', 'claude.ai', 'www.anthropic.com')
+_FORBIDDEN_HOSTS = ('anthropic.com', 'claude.ai')
+# the IDNA codec reads these as label separators, so a host spelled with them
+# resolves to the forbidden name while the plain-string check misses it
+_FULL_STOPS = {ord(c): '.' for c in '。．｡'}
 
 _warned = set()
+_WARNED_MAX = 1024
+_warned_lock = threading.Lock()
 _print_lock = threading.Lock()
 
 
@@ -92,17 +106,39 @@ def base_url(prof):
 def target_error(url):
     """'' when *url* is a usable upstream, else why not. Checked at startup so a
     misconfiguration is a refusal to run, not a session that dies mid-turn."""
-    host = (urllib.parse.urlsplit(url or '').hostname or '').lower()
+    if not isinstance(url, str):
+        return 'no gateway target configured'
+    try:
+        host = urllib.parse.urlsplit(url).hostname or ''
+        # IDNA maps fullwidth Latin to ASCII (what the resolver connects to); str.lower() does not
+        host = host.translate(_FULL_STOPS).encode('idna').decode('ascii').lower()
+    except (ValueError, UnicodeError):
+        return 'gateway target is not a valid URL'
+    if host.endswith('.'):
+        host = host[:-1]
     if not host:
         return 'no gateway target configured'
-    if host in _FORBIDDEN_HOSTS or host.endswith('.anthropic.com'):
+    if any(host == d or host.endswith('.' + d) for d in _FORBIDDEN_HOSTS):
         return ('refusing to target %s — the gateway forwards your own provider '
                 'credential and must never impersonate the Anthropic client' % host)
     return ''
 
 
+class _UpstreamRedirects(netsafe.SameOriginRedirect):
+    """netsafe's guard plus the forbidden hosts: a keyless request has no credential to leak, but a
+    redirect from the upstream must still not reach the Anthropic client hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if target_error(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _UpstreamRedirects)
+
+
 def ensure_running(prof):
-    if not prof:
+    if not isinstance(prof, dict) or not prof:
         return False, 'no provider profile'
     why = target_error(prof.get('gateway_target_base_url'))
     if why:
@@ -126,9 +162,15 @@ def _emit(line):
 
 
 def _warn_once(key, line):
-    if key not in _warned:
+    if key in _warned:      # lock-free: a seen key never waits behind a stuck console print
+        return
+    with _warned_lock:
+        if key in _warned:
+            return
+        if len(_warned) >= _WARNED_MAX:     # keys come from requests: clear, do not grow forever
+            _warned.intersection_update({'cache'})     # the permanent billing warning stays once
         _warned.add(key)
-        _emit(line)
+    _emit(line)        # outside the lock: _emit takes _print_lock too and it is not reentrant
 
 
 # ── translation: Anthropic request -> OpenAI request ─────────
@@ -145,6 +187,8 @@ def to_openai_request(body):
         out['messages'].append({'role': 'system', 'content': sys_text})
 
     for msg in body.get('messages') or []:
+        if not isinstance(msg, dict):
+            raise ValueError('a message is not an object')
         role = msg.get('role') or 'user'
         content = msg.get('content')
         if isinstance(content, str):
@@ -152,6 +196,8 @@ def to_openai_request(body):
             continue
         text_parts, tool_calls, tool_results = [], [], []
         for blk in content or []:
+            if not isinstance(blk, dict):
+                raise ValueError('a content block is not an object')
             t = blk.get('type')
             if t == 'text':
                 text_parts.append(blk.get('text') or '')
@@ -177,7 +223,7 @@ def to_openai_request(body):
                 # seeing the picture. cache_control below already had the right
                 # treatment; this is the same, keyed per type so each one is
                 # reported once rather than every turn.
-                _warn_once('blk:' + t,
+                _warn_once('blk:' + str(t),
                            'gateway: %s block dropped — no OpenAI-shape '
                            'translation, the model never sees it' % t)
         if role == 'assistant':
@@ -247,8 +293,9 @@ def to_anthropic_response(data, model):
     choice = ((data.get('choices') or [{}])[0]) or {}
     msg = choice.get('message') or {}
     content = []
-    if msg.get('content'):
-        content.append({'type': 'text', 'text': msg['content']})
+    text = _flatten_text(msg.get('content'))
+    if text:
+        content.append({'type': 'text', 'text': text})
     for i, call in enumerate(msg.get('tool_calls') or []):
         fn = call.get('function') or {}
         content.append({'type': 'tool_use',
@@ -272,7 +319,10 @@ def to_anthropic_response(data, model):
 def _loads_or_empty(s):
     """A model that emits malformed tool arguments is common enough on local
     backends that it must not take the turn down: an empty input reaches the tool
-    and comes back as a normal tool error the model can react to."""
+    and comes back as a normal tool error the model can react to. Some backends
+    send the arguments already parsed."""
+    if isinstance(s, dict):
+        return s
     try:
         v = json.loads(s or '{}')
         return v if isinstance(v, dict) else {'value': v}
@@ -284,18 +334,52 @@ def _loads_or_empty(s):
 
 def iter_sse(fp):
     """Yield parsed `data:` payloads from an SSE body, stopping at [DONE].
+    A body that ends after data, with neither [DONE] nor a finish_reason, is cut
+    off and raises, so the relay sends its error event rather than closing a
+    partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
-    for raw in fp:
+    seen = finished = lost_any = lost_before_finish = False
+    while True:
+        raw = fp.readline(SSE_MAX_LINE + 1)
+        if not raw:
+            break
+        if len(raw.rstrip(b'\r\n')) > SSE_MAX_LINE:
+            is_data = raw.decode('utf-8', 'replace').strip().startswith('data:')
+            while raw and not raw.endswith(b'\n'):
+                raw = fp.readline(SSE_MAX_LINE + 1)
+            # a dropped data frame makes the reply incomplete, before or after the finish chunk
+            lost_any = lost_any or is_data
+            continue
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
             continue
         payload = line[5:].strip()
         if payload == '[DONE]':
+            # owner Q320 (2026-12-12): a frame dropped after the finish chunk does not fail a
+            # reply already served in full; it is logged. A drop before the finish still raises.
+            if lost_before_finish or (lost_any and not finished):
+                raise ConnectionError('upstream stream lost a frame before [DONE]')
+            if lost_any:
+                _warn_once('lost-after-finish', 'gateway: upstream dropped a frame after the finish chunk; reply kept')
             return
         try:
-            yield json.loads(payload)
+            v = json.loads(payload)
         except Exception:
+            # a truncated data frame is a lost frame too, the same as an oversized one
+            lost_any = True
             continue
+        seen = True
+        # some OpenAI-compatible servers end after the finish_reason chunk without [DONE]
+        if isinstance(v, dict) and any(isinstance(c, dict) and c.get('finish_reason')
+                                       for c in v.get('choices') or ()):
+            if not finished:
+                lost_before_finish = lost_any
+            finished = True
+        yield v
+    if lost_any:
+        raise ConnectionError('upstream stream lost a frame before [DONE]')
+    if seen and not finished:
+        raise ConnectionError('upstream stream ended before [DONE]')
 
 
 class StreamTranslator:
@@ -382,7 +466,8 @@ class StreamTranslator:
             out.append(_sse('content_block_stop',
                             {'type': 'content_block_stop', 'index': self.index}))
             self.index += 1
-            self.stop = 'tool_use'
+            if self.stop != 'max_tokens':   # a cut-off reply stays cut off, as the non-stream path reports it
+                self.stop = 'tool_use'
         out.append(_sse('message_delta', {
             'type': 'message_delta',
             'delta': {'stop_reason': self.stop, 'stop_sequence': None},
@@ -414,10 +499,18 @@ def serve_cli(port, pid=''):
               % (pid or '(active)'))
         return 1
     _SERVING = prof['id']
-    port = int(port or _c.gateway_port_of(prof))
+    try:
+        port = int(port or _c.gateway_port_of(prof))
+    except ValueError:
+        _emit('archeus gateway: port %r is not a number' % (port,))
+        return 1
     why = target_error(prof.get('gateway_target_base_url'))
     if why:
         _emit('archeus gateway: %s' % why)
+        return 1
+    if not prof.get('api_key') and prof.get('gateway_target_api_key'):
+        _emit('archeus gateway: profile %s has a target key but no api_key — refusing to start: '
+              'any local process could spend the target key. Set the profile api_key.' % prof['id'])
         return 1
     try:
         srv = make_server(port)
@@ -427,7 +520,7 @@ def serve_cli(port, pid=''):
     _daemon(prof).write_lock(port)
     _emit('')
     _emit('archeus gateway  :%d  %s -> %s (openai-chat)'
-          % (port, prof.get('name') or '?', prof.get('gateway_target_base_url')))
+          % (port, prof.get('name') or '?', _banner_url(prof.get('gateway_target_base_url'))))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -441,8 +534,12 @@ def make_server(port=0):
     return _proxy.make_server(port, _Handler, 'gateway')
 
 
+STREAM_WRITE_DEADLINE = 300     # seconds per SSE write; the request read keeps _Handler.timeout
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    timeout = 30            # a client that stalls mid-request must not hold its thread
 
     def log_message(self, *a):
         pass
@@ -457,8 +554,12 @@ class _Handler(BaseHTTPRequestHandler):
         # profile's api_key as ANTHROPIC_AUTH_TOKEN, and the gateway stands
         # where its provider would. Guarding with another profile's key is a
         # 403 that reads like a bug in Claude Code.
-        return _proxy.guard(self, (self._profile() or {}).get('api_key'),
-                            _marker_path(), 'gateway')
+        prof = self._profile() or {}
+        # serve_cli refuses this at start; the key can still be cleared while
+        # the daemon runs, and then the keyless guard would forward the target key
+        if not prof.get('api_key') and prof.get('gateway_target_api_key'):
+            return _proxy.deny(self, 'gateway', 'profile has no api_key')
+        return _proxy.guard(self, prof.get('api_key'), _marker_path(), 'gateway')
 
     def do_GET(self):
         if _serving_daemon().serves_marker(self):
@@ -472,25 +573,35 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._guard():
             return
         path = urllib.parse.urlsplit(self.path).path
-        try:
-            length = int(self.headers.get('Content-Length') or 0)
-        except ValueError:
-            length = 0
-        raw = self.rfile.read(length) if length else b''
+        raw = _proxy.read_body(self, 'gateway')
+        if raw is None:
+            return
         try:
             body = json.loads(raw.decode('utf-8', 'replace') or '{}')
+            if not isinstance(body, dict):
+                raise ValueError('not an object')
         except Exception:
             return _proxy.write_json(self, 400, {'type': 'error', 'error': {
-                'type': 'invalid_request_error', 'message': 'body is not JSON'}}) and None
+                'type': 'invalid_request_error', 'message': 'body is not a JSON object'}}) and None
 
         if path.endswith('/v1/messages/count_tokens'):
             # No OpenAI-shape equivalent. Claude Code falls back gracefully when
             # the endpoint is absent, but it asks first, so answer with the same
             # estimate the rest of archeus uses rather than 404 on every turn.
-            return _proxy.write_json(self, 200, {'input_tokens': _estimate_tokens(body)})
+            try:
+                n = _estimate_tokens(body)
+            except (AttributeError, TypeError, ValueError) as e:
+                return _proxy.write_json(self, 400, {'type': 'error', 'error': {
+                    'type': 'invalid_request_error', 'message': 'malformed messages: %s' % redact(str(e))}})
+            return _proxy.write_json(self, 200, {'input_tokens': n})
         if not path.endswith('/v1/messages'):
             return _proxy.write_json(self, 404, {'type': 'error', 'error': {
                 'type': 'not_found_error', 'message': 'unsupported path %s' % path}})
+        try:
+            oa = to_openai_request(body)     # a malformed payload is the client's 400, not an upstream 502
+        except (AttributeError, TypeError, ValueError) as e:
+            return _proxy.write_json(self, 400, {'type': 'error', 'error': {
+                'type': 'invalid_request_error', 'message': 'malformed messages: %s' % redact(str(e))}})
 
         prof = self._profile()
         why = target_error((prof or {}).get('gateway_target_base_url'))
@@ -498,42 +609,57 @@ class _Handler(BaseHTTPRequestHandler):
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': why}})
         if body.get('stream'):
-            self._stream(body, prof)
+            self._stream(body, prof, oa)
         else:
-            self._once(body, prof)
+            self._once(body, prof, oa)
 
     # ── upstream ──
 
-    def _upstream_call(self, body, prof):
-        url = ((prof or {}).get('gateway_target_base_url') or '').rstrip('/') + '/chat/completions'
-        payload = json.dumps(to_openai_request(body)).encode('utf-8')
+    def _upstream_call(self, oa, prof):
+        base = urllib.parse.urlsplit((prof or {}).get('gateway_target_base_url') or '')
+        url = base._replace(path=base.path.rstrip('/') + '/chat/completions').geturl()
+        payload = json.dumps(oa).encode('utf-8')
         req = urllib.request.Request(url, data=payload, method='POST')
         req.add_header('Content-Type', 'application/json')
         key = (prof or {}).get('gateway_target_api_key') or ''
         if key:
             req.add_header('Authorization', 'Bearer ' + key)
-        return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
-
-    def _once(self, body, prof):
         try:
-            with self._upstream_call(body, prof) as r:
-                data = json.loads(r.read().decode('utf-8', 'replace') or '{}')
+            return _OPENER.open(req, timeout=_READ_TIMEOUT)
+        except urllib.error.HTTPError as e:
+            e.close()
+            raise
+
+    def _once(self, body, prof, oa):
+        try:
+            with self._upstream_call(oa, prof) as r:
+                raw = r.read(SSE_MAX_LINE + 1)
+            if len(raw) > SSE_MAX_LINE:
+                raise ValueError('upstream reply over %d bytes' % SSE_MAX_LINE)
+            data = json.loads(raw.decode('utf-8', 'replace') or '{}')
+            reply = to_anthropic_response(data, body.get('model') or '')
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
-                'type': 'api_error', 'message': 'gateway upstream: %s' % e}})
-        _proxy.write_json(self, 200, to_anthropic_response(data, body.get('model') or ''))
+                'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
+        _proxy.write_json(self, 200, reply)
 
-    def _stream(self, body, prof):
+    def _stream(self, body, prof, oa):
         try:
-            resp = self._upstream_call(body, prof)
+            resp = self._upstream_call(oa, prof)
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
-                'type': 'api_error', 'message': 'gateway upstream: %s' % e}})
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/event-stream')
-        self.send_header('Cache-Control', 'no-cache')
-        self.send_header('Connection', 'close')
-        self.end_headers()
+                'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
+        # ponytail: one long deadline for the stream; a dead client holds its thread up to this
+        self.connection.settimeout(STREAM_WRITE_DEADLINE)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+        except BaseException:
+            resp.close()
+            raise
 
         # ONE writer: the ping thread and the relay loop share this socket, and
         # an interleaved write lands inside another frame.
@@ -564,9 +690,14 @@ class _Handler(BaseHTTPRequestHandler):
                     except Exception:
                         return
 
-        t = threading.Thread(target=pinger, daemon=True)
-        t.start()
-        tr = StreamTranslator(body.get('model') or '')
+        try:
+            t = threading.Thread(target=pinger, daemon=True)
+            t.start()
+            tr = StreamTranslator(body.get('model') or '')
+        except BaseException:
+            done.set()
+            resp.close()
+            raise
         try:
             for chunk in iter_sse(resp):
                 last[0] = time.time()
@@ -575,7 +706,14 @@ class _Handler(BaseHTTPRequestHandler):
                     write(frames)
             write(tr.finish())
         except Exception as e:
-            _emit('gateway: stream failed: %s' % e)
+            _emit('gateway: stream failed: %s' % redact(str(e)))
+            # the stream still ends in the Messages API shape: an error event, then message_stop
+            try:
+                write([_sse('error', {'type': 'error', 'error': {
+                    'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}}),
+                    _sse('message_stop', {'type': 'message_stop'})])
+            except Exception:
+                pass
         finally:
             done.set()
             try:
@@ -590,8 +728,11 @@ def _estimate_tokens(body):
     number beats a 404 the client has to special-case."""
     n = len(_flatten_text(body.get('system')))
     for msg in body.get('messages') or []:
+        if not isinstance(msg, dict):
+            continue
         c = msg.get('content')
         n += len(c) if isinstance(c, str) else len(_flatten_text(c))
     for t in body.get('tools') or []:
-        n += len(json.dumps(t.get('input_schema') or {}))
+        if isinstance(t, dict):
+            n += len(json.dumps(t.get('input_schema') or {}))
     return max(1, n // 4)

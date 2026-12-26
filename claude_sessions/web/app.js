@@ -15,9 +15,35 @@ const $=s=>document.querySelector(s);
    be sent it. The exposure left is a URL in this machine's own browser history,
    holding a secret that dies with the process. */
 const CK='__ARCHEUS_TOKEN__';
-const api=(p,opt={})=>fetch(p,{...opt,headers:{'X-Archeus':CK,
-  'Content-Type':'application/json',...(opt.headers||{})}}).then(r=>r.json());
-const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})});
+/* A failed call is never data. An HTTP error or a JSON error body comes back
+   tagged _failed, so an editor that loads text cannot show '' and Save it over
+   the real file (a transient 500 once erased the global CLAUDE.md this way). */
+/* A hung local server must not leave the GUI waiting forever: past
+   API_DEADLINE_MS the request aborts and rejects like a network error. Calls
+   that legitimately wait (network checks, transcript scans) pass noDeadline. */
+const API_DEADLINE_MS=300000;   // 5 min: some routes run an LLM call inline; past that it is a hang
+const api=(p,opt={})=>{
+  const {noDeadline,...init}=opt;
+  let ac=null,timer=null;
+  if(!noDeadline&&typeof AbortController==='function'){
+    ac=new AbortController();
+    timer=setTimeout(()=>ac.abort(),API_DEADLINE_MS);
+    if(init.signal)init.signal.addEventListener('abort',()=>ac.abort());
+    init.signal=ac.signal;
+  }
+  return fetch(p,{...init,headers:{'X-Archeus':CK,
+    'Content-Type':'application/json',...(init.headers||{})}}).then(async r=>{
+    const j=await r.json().catch(e=>{if(ac&&ac.signal.aborted)throw e;return null;}), obj=j&&typeof j==='object'?j:{};
+    if(r.ok&&j!==null&&!obj.error)return j;
+    return {...obj,_failed:true,ok:false,error:obj.error||(r.ok?'empty response':'HTTP '+r.status)};})
+    .finally(()=>clearTimeout(timer));
+};
+const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
+  <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
+  <button class="btn sm pri" disabled>Save</button></div>`;
+const pluginsFailed=r=>`<div class="card"><h3>${ic('doc')} Plugins</h3>
+  <div class="empty">Could not read it: ${esc(r.error)}. Try again in a moment.</div></div>`;
+const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{}),noDeadline:true});   // a launch or delete keeps running on the server past 5 min: a timeout must not read as failure and invite a retry
 
 let ST=null, CUR=null, TAB='sessions', PAGE_='home', PENDING=null, SESS=[];
 let NAV_ID=0;               // bumped on every navigation; stale draws check it
@@ -175,7 +201,9 @@ function acctColor(name){
   if(i<0||i>=ACCT_RAMP.length)return 'var(--dim)';
   return `hsl(${ACCT_RAMP[i][0]} 80% ${ACCT_RAMP[i][1]}%)`;
 }
-function qs(o){return Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');}
+/* encodeURIComponent leaves ' alone, and qs() output is spliced into an onclick
+   as a single-quoted JS string (the Graph tab), where a raw ' ends the literal. */
+function qs(o){return Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v).replace(/'/g,'%27')).join('&');}
 
 /* ── inline SVG icons (Google Material Icons path data, 24×24) ── */
 const ICONS={
@@ -551,6 +579,8 @@ function viewKey(){return PAGE_+'/'+(PAGE_==='project'?(CUR?CUR.encoded:'')+'/'+
 async function jobStart(kind,params,o){
   o=o||{};
   const r=await post('/api/job',{kind,...params});
+  // 409 exists: the server replaces a skill only with overwrite=true, sent after the person agrees
+  if(!r.ok&&r.exists&&o.onExists&&await o.onExists())return jobStart(kind,{...params,overwrite:true},o);
   if(!r.ok){toast(r.error||'Could not start','err');return null;}
   const J={jid:r.job,kind,label:o.label||'Working…',status:'running',msgs:[],
     elapsed:0,sub:'',err:'',host:o.host||null,sel:o.sel||'',onDone:o.onDone||null,
@@ -576,10 +606,11 @@ async function jobStart(kind,params,o){
    needs: the modal is right for one parked at an approval gate and a wall in
    front of the whole app for a build queue that runs for an hour. Callers that
    pass no selector keep the modal, unchanged. */
-function jobOpen(jid,label,sel){
+function jobOpen(jid,label,sel,o){
   const J=JOBS[jid]||{jid,kind:'',label:label||'Job',status:'running',msgs:[],
     elapsed:0,sub:'',err:'',host:sel?$(sel):null,sel:sel||'',onDone:null,memPath:null};
   J.modal=!sel;
+  if(o){J.onDone=o.onDone||null;J.redraw=o.redraw||null;J.from=viewKey();}
   if(!JOBS[jid]){JOBS[jid]=J;jobPoll(J);}
   else if(J.modal)modalOpen(J);
   else inlineRender(J);
@@ -780,7 +811,7 @@ const NAV=[
   // plain '&', never '&amp;': every consumer escapes it (the tab strip, the nav
   // row, the help table), so a pre-escaped label came out as "Paths &amp; limits"
   // on screen. A LABEL is data; the entity goes in the markup, not in the data.
-  ['paths','folder','Paths & limits','Where archeus finds your editor and Claude Code, what its own calls may spend, and what the memory graph may hold.',()=>pgSetPaths,'form',''],
+  ['paths','folder','Paths & limits','Which Claude config folder is active, what its own calls may spend, and what the memory graph may hold.',()=>pgSetPaths,'form',''],
   ['models','ai','Models','The backends your sessions can run against — Anthropic, a local server, OpenRouter or OmniRoute — each with its own model and failover list.',()=>pgSetModels,'split',''],
   ['updates','refresh','Updates','Versions of archeus, Claude Code and the model catalogue — and what archeus checks on its own: updates, notifications, and the auto-memory schedule.',()=>pgSetUpdates,'form','versions'],
   ['searchp','search','Search','Full-text search over every session transcript on the machine.',()=>pgSearch,'feed',''],
@@ -945,9 +976,9 @@ function bindSideGrips(){
    faked. An unlisted key is supported, so a page naming a capability nothing
    declares would read as available — which is what the orphan gate is for. */
 function harnessOf(cfgdir){
-  const want=(cfgdir||ST.active_cfgdir||'').toLowerCase();
+  const want=cfgdir||ST.active_cfgdir||'';
   const hs=ST.harnesses||[];
-  return hs.find(h=>(h.homes||[]).some(x=>(x||'').toLowerCase()===want))||hs[0]||null;
+  return hs.find(h=>(h.homes||[]).some(x=>sameHome(x,want)))||hs[0]||null;
 }
 function capOf(key,cfgdir){
   if(!key)return{ok:true,why:''};
@@ -1905,13 +1936,15 @@ function feedDashboard(d,plan){
    imperative counterpart to the declarative [data-num] sweep: a gauge's value
    arrives from a feed, not from markup, so re-rendering the page must not reset
    the number to whatever the template happened to say. */
+/* the key is looked up by value: a login name can hold a quote, which would break a selector */
+function iWrapOf(key){return [...document.querySelectorAll('.iwrap')].find(w=>w.dataset.k===key)||null;}
 function setRead(key,v){
-  const el=document.querySelector(`.iwrap[data-k="${key}"] .iread b`);
+  const w=iWrapOf(key),el=w&&w.querySelector('.iread b');
   if(!el)return;
   MO.count(el,v,MO_FMT[el.dataset.fmt]||MO_FMT.int);
 }
 function setUnit(key,txt){
-  const el=document.querySelector(`.iwrap[data-k="${key}"] .iread i`);
+  const w=iWrapOf(key),el=w&&w.querySelector('.iread i');
   if(el)el.textContent=txt;
 }
 function projectRowHtml(p){
@@ -2167,7 +2200,7 @@ async function drawHomeSearchResults(){
   const res=$('#hqRes'),list=$('#dashRecent');if(!res)return;
   if(list)list.style.display=q?'none':'';       // search replaces the recent list
   if(!q){res.innerHTML='';return;}
-  if(!SIDX){const d=await api('/api/search-index');SIDX=d.rows||[];}
+  if(!SIDX){const d=await api('/api/search-index',{noDeadline:true});SIDX=d.rows||[];}
   const m=SIDX.filter(r=>q.split(/\s+/).every(w=>r.haystack.includes(w)));
   window._hmatch=m;
   res.innerHTML=m.slice(0,5).map((r,i)=>`
@@ -2298,6 +2331,8 @@ function drawReview(){
   let out;
   if(!r){
     out=`<div style="color:var(--dim)">Review your uncommitted changes against this project's CLAUDE.md rules and learned lessons. Runs one Claude call; only findings at or above the confidence threshold are shown.</div>`;
+  }else if(r.failed){
+    out=`<div class="empty" style="color:var(--sev-critical)">The review could not run (the diff could not be read, or the Claude call failed). Nothing was checked: this is not a clean result. Run it again.</div>`;
   }else if(r.empty){
     out=`<div class="empty">No changes to review — the working diff is empty. Make edits (or stage them) first.</div>`;
   }else if(!(r.findings||[]).length){
@@ -2326,7 +2361,7 @@ function drawReview(){
 }
 function runReview(staged){
   inlineJob('#jban','review',{...C(),staged},{label:'Reviewing changes',
-    onDone:st=>{REVIEW=st.result||{findings:[]};},redraw:()=>drawReview()});
+    onDone:st=>{REVIEW=st.result||{findings:[],failed:true};},redraw:()=>drawReview()});
 }
 
 function projectSetup(){
@@ -2348,10 +2383,9 @@ async function drawSessions(archived){
      The TUI's archived tab has always merged them. */
   const d=archived?await api('/api/session/archived?enc='+encodeURIComponent(CUR.encoded))
                   :await api('/api/sessions?enc='+encodeURIComponent(CUR.encoded));
-  SESS=d.sessions||[];
+  const list=d.sessions||[];
   const tagsD=await api('/api/session/tags?'+qs({enc:CUR.encoded,cfgdir:CUR.primary_cfgdir}));
   const tags=tagsD.tags||{};
-  SESSTAGS=tags;SESSARCH=!!archived;
   /* The TUI's `!` badge condition, verbatim: no CLAUDE.md AND no memory graph.
      Both halves of the action existed in the GUI (scaffold, then build memory)
      and were never chained into one, which is what the ACTIONS row said. */
@@ -2377,15 +2411,16 @@ async function drawSessions(archived){
       </div>`;};
   if(!shell(nav,`
     <div class="card"><h3>${archived?'Archived':'Sessions'}
-      <span class="tag">${SESS.length}</span><span class="sp"></span>
+      <span class="tag">${list.length}</span><span class="sp"></span>
       <button class="btn sm" onclick="drawSessions(${archived?'false':'true'})">
         ${archived?'← Active sessions':ic('archive')+' Archived'}</button></h3>
       ${setup}
-      ${SESS.length?`<div class="fld" style="margin:0 0 4px"><input id="seQ" placeholder="Filter by title, account or id…" spellcheck="false">
+      ${list.length?`<div class="fld" style="margin:0 0 4px"><input id="seQ" placeholder="Filter by title, account or id…" spellcheck="false">
         <div style="color:var(--dim2);font-size:12px;margin-top:4px" id="seCount"></div></div>
-      <div class="tbody">${SESS.map(row).join('')}</div>`
+      <div class="tbody">${list.map(row).join('')}</div>`
       :`<div class="empty">${archived?'Nothing archived here yet.':'No sessions yet — start one with New session.'}</div>`}</div>
     <div class="card tdet" id="seDet">${SESSINTRO}</div>`))return;
+  SESS=list;SESSTAGS=tags;SESSARCH=!!archived;
   bindFilter('seQ','.sess','seCount');
   if(SESS.length)seSel(0);
   // a worklog line asked for this session by id; SESS only exists now
@@ -2535,20 +2570,21 @@ async function exportS(i){const s=SESS[i];
    cannot carry the X-Archeus header, so the token rides the query string. */
 function flowS(i){const s=SESS[i];window.open('/flow?'+qs({enc:CUR.encoded,sid:s.sid,
   cfgdir:s.cfgdir||CUR.primary_cfgdir,project:CUR.name,k:CK}),'_blank');}
-async function viewS(i){const s=SESS[i];
+async function viewS(i){const s=SESS[i];const id=++VIEW_SEQ;
   $('#dTitle').textContent=s.title||s.sid.slice(0,8);
   $('#dBody').innerHTML='<div class="empty"><span class="spin"></span></div>';
   $('#drawer').classList.add('show');
   const [t,m]=await Promise.all([
     api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:s.cfgdir||CUR.primary_cfgdir,sid:s.sid})),
     api('/api/session/meta?'+qs({enc:CUR.encoded,cfgdir:s.cfgdir||CUR.primary_cfgdir,sid:s.sid}))]);
+  if(id!==VIEW_SEQ)return;
   TSC={sid:s.sid,cfgdir:s.cfgdir||CUR.primary_cfgdir,next:t.next_offset,more:t.more};
   $('#dBody').innerHTML=
     `<div class="card"><h3>Session info</h3><div style="font:12px Consolas,monospace;white-space:pre-wrap">${esc((m.lines||[]).join('\n'))}</div></div>`
     +`<div id="dMsgs">${msgsHtml(t.messages)}</div>`+moreBtn();
 }
 /* A transcript here reaches 2,787 messages over 100 MB — the drawer pages. */
-let TSC=null;
+let TSC=null,VIEW_SEQ=0;
 function msgsHtml(ms){return (ms||[]).map(x=>`<div class="msg ${x.role==='user'?'user':''}">
       <div class="who">${x.role==='user'?'User':'Assistant'}</div>
       <div class="body">${esc(x.text)}</div></div>`).join('');}
@@ -2556,10 +2592,14 @@ function moreBtn(){return TSC&&TSC.more
   ?'<div id="dMore" style="text-align:center;padding:12px"><button class="btn" onclick="moreTranscript()">Load more</button></div>':'';}
 async function moreTranscript(){
   if(!TSC||!TSC.more)return;
+  const c=TSC;
   const b=$('#dMore');if(b)b.innerHTML='<span class="spin"></span>';
-  const t=await api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:TSC.cfgdir,
-    sid:TSC.sid,offset:TSC.next}));
-  TSC.next=t.next_offset;TSC.more=t.more;
+  let t;
+  try{t=await api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:c.cfgdir,
+    sid:c.sid,offset:c.next}));}
+  catch(e){if(TSC===c){const m=$('#dMore');if(m)m.outerHTML=moreBtn();}toast('Could not load more','err');return;}
+  if(TSC!==c)return;
+  c.next=t.next_offset;c.more=t.more;
   const host=$('#dMsgs');if(host)host.insertAdjacentHTML('beforeend',msgsHtml(t.messages));
   const m=$('#dMore');if(m)m.outerHTML=moreBtn();
 }
@@ -2587,7 +2627,7 @@ async function tagS(i){const s=SESS[i];
    there was no route at all. One writer per flag, in memhub. */
 async function memToggle(patch){
   const r=await post('/api/memory/toggles',Object.assign({},C(),{path:CUR.path},patch));
-  toast(r.ok?'Saved':'Failed','ok');drawMemory();}
+  toast(r.ok?'Saved':'Failed',r.ok?'ok':'err');drawMemory();}
 
 /* memory tab.
 
@@ -2703,6 +2743,11 @@ const WSFIX={claude_md:['Scaffold','cmScaffold()'],
   claude_md_claims:['CLAUDE.md',"TAB='claudemd';drawProject()"],
   conflicts:['AI analyze',"inlineJob('#jban','ai_scaffold',C(),{label:'AI-analyzing project',redraw:()=>drawMemory()})"]};
 
+async function repoGraphApprove(){
+  const r=await post('/api/memory/approve_repo',{path:CUR.path});
+  toast(r.ok?'Approved — the shipped memory graph is read now':'Not approved',r.ok?'ok':'err');
+  drawMemory();
+}
 async function drawMemory(){
   const nav=paintNow(LOADING);
   const c=C();
@@ -2746,7 +2791,7 @@ async function drawMemory(){
   const stored=[
     invRow('Semantic graph','Everything archeus has learned about the code. Nothing reads it directly — every surface above is written from it.',
       '.archeus/memory/graph.json',`${st.n_entities||0}+${st.n_lessons||0}`,
-      `<button class="btn sm" onclick="go('graph')">${ic('share')} Graph</button>`,W.graph),
+      `<button class="btn sm" onclick="go('graph')">${ic('share')} Graph</button>`+(st.repo_graph_blocked?`<button class="btn sm pri" onclick="repoGraphApprove()">${ic('check')} Read the memory graph this repository ships</button>`:''),W.graph),
     invRow('Reinforcement log','Which facts recall actually injected. Folded into the graph on the next build; it is what makes useful facts survive.',
       '.archeus/memory/hits.log',
       st.hits_pending?`<span class="tag">${st.hits_pending} to fold in</span>`:'folded in','',W.hits),
@@ -3059,6 +3104,7 @@ async function drawClaudeMd(){
   const c=C();
   const [md,mm]=await Promise.all([api('/api/claude-md?'+qs(c)),
                                    api('/api/memory-map?'+qs(c))]);
+  if(md._failed){shell(nav,readFailed('CLAUDE.md',md));return;}
   const blocks=md.blocks||[];
   const manual=(blocks.find(b=>b.key==='manual')||{}).text||'';
   if(!shell(nav,`
@@ -3120,11 +3166,16 @@ async function drawClaudeMd(){
   drawHistory(['claude_md','system_prompt']);
   const sp=await api('/api/system-prompt?'+qs(c));
   const b=$('#spBox');if(!b)return;   // navigated away during the second fetch
-  b.innerHTML=`<div class="fld"><textarea id="spText">${esc(sp.text)}</textarea></div>
+  b.innerHTML=sp._failed
+    ?`<div class="empty">Could not read the system prompt: ${esc(sp.error)}. Save stays off until it loads.</div>
+      <div class="mrow"><button class="btn pri sm" disabled>Save</button></div>`
+    :`<div class="fld"><textarea id="spText">${esc(sp.text)}</textarea></div>
     <div class="mrow"><button class="btn pri sm" onclick="spSave()">Save</button></div>`;
 }
 async function cmScaffold(){
-  await post('/api/claude-md/scaffold',C());toast('Scaffolded','ok');drawClaudeMd();}
+  const r=await post('/api/claude-md/scaffold',C());
+  if(!r.ok){toast(r.error||'Scaffold failed','err');return;}
+  jobOpen(r.job,'Scaffolding CLAUDE.md','#jban',{redraw:()=>drawClaudeMd()});}
 /* Sends the prose and nothing else. The server reassembles the file, so this
    cannot post a whole CLAUDE.md over the generated blocks even by accident —
    and the redraw is what shows the new version in the History card below. */
@@ -3149,10 +3200,13 @@ async function cmPrune(redraw){
   if(!await confirmBox('Prune CLAUDE.md?',body))return;
   const r=await post('/api/ctxaudit/prune',C());
   if(!r.ok){toast(r.error||'Prune failed','err');return;}
-  toast(`Pruned: ~${r.old_tokens} → ~${r.new_tokens} tok · undo from History`,'ok');
-  (redraw||drawClaudeMd)();}
+  jobOpen(r.job,'Pruning CLAUDE.md','#jban',{redraw:redraw||drawClaudeMd,onDone:st=>{
+    const x=st.result;if(!x)return;
+    toast(x.ok?`Pruned: ~${x.old_tokens} → ~${x.new_tokens} tok · undo from History`:(x.error||'Prune failed'),x.ok?'ok':'err');}});}
 async function spSave(){
-  await post('/api/system-prompt',{...C(),text:$('#spText').value});
+  const t=$('#spText');if(!t)return;
+  const r=await post('/api/system-prompt',{...C(),text:t.value});
+  if(!r.ok){toast(r.error||'Could not save the system prompt','err');return;}
   toast('System prompt saved','ok');}
 
 /* audit tab — one question: what does a single turn cost me, across EVERY
@@ -3196,7 +3250,7 @@ async function drawAudit(){
     <div class="card"><h3>${ic('ai')} Claude Code's own record</h3>
       <p style="color:var(--dim);font-size:13px;margin-bottom:10px">What Claude Code itself has stored about this project in <code>.claude.json</code> — not archeus's numbers.</p>
       <div id="ccProj"><span class="spin"></span></div></div>`))return;
-  api('/api/health?'+qs(c)).then(d=>{const h=$('#hOut');if(!h)return;
+  api('/api/health?'+qs(c),{noDeadline:true}).then(d=>{const h=$('#hOut');if(!h)return;
     const iss=(d.issues||[]);
     h.innerHTML=iss.length
       ?iss.map(i=>`<div class="lrow"><span class="tag ${i.severity==='warn'?'warn':''}">${esc(i.severity)}</span>
@@ -3343,11 +3397,11 @@ function drawTools(){
         <div id="bOut"><span class="spin"></span></div></div>
     </div>`);
   drawAgentPicker();
-  api('/api/extra-paths?'+qs(C())).then(d=>dirRows('xpaths',d.paths||[]));
-  api('/api/add-dirs?'+qs(C())).then(d=>dirRows('xdirs',d.dirs||[]));
+  api('/api/extra-paths?'+qs(C())).then(d=>Array.isArray(d.paths)&&dirRows('xpaths',d.paths));
+  api('/api/add-dirs?'+qs(C())).then(d=>Array.isArray(d.dirs)&&dirRows('xdirs',d.dirs));
   // one chip per command with its count, instead of a dot-separated run of
   // monospace text that reads as a single unbreakable line
-  api('/api/health?'+qs(C())).then(d=>{const h=$('#cmdOut');if(!h)return;
+  api('/api/health?'+qs(C()),{noDeadline:true}).then(d=>{const h=$('#cmdOut');if(!h)return;
     const bash=(d.bash||[]);
     h.innerHTML=bash.length
       ?`<div class="cmdchips">${bash.map(b=>
@@ -3424,15 +3478,20 @@ async function allowlistApply(){
 /* one input row per directory */
 function _dirRow(v){return `<div class="lrow"><input value="${esc(v)}" placeholder="C:\\path\\to\\dir">
   <button class="btn sm danger" title="Remove" onclick="this.parentElement.remove()">${ic('del')}</button></div>`;}
-function dirRows(id,items){$('#'+id).innerHTML=(items.length?items:['']).map(_dirRow).join('');}
+function dirRows(id,items){$('#'+id).dataset.loaded='1';$('#'+id).innerHTML=(items.length?items:['']).map(_dirRow).join('');}
 function dirAdd(id){$('#'+id).insertAdjacentHTML('beforeend',_dirRow(''));
   const inp=$('#'+id).lastElementChild.querySelector('input');if(inp)inp.focus();}
 function dirVals(id){return [...document.querySelectorAll('#'+id+' input')].map(i=>i.value);}
+/* a list whose read failed is never saved back: its DOM is empty, so the save would erase the file */
 async function savePaths(){
-  await post('/api/extra-paths',{...C(),paths:dirVals('xpaths')});
+  if(!$('#xpaths').dataset.loaded)return toast('Could not read the list: nothing saved','err');
+  const r=await post('/api/extra-paths',{...C(),paths:dirVals('xpaths')});
+  if(!r.ok)return toast(r.error||'Extra PATH not saved','err');
   toast('Extra PATH saved','ok');}
 async function saveDirs(){
-  await post('/api/add-dirs',{...C(),dirs:dirVals('xdirs')});
+  if(!$('#xdirs').dataset.loaded)return toast('Could not read the list: nothing saved','err');
+  const r=await post('/api/add-dirs',{...C(),dirs:dirVals('xdirs')});
+  if(!r.ok)return toast(r.error||'Add directories not saved','err');
   toast('Add directories saved','ok');}
 /* ── Hand off ──
    Was a card in the Tools tab that asked you to pick a source session out of a
@@ -3451,12 +3510,15 @@ async function handoffS(i){
      pi-only machine does not default to a Claude account it cannot run. */
   const opts=ST.accounts.map(a=>[a.dir,a.name]).concat((ST.launch_targets||[])
     .filter(t=>t.kind==='harness'&&t.hid!=='claude').map(t=>[t.cfgdir,t.label]));
-  const own=(s.cfgdir||'').toLowerCase();
-  opts.sort((a,b)=>((b[0]||'').toLowerCase()===own)-((a[0]||'').toLowerCase()===own));
+  const own=s.cfgdir||'';
+  /* the row's own home is matched by the key the server sent with the row (cfgdir_key), so two
+     spellings of one home (a junction, a case or separator variant) both sort as own */
+  const isOwn=d=>(d||'')&&own?homeKey(d)===s.cfgdir_key:(d||'')===own;
+  opts.sort((a,b)=>isOwn(b[0])-isOwn(a[0]));
   const v=await ask('Hand off — '+(s.title||s.sid.slice(0,8)),
     [{label:'Start the new chat under account',type:'select',options:opts}],
     "A new chat opens in this project, seeded with this session's transcript as "
-    +'context. The transcript is written to .archeus/injected-context.md and '
+    +'context. The transcript is written to a new .archeus/injected-context-*.md file and '
     +'the new session is told to read it first.');
   if(v===null)return;
   /* cfgdir + enc, not a folder path: the server derives the source folder
@@ -3501,7 +3563,7 @@ async function peJobStart(kind,params,label){
 }
 async function pePoll(){
   const jid=PE.jid;if(!jid)return;
-  if(document.hidden||!_VIS)return;        // finally-block re-arms the chain
+  if(document.hidden||!_VIS){if(PE.jid===jid)setTimeout(pePoll,800);return;}  // keep the chain alive while hidden, as jobPoll does
   let terminal=false;
   try{
     let st=null;
@@ -3931,7 +3993,7 @@ async function pgHarness(nav){
       ${d.available?`<div class="kv">
         <span class="k">version</span><span>${esc(d.version||'—')}</span>
         <span class="k">latest</span><span>${esc(d.latest||'—')}</span>
-        <span class="k">signed in</span><span>${d.auth==='ok'?'yes':'no'}</span>
+        <span class="k">signed in</span><span>${d.auth==='ok'?'yes':d.auth==='unknown'?'unknown':'no'}</span>
         <span class="k">binary</span><code>${esc(d.exe||'—')}</code>
         <span class="k">home</span><code>${esc(d.home||'—')}</code>
         <span class="k">instructions file</span><code>${esc(d.instructions_file||'')}</code>
@@ -4176,7 +4238,7 @@ function ccName(k){
 /* The account is passed by INDEX into CCACCTS, never as a path. A Windows
    config dir is full of backslashes, and interpolating one into a JS string
    literal inside an HTML attribute makes the browser read `\U` and `\.` as
-   escapes: `C:\Users\mab\.claude` arrives as `C:Usersmab.claude`, which then
+   escapes: `C:\Users\<user>\.claude` arrives as `C:Users<user>.claude`, which then
    fails the account allowlist as "invalid cfgdir". */
 function ccInput(k,s,a,ai){
   const v=a.values[k],id=ccId(k,a.dir);
@@ -4210,12 +4272,17 @@ let CCACCTS=[];
 async function gcRun(apply){
   const days=parseInt(($('#gcDays')||{}).value||'30',10)||30;
   const r=await post('/api/disk/gc',{days,apply});
+  if(r.busy||r.ok===false){$('#gcOut').textContent=r.error||'cleanup did not run';return;}
   const mb=(r.bytes/1048576).toFixed(1);
-  if(apply){$('#gcOut').textContent=`deleted ${r.files} files (${mb} MB)`;drawPage('client');return;}
-  $('#gcOut').innerHTML=r.files
+  // an account whose reference file cannot be trusted is not swept at all: say so, never "nothing"
+  const sk=(r.accounts||[]).filter(a=>a.skipped).map(a=>`skipped ${esc(a.account)}: ${esc(a.file)} is ${esc(a.skipped)}`).join('<br>');
+  // the redraw rebuilds #gcOut empty, so the result is written after it (Codex delta51 #2)
+  if(apply){await drawPage('client');const o=$('#gcOut');if(o)o.innerHTML=`deleted ${esc(r.files)} files (${mb} MB)`+(sk?'<br>'+sk:'');return;}
+  // with skipped accounts "nothing older" would contradict the skipped lines, so it is not shown then
+  $('#gcOut').innerHTML=(sk?sk+'<br>':'')+(r.files
     ?`would delete <b>${r.files}</b> files (${mb} MB), keeping ${r.kept} named or tagged session(s)
        <button class="btn sm danger" onclick="gcApply(${days},${r.files},${hesc(mb)})">Delete them</button>`
-    :'nothing older than that';
+    :(sk?'':'nothing older than that'));
 }
 async function gcApply(days,files,mb){
   if(!await confirmBox('Delete '+files+' files?',
@@ -4325,7 +4392,7 @@ async function pgSearch(nav){
   if(!shell(nav,`<div class="card"><h3>${ic('search')} Search every session</h3>
     <div class="fld"><input id="gq" placeholder="Type to search names, titles, previews…"></div>
     <div id="gres" style="margin-top:10px"></div></div>`))return;
-  if(!SIDX){const d=await api('/api/search-index');SIDX=d.rows||[];}
+  if(!SIDX){const d=await api('/api/search-index',{noDeadline:true});SIDX=d.rows||[];}
   if(nav!==NAV_ID)return;
   const draw=()=>{
     const q=($('#gq').value||'').toLowerCase().trim();
@@ -4433,7 +4500,7 @@ async function mcPick(i){
   const r=await api('/api/mcp/detail?'+qs(Object.assign({name:x.name},MCPACCT?{cfgdir:MCPACCT}:{})));
   // the pane may have been replaced by another pick while this was in flight
   const h2=$('#mcDet');
-  if(h2&&h2.querySelector('h3')&&h2.querySelector('h3').textContent.trim().startsWith(x.name))
+  if(h2&&h2.querySelector('h3')&&h2.querySelector('h3').firstChild.textContent.trim()===x.name.trim())
     h2.querySelector('.empty').outerHTML=`<pre>${esc(r.text||'(no details)')}</pre>`;
 }
 
@@ -4487,6 +4554,7 @@ async function pgLogs(nav){
 let GMDACCT='';
 async function pgGlobalMd(nav){
   const gm=await api('/api/global-claude-md?'+qs(GMDACCT?{cfgdir:GMDACCT}:{}));
+  if(gm._failed){shell(nav,readFailed('Global CLAUDE.md',gm));return;}
   const accts=gm.accounts||[];
   const picker=accts.length>1?`<div class="chips" style="margin-bottom:10px">
       ${accts.map(a=>`<span class="chip${(GMDACCT||'')===(a.dir||'')?' on':''}"
@@ -4514,7 +4582,8 @@ async function drawConv(){
   const promoted=rows.length
     ?`<div class="clog">${rows.map(r=>`<div>${esc(r.text||'')}
         <span class="tag">${r.projects} project${r.projects===1?'':'s'}</span>
-        ${r.pinned?'<span class="tag">pinned</span>':''}</div>`).join('')}</div>`
+        ${r.pinned?'<span class="tag">pinned</span>':''}
+        ${r.approved?'<span class="tag">approved</span>':`<button class="btn sm" onclick="convApprove(${hesc(r.text)})">Approve</button>`}</div>`).join('')}</div>`
     :'<div class="empty">Nothing qualifies yet — but these are close:</div>';
   /* The old empty state was a dead end: it stated a fact and offered no way to
      change it, so the card stayed empty forever. A near-miss with its own Pin
@@ -4531,6 +4600,12 @@ async function convPin(text){
   const r=await post('/api/conventions/pin',{text});
   toast(r.ok?`Pinned in ${r.pinned} place(s) — now promotable`:'Nothing matched',r.ok?'ok':'err');
   drawConv();
+}
+async function convApprove(text){
+  const r=await post('/api/conventions/approve',{text});
+  if(r.ok&&!r.synced){toast('Approved, but the global CLAUDE.md was not written. Press Approve again to retry.','err');return;}
+  toast(r.ok?'Approved — written to the global CLAUDE.md':'Not approved',r.ok?'ok':'err');
+  drawPage('globalmd');
 }
 function gmdAcct(dir){GMDACCT=dir;drawPage('globalmd');}
 
@@ -4620,12 +4695,13 @@ async function pgLoops(nav){
 
     <div class="card"><h3>${ic('doc')} loop.md <span class="sp"></span>
       <button class="btn sm" onclick="loopAI()">${ic('ai')} Build with AI</button>
-      <button class="btn sm pri" onclick="loopSaveHere()">Save</button></h3>
+      <button class="btn sm pri"${md._failed?' disabled':''} onclick="loopSaveHere()">Save</button></h3>
       <p style="color:var(--dim);font-size:13px;margin:0 0 8px">What a bare <code>/loop</code> does, and what a background loop runs when you leave the prompt empty. The project file wins wherever both exist, edits apply from the next iteration, and saving it empty deletes the file. Keep it short — anything past 25,000 bytes is truncated.</p>
       ${path?`<div class="chips" style="margin:0 0 10px">
         <span class="chip${scope==='project'?' on':''}" onclick="loopScope('project')">${esc(P.name)}${CUR?'':' (last opened)'}</span>
         <span class="chip${scope==='user'?' on':''}" onclick="loopScope('user')">account — every project</span></div>`:''}
-      <textarea id="loopMd" style="min-height:200px;font-family:var(--mono)">${esc(md.text||'')}</textarea>
+      ${md._failed?`<div class="empty">Could not read loop.md: ${esc(md.error)}. Save stays off until it loads.</div>`
+        :`<textarea id="loopMd" style="min-height:200px;font-family:var(--mono)">${esc(md.text||'')}</textarea>`}
       <div style="color:var(--dim2);font-size:12px;margin-top:6px">${esc(md.file||'')}${md.exists?'':' — does not exist yet'}</div></div>`))return;
   const upd=()=>{const e=$('#loopPreview');if(!e)return;
     const i=($('#loopInt').value||'').trim(),p=($('#loopPrompt').value||'').trim();
@@ -4684,8 +4760,9 @@ async function loopForget(id){
 }
 async function loopSaveHere(){
   const P=projCtx();
+  const t=$('#loopMd');if(!t)return;
   const scope=(P&&LOOPSCOPE==='project')?'project':'user';
-  const body={scope,text:$('#loopMd').value};
+  const body={scope,text:t.value};
   if(scope==='project'){body.path=P.path;body.cfgdir=P.primary_cfgdir;}
   else body.cfgdir=P?P.primary_cfgdir:undefined;
   const r=await post('/api/loop-md',body);
@@ -4712,7 +4789,8 @@ async function convSync(){
 }
 function mcpAcct(dir){MCPACCT=dir;drawPage('mcp');}
 async function gmSave(){
-  const r=await post('/api/global-claude-md',{cfgdir:GMDACCT||undefined,text:$('#gmText').value});
+  const t=$('#gmText');if(!t)return;
+  const r=await post('/api/global-claude-md',{cfgdir:GMDACCT||undefined,text:t.value});
   toast(r.ok?'Saved':'Write failed',r.ok?'ok':'err');}
 /* the analyze job now RETURNS the doc, so it can be read instead of only
    written into a file the GUI had no way to open */
@@ -4867,7 +4945,7 @@ async function agNew(){
   if(v===null||!v[0].trim())return;
   const r=await post('/api/agents/create',{name:v[0],description:v[1],
     category:v[2],scope:v[3],tools:v[4],model:v[5],path:CUR?CUR.path:'',body:v[6]});
-  toast(r.ok?'Agent created':'Failed','ok');drawPage('agents');
+  toast(r.ok?'Agent created':'Failed',r.ok?'ok':'err');drawPage('agents');
 }
 async function agAI(){
   /* The same fields agNew() collects, because the agent lands in the same
@@ -4919,14 +4997,29 @@ async function pgPlugins(nav){
      comparison from that same home's marketplace clones. `/api/versions` used
      to be asked without one, so every badge on the page was the DEFAULT
      account's the moment a different chip was selected. */
-  const acq=qs(PLACCT?{cfgdir:PLACCT}:{});
-  const [d,V]=await Promise.all([api('/api/plugins?'+acq),
-                                api('/api/versions?'+acq).catch(()=>({}))]);
-  VER=V||{};PLDATA=d;
+  const acct=PLACCT,acq=qs(acct?{cfgdir:acct}:{}),seq=++VER_SEQ;
+  const [d,V]=await Promise.all([
+    api('/api/plugins?'+acq).catch(e=>({_failed:true,ok:false,error:e&&e.name==='AbortError'
+      ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
+    api('/api/versions?'+acq).catch(()=>({}))]);
+  // the chip moved on while this answer was in flight: the redraw for the selected account renders
+  // and so did the page: the nav token is checked before any shared global is written
+  if(PLACCT!==acct||nav!==NAV_ID)return;
+  if(d._failed){shell(nav,pluginsFailed(d));return;}
   const accts=(d.accounts||[]);
+  // a read-only CLI has no home of its own to name, so it must not keep the one from another CLI;
+  // a writable non-Claude one sends no active_dir and must not blank the Claude default either
+  if(d.readonly){DEFAULT_HOME='';ACTIVE_KEY='';}
+  else if('active_dir' in d){DEFAULT_HOME=d.active_dir||'';ACTIVE_KEY=d.active_key||'';}
+  HOMEKEYS=new Map((d.accounts||[]).filter(a=>a.key).map(a=>[a.dir,a.key]));
+  if(V&&!V._failed&&Object.keys(V).length&&seq===VER_SEQ){VER=V;VER_ACCT=acct||DEFAULT_HOME;}
+  else if(!sameAcct(VER_ACCT,acct))VER=null;   // a failed read keeps this account's versions, never another's
+  const vers=sameAcct(VER_ACCT,acct)?VER:null;
+  PLDATA=d;
   const can=d.can||[];
-  const acctName=(accts.find(a=>(a.dir||'')===(PLACCT||''))||{}).name
-                 ||(accts[0]||{}).name||'this account';
+  // a home that is no listed account is not named after another one (it is the request's target)
+  const acctName=(accts.find(a=>sameAcct(a.dir,acct))||{}).name
+                 ||(acct?'this account':'the active home');
   /* The confirmation that a plugin reached every account. It only ever showed
      whichever account was active, so four of five having nothing at all was
      invisible from the one page that exists to answer this. */
@@ -4938,7 +5031,7 @@ async function pgPlugins(nav){
   // the account chips are CLAUDE CODE's — a Codex home is one login, so under
   // that tab there is nothing for them to pick between
   const picker=(accts.length>1&&!d.readonly)?`<div class="chips" style="margin-bottom:10px">
-      ${accts.map(a=>`<span class="chip${(PLACCT||'')===(a.dir||'')?' on':''}"
+      ${accts.map(a=>`<span class="chip${sameAcct(acct,a.dir)?' on':''}"
         onclick='plAcct(${hesc(a.dir||'')})'
         title="${a.plugins} plugin(s), ${a.marketplaces} marketplace(s)">${esc(a.name)} <b>${a.plugins}</b></span>`).join('')}
     </div>`:'';
@@ -4949,9 +5042,9 @@ async function pgPlugins(nav){
       ${accts.length>1?spread(m.on_accounts):''}
       <span style="flex:1;color:var(--dim);font-size:12px">${esc(m.repo||m.path||'')}</span>
       ${d.readonly?`<span class="tag">${m.plugins||0} plugin(s)</span>`
-        :`<button class="btn sm danger" onclick='mktRemove(${hesc(m.name)})'>${ic('del')}</button>`}
+        :`<button class="btn sm danger" onclick='mktRemove(${hesc(m.name)},${hesc(acct)})'>${ic('del')}</button>`}
     </div>`).join('');
-  const vrows={};((V||{}).plugins||[]).forEach(r=>{vrows[r.key]=r;});
+  const vrows={};((vers||{}).plugins||[]).forEach(r=>{vrows[r.key]=r;});
   const plugs=(d.plugins||[]).map(p=>{
     const gives=Object.entries(p.provides||{})
       .map(([k,v])=>`<span class="tag">${esc(k)} ${v.length}</span>`).join(' ');
@@ -4968,14 +5061,14 @@ async function pgPlugins(nav){
       ${(accts.length>1&&(p.on_accounts||[]).length<accts.length)
         ?`<button class="btn sm pri" onclick='pluginSpread(${hesc(p.name)},${hesc(p.marketplace)})' title="Install it into the accounts that do not have it">Install everywhere</button>`:''}
       ${(vr.outdated&&can.includes('update'))
-        ?`<button class="btn sm pri" onclick='pluginUpdate(${hesc(p.key)})'>Update</button>`:''}
+        ?`<button class="btn sm pri" onclick='pluginUpdate(${hesc(p.key)},${hesc(acct)})'>Update</button>`:''}
       ${d.readonly?`<span class="tag">${p.installed?'installed':'available'}</span>`
         /* a CLI that lists what its marketplaces OFFER (Codex does) has rows
            that are not installed yet, and the button on those is Install. */
         :(p.installed===false
-          ?`<button class="btn sm pri" onclick='pluginInstall(${hesc(p.name)},${hesc(p.marketplace)})'>Install</button>`
+          ?`<button class="btn sm pri" onclick='pluginInstall(${hesc(p.name)},${hesc(p.marketplace)},${hesc(acct)})'>Install</button>`
           :`<button class="btn sm danger" title="Uninstall"
-              onclick='pluginRemove(${hesc(p.key)},${hesc(p.provides||{})},${hesc(acctName)})'>${ic('del')}</button>`)}
+              onclick='pluginRemove(${hesc(p.key)},${hesc(p.provides||{})},${hesc(acctName)},${hesc(acct)})'>${ic('del')}</button>`)}
     </div>`;}).join('');
   const recs=(d.recommended||[]).map(r=>`
     <div class="hrow">
@@ -5027,7 +5120,7 @@ async function pgPlugins(nav){
         :`${cli} lists every plugin its marketplaces <b>offer</b> above, not only the ones you have — the rows marked <b>available</b> are the catalogue, so there is nothing for archeus to shortlist here.`}</p>
       ${recs}</div>
     <div class="card wide"><h3>Marketplaces <span class="sp"></span>
-      ${ro?'':`${can.includes('mkt_update')?`<button class="btn sm" onclick="mktUpdate()"
+      ${ro?'':`${can.includes('mkt_update')?`<button class="btn sm" onclick="mktUpdate(${hesc(acct)})"
         title="Runs ${esc(mktVerb)} — fetches every registered marketplace from its source, on ${esc(acctName)}">${ic('refresh')} Update</button>`:''}
       <button class="btn sm pri" onclick="mktAdd()">${ic('add')} Add marketplace</button>`}</h3>
       <p style="color:var(--dim);font-size:12.5px;margin:0 0 8px">${ro
@@ -5044,7 +5137,29 @@ async function pgPlugins(nav){
    page of its own because "what is installed and is it current" is one
    question asked of the whole toolchain, and a plugin update and a Claude Code
    update are the same kind of action with the same kind of risk. */
-let VER=null;
+let VER=null,VER_ACCT='';   // VER_ACCT: the account (PLACCT) VER was read for; '' is the default account
+let VER_SEQ=0,DEFAULT_HOME='',ACTIVE_KEY='',HOMEKEYS=new Map();   // every read of VER takes a number, so a late answer never overwrites a newer one
+/* the server names the active home by its absolute dir (active_dir) and sends one key per home
+   (active_key, accounts[].key: normcase(realpath), see gui_api._home_key). Homes are compared by
+   that key only; '' is the active home. A dir no listed account names compares as itself. */
+/* harness homes (ST.harnesses[].home_keys), launch targets (ST.launch_targets[].cfgdir_key) and session
+   rows (SESS, ST.recent: cfgdir_key) carry the same key as the account homes (harnesses.home_key) */
+const keyFromState=d=>{
+  for(const h of (ST.harnesses||[])){const k=(h.home_keys||{})[d];if(k)return k;}
+  for(const t of (ST.launch_targets||[])){if(t.cfgdir===d&&t.cfgdir_key)return t.cfgdir_key;}
+  for(const r of [...(SESS||[]),...(ST.recent||[])]){if(r.cfgdir===d&&r.cfgdir_key)return r.cfgdir_key;}
+  for(const a of (ST.accounts||[])){if(a.dir===d&&a.key)return a.key;}
+  return '';
+};
+/* a value no list has sent a key for compares as written: the server keys every home it sends */
+const homeKey=d=>{
+  if(!d||d===DEFAULT_HOME)return ACTIVE_KEY;
+  if(HOMEKEYS.has(d))return HOMEKEYS.get(d);
+  return keyFromState(d)||d;
+};
+const sameAcct=(a,b)=>homeKey(a)===homeKey(b);
+/* for a cfgdir that may be blank: blank matches only blank, never the active home */
+const sameHome=(a,b)=>(a||'')&&(b||'')?sameAcct(a,b):(a||'')===(b||'');
 /* archeus's own version. A separate card from Claude Code's on purpose: it
    has no channel and no rollback (PyPI is not a versions directory on disk),
    and the one thing it does have that Claude Code's does not is a refusal —
@@ -5056,8 +5171,13 @@ function selfCard(V){
     :c.update?`<span class="tag warn">${esc(c.latest)} available</span>`
     :(c.current?'<span class="tag ok">current</span>':'');
   const act=(c.update&&c.mode!=='checkout')
-    ? `<button class="btn sm pri" onclick="selfUpdate(false)">Update archeus</button>
+    ? `<button class="btn sm pri" onclick="selfUpdate(false)">Update now</button>
        <button class="btn sm" onclick="selfUpdate(true)">Restart now</button>`:'';
+  const how=c.mode==='pipx'
+    ? 'pipx downloads nothing now: the upgrade runs when archeus restarts — <b>Restart now</b> does it at once'
+    : c.staged
+      ? 'the release is downloaded and installs when archeus restarts — <b>Restart now</b> installs it and restarts, refused while other jobs run'
+      : 'Update now downloads the release only; it installs when archeus restarts. The running app keeps its version until then. <b>Restart now</b> installs and restarts at once, refused while other jobs run';
   return `<div class="card" id="selfCard"><h3>${ic('bolt')} archeus ${state}
       <span class="sp"></span>
       <button class="btn sm" onclick="verCheck()">${ic('refresh')} Check now</button>${act}
@@ -5066,7 +5186,7 @@ function selfCard(V){
     <div class="kv"><span>latest on PyPI</span><code>${esc(c.latest||'?')}</code></div>
     <div class="kv"><span>install mode</span><code>${esc(c.mode||'?')}</code>
       ${c.mode==='checkout'?'<span class="kvnote">a git checkout — update it with <code>git pull</code>, not with pip</span>'
-        :'<span class="kvnote">the upgrade installs in the background with archeus still open; the running app keeps the version it started on, so restart to use the new one — <b>Restart now</b> does both at once</span>'}</div>
+        :`<span class="kvnote">${how}</span>`}</div>
     </div>`;
 }
 /* Same job, same truth, as the `#updbar` strip — and it must report what the
@@ -5076,7 +5196,7 @@ function selfCard(V){
 function selfUpdate(restart){
   inlineJob('#selfCard','archeus_update',{restart:!!restart},
             {label:restart?'Restarting archeus to finish the upgrade'
-                          :'Installing archeus',
+                          :'Downloading archeus',
              onDone:st=>{
                if(st.status!=='done')return;      // the inline banner says why
                toast((st.result||{}).message||'Installed','ok');
@@ -5092,7 +5212,8 @@ function selfUpdate(restart){
    The retired-pin warnings are the only per-model notice there is. A newly
    released model needs no announcement: it is simply in the picker. */
 function modelCard(V){
-  const m=(V||{}).models||{};
+  if(!V||!Object.keys(V).length)return '';
+  const m=V.models||{};
   const notes=(m.notices||[]);
   const age=m.age||0;
   const when=!m.live?'':(age<90?'just now':age<5400?`${Math.round(age/60)}m ago`
@@ -5138,10 +5259,16 @@ function verCard(V){
       ${locals?`<span style="color:var(--dim2);font-size:12px">on disk:</span> ${locals}`:''}
     </div></div>`;
 }
+/* /api/versions answers the plugin rows per account, so every caller names the
+   account it asked for and VER_ACCT is set from that same value. */
+const verUrl=(acct,refresh)=>{const q=qs({...(acct?{cfgdir:acct}:{}),...(refresh?{refresh:1}:{})});
+  return '/api/versions'+(q?'?'+q:'');};
 /* Gated on its host like every other helper this page fires: a request for a
    card that is not on screen is exactly the cost the settings split removed. */
 async function drawVersionCards(refresh){
   if(!$('#verMount'))return;
+  /* no account picker here: claude, archeus and models ignore cfgdir, so this card asks for the default home */
+  const acct='',seq=++VER_SEQ;
   /* The other CLIs' versions come from their own `doctor`, one request each,
      and they are fetched WITH the Claude one rather than after it: three cards
      that appear in sequence read as three page loads. A CLI that is not
@@ -5149,12 +5276,15 @@ async function drawVersionCards(refresh){
      you have, and "not installed" is the Harnesses page's sentence to say. */
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
-    api('/api/versions'+(refresh?'?refresh=1':'')).catch(()=>({})),
-    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
-  VER=V||{};
+    api(verUrl(acct,refresh),{noDeadline:true}).catch(()=>({_failed:true})),
+    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({_failed:true})))]);
+  if(seq===VER_SEQ&&V&&!V._failed&&Object.keys(V).length){VER=V;VER_ACCT=acct;}
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
-  host.innerHTML=selfCard(V)+verCard(V)
-    +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(V);
+  const shown=sameAcct(VER_ACCT,acct)?VER:null;   // a failed read shows the versions kept, not the failed answer
+  // nothing kept for this home (the Plugins page last read another one): say so, rather than three blank cards
+  const note=(!shown&&(V._failed||!Object.keys(V).length))?'<div class="card"><p style="color:var(--dim);margin:0">could not read the versions just now, and none are kept for this home. Open this page again to retry.</p></div>':'';
+  host.innerHTML=note+selfCard(shown)+verCard(shown)
+    +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(shown);
 }
 /* One CLI's version card, the shape `verCard` has for Claude Code, minus
    everything archeus cannot do here: it does not install a chosen version and
@@ -5163,8 +5293,10 @@ async function drawVersionCards(refresh){
    what is installed, and whether something newer exists. */
 function harnessVerCard(h,d){
   const upd=d.latest&&d.latest!==d.version;
+  const tag=d._failed?'<span class="tag warn">could not check</span>'
+    :upd?'<span class="tag warn">update</span>':'<span class="tag ok">current</span>';
   return `<div class="card"><h3>${esc(h.label)}
-    ${upd?'<span class="tag warn">update</span>':'<span class="tag ok">current</span>'}
+    ${tag}
     <span class="sp"></span>
     ${upd?`<button class="btn sm" onclick="harnessUpdate(${hesc(h.id)})"
       >${ic('refresh')} Update</button>`:''}</h3>
@@ -5177,12 +5309,17 @@ function harnessVerCard(h,d){
       version back from the CLI rather than from a registry.</p></div>`;
 }
 async function verCheck(){
-  const V=await api('/api/versions?refresh=1');VER=V;
+  let V;const acct='',seq=++VER_SEQ;
+  try{V=await api(verUrl(acct,true),{noDeadline:true});}
+  catch(e){toast((e&&e.message)||'Check failed','err');return;}
+  if(V._failed){toast(V.error||'Check failed','err');return;}
+  if(!Object.keys(V).length){toast('Check failed: the versions answer was empty','err');return;}   // a 200 {} is a broken route, not a result
+  if(seq===VER_SEQ){VER=V;VER_ACCT=acct;}
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');
 }
 async function verPick(){
-  const c=(VER||{}).claude||{};
+  const c=((sameAcct(VER_ACCT,'')&&VER)||{}).claude||{};
   const v=await ask('Install a specific Claude Code version',
     [{k:'v',label:'Version',ph:c.latest||'2.1.241'}],
     'An exact version, or the word stable or latest. Newer releases first: '
@@ -5194,24 +5331,24 @@ function claudeUpdate(target){
   inlineJob('#verCard','claude_update',{target:target||''},
             {redraw:()=>drawVersionCards()});
 }
-function pluginUpdate(key){
-  inlineJob('#pluginCard','plugin_update',{key,cfgdir:PLACCT||undefined},
+function pluginUpdate(key,acct){
+  inlineJob('#pluginCard','plugin_update',{key,cfgdir:acct||undefined},
             {redraw:()=>drawPage('plugins')});
 }
 /* Named `mktUpdate` and not `mktRefresh` because that is what it does and has
    always done: `plugin marketplace update` with no name FETCHES every
    registered marketplace from its source. "Refresh" described a re-read of
    what was already on disk, which is the one thing it is not. */
-function mktUpdate(){
-  inlineJob('#pluginCard','marketplace_refresh',{cfgdir:PLACCT||undefined},
+function mktUpdate(acct){
+  inlineJob('#pluginCard','marketplace_refresh',{cfgdir:acct||undefined},
             {redraw:()=>drawPage('plugins')});
 }
 /* Which home a plugin mutation names. Claude Code fans out — what you install
    is a property of YOU, not of whichever login was active — and any other CLI
    has one login per home, so the home on screen IS the target and there is
    nothing to fan out to. */
-function plTarget(){
-  return PLHID?{cfgdir:PLACCT||undefined}:{scope:'all'};
+function plTarget(acct){
+  return PLHID?{cfgdir:acct||undefined}:{scope:'all'};
 }
 function plAcct(dir){PLACCT=dir;drawPage('plugins');}
 /* Which CLI's plugin store the page is reading. It resolves to a HOME, which is
@@ -5229,17 +5366,18 @@ function pickPluginHarness(hid){
    property of you. Removing acts on the one account on screen, because deleting
    from four logins you did not name is a surprise, not a fan-out. */
 async function mktAdd(){
+  const acct=PLACCT;
   const v=await ask('Add marketplace',[{k:'src',label:'Repo, URL or path',ph:'owner/repo'}],
     'The CLI fetches and validates the manifest before it is registered.');
   if(!v||!v[0])return;
-  const r=await post('/api/plugins/marketplace/add',{source:v[0],...plTarget()});
+  const r=await post('/api/plugins/marketplace/add',{source:v[0],...plTarget(acct)});
   toast(r.message||(r.ok?'Added':'Failed'),r.ok?'ok':'err');drawPage('plugins');
 }
-async function mktRemove(name){
+async function mktRemove(name,acct){
   if(!await confirmBox('Remove marketplace '+name+'?',
     'Nothing already installed from it is removed — this only stops it being a '
     +'source for new installs and updates.'))return;
-  const r=await post('/api/plugins/marketplace/remove',{name,cfgdir:PLACCT||undefined});
+  const r=await post('/api/plugins/marketplace/remove',{name,cfgdir:acct||undefined});
   toast(r.message||'',r.ok?'ok':'err');drawPage('plugins');
 }
 /* Install one plugin you can name — the page's equivalent of
@@ -5247,7 +5385,7 @@ async function mktRemove(name){
    marketplaces on screen, so `name@marketplace` can be completed rather than
    remembered; anything else may still be typed. */
 async function pluginAdd(){
-  const d=PLDATA||{};
+  const acct=PLACCT,d=PLDATA||{};
   const names=(d.recommended||[]).filter(r=>!r.installed)
     .map(r=>r.name+'@'+r.marketplace)
     .concat((d.plugins||[]).filter(p=>p.installed===false).map(p=>p.key));
@@ -5260,10 +5398,10 @@ async function pluginAdd(){
   if(!v||!v[0])return;
   const [name,marketplace='']=v[0].trim().split('@');
   if(!name)return;
-  await pluginInstall(name,marketplace);
+  await pluginInstall(name,marketplace,acct);
 }
-async function pluginInstall(name,marketplace){
-  const r=await post('/api/plugins/install',{name,marketplace,...plTarget()});
+async function pluginInstall(name,marketplace,acct){
+  const r=await post('/api/plugins/install',{name,marketplace,...plTarget(acct)});
   toast(r.message||(r.ok?'Installed':'Failed'),r.ok?'ok':'err');drawPage('plugins');
 }
 /* One press for a recommendation whose marketplace is not registered yet:
@@ -5271,14 +5409,15 @@ async function pluginInstall(name,marketplace){
    both, because "add a source" and "install from it" are separately useful and
    the failure of the first has to be readable on its own. */
 async function recInstall(r){
+  const acct=PLACCT;
   if(!r.registered){
     if(!await confirmBox('Add the '+r.marketplace+' marketplace?',
       r.source+' — it is fetched and validated by the CLI, then '+r.name
       +' is installed from it.'))return;
-    const a=await post('/api/plugins/marketplace/add',{source:r.source,...plTarget()});
+    const a=await post('/api/plugins/marketplace/add',{source:r.source,...plTarget(acct)});
     if(!a.ok){toast(a.message||'Failed','err');return;}
   }
-  await pluginInstall(r.name,r.marketplace);
+  await pluginInstall(r.name,r.marketplace,acct);
 }
 async function pluginSpread(name,marketplace){
   if(!await confirmBox(`Install ${name} into every account?`,
@@ -5292,7 +5431,7 @@ async function pluginSpread(name,marketplace){
    uninstalling never touches — so it now counts the plugin's own skills,
    agents, commands and hooks off the same `provides` the row already shows, and
    says out loud that your files are not in that list. */
-async function pluginRemove(key,provides,account){
+async function pluginRemove(key,provides,account,acct){
   const parts=Object.entries(provides||{})
     .map(([k,v])=>v.length+' '+k+(v.length===1?'':'s'));
   const what=parts.length
@@ -5301,7 +5440,7 @@ async function pluginRemove(key,provides,account){
     :'Removes the plugin from '+account+'.';
   if(!await confirmBox('Uninstall '+key+'?',
     what+' Your own files are untouched — nothing it wrote in a project is deleted.'))return;
-  const r=await post('/api/plugins/remove',{key,cfgdir:PLACCT||undefined});
+  const r=await post('/api/plugins/remove',{key,cfgdir:acct||undefined});
   toast(r.message||'',r.ok?'ok':'err');drawPage('plugins');
 }
 
@@ -5328,15 +5467,24 @@ function provTag(kind,name){
    cwd, a worktree is a path, so archeus — which owns both — can say which
    SESSION is in which tree. And every one of them reads the same semantic
    memory, so they are not each rediscovering the codebase. */
-function wtRow(w,repoPath,indent){
+/* Advisory only: two worktrees that changed the same files will conflict at merge. */
+function wtClash(w,overlaps){
+  return (overlaps||[]).filter(o=>o.a===w.path||o.b===w.path).map(o=>{
+    const other=(o.a===w.path?o.b:o.a).split(/[\\/]/).pop();
+    return `<span class="tag warn" title="${esc(o.files.join('\n')+(o.count>o.files.length?'\n…':''))}">${o.count} shared with ${esc(other)}</span>`;
+  }).join('');
+}
+function wtRow(w,repoPath,indent,overlaps){
   const s=w.session,live=s&&s.live;
   return `<div class="hrow" style="padding-left:${indent}px">
       <span class="dot${live?' pip':''}" style="background:${live?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>
       <b style="min-width:${190-indent}px">${esc(w.name)}${w.main?' <span class="tag">main</span>':''}</b>
       <code style="min-width:190px;color:var(--dim)">${esc(w.branch)}</code>
-      ${w.dirty?`<span class="tag warn">${w.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}
+      ${w.dirty===null?'<span class="tag">? uncommitted</span>':w.dirty?`<span class="tag warn">${w.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}
+      ${w.ahead===null?'<span class="tag">? vs upstream</span>':''}
       ${w.ahead?`<span class="tag">+${w.ahead}</span>`:''}
       ${w.behind?`<span class="tag warn">-${w.behind}</span>`:''}
+      ${wtClash(w,overlaps)}
       <span style="flex:1;color:var(--dim);font-size:12px">${
         s?`${esc(s.title||s.sid.slice(0,8))} · ${esc(s.account)} · ${s.msgs} msgs · ${live?'live now':fmtAgo(s.age)}`
          :'<span style="color:var(--dim2)">no session here</span>'}</span>
@@ -5366,12 +5514,14 @@ function wtSel(i){
   const wts=(r.worktrees||[]);
   h.innerHTML=`<h3>${esc(r.name)}
     ${r.kind==='submodule'?'<span class="tag">submodule</span>':''}
-    ${r.dirty?`<span class="tag warn">${r.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}</h3>
+    ${r.dirty===null?'<span class="tag">? uncommitted</span>':r.dirty?`<span class="tag warn">${r.dirty} uncommitted</span>`:'<span class="tag ok">clean</span>'}</h3>
     <div class="kv"><span class="k">Branch</span><span><code>${esc(r.branch||'')}</code></span>
       <span class="k">Path</span><span><code>${esc(r.path||'')}</code></span>
       ${(r.children||[]).length?`<span class="k">Contains</span><span>${r.children.length} ${esc(r.sublabel||'')}</span>`:''}</div>
-    ${wts.length?wts.map(w=>wtRow(w,r.path,0)).join('')
-      :'<div class="empty">One checkout, no linked worktrees.</div>'}`;
+    ${r.overlaps_skipped?`<div class="empty">More than a handful of worktrees: shared-file check skipped.</div>`:''}
+    ${wts.length?wts.map(w=>wtRow(w,r.path,0,r.overlaps)).join('')
+      :(r.unavailable?'<div class="empty">git could not list this repo.</div>'
+        :'<div class="empty">One checkout, no linked worktrees.</div>')}`;
 }
 async function drawWorktrees(){
   const nav=paintNow(LOADING);
@@ -5393,13 +5543,14 @@ async function drawWorktrees(){
         style="background:${(r.worktrees||[]).some(w=>w.session&&w.session.live)?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>
       <span class="info">${esc(r.name)}</span>
       ${r.kind==='submodule'?'<span class="tag">submodule</span>':''}
-      ${r.dirty?`<span class="tag warn">${r.dirty}</span>`:''}
+      ${r.dirty===null?'<span class="tag" title="git did not answer">?</span>':r.dirty?`<span class="tag warn">${r.dirty}</span>`:''}
       ${r.ahead?`<span class="tag">+${r.ahead}</span>`:''}
       ${r.behind?`<span class="tag warn">-${r.behind}</span>`:''}</div>`;
   if(!shell(nav,`
     <div class="card"><h3>${ic('fork')} Repos
       <span class="tag">${WTREPOS.length} repo${WTREPOS.length===1?'':'s'}</span>
       <span class="tag${nlive?' ok':''}">${nlive} live</span></h3>
+      ${d.partial?'<div class="st warn">Partial: some repos did not answer in time and are left out of this list.</div>':''}
       <p class="secthint">Every repo under this project — submodules and linked worktrees included — and the session working in each. All of them read the same project memory, so parallel agents are not each rediscovering the codebase.</p>
       <div class="fld" style="margin:0 0 4px"><input id="wtQ" placeholder="Filter by repo, branch or kind…" spellcheck="false">
         <div style="color:var(--dim2);font-size:12px;margin-top:4px" id="wtCount"></div></div>
@@ -5433,8 +5584,11 @@ async function wtDiff(path){
    longer names a single repo, so the caller has to say which one it belongs to. */
 async function wtMerge(repoPath,branch){
   if(!await confirmBox('Merge '+branch+' into the checked-out branch of '+repoPath+'?'))return;
-  const r=await post('/api/worktree/merge',{path:repoPath,branch});
-  toast(r.message||'',r.ok?'ok':'err');drawWorktrees();
+  // the merge runs as a job: its approval gate is answered in the job banner
+  runJob('worktree_merge',{path:repoPath,branch},st=>{
+    const r=st.result||{};
+    toast(r.message||st.error||'',r.ok?'ok':'err');drawWorktrees();
+  });
 }
 
 /* ── Output styles ───────────────────────────────────────────────────────────
@@ -5518,6 +5672,7 @@ async function osSel(i){
       ${st.builtin||st.scope==='built-in'?'':`<button class="btn sm danger" onclick='osDel(${hesc(st.name)})'>${ic('del')} Delete</button>`}`;
   h.innerHTML=`<h3>${esc(st.name)}
     ${st.active?'<span class="tag ok">in force</span>':''}
+    ${st.link?'<span class="tag warn">link, read-only</span>':''}
     <span class="tag">${esc(st.scope)}</span>
     <span class="sp"></span>${acts}</h3>
     <p class="secthint">${esc(st.description||'No description.')}</p>
@@ -5529,7 +5684,9 @@ async function osSel(i){
   if(h2&&OSSEL===st.name&&h2.querySelector('.empty'))
     h2.querySelector('.empty').outerHTML=r.body
       ?`<pre>${esc(r.body)}</pre>`
-      :'<div class="empty">Shipped inside Claude Code — there is no file to read. Copy a starter or write your own to replace it.</div>';
+      :st.link
+        ?'<div class="empty">This file is a symlink. archeus does not read, show or edit what it points to; Delete removes the link only.</div>'
+        :'<div class="empty">Shipped inside Claude Code — there is no file to read. Copy a starter or write your own to replace it.</div>';
 }
 function osScope(sc){OSSCOPE=sc;drawPage('ostyles');}
 /* Every write names its scope explicitly. It used to pass scope:'project'
@@ -5795,6 +5952,7 @@ function skGitInstall(){
 }
 async function skView(dir){
   const d=await api('/api/skills/read?dir='+encodeURIComponent(dir));
+  if(d.error){toast(d.error,'err');return;}
   $('#dTitle').textContent=d.meta&&d.meta.name||'Skill';
   $('#dBody').innerHTML=`<div class="card"><div class="kv">
     <span class="k">Tools</span><span>${esc(d.meta['allowed-tools']||'(all)')}</span></div></div>
@@ -5837,8 +5995,13 @@ async function skNew(){
   if(v===null||!v[0].trim())return;
   const scope=sc?v[2]:'personal';
   const P=projCtx();
-  const r=await post('/api/skills/create',{name:v[0],description:v[1],
-    body:sc?v[3]:v[2],scope,path:P?P.path:'',cfgdir:SKACCT||undefined});
+  const req={name:v[0],description:v[1],
+    body:sc?v[3]:v[2],scope,path:P?P.path:'',cfgdir:SKACCT||undefined};
+  let r=await post('/api/skills/create',req);
+  if(r.exists){
+    if(!await confirmBox(`Replace the skill ${v[0]}?`,'A skill with this name already exists and its SKILL.md will be overwritten.'))return;
+    r=await post('/api/skills/create',{...req,overwrite:true});
+  }
   toast(r.ok?'Skill created':'Failed',r.ok?'ok':'err');drawPage('skills');
 }
 async function skAI(){
@@ -5850,7 +6013,8 @@ async function skAI(){
   const P=projCtx();
   inlineJob('#jban','skill_ai',{path:P?P.path:'',name:v[0],
       description:sc?v[2]:v[1],scope:sc?v[1]:'personal',cfgdir:SKACCT||undefined},
-    {label:'Generating skill',redraw:()=>drawPage('skills')});
+    {label:'Generating skill',redraw:()=>drawPage('skills'),
+     onExists:()=>confirmBox(`Replace the skill ${v[0]}?`,'A skill with this name already exists and its SKILL.md will be overwritten.')});
 }
 
 /* which account's hooks are on screen. '' = the active one. An install still
@@ -5955,17 +6119,18 @@ async function hookEditFile(){
   const r=await post('/api/open-editor',{file:d.settings_path});
   toast(r.ok?'Opened in your editor':'Could not open it','ok');}
 async function hookAdd(key){const r=await post('/api/hooks/template',{key});
-  toast(r.already?(r.message||'Already installed')
-    :`Installed into ${(r.accounts||['this account']).join(', ')}`,'ok');drawPage('hooks');}
+  toast(!r.ok?(r.error||'Not installed'):r.already?(r.message||'Already installed')
+    :`Installed into ${(r.accounts||['this account']).join(', ')}`,r.ok?'ok':'err');drawPage('hooks');}
 async function hookToggle(event,index,enabled){
   const r=await post('/api/hooks/toggle',{event,index,enabled,cfgdir:HKACCT||undefined});
-  toast(r.ok?(enabled?'Enabled':'Disabled'):'Not found','ok');drawPage('hooks');}
+  toast(r.ok?(enabled?'Enabled':'Disabled'):(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
 async function hookRm(event,index,enabled){
   if(!await confirmBox('Remove this hook?'))return;
-  await post('/api/hooks/remove',{event,index,enabled,cfgdir:HKACCT||undefined});
-  toast('Removed','ok');drawPage('hooks');}
-async function hookPurge(){const r=await post('/api/hooks/purge',{});
-  toast(`Purged ${r.removed} broken hook(s)`,'ok');drawPage('hooks');}
+  const r=await post('/api/hooks/remove',{event,index,enabled,cfgdir:HKACCT||undefined});
+  toast(r.ok?'Removed':(r.error||'Not found'),r.ok?'ok':'err');drawPage('hooks');}
+async function hookPurge(){if(!await confirmBox('Remove the broken hooks?','Removes from settings.json, for every account: hooks whose command starts with ruff, pytest, prettier, eslint or gofmt with no "command -v" guard, and old PowerShell hooks. Only hooks archeus wrote are removed; a hook of yours is left alone.'))return;
+  const r=await post('/api/hooks/purge',{});
+  toast(`Purged ${r.removed||0} broken hook(s)${r.ok?'':'. '+(r.error||'Some could not be removed')}`,r.ok?'ok':'err');drawPage('hooks');}
 /* The third way to get a hook, and the one that did not exist: you could
    install a ready-made one, ask Claude to write one, or hand-edit Claude Code's
    settings.json. Writing your own through the UI was not an option — which also
@@ -6026,7 +6191,8 @@ async function pgAccounts(nav){
   ACCTS=(d.accounts||[]);ACCTPLAN=pw;ACCTHID=hid;
   const authTag=a=>a.auth==='ok'?'<span class="tag ok">signed in</span>'
     :a.auth==='expired'?'<span class="tag warn">expired</span>'
-    :a.auth==='missing'?'<span class="tag warn">not signed in</span>':'';
+    :a.auth==='missing'?'<span class="tag warn">not signed in</span>'
+    :a.auth==='unknown'?'<span class="tag">unknown</span>':'';
   const row=(a,i)=>`<div class="hrow${a.active?' on':''}" data-i="${i}"
       data-f="${esc(a.name+' '+a.resolved)}" onclick="acctSel(${i})">
       <span class="dot${a.active?' pip':''}" style="background:${a.active?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>
@@ -6067,6 +6233,7 @@ let ACCTS=[],ACCTPLAN=[],ACCTHID='claude';
 const ACCTINTRO='<div class="empty">Pick a login to open a terminal under it, sign in, rename it or remove it.</div>';
 function acctSel(i){
   const a=ACCTS[i];if(!a)return;
+  try{localStorage.setItem('ctl_account',a.dir);}catch(e){}
   document.querySelectorAll('#content .hrow').forEach(el=>
     el.classList.toggle('on',+el.dataset.i===i));
   const h=$('#acDet');if(!h)return;
@@ -6406,20 +6573,9 @@ const SETTINGS_CARDS={
 `,
   paths:o=>`  <div class="card"><h3>${ic('folder')} Paths &amp; limits</h3>
     <p style="color:var(--dim);font-size:13px;margin-bottom:8px">Blank means auto-detect. A path that does not exist is <b>refused</b> rather than saved — pinning a broken one makes every launch fail with no clue why. Each card here saves on its own — a Save that covered a page of unrelated settings is a Save you cannot press with confidence.</p>
-    <div class="fld"><label>Editor <span style="color:var(--dim2)">— what "open in editor" runs</span></label>
-      <input id="sEditor" placeholder="auto-detect (Notepad++, VS Code, notepad)"></div>
-    <div class="fld"><label>claude.exe <span style="color:var(--dim2)">— the Claude Code binary</span></label>
-      <input id="sClaudeExe" placeholder="auto-detect (~/.local/bin, then PATH)"></div>
-    <!-- One field per CLI, never a pair sharing a row: two binaries are two
-         values, which is the rule test_two_fields_share_a_row_only_when_they_
-         are_one_value states. Both are looked up the way claude.exe is — the
-         descriptor's install globs, then PATH — so blank is the normal state
-         and this is for an install those globs cannot reach.
-         NOTE no backticks in here: this comment is inside a template literal. -->
-    <div class="fld"><label>codex.exe <span style="color:var(--dim2)">— the Codex binary</span></label>
-      <input id="sCodexExe" placeholder="auto-detect (its hashed install dir, then PATH)"></div>
-    <div class="fld"><label>pi <span style="color:var(--dim2)">— the pi binary</span></label>
-      <input id="sPiExe" placeholder="auto-detect (npm global bin, then PATH)"></div>
+    <!-- The editor and the Claude, Codex and pi binaries are set in the TUI
+         only (Q220): they name programs archeus runs, so they never cross the
+         GUI wire. -->
     <div class="fld"><label>CLAUDE_CONFIG_DIR <span style="color:var(--dim2)">— which account is active</span></label>
       <input id="sCfgDir" placeholder="default: ~/.claude"></div>
     <div class="fld"><label>Budget cap <span style="color:var(--dim2)">— $ per headless call, 0 = no cap</span></label>
@@ -6541,10 +6697,6 @@ async function pgSettings(nav,part='settings'){
   if($('#sOtelHdr')){$('#sOtelHdr').value='';
     $('#sOtelHdr').placeholder=ST.otel_has_headers
       ?'set — leave blank to keep, or type to replace':'leave blank for none';}
-  if($('#sEditor'))$('#sEditor').value=ST.editor||'';
-  if($('#sClaudeExe'))$('#sClaudeExe').value=ST.claude_exe||'';
-  if($('#sCodexExe'))$('#sCodexExe').value=ST.codex_exe||'';
-  if($('#sPiExe'))$('#sPiExe').value=ST.pi_exe||'';
   if($('#sCfgDir'))$('#sCfgDir').value=ST.claude_config_dir||'';
   if($('#sBudget'))$('#sBudget').value=ST.headless_budget_usd||0;
   if($('#sMemCalls'))$('#sMemCalls').value=ST.memory_max_calls||0;
@@ -6850,10 +7002,10 @@ const OR_AUTO='auto/coding';
 let PV=null;
 function pvList(){return ST.providers||[];}
 function pvRow(p){
-  const act=p.id===ST.provider_active, cur=PV&&PV.id===p.id;
+  const act=p.id===ST.provider_active, cur=PV&&PV.id===p.id, nFo=foModels(p).length;
   const tags=[act?'<span class="tag ok">default</span>':'',
     p.id===ST.headless_provider_id?'<span class="tag">archeus’s own calls</span>':'',
-    (p.failover_models||[]).length?`<span class="tag">${(p.failover_models||[]).length} fallback${(p.failover_models||[]).length>1?'s':''}</span>`:''
+    nFo?`<span class="tag">${nFo} fallback${nFo>1?'s':''}</span>`:''
   ].filter(Boolean).join(' ');
   return `<div class="hrow${cur?' on':''}" onclick="pvSel(${hesc(p.id)})">
     <span class="dot" style="background:${act?'var(--ok)':'var(--dim2)'}"></span>
@@ -6949,7 +7101,7 @@ function pvDetail(){
       reaches the session. The ids below only mean anything to this backend, which is why the list lives here
       and not in one global setting.</p>
     <div class="fld"><label>Fallback models <span style="color:var(--dim2)">— one per line, tried in order after the model you selected</span></label>
-      <textarea id="foModels" rows="3" spellcheck="false">${esc((PV.failover_models||[]).join('\n'))}</textarea></div>
+      <textarea id="foModels" rows="3" spellcheck="false">${esc(foModels(PV).join('\n'))}</textarea></div>
     <div class="fld"><label style="display:flex;align-items:center;gap:8px;cursor:pointer">
       <input type="checkbox" id="foQuiet"${PV.failover_quiet?' checked':''}> Hide the proxy console window</label>
       <div style="color:var(--dim);font-size:12px;margin-top:4px">The window logs every turn — which model was
@@ -7269,9 +7421,13 @@ async function orUseWorking(){
 }
 
 /* ── model failover (archeus's own proxy — see failover.py) ── */
+function foModels(prof){
+  const m=(prof||{}).failover_models;
+  return (typeof m==='string'?[m]:Array.isArray(m)?m:[]).map(x=>String(x||'').trim()).filter(Boolean);
+}
 function foDot(){
   const d=$('#foDot');if(!d)return;
-  const n=((PV&&PV.failover_models)||[]).length;
+  const n=foModels(PV).length;
   d.textContent=n?`${n} fallback${n>1?'s':''}`:'off';
   d.style.color=n?'var(--ok)':'var(--dim)';
   d.style.borderColor='currentColor';d.style.background='transparent';
@@ -7374,10 +7530,7 @@ async function setMemLimitsSave(){
   ST=await api('/api/state');toast('Memory limits saved','ok');
 }
 async function setPathsSave(){
-  const r=await post('/api/settings',{editor:$('#sEditor').value.trim(),
-    claude_exe:$('#sClaudeExe').value.trim(),
-    codex_exe:$('#sCodexExe').value.trim(),
-    pi_exe:$('#sPiExe').value.trim(),
+  const r=await post('/api/settings',{
     claude_config_dir:$('#sCfgDir').value.trim(),
     headless_budget_usd:+($('#sBudget').value||0)});
   if(r&&r.error){toast(r.error,'err');return;}
@@ -7718,8 +7871,7 @@ const targetRow=k=>targets().find(t=>t.key===k)||targets()[0]||
 /* A session already on disk belongs to whichever home it was recorded under —
    the row is the source, never the picker. */
 function targetOfCfgdir(cfgdir){
-  const hit=targets().find(t=>t.cfgdir&&cfgdir&&
-    t.cfgdir.toLowerCase()===String(cfgdir).toLowerCase());
+  const hit=targets().find(t=>t.cfgdir&&cfgdir&&sameHome(t.cfgdir,cfgdir));
   return hit?hit.key:'claude';
 }
 /* (ok, why) for one control under the CURRENT target. Same table the nav rows
@@ -7801,18 +7953,27 @@ async function drawOwnModel(row){
      the catalogue it ships with, which is what makes a FRESH install offer
      anything at all instead of an empty box. A <datalist> keeps its group
      headings, so the split survives into the dropdown. */
-  const seen=d.models||[],cards=(d.cards||[]).filter(c=>seen.indexOf(c.id)<0);
+  /* `configured` comes first: it is the CLI's own answer to what this home can
+     RUN (pi's --list-models). `run here` and `ships with this CLI` are only
+     suggestions, and each drops what an earlier group already lists (C-22). */
+  const conf=d.configured||[],
+        seen=(d.models||[]).filter(m=>conf.indexOf(m)<0),
+        cards=(d.cards||[]).filter(c=>seen.indexOf(c.id)<0&&conf.indexOf(c.id)<0);
   const dl=$('#fOwnModels');
   if(dl)dl.innerHTML=
-    (seen.length?`<optgroup label="run here">`
+    (conf.length?`<optgroup label="configured for this account">`
+      +conf.map(m=>`<option value="${esc(m)}">`).join('')+`</optgroup>`:'')
+    +(seen.length?`<optgroup label="run here">`
       +seen.map(m=>`<option value="${esc(m)}">`).join('')+`</optgroup>`:'')
     +(cards.length?`<optgroup label="ships with this CLI">`
       +cards.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')
       +`</optgroup>`:'');
   const note=$('#fOwnModelNote');
-  if(note)note.textContent=seen.length||cards.length
-    ? '— '+[seen.length&&seen.length+' run here',
+  if(note)note.textContent=conf.length||seen.length||cards.length
+    ? '— '+[conf.length&&conf.length+' configured for this account',
+            seen.length&&seen.length+' run here',
             cards.length&&cards.length+' in its catalogue'].filter(Boolean).join(', ')
+      +(d.configured_why?' (configured: '+d.configured_why+')':'')
       +'; type any other'
     : '— archeus has not seen this CLI run yet; type a model id';
   const es=d.efforts||[''];
@@ -8064,6 +8225,8 @@ function segDraw(){
 $('#segTui').onclick=()=>setMode('tui');
 $('#segGui').onclick=()=>setMode('gui');
 $('#bHelp').onclick=()=>go('helpp');
+$('#bOpenV1').onclick=async()=>{const r=await post('/api/v1/open',{});
+  toast(r.ok?'Archeus V1 opened in your browser':r.error,r.ok?'':'err');};
 /* ── the sidebar's top row ──
    It carried a logo, the product name and a tagline. The tagline is gone: it is
    a website device — its audience is someone who does not yet know what the
@@ -8218,45 +8381,85 @@ function updShow(html){
   const host=$('#updbar');if(!host)return null;
   host.innerHTML=html;host.style.display='flex';return host;
 }
+/* The strip shows the one state the server reports, in this order:
+   staged     a release is downloaded: "Restart now" (the restart helper installs it
+              offline after archeus closes) or "Later" (hidden for this session)
+   available  a newer release is not downloaded yet: "Update now" downloads it
+   failed     the last install failed: the update log is named; the marker is the
+              server's to keep, the TUI removes it once shown
+   none       nothing to say: the strip is left hidden
+   busy       a job is running in the strip: the strip is left alone, look again
+   held       a job's error is drawn and not dismissed: left alone, no look again
+   Returns the state, so updWatch knows whether to look again. */
+let updLaterFor='';
+function updJobState(){
+  const bar=$('#updbar');
+  if(!bar||bar.style.display==='none')return '';
+  if(bar.querySelector('.perun.beam'))return 'busy';
+  return bar.querySelector('.perun')?'held':'';
+}
 async function drawUpdateBar(){
+  const drawn=updJobState();
+  if(drawn)return drawn;
   let c;
-  try{c=(await api('/api/versions')).archeus||{};}catch(e){return;}
-  if(!c.update)return;
+  try{c=(await api('/api/versions')).archeus||{};}catch(e){return 'none';}
+  // a job may have started while the versions were in flight: its banner stays
+  const started=updJobState();
+  if(started)return started;
+  const note=c.update_failed
+    ?`<span class="uptxt"><b>last archeus update failed</b> — see <code>${esc(c.update_log||'the update log')}</code></span>`:'';
+  if(c.staged&&c.latest!==updLaterFor){updReady(c,note);return 'staged';}
+  if(c.update&&!c.staged){updAvailable(c,note);return 'available';}
+  if(note){
+    const host=updShow(`${note}<button class="btn sm" id="updHide">Dismiss</button>`);
+    if(host)$('#updHide').onclick=()=>{host.style.display='none';};
+    return 'failed';
+  }
+  return 'none';
+}
+function updAvailable(c,note){
   const act=c.mode==='checkout'
     ? `<span style="color:var(--dim2)">run <code>git pull</code> in your checkout</span>`
     : `<button class="btn sm pri" id="updNow">Update now</button>`;
-  const host=updShow(`<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
+  const host=updShow(`${note}<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
     is available — you have ${esc(c.installed||'?')}</span>${act}
     <button class="btn sm" id="updHide">Dismiss</button>`);
   if(!host)return;
-  const hide=$('#updHide');if(hide)hide.onclick=()=>{host.style.display='none';};
+  $('#updHide').onclick=()=>{host.style.display='none';};
   const now=$('#updNow');
-  // The job now HOLDS until pip is finished, so its banner is the progress and
-  // its failure is pip's own message. It used to report "done" the moment a
-  // background worker had been started, which is a different fact.
-  if(now)now.onclick=()=>inlineJob('#updbar','archeus_update',{restart:false},
-    {label:`Installing archeus ${c.latest}`,
-     onDone:st=>{const m=(st.result||{}).message||'';
-                 if(st.status!=='done'){drawUpdateBar();return;}
-                 toast(m||'Installed','ok');updInstalled(c);}});
+  // the download runs in the strip; updWatch redraws it when the job ends
+  if(now)now.onclick=()=>{
+    inlineJob('#updbar','archeus_update',{restart:false},
+      {label:`Downloading archeus ${c.latest}`,
+       onDone:st=>{
+         if(st.status!=='done')return;      // the inline banner keeps pip's message until dismissed
+         toast((st.result||{}).message||'Downloaded','ok');
+         drawUpdateBar();}});
+    setTimeout(updWatch,3000);
+  };
 }
-/* Installed, with archeus still open — the running process keeps the code it
-   loaded, so a restart is what picks the new version up, and saying "installed"
-   without saying that would be a half-truth. Restart is the same job with
-   `restart:true`, which is what tells the worker to wait for this process to go
-   and bring archeus back on the new version. Replacing the button rather than
-   adding one is what stops a second worker being started behind the first. */
-function updInstalled(c){
-  const host=updShow(`<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
-    is installed — restart archeus to use it</span>
+/* Downloaded, archeus still open: the running process keeps the code it loaded,
+   so the install waits for the restart. "Restart now" starts the restart helper,
+   which installs the downloaded release once this process has exited, then
+   brings archeus back; the server refuses it while other jobs run and says which. */
+function updReady(c,note){
+  const host=updShow(`${note}<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
+    downloaded — restart archeus to install it</span>
     <button class="btn sm pri" id="updRestart">Restart now</button>
     <button class="btn sm" id="updLater">Later</button>`);
   if(!host)return;
-  $('#updLater').onclick=()=>{host.style.display='none';};
+  $('#updLater').onclick=()=>{updLaterFor=c.latest;host.style.display='none';};
   $('#updRestart').onclick=()=>inlineJob('#updbar','archeus_update',{restart:true},
     {label:'Restarting archeus to finish the upgrade',
-     onDone:()=>{toast('archeus will close and come back','ok');
-                 post('/api/quit',{});}});
+     onDone:st=>{
+       if(st.status!=='done')return;      // refused or failed: the inline banner says why, archeus stays open
+       toast('archeus will close and come back','ok');
+       post('/api/quit',{});}});
+}
+/* Re-checks the strip while a job is drawn in it (the download, or a refused
+   restart), and stops when none is: the last look is then the server's state. */
+async function updWatch(){
+  if(await drawUpdateBar()==='busy')setTimeout(updWatch,3000);
 }
 
 /* global poll: which projects' memory is updating right now (scheduler or
@@ -8352,5 +8555,5 @@ function startHeartbeat(){if(!HB_TIMER){heartbeat();HB_TIMER=setInterval(heartbe
   // deferred, and fetched ONCE per session: /api/versions also walks every
   // marketplace on disk, which has no business competing with the first paint
   // or repeating on a timer for an answer that changes once a release.
-  setTimeout(drawUpdateBar,3000);
+  setTimeout(updWatch,3000);
 })();

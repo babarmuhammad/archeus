@@ -29,8 +29,10 @@ Three constraints shape this module:
 
 import json
 import os
+import secrets
 import time
 
+from . import config as _c
 from . import hooks
 from . import proc
 
@@ -39,7 +41,9 @@ __all__ = ['config_json', 'defaults_json', 'reset', 'environment',
            'denials', 'denials_path', 'summarise']
 
 #: `claude auto-mode <sub>` is a local read; it should never hang a UI thread
-_TIMEOUT = 25
+_TIMEOUT = 5
+#: `reset` runs on a UI or HTTP thread too: the same cap as a read
+_RESET_TIMEOUT = 5
 
 
 def _claude():
@@ -47,18 +51,16 @@ def _claude():
     return get_claude_exe()
 
 
-def _run(sub, cfgdir=None, extra=()):
+def _run(sub, cfgdir=None, extra=(), timeout=_TIMEOUT):
     """`claude auto-mode <sub>` → (ok, parsed_json_or_error_string)."""
     exe = _claude()
     if not exe:
         return False, 'claude.exe not found'
-    env = os.environ.copy()
-    if cfgdir:
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
-    r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=_TIMEOUT)
+    env = _c.account_env(cfgdir) if cfgdir else os.environ.copy()
+    r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=timeout)
     if r is None:
-        return False, 'auto-mode %s did not complete' % sub
-    out = (getattr(r, 'stdout', '') or '').strip()
+        return False, 'auto-mode %s is not answering' % sub
+    out = (getattr(r, 'stdout', '') or '').strip().lstrip('\ufeff')
     if getattr(r, 'returncode', 1) != 0:
         err = (getattr(r, 'stderr', '') or '').strip() or out
         return False, err[:400] or ('auto-mode %s failed' % sub)
@@ -81,11 +83,12 @@ def defaults_json(cfgdir=None):
     return _run('defaults', cfgdir)
 
 
+@_c.edits_settings
 def reset(cfgdir=None):
     """Remove the `autoMode` section from this account's settings.json, via the
     CLI's own subcommand so its notion of "reset" stays authoritative. Rules
     from managed settings are unaffected — the CLI says so, and so do we."""
-    return _run('reset', cfgdir, extra=('--yes',))
+    return _run('reset', cfgdir, extra=('--yes',), timeout=_RESET_TIMEOUT)
 
 
 # ── the settings block ───────────────────────────────────────
@@ -97,10 +100,13 @@ def environment(cfgdir=None):
     """The account's own `autoMode.environment` entries (NOT the effective
     list — use config_json for that)."""
     am = hooks._load(cfgdir).get('autoMode')
-    env = (am or {}).get('environment')
+    if not isinstance(am, dict):
+        return []
+    env = am.get('environment')
     return [str(e) for e in env] if isinstance(env, list) else []
 
 
+@_c.edits_settings
 def set_environment(entries, cfgdir=None):
     """Replace `autoMode.environment`, keeping "$defaults" at the front.
 
@@ -108,13 +114,18 @@ def set_environment(entries, cfgdir=None):
     reads them as natural language, so they are stored verbatim apart from
     stripping and de-duplication.
     """
+    if isinstance(entries, str):
+        entries = [entries]
     clean = []
     for e in entries or []:
         e = str(e).strip()
         if e and e != DEFAULTS_SENTINEL and e not in clean:
             clean.append(e)
     s = hooks._load(cfgdir)
-    am = dict(s.get('autoMode') or {})
+    cur = s.get('autoMode')
+    if cur is not None and not isinstance(cur, dict):
+        return False, 'autoMode in settings.json is not an object; not changed'
+    am = dict(cur or {})
     if not clean:
         am.pop('environment', None)
     else:
@@ -132,7 +143,7 @@ def set_environment(entries, cfgdir=None):
 def default_mode(cfgdir=None):
     """`permissions.defaultMode` for this account, or ''."""
     perms = hooks._load(cfgdir).get('permissions')
-    v = (perms or {}).get('defaultMode')
+    v = perms.get('defaultMode') if isinstance(perms, dict) else None
     return str(v) if isinstance(v, str) else ''
 
 
@@ -201,17 +212,29 @@ def record(project_path, tool, command, reason):
     """Append one denial. Called by the hook; kept here so the format has one
     writer and one reader."""
     try:
+        from archeus.core.redact import redact
         from . import store
         d = store.workdir(project_path)
+        # redacted before the cut, which could leave a token too short to recognise
         line = json.dumps({'ts': round(time.time()), 'tool': tool or '',
-                           'command': (command or '')[:500],
-                           'reason': (reason or '')[:300]}, ensure_ascii=False)
+                           'command': redact(command or '')[:500],
+                           'reason': redact(reason or '')[:300]}, ensure_ascii=False)
         p = os.path.join(d, 'denied.jsonl')
-        with open(p, 'a', encoding='utf-8') as f:
-            f.write(line + '\n')
-        _rotate(p)
+        # a lock timeout raises into the except below: an unlocked append could be
+        # dropped by a rotation that is already running, so it is never made
+        with proc.file_lock(p + '.lock', wait=1.0):
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(line + '\n')
+            _rotate(p)      # housekeeping: a failed rotation is logged there, the denial is already written
         return True
-    except Exception:
+    except Exception as e:
+        # the redactor may be the very import that failed: log the type only then
+        try:
+            from archeus.core.redact import redact
+            msg = redact(str(e))
+        except Exception:
+            msg = type(e).__name__
+        _c.log.warning('denial not recorded: %s', msg)
         return False
 
 
@@ -227,12 +250,34 @@ def _rotate(path):
     critical path."""
     try:
         if os.path.getsize(path) <= _MAX_BYTES:
-            return
+            return True
         with open(path, 'rb') as f:
             f.seek(-_KEEP_BYTES, os.SEEK_END)
             tail = f.read()
         tail = tail.split(b'\n', 1)[1] if b'\n' in tail else tail
-        with open(path, 'wb') as f:
-            f.write(tail)
-    except Exception:
-        pass
+        tmp = '%s.%d.%s.tmp' % (path, os.getpid(), secrets.token_hex(4))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
+                     0o600)
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(tail)
+                f.flush()
+                os.fsync(f.fileno())
+            # Windows refuses a replace while another process has the log open, for a moment
+            for _ in range(2):
+                try:
+                    os.replace(tmp, path)
+                    return True
+                except PermissionError:
+                    time.sleep(0.05)
+            os.replace(tmp, path)
+            return True
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+    except Exception as err:
+        _c.log.warning("denied log not rotated: %s", err)
+        return False

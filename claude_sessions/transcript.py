@@ -3,11 +3,11 @@
 import os
 import re
 import json
-import textwrap
 from datetime import datetime
 
 from .config import C_RESET, C_DIM, C_BOLD, C_ACCENT, C_OK
 from .config import open_in_editor
+from archeus.core.redact import redact
 from .sessions import load_name
 from . import store
 from . import render
@@ -15,6 +15,17 @@ from . import transcripts as _t
 
 
 # ── extraction ───────────────────────────────────────────────
+
+def _read_error(jsonl_path):
+    """Why the transcript cannot be opened, or None."""
+    try:
+        with open(jsonl_path, 'rb'):
+            return None
+    except FileNotFoundError:
+        return 'the transcript no longer exists'
+    except OSError as e:
+        return str(e)
+
 
 def iter_transcript(jsonl_path, *, limit=None, offset=0, max_bytes=None):
     """Conversation messages: [{'role','text','ts'}]. Text blocks only —
@@ -40,6 +51,8 @@ def _message(obj):
     if obj.get('isApiErrorMessage'):
         return None
     msg  = obj.get('message') or {}
+    if not isinstance(msg, dict):
+        return None
     role = obj.get('role') or msg.get('role', '')
     if role not in ('user', 'assistant'):
         return None
@@ -47,17 +60,16 @@ def _message(obj):
     texts = []
     if isinstance(content, list):
         for block in content:
-            if isinstance(block, dict) and block.get('type') == 'text':
-                t = block.get('text', '').strip()
+            if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
+                t = block['text'].strip()
                 if t:
                     texts.append(t)
     elif isinstance(content, str) and content.strip():
         texts.append(content.strip())
+    # light noise filter per block: a leading reminder must not take the prompt down with it
+    texts = [t for t in texts if not _t.INJECTED.match(t)]
     text = '\n'.join(texts)
     if not text:
-        return None
-    # light noise filter — keep real conversation, drop harness chatter
-    if text.startswith('<') or text.startswith('Caveat:'):
         return None
     return {'role': role, 'text': text, 'ts': obj.get('timestamp', '')}
 
@@ -69,17 +81,19 @@ def page(jsonl_path, offset=0, limit=400):
     used to be serialised into a single response. `next_offset` counts LINES
     consumed, so the caller never has to guess how many the filtering dropped.
     """
+    limit = max(1, limit)
     lines = 0
-    out = []
+    out, more = [], False
     for obj in _t.iter_json(jsonl_path, offset=offset):
-        lines += 1
         m = _message(obj)
+        if m and len(out) == limit:
+            more = True     # this line is the next page's first message: not consumed
+            break
+        lines += 1
         if m:
             out.append(m)
-            if len(out) >= limit:
-                break
     return {'messages': out, 'offset': offset,
-            'next_offset': offset + lines, 'more': len(out) >= limit}
+            'next_offset': offset + lines, 'more': more}
 
 
 # ── metadata ─────────────────────────────────────────────────
@@ -113,10 +127,10 @@ def metadata_lines(stats, name, sid, plain=False):
     cost, exact = estimate_cost(stats.get('usage_by_model'))
     dur = _fmt_duration(stats.get('first_ts'), stats.get('last_ts'))
     lines = [
-        f"{d}Name     :{r} {b}{name or stats.get('title') or '(unnamed)'}{r}",
-        f"{d}Session  :{r} {sid}",
-        f"{d}Model(s) :{r} {', '.join(stats.get('models') or []) or '?'}",
-        f"{d}Branch   :{r} {stats.get('branch') or '?'}    {d}CWD:{r} {stats.get('cwd') or '?'}",
+        f"{d}Name     :{r} {b}{render.clean(name or stats.get('title') or '(unnamed)')}{r}",
+        f"{d}Session  :{r} {render.clean(sid)}",
+        f"{d}Model(s) :{r} {render.clean(', '.join(str(m) for m in stats.get('models') or [])) or '?'}",
+        f"{d}Branch   :{r} {render.clean(stats.get('branch') or '?')}    {d}CWD:{r} {render.clean(stats.get('cwd') or '?')}",
         f"{d}Activity :{r} {_fmt_ts(stats.get('first_ts'))} → {_fmt_ts(stats.get('last_ts'))}"
         + (f"  ({dur})" if dur else ''),
         f"{d}Messages :{r} {stats.get('count', 0)}"
@@ -147,6 +161,10 @@ def view_transcript(proj_folder, sid, project_name, project_path):
     from .ui import pager, flash
 
     jsonl = store.transcript_path(proj_folder, sid)
+    err = _read_error(jsonl)
+    if err:
+        flash(f"Cannot read transcript: {err}", ok=False, secs=1.6)
+        return
     msgs  = iter_transcript(jsonl)
     stats = get_session_stats_cached(jsonl)
     name  = load_name(proj_folder, sid)
@@ -157,20 +175,18 @@ def view_transcript(proj_folder, sid, project_name, project_path):
     for m in msgs:
         ts = ''
         if m['ts']:
-            ep = None
             try:
                 ep = datetime.fromisoformat(m['ts'].replace('Z', '+00:00')).timestamp()
+                ts = f"  {C_DIM}{datetime.fromtimestamp(ep).strftime('%H:%M')}{C_RESET}"
             except Exception:
                 pass
-            if ep:
-                ts = f"  {C_DIM}{datetime.fromtimestamp(ep).strftime('%H:%M')}{C_RESET}"
         marks.append(len(lines))
         if m['role'] == 'user':
             lines.append(f"{C_ACCENT}▸ You{C_RESET}{ts}")
         else:
             lines.append(f"{C_OK}▸ Claude{C_RESET}{ts}")
         for para in m['text'].split('\n'):
-            wrapped = textwrap.wrap(para, width) or ['']
+            wrapped = render.wrap(render.clean(para), width)
             lines.extend(wrapped)
         lines.append('')
 
@@ -206,32 +222,48 @@ def export_transcript(proj_folder, sid, project_path):
     from .stats import get_session_stats_cached
 
     jsonl = store.transcript_path(proj_folder, sid)
+    err = _read_error(jsonl)
+    if err:
+        return False, f"Export failed: {err}"
     msgs  = iter_transcript(jsonl)
     stats = get_session_stats_cached(jsonl)
     name  = load_name(proj_folder, sid)
 
-    title = name or stats.get('title') or sid[:8]
-    out = [f"# Claude session — {title}", '']
-    out += ['- ' + render.strip_ansi(l) for l in metadata_lines(stats, name, sid, plain=True)]
-    out += ['', '---', '']
-    for m in msgs:
-        out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
-        out.append('')
-        out.append(m['text'])
-        out.append('')
+    title = redact(render.clean(name or stats.get('title') or sid[:8]))
+    header = [f"# Claude session — {title}", '']
+    header += ['- ' + redact(render.strip_ansi(l))
+               for l in metadata_lines(stats, name, sid, plain=True)]
+    header += ['', '---', '']
 
-    fname = f"claude-session-{_slug(title)}.md"
     target_dir = project_path if (project_path and os.path.isdir(project_path)
                                   and os.access(project_path, os.W_OK)) else proj_folder
-    fpath = os.path.join(target_dir, fname)
-    if os.path.exists(fpath):
-        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-        fpath = os.path.join(target_dir, f"claude-session-{_slug(title)}-{stamp}.md")
-
-    try:
-        with open(fpath, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(out) + '\n')
-    except Exception as e:
-        return False, f"Export failed: {e}"
+    base = os.path.join(target_dir, f"claude-session-{_slug(title)}")
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+    for fpath in [base + '.md', f'{base}-{stamp}.md'] + [f'{base}-{stamp}-{n}.md' for n in range(2, 100)]:
+        try:
+            # 'x' creates or fails: an existing export is never overwritten
+            f = open(fpath, 'x', encoding='utf-8')
+        except FileExistsError:
+            continue
+        except Exception as e:
+            return False, f"Export failed: {e}"
+        try:
+            with f:
+                f.write('\n'.join(header) + '\n')
+                for m in msgs:                       # written in file order; msgs is already fully parsed
+                    f.write('\n'.join([
+                        f"### {'User' if m['role'] == 'user' else 'Assistant'}", '',
+                        redact(render.clean_block(redact(m['text']))), '']) + '\n')
+        except Exception as e:
+            # redact before and after the strip: it can delete a character that
+            # glues a token back together, or turn a CR into a break that hides a password
+            try:
+                os.remove(fpath)
+            except OSError:
+                pass
+            return False, f"Export failed: {e}"
+        break
+    else:
+        return False, 'Export failed: every file name is taken'
     open_in_editor(fpath)
     return True, f"Exported {os.path.basename(fpath)}"

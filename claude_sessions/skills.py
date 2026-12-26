@@ -40,6 +40,7 @@ Mirrors agents.py so the two managers feel identical.
 import os
 import re
 import shutil
+import tempfile
 
 from .config import W, get_claude_exe, open_in_editor
 from .ui import (menu, text_input, flash, pause, confirm, multiselect,
@@ -105,7 +106,7 @@ def parse_skill(skill_dir):
     missing/malformed frontmatter."""
     path = skill_md(skill_dir)
     try:
-        with open(path, encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8-sig', errors='ignore') as f:
             text = f.read()
     except Exception:
         return {}, ''
@@ -139,13 +140,12 @@ def write_skill(skill_dir, meta, body):
     """Write <skill_dir>/SKILL.md with frontmatter. Returns True on success."""
     order = ['name', 'description', 'allowed-tools']
     keys = order + [k for k in meta if k not in order]
-    fm = '\n'.join(f"{k}: {meta[k]}" for k in keys if meta.get(k))
+    # one line per value: a newline in a description would add keys such as allowed-tools
+    fm = '\n'.join(f"{k}: {' '.join(str(meta[k]).split())}" for k in keys if meta.get(k))
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
         os.makedirs(skill_dir, exist_ok=True)
-        with open(skill_md(skill_dir), 'w', encoding='utf-8') as f:
-            f.write(out)
-        return True
+        return _c.write_atomic(skill_md(skill_dir), out)
     except Exception:
         return False
 
@@ -369,20 +369,37 @@ def migrate_library(settings=None):
     if s.get('skills_migrated'):
         return []
     src_root = legacy_library_dir()
-    done = []
+    done, failed = [], False
     for _name, cfgdir in _c.all_config_dirs():
         for _n, _d, d in list_skills(src_root):
-            dest = os.path.join(personal_dir(cfgdir), os.path.basename(d))
+            name = os.path.basename(d)
+            dest = os.path.join(personal_dir(cfgdir), name)
             if os.path.isdir(dest):
                 continue
+            # Copy into a private staging dir and publish by a rename that never replaces: two
+            # startups can both pass the isdir check, and the loser must not delete the winner's
+            # copy. A half-copied stage is removed, so a later run is not skipped by it.
+            stage = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copytree(d, dest)
-                done.append((cfgdir, os.path.basename(d)))
+                stage = tempfile.mkdtemp(dir=os.path.dirname(dest), prefix='.' + name + '-')
+                shutil.copytree(d, os.path.join(stage, name))
+                try:
+                    os.rename(os.path.join(stage, name), dest)
+                except OSError:
+                    if not os.path.isdir(dest):
+                        raise           # no copy of the skill exists: a real failure
+                    # another startup published dest first: its copy stands
+                else:
+                    done.append((cfgdir, name))
             except Exception:
-                pass
-    s['skills_migrated'] = True
-    save_settings(s)
+                failed = True
+            finally:
+                if stage:
+                    shutil.rmtree(stage, ignore_errors=True)
+    if not failed:
+        s['skills_migrated'] = True
+        save_settings(s)
     return done
 
 
@@ -397,15 +414,69 @@ def install_skill(src_dir, dest_root):
     "everywhere" must not have to know which one that is."""
     if not src_dir or not dest_root or not os.path.isfile(skill_md(src_dir)):
         return ''
-    dest = os.path.join(dest_root, os.path.basename(src_dir))
+    # abspath: a trailing separator or a relative '.' would give dest == dest_root, which the
+    # rmtree below wipes; a drive root has no name at all
+    name = os.path.basename(os.path.abspath(src_dir))
+    if not name:
+        return ''
+    dest = os.path.join(dest_root, name)
+    # the rmtree below would delete the source itself (install_personal of a personal skill)
+    if os.path.normcase(os.path.realpath(src_dir)) == os.path.normcase(os.path.realpath(dest)):
+        return dest
+    staged = None
+    # a linked skill is the person's own checkout: a copy must not quietly replace the link
+    from .agents import _linked
+    if _linked(dest) or (os.path.lexists(dest) and not os.path.isdir(dest)):
+        return ''
     try:
         os.makedirs(dest_root, exist_ok=True)
-        if os.path.isdir(dest):
-            shutil.rmtree(dest)
-        shutil.copytree(src_dir, dest)
+        # copied beside the target first: a copy that fails part-way must not
+        # cost the copy that was already installed
+        staged = tempfile.mkdtemp(dir=dest_root, prefix='.' + name + '-')
+        shutil.copytree(src_dir, os.path.join(staged, name))
+        # a rename, not rmtree: with a file held open, rmtree deletes the rest of the old copy
+        # before it fails, while the rename fails with the old copy untouched
+        # name + '.previous': a valid skill name never holds a dot, and this can never equal the copy's path
+        previous = os.path.join(staged, name + '.previous')
+        moved = os.path.isdir(dest)
+        if moved:
+            os.replace(dest, previous)
+        try:
+            os.replace(os.path.join(staged, name), dest)
+        except Exception:
+            if moved:
+                try:
+                    os.replace(previous, dest)
+                except OSError:
+                    staged = None   # the old copy now lives only in staged: keep it
+            raise
         return dest
     except Exception:
         return ''
+    finally:
+        if staged:
+            shutil.rmtree(staged, ignore_errors=True)
+
+
+def _stranded_note(paths):
+    return ('; left in place: ' + ', '.join(os.path.basename(p) for p in paths)) if paths else ''
+
+
+def stranded_staging(roots):
+    """[dir]: the `.name-XXXX` staging dirs a failed install left under *roots*. A restore that failed
+    keeps the only copy of the old skill in one, so nothing removes them: they are listed, never deleted."""
+    out = []
+    for root in roots:
+        try:
+            names = os.listdir(root)
+        except OSError:
+            continue
+        for n in names:
+            d = os.path.join(root, n)
+            # mkdtemp's suffix is eight characters after the dash
+            if n.startswith('.') and '-' in n and len(n.rsplit('-', 1)[1]) == 8 and os.path.isdir(d):
+                out.append(d)
+    return out
 
 
 def delete_skill(skill_dir):
@@ -414,6 +485,11 @@ def delete_skill(skill_dir):
         return True
     except Exception:
         return False
+
+
+def _outside_msg(full, root):
+    rel = os.path.relpath(full, root).replace('\\', '/')
+    return f'{rel} resolves outside the repo, so nothing was installed'
 
 
 def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
@@ -461,31 +537,64 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
         agents_src = os.path.join(tmp, 'agents')
         agents_dest_dir = os.path.join(_c.resolve_config_dir(cfgdir), 'agents')
         plan, skill_dirs, agent_files = [], [], []
+        from . import skillscan
+        # the roots install_project / install_personal write, so the gate shows every file
+        roots = (_harnesses.project_skill_roots(project_path) if project_path
+                 else [root for _n, root in _harnesses.skill_roots()])
         if os.path.isdir(skills_src):
             for name in sorted(os.listdir(skills_src)):
                 d = os.path.join(skills_src, name)
                 if not os.path.isfile(skill_md(d)):
                     continue
                 skill_dirs.append((name, d))
-                dest_root = os.path.join(
-                    project_skills_dir(project_path, cfgdir) if project_path
-                    else personal_dir(cfgdir), name)
-                for base, _dirs, files in os.walk(d):
+                # os.walk lists the folder's children, never the folder itself, and the copy follows it
+                from .agents import _linked
+                if _linked(d):
+                    return False, f'{name} is a symlink or junction, so nothing was installed'
+                for base, dirs, files in os.walk(d):
+                    # os.walk does not descend a symlinked folder, but the copy does
+                    for x in dirs:
+                        if _linked(os.path.join(base, x)):
+                            return False, f'{x} is a symlink or junction, so nothing was installed'
+                    for x in dirs + files:
+                        if not skillscan._contained(os.path.join(base, x), tmp):
+                            return False, _outside_msg(os.path.join(base, x), tmp)
                     for fn in sorted(files):
                         full = os.path.join(base, fn)
-                        rel = os.path.relpath(full, tmp).replace('\\', '/')
+                        # the review scan reads only the first cap bytes, so a bigger file is refused, not passed
+                        if os.path.isfile(full) and os.path.getsize(full) > skillscan._MAX_BYTES:
+                            return False, (f'{fn} is larger than {skillscan._MAX_BYTES} bytes, '
+                                           'so nothing was installed')
+                        # elsewhere a backslash is part of a file's name: renaming it hid the file from the scan
+                        rel = os.path.relpath(full, tmp).replace(os.sep, '/')
                         sub = os.path.relpath(full, d)
-                        plan.append((rel, os.path.join(dest_root, sub), 'skill'))
+                        for root in roots:
+                            plan.append((rel, os.path.join(root, name, sub), 'skill'))
         if os.path.isdir(agents_src):
             for fn in sorted(os.listdir(agents_src)):
                 if not fn.endswith('.md'):
                     continue
+                if not skillscan._contained(os.path.join(agents_src, fn), tmp):
+                    return False, _outside_msg(os.path.join(agents_src, fn), tmp)
+                # the size cap is checked before the read: the review scan refuses anything larger
+                if not os.path.isfile(os.path.join(agents_src, fn)):
+                    return False, f'agent {fn} is not a regular file, so nothing was installed'
+                if os.path.getsize(os.path.join(agents_src, fn)) > skillscan._MAX_BYTES:
+                    return False, (f'agent {fn} is larger than {skillscan._MAX_BYTES} bytes, '
+                                   'so nothing was installed')
+                try:
+                    with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
+                        f.read()
+                except (OSError, UnicodeDecodeError):
+                    # refused here, before any skill is written: the write loop below cannot undo them
+                    return False, f'agent {fn} is not UTF-8 text, so nothing was installed'
                 agent_files.append(fn)
                 plan.append((f'agents/{fn}', os.path.join(agents_dest_dir, fn), 'agent'))
 
-        if not plan:
+        if not skill_dirs and not agent_files:
             return False, 'No skills/ or agents/ folder found in that repo'
-        from . import skillscan
+        if not plan:
+            return False, 'no installed CLI has a skills folder to install into'
         if not skillscan.review_gate(tmp, plan, source=repo_url):
             return False, 'Cancelled — nothing was installed'
 
@@ -499,15 +608,20 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
         agent_count = 0
         if agent_files:
             agents_dest = agents_dest_dir
-            os.makedirs(agents_dest, exist_ok=True)
-            for fn in agent_files:
-                with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
-                    text = f.read()
-                if exec_model:
-                    text = re.sub(r'(?m)^model:\s*\S+', f'model: {exec_model}', text)
-                with open(os.path.join(agents_dest, fn), 'w', encoding='utf-8') as f:
-                    f.write(text)
-                agent_count += 1
+            try:
+                os.makedirs(agents_dest, exist_ok=True)
+                for fn in agent_files:
+                    with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
+                        text = f.read()
+                    if exec_model:
+                        text = re.sub(r'(?m)^model:[ \t]*\S+', lambda _m: f'model: {exec_model}', text)
+                    if not _c.write_atomic(os.path.join(agents_dest, fn), text):
+                        return False, (f'Installed {len(installed)} skill(s), but could not install '
+                                       f'agents: {fn}')
+                    agent_count += 1
+            except OSError as e:
+                return False, (f'Installed {len(installed)} skill(s), but could not install '
+                               f'agents: {e}')
 
         if not installed and not agent_count:
             return False, 'No skills/ or agents/ folder found in that repo'
@@ -545,11 +659,18 @@ def delete_personal(skill_dir, all_accounts=True):
     The other half of the fan-out: installing everywhere and deleting in one
     place turns "installed" into "installed in four places you forgot about".
     """
-    base = os.path.basename(skill_dir)
+    if not skill_dir:
+        return []
+    base = os.path.basename(os.path.normpath(skill_dir))
+    if base in ('', os.curdir, os.pardir):
+        return []
     gone = []
     for name, root in (_harnesses.skill_roots() if all_accounts
                        else [('', personal_dir())]):
         d = os.path.join(root, base)
+        parent = os.path.dirname(os.path.realpath(d))
+        if os.path.normcase(parent) != os.path.normcase(os.path.realpath(root)):
+            continue
         if os.path.isdir(d) and delete_skill(d):
             gone.append((name, d))
     return gone
@@ -558,7 +679,9 @@ def delete_personal(skill_dir, all_accounts=True):
 def personal_accounts(skill_dir):
     """Which accounts and CLIs already have a personal skill by this name —
     what the confirmation dialog needs in order to say what it is about to do."""
-    base = os.path.basename(skill_dir)
+    if not skill_dir:
+        return []
+    base = os.path.basename(os.path.normpath(skill_dir))
     return [name for name, root in _harnesses.skill_roots()
             if os.path.isfile(skill_md(os.path.join(root, base)))]
 
@@ -709,16 +832,18 @@ def _skill_detail(skill_dir, scope, project_path):
         open_in_editor(skill_md(skill_dir))
     elif sel == 'personal':
         dest = save_to_library(skill_dir)
-        flash("Copied to personal skills" if dest else "Copy failed",
+        left = stranded_staging([r for _n, r in _harnesses.skill_roots()])
+        flash(("Copied to personal skills" if dest else "Copy failed") + _stranded_note(left),
               ok=bool(dest), secs=1.4)
     elif sel == 'project':
         got = install_project(skill_dir, project_path)
-        flash(f"Installed → {os.path.basename(got[0])}" if got else "Install failed",
-              ok=bool(got), secs=1.4)
+        left = stranded_staging(_harnesses.project_skill_roots(project_path))
+        flash((f"Installed → {os.path.basename(got[0])}" if got else "Install failed")
+              + _stranded_note(left), ok=bool(got), secs=1.4)
     elif sel == 'delete':
         if confirm(f"Delete skill '{cmd}' from {scope} skills?", danger=True):
-            flash("Deleted" if delete_skill(skill_dir) else "Delete failed",
-                  ok=True, secs=1.2)
+            gone = delete_skill(skill_dir)
+            flash("Deleted" if gone else "Delete failed", ok=gone, secs=1.2)
 
 
 def _dest_dir(project_path):
@@ -769,12 +894,12 @@ def _new_skill_from_git(project_path):
 def build_ai_prompt(name, role, project_path):
     """The authoring prompt for AI skill generation. Shared by the TUI flow and
     the GUI job so both produce identical output."""
-    from .claude_md import _build_ai_context
+    from .claude_md import _build_ai_context, fence_untrusted
     ctx = _build_ai_context(project_path, None) if project_path else ''
     return (
         f"Author a Claude Code SKILL.md for a skill named '{_slug(name)}'.\n"
         f"Purpose: {role}\n\n"
-        + (f"PROJECT CONTEXT:\n{ctx}\n\n" if ctx else "")
+        + (f"PROJECT CONTEXT:\n{fence_untrusted(ctx)}\n\n" if ctx else "")
         + "A skill is instructions Claude loads on demand. Output EXACTLY this "
         "shape and nothing else:\n"
         "---\n"
@@ -797,9 +922,8 @@ def write_skill_raw(dest_root, name, content):
     skill_dir = os.path.join(dest_root, _slug(name))
     try:
         os.makedirs(skill_dir, exist_ok=True)
-        with open(skill_md(skill_dir), 'w', encoding='utf-8') as f:
-            f.write(content if content.endswith('\n') else content + '\n')
-        return skill_dir
+        text = content if content.endswith('\n') else content + '\n'
+        return skill_dir if _c.write_atomic(skill_md(skill_dir), text) else ''
     except Exception:
         return ''
 

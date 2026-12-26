@@ -40,9 +40,13 @@ never "spent": a rotation layer that refuses work because a background thread
 has not run yet is worse than the bug it fixes.
 """
 
+import math
 import os
+import threading
 
 from . import config as _c
+
+_offer_lock = threading.Lock()
 
 #: matches the reference implementation (claude-unlimited's `switch_threshold`).
 #: Not 100: an account that is one request from its cap will refuse mid-turn,
@@ -78,7 +82,7 @@ _MODE_ALIASES = {'semi': 'ask', 'prompt': 'ask', 'offer': 'ask',
 
 
 def _norm(d):
-    return os.path.normcase(os.path.abspath(d or ''))
+    return os.path.normcase(os.path.realpath(d or ''))
 
 
 def _settings():
@@ -96,9 +100,14 @@ def threshold():
     that is defensive is better than one writer that is, because the settings
     file is hand-editable too.
     """
+    raw = _settings().get('rotate_threshold')
+    if isinstance(raw, bool):
+        return THRESHOLD_DEFAULT
     try:
-        v = float(_settings().get('rotate_threshold') or THRESHOLD_DEFAULT)
-    except (TypeError, ValueError):
+        v = float(raw or THRESHOLD_DEFAULT)
+    except (TypeError, ValueError, OverflowError):
+        return THRESHOLD_DEFAULT
+    if not math.isfinite(v):
         return THRESHOLD_DEFAULT
     return max(_MIN_THRESHOLD, min(100.0, v))
 
@@ -152,7 +161,15 @@ def used_pct(cfgdir=None):
     for every haiku call.
     """
     from . import quota
-    return quota.worst_window(cfgdir)[0]
+    v = _figure(quota.worst_window(cfgdir)[0])
+    return 0.0 if v is None else v
+
+
+def _figure(v):
+    """A usage figure as a float, or None when it is text or NaN (unknown)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or math.isnan(v):
+        return None
+    return float(v)
 
 
 def spent(cfgdir=None):
@@ -230,6 +247,16 @@ def recently_offered(sid):
     return quota.offered_recently(sid)
 
 
+def owner_config_dir(transcript):
+    """The config dir a transcript sits in (<config>/projects/<project>/<session>.jsonl), or None."""
+    if not isinstance(transcript, str) or not os.path.isabs(transcript):
+        return None
+    project = os.path.dirname(os.path.dirname(transcript))
+    if os.path.basename(project) != 'projects':
+        return None
+    return os.path.dirname(project)
+
+
 def offer(path, transcript, sid, why=''):
     """What archeus does when the session you are IN has run out. (acted, msg).
 
@@ -244,16 +271,22 @@ def offer(path, transcript, sid, why=''):
     """
     if not enabled():
         return False, ''
+    # The account that ran out is the one the transcript sits in; the active
+    # account is only the fallback when the transcript names none.
+    frm = owner_config_dir(transcript)
     # `next_account`, not `elect`: every caller of this function has already
     # established that the account in hand should be left, and `elect` is sticky.
-    to = next_account()
+    to = next_account(exclude=frm) if frm else next_account()
     if not to:
-        _log('%s is out and nothing else has headroom' % name_of(None), why)
+        _log('%s is out and nothing else has headroom' % name_of(frm), why)
         return False, 'no other account has headroom'
-    if recently_offered(sid):
-        return False, 'already offered'
-    from . import quota
-    quota.mark_offered(sid)
+    with _offer_lock:
+        if recently_offered(sid):
+            return False, 'already offered'
+        from . import quota
+        if not quota.mark_offered(sid):
+            _log('could not stamp the offer, so it is not made', why)
+            return False, 'could not stamp the offer'
     name = name_of(to)
     if not hands_off():
         # `ask` cannot open a window, so the whole of it is reaching the user
@@ -261,15 +294,18 @@ def offer(path, transcript, sid, why=''):
         # a turn is not that place: Claude Code discards a StopFailure hook's
         # output entirely, and a statusline is a row you have stopped reading by
         # the time it matters.
-        _notify('%s has run out' % name_of(None),
+        _notify('%s has run out' % name_of(frm),
                 'Continue on %s — the rotation card has the button.' % name)
-        _log('%s is out — offered %s' % (name_of(None), name), why)
+        _log('%s is out — offered %s' % (name_of(frm), name), why)
         return False, 'offered %s' % name
     ok, err = continue_session(path, transcript, to)
-    note(None, to, why)
-    _notify('Continued on %s' % name,
-            'archeus opened a successor session under %s.' % name if ok
-            else 'Could not open it: %s' % (err or '?'))
+    note(frm, to, why)
+    if ok:
+        _notify('Continued on %s' % name,
+                'archeus opened a successor session under %s.' % name)
+    else:
+        _notify('Could not continue on %s' % name,
+                'Could not open it: %s' % (err or '?'))
     return bool(ok), (err or ('continued on %s' % name))
 
 
@@ -420,8 +456,10 @@ def state():
         except Exception:
             signed_in = False
         pct, label, reset = quota.worst_window(rd)
+        pct = _figure(pct)
         rows.append({'name': name, 'dir': d, 'resolved': rd,
-                     'pct': round(pct, 1), 'window': label,
+                     'pct': round(pct, 1) if pct is not None and math.isfinite(pct) else 0.0,
+                     'window': label,
                      'resets': usage._fmt_reset(reset) if reset else '',
                      'enabled': is_enabled(rd), 'signed_in': signed_in,
                      'spent': spent(rd), 'live': _norm(rd) == _norm(live),

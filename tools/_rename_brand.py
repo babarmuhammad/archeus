@@ -20,10 +20,13 @@ Run from the repo root:  py tools/_rename_brand.py
 """
 import io
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GIT_TIMEOUT_S = 60
 
 #: Files that legitimately keep the old name, and are therefore never rewritten.
 #:
@@ -52,6 +55,11 @@ SKIP = {
     # string — it names no domain — so skipping it cannot strand one.
     'notes/harness-integration-and-the-migration.md',
     'claude_sessions/migrate.py',      # the one module that must know both names
+    # the history copy reads folders of the old program, whose settings file kept the old
+    # name; no held string in any of the three
+    'archeus/legacy/sources.py',
+    'archeus/legacy/inventory.py',
+    'tests/v1/legacy_home.py',
     # the final release under the old name: it ships no code, and its whole job
     # is to BE that name on PyPI and depend on this one. Both files deliberately
     # link to the repository rather than the documentation domain, so skipping
@@ -59,6 +67,14 @@ SKIP = {
     'packaging/legacy-name/pyproject.toml',
     'packaging/legacy-name/README.md',
     'tests/test_migration.py',
+    # the migration's gap tests: they build old-name fixtures to prove they are moved
+    'tests/test_gaps3_claude_sessions_migrate_a.py',
+    'tests/test_gaps3_claude_sessions_migrate_b.py',
+    'tests/test_gaps22_migrate_a.py',
+    'tests/v1/unit/test_gaps27_cs_migrate_a.py',
+    'tests/v1/unit/test_propsd623_migrate_loop_task_id.py',
+    'tests/v1/unit/test_r52_hunt_g.py',      # builds an old-name migration target for the mutant harness
+    'tests/test_fyq307_tools.py',            # builds old-name settings and token files for the e2e migration probe
     'tests/test_no_old_brand_string.py',
     'tools/_rename_brand.py',
     'tools/_mut_migration.py',
@@ -84,6 +100,12 @@ HOLD = {
     'the same as claudectl': '\x00HOLD-FAQ-Q\x00',
     'claudectl was renamed to archeus': '\x00HOLD-FAQ-A\x00',
     'pip install -U claudectl': '\x00HOLD-FAQ-UPGRADE\x00',
+    # Two real names in the V1 architecture, permanent like the README line: the
+    # legacy settings file the P25.5 migration reads (`migrate.py` knows both
+    # names), and the private growth repository, which is still called that.
+    # Renaming either would point the documents at files that do not exist.
+    'old `claudectl.json`': '\x00HOLD-LEGACY-SETTINGS\x00',
+    '`claudectl-growth`': '\x00HOLD-GROWTH-REPO\x00',
 }
 
 SUBS = (('claudectl', 'archeus'),
@@ -91,12 +113,30 @@ SUBS = (('claudectl', 'archeus'),
         ('CLAUDECTL', 'ARCHEUS'))
 
 
+def _leaves_root(rel):
+    # islink() sees only the last component: a link or junction above it points outside
+    full = os.path.join(ROOT, rel.replace('/', os.sep))
+    root = os.path.normcase(os.path.realpath(ROOT)) + os.sep
+    return os.path.islink(full) or not os.path.normcase(os.path.realpath(full)).startswith(root)
+
+
 def tracked_text_files():
-    out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
-                         text=True, encoding='utf-8', check=True).stdout
-    for rel in out.splitlines():
+    try:
+        out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True,
+                             check=True, timeout=GIT_TIMEOUT_S).stdout
+    except subprocess.TimeoutExpired:
+        raise SystemExit('git ls-files timed out; nothing was rewritten')
+    try:
+        names = out.decode('utf-8').split('\0')
+    except UnicodeDecodeError:
+        raise SystemExit('git ls-files lists a name that is not UTF-8; nothing was rewritten')
+    for rel in filter(None, names):
         if rel in SKIP or rel.endswith(('.ico', '.png', '.gif', '.jpg', '.woff',
                                         '.woff2', '.ttf', '.zip', '.gz', '.pdf')):
+            continue
+        # a symlink's target is outside this file: never replace the link with a copy
+        if _leaves_root(rel):
+            print('  not rewritten, link or outside the repository: ' + rel)
             continue
         yield rel
 
@@ -114,8 +154,26 @@ def substitute(src):
     return txt
 
 
+def _put(path, text):
+    """Replace *path* through a temp file, keeping its mode: an interrupted rewrite
+    leaves the tracked file whole, never truncated."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix='.tmp')
+    try:
+        with io.open(fd, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def main():
     changed = []
+    unread = []
     for rel in tracked_text_files():
         path = os.path.join(ROOT, rel.replace('/', os.sep))
         try:
@@ -126,18 +184,20 @@ def main():
             with io.open(path, encoding='utf-8', newline='') as f:
                 src = f.read()
         except (OSError, UnicodeDecodeError):
+            unread.append(rel)
             continue
         if 'claudectl' not in src.lower():
             continue
         txt = substitute(src)
         if txt != src:
-            with io.open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(txt)
+            _put(path, txt)
             changed.append(rel)
     print('%d files rewritten' % len(changed))
     for rel in changed:
         print('  ' + rel)
-    return 0
+    for rel in unread:
+        print('  NOT READ, not rewritten, may still name the old brand: ' + rel)
+    return 1 if unread else 0
 
 
 if __name__ == '__main__':

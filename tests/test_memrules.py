@@ -51,7 +51,7 @@ def test_sync_prunes_only_own_files(monkeypatch, tmp_path):
     os.makedirs(rules_dir)
     stale = os.path.join(rules_dir, 'archeus-mem-old-unit.md')
     user = os.path.join(rules_dir, 'my-own-rule.md')
-    open(stale, 'w').write('x')
+    open(stale, 'w').write('---\ndescription: "archeus memory: alpha/old"\npaths:\n  - "old/**"\n---\n# old\n')
     open(user, 'w').write('mine')
     memrules.sync_rules(actual, folder, _mem())
     assert not os.path.exists(stale)                 # our stale file pruned
