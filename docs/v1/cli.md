@@ -129,7 +129,7 @@ archeus approve apr_01EXAMPLE allow --hash abc123 --note "looks right"
 
 ## archeus sessionpolicy
 
-`archeus sessionpolicy <mission-id|project-id> [auto|new]` shows or sets
+`archeus sessionpolicy <mission-id|project-id> [auto|new|session-id]` shows or sets
 [which session an attempt uses](missions.md#which-session-an-attempt-uses). A
 project's choice applies to missions created afterwards. For a mission you can
 give a session id instead, to [start from that

@@ -7,7 +7,8 @@ import time
 
 import pytest
 
-from archeus.core.application import commands, resources, sessions, trace, world
+from archeus.core.application import (commands, executions as X, resources, sessions, trace,
+                                      world)
 from archeus.core.application.lifecycle import NotFound
 from archeus.core.domain import entities
 from archeus.core.execution import brief
@@ -148,6 +149,15 @@ def test_a_session_that_cannot_be_handed_over_makes_the_mission_wait_with_the_re
     x.do(x.missions.resume, who=x.user, mission_id=mid)
     _attempt(x, mid, 2)
     assert SAID in x.started[0].prompt
+
+
+def test_an_uncharged_hand_off_of_the_first_attempt_is_still_the_first(x, tmp_path):
+    mid, _pid, _sid = _start(x, tmp_path)
+    x.scenarios['t1'] = [SESSION(), {'sleep': 30, 'attempt': 1}, DONE]
+    first = _attempt(x, mid, 1, 'RUNNING')
+    x.do(X.handoff_execution, who=x.user, execution_id=first.id)
+    second = _attempt(x, mid, 2)
+    assert second.handoff_from == first.id and SAID in x.started[1].prompt
 
 
 def test_only_a_session_of_the_missions_project_can_be_chosen(x, tmp_path):

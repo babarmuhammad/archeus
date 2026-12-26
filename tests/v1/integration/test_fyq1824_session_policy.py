@@ -172,7 +172,7 @@ def test_a_project_default_reaches_its_new_missions(x, tmp_path):
     assert x.m(mid).resource_preferences['session_policy'] == 'new'
 
 
-def test_only_auto_and_new_are_policies(x):
+def test_from_session_without_a_session_is_no_policy(x):
     mid = x.mission('M')
     with pytest.raises(ValueError):
         x.do(resources.set_mission_resources, who=x.user, mission_id=mid,

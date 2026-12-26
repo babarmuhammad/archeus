@@ -108,10 +108,10 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus handoff <session> --to <harness> [--account A] [--model M] [--effort E]
                                 continue a session in a new one on another harness or
                                 account, from what Archeus hands over
-       archeus sessionpolicy <mission|project> [auto|new]
+       archeus sessionpolicy <mission|project> [auto|new|<session>]
                                 how attempts choose their session: `auto` (Archeus may
-                                keep it for a first correction) or `new` (never); with
-                                no value, show it
+                                keep it for a first correction), `new` (never), or, for
+                                a mission, a session to start from; with no value, show it
        archeus verify <mission> how a mission's work was verified and reviewed: every
                                 check, its evidence, and what waits on you
        archeus decide <verification> accept|reject [--note N]
