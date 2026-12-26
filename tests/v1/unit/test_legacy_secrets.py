@@ -152,3 +152,21 @@ def test_scanning_non_ascii_text_does_not_cost_memory_per_character_in_python_in
     finally:
         tracemalloc.stop()
     assert peak < 45 * len(text), '%d bytes a character' % (peak // len(text))
+
+
+@pytest.mark.parametrize('settings', (False, True))
+def test_text_that_is_not_utf8_is_cleaned_and_kept_byte_for_byte(settings):
+    plain = b'{"note": "caff\xe8"}' if settings else b'caff\xe8 \x92quoted\x92\r\n'
+    assert secrets.clean(plain, settings=settings) == (plain, [], None)
+    keyed = (b'{"note": "caff\xe8", "api_key": "%s"}' if settings
+             else b'caff\xe8\r\ntoken is %s here\r\n') % TOKEN.encode()
+    out, where, reason = secrets.clean(keyed, settings=settings)
+    assert reason is None and where
+    assert out == keyed.replace(TOKEN.encode(), b'[redacted]')
+    assert secrets.encoding(keyed) == 'latin-1' and secrets.encoding(b'plain') == 'utf-8'
+
+
+def test_the_records_of_a_store_that_is_not_utf8_are_its_own_bytes():
+    record = b'{"name":"caff\xe8"}'
+    assert secrets.pieces('memory-graph', b'{"entities":[%s]}' % record) == (
+        None, [('entity', 'entities[0]', record)])

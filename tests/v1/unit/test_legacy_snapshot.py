@@ -441,13 +441,21 @@ def test_diff_of_what_is_no_snapshot_is_refused(legacy, capsys):
 
 
 def test_a_file_that_had_to_be_copied_and_was_not_is_said_with_why(legacy, capsys):
-    note = at(legacy, 'notes', 'old.md', project=0)
-    write(note, b'caff\xe8\n')
+    write(at(legacy, 'notes', 'old.md', project=0), b'a\0b')
     said = take(legacy, capsys)[2]
     lines = [x for x in said.splitlines() if x.startswith('not copied: ')]
-    assert [x for x in lines if x.endswith('project1/notes/old.md  not UTF-8 text')]
+    assert [x for x in lines if x.endswith('project1/notes/old.md  not plain text')]
     assert [x for x in lines if OLD.split('/')[-1] in x and 'parse' in x]
     assert not [x for x in lines if 'transcript' in x or '.jsonl' in x]     # D is never meant to be
+
+
+def test_a_file_that_is_not_utf8_is_copied_and_marked(legacy, capsys):
+    note = at(legacy, 'notes', 'old.md', project=0)
+    write(note, b'caff\xe8\r\n')
+    item = items(take(legacy, capsys)[1])[note]
+    assert (item['classification'], item['encoding']) == ('copied', 'latin-1')
+    assert store.get(item['blob']) == b'caff\xe8\r\n'
+    assert 'encoding' not in items(take(legacy, capsys)[1])[graph_of(legacy)]
 
 
 def test_a_changed_copy_is_redacted_even_when_no_place_is_listed(legacy, capsys, monkeypatch):

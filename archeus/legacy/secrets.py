@@ -121,13 +121,21 @@ def _clean_text(text):
     return out, [{'line': n} for n, line in enumerate(out.split('\n'), 1) if MASK in line]
 
 
+def encoding(data):
+    """How *data* is read. What is not UTF-8 is read one byte a character: exact both
+    ways, and every pattern is ASCII."""
+    try:
+        data.decode('utf-8')
+    except UnicodeDecodeError:
+        return 'latin-1'
+    return 'utf-8'
+
+
 def clean(data, *, settings):
     """(*data* without its secrets, where they were, None), or (None, [], why) when the
     secret part cannot be told apart. Bytes with no secret come back as they are."""
-    try:
-        text = data.decode('utf-8')
-    except UnicodeDecodeError:
-        return None, [], 'not UTF-8 text'
+    codec = encoding(data)
+    text = data.decode(codec)
     if '\0' in text:
         return None, [], 'not plain text'
     try:
@@ -145,7 +153,7 @@ def clean(data, *, settings):
             out, where = _clean_json(text, document, settings)
     except RecursionError:
         return None, [], 'nested too deeply to parse'
-    return out.encode('utf-8', 'surrogatepass'), where, None
+    return out.encode(codec, 'surrogatepass'), where, None
 
 
 def pieces(store, data):
@@ -154,7 +162,8 @@ def pieces(store, data):
     if store not in ('memory-graph', 'worklog'):
         return None, []
     try:
-        text = data.decode('utf-8')
+        codec = encoding(data)
+        text = data.decode(codec)
         document = _parse(text)
         if store == 'worklog':
             if not isinstance(document, list):
@@ -176,5 +185,5 @@ def pieces(store, data):
         values = _spans(text)[0]
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return 'corrupt', []
-    return None, [(kind, path, text[slice(*values[at])].encode('utf-8', 'surrogatepass'))
+    return None, [(kind, path, text[slice(*values[at])].encode(codec, 'surrogatepass'))
                   for kind, path, at in found]

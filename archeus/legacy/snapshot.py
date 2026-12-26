@@ -112,6 +112,8 @@ def _keep(item, path, entry, root):
     except OSError:
         return left('excluded', 'it could not be read', status='unreadable')
     item.update(mtime_ns=st.st_mtime_ns, blob=store.put(out))
+    if secrets.encoding(data) != 'utf-8':
+        item['encoding'] = secrets.encoding(data)
     if out != data:     # the source's size, offset or hash would tell the secret: not recorded
         item.update(classification='redacted', copy_size=len(out), redacted=where)
     else:
@@ -208,7 +210,7 @@ def _line(i):
     if i.get('redacted'):
         more = '  redacted: ' + ', '.join(
             w['field'] if 'field' in w else 'line %d' % w['line'] for w in i['redacted'])
-    for key in ('parsed', 'reason'):
+    for key in ('encoding', 'parsed', 'reason'):
         if key in i:
             more += '  %s: %s' % (key, i[key])
     return inventory._shown('%-14s %s  %-18s %s  %s%s' % (
