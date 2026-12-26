@@ -2,6 +2,8 @@
 a real access list, and every folder is inside the test's own temporary directory."""
 import json
 import os
+import subprocess
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -22,14 +24,52 @@ class Crash(BaseException):
     """The process dies here: nothing that handles an error runs on it."""
 
 
-class Writer:
-    """Writes into the synthetic access list the boundary's readers read."""
+def _ident(path):
+    info = os.stat(path)
+    return '%016x-%032x' % (info.st_dev % 2 ** 64, info.st_ino)
 
-    def __init__(self, jobs):
-        self.acl = jobs.acl
-        self.applied, self.removed = [], []
+
+class Folder:
+    def __init__(self, writer, path):
+        self.writer, self.path, self.id = writer, path, _ident(path)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def grant(self, sid, access):
+        self.writer.stands[self.id] = self.path
+        self.writer.apply(self.path, sid, access)
+
+    def revoke(self, sid, *, again=False):
+        self.writer.again.append((self.path, again))
+        self.writer.remove(self.path, sid)
+
+
+class Writer:
+    """Writes into the synthetic access list the boundary's readers read. A folder is named by
+    its file system identity, and its list moves with it."""
+
+    def __init__(self, jobs, tree):
+        self.acl, self.tree, self.stands = jobs.acl, str(tree), {}
+        self.applied, self.removed, self.again = [], [], []
         self.on_apply = self.on_remove = lambda path: None
         self.after_apply = self.after_remove = lambda path: None
+
+    def open(self, path):
+        return Folder(self, path)
+
+    def find(self, ident, near):
+        for folder, _, _ in os.walk(self.tree):
+            if _ident(folder) == ident:
+                was = self.stands.get(ident, folder)
+                if was != folder:
+                    self.acl[_key(folder)] = self.acl.pop(_key(was), [])
+                    self.stands[ident] = folder
+                return Folder(self, folder)
+        raise OSError('%s was not found' % ident)
 
     def apply(self, path, sid, access):
         self.on_apply(path)
@@ -82,7 +122,7 @@ def stage(tmp_path):
 @pytest.fixture
 def world(tmp_path, stage):
     jobs = Jobs()
-    writer = Writer(jobs)
+    writer = Writer(jobs, tmp_path)
     ledger_dir = tmp_path / 'ledger'
     w = SimpleNamespace(tmp=tmp_path, stage=stage, jobs=jobs, writer=writer,
                         req=own_request(stage))
@@ -233,27 +273,36 @@ def test_a_removal_that_fails_keeps_the_profile_and_is_tried_again(world):
     assert not world.log().exists()
 
 
-def test_a_folder_that_is_gone_counts_as_removed(world):
+@pytest.mark.parametrize('how', ['gone', 'a file in its place'])
+def test_a_folder_that_cannot_be_found_stays_logged_and_is_reported(world, how):
     authority = world.start()
     authority.establish(world.req)
     ctl = world.req.grant_for('sentinel').path
     os.rmdir(ctl)
-    assert authority.teardown(world.req.execution_id)['profile'] == 'torn_down'
-    assert os.path.normpath(ctl) not in [p for p, _ in world.writer.removed]
-    assert not world.log().exists()
-
-
-def test_a_file_where_the_folder_stood_keeps_its_row(world):
-    authority = world.start()
-    authority.establish(world.req)
-    ctl = world.req.grant_for('sentinel').path
-    os.rmdir(ctl)
-    _file(ctl)
-    assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
+    if how != 'gone':
+        _file(ctl)
+    out = authority.teardown(world.req.execution_id)
+    assert out['profile'] == 'quarantined'
     assert [p for p, _ in world.logged()] == [os.path.normpath(ctl)]
-    os.remove(ctl)
-    assert authority.reclaim() == [world.req.execution_id]
-    assert not world.log().exists()
+    assert 'not found' in authority.record(world.req.execution_id).failure \
+        + authority.record(world.req.execution_id).reason
+    assert authority.reclaim() == [] and world.log().exists()
+
+
+@pytest.mark.parametrize('how', ['renamed', 'moved into another folder of the run'])
+def test_a_renamed_folder_is_cleared_where_it_stands_now(world, how):
+    authority = world.start()
+    authority.establish(world.req)
+    state = world.req.grant_for('state').path
+    there = state + '.was' if how == 'renamed' \
+        else os.path.join(world.req.grant_for('workspace').path, 'kept')
+    os.rename(state, there)
+    assert authority.teardown(world.req.execution_id)['profile'] == 'torn_down'
+    assert (os.path.normpath(there), world.sid()) in world.writer.removed
+    assert world.held(world.sid()) == [] and not world.log().exists()
+    # only a folder still where it was logged is written when no entry is found on it
+    again = dict(world.writer.again)
+    assert again[os.path.normpath(there)] is False and again[os.path.normpath(world.stage)] is True
 
 
 def _link(link, target):
@@ -276,12 +325,32 @@ def test_a_folder_swapped_for_a_link_is_not_followed(world, swapped):
     (outside / 'req').mkdir(parents=True)
     os.rename(moved, aside)
     _link(moved, outside)
-    assert authority.teardown(eid)['profile'] == 'quarantined'
-    assert os.path.normpath(req_dir) not in [p for p, _ in world.writer.removed]
-    assert os.path.normpath(req_dir) in [p for p, _ in world.logged()]
-    (os.rmdir if os.name == 'nt' else os.remove)(moved)
-    os.rename(aside, moved)
-    assert authority.reclaim() == [eid]
+    assert authority.teardown(eid)['profile'] == 'torn_down'
+    reached = [os.path.realpath(p) for p, _ in world.writer.removed]
+    assert os.path.realpath(outside / 'req') not in reached
+    assert os.path.normpath(req_dir.replace(moved, aside)) in [p for p, _ in world.writer.removed]
+    assert not world.log().exists()
+
+
+@pytest.mark.parametrize('second', ['a link', 'a hard link'])
+def test_a_second_name_inside_at_removal_keeps_that_folders_entry(world, second):
+    """A run can make one while it works; what a removal would reach through it is unknown."""
+    authority = world.start()
+    authority.establish(world.req)
+    state = world.req.grant_for('state').path
+    outside = world.tmp / 'outside'
+    outside.mkdir()
+    planted = os.path.join(state, 'second')
+    if second == 'a link':
+        _link(planted, outside)
+    else:
+        (outside / 'f').write_text('x')
+        os.link(outside / 'f', planted)
+    assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
+    assert os.path.normpath(state) not in [p for p, _ in world.writer.removed]
+    assert world.logged() == [(os.path.normpath(state), 'rw')]
+    (os.rmdir if second == 'a link' and os.name == 'nt' else os.remove)(planted)
+    assert authority.reclaim() == [world.req.execution_id]
     assert not world.log().exists()
 
 
@@ -293,6 +362,9 @@ def _broken(world, how):
             'an entry with no access': dict(data, entries=[{'path': first['path']}]),
             'an unknown access': dict(data, entries=[dict(first, access='full')]),
             'a relative path': dict(data, entries=[dict(first, path='somewhere')]),
+            'an entry with no identity': dict(data, entries=[{'path': first['path'],
+                                                              'access': first['access']}]),
+            'an identity that is none': dict(data, entries=[dict(first, id='..')]),
             # the last of a repeated key wins a plain load: it must not get to
             'a repeated key': '{"sid":"x","sid":"%s","entries":[]}' % data['sid']}[how]
     world.log().write_text(text if isinstance(text, str) else json.dumps(text), encoding='utf-8')
@@ -301,7 +373,8 @@ def _broken(world, how):
 
 @pytest.mark.parametrize('how', ['not json', 'another sid', 'an extra field', 'no entries',
                                  'an entry with no access', 'an unknown access',
-                                 'a relative path', 'a repeated key'])
+                                 'a relative path', 'a repeated key',
+                                 'an entry with no identity', 'an identity that is none'])
 def test_a_broken_log_removes_nothing_and_refuses(world, how):
     authority = world.start()
     authority.establish(world.req)
@@ -672,15 +745,6 @@ def test_a_grant_waits_for_a_removal_of_the_same_principal(world):
     assert held == sorted(_key(p) for p, _ in world.logged()) and len(held) == 2
 
 
-def test_a_write_answered_but_not_landed_means_no_call(world, monkeypatch):
-    real = G.config.write_json_atomic
-    monkeypatch.setattr(G.config, 'write_json_atomic', lambda path, *a, **k: True
-                        if str(path).endswith(G.SUFFIX) else real(path, *a, **k))
-    with pytest.raises(iso.IsolationUnavailable, match='grant_log'):
-        world.grants().apply(world.req.execution_id, world.sid(), world.req.grants)
-    assert world.writer.applied == []
-
-
 # ── the SID ──
 
 @pytest.mark.parametrize('sid', ['', None, 'garbage', 'S-1-1-0', 'S-1-5-18', 'S-1-15-2-',
@@ -722,6 +786,7 @@ def test_a_logged_row_that_could_not_be_granted_refuses_the_whole_log(world, row
            'another execution': {'path': ExecPaths(new_execution_id()).state, 'access': 'rw'},
            'a stage for writing': {'path': os.path.normpath(world.stage), 'access': 'rw'}}[row]
     data = json.loads(world.log().read_text(encoding='utf-8'))
+    bad['id'] = data['entries'][0]['id']
     data['entries'].append(bad)                     # last, so a good row would be removed first
     world.log().write_text(json.dumps(data), encoding='utf-8')
     left = world.log().read_bytes()
@@ -771,3 +836,165 @@ def test_the_sweep_calls_nothing_where_there_is_no_log(world, monkeypatch):
         monkeypatch.setattr(world.boundary.bindings._part, name,
                             lambda *a, _n=name: called.append(_n))
     assert authority.reclaim() == [] and called == []
+
+
+# ── the identity and the disk, before the write ──
+
+def test_the_log_names_the_folder_by_identity_before_it_is_written(world):
+    seen = []
+    world.writer.on_apply = lambda path: seen.append(
+        (_ident(path), json.loads(world.log().read_text(encoding='utf-8'))['entries'][-1]))
+    world.start().establish(world.req)
+    assert seen and all(row.get('id') == ident for ident, row in seen)
+
+
+def test_the_log_is_flushed_under_its_own_name_before_the_write(world, monkeypatch):
+    """The temporary file is flushed already; the rename is what has to reach the disk."""
+    events = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd):
+        events.append(('flush', os.fstat(fd).st_ino))
+        real_fsync(fd)
+
+    def replace(source, target):
+        real_replace(source, target)
+        if str(target).endswith(G.SUFFIX):
+            events.append(('renamed', os.stat(target).st_ino))
+    monkeypatch.setattr(os, 'fsync', fsync)
+    monkeypatch.setattr(os, 'replace', replace)
+    world.writer.on_apply = lambda path: events.append(('write', path))
+    world.start().establish(world.req)
+    first = events.index(next(e for e in events if e[0] == 'write'))
+    renamed = next(e for e in events[:first] if e[0] == 'renamed')
+    assert ('flush', renamed[1]) in events[events.index(renamed):first]
+
+
+# ── names that differ in case ──
+
+def test_a_folder_spelled_in_another_case_is_not_taken_for_the_runs_own(world):
+    other = os.path.join(ExecPaths(world.req.execution_id).dir, 'Req')
+    os.makedirs(other, exist_ok=True)       # one folder where case is ignored, else two
+    _refused(world, other)
+
+
+# ── one folder's list at a time, and no wait without end ──
+
+def test_two_runs_change_the_shared_stage_one_at_a_time(world):
+    other = own_request(world.stage)
+    stage = os.path.normpath(world.stage)
+    grant = [iso.Grant(world.stage, 'rx')]
+    theirs = world.grants(derive=lambda key: world.sid(other))
+    second = threading.Thread(target=lambda: theirs.apply(other.execution_id, world.sid(other),
+                                                          grant))
+    early = []
+
+    def during(path):
+        if path == stage and not second.ident:
+            second.start()
+            second.join(0.5)
+            early.append(not second.is_alive())
+    world.writer.on_apply = during
+    world.grants().apply(world.req.execution_id, world.sid(), grant)
+    second.join(20)
+    assert early == [False]
+    assert [s for _, s, _ in world.writer.applied] == [world.sid(), world.sid(other)]
+
+
+@pytest.mark.parametrize('held', ['the log', 'a folder'])
+def test_a_lock_that_stays_held_refuses_after_a_bounded_wait(world, monkeypatch, held):
+    """As another Core on this home holds it: a resume waits under `Isolation._lock`."""
+    authority = world.start()
+    authority.establish(world.req)
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2, raising=False)
+    stage = os.path.normpath(world.stage)
+    lock = str(world.log()) + '.lock' if held == 'the log' \
+        else str(world.log().parent / (_ident(stage) + '.lock'))
+    seen = []
+    with G._locked(lock):
+        thread = _beside(lambda: _outcome(lambda: authority.establish(world.req)), seen)
+        answered = not thread.is_alive()
+    thread.join(20)
+    assert answered and seen == ['grant_busy']
+
+
+def test_a_removal_that_cannot_have_the_folder_keeps_the_row(world, monkeypatch):
+    authority = world.start()
+    authority.establish(world.req)
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2, raising=False)
+    stage = os.path.normpath(world.stage)
+    with G._locked(str(world.log().parent / (_ident(stage) + '.lock'))):
+        assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
+    assert world.logged() == [(stage, 'rx')]
+
+
+def test_a_removal_takes_the_principals_log_lock(world, monkeypatch):
+    log = world.grants()
+    eid = world.req.execution_id
+    log.apply(eid, world.sid(), world.req.grants)
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2)
+    with G._locked(str(world.log()) + '.lock'):
+        assert _outcome(lambda: log.remove(eid, world.sid())) == 'grant_busy'
+    assert world.writer.removed == [] and world.logged() == rows(world.req)
+
+
+# ── the lock is the system's: a holder that dies holds nothing ──
+
+HOLD = '''import sys, time
+from archeus.node import appcontainer_grants as G
+with G._locked(sys.argv[1]):
+    print('held', flush=True)
+    time.sleep(60)
+'''
+
+
+def test_a_lock_another_process_holds_is_free_once_that_process_is_killed(tmp_path,
+                                                                          monkeypatch):
+    lock = str(tmp_path / 'ledger' / 'x.lock')
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.5)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))))
+    child = subprocess.Popen([sys.executable, '-c', HOLD, lock], cwd=root,
+                             stdout=subprocess.PIPE, text=True,
+                             env=dict(os.environ, PYTHONPATH=root))
+    try:
+        assert child.stdout.readline().strip() == 'held'
+        assert _outcome(lambda: _take(lock)) == 'grant_busy'
+        child.kill()
+        child.wait(30)
+        assert _outcome(lambda: _take(lock)) == 'done'
+    finally:
+        child.kill()
+        child.wait(30)
+        child.stdout.close()
+
+
+def test_a_lock_file_naming_a_live_process_holds_nothing(tmp_path, monkeypatch):
+    """A dead holder's process id handed out again must not keep the list for good."""
+    lock = tmp_path / 'x.lock'
+    lock.write_text('%d 0 left' % os.getpid(), encoding='utf-8')
+    monkeypatch.setattr(G, 'LOCK_WAIT_S', 0.2)
+    assert _outcome(lambda: _take(str(lock))) == 'done'
+
+
+def test_lock_files_stay_and_are_neither_a_log_nor_a_stray(world):
+    authority = world.start()
+    authority.establish(world.req)
+    assert authority.teardown(world.req.execution_id)['profile'] == 'torn_down'
+    left = list(world.log().parent.glob('*.lock'))
+    assert left                         # removing one would pull it from under a waiter
+    assert world.grants().principals() == ([], [])
+    assert authority.reclaim() == [] and not authority.invalid
+
+
+def _take(path):
+    with G._locked(path):
+        pass
+
+
+def _outcome(call):
+    try:
+        call()
+    except iso.IsolationUnavailable as err:
+        return err.reason
+    return 'done'

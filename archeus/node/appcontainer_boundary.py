@@ -4,7 +4,8 @@ Nothing builds it.
 The profile lives for one process: `AppContainerLaunch` creates and deletes it. Core's side of the
 identity is the SID its name derives, and only a leftover the ledger shows as this execution's is
 deleted here. Nothing here writes an access list: a grant holds only if it is already there, or the
-injected writer (`appcontainer_grants`, none in production) put it there.
+injected writer (`appcontainer_grants`; `appcontainer_acl` is the writer and nothing builds it)
+put it there.
 
 Every native part comes in through the constructor. A missing one refuses, and every error of one
 is `IsolationUnavailable`, so a sweep never sees a raw one.
