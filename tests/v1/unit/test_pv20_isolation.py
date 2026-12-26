@@ -1874,6 +1874,9 @@ ACL_APIS = ('SetNamedSecurityInfo', 'SetSecurityInfo', 'SetFileSecurity',
             'SetSecurityObject', 'SetUserObjectSecurity', 'SetServiceObjectSecurity')
 PROFILE_APIS = ('CreateAppContainerProfile', 'DeleteAppContainerProfile')
 ISOLATION = 'archeus/node/isolation.py'
+#: The one exception to the rule against access list writes (owner Q504): this one file may name
+#: these calls and no other one of `ACL_APIS`, and no ACL tool
+ACL_ALLOWED = {'archeus/node/appcontainer_acl.py': ('SetSecurityInfo',)}
 #: Where the profile APIs may appear: exact file, and exact function or module-level
 #: name. The `win32_appcontainer` table is a name-only binding dict (ADR-0054 open point 5,
 #: design doc line 109); the probes' `native_bindings` creates and deletes their own
@@ -1916,7 +1919,8 @@ def _boundary_violations(tree, rel):
         else:
             continue
         where = (rel, getattr(n, 'lineno', 0), text)
-        if ACL_TOOL.search(' %s ' % text) or any(api in text for api in ACL_APIS):
+        if ACL_TOOL.search(' %s ' % text) or (any(api in text for api in ACL_APIS)
+                                              and text not in ACL_ALLOWED.get(rel, ())):
             out.append(where)
         elif any(api in text for api in PROFILE_APIS):
             # the ctypes binding itself (`_X = _f(userenv, 'X', ...)`) is not a call
@@ -2190,6 +2194,20 @@ class TestPhaseAContainment:
     ])
     def test_the_static_gate_sees_each_kind_of_mutation(self, snippet, rel):
         assert _boundary_violations(ast.parse(snippet), rel)
+
+    def test_one_module_may_set_an_access_list_and_no_second_one(self):
+        allowed = 'archeus/node/appcontainer_acl.py'
+        assert list(ACL_ALLOWED) == [allowed]
+        tree = ast.parse("SIGNATURES = {'advapi32': {'SetSecurityInfo': ([], 0)}}\n"
+                         'def f(api):\n    api.SetSecurityInfo(h)\n')
+        assert _boundary_violations(tree, allowed) == []
+        for other in (ISOLATION, 'archeus/node/appcontainer_grants.py',
+                      'archeus/node/appcontainer_native.py', 'archeus/node/appcontainer_acl2.py'):
+            assert [v[2] for v in _boundary_violations(tree, other)] == ['SetSecurityInfo'] * 2
+        for snippet in ('api.SetNamedSecurityInfoW(p)', 'api.SetKernelObjectSecurity(h)',
+                        'api.TreeSetNamedSecurityInfoW(p)', 'import win32security',
+                        "subprocess.run(['icacls', p])", "run('Set-Acl x')"):
+            assert _boundary_violations(ast.parse(snippet), allowed), snippet
 
     def test_the_static_gate_allows_only_the_derived_profile_calls(self):
         ok = ("_DeleteAppContainerProfile = _f(userenv, 'DeleteAppContainerProfile', None, [])\n"

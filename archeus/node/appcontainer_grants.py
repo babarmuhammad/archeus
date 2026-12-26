@@ -1,25 +1,25 @@
 """The access entries of a protected run: what may be granted, a log written before each
 write, and the removal of exactly what was logged. Nothing here writes an access list.
 
-The writer is a constructor argument and no production one exists. Its two calls,
-`apply(path, sid, access)` and `remove(path, sid)`, must both be harmless when repeated, and
-`remove` when there is nothing to remove: a crash leaves the log naming an entry that may or
-may not have been written.
+The writer is a constructor argument (`appcontainer_acl.AclWriter`; nothing in the product builds
+one). `open(path)` and `find(identity, near)` give an open folder with `id`, `path`,
+`grant(sid, access)` and `revoke(sid, again=)`, all harmless when repeated: a crash leaves the log
+naming an entry that may or may not have been written.
 
 The log, one file per principal beside the journals, is Core's only memory of what to remove.
 The isolation record's `planned` and `applied` are never read for it, and a log is found by its
-name, with or without a record.
+name, with or without a record. A row holds the folder's file system identity and removal goes by
+it, so a renamed folder is still cleared; one that cannot be found keeps its row and is reported.
 
-What this does not hold, and the real writer must: links are looked for before the writer is
-called, not while it works; a folder no longer at its logged path counts as gone, also when it was
-only renamed; two principals change the shared stage's list without excluding each other.
+One principal's log, and one folder's list, is changed by one caller at a time, across every Core
+on this home, and no wait for that is longer than `LOCK_WAIT_S`.
 """
+import contextlib
 import json
 import os
-import stat
-import threading
+import re
 
-from claude_sessions import config
+from claude_sessions import config, proc
 
 from ..infra import jsonstrict
 from ..infra.paths import PRIVATE_DIR, VERIFY_KEY, ExecPaths, VerifyPaths, runtime_dir
@@ -32,14 +32,38 @@ SUFFIX = '.grants'
 #: the SID of an app container. The two SIDs under it that mean every one of them are refused
 PACKAGE_PREFIX = 'S-1-15-2-'
 
-_LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+#: how long a caller waits for a log or a folder another caller has
+LOCK_WAIT_S = 10.0
+_IDENTITY = re.compile(r'[0-9a-f]{16}-[0-9a-f]{32}\Z')
 
 
-def _lock(path):
-    """One per log file, for every `GrantLog` of this process. It is the innermost lock: under
-    it only the file is read and written and the writer is called, never `Isolation`."""
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(os.path.normcase(path), threading.Lock())
+@contextlib.contextmanager
+def _locked(path):
+    """A claim file every Core on this home sees. Taken log first, folder second; under them
+    only the log is read and written and the writer is called, never `Isolation`."""
+    claim = proc.file_lock(path, wait=LOCK_WAIT_S)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        claim.__enter__()
+    except TimeoutError as err:
+        raise IsolationUnavailable('grant_busy', path) from err
+    except OSError as err:
+        raise IsolationUnavailable('grant_log', str(err)) from err
+    try:            # what the caller raises inside stays what it is
+        yield
+    finally:
+        claim.__exit__(None, None, None)
+
+
+def _flush(path):
+    """Flushed under its own name: the rename is to be on disk before the entry it names."""
+    for target, flags in ((path, os.O_RDWR), (os.path.dirname(path), os.O_RDONLY)):
+        if target == path or os.name != 'nt':       # Windows opens no folder this way
+            fd = os.open(target, flags)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
 
 
 def _stem(key):
@@ -62,11 +86,12 @@ def _named(path, access, own):
     path = mxc._path(path)
     if access not in ACCESSES:
         raise mxc.MxcUnavailable('access %r' % (access,))
-    if any(mxc._within(path, folder) for folder in own):
+    # spelled as Core made it: whether another case names the same folder is the file system's
+    # to say, so none is taken for it
+    if any(path == f or path.startswith(f + os.sep) for f in map(os.path.normpath, own)):
         return path, False
     # a stage is shared by every execution, so none may write it
-    if access != 'rx' or os.path.normcase(os.path.dirname(path)) != \
-            os.path.normcase(runtime_dir()):
+    if access != 'rx' or os.path.dirname(path) != os.path.normpath(runtime_dir()):
         raise mxc.MxcUnavailable('not a folder Core made for this run')
     return path, True
 
@@ -84,25 +109,6 @@ def _grantable(path, access, own):
     return path
 
 
-def _standing(path):
-    """True when a folder stands at *path*, False when nothing does. A link seen at it or above
-    it refuses: a removal through one would reach somewhere else. A file there refuses too: only
-    folders are granted, so what became of the entry is not known and its row stays."""
-    chain = [path]
-    while os.path.dirname(chain[-1]) != chain[-1]:
-        chain.append(os.path.dirname(chain[-1]))
-    for step in reversed(chain):
-        try:
-            info = os.lstat(step)
-        except (FileNotFoundError, NotADirectoryError):
-            return False
-        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-            raise IsolationUnavailable('grant_link', 'a link at %s' % step)
-    if not stat.S_ISDIR(info.st_mode):
-        raise IsolationUnavailable('grant_file', 'no folder but a file at %s' % path)
-    return True
-
-
 class GrantLog:
     def __init__(self, root, writer=None, *, derive=None):
         self.root, self.writer, self.derive = root, writer, derive
@@ -113,54 +119,64 @@ class GrantLog:
         if self.writer is None or self.root is None:
             raise IsolationUnavailable('grant_writer', 'nothing here writes access entries')
         own = _own_folders(key)
-        with _lock(self._file(key)):
+        with _locked(self._file(key) + '.lock'):
             # once each: the one stage stands in two rows
             wanted = dict.fromkeys((_grantable(g.path, g.access, own), g.access) for g in grants)
             rows = self._read(key, sid)
             for path, access in wanted:
-                row = {'path': path, 'access': access}
-                if row not in rows:
-                    rows.append(row)
-                    self._write(key, sid, rows)
-                    # an atomic write also answers True when another one replaced it
-                    if self._read(key, sid) != rows:
-                        raise IsolationUnavailable('grant_log', 'the row did not land')
                 try:
-                    self.writer.apply(row['path'], sid, row['access'])
+                    with self.writer.open(path) as folder, self._held(folder):
+                        row = {'path': path, 'access': access, 'id': folder.id}
+                        if row not in rows:
+                            rows.append(row)
+                            self._write(key, sid, rows)
+                            # an atomic write also answers True when another one replaced it
+                            if self._read(key, sid) != rows:
+                                raise IsolationUnavailable('grant_log', 'the row did not land')
+                        folder.grant(sid, access)
                 except IsolationUnavailable:
                     raise
                 except Exception as err:
-                    raise IsolationUnavailable('grant_write',
-                                               '%s: %s' % (row['path'], err)) from err
+                    raise IsolationUnavailable('grant_write', '%s: %s' % (path, err)) from err
 
     def remove(self, key, sid):
-        """Exactly the logged (path, *sid*), each crossed off once it is gone. One that cannot
-        be removed keeps its row, the others are still tried and it raises at the end; a log
-        that cannot be rewritten ends the call at once."""
+        """This *sid*'s entry off every logged folder, found by identity, each crossed off once
+        it is gone. One that cannot be removed keeps its row, the others are still tried and it
+        raises at the end; a log that cannot be rewritten ends the call at once."""
         self._require_container(key, sid)
         if self.root is None:
             return
-        with _lock(self._file(key)):
+        with _locked(self._file(key) + '.lock'):
             rows, kept = self._read(key, sid), []
-            for path in dict.fromkeys(row['path'] for row in rows):
+            for ident in dict.fromkeys(row['id'] for row in rows):
+                logged = [row['path'] for row in rows if row['id'] == ident]
                 try:
-                    if _standing(path):
-                        if self.writer is None:
-                            raise IsolationUnavailable('grant_writer',
-                                                       'nothing here removes access entries')
-                        self.writer.remove(path, sid)
+                    self._remove_one(ident, sid, logged)
+                except IsolationUnavailable as err:
+                    kept.append((err.reason, '%s: %s' % (logged[0], err.detail)))
+                except mxc.MxcUnavailable as err:
+                    # what a removal reaches through a link made while the run worked is unknown
+                    kept.append(('grant_scan', str(err)))
                 except Exception as err:
-                    kept.append(err)
-                    continue
-                rows = [row for row in rows if row['path'] != path]
-                self._write(key, sid, rows)
+                    kept.append(('grant_remove', '%s: %s' % (logged[0], err)))
+                else:
+                    rows = [row for row in rows if row['id'] != ident]
+                    self._write(key, sid, rows)
             if not rows and self.stands(key):       # one that named nothing
                 self._write(key, sid, rows)
         if kept:
-            first = kept[0]
-            raise IsolationUnavailable(
-                first.reason if isinstance(first, IsolationUnavailable) else 'grant_remove',
-                ' | '.join(map(str, kept))) from first
+            raise IsolationUnavailable(kept[0][0], ' | '.join(why for _, why in kept))
+
+    def _remove_one(self, ident, sid, logged):
+        if self.writer is None:
+            raise IsolationUnavailable('grant_writer', 'nothing here removes access entries')
+        with self.writer.find(ident, self.root) as folder, self._held(folder):
+            mxc.scan_grant(folder.path)
+            folder.revoke(sid, again=folder.path in logged)
+
+    def _held(self, folder):
+        """The folder's list to this caller alone: the shared stage is every run's."""
+        return _locked(os.path.join(self.root, folder.id + '.lock'))
 
     def stands(self, key):
         """Is there a log for this principal? Only "no such file" says there is none."""
@@ -218,7 +234,7 @@ class GrantLog:
             own = _own_folders(key)
             for row in d['entries']:
                 # what could not be granted is not removed either: the writer touches neither
-                if set(row) != {'path', 'access'} \
+                if set(row) != {'path', 'access', 'id'} or not _IDENTITY.match(row['id']) \
                         or _named(row['path'], row['access'], own)[0] != row['path']:
                     raise ValueError('not an entry: %r' % (row,))
             return d['entries']
@@ -232,7 +248,9 @@ class GrantLog:
         try:
             if not rows:
                 os.remove(path)
-            elif not config.write_json_atomic(path, {'sid': sid, 'entries': rows}, mode=0o600):
+            elif config.write_json_atomic(path, {'sid': sid, 'entries': rows}, mode=0o600):
+                _flush(path)
+            else:
                 raise OSError('could not write %s' % path)
         except OSError as err:
             raise IsolationUnavailable('grant_log', str(err)) from err
