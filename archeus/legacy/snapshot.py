@@ -69,17 +69,27 @@ def _read(path, log):
     return None
 
 
-def _keep(item, path, entry):
+def _resolved(folder):
+    return os.path.realpath(inventory._long(folder))
+
+
+def _keep(item, path, entry, root):
     """Fill *item* from the file at *path*, storing what is copied."""
     name, category = entry['store'], entry['category']
 
     def left(classification, reason, **more):
         item.update(classification=classification, reason=reason, **more)
 
+    def left_its_folder():
+        # a folder above the file may have become a link since the walk
+        return not inventory._within(_resolved(os.path.dirname(path)), root)
+
     def reference(reason):
         got = inventory._digest(path)
         if got is None:
             return left('excluded', 'it kept changing', status=CHANGED)
+        if left_its_folder():
+            return left('excluded', 'its folder now leads outside the source', status=CHANGED)
         st, sha = got
         left('reference-only', reason, size=st.st_size, mtime_ns=st.st_mtime_ns, sha256=sha)
 
@@ -90,6 +100,8 @@ def _keep(item, path, entry):
         if got is None:
             return left('excluded', 'it kept changing', status=CHANGED)
         st, data = got
+        if left_its_folder():
+            return left('excluded', 'its folder now leads outside the source', status=CHANGED)
         if data is None:
             return reference('over the %d byte copy limit' % COPY_MAX)
         out, where, reason = secrets.clean(data, settings=name == 'settings')
@@ -113,7 +125,7 @@ def _keep(item, path, entry):
         item['pieces'] = [{'kind': k, 'at': at, 'blob': store.put(b)} for k, at, b in pieces]
 
 
-def _item(kind, base, entry):
+def _item(kind, base, root, entry):
     item = {k: entry[k] for k in ('root', 'path', 'store', 'category', 'format', 'status')}
     category, status = entry['category'], entry['status']
     looked = {k: entry[k] for k in ('size', 'mtime_ns') if k in entry}
@@ -125,7 +137,7 @@ def _item(kind, base, entry):
     elif entry['format'] == 'folder' or not sources.classify(kind, entry['path'])[2]:
         item.update(looked, classification='reference-only', reason='category D')
     else:
-        _keep(item, os.path.join(base, *entry['path'].split('/')), entry)
+        _keep(item, os.path.join(base, *entry['path'].split('/')), entry, root)
     return item
 
 
@@ -161,7 +173,8 @@ def take(home, projects):
     where = {r[0]: (r[1], r[2]) for r in roots}
     listed = [dict(r, path=redact(r['path']), at=where[r['id']][1]) for r in listed]
     try:
-        items = [_item(*where[e['root']], e) for e in entries]
+        real = {rid: _resolved(base) for rid, (_kind, base) in where.items()}
+        items = [_item(*where[e['root']], real[e['root']], e) for e in entries]
         _name_safely(items)
         if not all(store.intact(sha) for sha in _blobs(items)):
             raise Failed('a copy did not read back from the store as it was written')

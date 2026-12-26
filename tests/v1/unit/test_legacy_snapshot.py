@@ -16,6 +16,7 @@ from archeus.cli import main as cli
 from archeus.infra.artifacts import store
 from archeus.legacy import inventory, secrets, snapshot
 from v1.legacy_home import FAKE_KEY, HOME_FILES, LegacyHome, write
+from v1.unit.test_legacy_inventory import link
 from v1.unit.test_legacy_secrets import BEARER, PEM, PLAIN, TOKEN
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -552,3 +553,24 @@ def test_a_growing_log_with_no_whole_line_is_not_stored_empty(legacy, capsys, mo
     item = items(take(legacy, capsys)[1])[log]
     assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
     assert 'blob' not in item
+
+
+@pytest.mark.parametrize('name', ('notes/sub/n.md', 'docs/sub/n.md'))       # copied, and only hashed
+def test_a_folder_swapped_for_a_link_after_the_walk_is_not_followed_out(name, legacy, capsys,
+                                                                        monkeypatch):
+    path = at(legacy, *name.split('/'), project=0)
+    write(path, b'inside')
+    outside = os.path.join(legacy.root, 'elsewhere')
+    write(os.path.join(outside, 'n.md'), b'outside the source')
+    real = inventory.scan
+
+    def scan(*a):
+        got = real(*a)
+        shutil.rmtree(os.path.dirname(path))
+        link(outside, os.path.dirname(path))
+        return got
+    monkeypatch.setattr(inventory, 'scan', scan)
+    item = items(take(legacy, capsys)[1])[path]
+    assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
+    assert not {'blob', 'sha256'} & set(item)
+    assert not store.intact(hashed(b'outside the source'))
