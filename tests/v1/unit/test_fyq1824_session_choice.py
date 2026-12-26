@@ -11,7 +11,7 @@ ALL_HOLD = {
     'failed_attempts': 1, 'previous_failed': True,
     'isolated': False, 'previous_isolated': False,
     'harness': ('claude_code', 'claude_code'), 'account': ('acc_1', 'acc_1'),
-    'home': ('/h', '/h'), 'model': ('opus', 'opus'), 'served_other': False,
+    'home': ('/h', '/h'), 'model': ('opus', 'opus'), 'served_known': True, 'served_other': False, 'deleted': False,
     'effort': ('high', 'high'), 'permission': ('sha', 'sha'), 'folder': ('/w', '/w'),
     'pressure': 0.4, 'age_s': 60.0, 'can_resume': True, 'session': 's1', 'held': False,
 }
@@ -36,6 +36,14 @@ def test_when_every_condition_holds_the_session_is_kept():
     ({'harness': ('claude_code', 'codex')}, 'harness_changed'),
     ({'account': ('acc_1', 'acc_2')}, 'account_changed'),
     ({'home': ('/h', '/other')}, 'account_changed'),
+    # unknown means fresh: None on either side, or on both
+    ({'harness': (None, None)}, 'harness_changed'),
+    ({'home': (None, None)}, 'account_changed'),
+    ({'home': (None, '/h')}, 'account_changed'),
+    ({'permission': (None, None)}, 'permission_changed'),
+    ({'permission': ('sha', None)}, 'permission_changed'),
+    ({'served_known': False}, 'model_unknown'),
+    ({'deleted': True}, 'session_deleted'),
     ({'model': ('opus', 'sonnet')}, 'model_changed'),
     ({'served_other': True}, 'model_changed'),
     ({'effort': ('high', 'low')}, 'effort_changed'),
@@ -53,6 +61,11 @@ def test_when_every_condition_holds_the_session_is_kept():
 ])
 def test_one_condition_that_does_not_hold_starts_fresh_and_is_named(change, condition):
     assert S.decide(dict(ALL_HOLD, **change)) == (False, condition)
+
+
+@pytest.mark.parametrize('name', ['account', 'model', 'effort'])
+def test_the_tools_own_is_a_value_not_an_unknown(name):
+    assert S.decide(dict(ALL_HOLD, **{name: (None, None)}))[0]
 
 
 def test_every_condition_has_words_and_the_words_say_which_way_it_went():

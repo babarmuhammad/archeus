@@ -152,13 +152,19 @@ starts, under **Set routing preferences…** (a project has the same choice unde
   loads are the same;
 - the session was measured and is less than half full;
 - the attempt ended less than five minutes ago;
-- the attempt is not isolated, the task does not itself check work, and nobody
-  else holds that session.
+- the attempt is not isolated and the task does not itself check work;
+- Archeus has no record of you holding that conversation, or of it being
+  deleted. It only knows the sessions it has on record, not a conversation you
+  opened outside Archeus.
 
 If anything is unknown, the attempt starts fresh. A mission with no project
-always does, because each attempt gets its own folder. If a kept session cannot
-be resumed, the next attempt starts fresh with a summary of the earlier one,
-and the failed resume does not use up an attempt.
+always does, because each attempt gets its own folder.
+
+A resume has failed when the kept session cannot be used, or its process ends
+with an error before doing any work. The next attempt then starts fresh with a
+summary of the earlier one, and the failed one is not counted against the
+task's attempts. A usage limit or a sign-in failure is not a failed resume and
+is handled as for any other attempt.
 
 The **Trace** tab says for each attempt whether the session was kept, and why.
 

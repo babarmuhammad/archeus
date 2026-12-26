@@ -2,12 +2,18 @@
 the kept session or a fresh one, the recorded reason, and the fallback of clause 6."""
 
 import time
+from dataclasses import replace
 
 import pytest
 
-from archeus.core.application import commands, executions as X, resources, sessions, trace, world
+from archeus.core.application import (cleanup, commands, executions as X, resources,
+                                      sessions, trace, world)
+from archeus.core.application.errors import Conflict
 from archeus.core.domain import entities
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
 from archeus.harnesses import base
+from archeus.harnesses.claude_code import adapter as claude
 from archeus.infra.db import rows
 
 from v1.integration.test_context_capacity import USAGE, _git_project, _ready_in
@@ -15,13 +21,19 @@ from v1.integration.test_execution import DONE, Rig
 from v1.integration.test_policy import task
 
 SESSION = lambda **kw: dict({'emit': {'type': 'session', 'session_id': 's1'}}, **kw)  # noqa: E731
+#: which model answered, as a real harness reports it: without it nothing is kept
+SERVED = {'emit': {'type': 'model', 'model': 'fake-small fake-large'}}
 
 
 @pytest.fixture
-def x(db):
+def x(db, tmp_path):
     rig = Rig(db)
     rig.started = []
     fake = rig.registry.get('fake')
+    # a real harness names its account's home and inventories its settings; without
+    # either, what would be kept is unknown
+    fake.default_account = lambda: base.default_ref('fake', str(tmp_path / 'home'))
+    fake.inventory = lambda spec, isolated=False: {'sources': []}
     real = fake.start
 
     def start(spec, **kw):
@@ -38,7 +50,7 @@ def _execs(x, mid):
 
 def _mission(x, tmp_path, prefs=None, *steps, attempts=2):
     _root, pid = _git_project(x, tmp_path)
-    x.scenarios['t1'] = list(steps) or [SESSION(), USAGE(20000), DONE]
+    x.scenarios['t1'] = list(steps) or [SESSION(), SERVED, USAGE(20000), DONE]
     mid = _ready_in(x, pid, task('t1', 'write_repo', max_attempts=attempts))
     if prefs is not None:
         x.do(resources.set_mission_resources, who=x.user, mission_id=mid, preferences=prefs)
@@ -102,7 +114,7 @@ def test_a_session_a_person_holds_too_is_not_kept(x, tmp_path):
 
 def test_a_resume_that_fails_is_uncharged_and_the_next_one_is_fresh_with_the_checkpoint(
         x, tmp_path):
-    mid = _mission(x, tmp_path, None, SESSION(), USAGE(20000, attempt=1),
+    mid = _mission(x, tmp_path, None, SESSION(), SERVED, USAGE(20000, attempt=1),
                    {'exit': 1, 'resumed': True}, DONE)
     _fail_check(x, mid)
     third = _attempt(x, mid, 3)
@@ -123,7 +135,7 @@ def test_a_harness_that_refuses_the_resume_is_the_same_fallback_not_a_spawn_fail
 
     def start(spec, **kw):
         if spec.resume_ref:
-            raise base.SpawnFailed('no such session')
+            raise base.ResumeRefused('no such session')
         return real(spec, **kw)
     fake.start = start
     mid = _mission(x, tmp_path)
@@ -142,7 +154,8 @@ def test_a_kept_process_that_dies_without_a_word_is_uncharged_too(x, tmp_path):
     second = _execs(x, mid)[1]
     kw = dict(who=x.system, execution_id=second.id)
     x.do(X.prepare_process, token_digest='0' * 64, workdir=_execs(x, mid)[0].workdir,
-         branch=_execs(x, mid)[0].branch, process_seq=1, isolated=False, can_resume=True, **kw)
+         branch=_execs(x, mid)[0].branch, process_seq=1, isolated=False, can_resume=True,
+         inventory_sha256=_execs(x, mid)[0].inventory_sha256, inventory_size=1, **kw)
     x.do(X.record_process, pid=1, create_time=1.0, process_seq=1, **kw)
     x.do(X.record_end, exit_code=1, output=False, **kw)
     got = x.state(second.id)
@@ -198,11 +211,203 @@ def test_the_command_line_shows_and_sets_it_and_keeps_the_other_preferences(tc, 
 
 def test_another_task_never_takes_the_session_of_the_one_before_it(x, tmp_path):
     _root, pid = _git_project(x, tmp_path)
-    x.scenarios['t1'] = x.scenarios['t2'] = [SESSION(), USAGE(20000), DONE]
+    x.scenarios['t1'] = x.scenarios['t2'] = [SESSION(), SERVED, USAGE(20000), DONE]
     mid = _ready_in(x, pid, task('t1', 'write_repo'),
                     task('t2', 'write_repo', depends_on=['t1']))
     second = x.drive(mid, lambda: next((e for e in _execs(x, mid)
                                         if e.task_id == x.task_of(mid, 't2').id
                                         and e.state == 'ENDED_OK'), None))
     assert second.session_choice == {'kept': False, 'condition': 'first_attempt', 'from': None}
+    assert all(s.resume_ref is None for s in x.started)
+
+
+# ── after the review ────────────────────────────────────────────────────────
+
+#: what the Claude adapter makes of a resume it refuses
+REFUSED = claude._ERR['error_during_execution']
+
+
+def test_the_error_claude_gives_a_refused_resume_is_a_failed_resume(x, tmp_path, monkeypatch):
+    mid = _mission(x, tmp_path, None, SESSION(), SERVED, USAGE(20000, attempt=1),
+                   {'emit': {'type': 'error', 'kind': REFUSED}, 'resumed': True},
+                   {'exit': 1, 'resumed': True}, DONE)
+    _fail_check(x, mid)
+    third = _attempt(x, mid, 3)
+    second = _execs(x, mid)[1]
+    assert (second.failure, second.stop_reason, second.charged) == (
+        'resource', 'resume_failed', False)
+    assert third.session_choice['condition'] == 'resume_failed'
+    assert 'Derived by Archeus at event' in x.started[2].prompt
+    # and it says nothing about the account that ran it
+    aid = x.do(resources.register_account, who=x.user, harness_id='fake', label='a',
+               auth_kind='api_key', home_ref=str(tmp_path / 'acc'),
+               auth={'ok': True, 'detail': ''})['id']
+    _set(x, entities.Execution, second.id, account_id=aid)
+    monkeypatch.setattr(X, 'STORM', 1)
+    assert x.do(X.accounts_tick, who=x.system)['moved'] == []
+
+
+def _set(x, cls, entity_id, **fields):
+    def change(tx, actor):
+        tx.update(cls, entity_id, fields, actor=actor)
+        kind, payload = (
+            ('session.delete_requested', {}) if cls is entities.Session else
+            ('execution.progress', {'offset': 0, 'events': 0, 'last': [], 'usage': None}))
+        tx.append(new_event(kind, Ref(cls.__name__.lower(), entity_id), actor, payload=payload))
+    x.do(change, who=x.system)
+
+
+def _dispatched(x, tmp_path):
+    """(mid, first, second): attempt 2 dispatched and the manager not passed."""
+    mid = _mission(x, tmp_path)
+    _fail_check(x, mid)
+    while len(_execs(x, mid)) < 2:
+        assert x.engine.step(mid)['changed']
+    return (mid, *_execs(x, mid))
+
+
+def _prepare(x, first, second, **over):
+    kw = dict(token_digest='0' * 64, workdir=first.workdir, branch=first.branch, process_seq=1,
+              isolated=False, can_resume=True, inventory_sha256=first.inventory_sha256,
+              inventory_size=1)
+    out = x.do(X.prepare_process, who=x.system, execution_id=second.id, **dict(kw, **over))
+    return out, x.state(second.id).session_choice['condition']
+
+
+def _run(x, second):
+    x.do(X.record_process, who=x.system, execution_id=second.id, pid=1, create_time=1.0,
+         process_seq=1)
+
+
+def _other_previous(x, first, monkeypatch):
+    """The attempt before is not the one a check failed."""
+    other = replace(first, id='exe_00000000000000000000000000')
+    monkeypatch.setattr(X, 'previous_attempt', lambda tx, e: other)
+
+
+#: (stored fact changed, what prepare_process is given, the condition it must name)
+FACTS = {
+    'as_it_is': (None, {}, 'first_correction'),
+    'failed_check_of_another': (_other_previous, {}, 'no_failed_check'),
+    'isolated_now': (None, {'isolated': True}, 'isolated'),
+    'isolated_before': (lambda x, f: _set(x, entities.Execution, f.id, isolated=True), {},
+                        'isolated'),
+    'other_settings': (None, {'inventory_sha256': 'a' * 64}, 'permission_changed'),
+    'settings_unknown': (None, {'inventory_sha256': None}, 'permission_changed'),
+    'home_unknown': (lambda x, f: _set(x, entities.Execution, f.id, route_decision_id=None), {},
+                     'account_changed'),
+    'model_never_observed': (lambda x, f: _set(x, entities.Execution, f.id,
+                                               served_level='REQUESTED'), {}, 'model_unknown'),
+    'another_model_served': (lambda x, f: _set(x, entities.Execution, f.id, model='opus',
+                                               served_model='claude-sonnet-x'), {},
+                             'model_changed'),
+    'harness_cannot_resume': (None, {'can_resume': False}, 'cannot_resume'),
+}
+
+
+@pytest.mark.parametrize('name', list(FACTS))
+def test_the_facts_core_gathers_reach_the_decision(x, tmp_path, name, monkeypatch):
+    change, over, condition = FACTS[name]
+    _mid, first, second = _dispatched(x, tmp_path)
+    if change is _other_previous:
+        change(x, first, monkeypatch)
+    elif change:
+        change(x, first)
+    if name == 'another_model_served':
+        _set(x, entities.Execution, second.id, model='opus')
+    assert _prepare(x, first, second, **over)[1] == condition
+
+
+@pytest.mark.parametrize('work', ['hook', 'pressure', 'usage'])
+def test_a_kept_process_that_did_work_and_failed_is_charged(x, tmp_path, work):
+    _mid, first, second = _dispatched(x, tmp_path)
+    assert _prepare(x, first, second)[1] == 'first_correction'
+    _run(x, second)
+    if work == 'hook':
+        _set(x, entities.Execution, second.id, hook_seq=1)
+    x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=1,
+         usage={'output_tokens': 5} if work == 'usage' else None) if work != 'pressure' else (
+        x.do(X.record_progress, who=x.system, execution_id=second.id, offset=1, events=1,
+             pressure=0.2),
+        x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=1))
+    got = x.state(second.id)
+    assert (got.stop_reason, got.charged) == (None, True)
+
+
+def test_an_exit_0_that_reports_a_task_failure_is_not_a_failed_resume(x, tmp_path):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _prepare(x, first, second)
+    _run(x, second)
+    x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=0, failure='task')
+    assert x.state(second.id).stop_reason is None
+
+
+def test_a_spawn_failure_that_is_not_the_resume_stays_a_spawn_failure(x, tmp_path):
+    fake = x.registry.get('fake')
+    real = fake.start
+
+    def start(spec, **kw):
+        if spec.resume_ref:
+            raise base.SpawnFailed('no program')
+        return real(spec, **kw)
+    fake.start = start
+    mid = _mission(x, tmp_path)
+    _fail_check(x, mid)
+    third = _attempt(x, mid, 3)
+    second = _execs(x, mid)[1]
+    assert (second.stop_reason, second.charged) == ('spawn', False)
+    assert third.session_choice['condition'] == 'not_ended_normally'
+
+
+def _session_of(x, first):
+    return next(s for s in x.all(entities.Session) if s.execution_id == first.id)
+
+
+def _version(x, sid):
+    with x.db.read() as r:
+        return rows.get(r, entities.Session, sid).version
+
+
+def _delete(x, sid):
+    return x.do(sessions.request_delete, who=x.user, session_id=sid,
+                expected_version=_version(x, sid))
+
+
+def test_the_conversation_a_kept_attempt_holds_cannot_be_deleted_or_cleaned(x, tmp_path):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _prepare(x, first, second)
+    assert x.state(second.id).adapter_state['session'] == 's1'
+    with pytest.raises(Conflict):
+        _delete(x, _session_of(x, first).id)
+    _set(x, entities.Execution, first.id, adapter_state=None)
+    _set(x, entities.Session, _session_of(x, first).id, provider_session_ref=None)
+    assert 's1' in cleanup._recorded(x.db)          # named by the kept attempt alone
+
+
+@pytest.mark.parametrize('field', ['deleted_at', 'deleting_at'])
+def test_a_conversation_deleted_or_being_deleted_is_not_kept(x, tmp_path, field):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _set(x, entities.Session, _session_of(x, first).id, **{field: '2026-01-01T00:00:00Z'})
+    out, condition = _prepare(x, first, second)
+    assert (condition, out['resume_ref']) == ('session_deleted', None)
+
+
+def test_the_session_recorded_early_is_not_taken_for_a_reported_one(x, tmp_path):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _prepare(x, first, second)
+    _run(x, second)
+    x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=1)
+    assert x.state(second.id).stop_reason == 'resume_failed'
+    assert _session_of(x, second).provider_session_ref is None
+
+
+def test_a_replanned_task_starts_fresh(x, tmp_path):
+    mid = _mission(x, tmp_path, attempts=1)
+    old = x.task_of(mid).id
+    _fail_check(x, mid)
+    x.drive(mid, lambda: x.m(mid).state == 'REPLANNING')
+    x.propose(mid, task('t1', 'write_repo'))
+    new = x.drive(mid, lambda: next((e for e in _execs(x, mid)
+                                     if e.task_id != old and e.state == 'ENDED_OK'), None))
+    assert new.session_choice == {'kept': False, 'condition': 'first_attempt', 'from': None}
     assert all(s.resume_ref is None for s in x.started)

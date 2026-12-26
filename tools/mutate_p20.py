@@ -807,8 +807,10 @@ MUTATIONS = [
      [XU + 'test_O7_a_start_ends_the_streak_other_ends_do_not_count_and_a_later_intent_is_the_trial']),
     ('Q150', 'AlreadySpawned is counted as a failed start (M2)', [(MGR,
      "                     stop_reason='binding' if isinstance(err, base.AlreadySpawned)\n"
-     "                     else 'resume_failed' if kept else 'spawn')",
-     "                     stop_reason='resume_failed' if kept else 'spawn')")],
+     "                     else 'resume_failed' if kept and isinstance(err, base.ResumeRefused)\n"
+     "                     else 'spawn')",
+     "                     stop_reason='resume_failed' if kept and isinstance(err, base.ResumeRefused)\n"
+     "                     else 'spawn')")],
      [SB + 'test_T106r1_already_spawned_goes_to_reconciliation_not_to_the_breaker']),
     ('Q151', "the streak reads the harness's whole history", [(EXE,
      "    for x in newest_first:", "    for x in list(newest_first):")],

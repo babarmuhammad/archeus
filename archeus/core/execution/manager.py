@@ -578,7 +578,8 @@ class ExecutionManager:
             self._revoke_broker(e, brk)
             self._do(X.refuse, execution_id=e.id, reason='the process did not start: %s' % err,
                      stop_reason='binding' if isinstance(err, base.AlreadySpawned)
-                     else 'resume_failed' if kept else 'spawn')
+                     else 'resume_failed' if kept and isinstance(err, base.ResumeRefused)
+                     else 'spawn')
             self._release_isolation(e)
             return True
         self._procs[e.id] = self._fresh(adapter, handle, seq, offset, None)

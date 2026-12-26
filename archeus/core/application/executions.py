@@ -385,7 +385,12 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
         kept, condition = session_choice.decide(facts)
         ref = facts['session'] if kept else None
         choice = {'kept': kept, 'condition': condition, 'from': facts['from']}
-        tx.update(entities.Execution, e.id, {'session_choice': choice}, actor=actor)
+        got = {'session_choice': choice}
+        if ref:
+            # named now, so nothing deletes the conversation while this attempt runs in
+            # it; marked, so it is not read as a session the process reported
+            got['adapter_state'] = {'session': ref, 'kept': True}
+        tx.update(entities.Execution, e.id, got, actor=actor)
     tx.update(entities.Execution, e.id, {'process_seq': process_seq, 'workdir': workdir,
                                          'branch': branch, 'hook_token_hash': token_digest,
                                          'broker_token_hash': broker_digest,
@@ -436,14 +441,12 @@ def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
     failed = {r.entity.execution_id
               for r in tx.where(entities.Verification, plan_id=t.plan_id)
               if r.entity.subject == Ref('task', t.id) and r.entity.state == 'FAILED'}
-    ref = p and (p.adapter_state or {}).get('session')
-    ref = ref if isinstance(ref, str) and ref else None
+    ref = p and _reported_session(p)
     ended, now = instants.instant(p and p.ended_at), instants.instant(tx.now)
+    named = [s for s in (r.entity for r in tx.where(entities.Session))
+             if ref and (s.provider_session_ref or '').casefold() == ref.casefold()]
     # a record a person holds of this conversation, or an attempt that already took it
-    held = bool(ref) and (any(
-        s.mode != 'headless' and not s.deleted_at
-        and (s.provider_session_ref or '').casefold() == ref.casefold()
-        for s in (r.entity for r in tx.where(entities.Session))) or any(
+    held = bool(ref) and (any(s.mode != 'headless' for s in named) or any(
         (x.entity.session_choice or {}).get('kept')
         and x.entity.session_choice['from'] == p.id and x.entity.id != e.id
         for x in tx.where(entities.Execution, task_id=e.task_id)))
@@ -461,8 +464,10 @@ def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
         'account': (old.account_id, e.account_id),
         'home': (home_of(tx, old), home_of(tx, e)),
         'model': (old.model, e.model),
-        'served_other': old.served_level in ('SERVED', 'BILLED')
-        and session_choice.served_other(old.model, old.served_model),
+        # REQUESTED says only what was asked for; a harness that answers is observed
+        'served_known': old.served_level in ('SERVED', 'BILLED'),
+        'served_other': session_choice.served_other(old.model, old.served_model),
+        'deleted': any(s.deleted_at or s.deleting_at for s in named),
         'effort': (old.effort, e.effort),
         # no execution is given a permission mode of its own: what it may do is what
         # its settings sources load, which the inventory records
@@ -470,6 +475,13 @@ def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
         'folder': (old.workdir, workdir), 'pressure': old.pressure,
         'age_s': (now - ended).total_seconds() if ended and now else None,
         'can_resume': can_resume, 'session': ref, 'held': held}
+
+
+def _reported_session(e):
+    """The provider session *e*'s own process named, or None."""
+    state = e.adapter_state or {}
+    ref = None if state.get('kept') else state.get('session')
+    return ref if isinstance(ref, str) and ref else None
 
 
 def _no_work(e, usage):
@@ -805,8 +817,10 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                        charged=e.stop_reason not in UNCHARGED, ended_at=_now_iso(),
                        hook_token_hash=None, broker_token_hash=None, **end))
         return _ended(tx, actor, e, usage, facts, usage_total)
-    dead = (not killed and not halted and failure in (None, 'task')
-            and (exit_code != 0 or failure == 'task') and _no_work(e, usage))
+    # whatever the adapter calls the error (Claude says 'resource' of a resume it refuses);
+    # a limit and a sign-in failure are the account's, and stay what they are
+    dead = (not killed and not halted and failure not in ('limit', 'auth')
+            and exit_code != 0 and _no_work(e, usage))
     if e.state == 'STARTING':
         if not output:
             return lost(tx, actor=actor, execution_id=e.id,
@@ -848,9 +862,8 @@ def _finish(tx, actor, e, facts, session_actor=None):
     from ..execution import checkpoint
     from . import sessions
     if e.process_seq >= 1 and e.session_id is None:
-        ref = (e.adapter_state or {}).get('session')
         sessions.headless_session(tx, actor=session_actor or actor, execution=e,
-                                  provider_session_ref=ref if isinstance(ref, str) else None)
+                                  provider_session_ref=_reported_session(e))
         e = lifecycle.load(tx, entities.Execution, e.id).entity
     if checkpoint.ran(e):
         checkpoint.derive(tx, actor=actor, execution=e, facts=facts)
@@ -1913,7 +1926,7 @@ def accounts_tick(tx, *, actor, now=None):
             continue
         errs = [_epoch(x.ended_at) for x in ended
                 if x.account_id == a.id and x.state == 'ENDED_ERROR'
-                and x.failure in ('resource', 'auth')]
+                and x.failure in ('resource', 'auth') and x.stop_reason != 'resume_failed']
         oks = [_epoch(x.ended_at) for x in ended
                if x.account_id == a.id and x.state == 'ENDED_OK']
         recent = [t for t in errs if t > now - STORM_WINDOW_S]

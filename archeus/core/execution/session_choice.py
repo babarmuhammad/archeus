@@ -29,16 +29,19 @@ _FRESH = (
      lambda f: f['failed_attempts'] != 1),
     ('isolated', 'an isolated attempt cannot open an earlier session',
      lambda f: f['isolated'] or f['previous_isolated'] is not False),
-    ('harness_changed', 'the tool changed', lambda f: _differs(f['harness'])),
-    ('account_changed', 'the account changed',
-     lambda f: _differs(f['account']) or _differs(f['home'])),
+    ('harness_changed', 'the tool changed', lambda f: _unsure(f['harness'])),
+    # for the account, the model and the effort None is a value: "the tool's own"
+    ('account_changed', 'the account or its folder changed, or is not known',
+     lambda f: _differs(f['account']) or _unsure(f['home'])),
+    ('model_unknown', 'which model answered was not observed',
+     lambda f: not f['served_known']),
     ('model_changed', 'the model changed, or the one served was not the one asked for',
      lambda f: _differs(f['model']) or f['served_other']),
     ('effort_changed', 'the effort changed', lambda f: _differs(f['effort'])),
     ('permission_changed', 'what the tool may load or do changed',
-     lambda f: _differs(f['permission'])),
+     lambda f: _unsure(f['permission'])),
     ('folder_changed', 'the working folder is another one',
-     lambda f: f['folder'][0] is None or _differs(f['folder'])),
+     lambda f: _unsure(f['folder'])),
     ('pressure_unknown', 'how full the session is was not measured',
      lambda f: f['pressure'] is None),
     ('pressure_high', 'the session is already half full or more',
@@ -49,6 +52,7 @@ _FRESH = (
      lambda f: f['age_s'] >= WARM_S),
     ('cannot_resume', 'the tool cannot resume a session', lambda f: not f['can_resume']),
     ('no_session', 'the attempt before reported no session', lambda f: not f['session']),
+    ('session_deleted', 'the conversation was deleted', lambda f: f['deleted']),
     ('session_in_use', 'the session is already in use elsewhere', lambda f: f['held']),
 )
 WHY = {name: why for name, why, _test in _FRESH}
@@ -56,6 +60,11 @@ WHY = {name: why for name, why, _test in _FRESH}
 
 def _differs(pair):
     return pair[0] != pair[1]
+
+
+def _unsure(pair):
+    """Changed, or not known on one side: for these None is not a value."""
+    return None in pair or _differs(pair)
 
 
 def decide(facts):
