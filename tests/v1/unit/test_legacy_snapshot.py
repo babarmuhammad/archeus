@@ -1,0 +1,367 @@
+"""`archeus migrate snapshot` (P22-H step H2): what must not be lost, copied once,
+exactly, without the secrets. Made-up homes and made-up keys only."""
+
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from archeus.cli import main as cli
+from archeus.infra.artifacts import store
+from archeus.legacy import inventory, snapshot
+from v1.legacy_home import FAKE_KEY, LegacyHome, write
+from v1.unit.test_legacy_secrets import BEARER, PEM, PLAIN, TOKEN
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+@pytest.fixture
+def legacy():
+    return LegacyHome()
+
+
+def args(legacy, what='snapshot'):
+    out = ['migrate', what, '--home', legacy.home]
+    for p in legacy.projects:
+        out += ['--project', p]
+    return out
+
+
+def take(legacy, capsys):
+    """(the sha the command printed, the manifest, what it said)"""
+    assert cli.main(args(legacy)) == 0
+    said = capsys.readouterr().out
+    sha = said.split()[1]
+    return sha, json.loads(store.get(sha)), said
+
+
+def items(manifest):
+    """{the file's own path: its item}"""
+    roots = {r['id']: r['at'] for r in manifest['roots']}
+    return {os.path.normpath(os.path.join(roots[i['root']], i['path'])): i
+            for i in manifest['items']}
+
+
+def read(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def at(legacy, *parts, project=None):
+    return os.path.normpath(os.path.join(legacy.home if project is None
+                                         else legacy.projects[project], *parts))
+
+
+def graph_of(legacy, project=0):
+    return at(legacy, '.archeus', 'memory', 'graph.json', project=project)
+
+
+def stored_snapshots():
+    found = []
+    for folder, _dirs, files in os.walk(store.root()):
+        for name in files:
+            data = read(os.path.join(folder, name))
+            if data.startswith(b'{') and b'"%s"' % snapshot.KIND.encode() in data:
+                found.append(name)
+    return found
+
+
+def test_a_and_b_are_copied_byte_for_byte_d_is_hashed_and_c_is_only_named(legacy, capsys):
+    before = legacy.state()
+    _sha, m, said = take(legacy, capsys)
+    assert legacy.state() == before
+    seen = set()
+    for path, item in items(m).items():
+        cat, cls = item['category'], item['classification']
+        seen.add((cat, cls))
+        if cat in ('A', 'B') and cls == 'copied':
+            assert store.get(item['blob']) == read(path), path
+            assert (item['sha256'], item['size']) == (item['blob'], len(read(path)))
+        else:
+            assert 'blob' not in item or cls == 'redacted', path
+        if cat in ('C', None):
+            assert cls == 'excluded' and 'sha256' not in item, path
+        if cat == 'C':
+            assert not {'size', 'mtime_ns'} & set(item), path
+        if cat == 'D':
+            assert cls == 'reference-only', path
+    assert {('A', 'copied'), ('B', 'copied'), ('D', 'reference-only'), ('C', 'excluded')} <= seen
+    assert {i['classification'] for i in m['items'] if i['store'] == 'settings'} == {
+        'redacted', 'reference-only'}                      # one parses, the made-up one does not
+    assert said.splitlines()[1].startswith('id %s' % m['id'])
+
+
+def test_no_login_file_and_no_unknown_file_is_opened(legacy, capsys):
+    opened, watching = [], [True]
+    sys.addaudithook(lambda event, a: watching[0] and event == 'open'
+                     and isinstance(a[0], str) and opened.append(a[0]))
+    real = inventory._open_read
+    try:
+        inventory._open_read = lambda p: opened.append(p) or real(p)
+        assert cli.main(args(legacy)) == 0
+    finally:
+        inventory._open_read, watching[0] = real, False
+    assert any(p.endswith('graph.json') for p in opened)
+    assert not {os.path.basename(p) for p in opened} & {
+        '.credentials.json', 'auth.json', 'work.json', '.claude.json', 'something-new.bin'}
+
+
+def plant(legacy):
+    """A key of each kind in every sort of file the snapshot reads."""
+    j = json.dumps
+    legacy.settings({'accounts': [{'name': 'work', 'dir': at(legacy, 'work-account')}],
+                     'provider_api_key': FAKE_KEY, 'otel_headers': 'h=' + PLAIN,
+                     'providers': [{'id': 'p', 'api_key': PLAIN,
+                                    'gateway_target_api_key': PLAIN}]})
+    write(at(legacy, '.claude', 'claudectl.json'), j({'omniroute_api_key': PLAIN}).encode())
+    write(at(legacy, '.claude', 'archeus.json.corrupt-20260101'), j({'api_key': PLAIN}).encode())
+    write(at(legacy, '.claude', '.credentials.json'), TOKEN.encode())
+    write(graph_of(legacy), j({'entities': [{'type': 'lesson', 'name': TOKEN, 'pem': PEM}],
+                               'relations': [['a', 'b', BEARER]]}).encode())
+    write(graph_of(legacy, 1), ('{"entities": [ "%s"' % TOKEN).encode())      # corrupt
+    write(at(legacy, '.archeus', 'memory', 'worklog.json', project=0),
+          ('[{"note": "\\u0067hp_%s"}, {"note": "%s\\n%s"}]'
+           % (TOKEN[4:], TOKEN[:12], TOKEN[12:])).encode())
+    write(at(legacy, '.archeus', 'plan-latest.md', project=0),
+          ('# plan\n%s\n%s\n%s\n' % (TOKEN[:12], TOKEN[12:], PEM)).encode())
+    write(at(legacy, '.archeus', 'session-log.md', project=0),
+          ('Authorization: %s\npassword=%s\n' % (BEARER, PLAIN)).encode())
+    write(at(legacy, 'CLAUDE.md', project=0),
+          ('<!-- ARCHEUS:KEEP -->\ntoken: %s\n' % TOKEN).encode())
+    write(at(legacy, '.archeus', 'bash-log.txt', project=0), TOKEN.encode())
+
+
+def test_no_planted_key_is_in_any_blob_manifest_output_or_log(legacy, capsys, caplog,
+                                                             archeus_home):
+    caplog.set_level(logging.DEBUG)
+    plant(legacy)
+    before = legacy.state()
+    sha, m, said = take(legacy, capsys)
+    assert cli.main(['migrate', 'report', sha]) == 0
+    out = capsys.readouterr()
+    everything = said + out.out + out.err + caplog.text
+    for folder, _dirs, files in os.walk(str(archeus_home)):
+        everything += ''.join(read(os.path.join(folder, n)).decode('utf-8', 'replace')
+                              for n in files)
+    for piece in (TOKEN[:12], TOKEN[12:], TOKEN[4:], PLAIN, FAKE_KEY, BEARER.split()[1],
+                  'FAKEFAKE'):
+        assert piece not in everything, piece
+    by = items(m)
+    changed = {p for p, i in by.items() if i['classification'] == 'redacted'}
+    assert changed == {
+        at(legacy, '.claude', 'archeus.json'), at(legacy, '.claude', 'claudectl.json'),
+        graph_of(legacy), graph_of(legacy, 1),
+        at(legacy, '.archeus', 'memory', 'worklog.json', project=0),
+        at(legacy, '.archeus', 'plan-latest.md', project=0),
+        at(legacy, '.archeus', 'session-log.md', project=0),
+        at(legacy, 'CLAUDE.md', project=0)}
+    for p in changed:            # nothing a secret's value or length could be read off
+        assert by[p]['redacted'] and not {'sha256', 'size', 'offset'} & set(by[p]), p
+    assert by[at(legacy, '.claude', 'archeus.json')]['redacted'][0] == {
+        'field': 'provider_api_key'}
+    assert 'providers[0].api_key' in out.out
+    assert legacy.state() == before
+
+
+def test_each_record_of_the_graph_and_worklog_is_kept_as_its_own_bytes(legacy, capsys):
+    one, two = '{ "name":"a",  "type":"module"}', '{"type":"lesson","n":1.50}'
+    write(graph_of(legacy), ('{"schema_version":3,"entities":[%s, %s],"relations":[]}'
+                             % (one, two)).encode())
+    write(graph_of(legacy, 1), b'{"schema_version": 9, "entities": []}')
+    _sha, m, _said = take(legacy, capsys)
+    by = items(m)
+    got = [(p['kind'], p['at'], store.get(p['blob'])) for p in by[graph_of(legacy)]['pieces']]
+    assert got == [('entity', 'entities[0]', one.encode()),
+                   ('lesson', 'entities[1]', two.encode())]
+    newer = by[graph_of(legacy, 1)]
+    assert (newer['parsed'], newer.get('pieces')) == ('newer', None)
+    assert store.get(newer['blob']) == read(graph_of(legacy, 1))
+
+
+def test_a_corrupt_graph_is_kept_whole_and_marked(legacy, capsys):
+    item = items(take(legacy, capsys)[1])[graph_of(legacy, 1)]
+    assert (item['classification'], item['parsed']) == ('copied', 'corrupt')
+    assert store.get(item['blob']) == b'{"entities": ['
+
+
+def test_the_same_file_under_two_accounts_is_two_records_and_one_blob(legacy, capsys):
+    write(at(legacy, 'work-account', 'archeus-loops.json'), b'{}')
+    write(at(legacy, '.claude', 'archeus-loops.json'), b'{}')
+    found = [i for i in take(legacy, capsys)[1]['items'] if i['store'] == 'loops']
+    assert len(found) == 2 and len({i['blob'] for i in found}) == 1
+
+
+def between_the_reads(monkeypatch, path, change):
+    """Run *change* after the snapshot's first read of *path*, before its second."""
+    real = snapshot._once
+
+    def once(p, upto):
+        got = real(p, upto)
+        if os.path.normpath(p) == path and upto is None:     # only a first read has no limit
+            change()
+        return got
+    monkeypatch.setattr(snapshot, '_once', once)
+
+
+def test_a_file_changed_between_the_two_reads_is_said_and_not_copied(legacy, capsys, monkeypatch):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    real, count = snapshot._once, []
+
+    def once(p, upto):
+        got = real(p, upto)
+        if os.path.normpath(p) == plan and upto is None:       # after every first read
+            count.append(p)
+            write(plan, b'rewritten %d\n' % len(count) * len(count))
+        return got
+    monkeypatch.setattr(snapshot, '_once', once)
+    _sha, m, said = take(legacy, capsys)
+    item = items(m)[plan]
+    assert (item['status'], item['classification']) == ('changed-during-snapshot', 'excluded')
+    assert 'blob' not in item and 'sha256' not in item
+    assert 'changed-during-snapshot' in said and 'plan-latest.md' in said
+    assert items(m)[graph_of(legacy)]['classification'] == 'copied'
+
+
+def test_a_change_of_the_same_size_and_time_is_seen_by_its_hash(legacy, capsys, monkeypatch):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    write(plan, b'aaaa')
+    stamp = os.stat(plan).st_mtime_ns
+    real, count = snapshot._once, []
+
+    def once(p, upto):
+        got = real(p, upto)
+        if os.path.normpath(p) == plan and upto is None:
+            count.append(p)
+            with open(plan, 'r+b') as f:
+                f.write(b'%04d' % len(count))
+            os.utime(plan, ns=(stamp, stamp))
+        return got
+    monkeypatch.setattr(snapshot, '_once', once)
+    assert items(take(legacy, capsys)[1])[plan]['status'] == 'changed-during-snapshot'
+
+
+def test_a_log_that_grows_is_copied_up_to_a_recorded_offset(legacy, capsys, monkeypatch):
+    log = at(legacy, '.archeus', 'session-log.md', project=0)
+    write(log, b'one\ntwo\n')
+
+    def grow():
+        with open(log, 'ab') as f:
+            f.write(b'three\n')
+    between_the_reads(monkeypatch, log, grow)
+    item = items(take(legacy, capsys)[1])[log]
+    assert (item['classification'], item['offset']) == ('copied', 8)
+    assert store.get(item['blob']) == b'one\ntwo\n'
+
+
+def test_a_log_caught_mid_line_stops_at_the_last_whole_line(legacy, capsys, monkeypatch):
+    log = at(legacy, '.archeus', 'session-log.md', project=0)
+    write(log, b'one\ntw')
+
+    def grow():
+        with open(log, 'ab') as f:
+            f.write(b'o\n')
+    between_the_reads(monkeypatch, log, grow)
+    item = items(take(legacy, capsys)[1])[log]
+    assert (item['offset'], store.get(item['blob'])) == (4, b'one\n')
+
+
+def test_a_run_that_stops_half_way_leaves_no_snapshot(legacy, capsys, monkeypatch):
+    real, calls = store.put, []
+
+    def put(data, home=None):
+        calls.append(data)
+        if len(calls) == 5:
+            raise OSError('disk full')
+        return real(data, home)
+    monkeypatch.setattr(store, 'put', put)
+    assert cli.main(args(legacy)) == 1
+    out = capsys.readouterr()
+    assert 'no snapshot' in out.err and not out.out
+    assert stored_snapshots() == []
+
+
+def test_a_blob_that_does_not_read_back_leaves_no_snapshot(legacy, capsys, monkeypatch):
+    real = store.put
+
+    def put(data, home=None):
+        sha = real(data, home)
+        if data.startswith(b'made up:'):
+            with open(store.path_for(sha, home), 'ab') as f:
+                f.write(b'rot')
+        return sha
+    monkeypatch.setattr(store, 'put', put)
+    assert cli.main(args(legacy)) == 1
+    assert 'read back' in capsys.readouterr().err
+    assert stored_snapshots() == []
+
+
+def test_a_file_over_the_copy_limit_is_referenced_only(legacy, capsys, monkeypatch):
+    plan = at(legacy, '.archeus', 'plan-latest.md', project=0)
+    write(plan, b'x' * 2000)
+    monkeypatch.setattr(snapshot, 'COPY_MAX', 1000)
+    item = items(take(legacy, capsys)[1])[plan]
+    assert (item['classification'], item['size'], len(item['sha256'])) == ('reference-only', 2000, 64)
+    assert 'blob' not in item and 'limit' in item['reason']
+
+
+def test_the_same_tree_gives_the_same_snapshot_apart_from_the_time(legacy, capsys):
+    a_sha, a, _ = take(legacy, capsys)
+    b_sha, b, _ = take(legacy, capsys)
+    assert a.pop('created_at') <= b.pop('created_at')
+    assert a == b
+    assert snapshot.load(a_sha)['id'] == a['id']
+
+
+def test_a_path_longer_than_260_characters_is_copied(legacy, capsys):
+    name = os.path.join(legacy.projects[0], 'notes', *['d' * 60] * 5, 'far.md')
+    long = '\\\\?\\' + name if os.name == 'nt' else name
+    os.makedirs(os.path.dirname(long))
+    with open(long, 'wb') as f:
+        f.write(b'far')
+    try:
+        assert len(name) > 260
+        item = items(take(legacy, capsys)[1])[os.path.normpath(name)]
+        assert store.get(item['blob']) == b'far'
+    finally:
+        shutil.rmtree(('\\\\?\\' if os.name == 'nt' else '')
+                      + os.path.join(legacy.projects[0], 'notes'))
+
+
+def test_report_reads_a_snapshot_and_shows_no_home_path(legacy, capsys):
+    sha, _m, said = take(legacy, capsys)
+    assert cli.main(['migrate', 'report', sha]) == 0
+    out = capsys.readouterr().out
+    assert 'memory-graph' in out and 'its home/.claude' in out and 'reference-only' in out
+    for spelled in (legacy.home, legacy.home.replace('\\', '/')):
+        assert spelled not in said + out
+
+
+def test_a_refusal_and_a_missing_home_copy_nothing(legacy, capsys, archeus_home):
+    assert cli.main(['migrate', 'snapshot']) == 2
+    assert cli.main(['migrate', 'snapshot', '--home', '//server/share']) == 2
+    assert 'nothing was copied' in capsys.readouterr().err
+    assert not os.path.exists(store.root())
+
+
+def test_snapshot_imports_no_old_loader(legacy, tmp_path):
+    decoy = tmp_path / 'decoy'
+    write(str(decoy / '.claude' / 'archeus.json'), b'{not json')
+    env = dict(os.environ, HOME=str(decoy), USERPROFILE=str(decoy),
+               CLAUDE_CONFIG_DIR=str(decoy / '.claude'))
+    code = ('import sys\n'
+            'from claude_sessions.cli import dispatch\n'
+            'try:\n'
+            '    dispatch(["archeus", "migrate", "snapshot", "--home", sys.argv[1]])\n'
+            'except SystemExit as e:\n'
+            '    assert e.code == 0, e.code\n'
+            'bad = [m for m in sys.modules if m.split(".")[0] == "claude_sessions"\n'
+            '       and m not in ("claude_sessions", "claude_sessions.cli")]\n'
+            'assert not bad, bad\n')
+    r = subprocess.run([sys.executable, '-c', code, legacy.home], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert os.listdir(str(decoy / '.claude')) == ['archeus.json']

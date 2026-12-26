@@ -202,7 +202,7 @@ def _roots(home, projects, notes):
     return roots
 
 
-def _walk(rid, kind, base, rel, others, out):
+def _walk(rid, kind, base, rel, others, out, take):
     path = os.path.join(base, *rel.split('/'))
     entry = {'root': rid, 'path': rel, 'status': 'ok'}
     try:
@@ -214,7 +214,8 @@ def _walk(rid, kind, base, rel, others, out):
             exists = sources.exists_only(kind, rel)
             if not exists:
                 for name in sorted(os.listdir(_long(path))):
-                    _walk(rid, kind, base, '%s/%s' % (rel, name) if rel else name, others, out)
+                    _walk(rid, kind, base, '%s/%s' % (rel, name) if rel else name, others, out,
+                          take)
                 return
             out.append(dict(entry, store=exists, category='D', format='folder'))
             return
@@ -226,8 +227,8 @@ def _walk(rid, kind, base, rel, others, out):
         elif not stat.S_ISREG(st.st_mode):
             entry['status'] = 'unreadable'
         else:
-            if read:
-                got = _digest(path)
+            if read and take:
+                got = take(path)
                 if got:
                     st, entry['sha256'] = got
                 else:
@@ -241,8 +242,9 @@ def _walk(rid, kind, base, rel, others, out):
     out.append(entry)
 
 
-def build(home, projects):
-    """The manifest bytes: sorted, and the same trees give the same bytes."""
+def scan(home, projects, take):
+    """(the roots as [(id, kind, path, names)], the same as shown, notes, entries), sorted.
+    *take* reads each file that may be read; None lists without reading."""
     try:
         home, projects, notes = _local(home), [_local(p) for p in projects], []
         roots = _roots(home, projects, notes)
@@ -260,14 +262,23 @@ def build(home, projects):
         others = every - {os.path.normcase(base)}
         for top in (('',) if tops is None else tops):
             if not top or os.path.lexists(_long(os.path.join(base, top))):
-                _walk(rid, kind, base, top, others, entries)
+                _walk(rid, kind, base, top, others, entries, take)
         if kind != 'home' or len(entries) > before:
             shown = H.scrub_shape(H.scrub_text(base, scrub)).replace('\\', '/')
             listed.append({'id': rid, 'kind': kind, 'path': shown})
-    manifest = {'kind': KIND, 'version': 1, 'roots': sorted(listed, key=lambda r: r['id']),
-                'notes': sorted(notes),
-                'entries': sorted(entries, key=lambda e: (e['root'], e['path']))}
+    return (roots, sorted(listed, key=lambda r: r['id']), sorted(notes),
+            sorted(entries, key=lambda e: (e['root'], e['path'])))
+
+
+def encode(manifest):
     return (json.dumps(manifest, sort_keys=True, indent=1) + '\n').encode('ascii')
+
+
+def build(home, projects):
+    """The manifest bytes: sorted, and the same trees give the same bytes."""
+    _, listed, notes, entries = scan(home, projects, _digest)
+    return encode({'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes,
+                   'entries': entries})
 
 
 def load(sha):

@@ -77,8 +77,12 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 list the old Archeus's stores under DIR and the projects,
                                 with size and hash (read only; no login file or key is
                                 opened); runs on this computer, without Core
+       archeus migrate snapshot --home DIR [--project P]...
+                                copy what must not be lost from the same stores into
+                                Archeus's store, without its secrets (read only; on
+                                this computer, without Core)
        archeus migrate report <sha>
-                                read an inventory back
+                                read an inventory or a snapshot back
        archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
@@ -295,25 +299,35 @@ def _core_args(args):
 
 
 def _migrate_args(args):
-    """('report', sha) or ('inventory', home, projects), else None."""
+    """('report', sha) or ('inventory' | 'snapshot', home, projects), else None."""
     if args[:1] == ['report'] and len(args) == 2:
         return 'report', args[1]
     pairs = list(zip(args[1::2], args[2::2]))
     homes = [v for k, v in pairs if k == '--home']
     projects = [v for k, v in pairs if k == '--project']
-    if (args[:1] != ['inventory'] or not len(args) % 2 or len(homes) != 1
+    if (args[:1] not in (['inventory'], ['snapshot']) or not len(args) % 2 or len(homes) != 1
             or len(homes) + len(projects) != len(pairs)
             or any(not v or v.startswith('--') for _, v in pairs)):
         return None
-    return 'inventory', homes[0], projects
+    return args[0], homes[0], projects
 
 
 def migrate(what, where, projects=()):
     from ..infra.artifacts import store
-    from ..legacy import inventory
+    from ..legacy import inventory, snapshot
     try:
         if what == 'report':
-            lines = inventory.report(inventory.load(where))
+            try:
+                lines = inventory.report(inventory.load(where))
+            except inventory.Refused:
+                lines = snapshot.report(snapshot.load(where))
+        elif what == 'snapshot':
+            try:
+                sha, manifest = snapshot.take(where, projects)
+            except snapshot.Failed as e:
+                print('%s; no snapshot was written' % e, file=sys.stderr)
+                return 1
+            lines = ['snapshot %s' % sha, *snapshot.summary(manifest)]
         else:
             data = inventory.build(where, projects)
             try:
@@ -323,7 +337,8 @@ def migrate(what, where, projects=()):
                 return 1
             lines = ['inventory %s' % sha, *inventory.summary(json.loads(data))]
     except inventory.Refused as e:
-        print('%s; nothing was listed' % e, file=sys.stderr)
+        print('%s; nothing was %s' % (e, 'copied' if what == 'snapshot' else 'listed'),
+              file=sys.stderr)
         return 2
     print('\n'.join(lines))
     return 0

@@ -1,0 +1,201 @@
+"""`archeus migrate snapshot | diff` (P22-H, step H2): the old stores that must not
+be lost, copied once into the artifact store, exactly, without the secrets.
+
+The walk and the categories are the inventory's. A and B are copied, D is hashed,
+C and unknown files are only named. The manifest is written last, after every
+blob was read back, so a run that stops leaves no snapshot."""
+
+import datetime
+import hashlib
+import json
+import os
+
+from ..infra.artifacts import store
+from . import inventory, secrets, sources
+
+KIND = 'archeus-legacy-snapshot'
+#: above this a file is referenced, not copied: the scan holds it in memory
+COPY_MAX = 32 << 20
+#: only ever appended to: copied up to what was there, not refused for growing
+_LOGS = frozenset({'recall-hits', 'dirty-log', 'session-log'})
+CHANGED = 'changed-during-snapshot'
+
+
+class Failed(Exception):
+    pass
+
+
+def _once(path, upto):
+    """(stat when opened, the bytes, stat after) of one read of *upto* bytes, or of the
+    size the file has when opened; no bytes over the limit; None if it was swapped."""
+    before = os.lstat(inventory._long(path))
+    with inventory._open_read(path) as f:
+        opened = os.fstat(f.fileno())
+        if (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            return None
+        n = opened.st_size if upto is None else upto
+        data = None if n > COPY_MAX else f.read(n)
+        return opened, data, os.fstat(f.fileno())
+
+
+def _read(path, log):
+    """(stat, bytes; None when over the limit) of two reads that agree, else None."""
+    for _ in range(3):
+        first = _once(path, None)
+        if first is None:
+            continue
+        opened, data, after = first
+        if data is None:
+            return after, None
+        second = _once(path, len(data))
+        if second is None or len(data) != opened.st_size:
+            continue
+        again, data2, last = second
+        if (hashlib.sha256(data).digest() != hashlib.sha256(data2).digest()
+                or (opened.st_dev, opened.st_ino) != (again.st_dev, again.st_ino)):
+            continue
+        if log:
+            if last.st_size < len(data):
+                continue
+            if last.st_size > len(data):            # still being written: whole lines only
+                data = data[:data.rfind(b'\n') + 1]
+            return after, data
+        if len({(s.st_size, s.st_mtime_ns) for s in (opened, after, again, last)}) == 1:
+            return after, data
+    return None
+
+
+def _keep(item, path, entry):
+    """Fill *item* from the file at *path*, storing what is copied."""
+    name, category = entry['store'], entry['category']
+
+    def left(classification, reason, **more):
+        item.update(classification=classification, reason=reason, **more)
+
+    def reference(reason):
+        got = inventory._digest(path)
+        if got is None:
+            return left('excluded', 'it kept changing', status=CHANGED)
+        st, sha = got
+        left('reference-only', reason, size=st.st_size, mtime_ns=st.st_mtime_ns, sha256=sha)
+
+    try:
+        if category == 'D':
+            return reference('category D')
+        got = _read(path, name in _LOGS)
+        if got is None:
+            return left('excluded', 'it kept changing', status=CHANGED)
+        st, data = got
+        if data is None:
+            return reference('over the %d byte copy limit' % COPY_MAX)
+        out, where, reason = secrets.clean(data, settings=name == 'settings')
+        if reason:
+            return reference(reason)
+    except FileNotFoundError:
+        return left('excluded', 'it vanished', status='vanished')
+    except OSError:
+        return left('excluded', 'it could not be read', status='unreadable')
+    item.update(mtime_ns=st.st_mtime_ns, blob=store.put(out))
+    if where:       # the source's size, offset or hash would tell the secret: not recorded
+        item.update(classification='redacted', copy_size=len(out), redacted=where)
+    else:
+        item.update(classification='copied', size=len(out), sha256=item['blob'])
+        if name in _LOGS:
+            item['offset'] = len(out)
+    parsed, pieces = secrets.pieces(name, out)
+    if parsed:
+        item['parsed'] = parsed
+    elif pieces:
+        item['pieces'] = [{'kind': k, 'at': at, 'blob': store.put(b)} for k, at, b in pieces]
+
+
+def _item(kind, base, entry):
+    item = {k: entry[k] for k in ('root', 'path', 'store', 'category', 'format', 'status')}
+    category, status = entry['category'], entry['status']
+    looked = {k: entry[k] for k in ('size', 'mtime_ns') if k in entry}
+    if category in ('C', None):
+        item.update(looked, classification='excluded',       # C has neither size nor time
+                    reason='secret' if category else 'unsupported')
+    elif status != 'ok':
+        item.update(classification='excluded', reason='not read: %s' % status)
+    elif entry['format'] == 'folder' or not sources.classify(kind, entry['path'])[2]:
+        item.update(looked, classification='reference-only', reason='category D')
+    else:
+        _keep(item, os.path.join(base, *entry['path'].split('/')), entry)
+    return item
+
+
+def _blobs(items):
+    for i in items:
+        yield from ([i['blob']] if 'blob' in i else [])
+        yield from (p['blob'] for p in i.get('pieces', ()))
+
+
+def _identity(manifest):
+    """The snapshot's id: its canonical form without the time it was taken."""
+    said = {k: v for k, v in manifest.items() if k not in ('id', 'created_at')}
+    return hashlib.sha256(json.dumps(said, sort_keys=True, separators=(',', ':'))
+                          .encode('ascii')).hexdigest()
+
+
+def take(home, projects):
+    """Take a snapshot: (the manifest's address, the manifest)."""
+    roots, listed, notes, entries = inventory.scan(home, projects, None)
+    where = {r[0]: (r[1], r[2]) for r in roots}
+    listed = [dict(r, at=where[r['id']][1]) for r in listed]
+    try:
+        items = [_item(*where[e['root']], e) for e in entries]
+        if not all(store.intact(sha) for sha in _blobs(items)):
+            raise Failed('a copy did not read back from the store as it was written')
+        manifest = {'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes, 'items': items}
+        manifest['id'] = _identity(manifest)
+        manifest['created_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        sha = store.put(inventory.encode(manifest))
+        if not store.intact(sha):
+            raise Failed('the manifest did not read back from the store')
+    except OSError as e:
+        raise Failed('the store could not be written (%s)' % e.__class__.__name__) from None
+    return sha, manifest
+
+
+def load(sha):
+    try:
+        manifest = json.loads(store.get(sha))
+        if manifest['kind'] != KIND or manifest['id'] != _identity(manifest):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        raise inventory.Refused('no inventory or snapshot at %.64s' % sha) from None
+    return manifest
+
+
+def _place(i):
+    return '%s/%s' % (i['root'], i['path'])
+
+
+def _line(i):
+    more = ''
+    if i.get('redacted'):
+        more = '  redacted: ' + ', '.join(
+            w['field'] if 'field' in w else 'line %d' % w['line'] for w in i['redacted'])
+    for key in ('parsed', 'reason'):
+        if key in i:
+            more += '  %s: %s' % (key, i[key])
+    return inventory._shown('%-14s %s  %-18s %s  %s%s' % (
+        i['classification'], i['category'] or '-', i['store'],
+        i.get('blob') or i.get('sha256') or '-', _place(i), more))
+
+
+def summary(manifest):
+    items = manifest['items']
+    counts = ', '.join('%s %d' % (c, sum(i['classification'] == c for i in items))
+                       for c in ('copied', 'redacted', 'reference-only', 'excluded'))
+    return (['id %s: %d items, %s' % (manifest['id'], len(items), counts)]
+            + ['note: ' + inventory._shown(n) for n in manifest['notes']]
+            + [inventory._shown('%s: %s' % (i['status'], _place(i)))
+               for i in items if i['status'] != 'ok'])
+
+
+def report(manifest):
+    return (['%s  %s' % (r['id'], inventory._shown(r['path'])) for r in manifest['roots']]
+            + [_line(i) for i in manifest['items']]
+            + summary(manifest))
