@@ -243,6 +243,19 @@ def test_a_folder_that_is_gone_counts_as_removed(world):
     assert not world.log().exists()
 
 
+def test_a_file_where_the_folder_stood_keeps_its_row(world):
+    authority = world.start()
+    authority.establish(world.req)
+    ctl = world.req.grant_for('sentinel').path
+    os.rmdir(ctl)
+    _file(ctl)
+    assert authority.teardown(world.req.execution_id)['profile'] == 'quarantined'
+    assert [p for p, _ in world.logged()] == [os.path.normpath(ctl)]
+    os.remove(ctl)
+    assert authority.reclaim() == [world.req.execution_id]
+    assert not world.log().exists()
+
+
 def _link(link, target):
     if os.name == 'nt':
         import _winapi
@@ -347,10 +360,16 @@ def _folder(path):
     return path
 
 
+def _file(path):
+    with open(path, 'w') as f:
+        f.write('x')
+    return path
+
+
 @pytest.mark.parametrize('what', [
     'a user folder', 'an installed program', 'a drive root', 'archeus home', 'run',
     'the execution directory', 'another execution', 'a worktree', 'out through ..',
-    'the runtime folder', 'a stage that does not verify', 'no such folder'])
+    'the runtime folder', 'a stage that does not verify', 'no such folder', 'a file'])
 def test_a_folder_core_did_not_make_for_this_run_is_refused(world, what):
     from archeus.infra import paths
     own = ExecPaths(world.req.execution_id)
@@ -367,7 +386,8 @@ def test_a_folder_core_did_not_make_for_this_run_is_refused(world, what):
         'out through ..': lambda: os.path.join(own.state, '..', '..', '..'),
         'the runtime folder': paths.runtime_dir,
         'a stage that does not verify': lambda: _folder(os.path.join(paths.runtime_dir(), 'ab')),
-        'no such folder': lambda: os.path.join(own.state, 'absent'),
+        'no such folder': lambda: os.path.join(_folder(own.req), 'absent'),
+        'a file': lambda: _file(os.path.join(_folder(own.req), 'note.txt')),
     }[what]()
     _refused(world, path, 'rx' if 'stage' in what or 'runtime' in what else 'rw')
 
