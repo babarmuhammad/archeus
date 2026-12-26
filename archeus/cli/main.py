@@ -28,7 +28,8 @@ from ._api import endpoints
 DEFERRED = {}
 VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pair',
          'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
-         'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate')
+         'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate',
+         'session-policy')
 
 USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 run Archeus Core in the foreground (Ctrl+C stops it);
@@ -107,6 +108,10 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus handoff <session> --to <harness> [--account A] [--model M] [--effort E]
                                 continue a session in a new one on another harness or
                                 account, from what Archeus hands over
+       archeus session-policy <mission|project> [auto|new]
+                                how attempts choose their session: `auto` (Archeus may
+                                keep it for a first correction) or `new` (never); with
+                                no value, show it
        archeus verify <mission> how a mission's work was verified and reviewed: every
                                 check, its evidence, and what waits on you
        archeus decide <verification> accept|reject [--note N]
@@ -277,6 +282,9 @@ def _main(argv):
     if (verb == 'handoff' and args and opts is not None and opts.get('to')
             and set(opts) <= {'to', 'account', 'model', 'effort'}):
         return handoff(args[0], opts)
+    if (verb == 'session-policy' and len(args) in (1, 2) and args[0].startswith(('msn_', 'prj_'))
+            and args[1:] in ([], ['auto'], ['new'])):
+        return session_policy(*args)
     print(_usage(verb), file=sys.stderr)
     return 2
 
@@ -1072,6 +1080,39 @@ def handoff(session_id, opts):
         return 2
     from .tui.view import clean
     print('%s -> %s on %s' % (session_id, clean(out['id']), clean(out['harness_id'])))
+    return 0
+
+
+def session_policy(item_id, value=None):
+    """Show or set how a mission's (or a project's new missions') attempts choose their
+    session (ADR-0055). Setting replaces every preference, so the others are sent back."""
+    info = _running()
+    if info is None:
+        return 1
+    mission = item_id.startswith('msn_')
+    x = _get(info, 'GET', (endpoints.get_mission if mission else endpoints.get_project)(item_id))
+    if x is None:
+        return 2
+    prefs = x.get('resource_preferences') or {}
+    if value is not None:
+        keep = {k: prefs[k] for k in (
+            'preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
+            'forbidden_harnesses', 'max_cost_band', 'max_parallel') if prefs.get(k) is not None
+            and (mission or k != 'max_parallel')}
+        keep['session_policy'] = value
+        body = {'expected_version': x['version'], 'idempotency_key': os.urandom(16).hex()}
+        if mission:
+            path, body = endpoints.set_mission_resources(item_id), dict(body, **keep)
+        else:
+            path, body = endpoints.set_project_defaults(item_id), dict(
+                body, resource_preferences=keep)
+        out = _get(info, 'POST', path, body)
+        if out is None:
+            print('Core refused to change %s' % item_id, file=sys.stderr)
+            return 2
+        prefs = out.get('resource_preferences') or {}
+    print('%s: %s' % (item_id, 'always a new session' if prefs.get('session_policy') == 'new'
+                      else 'auto (Archeus decides)'))
     return 0
 
 

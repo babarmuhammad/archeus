@@ -75,6 +75,8 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
 export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {
   max_cost_band?: string | null;
   max_parallel?: number | null;
+  /** absent: Archeus decides (ADR-0055) */
+  session_policy?: string | null;
   /** when they were last set */
   since?: string;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
@@ -121,6 +123,7 @@ export function PrefsText({ p }: { p: Prefs }) {
         </>,
       );
   if (p.max_cost_band) parts.push(`cost ceiling ${p.max_cost_band}${said('max_cost_band', p.max_cost_band)}`);
+  if (p.session_policy === 'new') parts.push(`always a new session${said('session_policy', 'new')}`);
   if (!parts.length) return <>none</>;
   return (
     <>
@@ -250,6 +253,7 @@ function Outcome({ m }: { m: Mission }) {
             ['Autonomy profile', String(m.autonomy_profile ?? 'the user default')],
             ['Replans allowed', String(m.max_replans ?? '—')],
             ['Workers at once', String(((m.resource_preferences ?? {}) as Prefs).max_parallel ?? 3)],
+            ['Session', ((m.resource_preferences ?? {}) as Prefs).session_policy === 'new' ? 'always a new one' : 'Archeus decides'],
             ['Resource preferences', <PrefsText p={(m.resource_preferences ?? {}) as Prefs} />],
           ]}
         />
@@ -260,7 +264,7 @@ function Outcome({ m }: { m: Mission }) {
 }
 
 const PREF_LISTS = ['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const;
-export type PrefsForm = Record<(typeof PREF_LISTS)[number] | 'max_cost_band', string>;
+export type PrefsForm = Record<(typeof PREF_LISTS)[number] | 'max_cost_band' | 'session_policy', string>;
 export const listed = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
 
 /** The preference fields a mission and a project's defaults share. */
@@ -282,6 +286,13 @@ export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; set
               {b}
             </option>
           ))}
+        </select>
+      </label>
+      <label>
+        Session for a correction after a failed check
+        <select value={f.session_policy} onChange={(e) => setF({ ...f, session_policy: e.target.value })}>
+          <option value="">Archeus decides</option>
+          <option value="new">always a new one</option>
         </select>
       </label>
     </>
@@ -328,6 +339,7 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
       preferred_accounts: (p.preferred_accounts ?? []).join(', '),
       forbidden_accounts: (p.forbidden_accounts ?? []).join(', '),
       max_cost_band: p.max_cost_band ?? '',
+      session_policy: p.session_policy === 'new' ? 'new' : '',
       max_parallel: String(p.max_parallel ?? ''),
     };
   });
@@ -353,6 +365,7 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
             forbidden_accounts: listed(f.forbidden_accounts),
             max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | 'high' | null,
             max_parallel: f.max_parallel ? Number(f.max_parallel) : null,
+            session_policy: (f.session_policy || null) as 'new' | null,
           })
         }
         reread={[paths.getMission(m.id)]}
@@ -1069,6 +1082,7 @@ function Replay({ events, truncated }: { events: TraceT['events']; truncated: bo
 function ExecutionLanes({ e }: { e: TraceExecution }) {
   return (
     <Section title={`Attempt ${e.attempt}`} actions={<><StateBadge machine="execution" state={e.state} /> <a href={objectHref('execution', e.id)}>Open</a></>}>
+      {e.session ? <p className="hint">{e.session.text}</p> : null}
       {!e.available ? <Empty>No output was read for this attempt.</Empty> : null}
       {e.lanes.map((l) => (
         <div key={l.lane} className="lane">

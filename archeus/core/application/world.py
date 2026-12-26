@@ -346,6 +346,11 @@ def _preferences(tx, got, harnesses):
             raise ValueError('a project default may only lower the cost ceiling: one of %s'
                              % ', '.join(entities.COST_BANDS[:usual + 1]))
         out['max_cost_band'] = band
+    policy = got.get('session_policy')
+    if policy not in (None,) + entities.SESSION_POLICIES:
+        raise ValueError('session_policy is one of %s' % (entities.SESSION_POLICIES,))
+    if policy == 'new':             # 'auto' is what a mission does with nothing set
+        out['session_policy'] = policy
     return out or None
 
 

@@ -884,6 +884,8 @@ def project_defaults(app, doc, x, pid):
         words += ['%s %s' % (word, labels.get(i, i)) for i in prefs.get(key) or ()]
     if prefs.get('max_cost_band'):
         words.append('cost ceiling %s' % prefs['max_cost_band'])
+    if prefs.get('session_policy') == 'new':
+        words.append('always a new session')
     doc.h('Defaults')
     doc.hint('New missions and sessions of this project start with these. Changes here do not '
              'change missions that already exist.')
@@ -906,6 +908,8 @@ def project_defaults(app, doc, x, pid):
               if typed.get(k) else list(prefs.get(k) or ()) for k in lists}
         band = typed.get('max_cost_band') or prefs.get('max_cost_band')
         rp['max_cost_band'] = None if band == '-' else band
+        policy = typed.get('session_policy') or prefs.get('session_policy')
+        rp['session_policy'] = None if policy == '-' else policy
         named = {label: i for i, label in labels.items()}
         usable = x.get('session_defaults_now') or {}
         tool = typed.get('tool') or usable.get('harness_id')
@@ -927,6 +931,8 @@ def project_defaults(app, doc, x, pid):
     fields = [(k, '%s (comma-separated ids; empty: as now; -: none)'
                % k.replace('_', ' ').capitalize(), False) for k in lists]
     fields += [('max_cost_band', 'Cost ceiling: low or medium (empty: as now; -: none)', False),
+               ('session_policy', 'Session for a correction: new (empty: as now; -: Archeus decides)',
+                False),
                ('tool', 'New session tool (empty: as now; -: none)', False),
                ('account', 'New session account (empty: as now; -: the tool’s own)', False),
                ('model', 'New session model (empty: as now; -: the tool’s default)', False),
@@ -3130,6 +3136,8 @@ def outcome(app, doc, m, mp):
             ('Autonomy profile', T(app, str(m.get('autonomy_profile') or 'the user default'))),
             ('Replans allowed', T(app, str(m.get('max_replans', '—')))),
             ('Workers at once', T(app, str(prefs.get('max_parallel') or 3))),
+            ('Session', 'always a new one' if prefs.get('session_policy') == 'new'
+             else 'Archeus decides'),
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
             ('Resource preferences', T(app, json.dumps(
                 {k: v for k, v in prefs.items() if k != 'from_project'}) + from_project(prefs))
@@ -3152,14 +3160,17 @@ def outcome(app, doc, m, mp):
                 'preferred_accounts': lst(v.get('preferred_accounts')),
                 'forbidden_accounts': lst(v.get('forbidden_accounts')),
                 'max_cost_band': (v.get('max_cost_band') or '').strip() or None,
-                'max_parallel': whole(v.get('max_parallel'))}),
+                'max_parallel': whole(v.get('max_parallel')),
+                'session_policy': (v.get('session_policy') or '').strip() or None}),
             fields=[('preferred_harnesses', 'Preferred harnesses (comma-separated ids)', False),
                     ('forbidden_harnesses', 'Forbidden harnesses (comma-separated ids)', False),
                     ('preferred_accounts', 'Preferred accounts (comma-separated ids)', False),
                     ('forbidden_accounts', 'Forbidden accounts (comma-separated ids)', False),
                     ('max_cost_band', 'Cost ceiling: low, medium or high (empty: none)',
                      False),
-                    ('max_parallel', 'Workers at once, 1 to 10 (empty: 3)', False)],
+                    ('max_parallel', 'Workers at once, 1 to 10 (empty: 3)', False),
+                    ('session_policy', 'Session for a correction: auto or new (empty: auto)',
+                     False)],
             reread=[endpoints.get_mission(m['id'])], ident='prefs:' + m['id'])
 
 
@@ -3489,6 +3500,8 @@ def trace(app, doc, m, mp):
     for x in t['executions']:
         b = P.badge('execution', x['state'])
         doc.h('Attempt %s · %s' % (x['attempt'], b['label']))
+        if x.get('session'):
+            doc.add('  ' + T(app, x['session']['text'], 'text-2'))
         doc.add('  ' + app.st.paint('open the execution', 'text'),
                 target=open_('execution', x['id']))
         if not x['available']:

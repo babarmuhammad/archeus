@@ -264,8 +264,11 @@ TYPES = {
         'policy_decision_id': {'type': 'string', 'nullable': True},
         'checkpoints': {'type': 'array', 'items': {'type': 'string'}},
         'available': {'type': 'boolean'}, 'truncated': {'type': 'boolean'},
-        'lanes': {'type': 'array', 'items': {'ref': 'TraceLane'}}},
-        'required': ['id', 'task_id', 'state', 'attempt', 'route_decision_id',
+        'lanes': {'type': 'array', 'items': {'ref': 'TraceLane'}},
+        'session': {'type': 'object', 'nullable': True, 'properties': {
+            'kept': {'type': 'boolean'}, 'condition': {'type': 'string'},
+            'text': {'type': 'string'}}, 'required': ['kept', 'condition', 'text']}},
+        'required': ['id', 'task_id', 'state', 'attempt', 'route_decision_id', 'session',
                      'policy_decision_id', 'checkpoints', 'available', 'truncated', 'lanes']},
     'Trace': {'type': 'object', 'properties': {
         'mission_id': {'type': 'string'},
@@ -1675,6 +1678,8 @@ MISSION_RESOURCES = {'type': 'object', 'properties': {
     'max_cost_band': {'type': 'string', 'nullable': True, 'enum': list(entities.COST_BANDS)},
     'max_parallel': {'type': 'integer', 'nullable': True, 'minimum': 1,
                      'maximum': entities.PARALLEL_MAX},
+    'session_policy': {'type': 'string', 'nullable': True,
+                       'enum': list(entities.SESSION_POLICIES)},
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['idempotency_key']}
 _S ={'type': 'string', 'nullable': True}

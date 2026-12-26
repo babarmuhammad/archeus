@@ -191,6 +191,7 @@ const STOPPED: Record<string, string> = {
   pause_timeout: 'stopped: it did not pause in time',
   cancel: 'stopped: its mission was cancelled',
   binding: 'stopped: what it was bound to changed',
+  resume_failed: 'stopped: its kept session could not be resumed; the next attempt starts fresh',
   disarmed: 'stopped: Archeus was disarmed',
   workspace: 'stopped: its workspace could not be made',
   path_too_long: 'stopped: its workspace path is too long for Git; use a shorter Archeus folder',

@@ -134,6 +134,34 @@ By default at most three tasks of a mission run at once. You can change this,
 from 1 to 10, under **Set routing preferences…** on the **Outcome** tab. When
 missions wait for capacity, the one with the higher **Priority** goes first.
 
+## Which session an attempt uses
+
+When a task's check fails, Archeus tries again. You choose how that attempt
+starts, under **Set routing preferences…** (a project has the same choice under
+**Defaults**, and `archeus session-policy` sets either):
+
+- **Archeus decides** (`auto`, the default). The first correction may continue
+  the session of the attempt that just ended. Every other attempt starts fresh.
+- **Always a new one** (`new`).
+
+`auto` keeps the session only when all of this holds:
+
+- the attempt before ended normally, a check of it failed, and the task has had
+  no other failed check;
+- the tool, account, model, effort, working folder and the settings the tool
+  loads are the same;
+- the session was measured and is less than half full;
+- the attempt ended less than five minutes ago;
+- the attempt is not isolated, the task does not itself check work, and nobody
+  else holds that session.
+
+If anything is unknown, the attempt starts fresh. A mission with no project
+always does, because each attempt gets its own folder. If a kept session cannot
+be resumed, the next attempt starts fresh with a summary of the earlier one,
+and the failed resume does not use up an attempt.
+
+The **Trace** tab says for each attempt whether the session was kept, and why.
+
 ## A project's defaults
 
 On a project's page (**World**), **Defaults** says once what every new mission of

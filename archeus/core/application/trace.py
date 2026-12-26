@@ -13,7 +13,7 @@ import json
 
 from ...infra.db import rows
 from ..domain import entities
-from ..execution import output
+from ..execution import output, session_choice
 from . import attention, executions
 from .public import public_output
 from .queries import _homes, list_policy_decisions, route_decisions
@@ -91,8 +91,11 @@ def trace(conn, mission_id, registry, *, homes=None):
         e = r.entity
         adapter = registry.get(e.harness_id) if e.harness_id in registry.ids() else None
         o = public_output(output.read(e, adapter), homes)
+        c = e.session_choice
         execs.append({'id': e.id, 'task_id': e.task_id, 'state': e.state, 'attempt': e.attempt,
                       'route_decision_id': e.route_decision_id,
+                      'session': c and {'kept': c['kept'], 'condition': c['condition'],
+                                        'text': session_choice.words(c)},
                       'policy_decision_id': e.policy_decision_id,
                       'checkpoints': [c['id'] for c in executions.checkpoints(conn, e.id, homes=homes)],
                       'available': o['available'], 'truncated': o['truncated'],
