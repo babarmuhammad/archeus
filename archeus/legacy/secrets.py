@@ -112,14 +112,9 @@ def _decoded(text):
 
 
 def _holds_json(text, name):
-    """A JSON or JSON-lines file, by its name or its first line: only there does a
-    backslash start an escape."""
-    if '.json' in name.lower():
-        return True
-    try:
-        return isinstance(json.loads(text.removeprefix('\ufeff').lstrip().split('\n', 1)[0]), dict)
-    except (ValueError, RecursionError):
-        return False
+    """A JSON or JSON-lines file, whole or broken, by its name or its first sign: only
+    there does a backslash start an escape."""
+    return '.json' in name.lower() or text.lstrip('\ufeff \t\r\n').startswith('{')
 
 
 def _clean_text(text, escapes):

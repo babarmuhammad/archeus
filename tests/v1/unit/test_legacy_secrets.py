@@ -193,3 +193,9 @@ def test_json_lines_are_known_by_their_first_line_whatever_their_name():
     data = BROKEN['\\n'].encode()
     out, _where, reason = secrets.clean(data, settings=False, name='memory/hits.log')
     assert out is None and 'escape' in reason
+
+
+def test_broken_json_is_known_by_its_first_sign_whatever_its_name():
+    broken = '{\n  "content": "password:\\nfake-value-1",\n'
+    out, _where, reason = secrets.clean(broken.encode(), settings=False, name='notes/a.txt')
+    assert out is None and 'escape' in reason
