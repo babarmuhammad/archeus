@@ -60,6 +60,7 @@ def test_a_phone_pairs_with_a_pin_and_gives_it_to_loosen(browser, remote, size, 
     field.press('Enter')
     # a wrong PIN is asked again, empty
     wait(page, lambda: ask.count() == 1 and field.input_value() == '', what='asked again')
+    ask.get_by_text('that PIN was not accepted', exact=False).wait_for()
     field.fill(PIN)
     ask.get_by_role('button', name='Use autonomous').click()
     wait(page, lambda: use.is_disabled(), what='the profile is in force')

@@ -1,5 +1,7 @@
 """fyq1835: when Core asks this client's PIN, the terminal asks for it and sends the same
 command again with it (the words of the pairing warning say what asks)."""
+import pytest
+
 from archeus.cli.tui import present, screens as SC
 from archeus.cli.tui.client import CoreError
 
@@ -64,3 +66,12 @@ def test_the_warning_says_what_asks_the_pin():
     for said in ('has to choose a PIN when it pairs', 'ask for that PIN', 'spending limit',
                  'automation', 'not a tool’s account folder'):
         assert said in present.ADMIN_WARNING, said
+
+
+@pytest.mark.parametrize('left,wait', [(840, '14 minutes'), (45, '1 minute')])
+def test_a_locked_pin_is_said_with_the_wait_and_the_way_out(left, wait):
+    from archeus.cli.tui import sync
+    said = sync.explain({'status': 429, 'code': 'step_up_locked',
+                         'detail': {'retry_after_s': left}})
+    assert said == ('This client’s PIN is locked after too many wrong tries. Try again in %s, '
+                    'or do this on the computer running Archeus.' % wait)

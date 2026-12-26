@@ -819,8 +819,8 @@ ADMIN_WARNING = (
     'change what new sessions use and accounts may spend, and revoke your other paired '
     'devices. It can merge a worktree into your branch. It has to choose a PIN when it pairs, '
     'and these ask for that PIN: a change to the rules, letting agents do more on their own, '
-    'creating or switching on an automation, and raising a spending limit. A rule made with '
-    'it can let agents act without asking for your PIN. Whoever holds the device unlocked has '
+    'creating or switching on an automation, raising or lifting a spending limit (also a '
+    'project’s), and a session mode that does not ask. A rule made with it can let agents act without asking for your PIN. Whoever holds the device unlocked has '
     'these rights until you revoke it, and what was changed before that stays. What is only '
     'for this computer stays refused to it.')
 

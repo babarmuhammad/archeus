@@ -10,6 +10,7 @@ import { announce, limiter } from './a11y/announce.ts';
 import { store, useConn, useRead, type Snapshot } from './data/cache.ts';
 import { BANNER, canCommand } from './data/connection.ts';
 import { send } from './data/core.ts';
+import { pairingRefused } from './data/commands.ts';
 import { setSend } from './data/core.ts';
 import { staleBy } from './data/invalidation.ts';
 import { DESTINATIONS, href, objectHref, parse, phoneTabs, type Route } from './nav/destinations.ts';
@@ -100,18 +101,7 @@ function PairRedeem({ code, onPaired }: { code: string; onPaired: (t: string) =>
           try {
             onPaired(await redeemPairing(code, name, pin || undefined));
           } catch (x) {
-            const c = x instanceof CoreError ? x.code : 'network';
-            setErr(
-              c === 'invalid_pairing_code'
-                ? 'This code is not valid any more. Start a new pairing on the computer running Archeus.'
-                : c === 'pairing_locked'
-                  ? 'Pairing is locked for a minute after too many wrong codes. Wait, then start a new pairing.'
-                  : c === 'invalid_request'
-                    ? !pin
-                      ? 'This code gives admin rights, so choose a PIN of 6 to 12 digits, then press Pair.'
-                      : 'The PIN is 6 to 12 digits.'
-                    : 'Archeus could not be reached.',
-            );
+            setErr(pairingRefused(x instanceof CoreError ? x : { status: 0, code: 'network', detail: {} }, pin));
           } finally {
             setBusy(false);
           }

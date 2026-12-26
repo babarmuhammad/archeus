@@ -139,6 +139,11 @@ def explain(r):
         return 'The policy denies it: %s' % _s(d.get('reason'))
     if code == 'approval_not_eligible':
         return 'This approval cannot be decided now: %s' % _s(d.get('why'))
+    if code == 'step_up_locked':
+        minutes = max(1, -(-int(d.get('retry_after_s') or 0) // 60))
+        return ('This client’s PIN is locked after too many wrong tries. Try again in %d '
+                'minute%s, or do this on the computer running Archeus.'
+                % (minutes, '' if minutes == 1 else 's'))
     if code == 'queued_intent_refused':
         return 'Archeus refused a command that was sent late. Nothing was changed.'
     if code == 'host_not_allowed':
