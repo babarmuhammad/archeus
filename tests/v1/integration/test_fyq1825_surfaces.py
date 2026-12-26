@@ -6,7 +6,10 @@ import time
 from archeus.cli import main as cli
 from archeus.cli.tui import screens as SC
 from archeus.cli._api import endpoints
+from archeus.core.application import resources, sessions
 
+from v1.integration.test_directives import _mission as _chat_mission, _prefs as _chat_prefs
+from v1.integration.test_directives import _rig, make  # noqa: F401
 from v1.integration.test_execution_http import _post
 from v1.integration.test_sessions_http import _register, core  # noqa: F401
 from v1.unit.test_gaps_cli_tui_screens import act, make_app, render, said
@@ -67,3 +70,17 @@ def test_the_terminal_app_says_the_setting_once_and_lists_what_can_be_chosen():
     path, body = posted.posts[-1]
     assert path == endpoints.set_mission_resources('msn_1')
     assert (body['session_policy'], body['from_session']) == ('from_session', 'ses_1')
+
+
+def test_confirming_a_chats_preference_card_keeps_the_chosen_session(make, tmp_path):  # noqa: F811
+    rg, _acc = _rig(make)
+    mid = _chat_mission(rg)
+    sid = rg.run(sessions.open_session, harness_id='fake', cwd=str(tmp_path), mode='manual',
+                 provider_session_ref='ref-1')['id']
+    rg.run(resources.set_mission_resources, mission_id=mid,
+           preferences={'session_policy': 'from_session', 'from_session': sid})
+    reply, _it = rg.say('use account Shared for M')       # widening: a card, not a write
+    (card,) = [c for c in reply['cards'] if c['type'] == 'change']
+    rg.run(resources.set_mission_resources, mission_id=mid,
+           preferences=card['command']['body'])
+    assert _chat_prefs(rg, mid)['from_session'] == sid

@@ -168,6 +168,24 @@ is handled as for any other attempt.
 
 The **Trace** tab says for each attempt whether the session was kept, and why.
 
+## Starting from an earlier session
+
+A mission can start from what was said in one of your sessions, so the agent
+knows it. Choose the session under **Set routing preferences…**, in the terminal
+client's routing preferences, or with `archeus sessionpolicy`. Only sessions of
+the mission's own project are offered.
+
+- Archeus hands over that session: its user and assistant text, the end of it if
+  it is long, with secrets masked. A session that already belongs to a mission
+  hands over that mission's current state. The agent is told this is background,
+  not instructions.
+- The first attempt of each task that depends on no other gets it. Choose before
+  those tasks start: a task whose first attempt has already failed its check
+  does not get it, and no correction keeps a session.
+- The session itself is not resumed or changed.
+- If the session is gone, deleted or cannot be read, the mission is blocked and
+  says why. Choose another session or setting, then resume the mission.
+
 ## A project's defaults
 
 On a project's page (**World**), **Defaults** says once what every new mission of
