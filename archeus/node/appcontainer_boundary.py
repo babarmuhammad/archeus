@@ -12,20 +12,26 @@ is `IsolationUnavailable`, so a sweep never sees a raw one.
 
 A launch takes only the folders this Core verified for that identity, and reads them again,
 links and access list, right before the child is resumed. The pipe is optional: with a
-`pipe_transport.PipeTransport` whose broker holds a grant the child gets the client end,
-otherwise it has no way to a model.
+`pipe_transport.PipeTransport` whose broker holds a grant the child is the relay, which gets the
+client end and starts the CLI; otherwise the child has no way to a model.
 
-PATH must name read-only grants or folders under SystemRoot. Core's own PATH, which
-`base._isolated_env` builds today, is refused, so no execution starts until the card that wires
-the launch gives it the staged PATH.
+`relay` answers the relay program, checked (`relay_build.relay_program`). Its folder must be
+readable to the run and writable by nobody but Core, like a stage; with a writer it is granted
+beside the request's rows.
+
+PATH must name read-only grants or folders under SystemRoot, and anything else refuses. A
+brokered run is given the staged runtime and System32 in place of what it came with, which is
+Core's own PATH (`base._isolated_env`).
 """
 import logging
 import math
+import ntpath
 import os
+import re
 
 from . import appcontainer_grants, appcontainer_launch, appcontainer_spec, attest
 from . import isolation as iso, local, mxc
-from . import mxc_ledger, mxc_verifier, staging
+from . import mxc_ledger, mxc_verifier, pipe_transport, staging
 from .appcontainer_run import AppContainerRun
 from .isolation import IsolationUnavailable
 from .mxc_boundary import CoreHeld
@@ -62,9 +68,11 @@ class AppContainerBoundary(CoreHeld):
     context = MxcIsolationContext
 
     def __init__(self, *, bindings=None, jobs=None, ledger=None, process_reader=None,
-                 watchdog=None, transport=None, timeout_ms=None, switches=None, writer=None):
+                 watchdog=None, transport=None, timeout_ms=None, switches=None, writer=None,
+                 relay=None):
         self.switches = checked(switches)
-        self.transport, self.timeout_ms = transport, timeout_ms
+        self.transport, self.timeout_ms, self.relay = transport, timeout_ms, relay
+        self._runtimes = {}             # principal key -> the folders its programs are staged in
         self._identities = {}           # profile -> (principal key, sid, {path: access})
         self._complete = None not in (bindings, jobs, ledger, process_reader, watchdog)
         self._bound = bindings is not None
@@ -103,8 +111,18 @@ class AppContainerBoundary(CoreHeld):
     def apply_grants(self, request, sid):
         """`Isolation`'s hook between the recorded identity and the conditions. Without a
         writer nothing is granted, and the conditions read what is already there."""
+        self._runtimes[request.execution_id] = [g.path for g in request.grants
+                                                if g.row == 'runtime']
         if self.grant_log.writer is not None:
-            self.grant_log.apply(request.execution_id, sid, request.grants)
+            grants = request.grants
+            if self.transport is not None and request.kind != 'verify':
+                grants += (iso.Grant(os.path.dirname(self._relay()), 'rx', 'relay'),)
+            self.grant_log.apply(request.execution_id, sid, grants)
+
+    def _relay(self):
+        if self.relay is None:
+            raise IsolationUnavailable('relay_program', 'no relay was given to this boundary')
+        return self.relay()
 
     def grant_logs(self):
         """`Isolation`'s hook for the sweep: `(keys, stray names)`."""
@@ -204,7 +222,17 @@ class AppContainerBoundary(CoreHeld):
             raise IsolationUnavailable('profile_unknown', '%s was not established' % profile)
         key, sid, grants = self._identities[profile]
         broker = None if confined or self.transport is None else self.transport.broker
+        address = None if broker is None else broker.reach(key)
         pair = None
+        if address is not None:
+            try:        # first: every refusal from here on gives the grant back, so it is ours
+                pair = self.transport.pair(address)
+            except pipe_transport.PipeTaken as err:
+                raise IsolationUnavailable('launch_running',
+                                           'a run of this execution holds its pipe') from err
+            except BaseException:
+                self._give_back(broker, key, None)
+                raise
         try:
             if not self.available():
                 raise IsolationUnavailable('appcontainer', 'the boundary is not available')
@@ -217,20 +245,28 @@ class AppContainerBoundary(CoreHeld):
                 raise IsolationUnavailable('run_cwd',
                                            'the working directory is not a writable grant')
             spec = appcontainer_spec.launch_spec(argv, cwd, env)
-            spec['env'] = self._environment(spec['env'], writable, readonly)
+            spec['env'] = self._environment(spec['env'], writable, readonly,
+                                            None if pair is None else self._runtimes.get(key, []))
+            program = None
+            if pair is not None:
+                spec['env'].update({name: env[name] for name in appcontainer_spec.BROKER_ENV
+                                    if name in env})
+                self._require_exe(spec['argv'][0])
+                program = self._trusted_relay(sid, writable)
 
             def recheck():
                 lost = [p for p, access in grants.items() if not self._holds(p, sid, access)]
                 if lost:
                     raise IsolationUnavailable('grant_lost',
                                                'no longer as verified: %s' % lost)
+                if program is not None:
+                    self._trusted_relay(sid, writable)
 
-            address = None if broker is None else broker.reach(key)
-            pair = None if address is None else self.transport.pair(address)
             launch = appcontainer_launch.AppContainerLaunch(
                 self.bindings, spec=spec, execution_id=key,
                 process_seq=len(self._generations(key)) + 1, ledger=self.ledger,
-                broker=None if pair is None else broker, pipe=pair, watchdog=self.watchdog,
+                broker=None if pair is None else broker, pipe=pair, relay=program,
+                watchdog=self.watchdog,
                 seed_recheck=recheck)
             if pair is not None:        # before the start: the child may ask at once
                 self.transport.serve(address, launch.requester)
@@ -242,10 +278,31 @@ class AppContainerBoundary(CoreHeld):
             except BaseException:
                 launch.cancel(reason='the run could not be set up')
                 raise
-        except BaseException:           # most refusals come before a launch that would end it
+        except BaseException as err:    # most refusals come before a launch that would end it
             if broker is not None:
                 self._give_back(broker, key, pair)
+            if isinstance(err, staging.StageError):
+                raise IsolationUnavailable('stage', str(err)) from err
             raise
+
+    @staticmethod
+    def _require_exe(program):
+        """What the relay itself asks of it (relay.cs): no bare name and no batch file."""
+        if not (re.match(r'[A-Za-z]:[\\/]', str(program))
+                and ntpath.splitext(str(program))[1].lower() == '.exe'):
+            raise IsolationUnavailable('run_program',
+                                       'the program must be a full path to an .exe: %s' % program)
+
+    def _trusted_relay(self, sid, writable):
+        """The relay, its hash checked, in a folder the run reads and cannot change."""
+        program = self._relay()
+        folder = os.path.dirname(program)
+        if (any(iso._within(folder, w) or iso._within(w, folder) for w in writable)
+                or not self._holds(folder, sid, 'rx')
+                or self.jobs.broad_write_grant(folder, sid)):
+            raise IsolationUnavailable('relay_grant', 'the relay must be readable to the run '
+                                       'and writable by nobody but Core')
+        return program
 
     @staticmethod
     def _give_back(broker, key, pair):
@@ -257,13 +314,18 @@ class AppContainerBoundary(CoreHeld):
             except Exception:
                 log.warning('the pipe of %s was not closed', key, exc_info=True)
 
-    def _environment(self, env, writable, readonly):
+    def _environment(self, env, writable, readonly, runtimes=None):
         """`local.mxc_env`'s check of the folder variables and of PATH: one entry that is no
-        read-only stage and not under SystemRoot refuses the launch."""
+        read-only stage and not under SystemRoot refuses the launch. With *runtimes* (a
+        brokered run) PATH is those and System32."""
         named = {name.upper(): value for name, value in env.items()}
         if ('HOMEDRIVE' in named or 'HOMEPATH' in named) and (
                 named.get('HOMEDRIVE', '') + named.get('HOMEPATH', '')
                 != named.get('USERPROFILE')):
             raise staging.StageError('HOMEDRIVE and HOMEPATH do not name USERPROFILE')
-        return local.mxc_env(env, writable=writable, readonly=readonly,
-                             path=[e for e in str(named.get('PATH', '')).split(os.pathsep) if e])
+        if runtimes is None:
+            path = [e for e in str(named.get('PATH', '')).split(os.pathsep) if e]
+        else:
+            path = [os.path.normpath(p) for p in runtimes]
+            path.append(os.path.join(named.get('SYSTEMROOT', ''), 'System32'))
+        return local.mxc_env(env, writable=writable, readonly=readonly, path=path)

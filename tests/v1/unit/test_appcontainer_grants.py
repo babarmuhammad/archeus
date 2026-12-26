@@ -1,5 +1,6 @@
 """The log of access entries for a protected run, over a stand-in writer: no test here changes
 a real access list, and every folder is inside the test's own temporary directory."""
+import hashlib
 import json
 import os
 import subprocess
@@ -10,10 +11,10 @@ from types import SimpleNamespace
 import pytest
 
 from archeus.core.domain import ids
-from archeus.infra.paths import ExecPaths, VerifyPaths, isolation_state, run_dir
+from archeus.infra.paths import ExecPaths, VerifyPaths, isolation_state, run_dir, runtime_dir
 from archeus.node import appcontainer_grants as G
 from archeus.node import isolation as iso
-from archeus.node import staging
+from archeus.node import relay_build, staging
 
 from .test_appcontainer_boundary import MASK, Jobs, _key, journal, leave_profile, make
 from .test_pv20_isolation import (FakeNode, _staged_hook, new_execution_id,  # noqa: F401
@@ -1041,3 +1042,49 @@ def _outcome(call):
     except iso.IsolationUnavailable as err:
         return err.reason
     return 'done'
+
+
+# ── the relay's folder (fyq1832) ──
+
+def built_relay(body=b'MZ relay'):
+    """The folder `relay_build` leaves under the runtime, without a compiler."""
+    folder = os.path.join(runtime_dir(), 'relay-' + relay_build.SOURCE_SHA256)
+    os.makedirs(folder, exist_ok=True)
+    program = os.path.join(folder, relay_build.PROGRAM)
+    with open(program, 'wb') as f:
+        f.write(body)
+    with open(os.path.join(folder, relay_build.RECORD), 'w', encoding='ascii') as f:
+        f.write(hashlib.sha256(body).hexdigest())
+    return program
+
+
+def test_a_brokered_run_is_granted_the_relay_it_is_started_through(world):
+    program = built_relay()
+    authority = world.start()
+    world.boundary.transport, world.boundary.relay = object(), lambda: program
+    sid = authority.establish(world.req).sid
+    folder = os.path.dirname(program)
+    assert world.writer.applied[-1] == (os.path.normpath(folder), sid, 'rx')
+    assert (os.path.normpath(folder), 'rx') in world.logged()
+    authority.teardown(world.req.execution_id, reason='ended')
+    assert world.held(sid) == [] and not world.log().exists()
+
+
+def test_a_relay_whose_hash_differs_is_not_granted(world):
+    program = built_relay()
+    with open(program, 'ab') as f:
+        f.write(b'!')
+    authority = world.start()
+    world.boundary.transport, world.boundary.relay = object(), lambda: program
+    with pytest.raises(iso.IsolationUnavailable) as err:
+        authority.establish(world.req)
+    assert err.value.reason == 'relay_program'
+    assert os.path.normpath(os.path.dirname(program)) not in [
+        p for p, _, _ in world.writer.applied]
+
+
+def test_a_relay_is_never_granted_for_writing(world):
+    folder = os.path.dirname(built_relay())
+    with pytest.raises(iso.IsolationUnavailable, match='grant_refused'):
+        world.grants().apply(world.req.execution_id, world.sid(), [iso.Grant(folder, 'rw')])
+    assert world.writer.applied == []
