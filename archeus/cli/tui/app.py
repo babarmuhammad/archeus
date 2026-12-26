@@ -739,7 +739,7 @@ class App:
         if why:
             return self.say(why, error=True)
         kept = {k: v for k, v in values.items() if k not in SECRET_FIELDS}
-        core, ask = self.core, False
+        core = self.core
         if act.get('retry_pin'):        # the PIN goes into the request, never into a form's draft
             self.core = _WithPin(core, values['step_up'])
             values = {k: v for k, v in values.items() if k != 'step_up'}
@@ -765,10 +765,9 @@ class App:
             outcome = 'network' if e.code == 'network' else 'refused'
             self.say(S.explain(e.refusal()), error=True)
             # Core asks this client's PIN (Q518). A card with its own PIN field is pressed again
-            ask = (e.code == 'guard_failed' and 'step-up' in str(e.detail.get('reason'))
-                   and (act.get('retry_pin')
-                        or not any(f[0] == 'step_up' for f in act['fields'])))
-            if ask:
+            if (e.code == 'guard_failed' and 'step-up' in str(e.detail.get('reason'))
+                    and (act.get('retry_pin')
+                         or not any(f[0] == 'step_up' for f in act['fields']))):
                 again = dict(act, retry_pin=True, confirm=None, draft={},
                              fields=[('step_up', 'This client’s PIN (step-up)', True)])
                 self.mode = {'kind': 'prompt', 'act': again, 'values': dict(values), 'i': 0,
