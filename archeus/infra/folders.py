@@ -1,5 +1,6 @@
 """Folder suggestions for a path being typed on this computer: folder names only. A network
 or device address is refused from the text alone, and a link is read before it is followed."""
+import functools
 import os
 import re
 import stat
@@ -11,6 +12,7 @@ LOOK = 5000
 SECONDS = 1.0
 
 NETWORK = 'Network and device addresses are not looked into.'
+DEVICE = 'Device addresses are not looked into.'
 PARTIAL = 'Type a whole path, from the drive or the root.'
 MISSING = 'There is no such folder on that computer.'
 UNREADABLE = 'That folder cannot be read.'
@@ -53,6 +55,16 @@ def _away(path):
     return NETWORK if drive and _remote(drive) else None
 
 
+def _device(path, link=False):
+    """Why a path names a device and not a folder, on this computer or a server."""
+    if os.name != 'nt':
+        return None
+    p = path.replace('/', '\\')
+    if link and p[:8].upper() == '\\\\?\\UNC\\':     # how Windows writes a link to a share
+        return None
+    return DEVICE if p.startswith(('\\\\?\\', '\\\\.\\', '\\??\\')) else None
+
+
 def _target(link):
     """What a link or junction points at: a drive without its `\\\\?\\` prefix, None for a
     mounted local volume, anything else as it is written."""
@@ -61,7 +73,7 @@ def _target(link):
     return local.group(1) if local else t
 
 
-def _leads_away(path, hops=32):
+def _leads_away(path, hops=32, judge=_away):
     """Why some link along *path* may not be followed, or None."""
     drive, rest = os.path.splitdrive(path)
     at = drive + os.sep
@@ -77,12 +89,12 @@ def _leads_away(path, hops=32):
             continue                    # absent, unreadable, or a reparse point that is no link
         if target is None:
             continue
-        why = _away(target)
+        why = judge(target)
         if why is None:
             if not hops:
                 return UNREADABLE
             whole = os.path.normpath(os.path.join(os.path.dirname(at), target, *parts[i + 1:]))
-            why = _leads_away(whole, hops - 1)
+            why = _leads_away(whole, hops - 1, judge)
         return why
     return None
 
@@ -93,18 +105,23 @@ def unlookable(path):
     return _away(path) or _leads_away(path)
 
 
-def _refusal(raw):
+def device_link(path):
+    """Why a link along *path* leads to a device, or None. It reads the links, wherever they are."""
+    return _leads_away(os.path.normpath(path), judge=functools.partial(_device, link=True))
+
+
+def _refusal(raw, here=False):
     """Why the typed text is not looked into, from the text alone."""
     if '\0' in raw or len(raw) > 4096:
         return PARTIAL
-    why = _away(raw)
+    why = _device(raw) if here else _away(raw)
     if why:
         return why
     drive, rest = os.path.splitdrive(raw)
     if not os.path.isabs(raw) or (os.name == 'nt' and not drive):
         return PARTIAL
     if os.name == 'nt' and any(_DEVICE.match(x) for x in re.split(r'[\\/]', rest)):
-        return NETWORK
+        return DEVICE if here else NETWORK
     return None
 
 
@@ -112,6 +129,12 @@ def refused(raw):
     """Why a folder a person typed may not be looked at, from its text and then the links
     along it, or None."""
     return _refusal(raw) or _leads_away(os.path.normpath(raw))
+
+
+def refused_here(raw):
+    """Why a folder typed on this computer may not be opened, from the text alone. A network
+    folder or a mapped drive may (Q511); a device address may not."""
+    return _refusal(raw, here=True)
 
 
 def _answer(dirs=(), more=0, exists=False, reason=None, cut=False):

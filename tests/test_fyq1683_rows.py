@@ -32,7 +32,8 @@ def _paths(tmp_path, monkeypatch, *names):
 def test_two_repositories_that_differ_only_in_case_are_a_named_conflict(tmp_path, monkeypatch):
     _paths(tmp_path, monkeypatch, 'Foo', 'foo', 'bar')
     with pytest.raises(W.Conflict) as e:
-        W.create_project(_Tx(), actor=None, name='p', root_paths=[str(tmp_path)])
+        W.create_project(_Tx(), actor=None, name='p', root_paths=[str(tmp_path)],
+                         walked=W.inspection.search([str(tmp_path)]))
     assert [os.path.basename(p) for p in e.value.detail['paths']] == ['Foo', 'foo']
 
 
@@ -43,7 +44,8 @@ def test_the_stored_repositories_are_read_once_however_many_are_found(tmp_path, 
         id=ids.new_id('repository'), workspace_id=ids.GLOBAL_WORKSPACE,
         project_id=ids.new_id('project'), path=stored, path_key=inspection.path_key(stored))))
     with pytest.raises(W.Conflict) as e:
-        W.create_project(tx, actor=None, name='p', root_paths=[str(tmp_path)])
+        W.create_project(tx, actor=None, name='p', root_paths=[str(tmp_path)],
+                         walked=W.inspection.search([str(tmp_path)]))
     assert len(e.value.detail['repositories']) == 1 and tx.reads == 1
 
 

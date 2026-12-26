@@ -179,7 +179,8 @@ class Rig:
 
     def register(self, name, head=SHA_A):
         path = self.repo_dir(name, head)
-        out = self.run(world.create_project, name=name, root_paths=[path])
+        out = self.run(world.create_project, name=name, root_paths=[path],
+        walked=inspection.search([path]))
         return Repo(name, path, out['project']['id'], out['repositories'][0]['id'])
 
     def repo(self, rid):

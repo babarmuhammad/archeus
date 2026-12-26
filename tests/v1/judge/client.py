@@ -31,6 +31,7 @@ from archeus.core.application.lifecycle import GuardFailed, IllegalTrigger
 from archeus.core.application.work import PolicyDenied
 from archeus.core.application.world import Conflict
 from archeus.core.domain import ids
+from archeus.core.world import inspection
 from archeus.core.domain.values import PRINCIPAL_SCOPES, Ref
 from archeus.core.world import digest as world_digest
 from archeus.core.world import status as world_status
@@ -532,7 +533,8 @@ class InProcessClient:
 
     def create_project(self, *, name: str, root_paths: Sequence[str],
                        idempotency_key: Optional[str] = None) -> dict:
-        return self._run(world.create_project, {'name': name, 'root_paths': list(root_paths)},
+        return self._run(world.create_project, {'name': name, 'root_paths': list(root_paths),
+                                                'walked': inspection.search(list(root_paths))},
                          idempotency_key)
 
     def declare_constraint(self, *, project_id: str, statement: str,

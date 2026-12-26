@@ -8,7 +8,7 @@ import unicodedata
 from itertools import islice
 
 from ...infra.db import rows
-from ...infra.db.writer import NotFound
+from ...infra.db.writer import NotFound, answered  # noqa: F401  (the API reads it here)
 from ...infra.eventlog import outbox
 from ..domain import entities, ids, states
 from .commands import active_plan

@@ -432,6 +432,12 @@ class Handler(BaseHTTPRequestHandler):
 
     # ── the request object handlers see ──
 
+    def answered(self):
+        """Whether `run` would answer this request's key from its stored row."""
+        key = '%s:%s' % (self.principal['principal_id'], self.body['idempotency_key'])
+        with self.api.db.read() as conn:
+            return queries.answered(conn, key)
+
     def run(self, fn, kwargs, *, actor_id=None, keyed=True):
         actor = Ref('user_device', actor_id or self.principal['principal_id'])
         key = self.body.get('idempotency_key') if keyed else None

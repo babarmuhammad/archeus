@@ -14,9 +14,12 @@ import fnmatch
 import json
 import os
 import re
+import subprocess
+import sys
 
-from claude_sessions import connections, repos
+from claude_sessions import connections, proc, repos
 
+from ...infra import folders
 from ...infra.paths import is_absolute
 from ..redact import SECRET, redact
 
@@ -172,6 +175,52 @@ def discover(root_paths):
         for p, k in here:
             found.setdefault(path_key(p), (os.path.normpath(p), k))
     return sorted(found.values())
+
+
+def search(root_paths):
+    """[[path, kind, stored key]] of `discover`. The key resolves the path, so it is a look at
+    the disk too and is taken here."""
+    for root in root_paths:
+        why = folders.device_link(root)
+        if why:
+            raise ValueError(why)
+    return [[path, kind, portable_key(path)] for path, kind in discover(root_paths)]
+
+
+#: for a whole request, however many folders it names
+WALK_SECONDS = 20.0
+SLOW = 'The folder did not answer in time. Nothing was saved.'
+_PACKAGE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
+_CHILD = ('import sys; sys.path.insert(0, sys.argv[1]); '
+          'from archeus.core.world import inspection; inspection.child()')
+
+
+def walk(root_paths):
+    """`search` in a process of its own: a file call on a server that does not answer cannot
+    be stopped, and a thread stuck in one is never free again. A process can be given up on."""
+    p = subprocess.Popen([sys.executable, '-I', '-c', _CHILD, _PACKAGE], stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         creationflags=proc.no_window_flags)
+    try:
+        out, err = p.communicate(json.dumps(list(root_paths)).encode('ascii'), WALK_SECONDS)
+    except subprocess.TimeoutExpired:
+        p.kill()            # not waited for: stuck in the kernel, it ends when its call does
+        raise ValueError(SLOW) from None
+    if p.returncode:
+        raise RuntimeError('the folder search failed: %s' % err.decode('utf-8', 'replace')[-500:])
+    answer = json.loads(out)
+    if 'why' in answer:
+        raise ValueError(answer['why'])
+    return answer['found']
+
+
+def child():
+    try:
+        answer = {'found': search(json.load(sys.stdin))}
+    except ValueError as e:
+        answer = {'why': str(e)}
+    json.dump(answer, sys.stdout)
 
 
 # ── the deterministic pass ─────────────────────────────────────────────────

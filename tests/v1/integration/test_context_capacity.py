@@ -18,6 +18,7 @@ from archeus.api import schemas
 from archeus.core.application import commands, conversation as C, executions as X, grammar
 from archeus.core.application import live, world
 from archeus.core.domain import entities
+from archeus.core.world import inspection
 from archeus.core.execution import pressure as P
 from archeus.harnesses import base
 from archeus.harnesses.fake import FakeHarness
@@ -172,7 +173,8 @@ def _git_project(x, tmp_path):
         f.write('x\n')
     subprocess.run(g + ['add', 'README'], cwd=root, check=True)
     subprocess.run(g + ['commit', '-qm', 'init'], cwd=root, check=True)
-    pid = x.do(world.create_project, who=x.user, name='P', root_paths=[root])['project']['id']
+    pid = x.do(world.create_project, who=x.user, name='P', root_paths=[root],
+        walked=inspection.search([root]))['project']['id']
     return root, pid
 
 

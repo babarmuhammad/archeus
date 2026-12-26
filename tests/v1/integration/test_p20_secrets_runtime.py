@@ -32,6 +32,7 @@ from archeus.api import auth
 from archeus.harnesses import base, sources
 from archeus.harnesses.fake import FakeHarness
 from archeus.core.application import world
+from archeus.core.world import inspection
 from archeus.infra import paths
 
 from v1.integration.test_execution import TOOL, DONE, Rig
@@ -148,7 +149,8 @@ def rig(db, tmp_path, monkeypatch):
     _git_commit(root)
     x = Rig(db, adapters=[FakeHarness(sources=True)])
     x.acc = x.account('Work', home_ref=home)
-    x.prj = x.do(world.create_project, who=x.user, name='p', root_paths=[root])['project']['id']
+    x.prj = x.do(world.create_project, who=x.user, name='p', root_paths=[root],
+        walked=inspection.search([root]))['project']['id']
     # Core's own log, as Core._open_log attaches it: what reaches it is at rest
     logs = os.path.join(str(paths.archeus_home()), 'logs')
     os.makedirs(logs, exist_ok=True)

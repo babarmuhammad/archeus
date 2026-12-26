@@ -24,6 +24,16 @@ OPENED = ' opened'
 #: a marker `events()` yields for a frame whose data is not JSON: dropped, its id still advances
 MALFORMED = ' malformed'
 TIMEOUT_S = 10
+#: creating a project and adding a folder search it first, which Core gives 20 s
+SEARCH_TIMEOUT_S = 40
+
+
+def _searches(path):
+    parts = path.split('/')
+    return path == endpoints.create_project() or (
+        len(parts) == 5 and path == endpoints.add_project_folder(parts[3]))
+
+
 #: longer than Core's heartbeat (15 s), so a quiet stream is not a lost one
 STREAM_TIMEOUT_S = 45
 #: ASCII digits only: int() would also take '-1', '1_000' and non-ASCII digits
@@ -252,7 +262,8 @@ class Core:
                 raise CoreError(0, 'network', {'why': 'ValueError'}) from None
             return body, seq
 
-    def post(self, path, body, timeout=TIMEOUT_S):
+    def post(self, path, body, timeout=None):
+        timeout = timeout or (SEARCH_TIMEOUT_S if _searches(path) else TIMEOUT_S)
         try:
             with self._open('POST', path, body, timeout=timeout,
                             deadline=time.monotonic() + timeout) as r:

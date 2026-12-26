@@ -2,10 +2,10 @@
 constraints, inspections, assessments and the digest cursor.
 
 Each is `command(tx, **kwargs)` run by the writer, like every other command:
-one transaction, the rows and the events recording them together. Discovery
-of a project's repositories runs inside `create_project` so that an
-idempotent replay is a replay: the key's hash covers what the client asked
-for (name, roots), never what the filesystem said at the time.
+one transaction, the rows and the events recording them together. A project's
+folders are searched before the transaction (`inspection.walk`: a network folder
+may never answer) and what was found comes in as `walked`, which the key's hash
+leaves out: it covers what the client asked for, never what the disk said.
 
 Who may call what is the route scope's (admin for `create_project`, D7, and
 for the folder commands);
@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 
 from ...infra import folders
 from ...infra.db import rows
+from ...infra.db.writer import check_expected
 from ...infra.eventlog import outbox
 from ..domain import entities, guards, ids, states
 from ..domain.events import new_event
@@ -83,24 +84,39 @@ def completed_inspection(conn, repository_id, revision):
 
 # ── projects and repositories ──────────────────────────────────────────────
 
-#: discovery walks every root inside the writer transaction, so the list is bounded
+#: every root is searched within one time limit, so the list is bounded
 MAX_ROOTS = 64
 
 
-def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE):
+def new_project(name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE, *, here=True):
+    """The project to create, or why not, with nothing searched. *here*: asked from this
+    computer, the only place a network folder is taken from (Q511, Q496): looking there
+    signs this computer in to that server."""
     root_paths = tuple(root_paths)
     _count_roots(len(root_paths))
     if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
         raise ValueError('a project root is not absolute')
     if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
         raise ValueError('a project root needs a drive on Windows')
+    for p in root_paths:
+        _may_name(p, here)
     unique = {}
     for p in root_paths:
-        unique.setdefault(inspection.portable_key(p), p)
-    root_paths = tuple(unique.values())
-    p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
-                         root_paths=root_paths)                 # the guards run before any walk
-    found, marked = _discover(tx, root_paths, workspace_id)
+        unique.setdefault(_folder_key(p), p)
+    return entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
+                            root_paths=tuple(unique.values()))
+
+
+def _may_name(path, here):
+    why = folders.refused_here(path) if here else folders.refused(path)
+    if why:
+        raise ValueError(why)
+
+
+def create_project(tx, *, actor, name, root_paths, walked=None,
+                   workspace_id=ids.GLOBAL_WORKSPACE):
+    p = new_project(name, root_paths, workspace_id)
+    found, marked = _discover(tx, walked, workspace_id)
     prow = tx.insert(p, actor=actor)
     tx.append(new_event('project.created', Ref('project', p.id), actor,
                         payload={'name': name, 'repositories': len(found)},
@@ -109,24 +125,24 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
             'repositories': _register(tx, actor, found, marked, p.id, workspace_id)}
 
 
-def _editable(tx, actor, project_id):
+def _editable(conn, actor, project_id):
     if actor.kind != 'user_device':
         raise A.NotPermitted('only a user device changes a project\'s folders')
-    e = _project(tx.conn, project_id).entity
-    if e.state == 'ARCHIVED':
+    row = _project(conn, project_id)
+    if row.entity.state == 'ARCHIVED':
         raise ValueError('an archived project\'s folders do not change')
-    return e
+    return row
 
 
-def add_folder(tx, *, actor, project_id, path, expected_version):
-    """One more root, last: instructions and missions use the first."""
-    e = _editable(tx, actor, project_id)
+def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True):
+    """(project, the path to store), or why not, with nothing searched. *here* as in
+    `new_project`."""
+    row = _editable(conn, actor, project_id)
+    e = row.entity
     # an update loads the row as stored, which skips the entity's own guard
     if entities.CONTROL.search(path):
         raise ValueError('a folder has no control character or line break')
-    why = folders.refused(path)             # before anything looks at the path
-    if why:
-        raise ValueError(why)
+    _may_name(path, here)                   # before anything looks at the path
     path = os.path.abspath(path)            # text only: drops what Windows drops on opening
     new = _folder_key(path)
     for root in e.root_paths:
@@ -138,9 +154,17 @@ def add_folder(tx, *, actor, project_id, path, expected_version):
         if inspection._within(old, new):
             raise ValueError('that folder contains a folder of this project')
     _count_roots(len(e.root_paths) + 1)
+    check_expected(e.id, expected_version, row.version)
+    return e, path
+
+
+def add_folder(tx, *, actor, project_id, path, expected_version, walked=None):
+    """One more root, last: instructions and missions use the first."""
+    e, path = folder_to_add(tx.conn, actor=actor, project_id=project_id, path=path,
+                            expected_version=expected_version)
     out = tx.update(entities.Project, e.id, {'root_paths': e.root_paths + (path,)},
-                    actor=actor, expected_version=expected_version)      # stale: no walk
-    found, marked = _discover(tx, (path,), e.workspace_id)
+                    actor=actor, expected_version=expected_version)
+    found, marked = _discover(tx, walked, e.workspace_id)
     tx.append(new_event('project.folder_added', Ref('project', e.id), actor,
                         payload={'path': path, 'repositories': len(found)},
                         workspace=e.workspace_id, project=e.id))
@@ -151,7 +175,7 @@ def add_folder(tx, *, actor, project_id, path, expected_version):
 def remove_folder(tx, *, actor, project_id, path, expected_version):
     """Take a folder out of the list. Its repositories are marked, never deleted, unless
     another folder of the project still covers them. Nothing on disk is touched."""
-    e = _editable(tx, actor, project_id)
+    e = _editable(tx.conn, actor, project_id).entity
     i = _root_index(e, path)
     if i == 0:
         raise ValueError('the first folder cannot be removed: make another folder the first '
@@ -183,7 +207,7 @@ def remove_folder(tx, *, actor, project_id, path, expected_version):
 def set_first_folder(tx, *, actor, project_id, path, expected_version):
     """Missions run in the first folder and its instructions are the ones read; the
     others keep their order."""
-    e = _editable(tx, actor, project_id)
+    e = _editable(tx.conn, actor, project_id).entity
     i = _root_index(e, path)
     if i == 0:
         raise ValueError('that folder is already the first one')
@@ -231,34 +255,33 @@ def _count_roots(n):
         raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
 
 
-def _discover(tx, root_paths, workspace_id):
-    """([(path, kind)] of the repositories under *root_paths*, none of them in use;
-    {path: id} of those that have a marked row to take up again)."""
-    found = inspection.discover(list(root_paths))
-    keys = [inspection.portable_key(path) for path, _kind in found]
-    same = [path for (path, _kind), k in zip(found, keys) if keys.count(k) > 1]
+def _discover(tx, walked, workspace_id):
+    """(*walked*, as `inspection.walk` answers, none of it in use; {path: id} of those that
+    have a marked row to take up again). Nothing on the disk is read for what was found."""
+    if walked is None:
+        raise ValueError('the folders were not searched')
+    keys = [k for _path, _kind, k in walked]
+    same = [path for path, _kind, k in walked if keys.count(k) > 1]
     if same:
         # possible only on a case-sensitive disk; the stored key folds case on every platform
         raise Conflict('repository paths differ only in case', {'paths': same})
     known = {}
     for r in tx.where(entities.Repository, workspace_id=workspace_id):
         # a row stored before portable_key keeps its old path_key: its path still matches
-        for k in {r.entity.path_key, inspection.portable_key(r.entity.path)}:
+        for k in {r.entity.path_key, _folder_key(r.entity.path)}:
             known.setdefault(k, []).append(r.entity)
     taken = [{'path': path, 'repository_id': e.id, 'project_id': e.project_id}
-             for (path, _kind), k in zip(found, keys) for e in known.get(k, ())
-             if not e.removed_at]
+             for path, _kind, k in walked for e in known.get(k, ()) if not e.removed_at]
     if taken:
         raise Conflict('repository already registered: %s' % taken[0]['path'],
                        {'repositories': taken})
-    return found, {path: known[k][-1].id for (path, _kind), k in zip(found, keys) if k in known}
+    return walked, {path: known[k][-1].id for path, _kind, k in walked if k in known}
 
 
 def _register(tx, actor, found, marked, project_id, workspace_id):
     repos_out = []
-    for path, kind in found:
-        fields = {'project_id': project_id, 'path': path,
-                  'path_key': inspection.portable_key(path), 'kind': kind}
+    for path, kind, key in found:
+        fields = {'project_id': project_id, 'path': path, 'path_key': key, 'kind': kind}
         if path in marked:
             row = _revive(tx, actor, marked[path], fields)
         else:

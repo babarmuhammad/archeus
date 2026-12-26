@@ -74,6 +74,7 @@ from ..infra import folders
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
+from ..core.world import inspection
 from ..core.world import merge as worktree_merge
 from ..core.world import worktrees
 from ..core.domain import entities, ids
@@ -409,17 +410,30 @@ def get_project(req):
             lambda h: req.api.sessions.modes(h, [])))
 
 
+def _network_too(req):
+    """Whether this request may name a network folder: only one from this computer (Q511). A
+    paired device never is this computer, whatever scopes it holds."""
+    return _here(req) and not req.principal['paired']
+
+
 def create_project(req):
     _loopback(req)
-    return 200, req.run(world.create_project, {'name': req.body['name'],
-                                               'root_paths': req.body['root_paths']})
+    kw = {'name': req.body['name'], 'root_paths': req.body['root_paths']}
+    if not req.answered():          # a repeat is answered from its row: nothing is searched
+        p = world.new_project(here=_network_too(req), **kw)
+        kw['walked'] = inspection.walk(p.root_paths)
+    return 200, req.run(world.create_project, kw)
 
 
 def add_project_folder(req):
     # no loopback check, unlike create_project: owner decision, any `admin` device
-    return 200, req.run(world.add_folder, {'project_id': req.params['id'],
-                                           'path': req.body['path'],
-                                           'expected_version': req.body['expected_version']})
+    kw = {'project_id': req.params['id'], 'path': req.body['path'],
+          'expected_version': req.body['expected_version']}
+    if not req.answered():
+        with req.api.db.read() as conn:
+            _e, path = world.folder_to_add(conn, actor=_device(req), here=_network_too(req), **kw)
+        kw['walked'] = inspection.walk([path])
+    return 200, req.run(world.add_folder, kw)
 
 
 def remove_project_folder(req):
