@@ -429,6 +429,12 @@ def test_the_exit_code_and_the_arguments_come_through(relay):
 
 
 @needs_compiler
+def test_the_program_ends_while_its_write_to_core_is_still_waiting(relay):
+    proc = relay('leaves')              # nobody reads what the relay writes
+    assert reports(proc, code=5)['leaving']
+
+
+@needs_compiler
 def test_the_built_program_starts_nothing_without_its_pipe(home, tmp_path):
     mark = tmp_path / 'started'
     r = subprocess.run(

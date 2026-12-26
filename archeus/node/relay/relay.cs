@@ -99,8 +99,7 @@ static class Relay
             start.EnvironmentVariables["ANTHROPIC_UNIX_SOCKET"] = path;
             using (var child = Process.Start(start))
             {
-                child.WaitForExit();
-                PipeEnded();
+                child.WaitForExit();            // ending resets what is still open
                 return child.ExitCode;
             }
         }
@@ -217,6 +216,7 @@ static class Relay
                 else connection.Cut();
             }
         }
+        catch (IOException) { }
         finally { PipeEnded(); }
     }
 
@@ -248,8 +248,17 @@ static class Relay
         {
             lock (table)
                 while (connections >= Connections) Monitor.Wait(table);
-            var socket = listener.Accept();
-            socket.LingerState = new LingerOption(true, 0);
+            Socket socket;
+            try
+            {
+                socket = listener.Accept();
+                socket.LingerState = new LingerOption(true, 0);
+            }
+            catch (SocketException)             // one that was gone before it was taken
+            {
+                Thread.Sleep(10);
+                continue;
+            }
             lock (table) connections++;
             var connection = new Connection(socket);
             Start(connection.FromCli);

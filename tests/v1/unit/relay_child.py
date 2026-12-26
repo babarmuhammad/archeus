@@ -100,6 +100,11 @@ def main(mode, *rest):
         s.recv(1)
         s.close()
         answer('after', ask('quick', 1))
+    elif mode == 'leaves':          # exits with a request still on its way to Core
+        s = ask('unread', 1 << 20)
+        time.sleep(0.5)
+        say(name='leaving')
+        os._exit(5)
     elif mode == 'exit':
         say(name='args', args=list(rest[1:]))
         sys.exit(int(rest[0]))
