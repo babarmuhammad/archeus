@@ -431,8 +431,8 @@ MUTATIONS = [
      "                      reread=reread + [endpoints.get_mission(cmd['id'])]")],
      [TUI_CV + 'test_a_change_card_runs_the_existing_admin_route_with_cores_own_body']),
     ('P74', "the SPA's change card sends no preferences", [(NOW,
-     "{ ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key })",
-     "{ ...pickFields({}, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key })")],
+     "{ ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key, step_up: pin })",
+     "{ ...pickFields({}, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key, step_up: pin })")],
      [CHANGE_E2E]),
     # ── B4: plan edit (P19 S2) ──
     ('P75', 'a version that is not the plan in force is edited', [(WORK,
