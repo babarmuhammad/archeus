@@ -2475,6 +2475,9 @@ def test_each_origin_kind_reaches_the_ended_event_and_an_old_end_has_none():
 @pytest.mark.parametrize('path,want', [
     ('.git/hooks/pre-commit', True), ('.GIT/config', True), ('.claude\\settings.local.json', True),
     ('.claude/settings.json', True), ('.claude/rules/x.md', True), ('CLAUDE.md', True),
+    ('AGENTS.md', True), ('sub/.claude/AGENTS.md', True), ('AGENTS.override.md', True),
+    ('CLAUDE.local.md', True), ('.codex/config.toml', True), ('.agents/skills/x/SKILL.md', True),
+    ('docs/my-agents.md', False),
     ('.venv/pyvenv.cfg', True), ('.vscode/tasks.json', True), ('.gitignore', False),
     ('docs/.claude-notes.md', False), ('src/a.py', False), ('.claude/notes.md', False)])
 def test_automation_paths_match_case_and_separator_blind_and_nothing_else(path, want):
