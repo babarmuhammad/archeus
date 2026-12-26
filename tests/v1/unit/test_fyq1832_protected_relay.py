@@ -12,7 +12,7 @@ import pytest
 
 from archeus.api import origin
 from archeus.core.application import executions as X
-from archeus.core.domain import entities
+from archeus.core.domain import entities, ids
 from archeus.core.execution import manager as M
 from archeus.harnesses import base
 from archeus.infra.paths import ExecPaths, archeus_home
@@ -81,15 +81,46 @@ def test_a_pipe_that_ends_because_the_relay_exits_is_no_failure(tmp_path, short_
         holder['rig'].broker.close()
 
 
-@pytest.mark.parametrize('exit_code, isolated, digest, failed', [
-    (250, True, 'd' * 64, True), (1, True, 'd' * 64, False), (250, True, None, False),
-    (250, False, 'd' * 64, False)])
-def test_the_relay_that_could_not_run_the_cli_is_a_start_that_failed(exit_code, isolated,
-                                                                     digest, failed):
-    m, e, p = _collect_rig(isolated=isolated, exit_code=exit_code)
-    e.broker_token_hash = digest
-    m._collect(e, p, base.ProcStatus('exited', exit_code))
-    assert _kw(m, 'record_end')[0].get('start_failed', False) is failed
+PRINCIPAL = 'archeus.exec.e1'
+
+
+def _ended_with(exit_code=250, *, asks=False, isolated=True, restarted=False, brokered=True,
+                **over):
+    """What `_collect` tells `record_end` about a process whose grant was asked, or was not."""
+    m, e, p = _collect_rig(isolated=isolated, exit_code=exit_code, **over)
+    rig = Rig()
+    try:
+        token, endpoint, _ = rig.issue()
+        e.broker_token_hash = B.digest(token) if brokered else None
+        if asks:
+            row = rig.broker.serve(request(token=token), lambda data: None, PRINCIPAL, endpoint)
+            assert row['status'] == 200
+        rig.broker.revoke('e1')             # the launch's ending revokes before Core collects
+        m.broker = Rig().broker if restarted else rig.broker
+        m._collect(e, p, base.ProcStatus('exited', exit_code))
+    finally:
+        rig.broker.close()
+    return _kw(m, 'record_end')[0]
+
+
+@pytest.mark.parametrize('over, failed', [
+    ({}, True), ({'exit_code': 1}, False), ({'brokered': False}, False),
+    ({'isolated': False}, False), ({'asks': True}, False), ({'restarted': True}, False)])
+def test_the_relay_that_could_not_run_the_cli_is_a_start_that_failed(over, failed):
+    assert _ended_with(**over).get('start_failed', False) is failed
+
+
+@pytest.mark.parametrize('failure, stop, charged', [(None, None, True), ('limit', 'limit', False)])
+def test_an_exit_250_after_a_request_is_the_attempts_own_end(failure, stop, charged):
+    told = _ended_with(asks=True, failure=failure)
+    db, user, system, k = _world(process_seq=1, isolated=True, account_id=ids.new_id('account'))
+    try:
+        db.writer.execute(X.record_end, dict(told, actor=system, execution_id=k['eid']))
+        e = _row(db, entities.Execution, k['eid']).entity
+        assert (e.state, e.stop_reason, e.charged, e.summary) == (
+            'ENDED_ERROR', stop, charged, 'the report')
+    finally:
+        db.close()
 
 
 @pytest.mark.parametrize('output', [True, False])

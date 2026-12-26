@@ -1293,9 +1293,11 @@ class ExecutionManager:
                  summary=result.reported_summary, adapter_state=result.adapter_state,
                  final_offset=p['offset'], output=p['offset'] > 0, facts=facts,
                  isolated=isolated, **imp,
-                 # the relay never ran the CLI: the start failed, not the task
+                 # the relay never ran the CLI: the start failed, not the task. The CLI may
+                 # end with that code itself, so only a grant nobody presented says so
                  **({'start_failed': True} if isolated and st.exit_code == RELAY_FAILED
-                    and e.broker_token_hash is not None and not killed else {}))
+                    and self.broker is not None and self.broker.unused(e.broker_token_hash)
+                    and not killed else {}))
         if self._reload(e).state in _ENDED:
             self._release_isolation(e)                      # §3.2 Cleanup
 
