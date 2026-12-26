@@ -487,10 +487,10 @@ def _reported_session(e):
 def _no_work(e, usage):
     """A kept process that ran no tool and consumed nothing: its resume failed, not the
     task (ADR-0055 clause 6). After any work its error is the attempt's own."""
-    got = _usage(usage) or e.usage or {}
     return bool((e.session_choice or {}).get('kept') and e.process_seq == 1
                 and not e.hook_seq and not e.pressure
-                and not any(v > 0 for v in got.values()))
+                and not any(v > 0 for got in (_usage(usage), e.usage or {})
+                            for v in got.values()))
 
 
 class SeedRefused(Exception):

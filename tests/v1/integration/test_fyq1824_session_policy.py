@@ -334,6 +334,36 @@ def test_a_kept_process_that_did_work_and_failed_is_charged(x, tmp_path, work):
     assert (got.stop_reason, got.charged) == (None, True)
 
 
+def test_work_seen_while_it_ran_is_not_hidden_by_an_end_report_of_zeros(x, tmp_path):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _prepare(x, first, second)
+    _run(x, second)
+    _set(x, entities.Execution, second.id, usage={'tokens_out': 5})
+    x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=1,
+         usage={'input_tokens': 0, 'output_tokens': 0})
+    assert (x.state(second.id).stop_reason, x.state(second.id).charged) == (None, True)
+
+
+@pytest.mark.parametrize('failure', ['limit', 'auth'])
+def test_a_limit_or_a_sign_in_failure_is_not_a_failed_resume(x, tmp_path, failure):
+    _mid, first, second = _dispatched(x, tmp_path)
+    _prepare(x, first, second)
+    _run(x, second)
+    x.do(X.record_end, who=x.system, execution_id=second.id, exit_code=1, failure=failure)
+    got = x.state(second.id)
+    assert got.failure == failure and got.stop_reason != 'resume_failed'
+
+
+def test_a_tool_that_cannot_resume_gets_a_fresh_session(x, tmp_path):
+    fake = x.registry.get('fake')
+    fake._caps = frozenset(fake._caps) - {'resume'}
+    mid = _mission(x, tmp_path)
+    _fail_check(x, mid)
+    second = _attempt(x, mid, 2)
+    assert second.session_choice['condition'] == 'cannot_resume'
+    assert x.started[1].resume_ref is None
+
+
 def test_an_exit_0_that_reports_a_task_failure_is_not_a_failed_resume(x, tmp_path):
     _mid, first, second = _dispatched(x, tmp_path)
     _prepare(x, first, second)
