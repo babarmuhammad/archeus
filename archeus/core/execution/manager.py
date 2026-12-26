@@ -196,6 +196,19 @@ def _seconds(name, value):
     return value
 
 
+class _Rows:
+    """A read as the `tx.get`/`tx.where` the command module's readers take."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def get(self, cls, entity_id):
+        return rows.get(self.conn, cls, entity_id)
+
+    def where(self, cls, **eq):
+        return rows.where(self.conn, cls, **eq)
+
+
 class ExecutionManager:
     switches = None
 
@@ -368,8 +381,6 @@ class ExecutionManager:
             permitted = resources.terms_permit(r, adapter)
             t = rows.get(r, entities.Task, e.task_id).entity
             account = rows.get(r, entities.Account, e.account_id) if e.account_id else None
-            rd = (rows.get(r, entities.RouteDecision, e.route_decision_id)
-                  if account is None and e.route_decision_id else None)
         if not permitted:
             self._do(X.refuse, execution_id=e.id, reason='provider terms do not permit it',
                      stop_reason='binding')
@@ -434,12 +445,6 @@ class ExecutionManager:
             brk = self._broker_grant(e, account, seq)
             if brk is None:
                 return True
-        # a harness's default account runs on the home its decision recorded
-        # (ADR-0048 D-25.2), never on whatever Core's environment holds
-        accts = ((rd.entity.input_snapshot or {}).get('accounts') or ()) if rd else ()
-        home = account.entity.home_ref if account is not None else next(
-            (a.get('home_ref') for a in accts if a.get('id') is None
-             and a['harness'] == e.harness_id and a.get('ref') == rd.entity.account_ref), None)
         from ..verification import evidence
         # asked before the read opens: git may take a minute, and a read holds its snapshot
         # one read for the brief and the start base, so they cannot disagree. A mission with no
@@ -450,6 +455,7 @@ class ExecutionManager:
         head = self.node.git_head(workdir) if not isolated and (judged or based) else None
         checked_here = judged and head is not None
         with self.db.read() as r:
+            home = X.home_of(_Rows(r), e)
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
             text = self._brief(r, e, m, t, checked_here)
@@ -469,6 +475,8 @@ class ExecutionManager:
         if memory:
             prompt += '\n%s\n' % memory
         prompt += '\n%s\n\n%s\n' % (brief.CLOSING, HANDBACK_CONTRACT)
+        if not e.process_seq and e.attempt > 1:
+            prompt = self._after_failed_resume(e, prompt)
         if e.handoff_from is not None:
             # a continuation (p12-design-gate §10.1): the checkpoint of the
             # execution it continues is the variable suffix of its prompt
@@ -508,7 +516,12 @@ class ExecutionManager:
                      reason='the settings sources could not be inventoried: %s'
                      % type(err).__name__)
             return True
+        try:
+            can_resume = 'resume' in adapter.capabilities(None).capabilities
+        except Exception:                  # a probe that raises is not a capability
+            can_resume = False
         out = self._do(X.prepare_process, execution_id=e.id, token_digest=X.token_hash(token),
+                       can_resume=can_resume,
                        # read before the process exists: nothing it commits can move this base
                        head=head if based else None, workdir=workdir, branch=branch,
                        process_seq=seq, isolated=isolated,
@@ -517,6 +530,11 @@ class ExecutionManager:
         if out['refused']:
             self._revoke_broker(e, brk)
             return True
+        kept = out.get('resume_ref')
+        if kept:
+            # the same prompt, so the failed check reaches it as it does a fresh session;
+            # `start` and not `resume`, whose prompt is fixed
+            spec = replace(spec, resume_ref=kept)
         if self.node.disarmed():
             self._revoke_broker(e, brk)
             self._do(X.refuse, execution_id=e.id, reason='emergency stop: nothing starts',
@@ -560,6 +578,7 @@ class ExecutionManager:
             self._revoke_broker(e, brk)
             self._do(X.refuse, execution_id=e.id, reason='the process did not start: %s' % err,
                      stop_reason='binding' if isinstance(err, base.AlreadySpawned)
+                     else 'resume_failed' if kept and isinstance(err, base.ResumeRefused)
                      else 'spawn')
             self._release_isolation(e)
             return True
@@ -679,6 +698,20 @@ class ExecutionManager:
             tasks=[x.entity for x in rows.where(conn, entities.Task, plan_id=t.plan_id)],
             commands=commands,
             failed=brief.failures(conn, t) if e.attempt > 1 else None)
+
+    def _after_failed_resume(self, e, prompt):
+        """The fresh attempt after a kept session that could not be resumed carries the
+        checkpoint of the attempt whose session that was (ADR-0055 clause 6)."""
+        from . import checkpoint
+        with self.db.read() as r:
+            p = X.previous_attempt(_Rows(r), e)
+            if p is None or p.stop_reason != 'resume_failed':
+                return prompt
+            cp = checkpoint.of_execution(r, p.session_choice['from'])
+            homes = resources.homes(r, self.registry, self.db.writer.live[1]) if cp else None
+        if cp is None:
+            return prompt
+        return '%s\n\n%s\n' % (prompt.rstrip('\n'), checkpoint.text_of(cp, homes, briefed=True))
 
     def _continuation(self, e, prompt, *, briefed=False):
         """(prompt with the checkpoint suffix, hand-offs before this one). *briefed*: the

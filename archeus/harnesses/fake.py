@@ -115,7 +115,7 @@ class FakeHarness:
         return sources.take(home, spec.workdir, spec.opt_ins, isolated=isolated,
                             pins=spec.opt_pins)
 
-    def start(self, spec):
+    def start(self, spec, step=0):
         base.check_spawnable(spec)
         steps = list(spec.task_contract.get('fake_scenario', ()))
         if spec.task_contract.get('continuation'):
@@ -125,7 +125,10 @@ class FakeHarness:
         # a step marked `attempt: n` runs only in the task's n-th attempt (P13:
         # a first attempt that fails and a second that is right)
         steps = [x for x in steps if x.get('attempt') in (None, spec.attempt)]
-        argv = [proc.python_exe(), AGENT, json.dumps(steps), str(int(spec.resume_ref or 0))]
+        # a step marked `resumed` runs only in a process that was (True) or was not
+        # (False) given an earlier session to resume (ADR-0055)
+        steps = [x for x in steps if x.get('resumed') in (None, bool(spec.resume_ref))]
+        argv = [proc.python_exe(), AGENT, json.dumps(steps), str(int(step))]
         if self._sources:
             argv += sources.flag_argv((spec.inventory or {}).get('flags') or
                                       sources.DEFAULT_FLAGS,
@@ -153,7 +156,7 @@ class FakeHarness:
 
     def resume(self, spec, state):
         """Run the scenario again from the step the last process halted at."""
-        return self.start(replace(spec, resume_ref=str((state or {}).get('step', 0))))
+        return self.start(spec, step=(state or {}).get('step', 0))
 
     def status(self, handle):
         child = self._children.get(handle.execution_id)
@@ -240,7 +243,16 @@ class FakeHarness:
             usage=usage[-1] if usage else {}, usage_total=bool(results),
             transcript_path=os.path.join(handle.exec_dir, 'stream.jsonl'),
             failure=failure, halted=halted,
-            adapter_state={'step': halt['at']} if halt is not None and 'at' in halt else None)
+            adapter_state=_state(events, halt))
+
+
+def _state(events, halt):
+    """A resume's state: the session a `session` event named, the step a halt left."""
+    out = {'session': e['session_id'] for e in events
+           if e.get('type') == 'session' and isinstance(e.get('session_id'), str)}
+    if halt is not None and 'at' in halt:
+        out['step'] = halt['at']
+    return out or None
 
 
 class FakeCaller:

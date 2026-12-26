@@ -308,6 +308,10 @@ class SpawnFailed(RuntimeError):
     """No process was created (the `ended` tombstone records why)."""
 
 
+class ResumeRefused(SpawnFailed):
+    """No process was created because the session to resume cannot be used."""
+
+
 class SpawnWriteFailed(SpawnFailed):
     """No process was created because Core could not write the execution's own
     files before it (a class directory, the marker, a stale tombstone, the

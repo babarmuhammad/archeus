@@ -2553,6 +2553,11 @@ interface TraceExecution {
   available: boolean;
   truncated: boolean;
   lanes: TraceLane[];
+  session: {
+    kept: boolean;
+    condition: string;
+    text: string;
+  } | null;
 }
 ```
 
@@ -3041,6 +3046,7 @@ interface SetProjectDefaultsRequest {
     forbidden_accounts?: string[] | null;
     forbidden_harnesses?: string[] | null;
     max_cost_band?: 'low' | 'medium' | 'high' | null;
+    session_policy?: 'auto' | 'new' | null;
   } | null;
   session_defaults?: {
     harness_id?: string | null;
@@ -3342,6 +3348,7 @@ interface SetMissionResourcesRequest {
   forbidden_harnesses?: string[] | null;
   max_cost_band?: 'low' | 'medium' | 'high' | null;
   max_parallel?: number | null;
+  session_policy?: 'auto' | 'new' | null;
   expected_version?: number | null;
   idempotency_key: string;
 }

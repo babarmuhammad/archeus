@@ -121,7 +121,8 @@ def print_version():
 #: the dispatch imports nothing until one of them is typed.
 V1_VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pair',
             'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
-            'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate')
+            'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory', 'migrate',
+            'sessionpolicy')
 
 #: The verbs that main.run answers (plus `help` and `statusline`, which dispatch
 #: answers itself). test_cli_help.py walks main.run and keeps this list equal to

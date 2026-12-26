@@ -881,9 +881,12 @@ COST_BANDS = ('low', 'medium', 'high')      # bands, never precise (domain-model
 #: `intent_id` (ADR-0042 §3). A user device setting the lists clears them.
 RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
                             'forbidden_harnesses', 'max_cost_band', 'since', 'directives',
-                            'max_tokens', 'max_cost_usd', 'max_parallel', 'from_project')
+                            'max_tokens', 'max_cost_usd', 'max_parallel', 'from_project',
+                            'session_policy')
 #: what a project may set for its missions (ADR-0041 §4): the lists and the ceiling
-PROJECT_PREFERENCE_KEYS = RESOURCE_PREFERENCE_KEYS[:5]
+PROJECT_PREFERENCE_KEYS = RESOURCE_PREFERENCE_KEYS[:5] + ('session_policy',)
+#: ADR-0055 clause 1: how a mission's attempts choose their session; absent is 'auto'
+SESSION_POLICIES = ('auto', 'new')
 SESSION_DEFAULT_KEYS = ('harness_id', 'account_id', 'model', 'effort', 'permission_mode')
 #: how many of a mission's workers run at once: its `max_parallel`, else the default (owner Q431)
 PARALLEL_DEFAULT, PARALLEL_MAX = 3, 10
@@ -974,6 +977,8 @@ class Mission(Entity):
             if not isinstance(rp, dict) or set(rp) - set(RESOURCE_PREFERENCE_KEYS):
                 raise ValueError('Mission.resource_preferences holds only %s: %r'
                                  % (RESOURCE_PREFERENCE_KEYS, rp))
+            if rp.get('session_policy') not in (None,) + SESSION_POLICIES:
+                raise ValueError('session_policy is one of %s' % (SESSION_POLICIES,))
             if rp.get('max_cost_band') not in (None,) + COST_BANDS:
                 raise ValueError('max_cost_band is one of %s' % (COST_BANDS,))
             for k in RESOURCE_PREFERENCE_KEYS[:4]:
@@ -1125,6 +1130,8 @@ WORKSPACE_MODES = ('in_place', 'worktree')
 #: Why an execution was stopped (P11, p11-design-gate §20.1).
 STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
                 'binding', 'disarmed',
+                # ADR-0055 clause 6: a kept session that could not be resumed
+                'resume_failed',
                 # P11 as built (§28 note 11): the task's workspace could not be made
                 'workspace',
                 # P12 (p12-design-gate §10.1): why an execution handed off; the
@@ -1307,6 +1314,8 @@ class Execution(Entity):
     charged: bool = None
     started_at: str = None
     ended_at: str = None
+    # ADR-0055 clause 5: {kept, condition, from}, written before its first process
+    session_choice: dict = None
     # P12 (p12-design-gate §6, §10.1): the headless session it ran in, the
     # execution it continues after a hand-off, and its last context pressure
     session_id: str = None

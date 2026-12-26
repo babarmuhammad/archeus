@@ -167,7 +167,8 @@ def test_an_unhashable_lane_or_call_id_does_not_crash_the_lanes(event):
 
 def _trace_world(monkeypatch, n_execs):
     execs = [NS(id='exe_%04d' % i, task_id='tsk', state='ENDED_OK', attempt=1,
-                route_decision_id=None, policy_decision_id=None, harness_id='h', pid=None)
+                route_decision_id=None, policy_decision_id=None, harness_id='h', pid=None,
+                session_choice=None)
              for i in range(n_execs)]
     monkeypatch.setattr(trace, '_homes', lambda conn, homes: None)
     monkeypatch.setattr(trace.attention, 'timeline',

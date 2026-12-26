@@ -1120,7 +1120,8 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
         body = {k: list(v) for k, v in proposed.items()}
         for pk, ref in applied:
             body[pk].append(ref['id'])
-        body.update((k, rp[k]) for k in ('max_cost_band', 'max_parallel') if rp.get(k))
+        body.update((k, rp[k]) for k in ('max_cost_band', 'max_parallel', 'session_policy')
+                    if rp.get(k))
         cards.append(dict(_card('change', 'mission', m.id), scope='mission', says=asked,
                           command={'name': 'setMissionResources', 'id': m.id, 'body': body},
                           based_on=since))
@@ -1144,7 +1145,8 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
         says = 'Use %s for "%s": %s, so this widens what it may use.' % (_name(tx, ref), m.title,
                                                                          why)
         body = dict(lists2)
-        body.update((k, rp[k]) for k in ('max_cost_band', 'max_parallel') if rp.get(k))
+        body.update((k, rp[k]) for k in ('max_cost_band', 'max_parallel', 'session_policy')
+                    if rp.get(k))
         cards.append(dict(_card('change', 'mission', m.id), scope='mission', says=says,
                           command={'name': 'setMissionResources', 'id': m.id, 'body': body},
                           based_on=since))

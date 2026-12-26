@@ -240,10 +240,13 @@ class ClaudeCodeAdapter:
         return path
 
     def argv(self, spec, session):
-        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)) \
+        if spec.resume_ref and not _plain_arg(session):
+            raise base.ResumeRefused('the session ref is not a plain value: Claude Code would '
+                                     'read it as an option')
+        if (spec.model and not _plain_arg(spec.model)) \
                 or (spec.effort and not _plain_arg(spec.effort)):
-            raise base.SpawnFailed('a session ref, model or effort is not a plain value: Claude Code '
-                                   'would read it as an option')
+            raise base.SpawnFailed('a model or effort is not a plain value: Claude Code would '
+                                   'read it as an option')
         exe = self._find()
         refused = proc._cmd_value_refused([exe, '--model', spec.model or '',
                                            '--effort', spec.effort or ''])

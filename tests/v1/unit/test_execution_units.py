@@ -321,7 +321,9 @@ def test_the_breaker_and_the_uncharged_ends_are_the_gates():
                                 # T-106 (O7): a harness that started no process
                                 'spawn',
                                 # FYQ-418: the ceiling has no policy; not the task's
-                                'policy_missing'}
+                                'policy_missing',
+                                # ADR-0055 clause 6: a kept session that would not resume
+                                'resume_failed'}
     # P11 §28 note 11: a workspace that cannot be made is the task's own end; an execution
     # that went silent past its window is charged too (p11 §15.4, fyq1485); so is an execution
     # halted because its stream cannot be read (fyq1532)

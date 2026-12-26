@@ -95,6 +95,7 @@ function Form({ project, prefs, session, done }: { project: Project; prefs: Pref
     preferred_accounts: (prefs.preferred_accounts ?? []).join(', '),
     forbidden_accounts: (prefs.forbidden_accounts ?? []).join(', '),
     max_cost_band: prefs.max_cost_band ?? '',
+    session_policy: prefs.session_policy === 'new' ? 'new' : '',
   });
   const [picked, setPicked] = useState<Partial<Choice>>({});
   const choice = chosen(picked, session, '');
@@ -110,7 +111,7 @@ function Form({ project, prefs, session, done }: { project: Project; prefs: Pref
       <p className="hint">A ceiling here can only be low or medium. A mission’s own preferences can change what it starts with.</p>
       <PrefsFields f={f} setF={setF} bands={['low', 'medium']} />
       <ToolFields choice={choice} set={(p) => setPicked(p.harness === undefined ? { ...picked, ...p } : { harness: p.harness })} tools={startable(hs.data?.harnesses ?? [])} accounts={as.data?.accounts ?? []} noTool="not set" />
-      <Write project={project} body={{ resource_preferences: { ...lists, max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | null }, session_defaults: sessions }} done={done} />
+      <Write project={project} body={{ resource_preferences: { ...lists, max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | null, session_policy: (f.session_policy || null) as 'new' | null }, session_defaults: sessions }} done={done} />
     </form>
   );
 }

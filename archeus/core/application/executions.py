@@ -55,7 +55,7 @@ LIVE = ('INTENT', 'STARTING', 'RUNNING', 'AWAITING_APPROVAL', 'PAUSING', 'PAUSED
 #: ends the task does not own: they spend no attempt (D9)
 UNCHARGED = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
              'binding', 'disarmed', 'pressure', 'handoff_user', 'path_too_long', 'spawn',
-             'policy_missing')
+             'policy_missing', 'resume_failed')
 #: refusals every later attempt would repeat: the mission waits for the user
 #: instead of re-dispatching the task (T-078)
 BLOCKING = ('path_too_long',)
@@ -334,7 +334,7 @@ def binding(conn, e):
 
 def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, process_seq,
                     isolated, inventory_sha256=None, inventory_size=None, seed_revision=None,
-                    broker_digest=None, head=None):
+                    broker_digest=None, head=None, can_resume=False):
     """Before a process starts: the binding still holds (else the execution ends
     uncharged and the task is re-dispatched), and the new process's number,
     workdir, branch and hook token hash are recorded — and (P20, ADR-0049) the
@@ -377,6 +377,20 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
     if inventory_sha256 is not None and tx.get(entities.Artifact, inventory_sha256) is None:
         tx.insert(entities.Artifact(id=inventory_sha256, media_type='application/json',
                                     size=inventory_size), actor=actor)
+    choice = ref = None
+    if e.process_seq == 0:
+        from ..execution import session_choice
+        facts = session_facts(tx, e, workdir=workdir, isolated=isolated,
+                              inventory_sha256=inventory_sha256, can_resume=can_resume)
+        kept, condition = session_choice.decide(facts)
+        ref = facts['session'] if kept else None
+        choice = {'kept': kept, 'condition': condition, 'from': facts['from']}
+        got = {'session_choice': choice}
+        if ref:
+            # named now, so nothing deletes the conversation while this attempt runs in
+            # it; marked, so it is not read as a session the process reported
+            got['adapter_state'] = {'session': ref, 'kept': True}
+        tx.update(entities.Execution, e.id, got, actor=actor)
     tx.update(entities.Execution, e.id, {'process_seq': process_seq, 'workdir': workdir,
                                          'branch': branch, 'hook_token_hash': token_digest,
                                          'broker_token_hash': broker_digest,
@@ -389,9 +403,94 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
                                                 'inventory': inventory_sha256,
                                                 'isolated': recorded,
                                                 'seed_revision': seed,
+                                                'session': choice,
                                                 # where an in-place task's change starts (Q429)
                                                 'head': head})
-    return {'execution_id': e.id, 'process_seq': process_seq, 'refused': None}
+    return {'execution_id': e.id, 'process_seq': process_seq, 'refused': None,
+            'resume_ref': ref}
+
+
+def previous_attempt(tx, e):
+    """The attempt of *e*'s task just before it, or None."""
+    got = [r.entity for r in tx.where(entities.Execution, task_id=e.task_id)
+           if r.entity.attempt < e.attempt]
+    return max(got, key=lambda x: x.attempt) if got else None
+
+
+def home_of(tx, e):
+    """The account home *e* runs on: its account's, else the one its route decision
+    recorded for the harness's own account (ADR-0048 D-25.2)."""
+    if e.account_id is not None:
+        return tx.get(entities.Account, e.account_id).entity.home_ref
+    row = e.route_decision_id and tx.get(entities.RouteDecision, e.route_decision_id)
+    if not row:
+        return None
+    return next((a.get('home_ref') for a in
+                 (row.entity.input_snapshot or {}).get('accounts') or ()
+                 if a.get('id') is None and a['harness'] == e.harness_id
+                 and a.get('ref') == row.entity.account_ref), None)
+
+
+def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
+    """What `session_choice.decide` judges for the first process of *e*, plus `from`,
+    the attempt whose session it is."""
+    from ..execution import session_choice
+    m = lifecycle.load(tx, entities.Mission, e.mission_id).entity
+    t = lifecycle.load(tx, entities.Task, e.task_id).entity
+    p = previous_attempt(tx, e)
+    failed = {r.entity.execution_id
+              for r in tx.where(entities.Verification, plan_id=t.plan_id)
+              if r.entity.subject == Ref('task', t.id) and r.entity.state == 'FAILED'}
+    ref = p and _reported_session(p)
+    ended, now = instants.instant(p and p.ended_at), instants.instant(tx.now)
+    named = [s for s in (r.entity for r in tx.where(entities.Session))
+             if ref and (s.provider_session_ref or '').casefold() == ref.casefold()]
+    # a record a person holds of this conversation, or an attempt that already took it
+    held = bool(ref) and (any(s.mode != 'headless' for s in named) or any(
+        (x.entity.session_choice or {}).get('kept')
+        and x.entity.session_choice['from'] == p.id and x.entity.id != e.id
+        for x in tx.where(entities.Execution, task_id=e.task_id)))
+    old = p or e
+    return {
+        'from': p.id if p else None,
+        'policy': (m.resource_preferences or {}).get('session_policy') or 'auto',
+        'verifier': t.kind == 'verification', 'handed_off': e.handoff_from is not None,
+        'previous': p is not None,
+        'resume_failed': old.stop_reason == 'resume_failed',
+        'ended_ok': old.state == 'ENDED_OK',
+        'failed_attempts': len(failed), 'previous_failed': old.id in failed,
+        'isolated': isolated, 'previous_isolated': old.isolated,
+        'harness': (old.harness_id, e.harness_id),
+        'account': (old.account_id, e.account_id),
+        'home': (home_of(tx, old), home_of(tx, e)),
+        'model': (old.model, e.model),
+        # REQUESTED says only what was asked for; a harness that answers is observed
+        'served_known': old.served_level in ('SERVED', 'BILLED'),
+        'served_other': session_choice.served_other(old.model, old.served_model),
+        'deleted': any(s.deleted_at or s.deleting_at for s in named),
+        'effort': (old.effort, e.effort),
+        # no execution is given a permission mode of its own: what it may do is what
+        # its settings sources load, which the inventory records
+        'permission': (old.inventory_sha256, inventory_sha256),
+        'folder': (old.workdir, workdir), 'pressure': old.pressure,
+        'age_s': (now - ended).total_seconds() if ended and now else None,
+        'can_resume': can_resume, 'session': ref, 'held': held}
+
+
+def _reported_session(e):
+    """The provider session *e*'s own process named, or None."""
+    state = e.adapter_state or {}
+    ref = None if state.get('kept') else state.get('session')
+    return ref if isinstance(ref, str) and ref else None
+
+
+def _no_work(e, usage):
+    """A kept process that ran no tool and consumed nothing: its resume failed, not the
+    task (ADR-0055 clause 6). After any work its error is the attempt's own."""
+    got = _usage(usage) or e.usage or {}
+    return bool((e.session_choice or {}).get('kept') and e.process_seq == 1
+                and not e.hook_seq and not e.pressure
+                and not any(v > 0 for v in got.values()))
 
 
 class SeedRefused(Exception):
@@ -718,10 +817,14 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                        charged=e.stop_reason not in UNCHARGED, ended_at=_now_iso(),
                        hook_token_hash=None, broker_token_hash=None, **end))
         return _ended(tx, actor, e, usage, facts, usage_total)
+    # whatever the adapter calls the error (Claude says 'resource' of a resume it refuses);
+    # a limit and a sign-in failure are the account's, and stay what they are
+    dead = (not killed and not halted and failure not in ('limit', 'auth')
+            and exit_code != 0 and _no_work(e, usage))
     if e.state == 'STARTING':
         if not output:
             return lost(tx, actor=actor, execution_id=e.id,
-                        reason='the process exited without output')
+                        reason='the process exited without output', resume_failed=dead)
         e = _fire(tx, e.id, 'first_output', actor, 'the process wrote output')
     if e.state not in ('RUNNING', 'PAUSING', 'HANDING_OFF'):
         raise lifecycle.IllegalTrigger('execution', e.state, 'record_end',
@@ -735,8 +838,15 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     # registered account (§12.4); on a harness's own account it is charged, so it
     # cannot retry forever. A halt Core did not ask for (the hook failed closed) is
     # charged for the same reason.
-    uncharged = core_handoff or (failure in ('resource', 'auth') and e.account_id is not None)
-    stop = 'limit' if failure == 'limit' and e.account_id is not None else None
+    dead = dead and e.state == 'RUNNING'
+    uncharged = dead or core_handoff or (failure in ('resource', 'auth')
+                                         and e.account_id is not None)
+    stop = ('limit' if failure == 'limit' and e.account_id is not None
+            else 'resume_failed' if dead else None)
+    if dead:
+        # the stop reason says it; the harness's word for it is no error of the account,
+        # so its breaker must not read one
+        fields['failure'] = None
     e = _fire(tx, e.id, _EXIT['ok' if ok else 'error'], actor,
               'exit code %s%s' % (exit_code, ' (halted without being asked)' if halted else ''),
               dict(fields, exit_reason='ok' if ok else 'error', exit_code=exit_code,
@@ -756,9 +866,8 @@ def _finish(tx, actor, e, facts, session_actor=None):
     from ..execution import checkpoint
     from . import sessions
     if e.process_seq >= 1 and e.session_id is None:
-        ref = (e.adapter_state or {}).get('session')
         sessions.headless_session(tx, actor=session_actor or actor, execution=e,
-                                  provider_session_ref=ref if isinstance(ref, str) else None)
+                                  provider_session_ref=_reported_session(e))
         e = lifecycle.load(tx, entities.Execution, e.id).entity
     if checkpoint.ran(e):
         checkpoint.derive(tx, actor=actor, execution=e, facts=facts)
@@ -817,7 +926,7 @@ def _missing_import(e, import_revision, no_import):
     return 'no import: %s' % (no_import or 'none was made')
 
 
-def lost(tx, *, actor, execution_id, reason, facts=None):
+def lost(tx, *, actor, execution_id, reason, facts=None, resume_failed=False):
     """Nothing is watching and nothing is collectable: LOST -> ENDED_KILLED,
     charged (a process may have run and done anything)."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
@@ -828,7 +937,8 @@ def lost(tx, *, actor, execution_id, reason, facts=None):
     if e.state != 'LOST':
         raise lifecycle.IllegalTrigger('execution', e.state, 'lost', 'not a live process')
     e = _fire(tx, e.id, 'reconciled_kill', actor, reason,
-              {'exit_reason': 'lost', 'charged': True, 'ended_at': _now_iso(),
+              {'exit_reason': 'lost', 'charged': not resume_failed, 'ended_at': _now_iso(),
+               'stop_reason': 'resume_failed' if resume_failed else e.stop_reason,
                'hook_token_hash': None, 'broker_token_hash': None})
     return _ended(tx, actor, e, None, facts)
 

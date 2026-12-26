@@ -216,6 +216,9 @@ def _settings_items(d):
         if on:
             out.append(('plugin', name))
     perms = d.get('permissions')
+    mode = perms.get('defaultMode') if isinstance(perms, dict) else None
+    if isinstance(mode, str):
+        out.append(('permission', 'defaultMode: %s' % mode))
     for key in ('allow', 'ask', 'deny'):
         rules = perms.get(key) if isinstance(perms, dict) else None
         for rule in rules if isinstance(rules, list) else ():   # a string is not split into letters
