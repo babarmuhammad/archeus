@@ -377,7 +377,7 @@ def differ(a, b, capsys):
     assert cli.main(['migrate', 'diff', a, b]) == 0
     lines = capsys.readouterr().out.splitlines()
     got = {}
-    for line in lines[:-1]:
+    for line in (x for x in lines[:-1] if not x.startswith('not looked at')):
         answer, place = re.match(r'(unchanged|changed|new|gone|not compared) +(.*)', line).groups()
         got.setdefault(answer, []).append(place.split('  ')[0])
     return got, lines[-1]
@@ -410,8 +410,9 @@ def test_diff_follows_a_project_whose_number_moved(legacy, capsys):
     write(os.path.join(legacy.root, 'aaa', 'CLAUDE.md'), b'x\n')
     legacy.projects.append(os.path.join(legacy.root, 'aaa'))      # sorts first: ids shift
     b, _m, _ = take(legacy, capsys)
-    got, counts = differ(a, b, capsys)
-    assert got['new'] == ['project1/CLAUDE.md'] and 'changed' not in got and 'gone' not in got
+    got, _counts = differ(a, b, capsys)
+    assert not {'new', 'changed', 'gone'} & set(got)
+    assert 'project2/CLAUDE.md' in got['unchanged']         # alpha, under its second number
 
 
 def test_diff_never_calls_a_file_unchanged_that_was_not_read(legacy, capsys, monkeypatch):
@@ -491,3 +492,30 @@ def test_diff_of_a_redacted_file_says_the_hidden_values_were_not_compared(legacy
     line = [x for x in out if x.split()[-1:] and '/archeus.json' in x]
     assert line[0].startswith('unchanged') and line[0].endswith('(hidden values not compared)')
     assert FAKE_KEY not in '\n'.join(out)
+
+
+def test_a_root_only_one_snapshot_looked_at_is_one_line_not_gone_files(legacy, capsys):
+    both = list(legacy.projects)
+    a, _m, _ = take(legacy, capsys)
+    legacy.projects = both[1:]                        # alpha is left out: beta becomes project1
+    os.remove(os.path.join(both[1], 'next-handoff.md'))
+    b, _m, _ = take(legacy, capsys)
+    for one, two, which in ((a, b, 'second'), (b, a, 'first')):
+        assert cli.main(['migrate', 'diff', one, two]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        said = [x for x in lines if x.startswith('not looked at')]
+        assert len(said) == 1 and said[0].startswith('not looked at in the %s snapshot: ' % which)
+        assert said[0].endswith('alpha')
+        counts = lines[-1]
+        assert ('gone 1' if which == 'second' else 'gone 0') in counts
+        assert ('new 0' if which == 'second' else 'new 1') in counts
+
+
+def test_a_login_only_home_root_is_not_reported_as_not_looked_at(legacy, capsys):
+    a, _m, _ = take(legacy, capsys)
+    for name in ('.claude.json', '.claude.json.backup'):
+        os.remove(at(legacy, name))
+    b, _m, _ = take(legacy, capsys)
+    assert cli.main(['migrate', 'diff', a, b]) == 0
+    out = capsys.readouterr().out
+    assert 'not looked at' not in out and 'gone 2' in out

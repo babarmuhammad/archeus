@@ -205,9 +205,10 @@ def report(manifest):
 
 
 def _compared(manifest):
-    """{(root folder, path): the item}."""
+    """({root folder: root}, {(root folder, path): item})."""
     at = {r['id']: os.path.normcase(r['at']) for r in manifest['roots']}
-    return {(at[i['root']], i['path']): i for i in manifest['items']}
+    return ({at[r['id']]: r for r in manifest['roots']},
+            {(at[i['root']], i['path']): i for i in manifest['items']})
 
 
 def _content(item):
@@ -226,14 +227,22 @@ def _answer(a, b):
 
 
 def diff(a, b):
-    """One line per file of either snapshot, then the counts."""
-    old, new = _compared(a), _compared(b)
+    """A line per root only one snapshot looked at, then one per file of the others,
+    then the counts."""
+    (old_roots, old), (new_roots, new) = _compared(a), _compared(b)
     counts = dict.fromkeys(('unchanged', 'changed', 'new', 'gone', 'not compared'), 0)
-    lines = []
+    lines = [inventory._shown('not looked at in the %s snapshot: %s' % (which, roots[at]['path']))
+             for which, roots, other in (('second', old_roots, new_roots),
+                                         ('first', new_roots, old_roots))
+             for at in sorted(roots.keys() - other.keys())]
+    shared = old_roots.keys() & new_roots.keys()
     for key in sorted(old.keys() | new.keys()):
+        if key[0] not in shared:
+            continue
         was, item = old.get(key), new.get(key)
         answer = 'gone' if item is None else 'new' if was is None else _answer(was, item)
-        item, more = item or was, ''
+        # a root's number can differ between the two: the second one's names the folder
+        item, more = dict(item or was, root=new_roots[key[0]]['id']), ''
         if answer == 'changed':
             more = '  %s -> %s' % (_content(was) or '-', _content(item) or '-')
         elif answer == 'unchanged' and item['classification'] == 'redacted':

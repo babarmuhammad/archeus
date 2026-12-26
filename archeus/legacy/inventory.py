@@ -258,14 +258,12 @@ def scan(home, projects, take):
     every, entries = {os.path.normcase(r[2]) for r in roots if r[1] not in ('home', 'project')}, []
     listed = []
     for rid, kind, base, tops in roots:
-        before = len(entries)
         others = every - {os.path.normcase(base)}
         for top in (('',) if tops is None else tops):
             if not top or os.path.lexists(_long(os.path.join(base, top))):
                 _walk(rid, kind, base, top, others, entries, take)
-        if kind != 'home' or len(entries) > before:
-            shown = H.scrub_shape(H.scrub_text(base, scrub)).replace('\\', '/')
-            listed.append({'id': rid, 'kind': kind, 'path': shown})
+        shown = H.scrub_shape(H.scrub_text(base, scrub)).replace('\\', '/')
+        listed.append({'id': rid, 'kind': kind, 'path': shown})
     return (roots, sorted(listed, key=lambda r: r['id']), sorted(notes),
             sorted(entries, key=lambda e: (e['root'], e['path'])))
 
@@ -277,6 +275,8 @@ def encode(manifest):
 def build(home, projects):
     """The manifest bytes: sorted, and the same trees give the same bytes."""
     _, listed, notes, entries = scan(home, projects, _digest)
+    listed = [r for r in listed                    # the home itself only when it holds something
+              if r['kind'] != 'home' or any(e['root'] == r['id'] for e in entries)]
     return encode({'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes,
                    'entries': entries})
 
