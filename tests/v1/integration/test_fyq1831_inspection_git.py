@@ -45,7 +45,7 @@ def test_a_person_can_change_the_projects_git_settings_during_an_inspection(
     root, real, asked = _project(tmp_path), subprocess.run, []
 
     def run(argv, *a, **kw):
-        if 'status' in argv:
+        if '--refresh' in argv:
             asked.append(real(['git', 'config', 'branch.main.remote', 'origin'], cwd=root,
                               capture_output=True).returncode)
         return real(argv, *a, **kw)
@@ -92,6 +92,95 @@ def test_a_linked_worktree_is_inspected_as_its_own_tree(tmp_path, archeus_home):
     (root / 'a.txt').write_bytes(b'two\n')
     observation = inspection.inspect(str(tree))[0]
     assert observation['dirty'] is False and not observation['notes']
+
+
+def _nested(root, name):
+    (root / name).mkdir()
+    _git(root / name, 'init', '-q')
+    (root / name / 'b.txt').write_bytes(b'b\n')
+    _git(root / name, 'add', '.')
+    _git(root / name, 'commit', '-qm', 'y')
+
+
+def test_git_reads_nothing_of_a_repository_recorded_inside(tmp_path, archeus_home):
+    root = _project(tmp_path)
+    _nested(root, 'sub')
+    _git(root, 'add', 'sub')
+    _git(root, 'commit', '-qm', 'sub')
+    (root / 'sub' / '.git' / 'config').write_bytes(b'[not a config')      # git stops at this
+    observation = inspection.inspect(str(root))[0]
+    assert observation['dirty'] is False and not observation['notes']
+
+
+def test_a_folder_with_a_repository_of_its_own_is_not_looked_into(tmp_path, archeus_home):
+    root, other = _project(tmp_path), tmp_path / 'other'
+    other.mkdir()
+    _nested(other, 'store')
+    (root / 'new').mkdir()
+    (root / 'new' / '.git').write_text('gitdir: %s\n' % (other / 'store' / '.git').as_posix())
+    observation = inspection.inspect(str(root))[0]
+    assert observation['dirty'] is False and not observation['notes']
+
+
+def test_no_other_setting_of_the_project_is_followed(tmp_path, archeus_home):
+    root, ran = _project(tmp_path), tmp_path / 'ran'
+    program = "sh -c 'echo x >> \"%s\"; cat'" % ran.as_posix()
+    (root / '.git' / 'info').mkdir(exist_ok=True)
+    (root / '.git' / 'info' / 'attributes').write_text('*.txt filter=x\n')
+    _git(root, 'config', 'filter.x.clean', program)
+    _git(root, 'config', 'core.fsmonitor', program)
+    (tmp_path / 'more').write_bytes(b'[not a config')
+    _git(root, 'config', 'include.path', (tmp_path / 'more').as_posix())
+    os.utime(root / 'a.txt', (1, 1))                    # so git has to read the file
+    observation = inspection.inspect(str(root))[0]
+    assert not ran.exists() and observation['dirty'] is False and not observation['notes']
+
+
+def _removed(root):
+    (root / 'a.txt').unlink()
+
+
+def _staged(root):
+    (root / 'a.txt').write_bytes(b'two\n')
+    _git(root, 'add', 'a.txt')
+    (root / 'a.txt').write_bytes(b'one\n')
+
+
+def _new_below(root):
+    (root / 'x' / 'y').mkdir(parents=True)
+    (root / 'x' / 'y' / 'z').write_bytes(b'z')
+
+
+def _left_out(root):
+    (root / '.gitignore').write_bytes(b'*.pyc\nbuild/\n')
+    _git(root, 'add', '.')
+    _git(root, 'commit', '-qm', 'i')
+    for name in ('p/__pycache__/m.pyc', 'build/deep/o.bin', 'empty/'):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        if name.endswith('/'):
+            (root / name).mkdir()
+        else:
+            (root / name).write_bytes(b'x')
+
+
+@pytest.mark.parametrize('change,dirty', [(_removed, True), (_staged, True), (_new_below, True),
+                                          (_left_out, False)])
+def test_what_counts_as_a_change(tmp_path, archeus_home, change, dirty):
+    root = _project(tmp_path)
+    change(root)
+    observation = inspection.inspect(str(root))[0]
+    assert observation['dirty'] is dirty and not observation['notes']
+
+
+def test_the_settings_of_one_worktree_count_and_one_without_a_value_is_on(tmp_path, archeus_home):
+    root = _project(tmp_path)
+    (root / 'a.txt').write_bytes(b'one\r\n')
+    _git(root, '-c', 'core.autocrlf=true', 'add', 'a.txt')
+    os.utime(root / 'a.txt', (1, 1))
+    _git(root, 'config', 'core.autocrlf', 'false')
+    _git(root, 'config', 'extensions.worktreeConfig', 'true')
+    (root / '.git' / 'config.worktree').write_bytes(b'[core]\n\tautocrlf\n')
+    assert inspection.inspect(str(root))[0]['dirty'] is False
 
 
 def test_a_head_only_git_can_tell_is_read_from_git(tmp_path, archeus_home, monkeypatch):

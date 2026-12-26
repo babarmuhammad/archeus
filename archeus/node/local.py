@@ -1610,57 +1610,81 @@ class LocalNode:
 
     @staticmethod
     def changes(root, head, timeout=15):
-        """`git status --porcelain` of the checkout at commit *head*, or None. For a look nobody
-        asked for: git gets a git directory of Core's own, so no setting of the project can start
-        a program, and its settings file is not held against the person's own git, as
-        `project_git` holds it. A repository inside is not looked at. A split index is not
-        found, and answers None."""
+        """The name of a file that differs from commit *head* in the checkout *root*, '' when
+        none does, None when that cannot be told. For a look nobody asked for: git works on a
+        git directory of Core's own, so no setting of the project can start a program, and its
+        settings file is not held against the person's own git, as `project_git` holds it.
+        Git never comes near a repository inside, recorded or not: each is a repository of its
+        own to Core."""
         exe = proc.which('git', avoid=[root])
         if exe is None:
             return None
+        until = time.monotonic() + timeout
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
             try:
                 gitdir, common = gitfiles.git_dirs(root)
                 env, argv = _pinned(exe, empty)
+                env['GIT_CEILING_DIRECTORIES'] = os.path.dirname(empty)
+                own = os.path.join(empty, 'git')
 
-                def run(*args, cwd=empty, env=env):
-                    return subprocess.run([*argv, *args], cwd=cwd, env=env, capture_output=True,
-                                          timeout=timeout, stdin=subprocess.DEVNULL,
-                                          creationflags=proc.no_window_flags)
+                def run(*args, code=(0,), cwd=empty, env=env, text=b''):
+                    r = subprocess.run([*argv, *args], cwd=cwd, env=env, capture_output=True,
+                                       timeout=max(0.1, until - time.monotonic()), input=text,
+                                       creationflags=proc.no_window_flags)
+                    if r.returncode not in code:
+                        raise OSError('git %s: %s' % (args[0], r.stderr[-300:]))
+                    return r.returncode, r.stdout.decode('utf-8', 'surrogateescape')
+
+                def settings(*where, **kw):
+                    # one without a value is on
+                    found = (e.partition('\n') for e in run(
+                        *where, '-z', '--get-regexp', _TREE_KEYS, code=(0, 1), **kw)[1].split('\0'))
+                    return {k: v if nl else 'true' for k, nl, v in found
+                            if k and (not nl or _TREE_VALUE.fullmatch(v))}
+
+                def its_file(at, *parts):
+                    # nothing in the git directory may lead out of it
+                    for part in parts:
+                        at = os.path.join(at, part)
+                        if not os.path.lexists(at):
+                            return None
+                        if _is_link(os.lstat(at)):
+                            raise OSError('a link in the git directory: %s' % at)
+                    return at
                 if exe not in _VERSION:
-                    out = run('version').stdout.decode('utf-8', 'replace').strip()
+                    out = run('version')[1].strip()
                     if not _at_floor(out):
                         return None
                     _VERSION[exe] = out
-                own = os.path.join(empty, 'git')
-                os.makedirs(os.path.join(own, 'refs'))
+                for d in ('refs', 'objects'):
+                    os.makedirs(os.path.join(own, d))
                 with open(os.path.join(own, 'HEAD'), 'w', encoding='ascii') as f:
                     f.write(head + '\n')
-                env['GIT_CEILING_DIRECTORIES'] = os.path.dirname(empty)
-                # the person's own settings (from a folder that is no repository), then the
-                # project's, which win
-                ask = ('-z', '--get-regexp', _TREE_KEYS)
-                theirs = run('--git-dir=' + empty, 'config', *ask,
-                             env=dict(_person_env(), PATH=os.path.dirname(exe)))
-                ours = run('config', '--no-includes', '--file', os.path.join(common, 'config'), *ask)
-                if ours.returncode not in (0, 1):
-                    return None
-                for entry in (theirs.stdout + ours.stdout).decode('utf-8', 'replace').split('\0'):
-                    key, _, value = entry.partition('\n')
-                    if _TREE_VALUE.fullmatch(value):
-                        argv += ['-c', '%s=%s' % (key, value)]
-                exclude = os.path.join(common, 'info', 'exclude')
-                if os.path.isfile(exclude):
+                for name in ['index', *(n for n in os.listdir(gitdir) if n.startswith('sharedindex.'))]:
+                    if its_file(gitdir, name):
+                        shutil.copyfile(os.path.join(gitdir, name), os.path.join(own, name))
+                # the person's own (asked from a folder that is no repository), then the
+                # project's, then this worktree's
+                tree = settings('--git-dir=' + empty, 'config',
+                                env=dict(_person_env(), PATH=os.path.dirname(exe)))
+                tree.pop(_BY_WORKTREE, None)
+                for name in ('config', 'config.worktree'):
+                    path = its_file(common if name == 'config' else gitdir, name)
+                    if path:
+                        tree.update(settings('config', '--no-includes', '--file', path))
+                    if tree.pop(_BY_WORKTREE, '').lower() not in ('true', 'yes', 'on', '1'):
+                        break
+                for key, value in tree.items():
+                    argv += ['-c', '%s=%s' % (key, value)]
+                exclude = its_file(common, 'info', 'exclude')
+                if exclude:
                     argv += ['-c', 'core.excludesFile=' + exclude]
-                env.update(GIT_INDEX_FILE=os.path.join(gitdir, 'index'),
-                           GIT_OBJECT_DIRECTORY=os.path.join(common, 'objects'))
-                r = run('--no-optional-locks', '--git-dir=' + own, '--work-tree=' + root, 'status',
-                        '--porcelain', '--ignore-submodules=all', '--untracked-files=normal',
-                        cwd=root)
+                env['GIT_OBJECT_DIRECTORY'] = os.path.join(common, 'objects')
+                argv += ['--git-dir=' + own, '--work-tree=' + root]
+                return _changed(root, head, functools.partial(run, cwd=root))
             except Exception:
                 logging.getLogger(__name__).exception('the changes of a project were not read')
                 return None
-        return None if r.returncode else r.stdout.decode('utf-8', 'replace')
 
     @staticmethod
     def person_git_settings(root):
@@ -2412,8 +2436,68 @@ def _own_git(args):
 
 
 #: the settings that decide whether a file counts as changed; none names a program or a file
-_TREE_KEYS = r'^core\.(autocrlf|eol|filemode|ignorecase|symlinks|precomposeunicode)$'
+_BY_WORKTREE = 'extensions.worktreeconfig'
+_TREE_KEYS = (r'^(core\.(autocrlf|eol|filemode|ignorecase|symlinks|precomposeunicode)'
+              r'|extensions\.worktreeconfig)$')
 _TREE_VALUE = re.compile(r'[A-Za-z0-9]{1,10}')
+
+
+def _is_link(st):
+    return stat.S_ISLNK(st.st_mode) or bool(
+        getattr(st, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _changed(root, head, run):
+    """`LocalNode.changes` once *run* starts git on Core's own copy of the index."""
+    fold = str.casefold if sys.platform in ('win32', 'darwin') else str
+    files, folders_, inner = set(), {''}, []
+    for entry in filter(None, run('ls-files', '--stage', '-z')[1].split('\0')):
+        what, _, name = entry.partition('\t')
+        if not what.endswith(' 0'):
+            return name                             # a merge left unfinished
+        files.add(fold(name))
+        if what.startswith('160000 '):
+            inner.append(name)
+        while '/' in name:
+            name = name.rpartition('/')[0]
+            folders_.add(fold(name))
+    if run('diff-index', '--cached', '--quiet', '--ignore-submodules=all', head, '--',
+           code=(0, 1))[0]:
+        return 'index'
+    if inner:                                       # out of the copy: git compares each on disk
+        run('update-index', '-z', '--index-info', text=b''.join(
+            b'0 %s\t%s\0' % (b'0' * 40, n.encode('utf-8', 'surrogateescape')) for n in inner))
+    code, out = run('update-index', '--refresh', code=(0, 1))
+    if code:
+        return out.partition(':')[0]
+    # New files. git's own search opens each folder that holds a `.git`, so Core lists them,
+    # and asks git which are left out on purpose: first those beside recorded files, then what
+    # is in the new folders that are not left out themselves.
+    look, first = [''], True
+    while look:
+        new = {}
+        while look:
+            at = look.pop()
+            with os.scandir(os.path.join(root, at)) as entries:
+                for e in entries:
+                    name = at + '/' + e.name if at else e.name
+                    if e.name.lower() == '.git' or fold(name) in files:
+                        continue
+                    st = e.stat(follow_symlinks=False)
+                    folder = stat.S_ISDIR(st.st_mode) and not _is_link(st)
+                    if folder and first and fold(name) in folders_:
+                        look.append(name)
+                    elif not folder or not os.path.lexists(os.path.join(root, name, '.git')):
+                        new['./' + name + '/' * folder] = folder    # './': a name may start with ':'
+        first = False
+        if new:
+            out = run('check-ignore', '-z', '--stdin', code=(0, 1), text='\0'.join(
+                [*new, '']).encode('utf-8', 'surrogateescape'))[1]
+            for name in set(new) - set(out.split('\0')):
+                if not new[name]:
+                    return name
+                look.append(name[2:-1])
+    return ''
 
 
 def _pinned(exe, empty):
@@ -2578,7 +2662,7 @@ _INCLUDE_KEYS = r'^include(if\..*)?\.path$'
 def _reparse_free(path):
     while True:
         st = os.lstat(path)
-        if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        if _is_link(st):
             raise OSError('a link or reparse point in the repository path: %s' % path)
         parent = os.path.dirname(path)
         if parent == path:
