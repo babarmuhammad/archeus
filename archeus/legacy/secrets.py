@@ -18,7 +18,9 @@ MASK = '[redacted]'
 GRAPH_VERSION = 3
 _WS = re.compile(r'[ \t\r\n]*')
 _DECODER = json.JSONDecoder()
-_UNICODE = re.compile(r'\\u([0-9a-fA-F]{4})')
+#: a JSON string escape, and what it stands for
+_ESCAPE = re.compile(r'\\(u[0-9a-fA-F]{4}|["\\/ntr])')
+_ESCAPED = {'n': '\n', 't': '\t', 'r': '\r'}
 
 
 def _no_duplicates(pairs):
@@ -103,14 +105,17 @@ def _clean_json(text, document, settings):
     return text, [{'field': path} for *_, path in edits]
 
 
+def _decoded(text):
+    return _ESCAPE.sub(lambda m: chr(int(m[1][1:], 16)) if m[1][0] == 'u'
+                       else _ESCAPED.get(m[1], m[1]), text)
+
+
 def _clean_text(text):
     out = redact(text)
-    # a file that does not parse may still hold JSON strings: what only shows once
-    # they are decoded cannot be placed, so the file is not kept
-    if '\\u' in out:
-        decoded = _UNICODE.sub(lambda m: chr(int(m[1], 16)), out)
-        if redact(decoded) != decoded:
-            return None, []
+    # a file that does not parse may still hold JSON strings: when decoding them shows
+    # more to mask than the mask already covers, it cannot be placed: not kept
+    if '\\' in text and redact(_decoded(text)) != _decoded(out):
+        return None, []
     if out == text:
         return text, []
     return out, [{'line': n} for n, line in enumerate(out.split('\n'), 1) if MASK in line]

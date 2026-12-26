@@ -118,3 +118,25 @@ def test_whatever_stands_under_a_secret_name_is_masked_numbers_too(settings):
     assert (got['max_tokens'], got['tokens_in'], got['spin']) == (5000, 12, 2)
     assert got['secret']['a'][2:] == [None, True]
     assert {'field': 'password'} in where
+
+
+HALF = 'fake2' * 3
+BROKEN = {
+    '\\n': '{"a":"%s\\n%s"}\n{"b":1}\n' % (TOKEN[:12], TOKEN[12:]),       # split over two lines
+    '\\t': '{broken "a": "password=\\t%s"' % PLAIN,
+    '\\r': '{broken "a": "password=\\r\\n%s"' % PLAIN,
+    '\\/': '{broken "a": "Bearer abcd\\/%s"' % HALF,
+    '\\"': '{broken "a": "run --token \\"%s\\""' % PLAIN,
+}
+
+
+@pytest.mark.parametrize('escape', BROKEN, ids=('n', 't', 'r', 'slash', 'quote'))
+def test_a_secret_that_shows_only_when_a_broken_file_is_decoded_is_not_kept(escape):
+    out, _where, reason = secrets.clean(BROKEN[escape].encode(), settings=False)
+    assert out is None, out
+    assert 'escape' in reason
+
+
+def test_a_broken_file_with_escapes_and_no_hidden_secret_is_kept():
+    data = b'{broken "a": "one\\ntwo \\"q\\" a\\/b c:\\\\new\\\\t"'
+    assert secrets.clean(data, settings=False) == (data, [], None)
