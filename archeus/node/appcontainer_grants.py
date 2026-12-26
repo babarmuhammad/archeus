@@ -85,8 +85,9 @@ def _grantable(path, access, own):
 
 
 def _standing(path):
-    """True when a folder stands at *path*, False when none does. A link seen at it or above it
-    refuses: a removal through one would reach somewhere else."""
+    """True when a folder stands at *path*, False when nothing does. A link seen at it or above
+    it refuses: a removal through one would reach somewhere else. A file there refuses too: only
+    folders are granted, so what became of the entry is not known and its row stays."""
     chain = [path]
     while os.path.dirname(chain[-1]) != chain[-1]:
         chain.append(os.path.dirname(chain[-1]))
@@ -97,7 +98,9 @@ def _standing(path):
             return False
         if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
             raise IsolationUnavailable('grant_link', 'a link at %s' % step)
-    return stat.S_ISDIR(info.st_mode)
+    if not stat.S_ISDIR(info.st_mode):
+        raise IsolationUnavailable('grant_file', 'no folder but a file at %s' % path)
+    return True
 
 
 class GrantLog:
