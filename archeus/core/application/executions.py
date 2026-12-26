@@ -843,6 +843,10 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
                                          and e.account_id is not None)
     stop = ('limit' if failure == 'limit' and e.account_id is not None
             else 'resume_failed' if dead else None)
+    if dead:
+        # the stop reason says it; the harness's word for it is no error of the account,
+        # so its breaker must not read one
+        fields['failure'] = None
     e = _fire(tx, e.id, _EXIT['ok' if ok else 'error'], actor,
               'exit code %s%s' % (exit_code, ' (halted without being asked)' if halted else ''),
               dict(fields, exit_reason='ok' if ok else 'error', exit_code=exit_code,
@@ -1926,7 +1930,7 @@ def accounts_tick(tx, *, actor, now=None):
             continue
         errs = [_epoch(x.ended_at) for x in ended
                 if x.account_id == a.id and x.state == 'ENDED_ERROR'
-                and x.failure in ('resource', 'auth') and x.stop_reason != 'resume_failed']
+                and x.failure in ('resource', 'auth')]
         oks = [_epoch(x.ended_at) for x in ended
                if x.account_id == a.id and x.state == 'ENDED_OK']
         recent = [t for t in errs if t > now - STORM_WINDOW_S]

@@ -235,7 +235,7 @@ def test_the_error_claude_gives_a_refused_resume_is_a_failed_resume(x, tmp_path,
     third = _attempt(x, mid, 3)
     second = _execs(x, mid)[1]
     assert (second.failure, second.stop_reason, second.charged) == (
-        'resource', 'resume_failed', False)
+        None, 'resume_failed', False)
     assert third.session_choice['condition'] == 'resume_failed'
     assert 'Derived by Archeus at event' in x.started[2].prompt
     # and it says nothing about the account that ran it
