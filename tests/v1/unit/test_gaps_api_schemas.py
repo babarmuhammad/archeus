@@ -311,7 +311,7 @@ def test_a_command_body_requires_the_key_the_route_replays_on():
                      'is required')
         else:
             assert not declares, ('%s is not idempotent but takes a key' % r.path)
-    assert len(BODIES) == 57, len(BODIES)      # every body the walked tests below cover (57: ADD_FOLDER, fyq1803; 56: WORKTREE_REVIEW, fyq1795; 55: PROJECT_DEFAULTS, fyq1788; 54: HIDE_PROJECT, fyq1782; 53: APPLY_DISK_CLEANUP, P22-43; 52: DELETE_SESSION, fyq1771, and EMPTY, P22-42; 50: SAVE_ and RESTORE_CLAUDE_MD, fyq1768, RENAME_ and ARCHIVE_SESSION, P22; 46: PAIR_WITHDRAW, fyq1509; HANDBACK_WAIVER, fyq1594; RETIRE_UNUSED, fyq1691; CANCEL_TASK, Q444)
+    assert len(BODIES) == 58, len(BODIES)      # every body the walked tests below cover (58: WORKTREE_MERGE, fyq1807; 57: ADD_FOLDER, fyq1803; 56: WORKTREE_REVIEW, fyq1795; 55: PROJECT_DEFAULTS, fyq1788; 54: HIDE_PROJECT, fyq1782; 53: APPLY_DISK_CLEANUP, P22-43; 52: DELETE_SESSION, fyq1771, and EMPTY, P22-42; 50: SAVE_ and RESTORE_CLAUDE_MD, fyq1768, RENAME_ and ARCHIVE_SESSION, P22; 46: PAIR_WITHDRAW, fyq1509; HANDBACK_WAIVER, fyq1594; RETIRE_UNUSED, fyq1691; CANCEL_TASK, Q444)
 
 
 #: every unvalidated pass-through object reachable from a client body — a

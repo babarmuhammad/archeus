@@ -1,7 +1,7 @@
-// A repository's git worktrees, listed and compared (inventory row 47, first
-// half). Read only. Core judges every folder; nothing here names a path to it.
+// A repository's git worktrees, listed, compared and merged (inventory row 47).
+// Core judges every folder; nothing here names a path to it.
 import { useEffect, useState } from 'react';
-import { api, paths, type Worktree, type WorktreeDiff, type WorktreeList, type WorktreeReview } from '../api/generated.ts';
+import { api, paths, type Worktree, type WorktreeDiff, type WorktreeList, type WorktreeMergePreview, type WorktreeReview } from '../api/generated.ts';
 import { store, useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { objectHref } from '../nav/destinations.ts';
@@ -68,7 +68,7 @@ function List({ repo }: { repo: string }) {
         ) : (
           <>
             <p className="hint">
-              Read only: nothing is merged or removed here. Secrets and home folders are masked.{' '}
+              Nothing is removed here. Secrets and home folders are masked.{' '}
               <button type="button" className="btn secondary" disabled={s.pending} onClick={() => void store.fetch(path)}>
                 Read again
               </button>
@@ -82,6 +82,7 @@ function List({ repo }: { repo: string }) {
                     {t.name}
                   </button>
                   <Facts t={t} list={d} />
+                  {open === t.id && !t.main ? <Merge repo={repo} tree={t.id} /> : null}
                   {open === t.id ? <Changes repo={repo} tree={t.id} /> : null}
                 </li>
               ))}
@@ -163,6 +164,45 @@ function Reviewed({ asked }: { asked: WorktreeReview }) {
         </>
       ) : null}
     </section>
+  );
+}
+
+// bringing a worktree's commits into the main one; Core says what it would do, or why not
+function Merge({ repo, tree }: { repo: string; tree: string }) {
+  const { can } = useMe();
+  const [said, setSaid] = useState('');
+  if (!can('admin')) return null;
+  return (
+    <>
+      {said ? <p role="status">{said}</p> : null}
+      <Mergeable repo={repo} tree={tree} onSaid={setSaid} />
+    </>
+  );
+}
+
+function Mergeable({ repo, tree, onSaid }: { repo: string; tree: string; onSaid: (s: string) => void }) {
+  const path = paths.repositoryWorktreeMerge(repo, { tree });
+  const s = useRead<WorktreeMergePreview>(path);
+  useReadAgain(path);
+  return (
+    <Loadable snap={s} what="whether it can be merged">
+      {(d) => (
+        <>
+          {d.why ? <p className="hint">{d.why}</p> : null}
+          {d.status === 'ok' ? (
+            <ActionButton
+              label={`Merge into ${d.into}`}
+              scope="admin"
+              confirm={d.confirm}
+              sig={`${d.head}:${d.into_head}`}
+              reread={[paths.repositoryWorktrees(repo), path]}
+              run={(key) => api.mergeWorktree(send(), repo, { tree, head: d.head, into: d.into, into_head: d.into_head, idempotency_key: key })}
+              onDone={(out) => onSaid((out as { says: string }).says)}
+            />
+          ) : null}
+        </>
+      )}
+    </Loadable>
   );
 }
 

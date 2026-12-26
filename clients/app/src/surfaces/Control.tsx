@@ -1399,7 +1399,7 @@ function Devices() {
 }
 
 // the words of archeus/cli/tui/present.py ADMIN_WARNING
-const ADMIN_WARNING = 'With admin rights this device can add any folder on this computer to a project, change the rules for what agents may do and how much they do on their own, create and switch on automations that start agents, change what new sessions use and accounts may spend, and revoke your other paired devices. A rule it makes can let agents act without asking for your PIN. Whoever holds the device unlocked has these rights until you revoke it, and what was changed before that stays. What is only for this computer stays refused to it.';
+const ADMIN_WARNING = 'With admin rights this device can add any folder on this computer to a project, change the rules for what agents may do and how much they do on their own, create and switch on automations that start agents, change what new sessions use and accounts may spend, and revoke your other paired devices. It can merge a worktree into your branch. A rule it makes can let agents act without asking for your PIN. Whoever holds the device unlocked has these rights until you revoke it, and what was changed before that stays. What is only for this computer stays refused to it.';
 const WITH_ADMIN: ('observe' | 'control' | 'approve' | 'admin')[] = ['observe', 'control', 'approve', 'admin'];
 
 function PairStart() {

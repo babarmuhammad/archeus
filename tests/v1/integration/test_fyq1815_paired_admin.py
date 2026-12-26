@@ -16,6 +16,7 @@ ALL = list(auth.SCOPES)
 MAY = {
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
+    'GET /v1/repositories/{id}/worktrees/merge', 'POST /v1/repositories/{id}/worktrees/merge',
     'POST /v1/projects/{id}/defaults',
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',

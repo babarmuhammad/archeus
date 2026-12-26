@@ -555,6 +555,19 @@ class Writer:
         return json.loads(response), False, tx.proven
 
     @staticmethod
+    def check_key(conn, key, command, kwargs):
+        """Refuse a key already used for another request, before a command with effects
+        outside the writer does anything."""
+        name = command_name(command)
+        hit = conn.execute('SELECT command, request_hash, created_at FROM idempotency_keys '
+                           'WHERE key = ?', (key,)).fetchone()
+        if hit is not None \
+                and hit['created_at'] >= iso(datetime.now(timezone.utc) - IDEMPOTENCY_TTL) \
+                and (hit['command'], hit['request_hash']) != (name, request_hash(name, kwargs)):
+            raise IdempotencyConflict('idempotency key %r was already used for a different '
+                                      'request (%s)' % (key, hit['command']))
+
+    @staticmethod
     def _recall(conn, key, name, rhash):
         """The stored response for a repeated key; None for a new (or expired) one."""
         hit = conn.execute('SELECT command, request_hash, response, created_at '

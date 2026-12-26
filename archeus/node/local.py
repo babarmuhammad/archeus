@@ -1602,6 +1602,81 @@ class LocalNode:
         return LocalNode.add_worktree(root, path, branch, base=base)
 
     @staticmethod
+    def project_git(workdir, args, stdin=None, deadline=None, timeout=60):
+        """The guarded call in a person's own checkout: the CompletedProcess, or None. It never
+        refreshes the index on its own."""
+        return _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin,
+                            deadline=deadline, timeout=timeout)
+
+    @staticmethod
+    def person_git_settings(root):
+        """What the person's own git would use in *root* and the guarded call does not see:
+        (their global and system settings by key, the texts of their attribute files,
+        whether a conditional include could change either). git is only asked, from an
+        empty folder, so nothing of theirs runs. None when it cannot be told."""
+        git = proc.which('git', avoid=[root])
+        if git is None:
+            return None
+        files = []
+        try:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+                env = dict(_person_env(), PATH=os.path.dirname(git))
+
+                def ask(*args):
+                    # a git directory that is none: no repository's settings, only theirs
+                    r = subprocess.run([git, '--git-dir=' + empty, *args], cwd=empty, env=env,
+                                       capture_output=True,
+                                       timeout=5, stdin=subprocess.DEVNULL,
+                                       creationflags=proc.no_window_flags)
+                    if r.returncode not in (0, 1):
+                        raise OSError('git could not say a setting')
+                    return None if r.returncode else r.stdout.decode('utf-8', 'replace')
+                out = ask('config', '-z', '--show-origin', '--list') or ''
+                parts = out.split('\0')
+                entries = [(origin, *entry.partition('\n'))
+                           for origin, entry in zip(parts[::2], parts[1::2])]
+                # a key with no value means true
+                values = {key: value if sep else 'true' for _, key, sep, value in entries}
+                conditional = any(
+                    key.startswith('includeif.') and key.endswith('.path')
+                    and _include_matters(ask, env, origin, value)
+                    for origin, key, _, value in entries)
+                for name in ('GIT_ATTR_SYSTEM', 'GIT_ATTR_GLOBAL'):
+                    for path in (ask('var', name) or '').splitlines():
+                        if os.path.isfile(path):
+                            with open(path, 'rb') as f:
+                                files.append(f.read(1 << 20).decode('utf-8', 'replace'))
+        except (OSError, subprocess.SubprocessError):
+            logging.getLogger(__name__).exception('the person\'s git settings could not be read')
+            return None
+        return values, files, conditional
+
+    @staticmethod
+    def attributes_text(folder, value):
+        """The text of the attributes file *value* as git in *folder* would find it: '' when
+        there is none, None when it cannot be read safely."""
+        if value.lower() in ('', 'nul', '/dev/null'):
+            return ''
+        if value.startswith('~/'):
+            env = _person_env()
+            value = os.path.join(env.get('HOME') or env.get('USERPROFILE') or '', value[2:])
+        path = os.path.join(folder, value)
+        # looking at a share or a device could sign in to a server or never return
+        if value.startswith(('~', '%')) or path.replace('\\', '/').startswith('//'):
+            return None
+        try:
+            _reparse_free(path)
+            st = os.stat(path)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 1 << 20:
+                return None
+            with open(path, 'rb') as f:
+                return f.read().decode('utf-8', 'replace')
+        except FileNotFoundError:
+            return ''
+        except OSError:
+            return None
+
+    @staticmethod
     def git_merge(workdir, rev, message):
         """Merge commit *rev* into the branch checked out in *workdir* as Archeus
         (§12.4): ('merged', head) or ('conflict', paths); a conflict is aborted
@@ -2154,6 +2229,42 @@ def _git_exe():
     return exe
 
 
+def _person_env():
+    """The environment the person's own git finds its settings in: theirs, without any
+    GIT_* variable."""
+    return {k: os.environ[k] for k in (
+        'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'USERPROFILE',
+        'XDG_CONFIG_HOME', 'PROGRAMDATA', 'PROGRAMFILES') if k in os.environ}
+
+
+#: what a conditionally included file must not set: each changes what is written or merged
+_CONDITIONAL_KEYS = ('core.autocrlf', 'core.eol', 'core.attributesfile')
+
+
+def _include_matters(ask, env, origin, value):
+    """Whether the file a conditional include names, from the settings file *origin*, could
+    change what git writes: it sets such a key, includes another file, or cannot be read."""
+    if value.startswith('~/'):
+        value = os.path.join(env.get('HOME') or env.get('USERPROFILE') or '', value[2:])
+    if value.startswith(('~', '%')):
+        return True
+    path = os.path.join(os.path.dirname(origin.partition(':')[2]), value)
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return True
+    except FileNotFoundError:
+        return False                    # git ignores it
+    except OSError:
+        return True
+    try:
+        out = ask('config', '--file', path, '--no-includes', '-z', '--list')
+    except OSError:
+        return True
+    keys = [e.partition('\n')[0] for e in (out or '').split('\0')]
+    return out is None or any(
+        k in _CONDITIONAL_KEYS or k.startswith(('include.', 'includeif.')) for k in keys)
+
+
 def _project_git_text(root, args, timeout=60):
     """The stdout of `_project_git` as text, or None when git fails or cannot run."""
     r = _project_git(root, args, timeout=timeout)
@@ -2271,7 +2382,9 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                    GIT_ALLOW_PROTOCOL='file', GIT_PROTOCOL_FROM_USER='0', GIT_NO_LAZY_FETCH='1')
         argv = [exe, '--no-replace-objects']
         for c in ('core.hooksPath=' + empty, 'core.fsmonitor=false', 'core.attributesFile=' + none,
-                  'core.excludesFile=' + none, 'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
+                  'core.excludesFile=' + none,
+                  'log.showSignature=false', 'core.protectNTFS=true', 'core.protectHFS=true',
+                  'merge.default=text', 'merge.verifySignatures=false', 'commit.gpgsign=false',
                   'tag.gpgSign=false', 'submodule.recurse=false', 'gc.auto=0', 'maintenance.auto=false',
                   'core.longpaths=true'):
             argv += ['-c', c]
@@ -2311,16 +2424,9 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                 # Another writer can create that file after this check, so the command is pinned
                 # as well: a filter, merge or diff driver runs only if the repository configuration
                 # defines it, and each such driver is emptied on the command line.
-                drivers = run(argv + ['config', '-z', '--name-only', '--get-regexp', _DRIVER_KEYS], root)
-                if drivers.returncode not in (0, 1):
+                pins = _driver_pins(run, argv, root)
+                if pins is None:
                     return None
-                pins = []
-                for name in filter(None, drivers.stdout.decode('utf-8', 'replace').split('\0')):
-                    if '=' in name or '\ufffd' in name:    # `-c` could not name it
-                        return None
-                    # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
-                    pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
-                             if name.startswith('hook.') else name + '=']
                 if _reads_inside(args):
                     pinned = argv
 
@@ -2348,10 +2454,27 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
     return r
 
 
+def _driver_pins(run, argv, cwd):
+    """`-c` options emptying every driver and hook the repository's configuration names,
+    or None when they cannot be told."""
+    drivers = run(argv + ['config', '-z', '--name-only', '--get-regexp', _DRIVER_KEYS], cwd)
+    if drivers.returncode not in (0, 1):
+        return None
+    pins = []
+    for name in filter(None, drivers.stdout.decode('utf-8', 'replace').split('\0')):
+        if '=' in name or '\ufffd' in name:    # `-c` could not name it
+            return None
+        # git 2.54 runs hooks the configuration names, whatever core.hooksPath says
+        pins += ['-c', name.rpartition('.')[0] + '.enabled=false'
+                 if name.startswith('hook.') else name + '=']
+    return pins
+
+
 def _frozen_ask(root, argv, env, run, empty, expect):
     """The ``ask`` of a session: each git process runs under its own freeze, from the
     empty folder, and what was judged is judged again only when its content changed.
-    None of a session's commands reads a working file, so none runs a driver."""
+    None of a session's commands reads a working file, so no filter or textconv runs; a
+    merge driver needs none, so `merge-tree` runs with every driver emptied."""
     judged = {}
 
     def ask(args, max_bytes=None, text=None, tree=None):
@@ -2366,7 +2489,11 @@ def _frozen_ask(root, argv, env, run, empty, expect):
                     if any(x.strip() and not x.lstrip().startswith(b'#') for x in f):
                         raise OSError('the repository sets attributes')
             cwd = tree or empty
-            return run(pinned + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
+            # info/attributes is not held: written after the look above, it could name one
+            pins = _driver_pins(run, pinned, empty) if 'merge-tree' in args else []
+            if pins is None:
+                raise OSError('the drivers of the repository cannot be told: %s' % root)
+            return run(pinned + pins + ['--work-tree=' + cwd, *args], cwd, max_bytes, text)
     return ask
 
 

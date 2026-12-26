@@ -74,6 +74,7 @@ from ..infra import folders
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
+from ..core.world import merge as worktree_merge
 from ..core.world import worktrees
 from ..core.domain import entities, ids
 from ..infra.artifacts import store as artifacts
@@ -499,6 +500,40 @@ def review_worktree(req):
     return 200, req.run(reviews.request_review, {
         'repository_id': req.params['id'], 'tree': b['tree'], 'of': b['of'],
         'rules': 'admin' in req.principal['scopes']})       # the scope that reads a CLAUDE.md
+
+
+def repository_worktree_merge(req):
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        recorded = worktree_merge.recorded(conn, req.params['id'])
+    return 200, worktree_merge.preview(req.params['id'], recorded[0],
+                                       _one(req.query, 'tree') or '', *recorded[1:], shown)
+
+
+def merge_worktree(req):
+    b = req.body
+    asked = {k: b[k] for k in ('tree', 'head', 'into', 'into_head')}
+    asked['repository_id'] = req.params['id']
+    actor = _device(req)
+    with req.api.db.read() as conn:
+        shown = _read_homes(req, conn)
+        recorded = worktree_merge.recorded(conn, req.params['id'])
+        # git comes first and the writer after it: a key of another request stops here
+        req.api.db.writer.check_key(conn, '%s:%s' % (actor.id, b['idempotency_key']),
+                                    worktree_merge.record, dict(asked, actor=actor))
+    # git runs here, not in the writer: a merge is not one transaction
+    said, merged = worktree_merge.merge(
+        req.params['id'], recorded[0], b['tree'], b['head'], b['into'], b['into_head'],
+        *recorded[1:], shown)
+    if merged:
+        try:
+            req.run(worktree_merge.record, dict(asked, derived=merged))
+        except Exception:
+            # the commit is the truth and the event a note: never answer a merge with an error
+            logging.getLogger('archeus.api').exception('a worktree merge was not recorded')
+            said = dict(said, says='Merged as commit %s, but not recorded in Archeus. Nothing '
+                                   'was pushed.' % said['commit'][:8])
+    return 200, said
 
 
 def _graph_bounds(req, default_depth):
@@ -1618,6 +1653,10 @@ ROUTES = (
           None, None, 'WorktreeDiff'),
     Route('POST', '/v1/repositories/{id}/worktrees/review', review_worktree, 'control',
           'required', schemas.WORKTREE_REVIEW, 'WorktreeReviewRequested'),
+    Route('GET', '/v1/repositories/{id}/worktrees/merge', repository_worktree_merge, 'admin',
+          None, None, 'WorktreeMergePreview'),
+    Route('POST', '/v1/repositories/{id}/worktrees/merge', merge_worktree, 'admin', 'required',
+          schemas.WORKTREE_MERGE, 'WorktreeMerged'),
     Route('GET', '/v1/digest', digest, 'observe', None, None, 'Digest'),
     Route('POST', '/v1/digest/ack', ack_digest, 'control', None, schemas.ACK, 'Acked'),
     # ── context (P5) ──
@@ -1850,6 +1889,8 @@ _NAMED = {
         'GET /v1/sessions/{id}/file-versions', 'GET /v1/sessions/{id}/file-versions/diff',
         'GET /v1/repositories/{id}/worktrees', 'GET /v1/repositories/{id}/worktrees/diff',
         'POST /v1/repositories/{id}/worktrees/review',
+        'GET /v1/repositories/{id}/worktrees/merge',
+        'POST /v1/repositories/{id}/worktrees/merge',
         'POST /v1/accounts/{id}/claude-md/restore',
         'GET /v1/opt-ins/available', 'GET /v1/opt-ins/hooks',
         'GET /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md',
@@ -1877,6 +1918,7 @@ PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'autho
 PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
+    'GET /v1/repositories/{id}/worktrees/merge', 'POST /v1/repositories/{id}/worktrees/merge',
     'POST /v1/projects/{id}/defaults',
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
@@ -1892,6 +1934,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/events/stream': ('after', 'project', 'type'), '/v1/status': ('project',),
          '/v1/repositories/{id}/inspections': ('limit',),
          '/v1/repositories/{id}/worktrees/diff': ('tree', 'of'),
+         '/v1/repositories/{id}/worktrees/merge': ('tree',),
          '/v1/opt-ins/available': ('owner',),
          '/v1/opt-ins/hooks': ('owner',),
          '/v1/accounts/{id}/claude-md': ('version',),

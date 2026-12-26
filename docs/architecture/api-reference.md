@@ -65,6 +65,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/repositories/{id}/worktrees` | control | — | — | — | `WorktreeList` |
 | GET | `/v1/repositories/{id}/worktrees/diff` | control | — | `tree`, `of` | — | `WorktreeDiff` |
 | POST | `/v1/repositories/{id}/worktrees/review` | control | required | — | `ReviewWorktreeRequest` | `WorktreeReviewRequested` |
+| GET | `/v1/repositories/{id}/worktrees/merge` | admin | — | `tree` | — | `WorktreeMergePreview` |
+| POST | `/v1/repositories/{id}/worktrees/merge` | admin | required | — | `MergeWorktreeRequest` | `WorktreeMerged` |
 | GET | `/v1/digest` | observe | — | — | — | `Digest` |
 | POST | `/v1/digest/ack` | control | — | — | `AckDigestRequest` | `Acked` |
 | GET | `/v1/context/{id}` | observe | — | — | — | `ContextPackage` |
@@ -2779,6 +2781,35 @@ interface WorktreeList {
 }
 ```
 
+### `WorktreeMergePreview`
+
+```ts
+interface WorktreeMergePreview {
+  status: 'ok' | 'conflict' | 'refused';
+  why: string;
+  branch: string;
+  head: string;
+  into: string;
+  into_head: string;
+  commits: number;
+  files: number;
+  left_behind: number;
+  conflicts: string[];
+  confirm: string;
+}
+```
+
+### `WorktreeMerged`
+
+```ts
+interface WorktreeMerged {
+  outcome: 'merged' | 'conflict' | 'unconfirmed';
+  commit: string | null;
+  says: string;
+  files: string[];
+}
+```
+
 ### `WorktreeReview`
 
 ```ts
@@ -3039,6 +3070,18 @@ interface DeclareConstraintRequest {
 interface ReviewWorktreeRequest {
   tree: string;
   of: 'working' | 'staged' | 'branch';
+  idempotency_key: string;
+}
+```
+
+### `MergeWorktreeRequest`
+
+```ts
+interface MergeWorktreeRequest {
+  tree: string;
+  head: string;
+  into: string;
+  into_head: string;
   idempotency_key: string;
 }
 ```

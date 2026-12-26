@@ -252,9 +252,10 @@ class Core:
                 raise CoreError(0, 'network', {'why': 'ValueError'}) from None
             return body, seq
 
-    def post(self, path, body):
+    def post(self, path, body, timeout=TIMEOUT_S):
         try:
-            with self._open('POST', path, body, deadline=time.monotonic() + TIMEOUT_S) as r:
+            with self._open('POST', path, body, timeout=timeout,
+                            deadline=time.monotonic() + timeout) as r:
                 return _body(r, mutating=True)
         except TimeoutError:
             # only an answer read past the deadline gets here: Core replied, so it may have applied the change

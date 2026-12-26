@@ -1110,6 +1110,21 @@ TYPES = {
         'repository_id': {'type': 'string'}, 'tree': {'type': 'string'},
         'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
         'seq': {'type': 'integer'}}, 'required': ['repository_id', 'tree', 'of', 'seq']},
+    'WorktreeMergePreview': {'type': 'object', 'properties': {
+        'status': {'type': 'string', 'enum': ['ok', 'conflict', 'refused']},
+        'why': {'type': 'string'}, 'branch': {'type': 'string'}, 'head': {'type': 'string'},
+        'into': {'type': 'string'}, 'into_head': {'type': 'string'},
+        'commits': {'type': 'integer'}, 'files': {'type': 'integer'},
+        'left_behind': {'type': 'integer'},
+        'conflicts': {'type': 'array', 'items': {'type': 'string'}},
+        'confirm': {'type': 'string'}},
+        'required': ['status', 'why', 'branch', 'head', 'into', 'into_head', 'commits', 'files',
+                     'left_behind', 'conflicts', 'confirm']},
+    'WorktreeMerged': {'type': 'object', 'properties': {
+        'outcome': {'type': 'string', 'enum': ['merged', 'conflict', 'unconfirmed']},
+        'commit': {'type': 'string', 'nullable': True}, 'says': {'type': 'string'},
+        'files': {'type': 'array', 'items': {'type': 'string'}}},
+        'required': ['outcome', 'commit', 'says', 'files']},
     'ReviewFinding': {'type': 'object', 'properties': {
         'file': {'type': 'string'}, 'line': {'type': 'integer', 'nullable': True},
         'severity': {'type': 'string', 'enum': ['critical', 'high', 'medium', 'low']},
@@ -1500,6 +1515,11 @@ FORGET = {'type': 'object', 'properties': {
 WORKTREE_REVIEW = {'type': 'object', 'properties': {
     'tree': ID, 'of': {'type': 'string', 'enum': ['working', 'staged', 'branch']},
     'idempotency_key': KEY}, 'required': ['tree', 'of', 'idempotency_key']}
+#: `head` is the source's commit as the list showed it (short or whole), the rest the target's
+WORKTREE_MERGE = {'type': 'object', 'properties': {
+    'tree': ID, 'head': {'type': 'string', 'maxLength': 64},
+    'into': {'type': 'string', 'maxLength': 512}, 'into_head': {'type': 'string', 'maxLength': 64},
+    'idempotency_key': KEY}, 'required': ['tree', 'head', 'into', 'into_head', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
     'project_id': ID,
     'max_items': {'type': 'integer', 'nullable': True, 'maximum': CONSOLIDATE_MAX},

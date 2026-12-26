@@ -283,8 +283,47 @@ more than 32, the most recently used are listed.
 
 Open a worktree to read its changes in one of three ways: the working tree (not
 staged, with new files named), what is staged, or the branch's commits against
-the main worktree. It is read only: nothing is merged, removed or refreshed.
-Secrets and home folders are masked, and reading needs the `control` scope.
+the main worktree. Reading changes nothing. Secrets and home folders are masked,
+and reading needs the `control` scope.
+
+**Merge into _branch_**, on a worktree that is not the main one, brings that
+worktree's committed work into the branch checked out in the repository's main
+worktree, as one merge commit. It needs the `admin` scope, from any device. It
+first says both branches, how many commits and files it takes, how many files are
+not committed there and so stay behind, and that nothing is pushed. The commit is
+made as Archeus and its message names the source branch; **the repository's hooks
+do not run**, and it is not signed. Nothing is pushed, and the worktree and its
+branch are not removed. If a branch or commit has moved since you looked, nothing
+is done. Conflicts are named and nothing is changed: resolve them in a terminal.
+To judge a merge, git does run in the two checkouts, and it may add objects to
+the repository's store; no file, branch or index is changed until you confirm.
+Archeus makes the commit from exactly what it showed and then only moves the
+branch to it, so git stops if a file is in the way or was changed meanwhile, and
+the answer says nothing was changed. If git does not finish as asked, the answer
+says the outcome is not confirmed: look with `git status` and `git log` before
+anything else.
+
+Git runs here with the repository's own settings only. Your own `core.autocrlf`
+and `core.eol` are read and applied where the repository sets none, so line
+endings come out as your git writes them. Everything else Archeus would write
+differently from your git it refuses, and says why: tracked changes or an
+unfinished merge, rebase, cherry-pick, revert or bisect in the main worktree; a
+file that git does not track (an ignored one too) where the merge would write; a
+`.gitattributes` filter (Git LFS among them), `ident`, `working-tree-encoding`
+or line-ending rule that changes what is written, or a `merge` rule for a file
+both branches changed; your own global or system attributes files when they set
+any of these; a file name Windows cannot safely hold; a path too long for your
+git without `core.longpaths` in the repository; a main worktree that is not in a
+folder of the project (add that folder first); a submodule or nested repository;
+a worktree that an execution or an unfinished mission uses; and, for now, any
+computer that is not Windows. Where your global
+or system settings take in a file under a condition (`includeIf`), Archeus cannot
+tell whether it holds here: it refuses when that file sets line endings or an
+attributes file, takes in another file, or cannot be read.
+A file that is not there is skipped, as git skips it.
+It also refuses when the repository's own `core.attributesFile`, or a
+`.gitattributes` that git does not track in or above a folder the merge writes
+into, has such rules.
 
 **Review these changes**, under a comparison, makes one model call of Archeus's
 own, without tools, on the masked text you see (at most 60,000 characters). The
@@ -327,7 +366,7 @@ file system that records no owner, such as FAT, fails it). A network path is nev
 looked at. Lists and diffs are
 bounded, and say where they stopped; a repository too large to read says that.
 
-Git is never given a worktree's folder: it reads the repository's objects and
+For the list and the comparisons git is never given a worktree's folder: it reads the repository's objects and
 index, and Archeus reads the files itself. It runs with the repository's own
 settings only, so none of your global git settings apply. A file whose line
 endings alone differ does not count as changed; the comparison says that they

@@ -137,6 +137,8 @@ TYPES = (
     ('project.first_folder_changed', 'project', 'user', False,
      'another folder of a project became its first one (payload: path)'),
     ('repository.registered', 'repository', 'system', False, 'a repository joined a project'),
+    ('repository.merged', 'repository', 'user', False,
+     "a worktree's branch was merged into the main worktree's (payload: branch, into, commit)"),
     ('repository.review_requested', 'repository', 'user', False,
      "the user asked for a review of a worktree's changes (payload: tree, of, rules: whether "
      "the asker may read the project's CLAUDE.md)"),

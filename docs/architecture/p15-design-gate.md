@@ -221,8 +221,8 @@ HTTP layer (the P3.5b structure test stays green).
 Default `observe control approve`; `admin` only when the starter asks for it explicitly (plan §22).
 
 **What a paired admin reaches** (owner Q505, fyq1815). `admin` is asked for by name at
-`POST /v1/devices/pair/start`, which stays local only; nothing raises a device later. Of the 35
-`admin` routes, 17 are local only (`_loopback`) and stay so. The other 18, with what a lost phone
+`POST /v1/devices/pair/start`, which stays local only; nothing raises a device later. Of the 37
+`admin` routes, 17 are local only (`_loopback`) and stay so. The other 20, with what a lost phone
 could do with each:
 
 | Route | Paired admin | A lost phone could |
@@ -231,6 +231,7 @@ could do with each:
 | `POST /v1/projects/{id}/folders` | yes (Q496) | add any local folder of this computer to a project, where agents may then work |
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
+| `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
 | `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491) |
 | `POST /v1/resource-policies/{id}` | yes | raise an account's priority, allocation and budgets, so more of it is spent |
 | `POST /v1/missions/{id}/resources` | yes | change a mission's accounts and raise its cost ceiling, so plans run without asking |
@@ -253,7 +254,7 @@ and a worktree review that reads the project's `CLAUDE.md`, or shows one made wi
 Core drops `admin` from a paired credential's request on every route outside `routes.PAIRED_ADMIN`,
 so a new route, or a new check of the request's scopes, is refused until someone lists it there. A
 check inside a command reads the stored principal, which keeps `admin`: there the list of routes is
-what refuses. A merge route (Q503) has to be listed to be reached from a phone.
+what refuses.
 
 Revoking ends the rights, not what was done with them: rules, automations and defaults a device
 changed stay until someone changes them back. A write whose request was already authenticated when
