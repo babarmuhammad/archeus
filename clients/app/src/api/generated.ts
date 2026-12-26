@@ -1918,6 +1918,7 @@ export interface CreateMissionRequest {
   objective: string;
   project_id?: string | null;
   success_criteria?: Criterion[];
+  from_session?: string | null;
   idempotency_key: string;
 }
 

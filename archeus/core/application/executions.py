@@ -434,16 +434,33 @@ def home_of(tx, e):
 
 def takes_handover(tx, e):
     """The session whose hand-over *e*'s prompt carries, or None (ADR-0055 clause 2):
-    the mission starts from one, the task depends on no other, and none of its
-    attempts before this one was charged."""
+    the mission starts from one, the task depends on no other, and it has not had
+    its first run."""
     prefs = lifecycle.load(tx, entities.Mission, e.mission_id).entity.resource_preferences or {}
     if prefs.get('session_policy') != 'from_session':
         return None
-    if lifecycle.load(tx, entities.Task, e.task_id).entity.depends_on or any(
-            r.entity.charged and r.entity.attempt < e.attempt
-            for r in tx.where(entities.Execution, task_id=e.task_id)):
+    if lifecycle.load(tx, entities.Task, e.task_id).entity.depends_on or _ran(
+            r.entity for r in tx.where(entities.Execution, task_id=e.task_id)
+            if r.entity.attempt < e.attempt):
         return None
     return prefs['from_session']
+
+
+def _ran(attempts):
+    """Whether one of *attempts* is the task's first run: charged and started, or
+    prepared and not ended. One that never started told nobody anything."""
+    return any(a.process_seq and (a.charged is None or a.charged and a.started_at)
+               for a in attempts)
+
+
+def can_still_hand_over(tx, mission_id):
+    """Whether a session chosen now would reach a task of *mission_id*."""
+    first = [r.entity for r in tx.where(entities.Task, mission_id=mission_id)
+             if not r.entity.depends_on]
+    return not first or any(
+        t.state not in states.terminal('task')
+        and not _ran(r.entity for r in tx.where(entities.Execution, task_id=t.id))
+        for t in first)
 
 
 def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume, handover=None):

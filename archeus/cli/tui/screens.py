@@ -3237,6 +3237,8 @@ def outcome(app, doc, m, mp):
         typed = (v.get('session_policy') or '').strip()
         if typed.startswith('ses_'):
             return {'session_policy': 'from_session', 'from_session': typed}
+        if not typed and source:
+            return {'session_policy': 'from_session', 'from_session': source}
         return {'session_policy': typed or None}
 
     doc.act('F', 'Set routing preferences', 'admin',
@@ -3257,7 +3259,7 @@ def outcome(app, doc, m, mp):
                      False),
                     ('max_parallel', 'Workers at once, 1 to 10 (empty: 3)', False),
                     ('session_policy', 'Session: auto, new, or the id (ses_…) of one to '
-                     'start from (empty: auto)', False)],
+                     'start from (empty: auto, or the session chosen)', False)],
             reread=[endpoints.get_mission(m['id'])], ident='prefs:' + m['id'])
 
 

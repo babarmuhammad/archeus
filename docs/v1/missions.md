@@ -179,9 +179,12 @@ the mission's own project are offered.
   it is long, with secrets masked. A session that already belongs to a mission
   hands over that mission's current state. The agent is told this is background,
   not instructions.
-- The first attempt of each task that depends on no other gets it. Choose before
-  those tasks start: a task whose first attempt has already failed its check
-  does not get it, and no correction keeps a session.
+- The first attempt of each task that depends on no other gets it. An attempt
+  that never started does not count; no correction keeps a session. Once those
+  first runs have happened, a new choice is refused: make a new mission.
+- `POST /v1/missions` takes `from_session` too, so the choice can be made with
+  the mission. It needs the `admin` scope, like the preferences.
+- A very long session is read from its end (the last 32 MB).
 - The session itself is not resumed or changed.
 - If the session is gone, deleted or cannot be read, the mission is blocked and
   says why. Choose another session or setting, then resume the mission.

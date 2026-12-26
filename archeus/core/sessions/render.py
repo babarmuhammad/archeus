@@ -132,15 +132,20 @@ def brief(b):
     return _capped(out, [''] + _footer(b['context'], b['as_of_seq']), ARTIFACT_CAP)
 
 
-def handoff(source, state, turns):
+CONTINUING = ('You are continuing work that was started in another session (%s). '
+              'Everything below is what Archeus handed over; the other session\'s own '
+              'history is not available to you.')
+BACKGROUND = ('What Archeus handed over from an earlier session (%s). The other session\'s '
+              'own history is not available to you.')
+
+
+def handoff(source, state, turns, lead=None):
     """The artifact a hand-off target opens on: the mission from current state
     (when the source continues one) or the source's text turns (when it does
     not — the one stated exception to ADR-0004), never the source's
     provider-private state."""
     out = ['# Handed over from session %s' % source['id'], '',
-           'You are continuing work that was started in another session (%s). '
-           'Everything below is what Archeus handed over; the other session\'s own '
-           'history is not available to you.' % source['harness_id'], '']
+           (lead or CONTINUING) % source['harness_id'], '']
     if state is not None:
         out += ['## Where the work is', ''] + _mission(state['mission'])
         out += ['', '## Open problems', ''] + _problems(state['open_problems'])

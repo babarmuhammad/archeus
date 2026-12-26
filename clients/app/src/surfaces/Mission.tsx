@@ -28,7 +28,7 @@ import {
   type VerificationList,
 } from '../api/generated.ts';
 import { send } from '../data/core.ts';
-import { sessionChoice, startChoices } from '../state/sessions.ts';
+import { sessionChoice, sessionWord, startChoices } from '../state/sessions.ts';
 import { sessionTitle } from './SessionRecord.tsx';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
@@ -272,7 +272,7 @@ function Outcome({ m }: { m: Mission }) {
 
 function SessionSetting({ p }: { p: Prefs }) {
   const s = useRead<SessionList>(paths.listSessions());
-  if (p.session_policy !== 'from_session' || !p.from_session) return <>{p.session_policy === 'new' ? 'always a new one' : 'Archeus decides'}</>;
+  if (p.session_policy !== 'from_session' || !p.from_session) return <>{sessionWord(p)}</>;
   const x = s.data?.sessions.find((y) => y.id === p.from_session);
   return <a href={objectHref('session', p.from_session)}>starts from {x ? sessionTitle(x) : p.from_session}</a>;
 }

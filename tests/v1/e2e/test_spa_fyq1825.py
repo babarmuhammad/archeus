@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from archeus.core import engine, ports, runtime
+from archeus.core import ports, runtime
 from archeus.harnesses.fake import FakeHarness
 from archeus.harnesses.sessions import FakeSessions
 from v1.e2e.test_spa_command_close import PHONE, _open
@@ -19,8 +19,9 @@ WIDE = {'viewport': {'width': 1280, 'height': 900}}
 
 @pytest.fixture
 def core(archeus_home):
+    # never planned: a session can only be chosen before a first run
     tc = TempCore(archeus_home, ports=runtime.Ports(
-        brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), executors=[FakeHarness()],
+        brain=ports.ScriptedBrain({}), executors=[FakeHarness()],
         sessions=session_adapters(), terminal=JudgeTerminal(archeus_home))).start()
     yield tc
     tc.stop()

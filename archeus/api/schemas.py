@@ -1466,6 +1466,7 @@ CREATE_MISSION = {'type': 'object', 'properties': {
     'project_id': ID_NULL,
     'success_criteria': {'type': 'array', 'maxItems': CRITERIA_MAX,
                           'items': {'ref': 'Criterion'}},
+    'from_session': ID_NULL,
     'idempotency_key': KEY}, 'required': ['title', 'objective', 'idempotency_key']}
 KEYED = {'type': 'object', 'properties': {'idempotency_key': KEY},
          'required': ['idempotency_key']}

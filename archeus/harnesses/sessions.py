@@ -220,9 +220,13 @@ class FakeSessions:
             argv += [spec.opening]
         return Launch(argv, {}, ref)
 
-    def turns(self, transcript_path, limit):
+    def turns(self, transcript_path, limit, tail_bytes=None):
         out = []
         with open(transcript_path, encoding='utf-8-sig', errors='replace') as f:
+            size = os.fstat(f.fileno()).st_size
+            if tail_bytes is not None and size > tail_bytes:
+                f.seek(size - tail_bytes)
+                f.readline()                    # the line the window cuts
             for line in f:
                 try:
                     obj = json.loads(line)
@@ -418,9 +422,9 @@ class ClaudeCodeSessions:
             ref = args[args.index('--session-id') + 1]
         return Launch(list(args), dict(env), ref)
 
-    def turns(self, transcript_path, limit):
+    def turns(self, transcript_path, limit, tail_bytes=None):
         from claude_sessions import transcript
-        out = [(m['role'], m['text']) for m in transcript.iter_transcript(transcript_path)
+        out = [(m['role'], m['text']) for m in transcript.iter_transcript(transcript_path, tail_bytes=tail_bytes)
                if m.get('role') in ('user', 'assistant') and m.get('text')]
         return out[-limit:] if limit > 0 else []
 
@@ -571,10 +575,11 @@ class PiSessions:
                                                   choice, opts)
         return Launch(list(args), dict(env), spec.resume_ref)
 
-    def turns(self, transcript_path, limit):
+    def turns(self, transcript_path, limit, tail_bytes=None):
         from claude_sessions import pi, transcripts
         out = []
-        for obj in transcripts.iter_json(transcript_path, prefilter='"message"'):
+        for obj in transcripts.iter_json(transcript_path, prefilter='"message"',
+                                         tail_bytes=tail_bytes):
             m = obj.get('message') if obj.get('type') == 'message' else None
             if not isinstance(m, dict):
                 continue

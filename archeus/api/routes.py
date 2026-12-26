@@ -168,9 +168,13 @@ def edit_plan(req):
 
 def create_mission(req):
     b = req.body
+    # what the preference route takes: naming a session is not left to `control`
+    if b.get('from_session') and 'admin' not in req.principal['scopes']:
+        raise Refused(403, 'scope_required', {'scope': 'admin'})
     return 200, req.run(commands.create_mission, {
         'title': b['title'], 'objective': b['objective'], 'project_id': b.get('project_id'),
-        'success_criteria': b.get('success_criteria', [])})
+        'success_criteria': b.get('success_criteria', []),
+        'from_session': b.get('from_session')})
 
 
 def pause_mission(req):

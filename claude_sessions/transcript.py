@@ -27,7 +27,7 @@ def _read_error(jsonl_path):
         return str(e)
 
 
-def iter_transcript(jsonl_path, *, limit=None, offset=0, max_bytes=None):
+def iter_transcript(jsonl_path, *, limit=None, offset=0, max_bytes=None, tail_bytes=None):
     """Conversation messages: [{'role','text','ts'}]. Text blocks only —
     tool calls, tool results, thinking blocks and API errors are dropped.
 
@@ -37,7 +37,7 @@ def iter_transcript(jsonl_path, *, limit=None, offset=0, max_bytes=None):
     than trying to reconstruct the next offset from len(messages)."""
     out = []
     for obj in _t.iter_json(jsonl_path, limit=limit, offset=offset,
-                            max_bytes=max_bytes):
+                            max_bytes=max_bytes, tail_bytes=tail_bytes):
         m = _message(obj)
         if m:
             out.append(m)

@@ -500,8 +500,13 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
 
 def startable_from(tx, mission, session_id):
     """The session *mission* may start from (ADR-0055 clause 2): one of its own
-    workspace and project that was not deleted."""
-    s = lifecycle.load(tx, entities.Session, session_id).entity
+    workspace and project, not an agent's run, that was not deleted."""
+    row = tx.get(entities.Session, session_id)
+    if row is None:
+        raise ValueError('there is no session %s' % session_id)
+    s = row.entity
+    if s.mode == 'headless':
+        raise ValueError("session %s is an agent's run, not a conversation of yours" % s.id)
     if s.deleted_at or s.deleting_at:
         raise ValueError('session %s was deleted' % s.id)
     if (s.workspace_id, s.project_id) != (mission.workspace_id, mission.project_id):
@@ -509,7 +514,7 @@ def startable_from(tx, mission, session_id):
     return s
 
 
-def handover_text(tx, *, actor, src, turns):
+def handover_text(tx, *, actor, src, turns, lead=None):
     """§12.2: (the artifact's text, the context it was rendered from, the event it
     describes). A source linked to a mission is told from current state; any
     other from *turns*, its own text."""
@@ -517,12 +522,13 @@ def handover_text(tx, *, actor, src, turns):
     if src.mission_id is not None:
         ctx = continuity.package(tx, actor, src)
         text = render.handoff(view_of(src), continuity.handoff_state(
-            tx.conn, src, ctx, head, _live_homes(tx)), None)
+            tx.conn, src, ctx, head, _live_homes(tx)), None, lead)
     elif turns:
         ctx = continuity.package(tx, actor, src)
         homes = _live_homes(tx)
         text = render.handoff(view_of(src), None, [
-            (role, body if role == 'user' else scrub_text(body, homes)) for role, body in turns])
+            (role, body if role == 'user' else scrub_text(body, homes)) for role, body in turns],
+            lead)
     else:
         raise lifecycle.IllegalTrigger('session', src.state, 'handoff',
                                        'it continues no mission and has no readable '
@@ -536,7 +542,8 @@ def mission_handover(tx, *, actor, mission_id, session_id, turns=None):
     _core(actor)
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     src = startable_from(tx, m, session_id)
-    return {'text': handover_text(tx, actor=actor, src=src, turns=turns)[0]}
+    return {'text': handover_text(tx, actor=actor, src=src, turns=turns,
+                                  lead=render.BACKGROUND)[0]}
 
 def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=None,
             model=None, effort=None, reason='', turns=None, models=(), efforts=(),

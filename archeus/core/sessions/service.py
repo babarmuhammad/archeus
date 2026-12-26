@@ -44,6 +44,8 @@ log = logging.getLogger('archeus.sessions')
 #: the newest messages kept, and the largest file read at all
 TRANSCRIPT_PAGE, TRANSCRIPT_CHARS, TRANSCRIPT_TURNS = 100, 20000, 5000
 TRANSCRIPT_BYTES = 256 * 1024 * 1024
+#: how much of a session's end is read for the hand-over a mission starts from
+HANDOVER_TAIL = 32 * 1024 * 1024
 #: saved file versions: the largest version compared (bytes, lines), and the most of a
 #: diff sent (lines, characters a line)
 # ponytail: a request redacts both whole versions, about 4 s at these bounds; raise them
@@ -381,10 +383,9 @@ class SessionService:
             got = a.locate(s.provider_session_ref, home, s.cwd)
             if got is None:
                 raise gone
-            with open(got.transcript_path, 'rb') as f:    # the readers answer [] for unreadable
-                if os.fstat(f.fileno()).st_size > TRANSCRIPT_BYTES:
-                    raise Refused('its conversation is too large to read')
-            turns = a.turns(got.transcript_path, 400)
+            with open(got.transcript_path, 'rb'):    # the readers answer [] for unreadable
+                pass
+            turns = a.turns(got.transcript_path, 400, tail_bytes=HANDOVER_TAIL)
         except Refused:
             raise
         except FileNotFoundError:

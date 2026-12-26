@@ -248,9 +248,15 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     prefs = dict(preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
-    if prefs.get('from_session'):
-        from . import sessions                      # sessions imports from here
-        sessions.startable_from(tx, m, prefs['from_session'])
+    chosen = prefs.get('from_session')
+    # an unchanged choice is not judged again, so the other preferences can still be saved
+    if chosen and chosen != (m.resource_preferences or {}).get('from_session'):
+        from . import errors, sessions              # both import from here
+        sessions.startable_from(tx, m, chosen)
+        if not X.can_still_hand_over(tx, mission_id):
+            raise errors.Conflict('the first tasks of this mission have already run, so a '
+                                  'session to start from would reach nothing: make a new '
+                                  'mission from that session')
     out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('mission.updated', Ref('mission', mission_id), actor,
