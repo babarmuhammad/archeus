@@ -250,9 +250,14 @@ Three things ask for `admin` inside a `control` route, and stay refused to a pai
 or handing off a session outside every project (it starts a program in a folder the request names),
 and a worktree review that reads the project's `CLAUDE.md`, or shows one made with it.
 
-Core drops `admin` from a paired credential on every route outside `routes.PAIRED_ADMIN`, so a new
-route or a new check is refused until someone lists it there. A future merge route (Q503) has to be
-listed to be reached from a phone.
+Core drops `admin` from a paired credential's request on every route outside `routes.PAIRED_ADMIN`,
+so a new route, or a new check of the request's scopes, is refused until someone lists it there. A
+check inside a command reads the stored principal, which keeps `admin`: there the list of routes is
+what refuses. A merge route (Q503) has to be listed to be reached from a phone.
+
+`defaults` and `resource-policies` ask the tool's adapter what a stored account offers, which for pi
+may start `pi` to list its models. It is the fixed probe `GET /v1/projects/{id}` already makes for an
+`observe` device, with nothing of it named by the request, so it does not stop either route.
 A scope list must be a non-empty subset of the four coarse scopes, and `observe` is always included
 (a client that cannot read cannot show what it approves).
 
@@ -503,7 +508,9 @@ Threats and controls are §8.4. Residual risks, stated rather than implied:
    *Amended 2026-12-11 (owner answer 180, round 52 follow-up at owner-answers-r52.md:39; Codex r80-3):* pairing refuses admin. A grant asking for a scope outside `auth.PAIR_SCOPES` (observe, control, approve) is refused with 400 `invalid_request` (`archeus/api/routes.py:288-289`; `Invalid` maps to 400 in `archeus/api/server.py:175-176`), so admin is never granted by pairing, even when the starter holds admin.
    *Amended 2026-12-25 (owner Q505, fyq1815):* the starter may give `admin` by name, off by default, with a warning; what a paired admin reaches is listed in §6.5. This replaces the pairing half of answer 180 only.
 2. **A stolen unlocked phone** holds a valid credential until revoked or 180 days pass; it can
-   observe, control and approve non-step-up items. Step-up items need the PIN.
+   observe, control and approve non-step-up items. Step-up items need the PIN. One given `admin`
+   (fyq1815) can also change policy rules and the autonomy profile, which ask for no PIN, and so
+   loosen what would have asked for step-up.
 3. **A cloned credential** is indistinguishable from its client (no attestation, D2).
 4. **Single owner** (D13): no per-project or per-user permissions exist to leak across; a second
    person given a client is given the owner's view.

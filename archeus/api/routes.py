@@ -1525,11 +1525,10 @@ def revoke_device(req):
     # a paired device never cuts off this computer's own clients, so that one is always
     # left to revoke it from (fyq1815)
     if req.principal['paired'] and req.params['id'] != req.principal['device_id']:
-        from ..core.application import authorization
-        from ..infra.db import rows
         with req.api.db.read() as conn:
-            target = rows.get(conn, entities.Device, req.params['id'])
-        if target and not authorization.is_paired(target.entity):
+            mine = any(d['id'] == req.params['id'] and d['capabilities']['step_up'] == 'local'
+                       for d in queries.devices(conn))       # 'local': not a paired client
+        if mine:
             raise errors.NotPermitted('a paired device cannot revoke a client of this computer')
     out = req.run(commands.revoke_device, {'device_id': req.params['id']})
     req.api.sse.close_device(req.params['id'])          # before we answer (§3 D2)
@@ -1873,7 +1872,8 @@ CLASS = {**{(r.method, r.path): 'observe' for r in ROUTES if r.scope == 'observe
 PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'authority'))
 
 #: The only routes a paired device keeps `admin` on (fyq1815, p15-design-gate §6.5). Server
-#: drops the scope everywhere else, so a new route or check is refused until listed here.
+#: drops the scope from the request everywhere else, so a new route is refused until listed
+#: here. A command's own check reads the stored principal, which keeps `admin`.
 PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',

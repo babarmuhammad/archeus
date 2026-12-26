@@ -237,13 +237,9 @@ def _paired(core, scopes):
     return r.json()['token']
 
 
-def test_a_paired_admin_device_may_add_through_the_remote_host(core, tmp_path, monkeypatch):
+def test_a_paired_admin_device_may_add_through_the_remote_host(core, tmp_path):
     project = _project(core, _repo(tmp_path / 'a'))
-    # no pairing grants `admin` today (auth.PAIR_SCOPES): the test widens the code's grant
-    mint = core.core.api.pairing.mint
-    monkeypatch.setattr(core.core.api.pairing, 'mint',
-                        lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
-    token = _paired(core, auth.PAIR_SCOPES)
+    token = _paired(core, auth.SCOPES)
     r = _add(core, project, _repo(tmp_path / 'b'), token=token)
     assert (r.status, r.json()['error']) == (403, 'remote_host_required'), r.body
     r = _add(core, project, str(tmp_path / 'b'), token=token, headers={'Host': TUNNEL})

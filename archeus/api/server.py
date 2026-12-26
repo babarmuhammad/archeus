@@ -592,14 +592,8 @@ class Handler(BaseHTTPRequestHandler):
                     credentials[0] if len(credentials) == 1 else None)
                 if self.principal is None:
                     raise Refused(401, 'unauthenticated')
-                held = self.principal['scopes']
-                if (self.principal['paired'] and 'admin' in held
-                        and (route.method, route.path) not in routes.PAIRED_ADMIN):
-                    self.principal['scopes'] = tuple(s for s in held if s != 'admin')
                 if route.scope not in self.principal['scopes'] and not self._own_revoke(route):
-                    raise Refused(403, 'scope_required', dict(
-                        {'scope': route.scope},
-                        **({'why': 'only on this computer'} if route.scope in held else {})))
+                    raise Refused(403, 'scope_required', {'scope': route.scope})
                 host = self.headers.get('Host')
                 if self.principal['origin'] != 'paired':
                     if not self.api.origin.local_host(host):
@@ -615,6 +609,13 @@ class Handler(BaseHTTPRequestHandler):
                     # it keeps observe and ordinary routes (T-053 Q4-A)
                     raise Refused(403, 'remote_host_required',
                                   {'why': 'a paired client does this through its remote host'})
+                if (self.principal['paired']
+                        and (route.method, route.path) not in routes.PAIRED_ADMIN):
+                    # fyq1815: no `admin` here, neither for the route nor for a check inside it
+                    self.principal['scopes'] = tuple(
+                        s for s in self.principal['scopes'] if s != 'admin')
+                    if route.scope == 'admin':
+                        raise Refused(403, 'host_not_allowed', {'why': 'only from this machine'})
                 if (self.api.origin_enforcement_enabled
                         and not self.origin_allows(self.principal['origin'], tunnel_route)):
                     raise Refused(403, 'origin_refused')

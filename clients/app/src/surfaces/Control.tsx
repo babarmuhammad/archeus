@@ -1442,7 +1442,7 @@ function PairStart() {
         <label className="check">
           <input type="checkbox" checked={admin} aria-describedby={admin ? 'pair-admin-warning' : undefined} onChange={(e) => setAdmin(e.target.checked)} /> Give this device admin rights
         </label>
-        {admin ? <p className="warn" id="pair-admin-warning">{ADMIN_WARNING}</p> : null}
+        {admin ? <p className="warn" id="pair-admin-warning" role="status">{ADMIN_WARNING}</p> : null}
         <ActionButton
           label="Start pairing"
           scope="admin"

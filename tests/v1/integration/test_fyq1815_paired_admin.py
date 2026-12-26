@@ -117,10 +117,9 @@ def test_a_paired_admin_is_refused(tc, name):
     method, path = name.replace('{id}', 'x').split(' ')
     for host in (TUNNEL, None):
         r = _as(tc, device, method, path, {} if method == 'POST' else None, host=host)
-        assert r.status == 403, (host, r.body)
-        if host:                        # on loopback the paired-credential rule answers first
-            assert r.json()['error'] == 'scope_required', r.body
-            assert r.json()['detail'] == {'scope': 'admin', 'why': 'only on this computer'}
+        # through the tunnel as a local-only route answers; on loopback the paired rule first
+        want = 'host_not_allowed' if host else 'remote_host_required'
+        assert (r.status, r.json()['error']) == (403, want), (host, r.body)
 
 
 @pytest.mark.parametrize('name', sorted(MAY))
