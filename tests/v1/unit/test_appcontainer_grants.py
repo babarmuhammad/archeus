@@ -403,10 +403,16 @@ def test_a_folder_outside_is_refused_without_looking_at_it(world, monkeypatch, w
         real = getattr(os, name)
         monkeypatch.setattr(os, name, lambda p, *a, _r=real, **k: (
             looked.append(os.path.normcase(str(p))), _r(p, *a, **k))[1])
+    scanned = []
+    monkeypatch.setattr(G.mxc, 'scan_grant', scanned.append)
+    monkeypatch.setattr(G.staging, 'verify', scanned.append)
     with pytest.raises(iso.IsolationUnavailable):
         world.grants().apply(
             world.req.execution_id, world.sid(), [iso.Grant(path, 'rw')])
-    assert os.path.normcase(path) not in looked
+    assert scanned == []
+    # archeus_home() resolves its own spelling, which off Windows is an lstat of each folder in it
+    if os.name == 'nt' or what != 'archeus home':
+        assert os.path.normcase(path) not in looked
 
 
 @pytest.mark.parametrize('access', ['x', 'full', ''])

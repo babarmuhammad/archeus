@@ -613,6 +613,7 @@ class InProcessClient:
 
     # ── sessions and checkpoints (P12) ──
 
+    # `here`: the judge sits at this computer, as its HTTP twin does over loopback
     def _sessions_do(self, fn, **kw):
         self._core()
         return self._call(lambda: fn(self._actor(), key=ids.new_ulid(), **kw))
@@ -654,7 +655,7 @@ class InProcessClient:
         self._core()
         return self._sessions_do(self._sessions.resume, session_id=session_id,
                                  request_id=request_id, model=model, effort=effort,
-                                 deliver_brief=deliver_brief)
+                                 deliver_brief=deliver_brief, here=True)
 
     def handoff_session(self, session_id: str, *, request_id: str, harness_id: str,
                         account_id: Optional[str] = None, model: Optional[str] = None,
@@ -663,7 +664,7 @@ class InProcessClient:
         return self._sessions_do(self._sessions.handoff, source_session_id=session_id,
                                  request_id=request_id, harness_id=harness_id,
                                  account_id=account_id, model=model, effort=effort,
-                                 reason=reason)
+                                 reason=reason, here=True)
 
     def link_session(self, session_id: str, mission_id: Optional[str]) -> dict:
         return self._run(sessions.link, {'session_id': session_id, 'mission_id': mission_id},
