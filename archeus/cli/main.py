@@ -283,7 +283,9 @@ def _main(argv):
             and set(opts) <= {'to', 'account', 'model', 'effort'}):
         return handoff(args[0], opts)
     if (verb == 'sessionpolicy' and len(args) in (1, 2) and args[0].startswith(('msn_', 'prj_'))
-            and args[1:] in ([], ['auto'], ['new'])):
+            and (args[1:] in ([], ['auto'], ['new'])
+                 # a project has no session to start from
+                 or (args[0].startswith('msn_') and args[1:][0].startswith('ses_')))):
         return session_policy(*args)
     print(_usage(verb), file=sys.stderr)
     return 2
@@ -1089,6 +1091,7 @@ def handoff(session_id, opts):
 def session_policy(item_id, value=None):
     """Show or set how a mission's (or a project's new missions') attempts choose their
     session (ADR-0055). Setting replaces every preference, so the others are sent back."""
+    from .tui.view import clean
     info = _running()
     if info is None:
         return 1
@@ -1102,7 +1105,10 @@ def session_policy(item_id, value=None):
             'preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
             'forbidden_harnesses', 'max_cost_band', 'max_parallel') if prefs.get(k) is not None
             and (mission or k != 'max_parallel')}
-        keep['session_policy'] = value
+        if value.startswith('ses_'):
+            keep['session_policy'], keep['from_session'] = 'from_session', value
+        else:
+            keep['session_policy'] = value
         body = {'expected_version': x['version'], 'idempotency_key': os.urandom(16).hex()}
         if mission:
             path, body = endpoints.set_mission_resources(item_id), dict(body, **keep)
@@ -1114,8 +1120,10 @@ def session_policy(item_id, value=None):
             print('Core refused to change %s' % item_id, file=sys.stderr)
             return 2
         prefs = out.get('resource_preferences') or {}
-    print('%s: %s' % (item_id, 'always a new session' if prefs.get('session_policy') == 'new'
-                      else 'auto (Archeus decides)'))
+    print('%s: %s' % (item_id, {
+        'new': 'always a new session',
+        'from_session': 'starts from session %s' % clean(prefs.get('from_session')),
+    }.get(prefs.get('session_policy'), 'auto (Archeus decides)')))
     return 0
 
 

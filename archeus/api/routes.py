@@ -932,7 +932,7 @@ def set_mission_resources(req):
           'preferences': {k: b[k] for k in ('preferred_accounts', 'preferred_harnesses',
                                             'forbidden_accounts', 'forbidden_harnesses',
                                             'max_cost_band', 'max_parallel',
-                                            'session_policy')
+                                            'session_policy', 'from_session')
                           if b.get(k) is not None}}
     if b.get('expected_version') is not None:
         kw['expected_version'] = b['expected_version']

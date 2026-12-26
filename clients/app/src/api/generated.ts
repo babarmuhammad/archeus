@@ -2211,7 +2211,8 @@ export interface SetMissionResourcesRequest {
   forbidden_harnesses?: string[] | null;
   max_cost_band?: 'low' | 'medium' | 'high' | null;
   max_parallel?: number | null;
-  session_policy?: 'auto' | 'new' | null;
+  session_policy?: 'auto' | 'new' | 'from_session' | null;
+  from_session?: string | null;
   expected_version?: number | null;
   idempotency_key: string;
 }
