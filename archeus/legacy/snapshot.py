@@ -96,7 +96,7 @@ def _keep(item, path, entry):
     except OSError:
         return left('excluded', 'it could not be read', status='unreadable')
     item.update(mtime_ns=st.st_mtime_ns, blob=store.put(out))
-    if where:       # the source's size, offset or hash would tell the secret: not recorded
+    if out != data:     # the source's size, offset or hash would tell the secret: not recorded
         item.update(classification='redacted', copy_size=len(out), redacted=where)
     else:
         item.update(classification='copied', size=len(out), sha256=item['blob'])
