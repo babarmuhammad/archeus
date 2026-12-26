@@ -855,7 +855,8 @@ export interface LoadableItem {
 
 export interface LoadedClaudeMd {
   files: Array<{
-    kind: 'account' | 'parent' | 'project' | 'local';
+    kind: 'account' | 'parent' | 'project' | 'local' | 'agents';
+    claude_reads?: boolean | null;
     account: string | null;
     path: string;
     editable: boolean;

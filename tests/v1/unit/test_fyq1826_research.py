@@ -14,6 +14,7 @@ from archeus.harnesses.claude_code.adapter import ClaudeCodeAdapter, _scan, norm
 from archeus.core.domain import ids
 from archeus.infra import paths
 from archeus.infra.db import Database
+from v1.integration.test_fyq1796_loaded import api, write  # noqa: F401  (fixture)
 from v1.integration.test_p21_metrics_doctor import META, mission, put
 
 
@@ -95,3 +96,25 @@ def test_doctor_warns_when_claude_code_is_newer_than_the_one_the_hook_last_ran_w
     out = said()
     assert 'WARNING Claude Code 2.1.200 is installed' in out and 'last seen running with 2.1.100' in out
     db.close()
+
+
+def test_agents_md_is_listed_with_whether_claude_code_reads_it(api):  # noqa: F811
+    api.account('mine', api.login)
+    write(api.login / 'CLAUDE.md', 'the account file does not count\n')
+    write(api.base / 'AGENTS.md', 'above\n')
+    write(api.root / '.claude' / 'AGENTS.md', 'here\n')
+
+    def listed():
+        got = api.read()
+        agents = {k[1]: f for k, f in api.by_path(got).items() if k[0] == 'agents'}
+        assert got['tokens'] == sum(f['tokens'] or 0 for f in got['files']
+                                    if f.get('claude_reads', True) is True)
+        return agents
+
+    got = listed()
+    assert set(got) == {'work/AGENTS.md', '.claude/AGENTS.md'}       # only the ones there
+    assert [f['claude_reads'] for f in got.values()] == [True, True]
+    assert not any(f['editable'] for f in got.values())
+    assert api.read()['files'][-1]['path'].replace('\\', '/').endswith('repo/.claude/AGENTS.md')
+    write(api.base / 'CLAUDE.local.md', 'mine\n')                   # one above is enough
+    assert [f['claude_reads'] for f in listed().values()] == [False, False]

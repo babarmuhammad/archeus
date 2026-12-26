@@ -88,7 +88,14 @@ const UNREAD: Record<NonNullable<LoadedFile['unread']>, string> = {
   time: 'not looked at: the time limit ran out',
 };
 
-const KIND = { account: 'Account file', parent: 'Parent folder', project: 'Project', local: 'Local' } as const;
+const KIND = { account: 'Account file', parent: 'Parent folder', project: 'Project', local: 'Local', agents: 'AGENTS.md' } as const;
+
+const agents = (reads: boolean | null) =>
+  reads === null
+    ? 'Not known whether Claude Code reads it: a CLAUDE.md place was not looked at.'
+    : reads
+      ? 'Claude Code reads it: there is no CLAUDE.md or CLAUDE.local.md here or above.'
+      : 'Claude Code does not read it unless a CLAUDE.md imports it: there is a CLAUDE.md or CLAUDE.local.md here or above.';
 
 function about(f: LoadedFile) {
   const size = f.size === null ? null : `${f.size.toLocaleString('en-US')} bytes`;
@@ -96,7 +103,7 @@ function about(f: LoadedFile) {
   return f.exists ? `${size} · ${tokens(f.tokens ?? 0)}` : 'not there';
 }
 
-/** Which CLAUDE.md files a session here loads (fyq1796): read only, never their text. */
+/** Which CLAUDE.md and AGENTS.md files a session here loads (fyq1796): read only, never their text. */
 function Loaded({ id }: { id: string }) {
   const path = paths.getLoadedClaudeMd(id);
   const s = useRead<LoadedClaudeMd>(path);
@@ -112,7 +119,7 @@ function Loaded({ id }: { id: string }) {
           return (
             <div className="instructions loaded">
               <p className="hint">
-                A session you start yourself in the first folder of this project reads these, broadest first. Runs that Archeus starts load only the settings sources you switched on.
+                A session you start yourself in the first folder of this project reads these, broadest first; each AGENTS.md says whether it is one of them. Runs that Archeus starts load only the settings sources you switched on.
               </p>
               <ul className="list">
                 {shown.map((f, i) => (
@@ -121,6 +128,7 @@ function Loaded({ id }: { id: string }) {
                       <strong>{f.account === null ? KIND[f.kind] : `${KIND[f.kind]} · ${f.account}`}</strong> <span className="mono">{f.path}</span>
                     </p>
                     <p className="hint">{about(f)}</p>
+                    {f.kind === 'agents' ? <p className="hint">{agents(f.claude_reads ?? null)}</p> : null}
                     {f.imports.length ? (
                       <ul className="list">
                         {f.imports.map((m, n) => (
@@ -150,7 +158,7 @@ function Loaded({ id }: { id: string }) {
               {d.cut ? <p className="unavailable">The time limit ran out: some were not looked at.</p> : null}
               {d.more_files ? <p className="unavailable">{d.more_files} parent-folder places past the limit of {d.limits.files} are left out.</p> : null}
               <p className="hint">
-                Claude Code’s files only: Codex and pi read their own. Files under <span className="mono">.claude/rules</span> are loaded too and are not listed. An import inside an imported file is not followed. At most {d.limits.files} files, {d.limits.imports} imports of each and {d.limits.seconds} seconds are looked at.
+                Codex and pi follow their own rules: Codex reads AGENTS.md (or an AGENTS.override.md, not listed) from the repository root down, and its guide does not name CLAUDE.md. Claude Code’s own setting “Project instructions” can change its rule. Files under <span className="mono">.claude/rules</span> are loaded too and are not listed. An import inside an imported file is not followed. At most {d.limits.files} files, {d.limits.imports} imports of each and {d.limits.seconds} seconds are looked at.
               </p>
             </div>
           );
