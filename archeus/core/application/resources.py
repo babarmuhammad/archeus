@@ -13,10 +13,12 @@ a policy rule, or run anything. `ask` is recorded; asking the user is P9's
 
 import json
 import logging
+import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+from ...infra import paths
 from ...infra.db import rows
 from ...node.pv20_switches import checked
 from ..domain import actions, entities, ids, instants, states
@@ -28,6 +30,7 @@ from ..routing import router as R
 from . import authorization as A
 from . import executions as X
 from . import lifecycle
+from .commands import AUTO_APPROVE_CEILING
 from .queries import view
 
 log = logging.getLogger('archeus.core')
@@ -207,8 +210,50 @@ def set_account_enabled(tx, *, actor, account_id, enabled, auth=None, expected_v
     return account_view(tx.conn, lifecycle.load(tx, entities.Account, account_id))
 
 
+def _policy_loosens(was, now):
+    """Whether *now* lets an account be spent more than *was* (Q518). `priority` is an order
+    between accounts, not a limit."""
+    old, new = was.budgets or {}, now.budgets or {}
+    fallback = ('deny', 'ask', 'allow').index
+    protection = entities.CONSUMPTION.index             # later is more protected
+    return (now.allocation_pct > was.allocation_pct
+            or now.reserve_pct < was.reserve_pct
+            or now.brain_reserve_pct < was.brain_reserve_pct
+            or any(k not in new or new[k] > v for k, v in old.items())
+            or fallback(now.fallback) > fallback(was.fallback)
+            or protection(now.consumption) < protection(was.consumption)
+            # an empty allow list is no limit
+            or bool(was.project_allow)
+            and (not now.project_allow or bool(set(now.project_allow) - set(was.project_allow)))
+            or bool(set(was.project_deny) - set(now.project_deny)))
+
+
+def _resources_loosen(tx, was, now):
+    """Whether a mission with preferences *now* may spend more than with *was* (Q518). An
+    absent limit is its default, or none for a spend cap."""
+    def band(p):
+        return entities.COST_BANDS.index(p.get('max_cost_band') or AUTO_APPROVE_CEILING)
+
+    def workers(p):
+        return p.get('max_parallel') or entities.PARALLEL_DEFAULT
+    if band(now) > band(was) or workers(now) > workers(was):
+        return True
+    if any(was.get(k) is not None and (now.get(k) is None or now[k] > was[k])
+           for k in entities.SPEND_CAP_KEYS):
+        return True
+    if any(set(was.get(k) or ()) - set(now.get(k) or ())
+           for k in ('forbidden_accounts', 'forbidden_harnesses')):
+        return True
+    # naming an account lifts its consumption class (router._named); a conversation's does not
+    named = set(was.get('preferred_accounts') or ()) - {
+        d['id'] for d in was.get('directives') or () if d['key'] == 'preferred_accounts'}
+    return any(r.entity.consumption != 'normal'
+               for a in set(now.get('preferred_accounts') or ()) - named
+               for r in rows.where(tx.conn, entities.ResourcePolicy, account_id=a))
+
+
 def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_measures=None,
-                        **fields):
+                        step_up=None, **fields):
     """Change an account's priority, allocation, reserves, fallback, budgets,
     project restrictions or consumption class. A ceiling, never a quota Archeus
     must spend. `usage_measures` is what the account's adapter declares it
@@ -231,7 +276,9 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
         if m is not None and m not in (usage_measures or ()):
             raise ValueError('a %s budget needs the %s measure, which this account does not '
                              'report: it would be evaluated against a missing number' % (k, m))
-    entities.ResourcePolicy(**dict(row.entity.to_dict(), **got))            # validate
+    new = entities.ResourcePolicy(**dict(row.entity.to_dict(), **got))      # validate
+    if _policy_loosens(row.entity, new):
+        A.require_step_up(tx, actor, step_up)
     out = tx.update(entities.ResourcePolicy, row.entity.id, got, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('resource_policy.updated', Ref('resource_policy', row.entity.id), actor,
@@ -239,7 +286,8 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
     return view(out)
 
 
-def set_mission_resources(tx, *, actor, mission_id, preferences, expected_version=None):
+def set_mission_resources(tx, *, actor, mission_id, preferences, expected_version=None,
+                          step_up=None):
     """The mission's own resource choices (resource-router §10 D): preferred
     and forbidden accounts and harnesses, and the plan gate's auto-approve
     ceiling. Only a user device sets them: `max_cost_band` loosens what may be
@@ -248,6 +296,8 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     prefs = dict(preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
+    if _resources_loosen(tx, m.resource_preferences or {}, prefs):
+        A.require_step_up(tx, actor, step_up)
     out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('mission.updated', Ref('mission', mission_id), actor,
@@ -1232,6 +1282,24 @@ def homes(conn, registry, callers, *, shorts=None):
     out.patterns += historical.patterns
     out.norms |= historical.norms
     return out
+
+
+def own_folders(conn, registry, callers):
+    """The folders another device may not add to a project (Q519): every account home
+    Archeus knows, each tool's default one, and Archeus's own data folder."""
+    from claude_sessions import config, harnesses
+    out = [str(paths.archeus_home()), config.config_dir]
+    for hid in harnesses.ids():
+        out += [harnesses.home_dir(hid), os.environ.get(harnesses.descriptor(hid)['home_env'])]
+        out += [home for _name, home in harnesses.homes(hid)]
+    out += [r.entity.home_ref for r in rows.where(conn, entities.Account)]
+    for a in [*(registry.get(i) for i in registry.ids()), *callers]:
+        try:
+            out.append(a.default_account().home_ref)
+        except Exception:       # a broken adapter, or none logged in: the rest still stand
+            continue
+    # a relative home would be read against Core's own directory
+    return [p for p in map(os.path.expanduser, filter(None, out)) if os.path.isabs(p)]
 
 
 def bound_homes(conn, live):

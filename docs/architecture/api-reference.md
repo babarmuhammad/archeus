@@ -3040,6 +3040,7 @@ interface HideProjectRequest {
 
 ```ts
 interface SetProjectDefaultsRequest {
+  step_up?: string | null;
   resource_preferences?: {
     preferred_accounts?: string[] | null;
     preferred_harnesses?: string[] | null;
@@ -3324,6 +3325,7 @@ interface RestoreProjectClaudeMdRequest {
 
 ```ts
 interface SetResourcePolicyRequest {
+  step_up?: string | null;
   priority?: number | null;
   allocation_pct?: number | null;
   reserve_pct?: number | null;
@@ -3342,6 +3344,7 @@ interface SetResourcePolicyRequest {
 
 ```ts
 interface SetMissionResourcesRequest {
+  step_up?: string | null;
   preferred_accounts?: string[] | null;
   preferred_harnesses?: string[] | null;
   forbidden_accounts?: string[] | null;
@@ -3551,6 +3554,7 @@ interface ClarifyIntentRequest {
 
 ```ts
 interface CreateRuleRequest {
+  step_up?: string | null;
   scope_level: 'USER' | 'WORKSPACE' | 'PROJECT' | 'MISSION' | 'TASK';
   scope_ref?: string | null;
   action_class: 'read' | 'web' | 'write_repo' | 'exec' | 'git_commit' | 'git_push' | 'deploy' | 'external_comm' | 'destructive' | 'spend' | 'personal_data' | 'install' | 'credential' | 'mission.start';
@@ -3570,6 +3574,7 @@ interface CreateRuleRequest {
 
 ```ts
 interface RetireRuleRequest {
+  step_up?: string | null;
   idempotency_key: string;
 }
 ```
@@ -3587,6 +3592,7 @@ interface RetireUnusedRulesRequest {
 
 ```ts
 interface SetProfileRequest {
+  step_up?: string | null;
   scope: 'user' | 'mission';
   mission_id?: string | null;
   profile: 'careful' | 'standard' | 'autonomous' | null;
@@ -3663,6 +3669,7 @@ interface WaiveExecutionHandbackRequest {
 
 ```ts
 interface CreateAutomationRequest {
+  step_up?: string | null;
   name: string;
   trigger: Record<string, unknown>;
   template: Record<string, unknown>;
@@ -3677,6 +3684,7 @@ interface CreateAutomationRequest {
 
 ```ts
 interface SetAutomationStateRequest {
+  step_up?: string | null;
   action: 'enable' | 'disable' | 'archive';
   expected_version?: number | null;
   idempotency_key: string;

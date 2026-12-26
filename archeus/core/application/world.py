@@ -134,9 +134,18 @@ def _editable(conn, actor, project_id):
     return row
 
 
-def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True):
+def _within_any(path, folders_):
+    """*path* is, or lies inside, one of *folders_*: as text and as resolved where local, in
+    any case, so no link, junction, short name or capital gets past."""
+    def forms(p):
+        return {os.path.normcase(os.path.abspath(p)).casefold(), _folder_key(p)}
+    new = forms(path)
+    return any(inspection._within(n, o) for f in folders_ for o in forms(f) for n in new)
+
+
+def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True, own=()):
     """(project, the path to store), or why not, with nothing searched. *here* as in
-    `new_project`."""
+    `new_project`; elsewhere, nothing in *own* is taken (Q519)."""
     row = _editable(conn, actor, project_id)
     e = row.entity
     # an update loads the row as stored, which skips the entity's own guard
@@ -144,6 +153,9 @@ def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True)
         raise ValueError('a folder has no control character or line break')
     _may_name(path, here)                   # before anything looks at the path
     path = os.path.abspath(path)            # text only: drops what Windows drops on opening
+    if not here and _within_any(path, own):
+        raise ValueError('a tool\u2019s account folder and Archeus\u2019s own data folder are '
+                         'added only from this computer')
     new = _folder_key(path)
     for root in e.root_paths:
         old = _folder_key(root)
@@ -319,7 +331,8 @@ def set_hidden(tx, *, actor, project_id, hidden):
 # ── a project's defaults (ADR-0041 §4) ────────────────────────────────────
 
 def set_project_defaults(tx, *, actor, project_id, expected_version, resource_preferences=None,
-                         session_defaults=None, harnesses=(), models=(), efforts=(), modes=()):
+                         session_defaults=None, harnesses=(), models=(), efforts=(), modes=(),
+                         step_up=None):
     """Replace a part that is given ({} clears it); a part not given stays.
     `harnesses`, `models`, `efforts`: what Core offers now, asked by the caller.
     Only a user device: an inherited preference lifts `last_resort` for its missions."""
@@ -332,6 +345,12 @@ def set_project_defaults(tx, *, actor, project_id, expected_version, resource_pr
     if session_defaults is not None:
         changed['session_defaults'] = _session_defaults(tx, session_defaults, harnesses,
                                                         models, efforts, modes)
+        from .sessions import ASKING_MODES
+        mode = (changed['session_defaults'] or {}).get('permission_mode')
+        was = (e.session_defaults or {}).get('permission_mode')
+        # a mode that does not ask; or a stored asking one given up for the account's own
+        if (mode not in ASKING_MODES) if mode else (was in ASKING_MODES):
+            A.require_step_up(tx, actor, step_up)
     out = tx.update(entities.Project, e.id, changed, actor=actor,
                     expected_version=expected_version)
     tx.append(new_event('project.defaults_changed', Ref('project', e.id), actor,

@@ -29,6 +29,8 @@ from v1.judge.http import TempCore, request
 from v1.judge.support import FixtureRepo, JudgeTerminal
 
 TUNNEL = 'archeus.example.test'
+
+pytestmark = pytest.mark.usefixtures('tool_homes')
 #: how long a call on the silent server blocks: longer than any test allows
 BLOCKED = 25
 ANSWERS_AFTER = 12
@@ -398,7 +400,8 @@ def _paired(core, monkeypatch, scopes=auth.PAIR_SCOPES):
                         lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
     code = core.http('POST', '/v1/devices/pair/start', body={'scopes': list(scopes)})
     token = request(core.base_url, 'POST', '/v1/devices/pair/redeem',
-                    body={'code': code.json()['code'], 'platform': 'web'}).json()['token']
+                    body={'code': code.json()['code'], 'platform': 'web',
+                          'pin': '482913'}).json()['token']
     return dict(token=token, headers={'Host': TUNNEL})
 
 

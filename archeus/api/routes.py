@@ -324,8 +324,12 @@ def pair_redeem(req):
     if b.get('name') is not None and not b['name'].strip():
         raise Invalid('name', 'is a non-empty string')
     _fits('name', b.get('name'))
+    def pin_for_admin(grant):
+        if 'admin' in grant['scopes'] and not b.get('pin'):
+            raise Invalid('pin', 'is needed: this code gives admin rights, so choose a PIN of '
+                                 '6 to 12 digits')
     try:
-        grant = req.api.pairing.redeem(b['code'], req.peer)
+        grant = req.api.pairing.redeem(b['code'], req.peer, check=pin_for_admin)
     except auth.PairingLocked:
         raise Refused(429, 'pairing_locked', headers={
             'Retry-After': str(int(auth.PairingCodes.FAIL_WINDOW_S))}) from None
@@ -413,7 +417,7 @@ def get_project(req):
 def _network_too(req):
     """Whether this request may name a network folder: only one from this computer (Q511). A
     paired device never is this computer, whatever scopes it holds."""
-    return _here(req) and not req.principal['paired']
+    return _here(req) and not req.principal.get('paired', True)
 
 
 def create_project(req):
@@ -430,8 +434,10 @@ def add_project_folder(req):
     kw = {'project_id': req.params['id'], 'path': req.body['path'],
           'expected_version': req.body['expected_version']}
     if not req.answered():
+        here, r = _network_too(req), req.api.resources
         with req.api.db.read() as conn:
-            _e, path = world.folder_to_add(conn, actor=_device(req), here=_network_too(req), **kw)
+            own = () if here else resources.own_folders(conn, r.registry, r.callers)
+            _e, path = world.folder_to_add(conn, actor=_device(req), here=here, own=own, **kw)
         kw['walked'] = inspection.walk([path])
     return 200, req.run(world.add_folder, kw)
 
@@ -466,7 +472,7 @@ def set_project_defaults(req):
         _a, kw['models'], kw['efforts'] = req.api.sessions.adapter(
             sd['harness_id'], account_id=sd.get('account_id') or None)
         kw['modes'] = req.api.sessions.modes(sd['harness_id'], kw['models'])
-    return 200, req.run(world.set_project_defaults, kw)
+    return _proven(req, world.set_project_defaults, kw)
 
 
 def folder_suggestions(req):
@@ -779,7 +785,7 @@ def set_resource_policy(req):
     b = req.body
     with req.api.db.read() as conn:
         a = queries.get_account(conn, req.params['id'])
-    return 200, req.run(resources.set_resource_policy, dict(
+    return _proven(req, resources.set_resource_policy, dict(
         {k: b[k] for k in resources.POLICY_FIELDS if k in b},
         account_id=req.params['id'], expected_version=b.get('expected_version'),
         usage_measures=req.api.resources.usage_measures(a['harness_id'], a['home_ref'])))
@@ -936,7 +942,7 @@ def set_mission_resources(req):
                           if b.get(k) is not None}}
     if b.get('expected_version') is not None:
         kw['expected_version'] = b['expected_version']
-    return 200, req.run(resources.set_mission_resources, kw)
+    return _proven(req, resources.set_mission_resources, kw)
 
 
 def get_execution(req):
@@ -1313,14 +1319,14 @@ def get_policies(req):
 
 def create_rule(req):
     b = req.body
-    return 200, req.run(req.api.authorization.create_rule, {
+    return _proven(req, req.api.authorization.create_rule, {
         k: b.get(k) for k in ('scope_level', 'scope_ref', 'action_class', 'decision', 'locked',
                               'match', 'boundary', 'expires_at', 'supersedes_rule_id')}
         | {'outside': b.get('outside') or 'ASK', 'note': b.get('note') or ''})
 
 
 def retire_rule(req):
-    return 200, req.run(req.api.authorization.retire_rule, {'rule_id': req.params['id']})
+    return _proven(req, req.api.authorization.retire_rule, {'rule_id': req.params['id']})
 
 
 def retire_unused_rules(req):
@@ -1330,7 +1336,7 @@ def retire_unused_rules(req):
 
 def set_profile(req):
     b = req.body
-    return 200, req.run(req.api.authorization.set_profile, {
+    return _proven(req, req.api.authorization.set_profile, {
         'scope': b['scope'], 'profile': b['profile'], 'mission_id': b.get('mission_id')})
 
 
@@ -1380,6 +1386,12 @@ def decide_approval(req):
     if out.get('denied'):
         raise Refused(423, 'policy_denied', dict(out['denied'], approval_id=out['approval_id']))
     return 200, out
+
+
+def _proven(req, fn, kwargs):
+    """A command that may ask this client's PIN (Q518): it judges whether it must."""
+    return 200, _with_step_up(req, req.body.get('step_up'),
+                              lambda verdict: req.run(fn, dict(kwargs, step_up=verdict)))
 
 
 def _with_step_up(req, proof, call):
@@ -1533,14 +1545,14 @@ def get_automation_run(req):
 def create_automation(req):
     b = req.body
     kw = {k: b[k] for k in ('max_depth', 'rate_limit') if b.get(k) is not None}
-    return 200, req.run(automations.create, dict(
+    return _proven(req, automations.create, dict(
         kw, name=b['name'], trigger=b['trigger'], template=b['template'],
         project_id=b.get('project_id')))
 
 
 def set_automation_state(req):
     b = req.body
-    return 200, req.run(automations.set_state, {
+    return _proven(req, automations.set_state, {
         'automation_id': req.params['id'], 'action': b['action'],
         'expected_version': b.get('expected_version')})
 
@@ -1820,7 +1832,7 @@ ROUTES = (
     Route('POST', '/v1/policies/rules', create_rule, 'admin', 'required',
           schemas.CREATE_RULE, 'RuleWritten'),
     Route('POST', '/v1/policies/rules/{id}/retire', retire_rule, 'admin', 'required',
-          schemas.KEYED, 'RuleWritten'),
+          schemas.RETIRE_RULE, 'RuleWritten'),
     Route('POST', '/v1/policies/rules/retire-unused', retire_unused_rules, 'admin', 'required',
           schemas.RETIRE_UNUSED, 'RulesRetired'),
     Route('POST', '/v1/policies/profile', set_profile, 'admin', 'required',

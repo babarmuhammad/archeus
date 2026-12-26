@@ -263,17 +263,24 @@ class PairingCodes(LaunchCodes):
     def mint(self, grant):
         return self._mint(dict(grant), nbytes=16)
 
-    def redeem(self, code, peer=None):
-        """The grant, or None (unknown, expired, reused, malformed alike);
+    def redeem(self, code, peer=None, check=None):
+        """The grant, or None (unknown, expired, reused, malformed alike). *check* is
+        given a live code's grant before it is spent; what it raises leaves the code usable;
         raises PairingLocked while the breaker is open for *peer* (an address or
         an (address, port) pair: the port is ignored)."""
         peer = peer[0] if isinstance(peer, tuple) else peer
         now = self.clock()
         if now < self._locked.get(peer, float('-inf')):
             raise PairingLocked()
-        grant = self._pop(code)
-        if grant is not None:
-            return grant
+        hit = self.take(code)
+        if hit is not None:
+            if check is not None:
+                try:
+                    check(hit[1])
+                except BaseException:
+                    self.put_back(code, hit)
+                    raise
+            return hit[1]
         with self._lock:
             # ponytail: one dict entry per peer address, swept on each failure; a
             # per-address counter is enough for a LAN, add an LRU cap if peers explode
