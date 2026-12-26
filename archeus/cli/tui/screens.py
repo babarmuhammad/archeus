@@ -2831,19 +2831,32 @@ def devices(app, doc):
                         + app.st.paint(' · step-up ') + T(app, x['capabilities']['step_up'])
                         + (app.st.paint(' · expires ') + T(app, x['expires_at'][:10])
                            if x.get('expires_at') else ''))
+                if x['origin'] == 'paired' and 'admin' in x['scopes']:
+                    doc.add('      ' + app.st.paint('has admin rights', 'state.attention'))
     if me.get('origin') != 'local':
         doc.hint('Pairing a new client starts on the computer running Archeus.')
         return
     doc.h('Pair a client')
     code = app.ui.get('pairing')
+    admin = app.ui.get('pair_admin', False)
+
+    def tick(_key, _values):
+        app.ui['pair_admin'] = not admin
+    doc.acts.append(Act('G', 'Untick admin rights' if admin else 'Tick admin rights', 'admin', tick,
+                        sent='Unticked.' if admin else 'Ticked: read what it allows.'))
+    doc.add('  ' + app.st.paint('[x]' if admin else '[ ]') + ' Give this device admin rights (G)')
+    if admin:
+        doc.hint(P.ADMIN_WARNING)
 
     def keep(out, values):
+        app.ui.pop('pair_admin', None)
         secs = out.get('expires_in')
         deadline = time.monotonic() + secs if isinstance(secs, (int, float)) else None
         app.ui['pairing'] = dict(out, deadline=deadline)
     doc.act('P', 'Start pairing', 'admin',
-            lambda k, v: app.core.post(endpoints.pair_start(), {
-                'name': v.get('name') or None, 'host_label': v.get('label') or None}),
+            lambda k, v: app.core.post(endpoints.pair_start(), dict(
+                {'name': v.get('name') or None, 'host_label': v.get('label') or None},
+                **({'scopes': ['observe', 'control', 'approve', 'admin']} if admin else {}))),
             fields=[('name', 'Name (what the new client is called here)', False),
                     ('label', 'Host label (your name for the machine or phone it runs on)',
                      False)],
@@ -2860,6 +2873,8 @@ def devices(app, doc):
         head = ('Valid for %d s, once.' % left) if left is not None else 'Single use.'
         doc.add('  ' + app.st.paint(head + (' Scopes: ' if scopes else ''))
                 + (T(app, scopes) if scopes else ''))
+        if 'admin' in (code.get('scopes') or ()):
+            doc.hint('This code gives admin rights to the device that uses it.')
         if code.get('code') and code['code'] not in (code.get('url') or ''):
             doc.add('  ' + app.st.paint('Code: ') + T(app, code['code'], bold=True))
         if code.get('url'):

@@ -299,8 +299,6 @@ def pair_start(req):
     for s in scopes:
         if s not in req.principal['scopes']:
             raise Refused(403, 'scope_required', {'scope': s})
-    if any(s not in auth.PAIR_SCOPES for s in scopes):
-        raise Invalid('scopes', 'may include only observe, control and approve')
     for f in ('name', 'host_label'):
         if b.get(f) is not None and not b[f].strip():
             raise Invalid(f, 'is a non-empty string')
@@ -1524,6 +1522,14 @@ def abandon_integration(req):
 
 
 def revoke_device(req):
+    # a paired device never cuts off this computer's own clients, so that one is always
+    # left to revoke it from (fyq1815)
+    if req.principal['paired'] and req.params['id'] != req.principal['device_id']:
+        with req.api.db.read() as conn:
+            mine = any(d['id'] == req.params['id'] and d['capabilities']['step_up'] == 'local'
+                       for d in queries.devices(conn))       # 'local': not a paired client
+        if mine:
+            raise errors.NotPermitted('a paired device cannot revoke a client of this computer')
     out = req.run(commands.revoke_device, {'device_id': req.params['id']})
     req.api.sse.close_device(req.params['id'])          # before we answer (§3 D2)
     return 200, out
@@ -1864,6 +1870,18 @@ _NAMED = {
 CLASS = {**{(r.method, r.path): 'observe' for r in ROUTES if r.scope == 'observe'},
          **{tuple(k.split(' ', 1)): c for c, keys in _NAMED.items() for k in keys}}
 PRIVILEGED = frozenset(k for k, c in CLASS.items() if c in ('privileged', 'authority'))
+
+#: The only routes a paired device keeps `admin` on (fyq1815, p15-design-gate §6.5). Server
+#: drops the scope from the request everywhere else, so a new route is refused until listed
+#: here. A command's own check reads the stored principal, which keeps `admin`.
+PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
+    'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
+    'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
+    'POST /v1/projects/{id}/defaults',
+    'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
+    'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
+    'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
+    'POST /v1/automations', 'POST /v1/automations/{id}/state'))
 
 #: The query parameters each GET route reads (for the docs and the client).
 QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),

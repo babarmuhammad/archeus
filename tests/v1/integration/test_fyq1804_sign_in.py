@@ -344,7 +344,7 @@ def test_only_an_admin_on_this_computer_may_open_it(x, monkeypatch):
                        headers={'Host': host} if host else None)
     r = press(phone.token, TUNNEL)
     assert (r.status, r.json()['error']) == (403, 'scope_required')
-    # pairing never grants admin; one that held it all the same is still not on this computer
+    # a paired admin (fyq1815) is still not on this computer
     real = x.core.api.authenticate
 
     def admin_anyway(header):

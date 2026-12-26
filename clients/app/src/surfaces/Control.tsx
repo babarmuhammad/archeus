@@ -1362,6 +1362,7 @@ function Devices() {
                       {ds.map((x) => (
                         <li key={x.id} data-device={x.id} data-presence={x.presence.state}>
                           <strong>{x.name}</strong> {x.id === me.data?.client.id ? <span className="tag">this client</span> : null} · {x.client_type} · platform {x.platform} (declared) · {x.origin === 'paired' ? 'paired' : 'on this computer'}
+                          {x.origin === 'paired' && x.scopes.includes('admin') ? <> · <span className="tag attention">has admin rights</span></> : null}
                           <br />
                           <StateBadge machine="device" state={x.state} /> · {presenceLabel(x.presence)}
                           {x.presence.last_seen_at ? ` · last seen ${ago(x.presence.last_seen_at)}` : ''} · scopes {x.scopes.join(', ')} · step-up {x.capabilities.step_up}
@@ -1397,7 +1398,12 @@ function Devices() {
   );
 }
 
+// the words of archeus/cli/tui/present.py ADMIN_WARNING
+const ADMIN_WARNING = 'With admin rights this device can add any folder on this computer to a project, change the rules for what agents may do and how much they do on their own, create and switch on automations that start agents, change what new sessions use and accounts may spend, and revoke your other paired devices. A rule it makes can let agents act without asking for your PIN. Whoever holds the device unlocked has these rights until you revoke it, and what was changed before that stays. What is only for this computer stays refused to it.';
+const WITH_ADMIN: ('observe' | 'control' | 'approve' | 'admin')[] = ['observe', 'control', 'approve', 'admin'];
+
 function PairStart() {
+  const [admin, setAdmin] = useState(false);
   const [name, setName] = useState('');
   const [label, setLabel] = useState('');
   const [code, setCode] = useState<PairingCode | null>(null);
@@ -1457,16 +1463,21 @@ function PairStart() {
           Host label (your name for the machine or phone it runs on)
           <input value={label} onChange={(e) => setLabel(e.target.value)} />
         </label>
+        <label className="check">
+          <input type="checkbox" checked={admin} aria-describedby={admin ? 'pair-admin-warning' : undefined} onChange={(e) => setAdmin(e.target.checked)} /> Give this device admin rights
+        </label>
+        {admin ? <p className="warn" id="pair-admin-warning" role="status">{ADMIN_WARNING}</p> : null}
         <ActionButton
           label="Start pairing"
           scope="admin"
-          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: null })}
+          run={() => api.pairStart(send(), { name: name || null, host_label: label || null, scopes: admin ? WITH_ADMIN : null })}
           onDone={(out) => {
             // the request outlived the form: nothing shows this code, so withdraw it now
             if (!mounted.current) {
               withdraw(out as PairingCode);
               return;
             }
+            setAdmin(false);
             const was = code;
             setCode(out as PairingCode);
             if (!was) return;
@@ -1488,6 +1499,7 @@ function PairStart() {
             Valid for <strong>{left} s</strong>, once. Scopes: {code.scopes.join(', ')}.{' '}
             <button type="button" onClick={hide}>Hide code</button>
           </p>
+          {code.scopes.includes('admin') ? <p className="warn">This code gives admin rights to the device that uses it.</p> : null}
           {stuck ? (
             <p className="warn">Could not withdraw this code; it stays valid for {left} s.</p>
           ) : null}

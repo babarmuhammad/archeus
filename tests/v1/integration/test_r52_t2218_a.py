@@ -109,6 +109,8 @@ def test_a_key_chosen_by_another_device_does_not_refuse_a_different_command(remo
     assert second.status == 200, second.body
 
 
-def test_a_pairing_grant_never_carries_the_admin_scope(tc):
+def test_a_pairing_grant_carries_admin_only_when_asked_by_name(tc):
+    r = tc.http('POST', '/v1/devices/pair/start', body={})
+    assert r.status == 200 and 'admin' not in r.json()['scopes'], r.json()
     r = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe', 'admin']})
-    assert r.status != 200 or 'admin' not in r.json()['scopes'], r.json()
+    assert r.json()['scopes'] == ['observe', 'admin'], r.json()      # fyq1815 (Q505)
