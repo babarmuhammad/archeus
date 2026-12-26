@@ -10,6 +10,8 @@ import datetime
 import hashlib
 import json
 import os
+import re
+from collections import Counter
 
 from ..core.redact import SECRET, redact
 from ..infra.artifacts import store
@@ -164,13 +166,26 @@ def _masked(path):
     return '/'.join(map(_masked_segment, path.split('/')))
 
 
-def _recorded(path):
-    """*path* as the manifest holds it. A masked one carries a hash of the real path, so
-    the same file has the same name in every snapshot, whatever stands beside it."""
-    shown = _masked(path)
-    if shown == path:
-        return path
-    return '%s ~%s' % (shown, hashlib.sha256(path.encode('utf-8', 'surrogatepass')).hexdigest()[:8])
+def _name_safely(items):
+    """No key in a file name reaches the manifest, not even as a hash (ADR-0045 §9);
+    names that become one are numbered."""
+    taken = set()
+    for item in items:
+        shown = name = _masked(item['path'])
+        n = 1
+        while (item['root'], name) in taken:
+            n += 1
+            name = '%s #%d' % (shown, n)
+        taken.add((item['root'], name))
+        item['path'] = name
+
+
+def _alike(*sides):
+    """(the function to a key's name without its number, those that several files share):
+    the number says nothing about which file it is in another snapshot."""
+    def plain(key):
+        return (key[0], re.sub(r' #\d+$', '', key[1])) if secrets.MASK in key[1] else key
+    return plain, {k for side in sides for k, n in Counter(map(plain, side)).items() if n > 1}
 
 
 def _blobs(items):
@@ -194,8 +209,7 @@ def take(home, projects):
     try:
         real = {rid: _resolved(base) for rid, (_kind, base) in where.items()}
         items = [_item(*where[e['root']], real[e['root']], e) for e in entries]
-        for item in items:
-            item['path'] = _recorded(item['path'])
+        _name_safely(items)
         if not all(store.intact(sha) for sha in _blobs(items)):
             raise Failed('a copy did not read back from the store as it was written')
         manifest = {'kind': KIND, 'version': 1, 'roots': listed, 'notes': notes, 'items': items}
@@ -287,11 +301,13 @@ def diff(a, b):
                                          ('first', new_roots, old_roots))
              for at in sorted(roots.keys() - other.keys())]
     shared = old_roots.keys() & new_roots.keys()
+    plain, crowded = _alike(old, new)
     for key in sorted(old.keys() | new.keys()):
         if key[0] not in shared:
             continue
         was, item = old.get(key), new.get(key)
-        answer = 'gone' if item is None else 'new' if was is None else _answer(was, item)
+        answer = ('not compared' if plain(key) in crowded else 'gone' if item is None
+                  else 'new' if was is None else _answer(was, item))
         # a root's number can differ between the two: the second one's names the folder
         item, more = dict(item or was, root=new_roots[key[0]]['id']), ''
         if answer == 'changed':

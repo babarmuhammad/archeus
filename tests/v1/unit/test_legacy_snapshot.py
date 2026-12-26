@@ -546,7 +546,7 @@ def test_a_key_in_a_file_or_folder_name_reaches_no_manifest_or_output(legacy, ca
     for piece in (TOKEN, other):
         assert piece not in out + json.dumps(m)
     named = sorted(i['path'] for i in m['items'] if '[redacted]' in i['path'])
-    assert named == sorted(marked('notes/[redacted].md', 'notes/%s.md' % k) for k in (TOKEN, other))
+    assert named == ['notes/[redacted].md', 'notes/[redacted].md #2']
     kept = {store.get(i['blob']) for i in m['items'] if i['path'] in named}
     assert kept == {b'one', b'two'}
 
@@ -627,10 +627,6 @@ def test_a_file_swapped_between_the_look_and_the_open_is_not_copied(legacy, caps
     assert not store.intact(hashed(b'another file'))
 
 
-def marked(shown, real):
-    return '%s ~%s' % (shown, hashed(real.encode())[:8])
-
-
 def recorded(manifest, under):
     return sorted(i['path'] for i in manifest['items'] if i['path'].startswith(under))
 
@@ -653,22 +649,32 @@ def test_an_ordinary_name_with_a_token_head_inside_a_word_is_recorded_as_it_is(l
 ), ids=('start', 'after-dash', 'behind', 'key', 'glued-key'))
 def test_a_key_at_the_edge_of_a_word_in_a_name_is_masked(name, shown, legacy, capsys):
     write(at(legacy, 'notes', name, project=0), b'x')
-    assert marked('notes/' + shown, 'notes/' + name) in recorded(take(legacy, capsys)[1], 'notes/')
+    assert 'notes/' + shown in recorded(take(legacy, capsys)[1], 'notes/')
 
 
 def test_a_masked_value_does_not_eat_the_folders_after_it(legacy, capsys):
     name = 'notes/password=fake1/deploy.md'
     write(at(legacy, *name.split('/'), project=0), b'x')
     m = take(legacy, capsys)[1]
-    assert marked('notes/password=[redacted]/deploy.md', name) in recorded(m, 'notes/')
+    assert 'notes/password=[redacted]/deploy.md' in recorded(m, 'notes/')
 
 
-@pytest.mark.parametrize('names', (
-    ['task-management.md', 'task-migration.md'],
-    ['ghp_' + 'fake1' * 4 + '.md', 'ghp_' + 'fake2' * 4 + '.md'],
-), ids=('ordinary', 'masked'))
-def test_diff_names_the_removed_file_and_no_other(names, legacy, capsys):
-    paths = [at(legacy, 'notes', n, project=0) for n in names]
+def test_files_whose_names_are_masked_alike_are_not_told_apart(legacy, capsys):
+    paths = [at(legacy, 'notes', 'ghp_' + fake * 4 + '.md', project=0)
+             for fake in ('fake1', 'fake2')]
+    for n, path in enumerate(paths):
+        write(path, b'file %d' % n)
+    a, m, _ = take(legacy, capsys)
+    assert len([n for n in recorded(m, 'notes/') if '[redacted]' in n]) == 2
+    os.remove(paths[0])
+    b, _m, _ = take(legacy, capsys)
+    got, _counts = differ(a, b, capsys)
+    alike = [line for lines in got.values() for line in lines if '[redacted]' in line]
+    assert len(alike) == 2 and set(alike) <= set(got['not compared'])
+
+
+def test_diff_names_the_removed_file_and_no_other(legacy, capsys):
+    paths = [at(legacy, 'notes', n, project=0) for n in ('task-management.md', 'task-migration.md')]
     for n, path in enumerate(paths):
         write(path, b'file %d' % n)        # nothing to redact: each is found by its hash
     a, _m, _ = take(legacy, capsys)
