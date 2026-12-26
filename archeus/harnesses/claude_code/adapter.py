@@ -25,9 +25,12 @@ R3-B's broker). The process I/O contract is the shared one
 
 Normalisation (`normalise`) maps stream-json lines to the vocabulary Core
 reads: assistant, tool, tool_result, usage, result, limit, error, stderr. A
-limit is recognised by the current product's `quota.is_limit_error`.
+limit is recognised from a `system/api_retry` that carries `usage_limit` (the
+process is waiting for the reset; documented only with the retry watchdog on),
+else by the current product's `quota.is_limit_error` on a failed result.
 """
 
+import datetime as dt
 import os
 import re
 import uuid
@@ -70,20 +73,34 @@ def _size(estimate):
         return None
 
 
+def _reset(seconds):
+    """Unix seconds -> ISO text, or None when it is no time (Core then holds its
+    default window)."""
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        return None
+    try:
+        return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def _scan(handle):
     """(last result event, whether a limit event came, newest session id) of the whole
     stream, folded in batches: a long run's stream is never held whole (T-647#2)."""
     path = os.path.join(handle.exec_dir, 'stream.jsonl')
-    last, limit, session, offset = None, False, None, 0
+    last, limit, waiting, session, offset = None, False, False, None, 0
     while True:
         raw, end = base.read_stream(path, offset, 500)
         for ev in (ev for r in raw for ev in normalise(r)):
             if ev.get('type') == 'result':
                 last = ev
-            limit = limit or ev.get('type') == 'limit'
+            if ev.get('type') == 'limit':
+                waiting, limit = waiting or bool(ev.get('waiting')), limit or not ev.get('waiting')
+            elif ev.get('type') == 'result' and not ev.get('is_error'):
+                waiting = False             # the wait was over and the run went on
             session = ev.get('session_id') or session
         if end == offset:
-            return last, limit, session
+            return last, limit or waiting, session
         offset = end
 
 
@@ -132,6 +149,12 @@ def normalise(raw):
                     'billed': sorted(k for k in billed if isinstance(k, str))
                     if isinstance(billed, dict) else []})
     elif t == 'system':
+        # a retry without `usage_limit` is a throttle or an outage that may well succeed
+        if raw.get('subtype') == 'api_retry' and raw.get('error') == 'rate_limit' \
+                and isinstance(raw.get('usage_limit'), dict):
+            out.append({'type': 'limit', 'window': True, 'waiting': True,
+                        'resets_at': _reset(raw['usage_limit'].get('resets_at')),
+                        'text': 'usage limit reached: Claude Code is waiting for the reset'})
         out.append({'type': 'system', 'subtype': raw.get('subtype'),
                     'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None})
     return out
