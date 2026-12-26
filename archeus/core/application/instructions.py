@@ -595,8 +595,30 @@ def _candidates(accounts, root):
                     for src, _l, p in mds[:step]]
 
 
+def _agents(root):
+    """[('agents', None, path)] of every place Claude Code reads an AGENTS.md from for a
+    session in *root* (the folders it looks in for a CLAUDE.md), broadest first."""
+    folders_up = [os.path.dirname(p) for _s, _l, p in
+                  sources._claude_mds(root)[::len(sources._MDS)]]
+    return [('agents', None, os.path.join(d, rel)) for d in reversed(folders_up)
+            for rel in ('AGENTS.md', os.path.join('.claude', 'AGENTS.md'))]
+
+
+def _claude_reads_agents(found, files, unseen):
+    """Claude Code's default rule (its memory page): AGENTS.md only when no CLAUDE.md,
+    .claude/CLAUDE.md or CLAUDE.local.md is in the folder or above; the person's own
+    ~/.claude/CLAUDE.md does not count. None: a place was not looked at."""
+    own = os.path.normcase(os.path.join(os.path.expanduser('~'), '.claude', NAME))
+    there = [f['exists'] for (kind, _a, path), f in zip(found, files)
+             if kind != 'account' and os.path.normcase(path) != own]
+    if True in there:
+        return False
+    return None if unseen or None in there else True
+
+
 def loaded(conn, project_id, account_id=None, homes=None):
-    """The CLAUDE.md files a Claude Code session in the project's first root loads, and
+    """The CLAUDE.md files a Claude Code session in the project's first root loads, the
+    AGENTS.md files there are and whether it reads them, and
     whether what each imports is there. Never a file's text. `homes` masks the paths as
     other reads do."""
     project = _entity(conn, Ref('project', project_id))
@@ -613,6 +635,10 @@ def loaded(conn, project_id, account_id=None, homes=None):
     # over the limit, the farthest parent folders go first
     spare = [i for i, c in enumerate(found) if c[0] == 'parent'][:max(0, len(found) - MAX_FILES)]
     found = [c for i, c in enumerate(found) if i not in spare]
+    claude = len(found)
+    # inside the same cap, the farthest first out
+    agents = _agents(root)
+    found += agents[max(0, len(agents) - (MAX_FILES - claude)):]
 
     def shown(text):
         return text if homes is None else scrub_text(redact(text), homes)
@@ -620,7 +646,8 @@ def loaded(conn, project_id, account_id=None, homes=None):
     deadline = time.monotonic() + SECONDS
     files, cut = [None] * len(found), False
     # the person's own and the project's files before any parent folder's, nearest first
-    for i in sorted(range(len(found)), key=lambda i: (found[i][0] == 'parent', -i)):
+    for i in sorted(range(len(found)),
+                    key=lambda i: (i >= claude, found[i][0] == 'parent', -i)):
         kind, account, path = found[i]
         if time.monotonic() > deadline:
             cut = True
@@ -637,10 +664,14 @@ def loaded(conn, project_id, account_id=None, homes=None):
         files[i] = dict(facts, kind=kind, account=account and account.label, path=shown(path),
                         editable=kind == 'project' and path == os.path.join(root, NAME),
                         imports=imports, more_imports=max(0, len(names) - MAX_IMPORTS))
+    reads = _claude_reads_agents(found[:claude], files[:claude], spare or cut)
+    # most folders have no AGENTS.md: only the ones there are listed
+    files = files[:claude] + [dict(f, claude_reads=reads) for f in files[claude:] if f['exists']]
     # a session uses one account: with several, their files are not added together
     per_account = len(accounts) > 1
     return {'files': files, 'more_files': len(spare), 'cut': cut,
             'tokens': sum(f['tokens'] or 0 for f in files
-                          if not (per_account and f['kind'] == 'account')),
+                          if not (per_account and f['kind'] == 'account')
+                          and f.get('claude_reads', True) is True),
             'per_account': per_account,
             'limits': {'files': MAX_FILES, 'imports': MAX_IMPORTS, 'seconds': SECONDS}}

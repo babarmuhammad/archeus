@@ -1558,19 +1558,26 @@ UNREAD = {'link': 'a link or junction: not followed',
           'no_permission': 'no permission to read it', 'not_a_file': 'not an ordinary file',
           'unreadable': 'cannot be read', 'time': 'not looked at: the time limit ran out'}
 KIND = {'account': 'Account file', 'parent': 'Parent folder', 'project': 'Project',
-        'local': 'Local'}
+        'local': 'Local', 'agents': 'AGENTS.md'}
+#: whether Claude Code reads an AGENTS.md (the server decides)
+AGENTS_READ = {
+    True: 'Claude Code reads it: there is no CLAUDE.md or CLAUDE.local.md here or above.',
+    False: 'Claude Code does not read it unless a CLAUDE.md imports it: there is a CLAUDE.md '
+           'or CLAUDE.local.md here or above.',
+    None: 'Not known whether Claude Code reads it: a CLAUDE.md place was not looked at.'}
 
 
 def claude_md_loaded(app, doc, pid):
-    """Which CLAUDE.md files a session in the project loads (fyq1796), never their text."""
+    """Which CLAUDE.md and AGENTS.md files a session in the project loads (fyq1796), never
+    their text."""
     path = endpoints.get_loaded_claude_md(pid)
     doc.h('What Claude Code loads here' + fresh(app, path))
     got = doc.load(path, 'the list')
     if got is None:
         return
     doc.hint('A session you start yourself in the first folder of this project reads these, '
-             'broadest first. Runs that Archeus starts load only the settings sources you '
-             'switched on.')
+             'broadest first; each AGENTS.md says whether it is one of them. Runs that '
+             'Archeus starts load only the settings sources you switched on.')
     # a folder above the project rarely has one: the empty places are counted, not listed
     shown = [f for f in got['files'] if f['kind'] != 'parent' or f['exists'] or f['unread']]
     for f in shown:
@@ -1586,6 +1593,8 @@ def claude_md_loaded(app, doc, pid):
         if f['editable']:
             said += ' \u00b7 shown below; edit it in the app'
         doc.add('    ' + T(app, said, 'text-2'))
+        if f['kind'] == 'agents':
+            doc.hint(AGENTS_READ[f.get('claude_reads')], indent=4)
         for m in f['imports']:
             doc.add('      ' + T(app, 'imports %s: %s' % (m['name'], {
                 True: 'there', False: 'missing', None: 'not looked at'}[m['exists']])))
@@ -1606,7 +1615,10 @@ def claude_md_loaded(app, doc, pid):
     if got['more_files']:
         doc.hint('%d parent-folder places past the limit of %d are left out.'
                  % (got['more_files'], limits['files']))
-    doc.hint('Claude Code\u2019s files only: Codex and pi read their own. Files under '
+    doc.hint('Codex and pi follow their own rules: Codex reads AGENTS.md (or an '
+             'AGENTS.override.md, not listed) from the repository root down, and its guide does '
+             'not name CLAUDE.md. Claude Code\u2019s own setting \u201cProject instructions\u201d '
+             'can change its rule. Files under '
              '.claude/rules are loaded too and are not listed. An import inside an imported '
              'file is not followed. At most %d files, %d imports of each and %g seconds are '
              'looked at.' % (limits['files'], limits['imports'], limits['seconds']))

@@ -726,11 +726,14 @@ TYPES = {
                                                      'text': {'type': 'string'}},
                     'required': ['id', 'text']}},
         'required': ['exists', 'hash', 'size', 'text', 'parts', 'imports', 'versions']},
-    # which CLAUDE.md files a session in a project loads; `exists` is null when the place
+    # which CLAUDE.md and AGENTS.md files a session in a project loads; `exists` is null when the place
     # was not looked at, and `unread` says why
     'LoadedClaudeMd': {'type': 'object', 'properties': {
         'files': {'type': 'array', 'items': {'type': 'object', 'properties': {
-            'kind': {'type': 'string', 'enum': ['account', 'parent', 'project', 'local']},
+            'kind': {'type': 'string',
+                     'enum': ['account', 'parent', 'project', 'local', 'agents']},
+            # an AGENTS.md only: whether Claude Code reads it here; null when not known
+            'claude_reads': {'type': 'boolean', 'nullable': True},
             'account': {'type': 'string', 'nullable': True}, 'path': {'type': 'string'},
             'editable': {'type': 'boolean'},
             'exists': {'type': 'boolean', 'nullable': True},

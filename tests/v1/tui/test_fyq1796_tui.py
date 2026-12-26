@@ -20,7 +20,8 @@ LOADED = {
             {'name': '/etc/c\x1b[2J.md', 'exists': None}], more_imports=4),
         entry('project', '/near/repo/CLAUDE.md', editable=True),
         entry('local', '/near/repo/CLAUDE.local.md', exists=None, size=None, tokens=None,
-              unread='link')],
+              unread='link'),
+        entry('agents', '/near/repo/AGENTS.md', claude_reads=False)],
     'more_files': 3, 'cut': True, 'tokens': 600, 'per_account': True,
     'limits': {'files': 100, 'imports': 30, 'seconds': 2.0}}
 
@@ -60,6 +61,7 @@ def test_the_list_says_each_file_its_imports_and_what_was_left_out():
                  '1 more places in parent folders have no file.', 'About 600 tokens',
                  'plus the account file', 'imports are not counted',
                  '3 parent-folder places past the limit of 100', 'The time limit ran out',
+                 'AGENTS.md /near/repo/AGENTS.md', 'does not read it unless a CLAUDE.md imports',
                  'Codex and pi', '.claude/rules', 'At most 100 files, 30 imports'):
         assert said in text, said
     assert '/far/CLAUDE.md' not in text and '\x1b' not in text
