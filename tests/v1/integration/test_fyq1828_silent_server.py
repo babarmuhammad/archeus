@@ -16,6 +16,7 @@ import pytest
 from archeus.core.application import errors
 from archeus.core.domain import ids
 from archeus.core.homes import Homes
+from archeus.core.knowledge import ingest
 from archeus.core.world import inspection, merge
 from archeus.core.world.worker import WORLD_POLL_S, World, backoff
 from archeus.infra import folders
@@ -276,6 +277,47 @@ def test_an_inspection_that_does_not_answer_fails_after_the_others(h, srv, monke
     h.pump()
     assert order == ['CONSISTENT']
     assert _failures(h, away) == [('FAILED', inspection.SILENT)]
+
+
+# ── sessions ──
+
+@pytest.fixture
+def account(core):
+    home = os.path.join(core.home, 'login')
+    os.makedirs(home)
+    r = _post(core, '/v1/accounts', harness_id='fake', label='a', auth_kind='api_key',
+              home_ref=home)
+    assert r.status == 200, r.body
+    return r.json()['id']
+
+
+def test_listing_conversations_asks_no_network_project_s_server(core, account, tmp_path, srv):
+    _project(core, os.path.join(srv.root, 'p'), 'away')
+    srv.silent()
+    r, _ = _meanwhile(core, lambda: core.http(
+        'GET', '/v1/accounts/%s/conversations' % account), lambda: _write(core))
+    assert r.status == 200, r.body
+    assert srv.looked == []
+
+
+def test_no_session_is_started_in_a_network_folder(core, account, tmp_path, srv):
+    root = os.path.join(srv.root, 'p')
+    p = _project(core, root, 'away')
+    srv.silent()
+    r, _ = _meanwhile(core, lambda: _post(
+        core, '/v1/sessions', harness_id='fake', account_id=account, cwd=root, project_id=p,
+        launch=True), lambda: _write(core))
+    assert r.status >= 400 and 'start it in a terminal' in r.body.decode('utf-8'), r.body
+    assert srv.looked == []
+
+
+def test_notes_are_judged_under_a_network_root_by_text(tmp_path, srv):
+    srv.silent()
+    near = str(tmp_path / 'near')
+    os.makedirs(near)
+    at = time.monotonic()
+    assert ingest.under_roots(os.path.join(near, 'n.md'), [srv.root, near])
+    assert time.monotonic() - at < ANSWERS_AFTER and srv.looked == []
 
 
 # ── merge ──

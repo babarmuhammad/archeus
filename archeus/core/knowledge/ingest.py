@@ -45,8 +45,8 @@ def under_roots(path, roots):
     that bounds nothing (`/`, a drive root) is skipped, not matched as a prefix of everything."""
     if not isinstance(path, str):
         return False
-    key = inspection.path_key(path)
-    for k in map(inspection.path_key, roots):
+    key = inspection.known_key(path)
+    for k in map(inspection.known_key, roots):
         k = k.rstrip(os.sep)
         if not k or (len(k) == 2 and k[1] == ':'):
             continue                                    # '' or a drive root: bounds nothing

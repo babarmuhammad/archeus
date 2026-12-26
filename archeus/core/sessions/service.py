@@ -35,7 +35,7 @@ from ..application.world import Conflict
 from ..domain import entities
 from ..homes import scrub_shape, scrub_text
 from ..redact import after, last_mark, redact, scrub
-from ..world.inspection import path_key
+from ..world.inspection import known_key
 
 log = logging.getLogger('archeus.sessions')
 
@@ -260,6 +260,14 @@ class SessionService:
 
     # ── operations ──
 
+    @staticmethod
+    def _startable(cwd):
+        """Before any look at *cwd*: a start there would wait for its server, and make this
+        computer sign in to it at another device's request."""
+        if folders.unlookable(cwd) == folders.NETWORK:
+            raise Refused('That folder is on a network. Archeus starts no session there: '
+                          'start it in a terminal.')
+
     def _checked_cwd(self, cwd, project_id, exists=True):
         """The cwd is an existing absolute directory, inside a root of the project
         when the session names one; a session resumed later launches there, so this
@@ -269,6 +277,8 @@ class SessionService:
         if not (isinstance(cwd, str) and is_absolute(cwd)):
             raise ValueError('cwd %r is not absolute' % (cwd,))
         cwd = os.path.normpath(cwd)
+        if exists:
+            self._startable(cwd)
         if exists and not os.path.isdir(cwd):
             raise ValueError('cwd %r is not a directory' % cwd)
         if project_id is None:
@@ -277,9 +287,7 @@ class SessionService:
             p = rows.get(r, entities.Project, project_id)
         if p is None:
             raise ValueError('project %r is unknown' % project_id)
-        # one only being recorded that may not be looked at is compared as text
-        here = os.path.normcase(cwd) if not exists and folders.unlookable(cwd) else path_key(cwd)
-        if not _within(here, map(path_key, p.entity.root_paths)):
+        if not _within(known_key(cwd), map(known_key, p.entity.root_paths)):
             raise ValueError('cwd %r is outside the project' % cwd)
         return cwd
 
@@ -309,6 +317,8 @@ class SessionService:
         a, models, efforts = self.adapter(s.harness_id, need=('interactive', 'resume'),
                                           home=home)
         unopened = S.never_opened(s)      # nothing to look for: it is launched as new
+        if s.last_request != request_id:
+            self._startable(s.cwd)        # before the session is marked resumed
         if s.mode != 'headless' and s.last_request != request_id and not unopened:
             if not folders.unlookable(s.cwd) and not os.path.isdir(s.cwd):
                 raise Refused('its folder is no longer there, so this session cannot '
@@ -343,6 +353,7 @@ class SessionService:
                 model=None, effort=None, permission_mode=None, reason='', here=False,
                 key=None):
         src, home = self._session(source_session_id)
+        self._startable(src.cwd)          # before a new session is recorded
         a, models, efforts = self.adapter(harness_id, account_id=account_id)
         turns = None
         if src.mission_id is None:
@@ -441,7 +452,7 @@ class SessionService:
                     mine[k] = mine.get(k, True) and s.deleted_at is not None
                 elif s.deleted_at is None:
                     held[k] = labels.get(s.account_id)
-            projects = [(path_key(root), p.id, p.name)
+            projects = [(known_key(root), p.id, p.name)
                         for p in (x.entity for x in rows.where(r, entities.Project))
                         if p.state != 'ARCHIVED' for root in p.root_paths]
         projects.sort(key=lambda p: len(p[0]), reverse=True)    # the nearest root wins
@@ -483,7 +494,7 @@ class SessionService:
                 continue
             # a folder that may lead off this machine is neither resolved nor looked at
             away = folders.unlookable(cwd)
-            here = os.path.normcase(os.path.normpath(cwd)) if away else path_key(cwd)
+            here = known_key(cwd)
             project = next((p for p in projects if _within(here, [p[0]])), (None, None, None))
             page.append({'ref': ref, 'title': ' '.join(title.split()), 'folder': shown,
                          'last_used': _iso(mtime),

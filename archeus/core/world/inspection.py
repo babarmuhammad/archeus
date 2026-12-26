@@ -59,6 +59,14 @@ def path_key(path):
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
+def known_key(path):
+    """`path_key`, or the text alone for a folder that may not be looked at: resolving one
+    on a network contacts its server, which may not answer."""
+    if folders.unlookable(os.path.normpath(path)):
+        return os.path.normcase(os.path.normpath(path))
+    return path_key(path)
+
+
 def portable_key(path):
     """The stored identity of a repository: `path_key` with the case folded on every
     platform, so a spelling that differs only in case (or separators, which normcase

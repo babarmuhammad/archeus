@@ -34,10 +34,10 @@ def commands(conn, project_id, root):
     if project_id is None or root is None:
         return (), ()
     repos = [r.entity for r in rows.repositories(conn, project_id=project_id)]
-    key = inspection.path_key(root)
-    under = [r for r in repos if inspection._within(inspection.path_key(r.path), key)]
+    key = inspection.known_key(root)
+    under = [r for r in repos if inspection._within(inspection.known_key(r.path), key)]
     only = under if len(under) == 1 else repos
-    repo = next((r for r in under if inspection.path_key(r.path) == key),
+    repo = next((r for r in under if inspection.known_key(r.path) == key),
                 only[0] if len(only) == 1 else None)
     if repo is None:
         return (), ()
