@@ -176,7 +176,8 @@ def _proc(m, e, **over):
 
 
 def _mission(state='EXECUTING', **over):
-    d = {'id': MSN, 'state': state, 'project_id': None, 'objective': 'the aim'}
+    d = {'id': MSN, 'state': state, 'project_id': None, 'objective': 'the aim',
+         'resource_preferences': None}
     d.update(over)
     return SimpleNamespace(**d)
 

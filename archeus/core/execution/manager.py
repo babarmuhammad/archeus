@@ -433,7 +433,8 @@ class ExecutionManager:
             hook = (os.path.join(stage, 'python.exe'), '-I', os.path.join(stage, staging.HOOK))
         # before the workspace: a mission that must wait for another session makes none
         source = handed = None
-        if not e.process_seq:
+        prefs = m.resource_preferences or {}
+        if not e.process_seq and prefs.get('session_policy') == 'from_session':
             with self.db.read() as r:
                 source = X.takes_handover(_Rows(r), e)
         if source:

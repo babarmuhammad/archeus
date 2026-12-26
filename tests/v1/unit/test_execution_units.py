@@ -1770,7 +1770,7 @@ def _spawn_rig(monkeypatch, tmp_path, decide=False, authority='present', opt_ins
                         account_id=None, route_decision_id=None, process_seq=0,
                         handoff_from=None, attempt=1, model=None, effort=None,
                         adapter_state={'session': 's1'}, isolated=None)
-    mission = SimpleNamespace(objective='o', id=MSN,
+    mission = SimpleNamespace(objective='o', resource_preferences=None, id=MSN,
                               project_id=PRJ if project else None)
     return m, e, mission, adapter, log
 
