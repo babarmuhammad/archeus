@@ -334,7 +334,7 @@ def binding(conn, e):
 
 def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, process_seq,
                     isolated, inventory_sha256=None, inventory_size=None, seed_revision=None,
-                    broker_digest=None, head=None, can_resume=False):
+                    broker_digest=None, head=None, can_resume=False, inventory_cut=False):
     """Before a process starts: the binding still holds (else the execution ends
     uncharged and the task is re-dispatched), and the new process's number,
     workdir, branch and hook token hash are recorded — and (P20, ADR-0049) the
@@ -381,7 +381,8 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
     if e.process_seq == 0:
         from ..execution import session_choice
         facts = session_facts(tx, e, workdir=workdir, isolated=isolated,
-                              inventory_sha256=inventory_sha256, can_resume=can_resume)
+                              inventory_sha256=None if inventory_cut else inventory_sha256,
+                              can_resume=can_resume)
         kept, condition = session_choice.decide(facts)
         ref = facts['session'] if kept else None
         choice = {'kept': kept, 'condition': condition, 'from': facts['from']}
@@ -470,7 +471,8 @@ def session_facts(tx, e, *, workdir, isolated, inventory_sha256, can_resume):
         'deleted': any(s.deleted_at or s.deleting_at for s in named),
         'effort': (old.effort, e.effort),
         # no execution is given a permission mode of its own: what it may do is what
-        # its settings sources load, which the inventory records
+        # its settings sources load, which the inventory records; one cut short is None,
+        # since two cut lists can be equal and stand for different settings
         'permission': (old.inventory_sha256, inventory_sha256),
         'folder': (old.workdir, workdir), 'pressure': old.pressure,
         'age_s': (now - ended).total_seconds() if ended and now else None,

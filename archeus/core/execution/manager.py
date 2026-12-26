@@ -520,6 +520,7 @@ class ExecutionManager:
             can_resume = False
         out = self._do(X.prepare_process, execution_id=e.id, token_digest=X.token_hash(token),
                        can_resume=can_resume,
+                       inventory_cut=bool(got) and bool(got.get('truncated')),
                        # read before the process exists: nothing it commits can move this base
                        head=head if based else None, workdir=workdir, branch=branch,
                        process_seq=seq, isolated=isolated,
