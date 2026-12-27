@@ -214,6 +214,11 @@ class World:
                       retry_of=retry_of)
         self._run(world.fail_inspection, inspection_id=b['inspection_id'], failure=why)
 
+    def _failed(self, repo, iid, why):
+        if why == inspection.SILENT:        # its HEAD is asked again after a pause
+            self.away[repo.id] = (None, 1, self.clock() + backoff(1))
+        self._run(world.fail_inspection, inspection_id=iid, failure=why)
+
     def _inspect(self, repo, head, why, retry_of):
         b = self._run(world.begin_inspection, repository_id=repo.id, revision=head,
                       retry_of=retry_of)
@@ -221,7 +226,7 @@ class World:
         try:
             obs, payload = inspection.look('inspect', repo.path)
         except inspection.Unreadable as e:
-            self._run(world.fail_inspection, inspection_id=iid, failure=e.reason)
+            self._failed(repo, iid, e.reason)
             return
         except Exception as e:           # an extractor bug fails this inspection, not Core
             log.exception('inspection of %s failed', repo.path)
@@ -232,7 +237,7 @@ class World:
             after = inspection.look('head', repo.path)
         except inspection.Unreadable as e:
             if e.reason == inspection.SILENT:
-                self._run(world.fail_inspection, inspection_id=iid, failure=e.reason)
+                self._failed(repo, iid, e.reason)
                 return
             after = None
         if after != head:
