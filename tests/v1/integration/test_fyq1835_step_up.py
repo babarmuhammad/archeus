@@ -319,15 +319,14 @@ def test_every_policy_field_is_judged():
 
 
 @pytest.mark.parametrize('key', ['max_tokens', 'max_cost_usd'])
-def test_a_spend_cap_that_would_be_dropped_asks(tc, key):
-    """The route sends no spend cap, so saving the preferences removes a stored one."""
+def test_saving_other_preferences_keeps_a_stored_spend_cap(tc, key):
+    """The route sends no spend cap: saving the rest must not lift one, so it asks nothing."""
     phone, m = _paired(tc), _mission(tc)
     tc.core.db.writer.execute(resources.set_mission_resources, {
         'actor': _me(tc), 'mission_id': m, 'preferences': {key: 5}}, timeout=30)
-    path = '/v1/missions/%s/resources' % m
-    r = _phone(tc, phone, path, _key())
-    assert r.status == 422, r.body
-    _ok(_phone(tc, phone, path, _key(step_up=PIN)))
+    _ok(_phone(tc, phone, '/v1/missions/%s/resources' % m, _key(session_policy='new')))
+    kept = _get(tc, entities.Mission, m).resource_preferences
+    assert (kept[key], kept['session_policy']) == (5, 'new')
 
 
 def test_naming_a_protected_account_asks(tc):

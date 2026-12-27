@@ -294,7 +294,9 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
     approved without asking. Setting them clears the mission's affinity."""
     _user(actor, "sets a mission's resources")
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
-    prefs = dict(preferences, since=tx.now)
+    # a cap stays until a save names it: dropping one would raise a limit (Q518)
+    caps = {k: v for k, v in (m.resource_preferences or {}).items() if k in entities.SPEND_CAP_KEYS}
+    prefs = dict(caps, **preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
     if _resources_loosen(tx, m.resource_preferences or {}, prefs):
         A.require_step_up(tx, actor, step_up)
