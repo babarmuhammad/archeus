@@ -161,7 +161,9 @@ WRITERS = {
         (1, "run/exec/<id>/res/mcp.json: opted-in MCP servers' env and headers (third-party "
             'keys), kept only while the execution runs (T-099)'),
     ('archeus/core/execution/manager.py', 'ExecutionManager._spawn'):
-        (1, 'not a secret write: the ERROR log line of an unexpected spawn error carries the '
+        (2, 'not a secret write: the second ERROR log line, for a session that could not be '
+            'read (fyq1825), runs before the hook token is made. The other, of an unexpected '
+            'spawn error, carries the '
             'execution id and the traceback (f59ebb94); the census taints e broadly through the '
             'spawn assignments, so e.id counts. The hook token is not in those arguments; a '
             'traceback whose message embedded it would be a leak, and nothing in spawn puts it '
