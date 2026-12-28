@@ -230,10 +230,19 @@ def test_from_another_device_a_network_or_device_path_is_refused_before_anything
                          (inspection, ('portable_key', 'discover'))):
         for name in names:
             guard(owner, name)
+
+    def no_process(*a):             # a look would be made from a process of its own
+        looked.append(a)
+        raise OSError('not started in a test')
+    monkeypatch.setattr(inspection, 'apart', no_process)
     r = _add(core, project, path, token=token, headers={'Host': TUNNEL})
     monkeypatch.undo()
     assert looked == []
-    assert r.status == 400 and r.json()['detail']['why'] == folders.NETWORK, r.body
+    # a folder inside a share asks the PIN (Q522); a device, or a share with no folder, never
+    if folders.refused_here(path) is None:
+        assert r.status == 422 and 'step-up' in r.json()['detail']['reason'], r.body
+    else:
+        assert r.status == 400 and r.json()['detail']['why'] == folders.NETWORK, r.body
 
 
 def _paired(core, scopes):

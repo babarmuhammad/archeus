@@ -714,18 +714,28 @@ def _step_up_valid(tx, actor, verdict):
     return tx.proven
 
 
-def require_step_up(tx, actor, verdict):
+def step_up_missing(conn, actor, verdict):
+    """Why an act that takes a matched PIN is refused, or None."""
+    if any(not d.pin_hash for d in _paired_devices(conn, actor)):
+        return NO_PIN
+    if verdict is True:
+        return None
+    return WRONG_PIN if verdict is False else NEEDS_PIN
+
+
+def step_up_refused(why):
+    return lifecycle.GuardFailed('policy', None, None, 'step_up',
+                                 guards.GuardResult('step_up', False, why))
+
+
+def require_step_up(tx, actor, verdict, says=''):
     """Refuse a change that loosens protection from a paired client without its PIN (Q518).
     The caller judges the raise against the stored row, in this transaction. *verdict* as
-    `step_up` in `decide`."""
-    if any(not d.pin_hash for d in _paired_devices(tx.conn, actor)):
-        why = NO_PIN
-    elif _step_up_valid(tx, actor, verdict):
+    `step_up` in `decide`. *says* ends the refusal."""
+    why = step_up_missing(tx.conn, actor, verdict)
+    if why != NO_PIN and _step_up_valid(tx, actor, verdict):
         return
-    else:
-        why = WRONG_PIN if verdict is False else NEEDS_PIN
-    raise lifecycle.GuardFailed('policy', None, None, 'step_up',
-                                guards.GuardResult('step_up', False, why))
+    raise step_up_refused(why + says)
 
 
 def _awaiting(conn, a, mission):

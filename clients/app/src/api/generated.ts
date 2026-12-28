@@ -2031,6 +2031,7 @@ export interface AddProjectFolderRequest {
   path: string;
   expected_version: number;
   idempotency_key: string;
+  step_up?: string | null;
 }
 
 export interface RemoveProjectFolderRequest {

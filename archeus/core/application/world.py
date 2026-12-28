@@ -144,23 +144,71 @@ def _within_any(path, folders_):
     return any(inspection._within(n, o) for f in folders_ for o in forms(f) for n in new)
 
 
+def signs_in(windows):
+    """Why the PIN is asked, and what the PIN does not cover, after the refusal's own words."""
+    who = 'Windows' if windows else 'This computer'
+    return ('. %s signs in to the server this path names. Archeus reads the folder again as long '
+            'as it is in the project, and %s signs in each time without asking.'
+            % (who, 'Windows' if windows else 'this computer'))
+
+
+SIGNS_IN = signs_in(os.name == 'nt')
+OWN_SILENT = ('A folder that only this computer may add did not answer, so it could not be told '
+              'whether this is one of them. Nothing was saved.')
+OWN_REFUSED = ('a tool\u2019s account folder, Archeus\u2019s own data folder and a folder that '
+               'contains one are added only from this computer')
+
+
+def needs_pin(path):
+    """A folder another device may name only with its PIN: a network one, never a device."""
+    return folders.refused(path) == folders.NETWORK and folders.refused_here(path) is None
+
+
+def refuse_own_on_disk(path, own):
+    """`refuse_own` for a share, asked only once the PIN is given: a share of this computer
+    is refused whole, and any other is compared by file with the folders only it may add."""
+    try:
+        why, named = inspection.called(inspection.share_check, path)
+    except TimeoutError:
+        raise ValueError(inspection.SLOW) from None
+    if why:
+        raise ValueError(why)
+    try:
+        found = inspection.called(inspection.same_files, path, own, named)
+    except TimeoutError:
+        raise ValueError(OWN_SILENT) from None
+    if found:
+        raise ValueError(OWN_REFUSED)
+
+
 def refuse_own(path, own):
     """A folder another device may not add: one of *own*, inside one (Q519), or one that
     contains one (Q527)."""
     if _within_any(path, own) or any(_within_any(f, [path]) for f in own):
-        raise ValueError('a tool\u2019s account folder, Archeus\u2019s own data folder and a folder '
-                         'that contains one are added only from this computer')
+        raise ValueError(OWN_REFUSED)
 
 
-def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True, own=()):
+def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True, own=(),
+                  step_up=None):
     """(project, the path to store), or why not, with nothing searched. *here* as in
-    `new_project`; elsewhere, `refuse_own` applies."""
+    `new_project`; elsewhere, `refuse_own` applies and a network folder takes the PIN
+    (Q522), *step_up* being its verdict."""
     row = _editable(conn, actor, project_id)
     e = row.entity
     # an update loads the row as stored, which skips the entity's own guard
     if entities.CONTROL.search(path):
         raise ValueError('a folder has no control character or line break')
-    _may_name(path, here)                   # before anything looks at the path
+    # before anything looks at the path; for a typed drive letter Windows is asked what kind it is
+    if not here and needs_pin(path):
+        # a folder the project has is not asked for again: its text says so
+        text = os.path.normcase(os.path.normpath(path))
+        if any(os.path.normcase(os.path.normpath(r)) == text for r in e.root_paths):
+            raise ValueError('that folder is already in this project')
+        why = A.step_up_missing(conn, actor, step_up)
+        if why:
+            raise A.step_up_refused(why if why == A.NO_PIN else why + SIGNS_IN)
+    else:
+        _may_name(path, here)
     path = os.path.abspath(path)            # text only: drops what Windows drops on opening
     if not here:
         refuse_own(path, own)
@@ -178,10 +226,12 @@ def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True,
     return e, path
 
 
-def add_folder(tx, *, actor, project_id, path, expected_version, walked=None):
+def add_folder(tx, *, actor, project_id, path, expected_version, walked=None, step_up=None):
     """One more root, last: instructions and missions use the first."""
     e, path = folder_to_add(tx.conn, actor=actor, project_id=project_id, path=path,
                             expected_version=expected_version)
+    if needs_pin(path):                     # this computer passes: it is never asked
+        A.require_step_up(tx, actor, step_up, SIGNS_IN)
     out = tx.update(entities.Project, e.id, {'root_paths': e.root_paths + (path,)},
                     actor=actor, expected_version=expected_version)
     found, marked = _discover(tx, walked, e.workspace_id)

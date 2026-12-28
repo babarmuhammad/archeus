@@ -228,7 +228,7 @@ could do with each:
 | Route | Paired admin | A lost phone could |
 |---|---|---|
 | `POST /v1/devices/{id}/revoke` | yes, paired devices and itself only | cut off your other paired devices; never a client of this computer, so you can always revoke it here |
-| `POST /v1/projects/{id}/folders` | yes (Q496) | add a local folder of this computer to a project, where agents may then work; not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
+| `POST /v1/projects/{id}/folders` | yes (Q496) | add a folder to a project, where agents may then work (a network folder or mapped drive needs the PIN, Q522); not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
@@ -272,6 +272,32 @@ its row without asking again.
 account's home folder Archeus knows, a tool's default home, or Archeus's data folder, or that contains
 one of them (your home folder, a drive; owner Q527), is refused from another device, compared as
 text and as resolved, in any case. Creating a project stays this computer only.
+
+**A network folder from another device** (owner Q522). Looking into one signs the computer running
+Archeus in to the server, so adding a network folder or mapped drive asks for the PIN, and the
+folder is not looked into before it is accepted: first the `admin` scope, then the text, then the
+PIN, and only then the search. One question comes before the PIN: for a typed drive letter the
+system is asked what kind of drive it is. Only drives this computer has mapped already are concerned;
+whether the system contacts their server to answer has not been established. A device address stays
+refused. The folders above are compared as text before the look. After the PIN, in a process with a time limit and before anything in the folder is
+read:
+
+- a network folder whose server is this computer is refused whatever it holds: a folder here is
+  added by its own path. The server is the one the path names and the one it finally leads to (a
+  mapped drive or a link followed). `localhost`, this computer's names with any domain, the loopback
+  range, `wsl$` and `wsl.localhost` are refused by text; any other name by whether one of its
+  addresses is this computer's. A question with no answer refuses.
+- the folders above are compared by the file the disk says each is, as a second net. It cannot see
+  above where a share, a mapped drive or a link starts. A folder with no identity is refused.
+
+What this does not do:
+
+- The server is judged when the folder is added, not again later.
+- An address that reaches this computer through forwarding is not recognised.
+- A name that file sharing resolves differently from the system is not recognised.
+
+The PIN covers that one request, not the reading that follows: Core reads the folder again as long
+as it is in the project, and signs in to its server each time without asking.
 
 Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),

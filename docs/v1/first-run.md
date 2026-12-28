@@ -107,8 +107,11 @@ git repository.
 A project may live on a network folder or a mapped drive. Choose a folder inside the share, not the
 share itself: type its whole path, such as `\\server\share\project` (no suggestions are offered
 there), and create the project or add the folder as usual. This works only from the computer running
-Core: looking into a network folder signs that computer in to the server, so another device is
-refused. Device addresses are refused everywhere.
+Core, and, for adding a folder to a project, from a device you gave admin rights once it gives its
+PIN: looking into a network folder signs that computer in to the server, so it is not looked into
+before the PIN is accepted. Such a device cannot create a project, nor add a network folder that is
+on the computer running Core: that one is added by its own path. Device addresses are refused
+everywhere.
 
 Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If
 the server does not answer in that time you are told so, nothing is saved, and everything else goes
@@ -123,7 +126,7 @@ file itself. It does not merge a worktree there: merge in a terminal.
 
 Opening its `CLAUDE.md`, listing or switching what its folder holds, and starting a session there
 wait at most 20 seconds for the folder and then say that it did not answer. From another device
-Archeus does not look into the folder for any of these.
+Archeus does not look into the folder for any of these, also when that device added it.
 
 ## Hide a project
 
@@ -143,8 +146,10 @@ Archeus and its agents may work in that folder too: sessions can be started in i
 repositories in it are inspected. The folder goes last, so missions, the project's `CLAUDE.md`
 and its other first-folder settings stay where they were. What is already running does not move.
 
-It is refused when the path is not a whole path, is a device address (or, from another device, a
-network address), is not a folder, does not answer within 20 seconds, holds no git repository,
+From another device a network folder or mapped drive asks for that device's PIN each time.
+
+It is refused when the path is not a whole path, is a device address, is not a folder, does not
+answer within 20 seconds, holds no git repository,
 is already in the project, is inside one of its folders or contains one,
 holds a repository that is already registered, or the project is archived or full.
 
