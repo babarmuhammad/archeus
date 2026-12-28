@@ -30,7 +30,7 @@ From [pypistats.org](https://pypistats.org/packages/archeus), mirrors excluded.
 
 | Last day | Last week | Last month |
 |---|---|---|
-| 2 | 15 | 137 |
+| 1 | 26 | 110 |
 
 ## Repository
 
@@ -38,9 +38,9 @@ From [pypistats.org](https://pypistats.org/packages/archeus), mirrors excluded.
 |---|---|
 | Stars | 10 |
 | Forks | 2 |
-| Open issues and pull requests | 3 |
+| Open issues and pull requests | 4 |
 | First commit | 2026-06-11 |
-| Last push | 2026-12-21 |
+| Last push | 2026-12-27 |
 
 ## Codebase
 
@@ -50,9 +50,9 @@ From [pypistats.org](https://pypistats.org/packages/archeus), mirrors excluded.
 | Lines of Python | 88,623 |
 | Tests | 2,060 |
 | Documentation pages | 30 |
-| Commits | 320 |
+| Commits | 321 |
 | Commits in the last 30 days | 4 |
 
 Tests run on Windows, macOS and Linux across the supported Python versions on every push — see [CI](https://github.com/babarmuhammad/archeus/actions).
 
-*Generated 2026-12-21 11:57 UTC.*
+*Generated 2026-12-28 13:19 UTC.*
