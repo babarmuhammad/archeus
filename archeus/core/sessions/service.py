@@ -44,6 +44,8 @@ log = logging.getLogger('archeus.sessions')
 #: the newest messages kept, and the largest file read at all
 TRANSCRIPT_PAGE, TRANSCRIPT_CHARS, TRANSCRIPT_TURNS = 100, 20000, 5000
 TRANSCRIPT_BYTES = 256 * 1024 * 1024
+#: how much of a session's end is read for the hand-over a mission starts from
+HANDOVER_TAIL = 32 * 1024 * 1024
 #: saved file versions: the largest version compared (bytes, lines), and the most of a
 #: diff sent (lines, characters a line)
 # ponytail: a request redacts both whole versions, about 4 s at these bounds; raise them
@@ -363,6 +365,37 @@ class SessionService:
             sha = s.handoff_artifact_sha
             what = 'the context handed over from session %s' % s.handoff_from_session_id
         return dict(out, launch=self._launch(session_id, sha, what, asks))
+
+    def handover_turns(self, session_id):
+        """The text turns a mission that starts from *session_id* is told (ADR-0055
+        clause 2), or None for a session linked to a mission, which is told from that
+        mission's state. Read-only, nothing is observed on the way. A conversation
+        that cannot be read in full raises `Refused` with why."""
+        s, home = self._session(session_id)
+        if s.mission_id is not None:
+            return None
+        a = self.adapters.get(s.harness_id)
+        gone = Refused('its conversation is gone')
+        unreadable = Refused('its conversation could not be read')
+        if a is None or not s.provider_session_ref:
+            raise unreadable
+        try:
+            got = a.locate(s.provider_session_ref, home, s.cwd)
+            if got is None:
+                raise gone
+            with open(got.transcript_path, 'rb'):    # the readers answer [] for unreadable
+                pass
+            turns = a.turns(got.transcript_path, 400, tail_bytes=HANDOVER_TAIL)
+        except Refused:
+            raise
+        except FileNotFoundError:
+            raise gone
+        except Exception:
+            log.exception('session %s: its transcript could not be read', s.id)
+            raise unreadable
+        if not turns:
+            raise unreadable
+        return [list(t) for t in turns]
 
     def handoff(self, actor, *, source_session_id, request_id, harness_id, account_id=None,
                 model=None, effort=None, permission_mode=None, reason='', here=False,

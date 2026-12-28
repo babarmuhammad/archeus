@@ -13,6 +13,10 @@ KEPT = ('Kept the session of the attempt before: its first correction after a fa
 
 #: (condition, why the session was not kept, whether it holds), judged in this order
 _FRESH = (
+    ('session_handover', 'it starts from the hand-over of the session you chose',
+     lambda f: f.get('handover')),
+    ('policy_from_session', 'this mission is set to start from an earlier session, '
+     'so none is kept', lambda f: f['policy'] == 'from_session'),
     ('policy_new', 'this mission is set to always start a new session',
      lambda f: f['policy'] != 'auto'),
     ('verifier', 'a task that checks work starts without the history of earlier work',

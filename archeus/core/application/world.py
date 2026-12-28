@@ -400,8 +400,8 @@ def _preferences(tx, got, harnesses):
                              % ', '.join(entities.COST_BANDS[:usual + 1]))
         out['max_cost_band'] = band
     policy = got.get('session_policy')
-    if policy not in (None,) + entities.SESSION_POLICIES:
-        raise ValueError('session_policy is one of %s' % (entities.SESSION_POLICIES,))
+    if policy not in (None, 'auto', 'new'):
+        raise ValueError("a project's session_policy is auto or new")
     if policy == 'new':             # 'auto' is what a mission does with nothing set
         out['session_policy'] = policy
     return out or None

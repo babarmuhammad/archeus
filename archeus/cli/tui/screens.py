@@ -867,6 +867,19 @@ def from_project(prefs):
         '%s %s' % (k.replace('_', ' '), ' '.join(v)) for k, v in by.items()) if by else ''
 
 
+def _session_name(s):
+    return s.get('title') or '%s session' % s.get('harness_id')
+
+
+def _startable(app, m):
+    """The sessions this mission may start from: its own workspace and project, and
+    not an agent's run."""
+    got = _rows(app.read(endpoints.list_sessions())['data'], 'sessions') or []
+    return [s for s in got if s.get('mode') != 'headless'
+            and (s.get('workspace_id'), s.get('project_id'))
+            == (m.get('workspace_id'), m.get('project_id'))]
+
+
 def _labels(app):
     return {a['id']: str(a.get('label'))
             for a in _rows(app.read(endpoints.list_accounts())['data'], 'accounts') or []}
@@ -3190,18 +3203,28 @@ def outcome(app, doc, m, mp):
                                                 if r.get('origin') == 'inferred' else ''))
     doc.h('Scope and control')
     prefs = m.get('resource_preferences') or {}
+    choices = _startable(app, m)
+    source = prefs.get('from_session')
+    names = {s['id']: _session_name(s) for s in choices}
+    # the session setting has its own line
+    others = {k: v for k, v in prefs.items()
+              if k not in ('from_project', 'session_policy', 'from_session')}
     doc.kv([('Origin', T(app, str(m.get('origin') or '—'))),
             ('Autonomy profile', T(app, str(m.get('autonomy_profile') or 'the user default'))),
             ('Replans allowed', T(app, str(m.get('max_replans', '—')))),
             ('Workers at once', T(app, str(prefs.get('max_parallel') or 3))),
-            ('Session', 'always a new one' if prefs.get('session_policy') == 'new'
+            ('Session', T(app, 'starts from %s' % names.get(source, source)) if source
+             else 'always a new one' if prefs.get('session_policy') == 'new'
              else 'Archeus decides'),
             ('Mission branch', T(app, str(m.get('integration_branch') or '—'))),
-            ('Resource preferences', T(app, json.dumps(
-                {k: v for k, v in prefs.items() if k != 'from_project'}) + from_project(prefs))
-             if prefs else app.st.paint('none'))])
+            ('Resource preferences', T(app, json.dumps(others) + from_project(prefs))
+             if others else app.st.paint('none'))])
     doc.hint('These are preferences. Archeus still checks capability, policy, health '
              'and allocation, and records why it chose what it chose.')
+    if choices:
+        doc.hint('Sessions this mission can start from:')
+        for s in choices[:20]:
+            doc.add('  ' + T(app, '%s  %s' % (s['id'], _session_name(s))))
 
     def lst(s):
         s = (s or '').strip()
@@ -3210,6 +3233,14 @@ def outcome(app, doc, m, mp):
     def whole(s):
         s = (s or '').strip()
         return int(s) if s.isdecimal() else s or None      # Core refuses what is no number
+    def session(v):
+        typed = (v.get('session_policy') or '').strip()
+        if typed.startswith('ses_'):
+            return {'session_policy': 'from_session', 'from_session': typed}
+        if not typed and source:
+            return {'session_policy': 'from_session', 'from_session': source}
+        return {'session_policy': typed or None}
+
     doc.act('F', 'Set routing preferences', 'admin',
             lambda k, v: app.core.post(endpoints.set_mission_resources(m['id']), {
                 'idempotency_key': k,
@@ -3219,7 +3250,7 @@ def outcome(app, doc, m, mp):
                 'forbidden_accounts': lst(v.get('forbidden_accounts')),
                 'max_cost_band': (v.get('max_cost_band') or '').strip() or None,
                 'max_parallel': whole(v.get('max_parallel')),
-                'session_policy': (v.get('session_policy') or '').strip() or None}),
+                **session(v)}),
             fields=[('preferred_harnesses', 'Preferred harnesses (comma-separated ids)', False),
                     ('forbidden_harnesses', 'Forbidden harnesses (comma-separated ids)', False),
                     ('preferred_accounts', 'Preferred accounts (comma-separated ids)', False),
@@ -3227,8 +3258,8 @@ def outcome(app, doc, m, mp):
                     ('max_cost_band', 'Cost ceiling: low, medium or high (empty: none)',
                      False),
                     ('max_parallel', 'Workers at once, 1 to 10 (empty: 3)', False),
-                    ('session_policy', 'Session for a correction: auto or new (empty: auto)',
-                     False)],
+                    ('session_policy', 'Session: auto, new, or the id (ses_…) of one to '
+                     'start from (empty: auto, or the session chosen)', False)],
             reread=[endpoints.get_mission(m['id'])], ident='prefs:' + m['id'])
 
 

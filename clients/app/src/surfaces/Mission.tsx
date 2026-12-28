@@ -19,6 +19,8 @@ import {
   type RouteDecisionList,
   type Sync,
 
+  type Session,
+  type SessionList,
   type Task,
   type Timeline as TimelineT,
   type Trace as TraceT,
@@ -26,6 +28,8 @@ import {
   type VerificationList,
 } from '../api/generated.ts';
 import { send } from '../data/core.ts';
+import { sessionChoice, sessionWord, startChoices } from '../state/sessions.ts';
+import { sessionTitle } from './SessionRecord.tsx';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
@@ -77,6 +81,8 @@ export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses'
   max_parallel?: number | null;
   /** absent: Archeus decides (ADR-0055) */
   session_policy?: string | null;
+  /** the session a 'from_session' mission starts from */
+  from_session?: string | null;
   /** when they were last set */
   since?: string;
   /** the entries a user's message added (P19 B10, ADR-0042 §3) */
@@ -253,8 +259,9 @@ function Outcome({ m }: { m: Mission }) {
             ['Autonomy profile', String(m.autonomy_profile ?? 'the user default')],
             ['Replans allowed', String(m.max_replans ?? '—')],
             ['Workers at once', String(((m.resource_preferences ?? {}) as Prefs).max_parallel ?? 3)],
-            ['Session', ((m.resource_preferences ?? {}) as Prefs).session_policy === 'new' ? 'always a new one' : 'Archeus decides'],
-            ['Resource preferences', <PrefsText p={(m.resource_preferences ?? {}) as Prefs} />],
+            ['Session', <SessionSetting p={(m.resource_preferences ?? {}) as Prefs} />],
+            // the session setting has its own row
+            ['Resource preferences', <PrefsText p={{ ...((m.resource_preferences ?? {}) as Prefs), session_policy: null }} />],
           ]}
         />
         <RoutingPreferences m={m} />
@@ -263,12 +270,19 @@ function Outcome({ m }: { m: Mission }) {
   );
 }
 
+function SessionSetting({ p }: { p: Prefs }) {
+  const s = useRead<SessionList>(paths.listSessions());
+  if (p.session_policy !== 'from_session' || !p.from_session) return <>{sessionWord(p)}</>;
+  const x = s.data?.sessions.find((y) => y.id === p.from_session);
+  return <a href={objectHref('session', p.from_session)}>starts from {x ? sessionTitle(x) : p.from_session}</a>;
+}
+
 const PREF_LISTS = ['preferred_harnesses', 'forbidden_harnesses', 'preferred_accounts', 'forbidden_accounts'] as const;
 export type PrefsForm = Record<(typeof PREF_LISTS)[number] | 'max_cost_band' | 'session_policy', string>;
 export const listed = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
 
 /** The preference fields a mission and a project's defaults share. */
-export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; setF: (f: F) => void; bands: readonly string[] }) {
+export function PrefsFields<F extends PrefsForm>({ f, setF, bands, from }: { f: F; setF: (f: F) => void; bands: readonly string[]; from?: readonly Session[] }) {
   return (
     <>
       {PREF_LISTS.map((k) => (
@@ -289,10 +303,20 @@ export function PrefsFields<F extends PrefsForm>({ f, setF, bands }: { f: F; set
         </select>
       </label>
       <label>
-        Session for a correction after a failed check
+        {from ? 'Session' : 'Session for a correction after a failed check'}
         <select value={f.session_policy} onChange={(e) => setF({ ...f, session_policy: e.target.value })}>
           <option value="">Archeus decides</option>
           <option value="new">always a new one</option>
+          {from?.length ? (
+            <optgroup label="Start from a session of this project">
+              {from.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {sessionTitle(x)}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
+          {f.session_policy.startsWith('ses_') && !from?.some((x) => x.id === f.session_policy) ? <option value={f.session_policy}>{f.session_policy} (not found)</option> : null}
         </select>
       </label>
     </>
@@ -331,6 +355,7 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
   const form = useRef<HTMLFormElement>(null);
   // the button that opened or refilled it is gone
   useEffect(() => form.current?.querySelector('input')?.focus(), []);
+  const sessions = useRead<SessionList>(paths.listSessions());
   const [f, setF] = useState(() => {
     const p = (m.resource_preferences ?? {}) as Prefs;
     return {
@@ -339,14 +364,15 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
       preferred_accounts: (p.preferred_accounts ?? []).join(', '),
       forbidden_accounts: (p.forbidden_accounts ?? []).join(', '),
       max_cost_band: p.max_cost_band ?? '',
-      session_policy: p.session_policy === 'new' ? 'new' : '',
+      session_policy: p.from_session ?? (p.session_policy === 'new' ? 'new' : ''),
       max_parallel: String(p.max_parallel ?? ''),
     };
   });
   return (
     <form ref={form} className="form" onSubmit={(e) => e.preventDefault()}>
       <p className="hint">These are preferences. Archeus still checks capability, policy, health and allocation, and records why it chose what it chose.</p>
-      <PrefsFields f={f} setF={setF} bands={['low', 'medium', 'high']} />
+      <PrefsFields f={f} setF={setF} bands={['low', 'medium', 'high']} from={startChoices(sessions.data?.sessions ?? [], m)} />
+      <p className="hint">A session to start from is handed over to the first attempt of each task that depends on no other. The session itself is not changed.</p>
       <label>
         Workers at once, 1 to 10 (empty: 3)
         <input type="number" min={1} max={10} step={1} value={f.max_parallel} onChange={(e) => setF({ ...f, max_parallel: e.target.value })} />
@@ -365,7 +391,7 @@ function ResourcePreferences({ m, old, done }: { m: Mission; old: boolean; done:
             forbidden_accounts: listed(f.forbidden_accounts),
             max_cost_band: (f.max_cost_band || null) as 'low' | 'medium' | 'high' | null,
             max_parallel: f.max_parallel ? Number(f.max_parallel) : null,
-            session_policy: (f.session_policy || null) as 'new' | null,
+            ...sessionChoice(f.session_policy),
           })
         }
         reread={[paths.getMission(m.id)]}
