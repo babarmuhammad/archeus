@@ -85,8 +85,8 @@ automations, spending limits, project defaults and a project's folders, merge a 
 revoke other paired devices.
 
 It can never add a tool's account folder (such as `.claude`), a folder inside one, or Archeus's
-data folders (the current one and `~/.archeus`) to a project: do that on the computer running Core. A folder that only contains
-one of them, such as your home folder, is allowed.
+data folders (the current one and `~/.archeus`) to a project: do that on the computer running Core. Nor can it add a folder that
+contains one of them, such as your home folder or a drive.
 
 ## The PIN
 

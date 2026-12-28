@@ -228,7 +228,7 @@ could do with each:
 | Route | Paired admin | A lost phone could |
 |---|---|---|
 | `POST /v1/devices/{id}/revoke` | yes, paired devices and itself only | cut off your other paired devices; never a client of this computer, so you can always revoke it here |
-| `POST /v1/projects/{id}/folders` | yes (Q496) | add a local folder of this computer to a project, where agents may then work; not an account's own folder or Archeus's data (Q519) |
+| `POST /v1/projects/{id}/folders` | yes (Q496) | add a local folder of this computer to a project, where agents may then work; not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
@@ -269,10 +269,9 @@ wrong PIN counts for the lockout (§6.6), and a replay of a command that succeed
 its row without asking again. 
 
 **Folders another device may not add** (owner Q519). A folder that is, or lies inside, an
-account's home folder Archeus knows, a tool's default home, or Archeus's data folder is refused
-from another device, compared as text and as resolved, in any case. A folder that only *contains*
-one of them (your home folder, a drive) is allowed, so what is inside such a folder is reachable.
-Creating a project stays this computer only.
+account's home folder Archeus knows, a tool's default home, or Archeus's data folder, or that contains
+one of them (your home folder, a drive; owner Q527), is refused from another device, compared as
+text and as resolved, in any case. Creating a project stays this computer only.
 
 Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),

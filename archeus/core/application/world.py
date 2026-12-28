@@ -144,9 +144,17 @@ def _within_any(path, folders_):
     return any(inspection._within(n, o) for f in folders_ for o in forms(f) for n in new)
 
 
+def refuse_own(path, own):
+    """A folder another device may not add: one of *own*, inside one (Q519), or one that
+    contains one (Q527)."""
+    if _within_any(path, own) or any(_within_any(f, [path]) for f in own):
+        raise ValueError('a tool\u2019s account folder, Archeus\u2019s own data folder and a folder '
+                         'that contains one are added only from this computer')
+
+
 def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True, own=()):
     """(project, the path to store), or why not, with nothing searched. *here* as in
-    `new_project`; elsewhere, nothing in *own* is taken (Q519)."""
+    `new_project`; elsewhere, `refuse_own` applies."""
     row = _editable(conn, actor, project_id)
     e = row.entity
     # an update loads the row as stored, which skips the entity's own guard
@@ -154,9 +162,8 @@ def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True,
         raise ValueError('a folder has no control character or line break')
     _may_name(path, here)                   # before anything looks at the path
     path = os.path.abspath(path)            # text only: drops what Windows drops on opening
-    if not here and _within_any(path, own):
-        raise ValueError('a tool\u2019s account folder and Archeus\u2019s own data folder are '
-                         'added only from this computer')
+    if not here:
+        refuse_own(path, own)
     new = _folder_key(path)
     for root in e.root_paths:
         old = _folder_key(root)

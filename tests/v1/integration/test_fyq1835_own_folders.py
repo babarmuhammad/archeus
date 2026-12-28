@@ -1,6 +1,6 @@
 """fyq1835 (Q519): another device may not add an account's own folder, a tool's default one or
-Archeus's data folder to a project. This computer may, and so may a folder that only contains
-one. Every "home" here is a temporary folder the test names as one."""
+Archeus's data folder to a project, nor a folder that contains one (Q527). This computer may.
+Every "home" here is a temporary folder the test names as one."""
 import os
 from types import SimpleNamespace
 
@@ -108,6 +108,23 @@ def _other_case(core, tool_homes, tmp_path, monkeypatch):
     return other
 
 
+def _two_above_an_account_home(core, tool_homes, tmp_path, monkeypatch):
+    home = tmp_path / 'far' / 'logins' / 'work'
+    _repo(home)
+    core.core.db.writer.execute(resources.register_account, {
+        'actor': Ref('user_device', core.core.local['principal_id']), 'harness_id': 'fake',
+        'label': 'deep', 'auth_kind': 'api_key', 'home_ref': str(home)}, timeout=30)
+    return _repo(tmp_path / 'far')
+
+
+def _above_where_a_link_leads(core, tool_homes, tmp_path, monkeypatch):
+    """The home is a link: nothing above its spelled path holds the folder it really is."""
+    real = tmp_path / 'away' / 'logins' / 'claude'
+    _repo(real)
+    _link(real, tool_homes / '.claude')
+    return _repo(tmp_path / 'away')
+
+
 def _another_known_home(core, tool_homes, tmp_path, monkeypatch):
     """A login only the tool's own list of homes knows, with no account row."""
     from claude_sessions import harnesses
@@ -117,6 +134,9 @@ def _another_known_home(core, tool_homes, tmp_path, monkeypatch):
 
 
 OWN = {
+    'the home folder': _default(),
+    'two levels above an account home': _two_above_an_account_home,
+    'above the folder a home\u2019s link leads to': _above_where_a_link_leads,
     'a home only the tool lists': _another_known_home,
     '2.x data folder': _default('.archeus'),
     'inside the 2.x data folder': _default('.archeus', 'memory'),
@@ -145,14 +165,27 @@ def test_a_paired_device_may_not_and_this_computer_may(core, tool_homes, tmp_pat
     assert _add(core, project, path).status == 200
 
 
-@pytest.mark.parametrize('name', ['ordinary', 'contains a home', 'beside a home'])
+@pytest.mark.parametrize('name', ['ordinary', 'beside a home'])
 def test_any_other_folder_stays_allowed(core, tool_homes, tmp_path, name):
     _repo(tool_homes / '.claude')
     path = {'ordinary': lambda: _repo(tmp_path / 'work'),
-            'contains a home': lambda: _repo(tool_homes),
             'beside a home': lambda: _repo(tool_homes / '.claude-notes')}[name]()
     r = _add(core, _project(core, tmp_path), path, **_phone(core))
     assert r.status == 200, r.body
+
+
+def _new(core, path, **kw):
+    return core.http('POST', '/v1/projects', body={
+        'name': ids.new_ulid(), 'root_paths': [path], 'idempotency_key': ids.new_ulid()}, **kw)
+
+
+@pytest.mark.parametrize('host', [TUNNEL, None])
+def test_a_paired_device_makes_no_new_project(core, tool_homes, host):
+    """So the folder rule has no second route to hold on: by either Host, it is refused."""
+    phone = _phone(core)
+    r = _new(core, _repo(tool_homes), token=phone['token'],
+             headers={'Host': host} if host else {})
+    assert r.status == 403, r.body
 
 
 @pytest.mark.parametrize('principal,network', [({'paired': False}, True), ({'paired': True}, False),
