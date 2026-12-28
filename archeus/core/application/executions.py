@@ -372,6 +372,8 @@ def prepare_process(tx, *, actor, execution_id, token_digest, workdir, branch, p
     recorded = isolated if e.process_seq == 0 else e.isolated
     seed = seed_revision if e.process_seq == 0 else e.seed_revision
     why = binding(tx.conn, e)
+    if why is None and e.process_seq == 0 and takes_handover(tx, e) != handover:
+        why = 'the session this mission starts from was changed while it was being prepared'
     if why is not None:
         return dict(refuse(tx, actor=actor, execution_id=e.id, reason=why,
                            stop_reason='binding'), refused=why)

@@ -259,6 +259,27 @@ def test_a_session_chosen_after_the_first_tasks_ran_is_refused(x, tmp_path):
         _choose(x, mid, other)
 
 
+@pytest.mark.parametrize('before', [True, False], ids=['another session', 'none'])
+def test_a_choice_saved_while_the_first_start_is_prepared_is_the_one_used(
+        x, tmp_path, monkeypatch, before):
+    mid, pid, _sid = _start(x, tmp_path)
+    other = _session(x, pid, turns=(('user', 'the second conversation'), ('assistant', 'yes')))
+    if not before:
+        x.do(resources.set_mission_resources, who=x.user, mission_id=mid,
+             preferences={'session_policy': 'new'})
+    real, saved = x.manager._workspace, []
+
+    def workspace(*a, **kw):
+        if not saved:
+            saved.append(_choose(x, mid, other))
+        return real(*a, **kw)
+    monkeypatch.setattr(x.manager, '_workspace', workspace)
+    x.drive(mid, lambda: x.started)
+    assert len(x.started) == 1
+    assert 'the second conversation' in x.started[0].prompt and SAID not in x.started[0].prompt
+    assert [e.charged for e in _execs(x, mid) if not e.process_seq] == [False]
+
+
 def test_a_mission_can_name_its_session_when_it_is_made(x, tmp_path):
     _root, pid = _git_project(x, tmp_path)
     with x.db.read() as r:
