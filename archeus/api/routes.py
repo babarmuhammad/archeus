@@ -441,13 +441,18 @@ def add_project_folder(req):
     # no loopback check, unlike create_project: owner decision, any `admin` device
     kw = {'project_id': req.params['id'], 'path': req.body['path'],
           'expected_version': req.body['expected_version']}
-    if not req.answered():
+    def add(pin):
+        if req.answered():          # a repeat: nothing is asked of the disk
+            return req.run(world.add_folder, kw)
         here, r = _network_too(req), req.api.resources
         with req.api.db.read() as conn:
             own = () if here else resources.own_folders(conn, r.registry, r.callers)
-            _e, path = world.folder_to_add(conn, actor=_device(req), here=here, own=own, **kw)
-        kw['walked'] = inspection.walk([path])
-    return 200, req.run(world.add_folder, kw)
+            _e, path = world.folder_to_add(conn, actor=_device(req), here=here, own=own,
+                                           **kw, **pin)
+        if not here and world.needs_pin(path):
+            world.refuse_own_on_disk(path, own)
+        return req.run(world.add_folder, dict(kw, walked=inspection.walk([path]), **pin))
+    return _proven(req, add)
 
 
 def remove_project_folder(req):

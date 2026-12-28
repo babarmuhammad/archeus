@@ -228,7 +228,7 @@ could do with each:
 | Route | Paired admin | A lost phone could |
 |---|---|---|
 | `POST /v1/devices/{id}/revoke` | yes, paired devices and itself only | cut off your other paired devices; never a client of this computer, so you can always revoke it here |
-| `POST /v1/projects/{id}/folders` | yes (Q496) | add a local folder of this computer to a project, where agents may then work; not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
+| `POST /v1/projects/{id}/folders` | yes (Q496) | add a folder to a project, where agents may then work (a network folder or mapped drive needs the PIN, Q522); not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
@@ -272,6 +272,14 @@ its row without asking again.
 account's home folder Archeus knows, a tool's default home, or Archeus's data folder, or that contains
 one of them (your home folder, a drive; owner Q527), is refused from another device, compared as
 text and as resolved, in any case. Creating a project stays this computer only.
+
+**A network folder from another device** (owner Q522). Looking into one signs the computer running
+Archeus in to the server, so adding a network folder or mapped drive asks for the PIN, and nothing
+looks at the path before it is accepted: first the text, then the `admin` scope, then the PIN, and
+only then the search. A device address stays refused. The folders above are compared as text
+before the look; after the PIN, and before anything in the folder is read, they are also compared
+by the file the disk says each is, because a share can be this computer's own disk under another
+name. The PIN covers that one request.
 
 Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),

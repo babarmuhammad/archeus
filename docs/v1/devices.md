@@ -96,7 +96,7 @@ gives admin rights. It is a second proof for the riskiest actions from that devi
 - approving a step that deploys or destroys something;
 - cancelling a mission or a task;
 - re-arming after an emergency stop;
-- with admin rights: creating or retiring a rule; letting agents do more on their own; creating or
+- with admin rights: adding a network folder or mapped drive to a project; creating or retiring a rule; letting agents do more on their own; creating or
   switching on an automation; raising or removing a spending limit, an account or tool
   restriction, or a mission's cost ceiling or worker count; loosening a project's resource
   preferences, which its new missions copy; setting a permission mode that does not ask. Making any of these stricter needs no PIN.

@@ -351,8 +351,9 @@ def test_a_network_folder_is_not_taken_from_another_device(net, tmp_path, monkey
                         lambda grant: mint(dict(grant, scopes=list(auth.SCOPES))))
     token = _paired(core, auth.PAIR_SCOPES)
     del searched[:]
+    monkeypatch.setattr(inspection, 'apart', lambda *a: looked.append(a))
     r = _add(core, project, path, token=token, headers={'Host': TUNNEL})
-    assert r.status == 400 and r.json()['detail']['why'] == folders.NETWORK, r.body
+    assert r.status == 422 and 'step-up' in r.json()['detail']['reason'], r.body    # Q522
     for headers in ({'Host': TUNNEL}, {}):
         r = _create(core, [path], 'away', token=token, headers=headers)
         assert r.status == 403, r.body

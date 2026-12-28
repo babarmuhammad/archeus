@@ -169,7 +169,8 @@ function AddFolder({ project }: { project: Project }) {
         scope="admin"
         disabled={path.trim() ? null : 'Give a folder.'}
         confirm={WIDENS_SAYS}
-        run={(key) => api.addProjectFolder(send(), project.id, { path, expected_version: project.version, idempotency_key: key })}
+        stepUp // a network folder added from a paired device (Q522)
+        run={(key, pin) => api.addProjectFolder(send(), project.id, { path, expected_version: project.version, idempotency_key: key, step_up: pin })}
         sig={tupleKey(path)}
         reread={[paths.listProjects(), paths.getProject(project.id)]}
         onDone={() => setPath('')}

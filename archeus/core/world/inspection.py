@@ -116,6 +116,29 @@ def _within(child, parent):
         return False
 
 
+def same_files(path, own):
+    """Whether *path* is, lies in or holds one of *own*, by the file the disk says each
+    is: every name of a folder gets the same answer. It looks at the disk."""
+    def chain(p):
+        while True:
+            try:
+                st = os.stat(p)
+                # the low half: the two ways of asking for a volume's number agree on it
+                yield (st.st_dev & 0xffffffff, st.st_ino) if st.st_ino else None
+            except OSError:
+                yield None
+            up = os.path.dirname(p)
+            if up == p:
+                return
+            p = up
+    new = list(chain(path))
+    for folder in own:
+        old = list(chain(folder))
+        if (old[0] and old[0] in new) or (new[0] and new[0] in old):
+            return True
+    return False
+
+
 def _git_store(gd):
     """The `.git` directory a linked worktree's gitdir sits in, or the gitdir itself."""
     p = gd

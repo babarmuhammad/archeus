@@ -1492,7 +1492,7 @@ CREATE_PROJECT = {'type': 'object', 'properties': {
     'idempotency_key': KEY}, 'required': ['name', 'root_paths', 'idempotency_key']}
 ADD_FOLDER = {'type': 'object', 'properties': {
     'path': {'type': 'string', 'maxLength': 4096}, 'expected_version': {'type': 'integer'},
-    'idempotency_key': KEY}, 'required': ['path', 'expected_version', 'idempotency_key']}
+    'step_up': _PROOF, 'idempotency_key': KEY}, 'required': ['path', 'expected_version', 'idempotency_key']}
 DECLARE_CONSTRAINT = {'type': 'object', 'properties': {
     'statement': {'type': 'string', 'maxLength': TEXT_MAX},
     'kind': {'type': 'string', 'nullable': True, 'enum': sorted(entities.CONSTRAINT_SPECS)},
