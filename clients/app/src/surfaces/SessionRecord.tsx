@@ -1,13 +1,14 @@
 // P22: what a user does with a session's record: name it, take it out of the
 // list, delete it, read what was said, and save that to a file.
-import { useRef, useState } from 'react';
-import { api, paths, type Session, type SessionFileDiff, type SessionFileVersions, type SessionTranscript } from '../api/generated.ts';
+import { useId, useRef, useState } from 'react';
+import { api, paths, type Created, type Session, type SessionFileDiff, type SessionFileVersions, type SessionTranscript } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { CoreError } from '../api/transport.ts';
-import { explain } from '../data/commands.ts';
+import { explain, tupleKey } from '../data/commands.ts';
 import { ActionButton, Empty, Loadable, Skeleton, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
+import { missionFrom, startsMission } from '../state/sessions.ts';
 import { readTranscript, transcriptMarkdown, transcriptNote } from '../state/transcript.ts';
 
 export const sessionTitle = (x: Session) => x.title || `${x.harness_id} session`;
@@ -67,6 +68,61 @@ export function SessionCuration({ x, onOnlyEntry }: { x: Session; onOnlyEntry: (
       />
       {x.delete_error ? <p className="unavailable" role="status">The last delete did not finish: {x.delete_error}</p> : null}
     </>
+  );
+}
+
+/** A new mission that is handed what this session knows. Naming a session is left
+ * to `admin`, as in the routing preferences. */
+export function StartMission({ x }: { x: Session }) {
+  const { can } = useMe();
+  return startsMission(x) && can('admin') ? <StartForm x={x} /> : null;
+}
+
+function StartForm({ x }: { x: Session }) {
+  const [goal, setGoal] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const name = 'Start a mission from this session';
+  return (
+    <div>
+      <button type="button" className="btn secondary" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        {name}
+      </button>
+      <dialog ref={dialog} className="confirm" aria-labelledby={id + 'h'} aria-describedby={id + 'd'}>
+        <h2 id={id + 'h'}>{name}</h2>
+        {/* not a <form>: Enter in the goal is a new line */}
+        <div className="form">
+          <p>
+            From <strong>{sessionTitle(x)}</strong>
+          </p>
+          <p className="hint" id={id + 'd'}>
+            This conversation stays as it is. The new mission gets a session of its own, which starts from what this one knows. Of a very long conversation, only the last part is read. The mission starts as soon as you send it.
+          </p>
+          <label>
+            Goal
+            <textarea rows={4} value={goal} maxLength={10000} onChange={(e) => setGoal(e.target.value)} />
+          </label>
+        </div>
+        <div className="row">
+          <button type="button" className="btn secondary" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <ActionButton
+            label="Start mission"
+            scope="admin"
+            kind="primary"
+            disabled={goal.trim() ? null : 'Write the goal first.'}
+            run={(key) => api.createMission(send(), missionFrom(x, goal, key))}
+            sig={tupleKey(x.id, goal)}
+            onDone={(out) => {
+              dialog.current?.close();
+              location.hash = objectHref('mission', (out as Created).id);
+            }}
+            reread={[paths.listMissions()]}
+          />
+        </div>
+      </dialog>
+    </div>
   );
 }
 

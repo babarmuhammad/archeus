@@ -1474,6 +1474,16 @@ dialog .pin {
   margin-bottom: var(--space-4);
 }
 
+/* a form in a dialog: the dialog spaces it, and a reason under a button does not widen it */
+dialog .form p {
+  margin: 0;
+}
+
+dialog .row,
+dialog .row .action {
+  align-items: flex-start;
+}
+
 /* ── conversation ── */
 
 .conversation {
