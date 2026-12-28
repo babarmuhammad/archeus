@@ -198,8 +198,7 @@ def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True,
     # an update loads the row as stored, which skips the entity's own guard
     if entities.CONTROL.search(path):
         raise ValueError('a folder has no control character or line break')
-    # before anything looks at the path; for a typed drive letter Windows is asked, from its own
-    # table of drives, what kind it is
+    # before anything looks at the path; for a typed drive letter Windows is asked what kind it is
     if not here and needs_pin(path):
         # a folder the project has is not asked for again: its text says so
         text = os.path.normcase(os.path.normpath(path))

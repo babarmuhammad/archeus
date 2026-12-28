@@ -277,9 +277,9 @@ text and as resolved, in any case. Creating a project stays this computer only.
 Archeus in to the server, so adding a network folder or mapped drive asks for the PIN, and the
 folder is not looked into before it is accepted: first the `admin` scope, then the text, then the
 PIN, and only then the search. One question comes before the PIN: for a typed drive letter the
-system is asked what kind of drive it is, from its own table, which contacts no server. A device
-address stays refused. The folders above are compared as text
-before the look. After the PIN, in a process with a time limit and before anything in the folder is
+system is asked what kind of drive it is. Only drives this computer has mapped already are concerned;
+whether the system contacts their server to answer has not been established. A device address stays
+refused. The folders above are compared as text before the look. After the PIN, in a process with a time limit and before anything in the folder is
 read:
 
 - a network folder whose server is this computer is refused whatever it holds: a folder here is
