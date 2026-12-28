@@ -299,7 +299,11 @@ What this does not do:
 The PIN covers that one request, not the reading that follows: Core reads the folder again as long
 as it is in the project, and signs in to its server each time without asking.
 
-Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
+One `control` route asks for `admin` inside and is open to a paired admin: `POST /v1/missions`, when
+the mission is to start from a named session. It is the choice `POST /v1/missions/{id}/resources`
+already gives, and asks for no PIN there either.
+
+Three other things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),
 and a worktree review that reads the project's `CLAUDE.md`, or shows one made with it.
 

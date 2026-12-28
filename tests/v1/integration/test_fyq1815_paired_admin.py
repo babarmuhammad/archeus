@@ -6,8 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from archeus.api import auth, routes
+from archeus.core import engine, ports, runtime
 from archeus.core.domain import ids
+from archeus.harnesses.fake import FakeHarness
+from v1.integration.test_sessions_http import _register
 from v1.judge.http import SSEClient, request
+from v1.judge.support import session_adapters
 
 TUNNEL = 'pc.tailnet.ts.net'
 ALL = list(auth.SCOPES)
@@ -23,6 +27,8 @@ MAY = {
     'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
     'POST /v1/automations', 'POST /v1/automations/{id}/state',
 }
+#: `control` routes that ask for `admin` inside, for one choice a paired admin may make (§6.5)
+INSIDE = {'POST /v1/missions'}
 #: decided as this computer only, or one of the reasons to stop in §6.5
 REFUSED = {
     'POST /v1/devices/launch/code', 'POST /v1/devices/pair/start', 'POST /v1/devices/pair/withdraw',
@@ -69,7 +75,9 @@ def _key(**kw):
 def test_the_two_lists_are_every_admin_route():
     assert not MAY & REFUSED
     assert MAY | REFUSED == set(ADMIN), 'a new admin route has to be put in one of the two lists'
-    assert {'%s %s' % k for k in routes.PAIRED_ADMIN} == MAY
+    assert {'%s %s' % k for k in routes.PAIRED_ADMIN} == MAY | INSIDE
+    assert not INSIDE & set(ADMIN) and all(
+        tuple(k.split(' ')) in routes.PRIVILEGED for k in INSIDE)
     # on the loopback Host a paired credential reaches no privileged route at all
     assert all((r.method, r.path) in routes.PRIVILEGED for r in ADMIN.values())
 
@@ -148,6 +156,21 @@ def test_it_works_on_the_folder_route_and_on_a_rule_the_command_checks(tc, tmp_p
     plain = _paired(tc, None)
     r = _as(tc, plain, 'POST', '/v1/policies/rules/retire-unused', _key(rule_ids=[]))
     assert (r.status, r.json()['detail']) == (403, {'scope': 'admin'}), r.body
+
+
+@pytest.mark.core(remote_hosts=(TUNNEL,), ports=runtime.Ports(
+    brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), executors=[FakeHarness()],
+    sessions=session_adapters()))
+def test_it_starts_a_mission_from_a_session_and_a_plain_device_does_not(tc, tmp_path):
+    body = {'title': 'M', 'objective': 'o', 'from_session': _register(tc, tmp_path)['id']}
+    r = _as(tc, _paired(tc), 'POST', '/v1/missions', _key(**body))
+    assert r.status == 200, r.body
+    prefs = tc.http('GET', '/v1/missions/%s' % r.json()['id']).json()['resource_preferences']
+    assert prefs['from_session'] == body['from_session']
+    plain = _paired(tc, None)
+    r = _as(tc, plain, 'POST', '/v1/missions', _key(**body))
+    assert (r.status, r.json()['detail']) == (403, {'scope': 'admin'}), r.body
+    assert _as(tc, plain, 'POST', '/v1/missions', _key(title='M', objective='o')).status == 200
 
 
 def test_it_revokes_other_paired_devices_and_never_this_computers(tc):

@@ -2017,7 +2017,10 @@ PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
     'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',
-    'POST /v1/automations', 'POST /v1/automations/{id}/state'))
+    'POST /v1/automations', 'POST /v1/automations/{id}/state',
+    # a `control` route: its one inner check, the session a mission starts from, is a choice
+    # the missions/{id}/resources route above already gives
+    'POST /v1/missions'))
 
 #: The query parameters each GET route reads (for the docs and the client).
 QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
