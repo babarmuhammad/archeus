@@ -19,6 +19,8 @@ from v1.judge.http import TempCore, request
 
 TUNNEL = 'archeus.example.test'
 
+pytestmark = pytest.mark.usefixtures('tool_homes')
+
 
 @pytest.fixture
 def core(archeus_home):
@@ -238,7 +240,7 @@ def _paired(core, scopes):
     code = core.http('POST', '/v1/devices/pair/start', body={'scopes': list(scopes)})
     assert code.status == 200, code.body
     r = request(core.base_url, 'POST', '/v1/devices/pair/redeem',
-                body={'code': code.json()['code'], 'platform': 'web'})
+                body={'code': code.json()['code'], 'platform': 'web', 'pin': '482913'})
     return r.json()['token']
 
 

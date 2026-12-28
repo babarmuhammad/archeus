@@ -70,7 +70,7 @@ def test_f1_anonymous_bad_codes_do_not_burn_a_live_pairing_code():
 def test_f2_a_second_pairing_with_another_pin_is_refused(monkeypatch):
     monkeypatch.setattr(authorization, 'paired_pin_hashes',
                         lambda conn, actor: [commands.hash_pin('111111')])
-    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code, peer=None: GRANT),
+    grant_api = SimpleNamespace(pairing=SimpleNamespace(redeem=lambda code, peer=None, check=None: GRANT),
                                 db=_Db(), origin=SimpleNamespace(remote=()))
     req = _req({'code': 'c', 'platform': 'android', 'pin': '222222'}, api=grant_api)
     try:
@@ -149,17 +149,10 @@ def test_f7_a_control_client_cannot_run_a_real_purge():
     raise AssertionError('a control-scope client ran a real purge')
 
 
-# F8 (defect, contract of redeem()): a pairing code is spent when its write fails.
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'OWNER: F8 pair_redeem pops the code and never restores it when register_device fails '
-    'before its commit (launch_redeem does, routes.py:256-257). A put-back that keeps the '
-    'original expiry needs PairingCodes.redeem to return the (expires, grant) hit, which '
-    'changes the redeem() contract pinned by tests/v1/unit/test_gaps27_api_routes_a.py. '
-    'Recommendation: add take() returning the hit, call put_back(code, hit) on BaseException '
-    'except FutureTimeout, as launch_redeem does.'))
+# F8 (fyq1835): a pairing code whose write failed stays usable.
 def test_f8_a_failed_pairing_write_puts_the_code_back():
     puts = []
-    pairing = SimpleNamespace(redeem=lambda code, peer=None: GRANT,
+    pairing = SimpleNamespace(redeem=lambda code, peer=None, check=None: check((0, GRANT)) or GRANT,
                               put_back=lambda code, hit: puts.append(code))
     req = _req({'code': 'c', 'platform': 'web'},
                api=SimpleNamespace(pairing=pairing, db=_Db(), origin=SimpleNamespace(remote=())))

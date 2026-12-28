@@ -813,11 +813,14 @@ def known_numbers(items, now_ms):
 
 #: said before a code that gives `admin` is made (fyq1815); the app's form says the same words
 ADMIN_WARNING = (
-    'With admin rights this device can add any folder on this computer to a project, change the '
-    'rules for what agents may do and how much they do on their own, create and switch on '
-    'automations that start agents, change what new sessions use and accounts may spend, and revoke '
-    'your other paired devices. It can merge a worktree into your branch. A rule it makes can let '
-    'agents act without asking for your PIN. '
-    'Whoever holds the device unlocked has these rights until you revoke it, and what was changed '
-    'before that stays. What is only for this computer stays refused to it.')
+    'With admin rights this device can add folders on this computer to a project (not a '
+    'tool’s account folder or Archeus’s own data), change the rules for what agents may do '
+    'and how much they do on their own, create and switch on automations that start agents, '
+    'change what new sessions use and accounts may spend, and revoke your other paired '
+    'devices. It can merge a worktree into your branch. It has to choose a PIN when it pairs, '
+    'and these ask for that PIN: a change to the rules, letting agents do more on their own, '
+    'creating or switching on an automation, raising or lifting a spending limit (also a '
+    'project’s), and a session mode that does not ask. A rule made with it can let agents act without asking for your PIN. Whoever holds the device unlocked has '
+    'these rights until you revoke it, and what was changed before that stays. What is only '
+    'for this computer stays refused to it.')
 

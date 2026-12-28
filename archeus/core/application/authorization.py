@@ -54,6 +54,14 @@ UNVETTED = 'Archeus cannot vet this command, so it asks although the rules allow
 #: the pre-P15 reading of "paired", for clients registered before P15 recorded
 #: an `origin`; a local client satisfies step-up (D16, p15-design-gate §6.6)
 PAIRED_PLATFORMS = ('ios', 'android')
+#: Q518: why a paired client's change that loosens protection is refused. The first says
+#: `step-up`, which is what counts a wrong PIN and makes a screen ask; a client with no PIN
+#: has none to guess or give, so the second does not say it
+NEEDS_PIN = 'this needs this device\u2019s PIN (step-up)'
+WRONG_PIN = ('that PIN was not accepted (step-up); five wrong ones in a row lock it for '
+             'a while')
+NO_PIN = ('this device was paired without a PIN, which this needs: revoke it on the computer '
+          'running Archeus and pair it again with a PIN')
 _DECIDED = {'approve': 'APPROVED', 'reject': 'REJECTED', 'request_changes': 'REJECTED'}
 
 
@@ -706,6 +714,20 @@ def _step_up_valid(tx, actor, verdict):
     return tx.proven
 
 
+def require_step_up(tx, actor, verdict):
+    """Refuse a change that loosens protection from a paired client without its PIN (Q518).
+    The caller judges the raise against the stored row, in this transaction. *verdict* as
+    `step_up` in `decide`."""
+    if any(not d.pin_hash for d in _paired_devices(tx.conn, actor)):
+        why = NO_PIN
+    elif _step_up_valid(tx, actor, verdict):
+        return
+    else:
+        why = WRONG_PIN if verdict is False else NEEDS_PIN
+    raise lifecycle.GuardFailed('policy', None, None, 'step_up',
+                                guards.GuardResult('step_up', False, why))
+
+
 def _awaiting(conn, a, mission):
     if a.kind == 'plan':
         return mission.state == 'APPROVAL_REQUIRED'
@@ -1177,7 +1199,7 @@ def _rule_event(tx, type_, actor, rule_entity, payload):
 
 def create_rule(tx, *, actor, scope_level, action_class, decision, scope_ref=None,
                 locked=None, match=None, boundary=None, outside='ASK', expires_at=None,
-                note='', supersedes_rule_id=None):
+                note='', supersedes_rule_id=None, step_up=None):
     """A user rule, or the next revision of one (the old one retired in the
     same transaction). Rules are never edited (D17)."""
     _principal(tx, actor, 'admin')
@@ -1198,6 +1220,7 @@ def create_rule(tx, *, actor, scope_level, action_class, decision, scope_ref=Non
         action_class=action_class, decision=decision, locked=locked, match=match,
         boundary=boundary, outside=outside, expires_at=expires_at, source='user', note=note,
         revision=revision, supersedes_rule_id=supersedes_rule_id))
+    require_step_up(tx, actor, step_up)
     if supersedes_rule_id is not None:
         _retire(tx, actor, supersedes_rule_id, replaced_by=r.id)
     row = tx.insert(r, actor=actor)
@@ -1234,8 +1257,9 @@ def _retire(tx, actor, rule_id, replaced_by=None):
     return row
 
 
-def retire_rule(tx, *, actor, rule_id):
+def retire_rule(tx, *, actor, rule_id, step_up=None):
     _principal(tx, actor, 'admin')
+    require_step_up(tx, actor, step_up)
     row = _retire(tx, actor, rule_id)
     return {'id': rule_id, 'version': row.version, 'retired_at': row.entity.retired_at}
 
@@ -1289,14 +1313,20 @@ def retire_unused_rules(tx, *, actor, rule_ids):
         elif not use[rule_id]['unused']:
             why = 'used_recently'
         else:
-            retire_rule(tx, actor=actor, rule_id=rule_id)
+            _retire(tx, actor, rule_id)          # only tightens: no PIN
             retired.append(rule_id)
             continue
         skipped.append({'id': rule_id, 'why': why})
     return {'retired': retired, 'skipped': skipped}
 
 
-def set_profile(tx, *, actor, scope, profile, mission_id=None):
+def _require_if_raised(tx, actor, step_up, was, now):
+    rank = entities.AUTONOMY_PROFILES.index      # later does more on its own
+    if rank(now) > rank(was):
+        require_step_up(tx, actor, step_up)
+
+
+def set_profile(tx, *, actor, scope, profile, mission_id=None, step_up=None):
     """The user's default autonomy, or a mission's (§5): admin only — the
     brain and a `control` device never raise autonomy (D5)."""
     _principal(tx, actor, 'admin')
@@ -1304,6 +1334,8 @@ def set_profile(tx, *, actor, scope, profile, mission_id=None):
         raise ValueError('a profile is one of %s' % (entities.AUTONOMY_PROFILES,))
     if scope == 'user':
         u = rows.where(tx.conn, entities.User)
+        _require_if_raised(tx, actor, step_up, u[0].entity.autonomy_profile if u else 'standard',
+                           profile)
         if u:
             row = tx.update(entities.User, u[0].entity.id, {'autonomy_profile': profile},
                             actor=actor)
@@ -1317,6 +1349,9 @@ def set_profile(tx, *, actor, scope, profile, mission_id=None):
     if scope != 'mission':
         raise ValueError('a profile is set for the user or a mission')
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
+    u = owner(tx.conn)
+    default = u.autonomy_profile if u else 'standard'       # what `None` inherits
+    _require_if_raised(tx, actor, step_up, m.autonomy_profile or default, profile or default)
     tx.update(entities.Mission, mission_id, {'autonomy_profile': profile}, actor=actor)
     tx.append(new_event('mission.updated', Ref('mission', mission_id), actor, payload={
         'fields': ['autonomy_profile'], 'autonomy_profile': profile},

@@ -70,6 +70,19 @@ def no_installed_runtime_stage(monkeypatch):
     monkeypatch.setattr(staging, '_plan', plan)
 
 
+@pytest.fixture
+def tool_homes(tmp_path_factory, monkeypatch):
+    """A temporary folder the tools' default homes are under: a paired device's add-folder
+    compares them (Q519), and no test may look at a person's own."""
+    from claude_sessions import config
+    path = tmp_path_factory.mktemp('user')
+    monkeypatch.setattr(config, '_USERPROFILE', str(path))
+    monkeypatch.setattr(config, 'config_dir', str(path / '.claude'))
+    for var in ('CODEX_HOME', 'PI_CODING_AGENT_DIR'):
+        monkeypatch.delenv(var, raising=False)
+    return path
+
+
 @pytest.fixture(autouse=True)
 def no_real_claude_account(tmp_path_factory, monkeypatch):
     """The disk clean-up deletes files, and tests post to every route: it walks only

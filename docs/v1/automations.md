@@ -24,7 +24,8 @@ running.
 
 ## Create one
 
-Creating and turning on need an admin client.
+Creating and turning on need an admin client; a paired device also needs its
+[PIN](devices.md#the-pin).
 
 - **In the app:** fill in **New automation** and press **Create automation**.
 - **In the terminal app:** press `N`. Several things that must be true at the end

@@ -137,7 +137,8 @@ the terminal app) and press **Show again**.
 
 A second repository for the same work goes into the project you already have: **Add a folder**
 on its page (in the terminal app, `F`), then confirm. It needs the `admin` scope; unlike creating a
-project, it is not limited to the computer running Core, but no pairing gives `admin` today.
+project, it is not limited to the computer running Core: a device you gave admin rights can do it
+too, though never for a tool's account folder or Archeus's own data folder.
 Archeus and its agents may work in that folder too: sessions can be started in it and the
 repositories in it are inspected. The folder goes last, so missions, the project's `CLAUDE.md`
 and its other first-folder settings stay where they were. What is already running does not move.

@@ -2,11 +2,12 @@
 // label; every disabled control says why; every command re-reads instead of
 // assuming its result.
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CoreError } from '../api/transport.ts';
 import { canCommand, freshness, type Freshness } from '../data/connection.ts';
 import { action, explain, keyAfter, once, retryable } from '../data/commands.ts';
 import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
-import { badge, exactly, inline, mentions, resourceLine, type Asked, type Outcome } from '../state/present.ts';
+import { badge, exactly, inline, mentions, resourceLine, stepUpBlocked, type Asked, type Outcome } from '../state/present.ts';
 import { objectHref } from '../nav/destinations.ts';
 import { paths, api, type AccountList, type Digest, type Sync } from '../api/generated.ts';
 import { send } from '../data/core.ts';
@@ -209,12 +210,14 @@ export function ActionButton({
   onDone,
   report,
   sig,
+  stepUp,
 }: {
   label: string;
   /** the single key that presses it, shown on the button and not part of its name */
   shortcut?: string;
   scope: 'observe' | 'control' | 'approve' | 'admin';
-  run: (key: string) => Promise<unknown>;
+  /** `pin` only with `stepUp`, once Core has asked for it */
+  run: (key: string, pin?: string) => Promise<unknown>;
   reread?: string[];
   disabled?: string | null;
   kind?: 'primary' | 'secondary' | 'danger';
@@ -224,7 +227,12 @@ export function ActionButton({
   report?: (o: Outcome) => void;
   /** what the typed input says: a retry after a network failure reuses the key only while it is unchanged */
   sig?: string;
+  /** Core may refuse this without the client's PIN (Q518): it is then asked for here */
+  stepUp?: boolean;
 }) {
+  const capability = useRead<Sync>(stepUp ? paths.sync() : null).data?.client.capabilities.step_up;
+  const [asking, setAsking] = useState<string | null>(null); // Core's refusal, while the PIN is asked
+  const [pin, setPin] = useState('');
   const conn = useConn();
   const { can } = useMe();
   const [busy, setBusy] = useState(false);
@@ -240,7 +248,7 @@ export function ActionButton({
       ? 'Not connected — nothing is sent while reconnecting.'
       : disabled ?? null;
 
-  async function go() {
+  async function go(proof?: string) {
     const k = keys.current.get(sig) ?? action(run).key; // another payload is another command: Core must not see this key with it
     setBusy(true);
     setErr(null);
@@ -250,9 +258,9 @@ export function ActionButton({
     let unknown = false; // busy after its retry: the command may still commit (p3.5b §5.2)
     try {
       try {
-        out = await run(k);
+        out = await run(k, proof);
       } catch (e) {
-        if (e instanceof CoreError && retryable(e)) out = await run(k); // once, same key
+        if (e instanceof CoreError && retryable(e)) out = await run(k, proof); // once, same key
         else throw e;
       }
       done = true;
@@ -260,7 +268,9 @@ export function ActionButton({
       const ce = e instanceof CoreError ? e : new CoreError(0, 'network', {});
       outcome = ce.code === 'network' ? 'network' : 'refused';
       unknown = ce.code === 'network' || ce.code === 'busy';
-      if (report) report({ ok: false, kind: outcome === 'network' ? 'network' : ce.status >= 500 ? 'failed' : 'refused', why: explain(ce) });
+      // only a client with a PIN is asked: Core words the refusal of one without
+      if (stepUp && capability === 'pin' && ce.code === 'guard_failed' && String(ce.detail?.reason).includes('step-up')) setAsking(explain(ce));
+      else if (report) report({ ok: false, kind: outcome === 'network' ? 'network' : ce.status >= 500 ? 'failed' : 'refused', why: explain(ce) });
       else setErr(explain(ce));
     }
     try {
@@ -292,7 +302,7 @@ export function ActionButton({
         title={why ?? undefined}
         aria-keyshortcuts={shortcut}
         aria-describedby={err ? errId : undefined}
-        onClick={() => (confirm ? dialog.current?.showModal() : void once(running, go))}
+        onClick={() => (confirm ? dialog.current?.showModal() : void once(running, () => go()))}
       >
         {busy ? `${label}…` : label}
         {shortcut ? <kbd aria-hidden="true"> {shortcut}</kbd> : null}
@@ -303,6 +313,38 @@ export function ActionButton({
           {err}
         </span>
       ) : null}
+      {asking !== null
+        ? createPortal(
+            // on the body, so this form is never inside the caller's; Enter submits it
+            <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="confirm" aria-labelledby={errId + 'p'} onClose={() => { setAsking(null); setPin(''); }}>
+              <h2 id={errId + 'p'}>{label}</h2>
+              <p role="alert">{asking}</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation(); // React bubbles it to the caller's form
+                  const proof = pin;
+                  e.currentTarget.closest('dialog')!.close();
+                  void once(running, () => go(proof));
+                }}
+              >
+                <label className="pin">
+                  This client’s PIN (step-up)
+                  <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} maxLength={12} autoFocus onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+                </label>
+                <div className="row">
+                  <button type="button" className="btn secondary" onClick={(e) => e.currentTarget.closest('dialog')!.close()}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={`btn ${kind === 'danger' ? 'danger' : 'primary'}`} disabled={!!why || busy || !!stepUpBlocked('pin', pin)}>
+                    {label}
+                  </button>
+                </div>
+              </form>
+            </dialog>,
+            document.body,
+          )
+        : null}
       {confirm ? (
         <dialog ref={dialog} className="confirm" aria-labelledby={errId + 'h'}>
           <h2 id={errId + 'h'}>{label}</h2>
@@ -317,7 +359,7 @@ export function ActionButton({
               disabled={!!why || busy}
               onClick={() => {
                 dialog.current?.close();
-                void once(running, go);
+                void once(running, () => go());
               }}
             >
               {label}

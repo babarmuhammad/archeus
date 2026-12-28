@@ -41,7 +41,7 @@ def test_admin_is_ticked_warned_paired_and_said(browser, core, name, view):
         page.screenshot(path=os.path.join(SHOTS, name + '-code.png'))
     code = shown.locator('.mono', has_text='#pair=').inner_text().split('#pair=')[1].strip()
     got = request(core.base_url, 'POST', '/v1/devices/pair/redeem',
-                  body={'code': code, 'platform': 'web'}).json()
+                  body={'code': code, 'platform': 'web', 'pin': '482913'}).json()
     assert got['scopes'] == list(auth.SCOPES)
     row = page.locator('li[data-device="%s"]' % got['device_id'])
     row.get_by_text('has admin rights').wait_for()

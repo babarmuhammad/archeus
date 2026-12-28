@@ -795,11 +795,11 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
         <p className="hint">This mission’s resources were set again since; say it again to get a new proposal.</p>
       ) : card.command.name === 'setMissionResources' ? (
         <div className="row">
-          <ActionButton label="Save preferences" scope="admin" disabled={typeof m.data?.version === 'number' ? null : 'This mission cannot be read now, so its version cannot be checked.'} run={(key) => api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
+          <ActionButton label="Save preferences" scope="admin" disabled={typeof m.data?.version === 'number' ? null : 'This mission cannot be read now, so its version cannot be checked.'} stepUp run={(key, pin) => api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key, step_up: pin })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
         </div>
       ) : card.command.name === 'setResourcePolicy' ? (
         <div className="row">
-          <ActionButton label="Save policy" scope="admin" disabled={policy ? null : 'This policy cannot be read now, so its version cannot be checked.'} run={(key) => api.setResourcePolicy(send(), card.command.id, { ...pickFields(body, POLICY_FIELDS), expected_version: policy?.version, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
+          <ActionButton label="Save policy" scope="admin" disabled={policy ? null : 'This policy cannot be read now, so its version cannot be checked.'} stepUp run={(key, pin) => api.setResourcePolicy(send(), card.command.id, { ...pickFields(body, POLICY_FIELDS), expected_version: policy?.version, idempotency_key: key, step_up: pin })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
         </div>
       ) : (
         <p className="hint">This change cannot be saved here: its command is unknown.</p>

@@ -192,7 +192,7 @@ def candidates(conn, e):
 # ── writing an automation (§7, D13) ──────────────────────────────────────────
 
 def create(tx, *, actor, name, trigger, template, project_id=None,
-           workspace_id=ids.GLOBAL_WORKSPACE, max_depth=3, rate_limit=6):
+           workspace_id=ids.GLOBAL_WORKSPACE, max_depth=3, rate_limit=6, step_up=None):
     """A new automation in DRAFT, with its own principal. A user device with
     `admin` only: an automation, a brain or an execution cannot write one."""
     authorization._principal(tx, actor, 'admin')
@@ -200,6 +200,7 @@ def create(tx, *, actor, name, trigger, template, project_id=None,
     template = matcher.validate_template(template)
     if project_id is not None and tx.get(entities.Project, project_id) is None:
         raise lifecycle.NotFound(project_id)
+    authorization.require_step_up(tx, actor, step_up)
     principal = commands.register_principal(tx, kind='automation', scopes=('create_mission',))
     a = entities.Automation(id=ids.new_id('automation'), workspace_id=workspace_id, name=name,
                             project_id=project_id, trigger=trigger, template=template,
@@ -212,7 +213,7 @@ def create(tx, *, actor, name, trigger, template, project_id=None,
     return {'id': a.id, 'state': a.state, 'version': row.version, 'seq': e.seq}
 
 
-def set_state(tx, *, actor, automation_id, action, expected_version=None):
+def set_state(tx, *, actor, automation_id, action, expected_version=None, step_up=None):
     """enable (from DRAFT, DISABLED or SUSPENDED), disable, archive. Enabling
     re-arms it at the current head: it never fires for an earlier event (D12)."""
     authorization._principal(tx, actor, 'admin')
@@ -221,6 +222,8 @@ def set_state(tx, *, actor, automation_id, action, expected_version=None):
     row = lifecycle.load(tx, entities.Automation, automation_id)
     to = _ACTIONS[action]
     lifecycle.check_expected(automation_id, expected_version, row.version)
+    if action == 'enable':
+        authorization.require_step_up(tx, actor, step_up)
     if row.entity.state == to:
         return {'id': automation_id, 'state': to, 'version': row.version, 'changed': False}
     trigger = {'ENABLED': 'user_reenables' if row.entity.state == 'SUSPENDED'

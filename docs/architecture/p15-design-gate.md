@@ -228,24 +228,50 @@ could do with each:
 | Route | Paired admin | A lost phone could |
 |---|---|---|
 | `POST /v1/devices/{id}/revoke` | yes, paired devices and itself only | cut off your other paired devices; never a client of this computer, so you can always revoke it here |
-| `POST /v1/projects/{id}/folders` | yes (Q496) | add any local folder of this computer to a project, where agents may then work |
+| `POST /v1/projects/{id}/folders` | yes (Q496) | add a local folder of this computer to a project, where agents may then work; not an account's own folder or Archeus's data, nor a folder containing one (Q519, Q527) |
 | `POST /v1/projects/{id}/folders/remove` | yes (Q496) | take a folder out of a project (nothing on disk is touched) |
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
-| `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491) |
-| `POST /v1/resource-policies/{id}` | yes | raise an account's priority, allocation and budgets, so more of it is spent |
-| `POST /v1/missions/{id}/resources` | yes | change a mission's accounts and raise its cost ceiling, so plans run without asking |
-| `POST /v1/policies/rules` | yes | allow agents to do more without asking, also what would ask for your PIN |
-| `POST /v1/policies/rules/{id}/retire` | yes | remove a rule that held agents back |
+| `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491; one that does not ask needs the PIN) |
+| `POST /v1/resource-policies/{id}` | yes | change an account's priority and limits; raising or removing a limit needs the PIN |
+| `POST /v1/missions/{id}/resources` | yes | change a mission's accounts; raising its cost ceiling or workers, or lifting a restriction, needs the PIN |
+| `POST /v1/policies/rules` | yes | with the PIN: allow agents to do more without asking, also what would ask for your PIN |
+| `POST /v1/policies/rules/{id}/retire` | yes | with the PIN: remove a rule that held agents back |
 | `POST /v1/policies/rules/retire-unused` | yes | remove allow rules nobody used, so agents ask more often |
-| `POST /v1/policies/profile` | yes | raise how much agents do on their own |
-| `POST /v1/automations` | yes | schedule unattended work, which starts agents later |
-| `POST /v1/automations/{id}/state` | yes | switch automations on or off |
+| `POST /v1/policies/profile` | yes | lower how much agents do on their own; raising it needs the PIN |
+| `POST /v1/automations` | yes | with the PIN: schedule unattended work, which starts agents later |
+| `POST /v1/automations/{id}/state` | yes | switch automations off; switching one on needs the PIN |
 | `POST /v1/disk-cleanup/apply` | **no** | (removes files inside accounts' own folders) |
 | `POST /v1/sessions/{id}/delete` | **no** | (deletes the conversation file in the account's folder) |
 | `POST /v1/opt-ins` | **no** | (switches on hooks, plugins and MCP servers that the next run starts; reads `.mcp.json`) |
 | `POST /v1/accounts/{id}/state` | **no** | (reads the account's login file) |
 | `POST /v1/provider-terms/{id}` | **no** | (consents to a provider's terms in your name, at the risk of your accounts) |
+
+**What asks for the PIN** (owner Q518, fyq1835). From a paired device, the command itself
+refuses these without it, judging a raise against the stored value in the same transaction:
+
+- creating or retiring a rule (`retire-unused` only tightens and asks nothing);
+- a profile that does more on its own than the one in force, a mission's cleared profile included;
+- creating or enabling an automation (disabling and archiving ask nothing);
+- an account's resource policy that allows more: a higher allocation, a lower reserve, a budget
+  raised or removed, `fallback` or `consumption` loosened, a project restriction lifted
+  (`priority` is an order, not a limit);
+- a mission's resources that allow more: a higher or dropped cost ceiling, worker count or spend
+  cap, a forbidden account or tool removed, naming an account whose consumption is protected;
+- a project's session defaults with a permission mode that does not ask, or dropping a stored
+  asking mode for the account's own.
+- a project's resource preferences that allow more than the stored ones, judged as a mission's
+  are, because every new mission copies them: clearing counts by what it removes, and naming an
+  account whose consumption is protected asks too.
+
+The refusal is the one an approval's missing or wrong PIN gets (`422 guard_failed`, `step-up`), a
+wrong PIN counts for the lockout (§6.6), and a replay of a command that succeeded is answered from
+its row without asking again. 
+
+**Folders another device may not add** (owner Q519). A folder that is, or lies inside, an
+account's home folder Archeus knows, a tool's default home, or Archeus's data folder, or that contains
+one of them (your home folder, a drive; owner Q527), is refused from another device, compared as
+text and as resolved, in any case. Creating a project stays this computer only.
 
 Three things ask for `admin` inside a `control` route, and stay refused to a paired device: opening
 or handing off a session outside every project (it starts a program in a folder the request names),
@@ -268,7 +294,9 @@ A scope list must be a non-empty subset of the four coarse scopes, and `observe`
 
 ### 6.6 Step-up PIN (P9 D16's "proof P15 defines") [spec + new]
 
-- At redemption a client may set a 6–12 digit PIN. Core stores `pbkdf2_hmac('sha256', pin, salt,
+- At redemption a client may set a 6–12 digit PIN, and must when the code gives `admin` (Q518,
+  fyq1835): without one the redeem is refused and the code is not spent. A device paired as admin
+  without a PIN before that is refused on what §6.5 lists, and is told to pair again. Core stores `pbkdf2_hmac('sha256', pin, salt,
   200_000)` with a 16-byte random salt, in the client row; the PIN is never logged, returned or put
   in an event.
 - P9's guard input `step_up_valid` keeps its definition — *"the deciding client is local, or
@@ -514,8 +542,8 @@ Threats and controls are §8.4. Residual risks, stated rather than implied:
    *Amended 2026-12-25 (owner Q505, fyq1815):* the starter may give `admin` by name, off by default, with a warning; what a paired admin reaches is listed in §6.5. This replaces the pairing half of answer 180 only.
 2. **A stolen unlocked phone** holds a valid credential until revoked or 180 days pass; it can
    observe, control and approve non-step-up items. Step-up items need the PIN. One given `admin`
-   (fyq1815) can also change policy rules and the autonomy profile, which ask for no PIN, and so
-   loosen what would have asked for step-up.
+   (fyq1815) needs the PIN for what loosens protection (§6.5); whoever knows the PIN too can do
+   that and so loosen what would have asked for step-up.
 3. **A cloned credential** is indistinguishable from its client (no attestation, D2).
 4. **Single owner** (D13): no per-project or per-user permissions exist to leak across; a second
    person given a client is given the owner's view.
@@ -545,7 +573,7 @@ than §5 defines.
 | Method | Path | Scope | Idempotency | Notes |
 |---|---|---|---|---|
 | POST | `/v1/devices/pair/start` | admin + local | exempt (the response holds a code) | `{name?, host_label?, scopes?}` → `{code, expires_in, scopes, url}` |
-| POST | `/v1/devices/pair/redeem` | none (code) | exempt (holds a token) | `{code, platform, name?, pin?}` → `{device_id, token, scopes, expires_at}`; 401 `invalid_pairing_code`, 429 `pairing_locked` |
+| POST | `/v1/devices/pair/redeem` | none (code) | exempt (holds a token) | `{code, platform, name?, pin?}` → `{device_id, token, scopes, expires_at}`; 401 `invalid_pairing_code`, 429 `pairing_locked`; 400 `invalid_request` for an admin code with no PIN, the code unspent |
 | GET | `/v1/devices` | observe | — | clients with presence and capabilities; no hash, no PIN |
 | GET | `/v1/sync` | observe | — | §13 |
 | GET | `/v1/events/stream` | observe | — | adds `?project=` and `?type=` narrowing (§11) |

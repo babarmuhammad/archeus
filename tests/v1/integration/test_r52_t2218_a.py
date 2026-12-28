@@ -44,7 +44,7 @@ def _pair(tc, scopes):
                 body={'name': 'phone', 'host_label': 'phone', 'scopes': list(scopes)})
     assert s.status == 200, s.body
     r = request(tc.base_url, 'POST', '/v1/devices/pair/redeem',
-                body={'code': s.json()['code'], 'platform': 'android'})
+                body={'code': s.json()['code'], 'platform': 'android', 'pin': '482913'})
     assert r.status == 200, r.body
     return r.json()['token']
 

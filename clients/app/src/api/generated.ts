@@ -2011,6 +2011,7 @@ export interface HideProjectRequest {
 }
 
 export interface SetProjectDefaultsRequest {
+  step_up?: string | null;
   resource_preferences?: {
     preferred_accounts?: string[] | null;
     preferred_harnesses?: string[] | null;
@@ -2191,6 +2192,7 @@ export interface RestoreProjectClaudeMdRequest {
 }
 
 export interface SetResourcePolicyRequest {
+  step_up?: string | null;
   priority?: number | null;
   allocation_pct?: number | null;
   reserve_pct?: number | null;
@@ -2205,6 +2207,7 @@ export interface SetResourcePolicyRequest {
 }
 
 export interface SetMissionResourcesRequest {
+  step_up?: string | null;
   preferred_accounts?: string[] | null;
   preferred_harnesses?: string[] | null;
   forbidden_accounts?: string[] | null;
@@ -2342,6 +2345,7 @@ export interface ClarifyIntentRequest {
 }
 
 export interface CreateRuleRequest {
+  step_up?: string | null;
   scope_level: 'USER' | 'WORKSPACE' | 'PROJECT' | 'MISSION' | 'TASK';
   scope_ref?: string | null;
   action_class: 'read' | 'web' | 'write_repo' | 'exec' | 'git_commit' | 'git_push' | 'deploy' | 'external_comm' | 'destructive' | 'spend' | 'personal_data' | 'install' | 'credential' | 'mission.start';
@@ -2357,6 +2361,7 @@ export interface CreateRuleRequest {
 }
 
 export interface RetireRuleRequest {
+  step_up?: string | null;
   idempotency_key: string;
 }
 
@@ -2366,6 +2371,7 @@ export interface RetireUnusedRulesRequest {
 }
 
 export interface SetProfileRequest {
+  step_up?: string | null;
   scope: 'user' | 'mission';
   mission_id?: string | null;
   profile: 'careful' | 'standard' | 'autonomous' | null;
@@ -2414,6 +2420,7 @@ export interface WaiveExecutionHandbackRequest {
 }
 
 export interface CreateAutomationRequest {
+  step_up?: string | null;
   name: string;
   trigger: Record<string, unknown>;
   template: Record<string, unknown>;
@@ -2424,6 +2431,7 @@ export interface CreateAutomationRequest {
 }
 
 export interface SetAutomationStateRequest {
+  step_up?: string | null;
   action: 'enable' | 'disable' | 'archive';
   expected_version?: number | null;
   idempotency_key: string;

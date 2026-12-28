@@ -1469,6 +1469,10 @@ CREATE_MISSION = {'type': 'object', 'properties': {
     'idempotency_key': KEY}, 'required': ['title', 'objective', 'idempotency_key']}
 KEYED = {'type': 'object', 'properties': {'idempotency_key': KEY},
          'required': ['idempotency_key']}
+#: Q518: a paired client's PIN, where the command may ask for it
+_PROOF = {'type': 'string', 'nullable': True}
+RETIRE_RULE = {'type': 'object', 'properties': {'step_up': _PROOF, 'idempotency_key': KEY},
+               'required': ['idempotency_key']}
 #: P20 D10: a paired client's re-arm carries its PIN as the step-up proof
 REARM = {'type': 'object', 'properties': {'step_up': {'type': 'string', 'nullable': True},
                                           'idempotency_key': KEY},
@@ -1580,6 +1584,7 @@ PROVIDER_TERMS = {'type': 'object', 'properties': {
     'required': ['headless', 'idempotency_key']}
 _OBJ = {'type': 'object', 'nullable': True}
 CREATE_RULE = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'scope_level': {'type': 'string', 'enum': list(entities.SCOPE_LEVELS[1:])},
     'scope_ref': {'type': 'string', 'nullable': True},
     'action_class': {'type': 'string', 'enum': list(entities.RULE_CLASSES)},
@@ -1594,6 +1599,7 @@ RETIRE_UNUSED = {'type': 'object', 'properties': {
     'rule_ids': {'type': 'array', 'maxItems': 1000, 'items': ID}, 'idempotency_key': KEY},
     'required': ['rule_ids', 'idempotency_key']}
 SET_PROFILE = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'scope': {'type': 'string', 'enum': ['user', 'mission']},
     'mission_id': ID_NULL,
     'profile': {'type': 'string', 'nullable': True,
@@ -1622,6 +1628,7 @@ EDIT_PLAN = {'type': 'object', 'properties': {
     'required': ['tasks', 'idempotency_key']}
 # P14 (p14-design-gate §17)
 CREATE_AUTOMATION = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'name': {'type': 'string', 'maxLength': TITLE_MAX}, 'trigger': {'type': 'object'},
     'template': {'type': 'object'},
     'project_id': ID_NULL,
@@ -1630,6 +1637,7 @@ CREATE_AUTOMATION = {'type': 'object', 'properties': {
     'idempotency_key': KEY},
     'required': ['name', 'trigger', 'template', 'idempotency_key']}
 AUTOMATION_STATE = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'action': {'type': 'string', 'enum': ['enable', 'disable', 'archive']},
     'expected_version': {'type': 'integer', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['action', 'idempotency_key']}
@@ -1674,6 +1682,7 @@ ACCOUNT_STATE = {'type': 'object', 'properties': {
     'required': ['enabled', 'idempotency_key']}
 _INT = {'type': 'integer', 'nullable': True}
 RESOURCE_POLICY = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'priority': _INT, 'allocation_pct': _INT, 'reserve_pct': _INT, 'brain_reserve_pct': _INT,
     'fallback': {'type': 'string', 'nullable': True, 'enum': ['allow', 'ask', 'deny']},
     'budgets': {'type': 'object', 'nullable': True}, 'project_allow': _IDS,
@@ -1696,6 +1705,7 @@ SET_OPT_IN = {'type': 'object', 'properties': {
     'opt_in_id': ID, 'idempotency_key': KEY},
     'required': ['owner_id', 'kind', 'name', 'opted_in', 'idempotency_key']}
 MISSION_RESOURCES = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'preferred_accounts': _IDS, 'preferred_harnesses': _IDS, 'forbidden_accounts': _IDS,
     'forbidden_harnesses': _IDS,
     'max_cost_band': {'type': 'string', 'nullable': True, 'enum': list(entities.COST_BANDS)},
@@ -1734,6 +1744,7 @@ HIDE_PROJECT = {'type': 'object', 'properties': {
     'hidden': {'type': 'boolean'}, 'idempotency_key': KEY},
     'required': ['hidden', 'idempotency_key']}
 PROJECT_DEFAULTS = {'type': 'object', 'properties': {
+    'step_up': _PROOF,
     'resource_preferences': {'type': 'object', 'nullable': True, 'properties': {
         k: MISSION_RESOURCES['properties'][k] for k in entities.PROJECT_PREFERENCE_KEYS}},
     'session_defaults': {'type': 'object', 'nullable': True, 'properties': {

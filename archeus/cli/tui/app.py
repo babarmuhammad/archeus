@@ -39,6 +39,19 @@ ONCE_WAIT_S = 3
 SECRET_FIELDS = frozenset({'step_up'})
 
 
+class _WithPin:
+    """Core, with the PIN added to what is posted: for the one retry it was typed for."""
+
+    def __init__(self, core, pin):
+        self._core, self._pin = core, pin
+
+    def __getattr__(self, name):
+        return getattr(self._core, name)
+
+    def post(self, path, body, *args, **kwargs):
+        return self._core.post(path, dict(body, step_up=self._pin), *args, **kwargs)
+
+
 class _Pending(queue.Queue):
     """What the stream hands the pump. Full, it drops frames and marks the overflow, so
     the pump resyncs once; connection signals always wait for room."""
@@ -726,6 +739,10 @@ class App:
         if why:
             return self.say(why, error=True)
         kept = {k: v for k, v in values.items() if k not in SECRET_FIELDS}
+        core = self.core
+        if act.get('retry_pin'):        # the PIN goes into the request, never into a form's draft
+            self.core = _WithPin(core, values['step_up'])
+            values = {k: v for k, v in values.items() if k != 'step_up'}
         last = self.keys.get(act['ident'])
         key = last[1] if last and last[0] == kept else S.new_key()
         outcome = 'ok'
@@ -747,7 +764,16 @@ class App:
         except C.CoreError as e:
             outcome = 'network' if e.code == 'network' else 'refused'
             self.say(S.explain(e.refusal()), error=True)
+            # Core asks this client's PIN (Q518). A card with its own PIN field is pressed again
+            if (e.code == 'guard_failed' and 'step-up' in str(e.detail.get('reason'))
+                    and (act.get('retry_pin')
+                         or not any(f[0] == 'step_up' for f in act['fields']))):
+                again = dict(act, retry_pin=True, confirm=None, draft={},
+                             fields=[('step_up', 'This client’s PIN (step-up)', True)])
+                self.mode = {'kind': 'prompt', 'act': again, 'values': dict(values), 'i': 0,
+                             'buf': ''}
         finally:
+            self.core = core
             self.keys[act['ident']] = (kept, S.key_after(key, outcome))
             for p in act['reread']:
                 self.invalidate(lambda x, p=p: x == p or x.startswith(p + '/')

@@ -36,7 +36,7 @@ REFUSED = {
 }
 ADMIN = {'%s %s' % (r.method, r.path): r for r in routes.ROUTES if r.scope == 'admin'}
 
-pytestmark = pytest.mark.core(remote_hosts=(TUNNEL,))
+pytestmark = [pytest.mark.core(remote_hosts=(TUNNEL,)), pytest.mark.usefixtures('tool_homes')]
 
 
 def _start(tc, body, **kw):
@@ -45,7 +45,7 @@ def _start(tc, body, **kw):
 
 def _redeem(tc, code, **extra):
     return request(tc.base_url, 'POST', '/v1/devices/pair/redeem',
-                   body=dict({'code': code, 'platform': 'web'}, **extra))
+                   body=dict({'code': code, 'platform': 'web', 'pin': '482913'}, **extra))
 
 
 def _paired(tc, scopes=ALL):

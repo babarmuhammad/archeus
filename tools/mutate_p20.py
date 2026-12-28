@@ -181,7 +181,7 @@ MUTATIONS = [
      "said ? said : null")],
      [AB + 'test_armed_stop_then_disarmed_rearm_only_from_cores_answer']),
     ('Q15', 'a refused or failed press says nothing', [(UI,
-     "      if (report) report({ ok: false,", "      if (report) void ({ ok: false,")],
+     "      else if (report) report({ ok: false,", "      else if (report) void ({ ok: false,")],
      [AB + 'test_a_refused_a_failed_and_an_unanswered_stop_claim_nothing']),
     ('Q16', 'an unreachable Core is given a state in words', [(PRES,
      "  if (armed === undefined)\n", "  if (false)\n")],

@@ -66,6 +66,10 @@ function words(r: Refusal): string {
       return `The policy denies it: ${String(d.reason ?? '')}`;
     case 'approval_not_eligible':
       return `This approval cannot be decided now: ${String(d.why ?? '')}`;
+    case 'step_up_locked': {
+      const minutes = Math.max(1, Math.ceil(Number(d.retry_after_s ?? 0) / 60));
+      return `This client’s PIN is locked after too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}, or do this on the computer running Archeus.`;
+    }
     case 'queued_intent_refused':
       return 'Archeus refused a command that was sent late. Nothing was changed.';
     case 'host_not_allowed':
@@ -119,3 +123,12 @@ export type MotionPref = 'system' | 'reduced';
 
 export const motionMode = (systemReduced: boolean, pref: MotionPref): 'full' | 'reduced' =>
   systemReduced || pref === 'reduced' ? 'reduced' : 'full';
+
+/** Why the pairing form's redeem was refused. Admin rights are mentioned only for a refusal about the PIN. */
+export function pairingRefused(r: Refusal, pin: string): string {
+  if (r.code === 'invalid_pairing_code') return 'This code is not valid any more. Start a new pairing on the computer running Archeus.';
+  if (r.code === 'pairing_locked') return 'Pairing is locked for a minute after too many wrong codes. Wait, then start a new pairing.';
+  if (r.code === 'network') return 'Archeus could not be reached.';
+  if (r.code !== 'invalid_request' || r.detail.field !== 'pin') return explain(r);
+  return pin ? 'The PIN is 6 to 12 digits.' : 'This code gives admin rights, so choose a PIN of 6 to 12 digits, then press Pair.';
+}
