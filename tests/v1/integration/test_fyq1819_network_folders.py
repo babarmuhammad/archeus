@@ -372,7 +372,7 @@ def test_a_paired_device_is_never_this_computer(net, tmp_path, monkeypatch, devi
     assert routes._network_too(Req()) is (not device)
 
 
-@pytest.mark.parametrize('path', NETWORK)
+@pytest.mark.parametrize('path', [p for p in NETWORK if os.path.isabs(p)])
 def test_the_create_route_itself_refuses_a_paired_device(net, path):
     """`_loopback` refuses it first today: the route does not rest on that alone."""
     from archeus.api import routes

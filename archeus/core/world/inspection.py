@@ -72,12 +72,14 @@ def known_key(path):
 def inside(path, root):
     """Is *path* *root* or inside it? The root decides what is looked at: under one that may
     not be, both are compared as text; under a local one, a path that leads away is outside and
-    is not resolved."""
+    is not resolved. A root with nothing above it ('/') bounds nothing."""
     if folders.unlookable(os.path.normpath(root)):
-        return _within(os.path.normpath(path), os.path.normpath(root))
-    if folders.unlookable(os.path.normpath(path)):
+        path, root = os.path.normpath(path), os.path.normpath(root)
+    elif folders.unlookable(os.path.normpath(path)):
         return False
-    return _within(path_key(path), path_key(root))
+    else:
+        path, root = path_key(path), path_key(root)
+    return bool(root.strip(os.sep)) and _within(path, root)
 
 
 def portable_key(path):
