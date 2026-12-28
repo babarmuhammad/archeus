@@ -28,7 +28,7 @@ ANSWER = {'kind': 'question', 'answer': [{'text': 'Nothing I can cite.', 'refs':
 
 def _set_private(rg, pid, on=True, run=None):
     version = rg.read(lambda c: rows.get(c, entities.Project, pid)).version
-    (run or rg.run)(world.set_project_defaults, project_id=pid, expected_version=version,
+    (run or rg.run)(world.set_private, project_id=pid, expected_version=version,
                     private=on)
 
 
@@ -227,7 +227,7 @@ def test_the_execution_prompt_follows_the_switch_set_after_the_package(x):  # no
     mid = ready_in(x, x.prj)                    # its package is recorded while open
     with x.db.read() as r:
         version = rows.get(r, entities.Project, x.prj).version
-    x.do(world.set_project_defaults, who=x.user, project_id=x.prj, expected_version=version,
+    x.do(world.set_private, who=x.user, project_id=x.prj, expected_version=version,
          private=True)
     prompt = prompt_of(run_one(x, mid))
     assert 'ownOOO' in prompt and 'typedGGG' in prompt and 'learnedLLL' not in prompt
@@ -243,7 +243,7 @@ def test_two_missions_without_a_project_leave_a_lesson_a_candidate(db, ends):  #
 
 def test_turning_private_off_asks_a_paired_device_its_pin(tc_paired):
     tc, pid, phone = tc_paired
-    url = '/v1/projects/%s/defaults' % pid
+    url = '/v1/projects/%s/private' % pid
 
     def say(on, version, **extra):
         return _phone(tc, phone, url, _key(private=on, expected_version=version, **extra))
@@ -270,8 +270,8 @@ def test_a_private_projects_session_starts_only_its_own_missions(x, tmp_path):  
     other = x.do(commands.create_mission, who=x.user, title='N', objective='o')['id']
     with x.db.read() as r:
         project = rows.get(r, entities.Project, x.prj)
-    x.do(world.set_project_defaults, who=x.user, project_id=x.prj,
-         expected_version=project.version, private=True)
+    x.do(world.set_private, who=x.user, project_id=x.prj, expected_version=project.version,
+         private=True)
 
     def put(tx, *, actor):
         s = entities.Session(id=ids.new_id('session'), harness_id='fake',
@@ -290,3 +290,76 @@ def test_a_private_projects_session_starts_only_its_own_missions(x, tmp_path):  
     assert may(mid) == sid
     with pytest.raises(ValueError, match='not of this mission'):
         may(other)
+
+
+def _say(rg, text, conversation=None):
+    rg.run(post_message, text=text, conversation_id=conversation)
+    rg.settle()
+
+
+def test_a_slash_command_said_about_a_private_project_stays_in_it(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    _set_private(rg, p['Alpha'])
+    for command, mark, where, name in (
+            ('idea', 'markIII', p['Alpha_mission'], ''), ('mission', 'markJJJ', p['Alpha_mission'], ''),
+            ('idea', 'markKKK', None, 'Alpha '), ('mission', 'markMMM', None, 'Alpha ')):
+        _say(rg, '/%s %slogging %s' % (command, name, mark), where)
+    marks = ('markIII', 'markJJJ', 'markKKK', 'markMMM')
+    made = [r.entity for cls in (entities.Idea, entities.Mission) for r in rg.read(rows.where, cls)
+            if any(m in r.entity.title + getattr(r.entity, 'text', '') for m in marks)]
+    assert len(made) == 4 and {e.project_id for e in made} == {p['Alpha']}
+    for conversation in (None, p['Beta_mission']):
+        prompt, pkg = _ask(rg, conversation=conversation)
+        assert not [m for m in marks if _has(prompt, pkg, rg, m, p['Alpha'])]
+
+
+def test_remember_and_feedback_naming_a_private_project_belong_to_it(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    _set_private(rg, p['Alpha'])
+    _say(rg, 'remember Alpha logging uses markRRR')
+    _say(rg, '/feedback Alpha logging broke markFFF')
+    said = rg.run(post_message, text='logging was wrong', conversation_id=p['Alpha_mission'])
+    rg.run(K.record_feedback, subject={'kind': 'message', 'id': said['message_id']},
+           signal='correction', text='x', promote={'type': 'LESSON', 'title': 'markVVV'})
+    got = {m: [k.project_id for k in rg.all(entities.KnowledgeItem) if m in k.title]
+           for m in ('markRRR', 'markFFF', 'markVVV')}
+    assert got == {m: [p['Alpha']] for m in got}
+    assert not [c for r in rg.read(rows.where, entities.Message) for c in r.entity.cards
+                if 'all projects' in c.get('says', '')]
+
+
+def test_only_the_switch_among_the_defaults_makes_a_missions_package_stale(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+
+    def current(pid):
+        return rg.read(lambda c: planner.currency(
+            c, rows.get(c, entities.Mission, p['Alpha_mission']).entity, pid))[0]
+
+    def package():
+        return rg.run(lambda tx, *, actor: commands.record_context_package(
+            tx, actor=actor, subject_kind='mission', subject_id=p['Alpha_mission']).id)
+    pid = package()
+    version = rg.read(lambda c: rows.get(c, entities.Project, p['Alpha'])).version
+    rg.run(world.set_project_defaults, project_id=p['Alpha'], expected_version=version,
+           resource_preferences={})
+    assert current(pid)
+    for on in (True, False):
+        pid = package()
+        _set_private(rg, p['Alpha'], on)
+        assert not current(pid)
+
+
+def test_another_projects_package_from_before_the_switch_holds_nothing_of_it(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    pid = rg.run(lambda tx, *, actor: commands.record_context_package(
+        tx, actor=actor, subject_kind='mission', subject_id=p['Beta_mission']).id)
+    _set_private(rg, p['Alpha'])
+
+    def said(c):
+        m = rows.get(c, entities.Mission, p['Beta_mission']).entity
+        pkg = rows.get(c, entities.ContextPackage, pid).entity.to_dict()
+        return json.dumps(pkg) + ' '.join(planner.describe(c, pkg, m)[0])
+    text = rg.read(said)
+    assert 'ruleBBB' in text
+    assert not [x for m in A for x in [m, *_ids_of(rg, m)] if x in text]
+    assert p['Alpha'] not in text

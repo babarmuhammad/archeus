@@ -31,6 +31,12 @@ FACTS = {'r1': {'kind': 'requirement', 'origin': 'explicit', 'text': 'a flag'},
                 'state': 'CONFIRMED'}}
 
 
+@pytest.fixture(autouse=True)
+def no_private_project(monkeypatch):
+    # the fakes here hold no Project rows (fyq1837)
+    monkeypatch.setattr('archeus.core.context.assemble._private', lambda conn: set())
+
+
 def mission():
     return entities.Mission(id=MSN, workspace_id=WS, title='Ship v1',
                             objective='make the release', requirements=REQ,

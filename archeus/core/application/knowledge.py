@@ -14,6 +14,7 @@ from ...infra.eventlog import retention
 from ..domain import entities, ids, instants
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..context import assemble as context
 from . import authorization as A
 from . import calls as C
 from . import grammar
@@ -234,6 +235,11 @@ def feedback_scope(tx, subject):
     if subject.kind == 'knowledge_item':
         k = _load(tx, subject.id).entity
         return k.workspace_id, k.project_id
+    if subject.kind == 'message':
+        row = tx.get(entities.Message, subject.id)
+        own = row and context.own_private(tx.conn, row.entity)
+        if own:
+            return lifecycle.load(tx, entities.Project, own).entity.workspace_id, own
     return ids.GLOBAL_WORKSPACE, None
 
 

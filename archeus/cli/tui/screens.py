@@ -989,7 +989,7 @@ def project_privacy(app, doc, x, pid):
         body = {'idempotency_key': key, 'expected_version': x.get('version'), 'private': not on}
         if v.get('step_up'):
             body['step_up'] = v['step_up']
-        return app.core.post(endpoints.set_project_defaults(pid), body)
+        return app.core.post(endpoints.set_project_private(pid), body)
 
     doc.act('P', 'Turn private off' if on else 'Make private', 'admin', flip, fields=fields,
             disabled=cannot, reread=[endpoints.get_project(pid)], ident='private:' + pid,

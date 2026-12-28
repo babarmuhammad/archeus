@@ -29,7 +29,7 @@ function Write({ project, clear, body, done }: { project: Project; clear?: boole
   );
 }
 
-/** The private switch (fyq1837): the same command as the defaults, with only `private`. */
+/** The private switch (fyq1837). */
 export function ProjectPrivacy({ project }: { project: Project }) {
   const { can } = useMe();
   const on = !!project.private;
@@ -51,7 +51,7 @@ export function ProjectPrivacy({ project }: { project: Project }) {
             scope="admin"
             confirm={on ? 'Turn private off? What is recorded in this project may then be used outside it.' : undefined}
             stepUp
-            run={(key, pin) => api.setProjectDefaults(send(), project.id, { private: !on, expected_version: project.version, idempotency_key: key, step_up: pin })}
+            run={(key, pin) => api.setProjectPrivate(send(), project.id, { private: !on, expected_version: project.version, idempotency_key: key, step_up: pin })}
             sig={String(on)}
             reread={[paths.getProject(project.id)]}
           />

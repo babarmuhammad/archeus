@@ -374,7 +374,9 @@ def currency(conn, mission, package_id):
             return False, 'knowledge item %s it cites became %s (event %d)' % (
                 sid, e.payload.get('to'), e.seq)
         if (mission.project_id is not None and e.project == mission.project_id
-                and e.type in ('project.changed', 'architecture.state_changed')):
+                and (e.type in ('project.changed', 'architecture.state_changed')
+                     or e.type == 'project.defaults_changed'     # of those, the private switch
+                     and 'private' in e.payload.get('fields', ()))):
             return False, 'project %s changed (%s, event %d)' % (mission.project_id, e.type,
                                                                  e.seq)
     return True, 'nothing it rests on changed since event %d' % pkg.as_of_seq

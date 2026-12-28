@@ -57,6 +57,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/projects/{id}/folders/first` | admin | required | — | `SetFirstProjectFolderRequest` | `Project` |
 | POST | `/v1/projects/{id}/hide` | control | required | — | `HideProjectRequest` | `Project` |
 | POST | `/v1/projects/{id}/defaults` | admin | required | — | `SetProjectDefaultsRequest` | `Project` |
+| POST | `/v1/projects/{id}/private` | admin | required | — | `SetProjectPrivateRequest` | `Project` |
 | GET | `/v1/folders` | admin | — | `text` | — | `FolderSuggestions` |
 | POST | `/v1/projects/{id}/constraints` | control | required | — | `DeclareConstraintRequest` | `ConstraintDeclared` |
 | GET | `/v1/world/graph` | observe | — | `focus`, `depth`, `limit` | — | `WorldGraph` |
@@ -3058,7 +3059,17 @@ interface SetProjectDefaultsRequest {
     effort?: string | null;
     permission_mode?: string | null;
   } | null;
-  private?: boolean;
+  expected_version: number | null;
+  idempotency_key: string;
+}
+```
+
+### `SetProjectPrivateRequest`
+
+```ts
+interface SetProjectPrivateRequest {
+  step_up?: string | null;
+  private: boolean;
   expected_version: number | null;
   idempotency_key: string;
 }

@@ -2029,7 +2029,13 @@ export interface SetProjectDefaultsRequest {
     effort?: string | null;
     permission_mode?: string | null;
   } | null;
-  private?: boolean;
+  expected_version: number | null;
+  idempotency_key: string;
+}
+
+export interface SetProjectPrivateRequest {
+  step_up?: string | null;
+  private: boolean;
   expected_version: number | null;
   idempotency_key: string;
 }
@@ -2598,6 +2604,8 @@ export const api = {
     send<Project>('POST', '/v1/projects/' + seg(id) + '/hide', body),
   setProjectDefaults: (send: Send, id: string, body: SetProjectDefaultsRequest) =>
     send<Project>('POST', '/v1/projects/' + seg(id) + '/defaults', body),
+  setProjectPrivate: (send: Send, id: string, body: SetProjectPrivateRequest) =>
+    send<Project>('POST', '/v1/projects/' + seg(id) + '/private', body),
   folderSuggestions: (send: Send, query: { text?: string } = {}) =>
     send<FolderSuggestions>('GET', paths.folderSuggestions(query)),
   declareConstraint: (send: Send, id: string, body: DeclareConstraintRequest) =>

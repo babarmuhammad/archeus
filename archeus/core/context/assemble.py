@@ -133,6 +133,8 @@ def _subject(conn, m, private):
     """The project the conversation is about at message *m*: its thread's mission's,
     else the one private project that *m* (with the turn it answers) is about and
     names alone; else None."""
+    if not private:                 # then what it is about changes nothing
+        return None
     conv = rows.get(conn, entities.Conversation, m.conversation_id)
     if conv is not None and conv.entity.mission_id is not None:
         mission = rows.get(conn, entities.Mission, conv.entity.mission_id)

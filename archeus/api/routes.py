@@ -478,7 +478,6 @@ def set_project_defaults(req):
     kw = {'project_id': req.params['id'], 'expected_version': b['expected_version'],
           'resource_preferences': b.get('resource_preferences'),
           'session_defaults': b.get('session_defaults'),
-          'private': b.get('private'),
           'harnesses': [h['id'] for h in req.api.resources.harnesses()]}
     sd = b.get('session_defaults') or {}
     if sd.get('harness_id') in kw['harnesses']:
@@ -486,6 +485,12 @@ def set_project_defaults(req):
             sd['harness_id'], account_id=sd.get('account_id') or None)
         kw['modes'] = req.api.sessions.modes(sd['harness_id'], kw['models'])
     return _proven(req, lambda pin: req.run(world.set_project_defaults, dict(kw, **pin)))
+
+
+def set_project_private(req):
+    kw = {'project_id': req.params['id'], 'private': req.body['private'],
+          'expected_version': req.body['expected_version']}
+    return _proven(req, lambda pin: req.run(world.set_private, dict(kw, **pin)))
 
 
 def folder_suggestions(req):
@@ -1691,6 +1696,8 @@ ROUTES = (
           schemas.HIDE_PROJECT, 'Project'),
     Route('POST', '/v1/projects/{id}/defaults', set_project_defaults, 'admin', 'required',
           schemas.PROJECT_DEFAULTS, 'Project'),
+    Route('POST', '/v1/projects/{id}/private', set_project_private, 'admin', 'required',
+          schemas.PROJECT_PRIVATE, 'Project'),
     Route('GET', '/v1/folders', folder_suggestions, 'admin', None, None, 'FolderSuggestions'),
     Route('POST', '/v1/projects/{id}/constraints', declare_constraint, 'control', 'required',
           schemas.DECLARE_CONSTRAINT, 'ConstraintDeclared'),
@@ -1950,6 +1957,7 @@ _NAMED = {
         'GET /v1/projects/{id}/claude-md/loaded',
         'POST /v1/projects/{id}/claude-md/restore',
         'POST /v1/missions/{id}/resources', 'POST /v1/projects/{id}/defaults',
+        'POST /v1/projects/{id}/private',
         'POST /v1/opt-ins', 'POST /v1/automations',
         'POST /v1/updates/check', 'POST /v1/updates/{id}/run',
         'POST /v1/disk-cleanup/preview', 'POST /v1/disk-cleanup/apply',
@@ -1972,7 +1980,7 @@ PAIRED_ADMIN = frozenset(tuple(k.split(' ', 1)) for k in (
     'POST /v1/devices/{id}/revoke', 'POST /v1/projects/{id}/folders',
     'POST /v1/projects/{id}/folders/remove', 'POST /v1/projects/{id}/folders/first',
     'GET /v1/repositories/{id}/worktrees/merge', 'POST /v1/repositories/{id}/worktrees/merge',
-    'POST /v1/projects/{id}/defaults',
+    'POST /v1/projects/{id}/defaults', 'POST /v1/projects/{id}/private',
     'POST /v1/resource-policies/{id}', 'POST /v1/missions/{id}/resources',
     'POST /v1/policies/rules', 'POST /v1/policies/rules/{id}/retire',
     'POST /v1/policies/rules/retire-unused', 'POST /v1/policies/profile',

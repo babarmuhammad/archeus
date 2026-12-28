@@ -30,6 +30,12 @@ OK = [{'text': 'works', 'check': 'automatic'}]
 BY_TABLE = {table: cls for cls, table in rows.TABLES.items()}
 
 
+@pytest.fixture(autouse=True)
+def no_private_project(monkeypatch):
+    # the fakes here hold no Project rows (fyq1837)
+    monkeypatch.setattr('archeus.core.context.assemble._private', lambda conn: set())
+
+
 def oid(kind, tag):
     """A fixed, well-formed id of *kind*: a ULID-shaped tail built from *tag*, so the
     ids in these tests (and their pytest ids) stay short and never move."""

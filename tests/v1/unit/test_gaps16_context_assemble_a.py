@@ -17,6 +17,12 @@ from archeus.core.domain import entities, ids
 HELD = '2026-10-30T09:00:00.000Z'
 
 
+@pytest.fixture(autouse=True)
+def no_private_project(monkeypatch):
+    # the fakes here hold no Project rows (fyq1837)
+    monkeypatch.setattr('archeus.core.context.assemble._private', lambda conn: set())
+
+
 def _meeting(id_, project=None, ws='ws', notes=None, held=None, name='Kickoff', version=1,
              created='2026-01-01T00:00:00.000Z'):
     entity = SimpleNamespace(id=id_, name=name, project_id=project, workspace_id=ws,

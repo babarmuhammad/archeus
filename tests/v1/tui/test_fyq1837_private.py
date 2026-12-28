@@ -17,7 +17,7 @@ def test_the_project_page_turns_private_on_and_off():
     assert on['scope'] == 'admin' and not on['fields'] and not on['confirm']
     app.execute(on, {})
     path, body = app.sent.pop()
-    assert path == endpoints.set_project_defaults('prj_1')
+    assert path == endpoints.set_project_private('prj_1')
     assert body['private'] is True and body['expected_version'] == 1
 
     app = _app(PAGE, scopes=('observe', 'control', 'admin'), project=dict(PROJECT, private=True))

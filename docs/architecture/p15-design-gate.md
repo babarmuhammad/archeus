@@ -221,8 +221,8 @@ HTTP layer (the P3.5b structure test stays green).
 Default `observe control approve`; `admin` only when the starter asks for it explicitly (plan §22).
 
 **What a paired admin reaches** (owner Q505, fyq1815). `admin` is asked for by name at
-`POST /v1/devices/pair/start`, which stays local only; nothing raises a device later. Of the 37
-`admin` routes, 17 are local only (`_loopback`) and stay so. The other 20, with what a lost phone
+`POST /v1/devices/pair/start`, which stays local only; nothing raises a device later. Of the 38
+`admin` routes, 17 are local only (`_loopback`) and stay so. The other 21, with what a lost phone
 could do with each:
 
 | Route | Paired admin | A lost phone could |
@@ -233,6 +233,7 @@ could do with each:
 | `POST /v1/projects/{id}/folders/first` | yes (Q496) | change which folder missions and instructions use |
 | `GET`, `POST /v1/repositories/{id}/worktrees/merge` | yes (Q503) | merge a worktree's branch into the branch of the main folder, as one local commit; nothing is pushed |
 | `POST /v1/projects/{id}/defaults` | yes | change the tool, account, model and permission mode new sessions start with (never one that skips permission checks, Q491; one that does not ask needs the PIN) |
+| `POST /v1/projects/{id}/private` | yes | make a project private; turning the switch off needs the PIN |
 | `POST /v1/resource-policies/{id}` | yes | change an account's priority and limits; raising or removing a limit needs the PIN |
 | `POST /v1/missions/{id}/resources` | yes | change a mission's accounts; raising its cost ceiling or workers, or lifting a restriction, needs the PIN |
 | `POST /v1/policies/rules` | yes | with the PIN: allow agents to do more without asking, also what would ask for your PIN |

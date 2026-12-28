@@ -1756,9 +1756,11 @@ PROJECT_DEFAULTS = {'type': 'object', 'properties': {
     'session_defaults': {'type': 'object', 'nullable': True, 'properties': {
         'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S,
         'permission_mode': _S}},
-    'private': {'type': 'boolean'},
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
+PROJECT_PRIVATE = {'type': 'object', 'properties': {
+    'step_up': _PROOF, 'private': {'type': 'boolean'}, 'expected_version': _INT,
+    'idempotency_key': KEY}, 'required': ['private', 'expected_version', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {
     'expected_version': {'type': 'integer'}, 'only_entry': {'type': 'boolean'},
     'idempotency_key': KEY},
