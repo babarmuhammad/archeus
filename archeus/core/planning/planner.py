@@ -20,7 +20,7 @@ Nothing here writes, spawns, routes, authorises, executes or verifies.
 
 from ...infra.db import rows
 from ...infra.eventlog import outbox
-from ..context.assemble import CHALLENGEABLE
+from ..context.assemble import CHALLENGEABLE, withheld
 from ..domain import entities
 from ..domain.actions import ACTION_CLASSES
 from ..homes import scrub_shape
@@ -134,6 +134,8 @@ def describe(conn, pkg, mission, scrub=None):
         kind, f = ref['kind'], dict(ref)
         if kind == 'knowledge_item':
             k = rows.get(conn, entities.KnowledgeItem, ref['id']).entity
+            if withheld(conn, mission.project_id, k):    # a package from before the switch
+                continue
             f.update(state=k.state, ktype=k.type)
             label, text = '%s %s' % (k.type, k.state), '%s. %s' % (k.title, k.text or '')
         elif kind == 'project':

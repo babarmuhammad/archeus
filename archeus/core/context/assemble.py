@@ -154,6 +154,14 @@ def own_private(conn, message):
     return subject if subject in private else None
 
 
+def withheld(conn, project_id, item):
+    """Whether the switch, perhaps set after the package was recorded, keeps the
+    knowledge *item* from work of *project_id*."""
+    own = getattr(item, 'project_id', None)
+    return own != project_id and not _reaches(_private(conn), project_id, own,
+                                              item.origin == 'explicit')
+
+
 def may_see(conn, message, other):
     """Whether what was said in *other* may be in the context of *message*."""
     private = _private(conn)
@@ -164,7 +172,7 @@ def may_see(conn, message, other):
 # ── gather: one read snapshot ──────────────────────────────────────────────
 
 def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_of_at=None,
-               subject=None):
+               subject=None, private=()):
     """In-scope knowledge. For a message (P7) the scope is the workspace: its
     global items at L4, and every project's CONFIRMED deciding items and
     preferences at L2 (a request may be about any project; relevance and the
@@ -175,7 +183,6 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
     every = rows.where(conn, entities.KnowledgeItem)
     superseding = {r.entity.supersedes_id: r.entity.id for r in every
                    if r.entity.supersedes_id and r.entity.state == 'CONFIRMED'}
-    private = _private(conn)
     for r in every:
         k = r.entity
         if not _reaches(private, subject if message else project_id, k.project_id,
@@ -448,7 +455,7 @@ def gather(conn, subject_kind, subject_id, homes=None):
         _message(conn, mrow, cands, missing, workspace_id, private, subject)
         _meetings(conn, workspace_id, None, cands)
         _knowledge(conn, workspace_id, None, cands, excluded, message=True,
-                   as_of_at=as_of_at, subject=subject)
+                   as_of_at=as_of_at, subject=subject, private=private)
         return {'workspace_id': workspace_id, 'project_id': None, 'query': query,
                 'as_of_seq': as_of_seq, 'as_of_at': as_of_at, 'candidates': cands,
                 'excluded': excluded, 'missing_information': missing}
@@ -463,7 +470,8 @@ def gather(conn, subject_kind, subject_id, homes=None):
         _project(conn, project_id, cands, missing)
         _history(conn, project_id, subject_id, as_of_at, cands, homes)
     _meetings(conn, workspace_id, project_id, cands)
-    _knowledge(conn, workspace_id, project_id, cands, excluded, as_of_at=as_of_at)
+    _knowledge(conn, workspace_id, project_id, cands, excluded, as_of_at=as_of_at,
+               private=_private(conn))
     return {'workspace_id': workspace_id, 'project_id': project_id, 'query': query,
             'as_of_seq': as_of_seq, 'as_of_at': as_of_at, 'candidates': cands,
             'excluded': excluded, 'missing_information': missing}
@@ -656,14 +664,12 @@ def memory_text(conn, package_id, homes, cut=None):
     pkg = rows.get(conn, entities.ContextPackage, package_id)
     entries = []                                    # (item id, rendered line), package order
     now = datetime.now(timezone.utc).isoformat()
-    private = _private(conn)        # asked again: the switch may be newer than the package
     for it in pkg.entity.items if pkg is not None else ():
         k = (rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
              if it['ref']['kind'] == 'knowledge_item' else None)
         if (k is not None and k.entity.state == 'CONFIRMED'
                 and not _elapsed(k.entity.valid_until, now)
-                and _reaches(private, pkg.entity.project_id, k.entity.project_id,
-                             k.entity.origin == 'explicit')):
+                and not withheld(conn, getattr(pkg.entity, 'project_id', None), k.entity)):
             entries.append((it['ref']['id'], '- %s %s: %s%s' % (
                 k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it))))
     if not entries:

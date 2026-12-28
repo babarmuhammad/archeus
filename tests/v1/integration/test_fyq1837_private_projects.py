@@ -12,6 +12,7 @@ from archeus.core.context import assemble
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
+from archeus.core.planning import planner
 from archeus.core.world import inspection
 from archeus.infra.db import rows
 from v1.integration.test_intent import brain, make  # noqa: F401 (fixture)
@@ -181,6 +182,39 @@ def test_a_missions_package_takes_nothing_across_either_way(make, tmp_path):  # 
     mine, theirs = of(p['Alpha_mission'])[0], of(p['Beta_mission'])[0]
     assert typed in mine and untyped not in mine
     assert typed in theirs and untyped in theirs
+
+
+def test_the_planner_drops_what_a_package_from_before_the_switch_holds(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+
+    def put(tx, *, actor):
+        return commands.record_context_package(tx, actor=actor, subject_kind='mission',
+                                               subject_id=p['Alpha_mission']).id
+    pid = rg.run(put)
+
+    def lines(c):
+        m = rows.get(c, entities.Mission, p['Alpha_mission']).entity
+        return ' '.join(planner.describe(c, rows.get(c, entities.ContextPackage, pid).entity.to_dict(),
+                                         m)[0])
+    assert 'learnedLLL' in rg.read(lines)
+    _set_private(rg, p['Alpha'])
+    said = rg.read(lines)
+    assert 'learnedLLL' not in said and 'typedGGG' in said and 'ruleAAA' in said
+
+
+def test_a_question_about_a_private_project_is_not_quoted_into_another(make, tmp_path):  # noqa: F811
+    first, here, there = 'Redo Alpha logging.', 'The web one.', 'Make it like Beta.'
+    ask = {'kind': 'new_work', 'title': 'Redo logging', 'objective': 'Redo it.',
+           'ambiguities': [{'question': 'secretQQQ or the web?', 'material': True}]}
+    rg, p = _chat(make, tmp_path, (first, ask), (here, ANSWER), (there, ANSWER))
+    _set_private(rg, p['Alpha'])
+    posted = rg.run(post_message, text=first)
+    rg.settle()
+    asked = rg.read(queries.reply_to, posted['message_id'])['id']
+    prompt, _ = _ask(rg, here, in_reply_to=asked)
+    assert 'secretQQQ' in prompt                    # still about Alpha alone
+    prompt, _ = _ask(rg, there, in_reply_to=asked)
+    assert 'secretQQQ' not in prompt
 
 
 def test_the_execution_prompt_follows_the_switch_set_after_the_package(x):  # noqa: F811
