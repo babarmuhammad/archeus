@@ -43,11 +43,11 @@ def test_vocabulary_covers_130_states_once_and_pins_totals():
                 for state in names.split()]
     pairs = [(m, s) for m, s, _ in declared]
     expected = {(m, s) for m in (*states.MACHINES, *states.STATE_SETS) for s in states.states(m)}
-    assert len(pairs) == len(set(pairs)) == len(expected) == 131
+    assert len(pairs) == len(set(pairs)) == len(expected) == 145
     assert set(pairs) == expected
     assert Counter(a for _, _, a in declared) == {
-        'INTENDED': 29, 'RECORDED': 47, 'SUSPENDED': 16, 'MAY-HAVE-TAKEN-EFFECT': 12,
-        'AUTHORIZED': 9, 'UNCERTAIN': 5, 'RECONCILED': 5, 'UNKNOWN': 5, 'NONE': 3}
+        'INTENDED': 30, 'RECORDED': 55, 'SUSPENDED': 16, 'MAY-HAVE-TAKEN-EFFECT': 16,
+        'AUTHORIZED': 10, 'UNCERTAIN': 5, 'RECONCILED': 5, 'UNKNOWN': 5, 'NONE': 3}
     assert set(replay.ANSWER) == set(a for _, _, a in declared) - {'UNKNOWN'}
     assert len(replay.ANSWER) == 8
     assert replay.category('execution', 'ENDED_REJECTED') == 'RECORDED'

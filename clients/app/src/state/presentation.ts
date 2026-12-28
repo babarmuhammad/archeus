@@ -179,6 +179,22 @@ export const PRESENTATION: Record<string, Record<string, string>> = {
     "RETRACTED": "inactive",
     "SUPERSEDED": "inactive"
   },
+  "migration": {
+    "CUTOVER_APPROVED": "approved",
+    "CUT_OVER": "done",
+    "DRY_RUN": "active",
+    "DRY_RUN_FAILED": "failed",
+    "DRY_RUN_PASSED": "done",
+    "FAILED": "failed",
+    "IMPORTED": "neutral",
+    "IMPORTING": "active",
+    "PLANNED": "neutral",
+    "ROLLED_BACK": "inactive",
+    "SNAPSHOTTED": "done",
+    "SNAPSHOTTING": "active",
+    "VERIFIED": "done",
+    "VERIFYING": "verifying"
+  },
   "mission": {
     "APPROVAL_REQUIRED": "needs_you",
     "APPROVED": "approved",
@@ -344,6 +360,22 @@ export const LABELS: Record<string, Record<string, string>> = {
     "SUPERSEDED": "Superseded",
     "RETRACTED": "Retracted",
     "EXPIRED": "Expired"
+  },
+  "migration": {
+    "PLANNED": "Planned",
+    "SNAPSHOTTING": "Snapshotting",
+    "SNAPSHOTTED": "Snapshotted",
+    "DRY_RUN": "Dry run",
+    "DRY_RUN_PASSED": "Dry run passed",
+    "DRY_RUN_FAILED": "Dry run failed",
+    "IMPORTING": "Importing",
+    "IMPORTED": "Imported",
+    "VERIFYING": "Verifying",
+    "VERIFIED": "Verified",
+    "FAILED": "Failed",
+    "CUTOVER_APPROVED": "Cutover approved",
+    "CUT_OVER": "Cut over",
+    "ROLLED_BACK": "Rolled back"
   },
   "mission": {
     "CREATED": "Created",
@@ -673,6 +705,48 @@ export const TRIGGERS: Record<string, Record<string, string[]>> = {
       "revalidated"
     ]
   },
+  "migration": {
+    "CUTOVER_APPROVED": [
+      "cut_over"
+    ],
+    "CUT_OVER": [
+      "rolled_back"
+    ],
+    "DRY_RUN": [
+      "dry_run_failed",
+      "dry_run_passed"
+    ],
+    "DRY_RUN_PASSED": [
+      "import_started"
+    ],
+    "FAILED": [
+      "rolled_back"
+    ],
+    "IMPORTED": [
+      "rolled_back",
+      "verification_started"
+    ],
+    "IMPORTING": [
+      "import_finished"
+    ],
+    "PLANNED": [
+      "snapshot_started"
+    ],
+    "SNAPSHOTTED": [
+      "dry_run_started"
+    ],
+    "SNAPSHOTTING": [
+      "sources_recorded"
+    ],
+    "VERIFIED": [
+      "cutover_approved",
+      "rolled_back"
+    ],
+    "VERIFYING": [
+      "verification_failed",
+      "verification_passed"
+    ]
+  },
   "mission": {
     "APPROVAL_REQUIRED": [
       "approve",
@@ -864,6 +938,7 @@ export const ID_KINDS: Record<string, string> = {
   "idn": "identity",
   "int": "intent",
   "kno": "knowledge_item",
+  "mig": "migration_run",
   "msg": "message",
   "msn": "mission",
   "mtg": "meeting",
@@ -882,8 +957,10 @@ export const ID_KINDS: Record<string, string> = {
   "rev": "review",
   "rin": "repository_inspection",
   "rpo": "resource_policy",
+  "rsr": "run_source",
   "rte": "route_decision",
   "ses": "session",
+  "src": "source_record",
   "sys": "system",
   "tsk": "task",
   "ulg": "usage_ledger",

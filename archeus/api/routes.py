@@ -67,6 +67,7 @@ from ..core.application import calls as own_calls
 from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, hooklist, live, loadable, optins, sessions
 from ..core.application import instructions, reviews, updates, verification
+from ..core.application import legacy as legacy_history
 from ..core.application.public import public_context, public_output, system_value
 from ..core.context import assemble as context
 from ..core.knowledge import ingest
@@ -79,6 +80,8 @@ from ..core.world import merge as worktree_merge
 from ..core.world import worktrees
 from ..core.domain import entities, ids
 from ..infra.artifacts import store as artifacts
+from ..legacy import inventory as legacy_inventory
+from ..legacy import records as legacy_records
 from ..infra.eventlog import outbox
 from . import auth, presence, schemas
 from .schemas import Invalid
@@ -939,6 +942,36 @@ def apply_disk_cleanup(req):
     return 200, req.api.cleanup.remove(_device(req), req.body['preview_id'], req.body['groups'])
 
 
+def import_records(req):
+    """`migrate import --records-only` (P22-H step H3): Core reads the snapshot from its own
+    store. This computer only (Q507): `_loopback`, and a paired device keeps no `admin` here."""
+    _loopback(req)
+    try:
+        run, batches = legacy_history.prepare(req.body['snapshot'], req.api.version)
+    except legacy_inventory.Refused:
+        raise Refused(404, 'snapshot_not_found') from None
+    except legacy_records.Damaged as e:
+        raise Refused(409, 'snapshot_damaged', {'why': str(e)}) from None
+    state = req.run(legacy_history.start_run, {'run': run}, keyed=False)['state']
+    already, added = state != 'SNAPSHOTTING', 0
+    if not already:
+        for batch in batches:       # one command each: the writer is free in between
+            added += req.run(legacy_history.record_sources,
+                             {'run_id': run['id'], 'batch': batch}, keyed=False)['added']
+        state = req.run(legacy_history.finish_run, {'run_id': run['id']})['state']
+    return 200, {'id': run['id'], 'state': state, 'snapshot_id': run['snapshot_id'],
+                 'records': run['records'], 'added': added, 'already': already}
+
+
+def migration_report(req):
+    _loopback(req)
+    with req.api.db.read() as conn:
+        try:
+            return 200, legacy_history.report(conn, req.params['id'])
+        except errors.NotFound:
+            raise Refused(404, 'run_not_found') from None
+
+
 def list_models(req):
     with req.api.db.read() as conn:
         return 200, req.api.resources.models(conn, _read_homes(req, conn))
@@ -1758,6 +1791,9 @@ ROUTES = (
           'DiskPreview'),
     Route('POST', '/v1/disk-cleanup/apply', apply_disk_cleanup, 'admin', 'required',
           schemas.APPLY_DISK_CLEANUP, 'DiskResult'),
+    Route('POST', '/v1/migrations', import_records, 'admin', 'required', schemas.IMPORT_RECORDS,
+          'MigrationRecorded'),
+    Route('GET', '/v1/migrations/{id}', migration_report, 'admin', None, None, 'MigrationReport'),
     Route('POST', '/v1/accounts', register_account, 'admin', 'required',
           schemas.REGISTER_ACCOUNT, 'Account'),
     Route('POST', '/v1/accounts/{id}/state', set_account_state, 'admin', 'required',
@@ -1915,6 +1951,7 @@ _NAMED = {
     # presentation state, monotone and replayable (p15-design-gate D18)
     'ordinary': ('POST /v1/digest/ack',),
     'privileged': (
+        'POST /v1/migrations', 'GET /v1/migrations/{id}',
         'POST /v1/missions', 'POST /v1/missions/{id}/pause', 'POST /v1/missions/{id}/resume',
         'POST /v1/missions/{id}/start',
         'POST /v1/missions/pause-all', 'POST /v1/missions/resume-all',

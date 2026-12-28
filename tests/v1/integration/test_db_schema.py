@@ -133,7 +133,7 @@ def test_only_two_modules_open_sqlite_and_only_writer_commands_write_sql():
 
 def test_a_fresh_database_reaches_the_current_schema(db):
     with db.read() as r:
-        assert migrate.version(r) == migrate.migrations()[-1][0] == 20
+        assert migrate.version(r) == migrate.migrations()[-1][0] == 21
         tables = {x[0] for x in r.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {'principals', 'devices', 'tokens', 'missions', 'events', 'consumer_cursors',
             'consumer_effects', 'idempotency_keys',
@@ -145,7 +145,7 @@ def test_a_fresh_database_reaches_the_current_schema(db):
             'policy_rules', 'policy_decisions', 'approvals',
             'accounts', 'resource_policies', 'usage_snapshots',
             'sessions', 'checkpoints', 'pause_batches', 'opt_ins', 'artifact_records',
-            'metrics_daily'} <= tables
+            'metrics_daily', 'migration_runs', 'source_records', 'run_sources'} <= tables
 
 
 def test_0016_drops_the_idempotency_rows_whose_hash_covered_a_pin(tmp_path):

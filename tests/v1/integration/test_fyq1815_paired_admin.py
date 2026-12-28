@@ -33,6 +33,7 @@ REFUSED = {
     'POST /v1/projects/{id}/claude-md', 'POST /v1/projects/{id}/claude-md/restore',
     'GET /v1/opt-ins/hooks', 'POST /v1/disk-cleanup/apply', 'POST /v1/sessions/{id}/delete',
     'POST /v1/opt-ins', 'POST /v1/accounts/{id}/state', 'POST /v1/provider-terms/{id}',
+    'POST /v1/migrations', 'GET /v1/migrations/{id}',
 }
 ADMIN = {'%s %s' % (r.method, r.path): r for r in routes.ROUTES if r.scope == 'admin'}
 

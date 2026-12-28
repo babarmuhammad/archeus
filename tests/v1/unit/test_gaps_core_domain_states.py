@@ -51,7 +51,7 @@ INITIAL = {
     'automation_run': 'CLAIMED', 'account_health': 'UNVERIFIED',
     'repository_inspection': 'SCHEDULED', 'architecture': 'UNKNOWN',
     'knowledge_item': 'CANDIDATE', 'device': 'PAIRING', 'execution_node': 'ONLINE',
-    'integration': 'PENDING',
+    'integration': 'PENDING', 'migration': 'PLANNED',
 }
 
 TERMINAL = {
@@ -68,6 +68,7 @@ TERMINAL = {
     'account_health': set(), 'repository_inspection': {'COMPLETED'}, 'architecture': set(),
     'knowledge_item': {'SUPERSEDED', 'RETRACTED'}, 'device': {'REVOKED'},
     'execution_node': set(), 'integration': {'MERGED', 'ABANDONED'},
+    'migration': {'DRY_RUN_FAILED', 'ROLLED_BACK'},
 }
 
 #: The guard table as the writer sees it: (machine, trigger) -> guarded. A name
@@ -177,7 +178,7 @@ def test_no_guard_is_lost_by_a_typo_in_the_guard_table():
     assert set(states.MACHINES) - set(states._GUARDED) == {
         'idea', 'task', 'execution', 'session', 'verification', 'review', 'automation',
         'automation_run', 'account_health', 'repository_inspection', 'knowledge_item',
-        'device', 'execution_node'}
+        'device', 'execution_node', 'migration'}
 
 
 def test_the_denial_edges_are_guarded_and_stay_reachable():
@@ -340,7 +341,7 @@ def test_only_the_pairing_code_can_be_ended_by_a_trigger():
         ('device', 'PAIRING', states.END, 'code_expired', None)]
     assert all(r[3] is None for r in to_end if r[0] != 'device')
     assert sum(1 for r in to_end if r[3] is None) == sum(len(states.terminal(m))
-                                                         for m in states.MACHINES) == 35
+                                                         for m in states.MACHINES) == 37
     # the terminal states are exactly the sources of those unlabelled edges
     for machine in states.MACHINES:
         assert states.terminal(machine) == {f for f, to, t, _g in states.edges(machine)

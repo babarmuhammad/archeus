@@ -44,7 +44,7 @@ MACHINES = (
     'idea', 'mission', 'plan', 'task', 'execution', 'session', 'approval', 'verification',
     'review', 'automation', 'automation_run', 'account_health',
     'repository_inspection', 'architecture', 'knowledge_item', 'device',
-    'execution_node', 'integration',
+    'execution_node', 'integration', 'migration',
 )
 
 _S, _E = START, END
@@ -368,6 +368,28 @@ _EDGES = {
         ('CONFLICT', 'ABANDONED', 'user_abandons'),
         ('MERGED', _E, None),
         ('ABANDONED', _E, None),
+    ),
+    # legacy-context-migration §6: one run over one snapshot of the old app
+    'migration': (
+        (_S, 'PLANNED', None),
+        ('PLANNED', 'SNAPSHOTTING', 'snapshot_started'),
+        ('SNAPSHOTTING', 'SNAPSHOTTED', 'sources_recorded'),
+        ('SNAPSHOTTED', 'DRY_RUN', 'dry_run_started'),
+        ('DRY_RUN', 'DRY_RUN_PASSED', 'dry_run_passed'),
+        ('DRY_RUN', 'DRY_RUN_FAILED', 'dry_run_failed'),
+        ('DRY_RUN_PASSED', 'IMPORTING', 'import_started'),
+        ('IMPORTING', 'IMPORTED', 'import_finished'),
+        ('IMPORTED', 'VERIFYING', 'verification_started'),
+        ('VERIFYING', 'VERIFIED', 'verification_passed'),
+        ('VERIFYING', 'FAILED', 'verification_failed'),
+        ('VERIFIED', 'CUTOVER_APPROVED', 'cutover_approved'),
+        ('CUTOVER_APPROVED', 'CUT_OVER', 'cut_over'),
+        ('IMPORTED', 'ROLLED_BACK', 'rolled_back'),
+        ('VERIFIED', 'ROLLED_BACK', 'rolled_back'),
+        ('FAILED', 'ROLLED_BACK', 'rolled_back'),
+        ('CUT_OVER', 'ROLLED_BACK', 'rolled_back'),
+        ('DRY_RUN_FAILED', _E, None),
+        ('ROLLED_BACK', _E, None),
     ),
 }
 

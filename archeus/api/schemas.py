@@ -903,6 +903,30 @@ TYPES = {
         'conversations': {'type': 'array', 'items': {'ref': 'DiskConversation'}}},
         'required': ['account', 'days', 'days_from', 'skipped', 'linked', 'caches',
                      'conversations']},
+    'MigrationRecorded': {'type': 'object', 'properties': {
+        'id': {'type': 'string'}, 'state': {'type': 'string', 'enum': list(states.states('migration'))},
+        'snapshot_id': {'type': 'string'}, 'records': {'type': 'integer'},
+        'added': {'type': 'integer'}, 'already': {'type': 'boolean'}},
+        'required': ['id', 'state', 'snapshot_id', 'records', 'added', 'already']},
+    'MigrationReport': {'type': 'object', 'properties': {
+        'id': {'type': 'string'}, 'state': {'type': 'string', 'enum': list(states.states('migration'))},
+        'snapshot_id': {'type': 'string'}, 'extracted_at': {'type': 'string'},
+        'tool_version': {'type': 'string'}, 'records': {'type': 'integer'},
+        'kinds': {'type': 'object', 'open': True, 'properties': {}},
+        'folders': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'folder': {'type': 'string'},
+            'counts': {'type': 'object', 'open': True, 'properties': {}}},
+            'required': ['folder', 'counts']}},
+        'notes': {'type': 'array', 'nullable': True, 'items': {'type': 'string'}},
+        'unread': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'folder': {'type': 'string'}, 'path': {'type': 'string'},
+            'parsed': {'type': 'string'}}, 'required': ['folder', 'path', 'parsed']}},
+        'left_out': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'folder': {'type': 'string'}, 'path': {'type': 'string'},
+            'classification': {'type': 'string'}, 'reason': {'type': 'string'}},
+            'required': ['folder', 'path', 'classification', 'reason']}}},
+        'required': ['id', 'state', 'snapshot_id', 'extracted_at', 'tool_version', 'records',
+                     'kinds', 'folders', 'notes', 'unread', 'left_out']},
     'DiskPreview': {'type': 'object', 'properties': {
         'state': {'type': 'string', 'enum': ['ready', 'running', 'removing']},
         'preview_id': {'type': 'string', 'nullable': True},
@@ -1761,6 +1785,9 @@ DELETE_SESSION = {'type': 'object', 'properties': {
     'expected_version': {'type': 'integer'}, 'only_entry': {'type': 'boolean'},
     'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
+IMPORT_RECORDS = {'type': 'object', 'properties': {
+    'snapshot': {'type': 'string', 'maxLength': 64}, 'idempotency_key': KEY},
+    'required': ['snapshot', 'idempotency_key']}
 APPLY_DISK_CLEANUP = {'type': 'object', 'properties': {
     'preview_id': _S,
     'groups': {'type': 'array', 'maxItems': 2,

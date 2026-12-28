@@ -177,6 +177,9 @@ export const RULES: Record<string, string[]> = {
   ],
   "execution_node": [],
   "model": [],
+  "migration_run": [
+    "/v1/migrations/{id}"
+  ],
   "pause_batch": [
     "/v1/status**"
   ]

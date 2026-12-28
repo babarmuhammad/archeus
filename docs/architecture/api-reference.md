@@ -94,6 +94,8 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/updates/{id}/run` | admin | — | — | `RunUpdateRequest` | `UpdateOpened` |
 | POST | `/v1/disk-cleanup/preview` | control | — | — | `PreviewDiskCleanupRequest` | `DiskPreview` |
 | POST | `/v1/disk-cleanup/apply` | admin | required | — | `ApplyDiskCleanupRequest` | `DiskResult` |
+| POST | `/v1/migrations` | admin | required | — | `ImportRecordsRequest` | `MigrationRecorded` |
+| GET | `/v1/migrations/{id}` | admin | — | — | — | `MigrationReport` |
 | POST | `/v1/accounts` | admin | required | — | `RegisterAccountRequest` | `Account` |
 | POST | `/v1/accounts/{id}/state` | admin | required | — | `SetAccountStateRequest` | `Account` |
 | POST | `/v1/accounts/{id}/sign-in` | admin | — | — | `SignInAccountRequest` | `SignInOpened` |
@@ -1486,6 +1488,53 @@ interface MetricsDaily {
       [field: string]: unknown;
     };
   }>;
+}
+```
+
+### `MigrationRecorded`
+
+```ts
+interface MigrationRecorded {
+  id: string;
+  state: 'PLANNED' | 'SNAPSHOTTING' | 'SNAPSHOTTED' | 'DRY_RUN' | 'DRY_RUN_PASSED' | 'DRY_RUN_FAILED' | 'IMPORTING' | 'IMPORTED' | 'VERIFYING' | 'VERIFIED' | 'FAILED' | 'CUTOVER_APPROVED' | 'CUT_OVER' | 'ROLLED_BACK';
+  snapshot_id: string;
+  records: number;
+  added: number;
+  already: boolean;
+}
+```
+
+### `MigrationReport`
+
+```ts
+interface MigrationReport {
+  id: string;
+  state: 'PLANNED' | 'SNAPSHOTTING' | 'SNAPSHOTTED' | 'DRY_RUN' | 'DRY_RUN_PASSED' | 'DRY_RUN_FAILED' | 'IMPORTING' | 'IMPORTED' | 'VERIFYING' | 'VERIFIED' | 'FAILED' | 'CUTOVER_APPROVED' | 'CUT_OVER' | 'ROLLED_BACK';
+  snapshot_id: string;
+  extracted_at: string;
+  tool_version: string;
+  records: number;
+  kinds: {
+    [field: string]: unknown;
+  };
+  folders: {
+    folder: string;
+    counts: {
+      [field: string]: unknown;
+    };
+  }[];
+  notes: string[] | null;
+  unread: {
+    folder: string;
+    path: string;
+    parsed: string;
+  }[];
+  left_out: {
+    folder: string;
+    path: string;
+    classification: string;
+    reason: string;
+  }[];
 }
 ```
 
@@ -3249,6 +3298,15 @@ interface PreviewDiskCleanupRequest {
 interface ApplyDiskCleanupRequest {
   preview_id: string | null;
   groups: Array<'caches' | 'conversations'>;
+  idempotency_key: string;
+}
+```
+
+### `ImportRecordsRequest`
+
+```ts
+interface ImportRecordsRequest {
+  snapshot: string;
   idempotency_key: string;
 }
 ```

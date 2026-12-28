@@ -614,7 +614,7 @@ class KnowledgeItem(Entity):
               'origin': 'str', 'project_id': 'str', 'supersedes_id': 'str', 'state': 'str',
               'constraint': 'dict', 'source_kind': 'str', 'observed_at': 'str',
               'route_decision_id': 'str', 'context_package_id': 'str', 'valid_until': 'str',
-              'superseded_by_id': 'str', 'purged': 'bool'}
+              'superseded_by_id': 'str', 'purged': 'bool', 'pinned': 'bool'}
     id: str
     workspace_id: str
     type: str
@@ -638,6 +638,7 @@ class KnowledgeItem(Entity):
     superseded_by_id: str = None
     anchors: tuple = ()
     purged: bool = False
+    pinned: bool = False        # no decay (legacy-context-migration: a pinned lesson)
 
     def _check(self):
         if self.source_kind is not None and self.source_kind not in SOURCE_KINDS:
@@ -2348,6 +2349,80 @@ class AutomationRun(Entity):
     reason: str = None
     mission_id: str = None
     state: str = None
+
+
+@entity
+class MigrationRun(Entity):
+    """One run over one snapshot of the old app (legacy-context-migration §6). Its
+    id is derived from the snapshot's, so the same snapshot is the same run."""
+    _ID = 'migration_run'
+    _STATE = ('state', 'migration')
+    _TEXT = ('tool_version', 'extracted_at')
+    _NONNEG = ('records', 'schema_version')
+    _TYPED = {'id': 'str', 'snapshot_id': 'str', 'manifest_sha': 'str', 'extracted_at': 'str',
+              'tool_version': 'str', 'schema_version': 'int', 'records': 'int', 'state': 'str'}
+    id: str
+    snapshot_id: str            # the manifest's own id, without the time it was taken
+    manifest_sha: str           # the artifact the manifest was read from
+    extracted_at: str
+    tool_version: str
+    schema_version: int
+    records: int                # how many source records the snapshot gives
+    state: str = None
+
+    def _check(self):
+        if not (_hex64(self.snapshot_id) and _hex64(self.manifest_sha)):
+            raise ValueError('MigrationRun names its snapshot and manifest by sha256')
+
+
+@entity
+class SourceRecord(Entity):
+    """One file, or one logical record inside it, as a snapshot kept it (§8, §9):
+    hashes and places, never the content. Only what does not depend on a run, so two
+    snapshots share the record of what did not change. Immutable."""
+    _ID = 'source_record'
+    _TEXT = ('source_kind', 'record_kind', 'path', 'classification')
+    _FROZEN = FROZEN_ALL
+    _TYPED = {'id': 'str', 'source_kind': 'str', 'folder': 'str', 'path': 'str', 'store': 'str',
+              'record_kind': 'str', 'record_key': 'str', 'category': 'str', 'format': 'str',
+              'classification': 'str', 'status': 'str', 'reason': 'str', 'sha256': 'str',
+              'blob': 'str', 'size': 'int', 'redacted': 'list', 'encoding': 'str',
+              'parsed': 'str', 'observed_at': 'str'}
+    id: str
+    source_kind: str
+    folder: str                 # the root it was found under, as shown (scrubbed)
+    path: str
+    store: str
+    record_kind: str            # file, entity, relation, lesson, worklog-entry
+    classification: str
+    status: str
+    record_key: str = ''
+    category: str = None
+    format: str = None
+    reason: str = None
+    sha256: str = None          # of the record's own source bytes, where it may be told
+    blob: str = None            # the stored copy, when there is one
+    size: int = None
+    redacted: tuple = ()
+    encoding: str = None
+    parsed: str = None
+    observed_at: str = None     # the old record's own time, never the import's
+
+
+@entity
+class RunSource(Entity):
+    """That a run's snapshot holds a source record, and what was true of it there."""
+    _ID = 'run_source'
+    _REFS = {'run_id': 'migration_run', 'source_id': 'source_record'}
+    _FROZEN = FROZEN_ALL
+    _TYPED = {'id': 'str', 'run_id': 'str', 'source_id': 'str', 'at': 'str', 'mtime_ns': 'int',
+              'file_sha256': 'str'}
+    id: str
+    run_id: str
+    source_id: str
+    at: str = ''                # the record's place inside its file
+    mtime_ns: int = None
+    file_sha256: str = None     # of the file that held it
 
 
 #: Every entity class, for the tests that walk them all. `Event` is in events.py.

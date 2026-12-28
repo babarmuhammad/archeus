@@ -87,6 +87,12 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus migrate diff <a> <b>
                                 what two snapshots hold, per file: unchanged, changed,
                                 new, gone, or not compared (nothing hashed it)
+       archeus migrate import --records-only <snapshot>
+                                have Core record a snapshot's sources as a run (no
+                                knowledge is made yet); run it again to finish one
+                                that stopped
+       archeus migrate report <run>
+                                what a run holds, from where, and what was left out
        archeus terms            the provider-terms answers
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
@@ -312,12 +318,14 @@ def _core_args(args):
 
 
 def _migrate_args(args):
-    """('report', sha), ('diff', (a, b)) or ('inventory' | 'snapshot', home, projects),
-    else None."""
+    """('report', sha or run), ('diff', (a, b)), ('import', sha) or
+    ('inventory' | 'snapshot', home, projects), else None."""
     if args[:1] == ['report'] and len(args) == 2:
         return 'report', args[1]
     if args[:1] == ['diff'] and len(args) == 3:
         return 'diff', args[1:]
+    if args[:2] == ['import', '--records-only'] and len(args) == 3:
+        return 'import', args[2]
     pairs = list(zip(args[1::2], args[2::2]))
     homes = [v for k, v in pairs if k == '--home']
     projects = [v for k, v in pairs if k == '--project']
@@ -331,6 +339,9 @@ def _migrate_args(args):
 def migrate(what, where, projects=()):
     from ..infra.artifacts import store
     from ..legacy import inventory, snapshot
+    from ..core.domain import ids
+    if what == 'import' or what == 'report' and ids.is_id(where, 'migration_run'):
+        return _migration_run(what, where)
     try:
         if what == 'report':
             try:
@@ -359,6 +370,51 @@ def migrate(what, where, projects=()):
               file=sys.stderr)
         return 2
     print('\n'.join(lines))
+    return 0
+
+
+def _migration_run(what, where):
+    """The two steps that are Core's: recording a snapshot's sources and reading a run."""
+    from ..core.domain import ids
+    from .tui.view import clean
+    info = _running()
+    if info is None:
+        return 1
+    def unfinished(r):
+        # the wait ended, the answer was cut off, or one command waited too long
+        if r['code'] == 'busy' or r['code'] == 'network' and r['detail'].get('answered'):
+            return ('No full answer from Core: the recording may still be going on there. Run '
+                    'the same command again, it adds only what is missing.')
+
+    if what == 'import':
+        out = _get(info, 'POST', endpoints.import_records(),
+                   {'snapshot': where, 'idempotency_key': ids.new_ulid()}, say=unfinished)
+    else:
+        out = _get(info, 'GET', endpoints.migration_report(where))
+    if out is None:
+        return 2
+    if what == 'import':
+        print('run %s: %s, %d source records, %s' % (
+            out['id'], out['state'], out['records'],
+            'already recorded, nothing added' if out['already'] else
+            '%d added' % out['added']))
+        return 0
+    print('run %s: %s, %d source records from snapshot %s' % (
+        out['id'], out['state'], out['records'], out['snapshot_id']))
+    print(', '.join('%s %d' % k for k in sorted(out['kinds'].items())))
+    for f in out['folders']:
+        print(clean('%s  %s' % (f['folder'], ', '.join(
+            '%s %d' % c for c in sorted(f['counts'].items())))))
+    for x in out['left_out']:
+        print(clean('%s: %s/%s  %s' % (x['classification'], x['folder'], x['path'], x['reason'])))
+    for x in out['unread']:
+        print(clean('copied whole, %s: %s/%s  no single record was taken out of it'
+                    % (x['parsed'], x['folder'], x['path'])))
+    if out['notes'] is None:
+        print('the notes of the snapshot cannot be read: its manifest is gone from the store '
+              'or altered')
+    for n in out['notes'] or ():
+        print(clean('note: ' + n))
     return 0
 
 
@@ -447,11 +503,13 @@ def devices(revoke_id=None):
     return 0
 
 
-def _get(info, method, path, body=None, refusal=None, within=None, deadline=None, clock=None):
+def _get(info, method, path, body=None, refusal=None, within=None, deadline=None, clock=None,
+         say=None):
     """Core's answer, or None after saying on stderr why, in Core's own code and
     detail (p19-design-gate B11): over the transport the TUI uses. With *refusal*
     (a dict) it also holds the code and detail, for a caller that must branch on
-    one rather than only repeat it. *within* caps a GET at that many seconds."""
+    one rather than only repeat it. *within* caps a GET at that many seconds.
+    *say(refusal)* may give the line to print instead of Core's."""
     from ..infra import discovery
     from .tui import client, sync
     clock = clock or time.monotonic
@@ -479,6 +537,10 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
             refusal.update(e.refusal())
         from ..core.redact import redact
         from .tui.view import clean
+        said = say and say(e.refusal())
+        if said:
+            print(said, file=sys.stderr)
+            return None
         print(clean(redact(sync.explain(e.refusal()))), file=sys.stderr)
         return None
     _asked.append('%s %s' % (method, path))

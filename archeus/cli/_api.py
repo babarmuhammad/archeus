@@ -320,6 +320,14 @@ class endpoints:
         return _path('/v1/disk-cleanup/apply')
 
     @staticmethod
+    def import_records():
+        return _path('/v1/migrations')
+
+    @staticmethod
+    def migration_report(id_):
+        return _path('/v1/migrations/{id}', id_)
+
+    @staticmethod
     def register_account():
         return _path('/v1/accounts')
 

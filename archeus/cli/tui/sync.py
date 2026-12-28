@@ -148,6 +148,13 @@ def explain(r):
         return 'Archeus refused a command that was sent late. Nothing was changed.'
     if code == 'host_not_allowed':
         return 'Only from the computer running Archeus.'
+    if code == 'snapshot_not_found':
+        return ('There is no snapshot with that id in Archeus’s store. Give the id that '
+                '`archeus migrate snapshot` printed.')
+    if code == 'snapshot_damaged':
+        return 'This snapshot cannot be used: %s. Take a new one.' % _s(d.get('why'))
+    if code == 'run_not_found':
+        return 'There is no migration run with that id.'
     if code == 'remote_host_required':
         return 'Only through the configured remote connection to Archeus.'
     if code == 'core_starting':
