@@ -125,6 +125,7 @@ HERE_SHARE = ('That network folder is on this computer: a folder on this compute
 UNTOLD = 'It could not be told whether that network folder is on this computer. Nothing was saved.'
 NO_ID = ('That folder has no identity on its server, so it could not be told whether it is one '
          'only this computer may add. Nothing was saved.')
+NO_FOLDER = 'There is no such folder, or it could not be opened. Nothing was saved.'
 
 
 def _server(path):
@@ -156,7 +157,9 @@ def _this_computer(server):
         raise OSError('no address')
     for family, _type, _proto, _canon, address in answers:
         ip = ipaddress.ip_address(address[0].split('%')[0])
-        ip = getattr(ip, 'ipv4_mapped', None) or ip
+        mapped = getattr(ip, 'ipv4_mapped', None)
+        if mapped:                  # an IPv4 address in IPv6 dress is asked about as itself
+            ip, family, address = mapped, socket.AF_INET, (str(mapped), 0)
         if ip.is_loopback or ip.is_unspecified:
             return True
         # only an address of this computer can be bound, and binding sends nothing
@@ -208,6 +211,10 @@ def share_check(path):
             return [HERE_SHARE, None]                   # a network path that ends on a disk here
     except (OSError, ValueError):
         return [UNTOLD, None]
+    try:
+        os.stat(path)
+    except OSError:
+        return [NO_FOLDER, None]
     named = identities(path)
     return [None, named] if named[0] else [NO_ID, None]
 

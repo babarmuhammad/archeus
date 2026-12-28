@@ -274,9 +274,11 @@ one of them (your home folder, a drive; owner Q527), is refused from another dev
 text and as resolved, in any case. Creating a project stays this computer only.
 
 **A network folder from another device** (owner Q522). Looking into one signs the computer running
-Archeus in to the server, so adding a network folder or mapped drive asks for the PIN, and nothing
-looks at the path before it is accepted: first the text, then the `admin` scope, then the PIN, and
-only then the search. A device address stays refused. The folders above are compared as text
+Archeus in to the server, so adding a network folder or mapped drive asks for the PIN, and the
+folder is not looked into before it is accepted: first the `admin` scope, then the text, then the
+PIN, and only then the search. One question comes before the PIN: for a typed drive letter the
+system is asked what kind of drive it is, from its own table, which contacts no server. A device
+address stays refused. The folders above are compared as text
 before the look. After the PIN, in a process with a time limit and before anything in the folder is
 read:
 
@@ -287,6 +289,12 @@ read:
   addresses is this computer's. A question with no answer refuses.
 - the folders above are compared by the file the disk says each is, as a second net. It cannot see
   above where a share, a mapped drive or a link starts. A folder with no identity is refused.
+
+What this does not do:
+
+- The server is judged when the folder is added, not again later.
+- An address that reaches this computer through forwarding is not recognised.
+- A name that file sharing resolves differently from the system is not recognised.
 
 The PIN covers that one request, not the reading that follows: Core reads the folder again as long
 as it is in the project, and signs in to its server each time without asking.

@@ -296,7 +296,7 @@ def test_the_disk_says_which_folder_a_path_is(tmp_path):
     assert not inspection.same_files(str(tmp_path / 'beside'), [str(tmp_path / 'none')])
 
 
-@pytest.mark.parametrize('why', ['HERE_SHARE', 'UNTOLD', 'NO_ID'])
+@pytest.mark.parametrize('why', ['HERE_SHARE', 'UNTOLD', 'NO_ID', 'NO_FOLDER'])
 def test_a_share_the_look_judges_against_is_refused_and_nothing_else_is_asked(net, tmp_path, why):
     project = _project(net.core, tmp_path)
     net.why = getattr(inspection, why)
@@ -394,7 +394,9 @@ class Names:
         self.asked.append(name)
         if name not in self.addresses:
             raise socket.gaierror('no such name')
-        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (a, 0)) for a in self.addresses[name]]
+        return [(socket.AF_INET6, socket.SOCK_DGRAM, 17, '', (a, 0, 0, 0)) if ':' in a
+                else (socket.AF_INET, socket.SOCK_DGRAM, 17, '', (a, 0))
+                for a in self.addresses[name]]
 
 
 @pytest.fixture
@@ -483,9 +485,57 @@ def test_the_server_is_the_one_the_path_finally_leads_to(names, typed, final, wh
     assert names.resolved == [typed]
 
 
-@pytest.mark.parametrize('identity', [SimpleNamespace(st_dev=1, st_ino=0), OSError('gone')],
-                         ids=['zero', 'error'])
-def test_a_folder_with_no_identity_is_refused(names, identity):
+def _interfaces(monkeypatch, mine=(), broken=()):
+    """A socket that binds what is in *mine*, fails oddly on *broken* and calls every other
+    address not this computer's. Returns what was bound, with its family."""
+    bound = []
+
+    class Socket:
+        def __init__(self, family, *a):
+            self.family = family
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def bind(self, address):
+            bound.append((self.family, address))
+            if address[0] in broken:
+                raise OSError(errno.EACCES, 'refused')
+            if address[0] not in mine:
+                raise OSError(errno.EADDRNOTAVAIL, 'not here')
+    monkeypatch.setattr(socket, 'socket', Socket)
+    return bound
+
+
+V4, V6 = socket.AF_INET, socket.AF_INET6
+
+
+@pytest.mark.parametrize('addresses, mine, broken, why, bound', [
+    (['192.0.2.1', '192.0.2.2', '192.0.2.3'], ['192.0.2.3'], [], 'HERE_SHARE',
+     [(V4, ('192.0.2.1', 0)), (V4, ('192.0.2.2', 0)), (V4, ('192.0.2.3', 0))]),
+    (['2001:db8::7'], ['2001:db8::7'], [], 'HERE_SHARE', [(V6, ('2001:db8::7', 0, 0, 0))]),
+    (['2001:db8::8'], [], [], None, [(V6, ('2001:db8::8', 0, 0, 0))]),
+    (['::ffff:192.0.2.7'], ['192.0.2.7'], [], 'HERE_SHARE', [(V4, ('192.0.2.7', 0))]),
+    (['192.0.2.1', '192.0.2.2', '192.0.2.3'], ['192.0.2.3'], ['192.0.2.2'], 'UNTOLD',
+     [(V4, ('192.0.2.1', 0)), (V4, ('192.0.2.2', 0))])],
+    ids=['only-the-last', 'v6-mine', 'v6-elsewhere', 'v4-mapped', 'error-in-the-middle'])
+def test_every_address_of_a_name_is_asked(names, monkeypatch, addresses, mine, broken, why,
+                                          bound):
+    got = _interfaces(monkeypatch, mine, broken)
+    names.addresses['fyqhost'] = addresses
+    assert inspection.share_check('//fyqhost/share/work')[0] == (why and getattr(inspection, why))
+    # a path that is not refused has its server asked twice: as typed, and where it leads
+    assert got == bound * (1 if why else 2)
+
+
+@pytest.mark.parametrize('identity, why', [
+    (SimpleNamespace(st_dev=1, st_ino=0), 'NO_ID'),
+    (FileNotFoundError('no such folder'), 'NO_FOLDER'),
+    (PermissionError('not allowed in'), 'NO_FOLDER')], ids=['zero', 'missing', 'unopenable'])
+def test_a_folder_that_gives_no_identity_is_refused_in_its_own_words(names, identity, why):
     names.addresses['fyqhost'] = ['192.0.2.1']
     names.identity = identity
-    assert inspection.share_check('//fyqhost/share/work')[0] == inspection.NO_ID
+    assert inspection.share_check('//fyqhost/share/work') == [getattr(inspection, why), None]

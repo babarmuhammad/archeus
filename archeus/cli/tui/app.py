@@ -384,9 +384,12 @@ class App:
             name, label, required = m['act']['fields'][m['i']]
             # a field label may name Core's values (the harness ids), so it is cleaned
             typed = '•' * len(m['buf']) if name in SECRET_FIELDS else clean(m['buf'])
-            box = [self.st.paint(m['act']['label'], 'text', bold=True),
-                   self.st.t(label + ('' if required else ' (optional)'), 'text-2'),
-                   '> ' + typed]
+            box = [self.st.paint(m['act']['label'], 'text', bold=True)]
+            if m['act'].get('says'):
+                from .view import wrap
+                box += [self.st.paint(x) for x in wrap(m['act']['says'], width - 2)]
+            box += [self.st.t(label + ('' if required else ' (optional)'), 'text-2'),
+                    '> ' + typed]
             if name in m['act'].get('suggest', ()):
                 box += self.suggestion_lines(m, height)
             else:
@@ -769,6 +772,7 @@ class App:
                     and (act.get('retry_pin')
                          or not any(f[0] == 'step_up' for f in act['fields']))):
                 again = dict(act, retry_pin=True, confirm=None, draft={},
+                             says=S.explain(e.refusal()),      # the box covers the status line
                              fields=[('step_up', 'This client’s PIN (step-up)', True)])
                 self.mode = {'kind': 'prompt', 'act': again, 'values': dict(values), 'i': 0,
                              'buf': ''}
