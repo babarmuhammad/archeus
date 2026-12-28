@@ -487,3 +487,36 @@ def test_a_merge_left_open_earlier_is_said_and_left_alone(project, tmp_path):
         LocalNode.git_merge(project, 'later', 'm')
     assert 'earlier merge is still open' in str(e.value) and project in str(e.value), e.value
     assert os.path.exists(os.path.join(project, '.git', 'MERGE_HEAD'))
+
+
+@pytest.mark.parametrize('key,value', [
+    ('pull.twohead', 'ours'), ('branch.main.mergeOptions', '-s ours'),
+    ('branch.main.mergeOptions', '-X ours')])
+def test_a_projects_own_merge_settings_do_not_decide_what_arrives(project, tmp_path, key, value):
+    other = side(project, tmp_path)
+    put(os.path.join(other, 'a'), 'theirs\n')
+    git(other, 'commit', '-qam', 'theirs')
+    if value == '-X ours':
+        put(os.path.join(project, 'a'), 'ours\n')
+        git(project, 'commit', '-qam', 'ours')
+    git(project, 'config', key, value)
+    got = LocalNode.git_merge(project, 'topic', 'm')
+    if value == '-X ours':
+        assert got == ('conflict', ['a'])
+    else:
+        assert got[0] == 'merged'
+        assert open(os.path.join(project, 'a')).read() == 'theirs\n'
+
+
+def test_a_merge_git_never_began_is_not_said_to_be_left_open(project, tmp_path, monkeypatch):
+    side(project, tmp_path)
+    asked, real = [], local._project_git
+
+    def project_git(root, args, **kw):
+        asked.append(args)
+        return real(root, args, **kw)
+
+    monkeypatch.setattr(local, '_project_git', project_git)
+    with pytest.raises(OSError, match='git merge failed'):
+        LocalNode.git_merge(project, 'no-such-branch', 'm')
+    assert ['merge', '--abort'] not in asked

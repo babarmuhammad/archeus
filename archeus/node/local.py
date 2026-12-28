@@ -1796,9 +1796,11 @@ class LocalNode:
                 else 'a repository inside is filled in: %s' % os.path.relpath(inside[0], workdir)))
         # Explicit on the command line: git applies branch.<name>.mergeOptions after the -c
         # configuration, so a repository's --gpg-sign or --verify-signatures would win over
-        # the pinned config alone.
-        r = _project_git(workdir, ident + ['merge', '--no-ff', '--no-edit', '--no-gpg-sign',
-                                           '--no-verify-signatures', '-m', message, rev],
+        # the pinned config alone. The strategy too: `pull.twohead` could choose one that
+        # drops *rev*'s changes and still succeeds.
+        r = _project_git(workdir, ident + ['merge', '-s', 'ort', '--no-ff', '--no-edit',
+                                           '--no-gpg-sign', '--no-verify-signatures', '-m',
+                                           message, rev],
                          timeout=120)
         if r is None:
             raise OSError('git merge could not run')
@@ -1813,7 +1815,8 @@ class LocalNode:
             paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U'])
                      or '').splitlines()
         finally:                    # a question that fails must not leave the merge open
-            ab = _project_git(workdir, ['merge', '--abort'])
+            began = not dirs or os.path.exists(os.path.join(dirs[0], 'MERGE_HEAD'))
+            ab = _project_git(workdir, ['merge', '--abort']) if began else None
             # the abort looks into the same folders, so it may be refused as well
             if getattr(ab, 'refused', False):
                 raise GitRefused('The merge is left open. ' + ab.stderr)
@@ -2846,8 +2849,10 @@ def _frozen_config(root, argv, env, run, empty, judged=None):
             api.close_handle(h)
 
 
-#: the configuration keys of the filter, merge and diff drivers an attribute can name, and of hooks
-_DRIVER_KEYS = r'^(filter|merge|diff|hook)\..+\.(clean|smudge|process|driver|command|textconv)$'
+#: the configuration keys of the filter, merge and diff drivers an attribute can name, of hooks,
+#: and of a branch's own merge options, which can drop what is merged
+_DRIVER_KEYS = (r'^((filter|merge|diff|hook)\..+\.(clean|smudge|process|driver|command|textconv)'
+                r'|branch\..+\.mergeoptions)$')
 
 #: `git version` of each absolute executable at or above the floor, read once per process
 _VERSION = {}
