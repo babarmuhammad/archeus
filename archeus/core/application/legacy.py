@@ -4,6 +4,8 @@ source records, through the writer, from a snapshot Core reads itself.
 Ids come from what is recorded, so a run that stopped halfway is finished by running
 it again, and the same snapshot twice writes nothing."""
 
+import logging
+
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
 from ...legacy import inventory, records, snapshot
@@ -13,6 +15,8 @@ from ..domain.values import Ref
 
 #: how many source records one command writes, so the writer is never held for long
 BATCH = 100
+
+log = logging.getLogger('archeus.core')
 
 
 def start_run(tx, *, actor, run):
@@ -75,6 +79,7 @@ def prepare(sha, tool_version):
             entities.RunSource(id=ids.derived_id('run_source', run['id'], source_id),
                                run_id=run['id'], source_id=source_id, **link)
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError):
+        log.exception('snapshot %s could not be read', sha)     # or the fault is in this code
         raise records.Damaged('its manifest is not one a snapshot writes') from None
     return run, [found[n:n + BATCH] for n in range(0, len(found), BATCH)]
 

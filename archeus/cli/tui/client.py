@@ -26,7 +26,8 @@ MALFORMED = ' malformed'
 TIMEOUT_S = 10
 #: creating a project and adding a folder search it first, which Core gives 20 s
 SEARCH_TIMEOUT_S = 40
-#: recording a snapshot reads every copy it cites and writes them in many commands
+#: recording a snapshot reads every copy it cites and writes them in many commands; the
+#: report of a run reads all its records
 IMPORT_TIMEOUT_S = 900
 
 
@@ -244,8 +245,10 @@ class Core:
                 detail['answered'] = True
             raise CoreError(0, 'network', detail) from None
 
-    def get(self, path, timeout=TIMEOUT_S, *, deadline=None, clock=None):
+    def get(self, path, timeout=None, *, deadline=None, clock=None):
         """(Core's answer, the event head it was read at)."""
+        timeout = timeout or (IMPORT_TIMEOUT_S if path.startswith(endpoints.import_records() + '/')
+                              else TIMEOUT_S)
         clock = clock or time.monotonic
         # total deadline: a Core that trickles bytes cannot hold the read past `timeout`
         deadline = clock() + timeout if deadline is None else min(deadline, clock() + timeout)

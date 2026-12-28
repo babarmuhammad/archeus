@@ -286,7 +286,8 @@ def test_refusals_are_said_in_words(tc, legacy, capsys):
     os.remove(path)
     assert cli.main(['migrate', 'import', '--records-only', sha]) == 2
     said = capsys.readouterr().err
-    assert 'Nothing was recorded' in said and 'missing or altered' in said
+    assert 'cannot be used' in said and 'missing or altered' in said
+    assert 'Nothing was recorded' not in said      # a run begun earlier may hold some
     assert cli.main(['migrate', 'report', ids.new_id('migration_run')]) == 2
     assert 'no migration run' in capsys.readouterr().err
 
@@ -310,6 +311,34 @@ def test_an_answer_that_does_not_come_says_to_run_it_again(tc, legacy, capsys, m
     while [r.state for r in held(tc, entities.MigrationRun)] != ['SNAPSHOTTED']:
         assert time.monotonic() < deadline
         time.sleep(0.1)
+
+
+def test_a_report_is_waited_for_as_long_as_the_recording(monkeypatch):
+    from archeus.cli.tui import client
+    waits = []
+
+    def _open(self, method, path, **kw):
+        waits.append(kw['timeout'])
+        raise client.CoreError(0, 'network', {})
+
+    monkeypatch.setattr(client.Core, '_open', _open)
+    core = client.Core(1, 'made-up')
+    for path in ('/v1/migrations/' + ids.new_id('migration_run'), '/v1/sync'):
+        with pytest.raises(client.CoreError):
+            core.get(path)
+    assert waits == [client.IMPORT_TIMEOUT_S, client.TIMEOUT_S]
+
+
+def test_an_error_of_ours_while_reading_a_snapshot_is_in_the_log(tc, legacy, monkeypatch, caplog):
+    from archeus.core.application import legacy as history
+
+    def build(manifest):
+        raise TypeError('a mistake in this code')
+
+    monkeypatch.setattr(history.records, 'build', build)
+    got = post(tc, taken(legacy)[0])
+    assert (got.status, got.json()['error']) == (409, 'snapshot_damaged'), got.body
+    assert 'a mistake in this code' in caplog.text
 
 
 def test_recording_waits_longer_than_other_commands():

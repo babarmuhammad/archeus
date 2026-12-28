@@ -147,7 +147,7 @@ def explain(r):
         return ('There is no snapshot with that id in Archeus’s store. Give the id that '
                 '`archeus migrate snapshot` printed.')
     if code == 'snapshot_damaged':
-        return 'Nothing was recorded: %s. Take a new snapshot.' % _s(d.get('why'))
+        return 'This snapshot cannot be used: %s. Take a new one.' % _s(d.get('why'))
     if code == 'run_not_found':
         return 'There is no migration run with that id.'
     if code == 'remote_host_required':
