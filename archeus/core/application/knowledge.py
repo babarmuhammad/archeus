@@ -237,7 +237,7 @@ def feedback_scope(tx, subject):
     return ids.GLOBAL_WORKSPACE, None
 
 
-def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
+def record_feedback(tx, *, actor, subject, signal, text='', promote=None, project_id=None):
     """Feedback is history. With `promote` it is also the explicit step that
     proposes a PREFERENCE or LESSON: a CANDIDATE (§3: feedback never
     auto-confirms), optionally naming the live item (CONFIRMED, or since P7 a
@@ -248,6 +248,9 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     if subject.kind not in FEEDBACK_SUBJECTS:
         raise ValueError('feedback is about one of %s' % (FEEDBACK_SUBJECTS,))
     workspace, project = feedback_scope(tx, subject)
+    if project_id is not None:          # said about a private project: it stays there
+        workspace = lifecycle.load(tx, entities.Project, project_id).entity.workspace_id
+        project = project_id
     fb =entities.Feedback(id=ids.new_id('feedback'), subject=subject, signal=signal,
                            text=text, workspace_id=workspace, project_id=project,
                            principal_id=actor.id)
@@ -404,7 +407,8 @@ def record_lessons(tx, *, actor, called, mission_id, result):
     """LESSON candidates from a mission that ended. The same lesson (same key,
     same scope) from another mission is not a second item: it is a second
     `learned_from`, and at CORROBORATION distinct missions the lesson confirms
-    itself. Model confidence plays no part (p6-design-gate D4)."""
+    itself. Model confidence plays no part (p6-design-gate D4). Without a project it
+    waits for the person: confirmed, it would reach every project (fyq1837)."""
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     src = Ref('mission', mission_id)
     created, corroborated, confirmed = 0, 0, 0
@@ -429,7 +433,7 @@ def record_lessons(tx, *, actor, called, mission_id, result):
             corroborated += 1
         missions = {r.entity.dst_id for r in tx.where(
             entities.Relation, src_kind='knowledge_item', src_id=lid, rel='learned_from')}
-        if (len(missions) >= CORROBORATION
+        if (m.project_id is not None and len(missions) >= CORROBORATION
                 and tx.get(entities.KnowledgeItem, lid).entity.state == 'CANDIDATE'):
             try:
                 confirm(tx, actor=actor, knowledge_item_id=lid,

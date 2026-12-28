@@ -964,6 +964,39 @@ def project_defaults(app, doc, x, pid):
                 reread=reread, ident='cleardefaults:' + pid)
 
 
+def project_privacy(app, doc, x, pid):
+    """The private switch (fyq1837)."""
+    on = bool(x.get('private'))
+    doc.h('Privacy')
+    doc.add('  Private project: %s.' % ('on' if on else 'off'))
+    doc.hint('Archeus gives nothing from this project to work or chat about another one, and '
+             'nothing another project taught reaches this one. What you typed for all projects '
+             'still arrives.' if on else
+             'A chat about another project, or about none, may use what Archeus records here.')
+    doc.hint('A chat is about a private project in its mission threads, or when your message '
+             'names it and no other. What was shared before stays shared. Your own screens and '
+             'search still show everything, and what a coding tool loads by itself is not covered.')
+    fields, cannot = [], None
+    if on:                              # it lets things out: a paired client's PIN (Q518)
+        sync = app.read(endpoints.sync())['data'] or {}
+        capability = ((sync.get('client') or {}).get('capabilities') or {}).get('step_up')
+        if capability == 'pin':
+            fields = [('step_up', 'This client’s PIN (step-up)', True)]
+        elif capability != 'local':
+            cannot = 'This client has no PIN: it cannot satisfy a step-up.'
+
+    def flip(key, v):
+        body = {'idempotency_key': key, 'expected_version': x.get('version'), 'private': not on}
+        if v.get('step_up'):
+            body['step_up'] = v['step_up']
+        return app.core.post(endpoints.set_project_defaults(pid), body)
+
+    doc.act('P', 'Turn private off' if on else 'Make private', 'admin', flip, fields=fields,
+            disabled=cannot, reread=[endpoints.get_project(pid)], ident='private:' + pid,
+            confirm='Turn private off. What is recorded here may then be used outside this '
+                    'project.' if on else None)
+
+
 TREE_STATE = {'bare': 'Bare: it has no files of its own.', 'gone': 'The folder is gone.',
               'network': 'On a network path, so it is not looked into.',
               'link': 'Behind a junction or link, so it is not looked into.',
@@ -1196,6 +1229,7 @@ def project_page(app, doc, pid):
             confirm=WIDENS_SAYS, reread=[endpoints.list_projects(), endpoints.get_project(pid)],
             suggest={'path': functools.partial(folders, app)}, ident='folder:' + pid)
     new_session(app, doc, x)
+    project_privacy(app, doc, x, pid)
     project_defaults(app, doc, x, pid)
     known(app, doc, pid)
     for r in x.get('repositories') or []:

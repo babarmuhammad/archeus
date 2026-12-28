@@ -29,6 +29,38 @@ function Write({ project, clear, body, done }: { project: Project; clear?: boole
   );
 }
 
+/** The private switch (fyq1837): the same command as the defaults, with only `private`. */
+export function ProjectPrivacy({ project }: { project: Project }) {
+  const { can } = useMe();
+  const on = !!project.private;
+  return (
+    <Section title="Privacy">
+      <div data-private={on ? 'on' : 'off'}>
+        <p>{on ? 'Private project: on.' : 'Private project: off.'}</p>
+        <p className="hint">
+          {on
+            ? 'Archeus gives nothing from this project to work or chat about another one, and nothing another project taught reaches this one. What you typed for all projects still arrives.'
+            : 'A chat about another project, or about none, may use what Archeus records here.'}
+        </p>
+        <p className="hint">
+          A chat is about a private project in its mission threads, or when your message names it and no other. What was shared before stays shared. Your own screens and search still show everything, and what a coding tool loads by itself is not covered.
+        </p>
+        {can('admin') ? (
+          <ActionButton
+            label={on ? 'Turn private off' : 'Make private'}
+            scope="admin"
+            confirm={on ? 'Turn private off? What is recorded in this project may then be used outside it.' : undefined}
+            stepUp
+            run={(key, pin) => api.setProjectDefaults(send(), project.id, { private: !on, expected_version: project.version, idempotency_key: key, step_up: pin })}
+            sig={String(on)}
+            reread={[paths.getProject(project.id)]}
+          />
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
 export function ProjectDefaults({ project }: { project: Project }) {
   const { can } = useMe();
   const [open, setOpen] = useState(false);

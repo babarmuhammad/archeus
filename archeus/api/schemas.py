@@ -442,6 +442,7 @@ TYPES = {
         'hidden_at': {'type': 'string', 'nullable': True},
         'resource_preferences': {'type': 'object', 'nullable': True},
         'session_defaults': {'type': 'object', 'nullable': True},
+        'private': {'type': 'boolean'},
         'session_defaults_now': {'type': 'object'},
         'defaults_notes': {'type': 'array', 'items': {'type': 'string'}},
         'session_notes': {'type': 'array', 'items': {'type': 'string'}}},
@@ -1755,6 +1756,7 @@ PROJECT_DEFAULTS = {'type': 'object', 'properties': {
     'session_defaults': {'type': 'object', 'nullable': True, 'properties': {
         'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S,
         'permission_mode': _S}},
+    'private': {'type': 'boolean'},
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['expected_version', 'idempotency_key']}
 DELETE_SESSION = {'type': 'object', 'properties': {

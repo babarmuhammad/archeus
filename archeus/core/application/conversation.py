@@ -28,6 +28,7 @@ import re
 import unicodedata
 
 from ...infra.db import rows
+from ..context import assemble as context
 from ..domain import entities, ids, states
 from ..domain.events import new_event
 from ..domain.words import LABELS
@@ -610,6 +611,9 @@ class Conversations:
         makes — or none, and the call ends `failed` instead."""
         msg = _user(tx, message_id)
         p = proposal
+        own = context.own_private(tx.conn, msg)
+        if own and p['project'] is None:    # said about a private project: it stays there
+            p = dict(p, project={'kind': 'project', 'id': own})
         _end(tx, actor, called, kind=p['kind'])
         answering = None
         if msg.in_reply_to is not None:
@@ -758,6 +762,7 @@ class Conversations:
         """Feedback and preferences land on P6's `record_feedback`: history,
         and at most a CANDIDATE (never confirmed from a model's reading)."""
         fb, target = p['feedback'], p['target']
+        own = context.own_private(tx.conn, msg)
         subject = target if (p['kind'] == 'feedback' and target
                              and target['kind'] in K.FEEDBACK_SUBJECTS) else {
             'kind': 'message', 'id': msg.id}
@@ -770,6 +775,8 @@ class Conversations:
             if sup is not None:
                 old = tx.get(entities.KnowledgeItem, sup)
                 scope = K.feedback_scope(tx, K.Ref.from_wire(subject))
+                if own:
+                    scope = (scope[0], own)
                 if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED') and (
                         old.entity.workspace_id, old.entity.project_id) == scope:
                     promote['supersedes_id'] = sup
@@ -777,7 +784,7 @@ class Conversations:
                 elif old is not None:            # refused: say so, never drop it silently
                     note = '; it does not replace "%s" (%s)' % (old.entity.title, sup)
         out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],
-                                text=msg.text, promote=promote)
+                                text=msg.text, promote=promote, project_id=own)
         it = _set(tx, actor, it, resolution='answered',
                   reason='feedback %s' % out['feedback_id'])
         k = out['promoted']

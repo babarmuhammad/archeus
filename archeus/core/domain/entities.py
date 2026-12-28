@@ -403,7 +403,8 @@ class Project(Entity):
     _ONE_LINE = ('name',)
     _CHOICES = {'state': ('ACTIVE', 'ARCHIVED')}
     _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'state': 'str',
-              'hidden_at': 'str', 'resource_preferences': 'dict', 'session_defaults': 'dict'}
+              'hidden_at': 'str', 'resource_preferences': 'dict', 'session_defaults': 'dict',
+              'private': 'bool'}
     id: str
     workspace_id: str
     name: str
@@ -415,6 +416,8 @@ class Project(Entity):
     # (PROJECT_PREFERENCE_KEYS, SESSION_DEFAULT_KEYS); None: nothing set
     resource_preferences: dict = None
     session_defaults: dict = None
+    # gives nothing to other projects and takes nothing they taught (context/assemble)
+    private: bool = False
 
     def _check(self):
         if STORED.get():                             # a stored row loads whole

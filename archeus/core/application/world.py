@@ -340,7 +340,7 @@ def set_hidden(tx, *, actor, project_id, hidden):
 
 def set_project_defaults(tx, *, actor, project_id, expected_version, resource_preferences=None,
                          session_defaults=None, harnesses=(), models=(), efforts=(), modes=(),
-                         step_up=None):
+                         private=None, step_up=None):
     """Replace a part that is given ({} clears it); a part not given stays.
     `harnesses`, `models`, `efforts`: what Core offers now, asked by the caller.
     Only a user device: an inherited preference lifts `last_resort` for its missions."""
@@ -348,6 +348,12 @@ def set_project_defaults(tx, *, actor, project_id, expected_version, resource_pr
         raise A.NotPermitted('only a user device sets a project\'s defaults')
     e = _project(tx.conn, project_id).entity
     changed = {}
+    if private is not None:
+        if not isinstance(private, bool):
+            raise ValueError('private is true or false')
+        if e.private and not private:           # it lets things out again (Q518)
+            A.require_step_up(tx, actor, step_up)
+        changed['private'] = private
     if resource_preferences is not None:
         changed['resource_preferences'] = _preferences(tx, resource_preferences, harnesses)
         # every new mission copies these, so loosening them is loosening a mission (Q518)

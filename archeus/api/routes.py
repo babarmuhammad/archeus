@@ -478,6 +478,7 @@ def set_project_defaults(req):
     kw = {'project_id': req.params['id'], 'expected_version': b['expected_version'],
           'resource_preferences': b.get('resource_preferences'),
           'session_defaults': b.get('session_defaults'),
+          'private': b.get('private'),
           'harnesses': [h['id'] for h in req.api.resources.harnesses()]}
     sd = b.get('session_defaults') or {}
     if sd.get('harness_id') in kw['harnesses']:

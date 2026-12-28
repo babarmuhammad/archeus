@@ -1837,6 +1837,7 @@ interface Project {
   hidden_at?: string | null;
   resource_preferences?: Record<string, unknown> | null;
   session_defaults?: Record<string, unknown> | null;
+  private?: boolean;
   session_defaults_now?: Record<string, unknown>;
   defaults_notes?: string[];
   session_notes?: string[];
@@ -3057,6 +3058,7 @@ interface SetProjectDefaultsRequest {
     effort?: string | null;
     permission_mode?: string | null;
   } | null;
+  private?: boolean;
   expected_version: number | null;
   idempotency_key: string;
 }

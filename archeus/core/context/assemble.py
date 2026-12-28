@@ -15,6 +15,7 @@ No model, no harness, no router and no execution is reachable from here
 
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 
@@ -55,9 +56,115 @@ def _cand(ref, level, store, type_, source_kind, source_ref, observed_at, text, 
                 authority=authority, reason=reason, stale=stale)
 
 
+# ── private projects (fyq1837) ─────────────────────────────────────────────
+
+def _private(conn):
+    return {r.entity.id for r in rows.where(conn, entities.Project) if r.entity.private}
+
+
+def _reaches(private, subject, project_id, typed=True):
+    """The one rule for what of *project_id* (None: no project) may be in a context
+    about *subject*. A private project gives nothing to another and takes nothing
+    another taught; with no project, only what is *typed* reaches it."""
+    if project_id is None:
+        return typed or subject not in private
+    return project_id == subject or (subject not in private and project_id not in private)
+
+
+_REF = {'mission': entities.Mission, 'idea': entities.Idea, 'approval': entities.Approval,
+        'knowledge_item': entities.KnowledgeItem, 'execution': entities.Execution,
+        'meeting': entities.Meeting, 'route_decision': entities.RouteDecision}
+
+
+def _project_of(conn, ref):
+    if ref['kind'] == 'project':
+        return ref['id']
+    cls = _REF.get(ref['kind'])
+    row = cls and rows.get(conn, cls, ref['id'])
+    if row is None:
+        return None
+    if getattr(row.entity, 'project_id', None) is None and getattr(row.entity, 'mission_id', None):
+        row = rows.get(conn, entities.Mission, row.entity.mission_id)
+    return getattr(row.entity, 'project_id', None) if row else None
+
+
+def _says(text, words):
+    words = ' '.join(str(words).split()).casefold()
+    return bool(words) and re.search(r'(?<!\w)%s(?!\w)' % re.escape(words), text) is not None
+
+
+def _named(conn, text, private=()):
+    """The projects *text* names by name or id, and those of *private* it names by
+    the title of a mission or idea."""
+    text = ' '.join(text.split()).casefold()
+    out = {r.entity.id for r in rows.where(conn, entities.Project)
+           if _says(text, r.entity.name) or _says(text, r.entity.id)}
+    for pid in private:
+        for cls in (entities.Mission, entities.Idea):
+            if any(_says(text, r.entity.title) for r in rows.where(conn, cls, project_id=pid)):
+                out.add(pid)
+    return out
+
+
+def _about(conn, m, private):
+    """The projects the turn of message *m* (what was said, the replies to it and
+    the question it answers) is about: what their cards, links and reading cite,
+    and what their words name."""
+    root = m
+    if m.author != 'user' and m.in_reply_to:
+        parent = rows.get(conn, entities.Message, m.in_reply_to)
+        root = parent.entity if parent else m
+    turn = [root] + [r.entity for r in rows.where(conn, entities.Message, in_reply_to=root.id)]
+    asked = root.in_reply_to and rows.get(conn, entities.Message, root.in_reply_to)
+    if asked:
+        turn.append(asked.entity)
+    out = set()
+    for x in turn:
+        refs = [c['ref'] for c in x.cards] + [link['ref'] for link in x.links]
+        for r in rows.where(conn, entities.Intent, message_id=x.id):
+            refs += list(r.entity.target_refs)
+            out.add(r.entity.project_id)
+        out |= {_project_of(conn, ref) for ref in refs}
+        out |= _named(conn, x.text, private)
+    return out - {None}
+
+
+def _subject(conn, m, private):
+    """The project the conversation is about at message *m*: its thread's mission's,
+    else the one private project that *m* (with the turn it answers) is about and
+    names alone; else None."""
+    conv = rows.get(conn, entities.Conversation, m.conversation_id)
+    if conv is not None and conv.entity.mission_id is not None:
+        mission = rows.get(conn, entities.Mission, conv.entity.mission_id)
+        if mission is not None and mission.entity.project_id is not None:
+            return mission.entity.project_id
+    said = _named(conn, m.text)     # a title alone does not move a chat into a project
+    if m.in_reply_to:
+        asked = rows.get(conn, entities.Message, m.in_reply_to)
+        if asked is not None:
+            said |= _about(conn, asked.entity, private)
+    return said.pop() if len(said) == 1 and said <= private else None
+
+
+def own_private(conn, message):
+    """The private project the conversation is about at *message*, or None: what it
+    says is that project's."""
+    private = _private(conn)
+    subject = _subject(conn, message, private)
+    return subject if subject in private else None
+
+
+def may_see(conn, message, other):
+    """Whether what was said in *other* may be in the context of *message*."""
+    private = _private(conn)
+    subject = _subject(conn, message, private)
+    return all(_reaches(private, subject, p) for p in _about(conn, other, private))
+
+
 # ── gather: one read snapshot ──────────────────────────────────────────────
 
-def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_of_at=None):
+def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_of_at=None,
+               subject=None):
     """In-scope knowledge. For a message (P7) the scope is the workspace: its
     global items at L4, and every project's CONFIRMED deciding items and
     preferences at L2 (a request may be about any project; relevance and the
@@ -68,8 +175,12 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
     every = rows.where(conn, entities.KnowledgeItem)
     superseding = {r.entity.supersedes_id: r.entity.id for r in every
                    if r.entity.supersedes_id and r.entity.state == 'CONFIRMED'}
+    private = _private(conn)
     for r in every:
         k = r.entity
+        if not _reaches(private, subject if message else project_id, k.project_id,
+                        k.origin == 'explicit'):
+            continue                                    # private: not even named as left out
         if k.project_id is None and k.workspace_id in (workspace_id, ids.GLOBAL_WORKSPACE):
             level, scope = 'L4', 'global'
         elif message and k.type in CHALLENGEABLE and k.workspace_id == workspace_id:
@@ -250,7 +361,7 @@ def _history(conn, project_id, subject_id, as_of_at, out, homes):
                                                                 P.HISTORY_WINDOW_DAYS)))
 
 
-def _message(conn, mrow, out, missing, workspace_id):
+def _message(conn, mrow, out, missing, workspace_id, private, subject):
     """A message's own candidates (P7): the message (L0), the earlier turns of
     its conversation with what each produced (L0), the workspace's projects to
     resolve names against (L1), and its open missions and live ideas (L2)."""
@@ -262,14 +373,18 @@ def _message(conn, mrow, out, missing, workspace_id):
              if r.entity.id != m.id and r.created_at <= mrow.created_at][-RECENT_TURNS:]
     for r in turns:
         t = r.entity
+        if private and not all(_reaches(private, subject, p) for p in _about(conn, t, private)):
+            continue
         made = ', '.join('%s %s' % (c['type'], c['ref']['id']) for c in t.cards)
         out.append(_cand({'kind': 'message', 'id': t.id, 'version': r.version}, 'L0', 'state',
                          'MESSAGE', 'message', t.id, r.created_at,
                          '%s: %s%s' % (t.author, t.text, ' [%s]' % made if made else ''),
                          'explicit', 'an earlier turn of this conversation (%s)' % t.author))
-    for r in rows.where(conn, entities.Project, workspace_id=workspace_id):
+    projects = [r for r in rows.where(conn, entities.Project, workspace_id=workspace_id)
+                if r.entity.state == 'ACTIVE']
+    for r in projects:
         p = r.entity
-        if p.state != 'ACTIVE':
+        if not _reaches(private, subject, p.id):
             continue
         repos = [x.entity.path for x in rows.repositories(conn, project_id=p.id)]
         out.append(_cand({'kind': 'project', 'id': p.id, 'version': r.version}, 'L1', 'state',
@@ -279,7 +394,7 @@ def _message(conn, mrow, out, missing, workspace_id):
     terminal = states.terminal('mission')
     for r in rows.where(conn, entities.Mission, workspace_id=workspace_id):
         x = r.entity
-        if x.state in terminal:
+        if x.state in terminal or not _reaches(private, subject, x.project_id, typed=False):
             continue
         out.append(_cand({'kind': 'mission', 'id': x.id, 'version': r.version}, 'L2', 'state',
                          'MISSION', 'mission', x.id, r.updated_at,
@@ -287,12 +402,13 @@ def _message(conn, mrow, out, missing, workspace_id):
                          'an open mission (%s)' % x.state))
     for r in rows.where(conn, entities.Idea, workspace_id=workspace_id):
         x = r.entity
-        if x.state in ('DISCARDED', 'COMPLETED', 'LEARNED'):
+        if (x.state in ('DISCARDED', 'COMPLETED', 'LEARNED')
+                or not _reaches(private, subject, x.project_id, typed=False)):
             continue
         out.append(_cand({'kind': 'idea', 'id': x.id, 'version': r.version}, 'L2', 'state',
                          'IDEA', 'idea', x.id, r.created_at, '\n'.join([x.title, x.text]),
                          'explicit', 'an idea you captured (%s)' % x.state))
-    if not any(c['type'] == 'PROJECT' for c in out):
+    if not projects:
         missing.append('no project is registered, so nothing can be resolved to one')
 
 
@@ -327,10 +443,12 @@ def gather(conn, subject_kind, subject_id, homes=None):
             raise NotFound(subject_id)
         workspace_id, project_id = ids.GLOBAL_WORKSPACE, None
         query = mrow.entity.text
-        _message(conn, mrow, cands, missing, workspace_id)
+        private = _private(conn)
+        subject = _subject(conn, mrow.entity, private)
+        _message(conn, mrow, cands, missing, workspace_id, private, subject)
         _meetings(conn, workspace_id, None, cands)
         _knowledge(conn, workspace_id, None, cands, excluded, message=True,
-                   as_of_at=as_of_at)
+                   as_of_at=as_of_at, subject=subject)
         return {'workspace_id': workspace_id, 'project_id': None, 'query': query,
                 'as_of_seq': as_of_seq, 'as_of_at': as_of_at, 'candidates': cands,
                 'excluded': excluded, 'missing_information': missing}
@@ -538,11 +656,14 @@ def memory_text(conn, package_id, homes, cut=None):
     pkg = rows.get(conn, entities.ContextPackage, package_id)
     entries = []                                    # (item id, rendered line), package order
     now = datetime.now(timezone.utc).isoformat()
+    private = _private(conn)        # asked again: the switch may be newer than the package
     for it in pkg.entity.items if pkg is not None else ():
         k = (rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
              if it['ref']['kind'] == 'knowledge_item' else None)
         if (k is not None and k.entity.state == 'CONFIRMED'
-                and not _elapsed(k.entity.valid_until, now)):
+                and not _elapsed(k.entity.valid_until, now)
+                and _reaches(private, pkg.entity.project_id, k.entity.project_id,
+                             k.entity.origin == 'explicit')):
             entries.append((it['ref']['id'], '- %s %s: %s%s' % (
                 k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it))))
     if not entries:

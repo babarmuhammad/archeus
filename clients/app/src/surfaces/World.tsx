@@ -19,7 +19,7 @@ import { FolderField } from '../components/FolderField.tsx';
 import { ProjectInstructions } from './Instructions.tsx';
 import { NewSession } from './NewSession.tsx';
 import { Review } from './Review.tsx';
-import { ProjectDefaults } from './ProjectDefaults.tsx';
+import { ProjectDefaults, ProjectPrivacy } from './ProjectDefaults.tsx';
 import { Worktrees } from './Worktrees.tsx';
 
 export function WorldView({ review, knowledge }: { review?: { project?: string }; knowledge?: { query?: string } }) {
@@ -227,6 +227,7 @@ export function ProjectPage({ id }: { id: string }) {
             <AddFolder key={'folder:' + x.id} project={x} />
             <Folders key={'folders:' + x.id} project={x} />
             <NewSession key={x.id} project={x} />
+            <ProjectPrivacy key={'private:' + x.id} project={x} />
             <ProjectDefaults key={'defaults:' + x.id} project={x} />
             <Known project={x.id} />
             {(x.repositories ?? []).map((r) => (

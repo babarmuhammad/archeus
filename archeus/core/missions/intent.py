@@ -39,6 +39,7 @@ from ...infra.eventlog import consumers, outbox
 from ..application import calls as C
 from ..application import commands, grammar, resources
 from ..brain import intent as brain
+from ..context import assemble as context
 from ..domain import entities, ids
 from ..homes import scrub_shape
 from ..redact import redact
@@ -146,7 +147,8 @@ class Intents:
             answering = None
             if ask:
                 q = rows.get(conn, entities.Message, msg.in_reply_to).entity
-                answering = q.text
+                if context.may_see(conn, msg, q):
+                    answering = q.text
         c = self.calls.run(purpose='brain', source={'kind': 'message', 'id': msg.id},
                            workspace_id=ids.GLOBAL_WORKSPACE, project_id=None,
                            prompt=brain.prompt(msg.text, lines, answering),
