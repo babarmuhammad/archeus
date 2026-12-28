@@ -26,7 +26,7 @@ import sys
 from ...infra import paths
 from ...infra.db import rows
 from ...node import staging
-from ...node.local import LocalNode, PathTooLong
+from ...node.local import GitRefused, LocalNode, PathTooLong
 from ...node.pv20_switches import checked
 from ..application import calls as C
 from ..application import errors, lifecycle, optins, resources, verification as V
@@ -230,10 +230,13 @@ class VerifyWorker:
                 base = V.start_revision(conn, t)
         if revision is None or base is None:
             return V.unreadable('no revision to compare')
-        changes = self.node.git_changes(workspace, base, revision)
-        # a worktree was snapshotted; in place, what nobody committed is only on disk
-        edited = self.node.git_changes(workspace, revision) if in_place else []
-        loose = self.node.git_untracked(workspace) if in_place else []
+        try:
+            changes = self.node.git_changes(workspace, base, revision)
+            # a worktree was snapshotted; in place, what nobody committed is only on disk
+            edited = self.node.git_changes(workspace, revision) if in_place else []
+            loose = self.node.git_untracked(workspace) if in_place else []
+        except OSError as err:      # a refusal, with its sentence
+            return V.unreadable(str(err))
         if changes is None or edited is None or loose is None:
             return V.unreadable('git could not list the change')
         now = {p: s for s, p in changes}
@@ -336,8 +339,10 @@ class VerifyWorker:
                  workspace=None, provenance=evidence.provenance(e),
                  criteria=[dict(c, index=i, result='unknown')
                            for i, c in enumerate(t.acceptance)]
-                 + ([V.judging_criterion(V.unreadable('the workspace could not be read'))]
-                    if t.kind in evidence.CODE_KINDS else []))
+                 + ([V.judging_criterion(V.unreadable(
+                     str(err) if isinstance(err, GitRefused)
+                     else 'the workspace could not be read'))]
+                    if t.kind in evidence.CODE_KINDS or isinstance(err, GitRefused) else []))
         return True
 
     # ── confined (A6-4, T-054 C-1013 §4) ──
@@ -579,20 +584,21 @@ class VerifyWorker:
         try:
             wt = self.node.mission_worktree(root, paths.mission_worktree_path(m.project_id, m.id),
                                             branch, base or revision)
-        except PathTooLong as err:
-            why = 'no mission worktree: %s' % err
+            head = self.node.git_head(wt)
+            if head is not None and self.node.git_is_ancestor(root, revision, head):
+                outcome, got = 'merged', head          # merged before a restart (§12.4)
+            else:
+                outcome, got = self.node.git_merge(wt, revision, 'archeus: merge task %s (%s)'
+                                                   % (t.key, revision[:12]))
+        except (PathTooLong, GitRefused) as err:
+            why = '%s: %s' % ('no mission worktree' if isinstance(err, PathTooLong)
+                              else 'no merge', err)
             log.warning('verification: merge of task %s: %s', t.id, why)
             if m.state == 'EXECUTING':
                 self._do(self.missions.fire, mission_id=m.id, trigger='block', reason=why)
             with self.db.read() as conn:
                 self._too_long[m.id] = rows.get(conn, entities.Mission, m.id).entity.state
             return True
-        head = self.node.git_head(wt)
-        if head is not None and self.node.git_is_ancestor(root, revision, head):
-            outcome, got = 'merged', head          # merged before a restart (§12.4)
-        else:
-            outcome, got = self.node.git_merge(wt, revision, 'archeus: merge task %s (%s)'
-                                               % (t.key, revision[:12]))
         if outcome == 'merged' and not got:
             # record_merge refuses a merge with no head (V.Refused); raised as OSError here,
             # the merge waits and is tried again

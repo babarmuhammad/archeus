@@ -73,7 +73,7 @@ def _target(link):
     return local.group(1) if local else t
 
 
-def _leads_away(path, hops=32, judge=_away):
+def _leads_away(path, hops=32, judge=_away, look=str):
     """Why some link along *path* may not be followed, or None."""
     drive, rest = os.path.splitdrive(path)
     at = drive + os.sep
@@ -81,10 +81,10 @@ def _leads_away(path, hops=32, judge=_away):
     for i, part in enumerate(parts):
         at = os.path.join(at, part)
         try:
-            st = os.lstat(at)
+            st = os.lstat(look(at))
             if not (stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400):
                 continue
-            target = _target(at)
+            target = _target(look(at))
         except OSError:
             continue                    # absent, unreadable, or a reparse point that is no link
         if target is None:
@@ -94,7 +94,7 @@ def _leads_away(path, hops=32, judge=_away):
             if not hops:
                 return UNREADABLE
             whole = os.path.normpath(os.path.join(os.path.dirname(at), target, *parts[i + 1:]))
-            why = _leads_away(whole, hops - 1, judge)
+            why = _leads_away(whole, hops - 1, judge, look)
         return why
     return None
 

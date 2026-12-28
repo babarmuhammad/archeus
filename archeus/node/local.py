@@ -43,6 +43,7 @@ from .attest import _finite
 from .staging import _entry, _present
 from . import staging
 from . import gitfiles, linkscan
+from .gitfiles import outward
 from .win32_mxc import INVALID_HANDLE, Win32Api
 from . import mxc, mxc_cancel, mxc_ledger, mxc_native, mxc_outcome, mxc_resources, mxc_watchdog
 
@@ -63,6 +64,10 @@ STORE_MAX = 259 - STORE_TAIL if os.name == 'nt' else None
 #: lock (os.sep + refs/archeus/incoming/<rest>.lock) stay within STORE_TAIL. Core's
 #: longest, refs/archeus/exec/<execution id>/import, is exactly this long
 REF_MAX = STORE_TAIL - len(os.sep + 'incoming/' + '.lock')
+
+
+class GitRefused(OSError):
+    """Core did not run git in a project; the text is the reason a person reads."""
 
 
 class PathTooLong(OSError):
@@ -1268,10 +1273,13 @@ class LocalNode:
     @staticmethod
     def diff_stat(workdir):
         """`git diff --stat HEAD` lines of *workdir*, for a checkpoint; [] when it is
-        not a repository (p12-design-gate §8.2)."""
+        not a repository (p12-design-gate §8.2). A refusal stands there as its own line."""
         if not workdir or not os.path.isdir(workdir):
             return []
-        out = _project_git_text(workdir, ['diff', '--stat', 'HEAD']) or ''
+        try:
+            out = _project_git_text(workdir, ['diff', '--stat', 'HEAD']) or ''
+        except OSError as err:      # a refusal, with its sentence
+            return [str(err)]
         return [line.strip() for line in out.splitlines() if line.strip()][:30]
 
     @staticmethod
@@ -1360,8 +1368,11 @@ class LocalNode:
         if not listed:
             return False
         if os.path.lexists(path) and not discard:
-            status = _project_git_text(path, ['status', '--porcelain', '-uall'])
-            if status is None or status.strip() or _nested_dirty(path, []) is not False:
+            try:
+                status = _project_git_text(path, ['status', '--porcelain', '-uall'])
+                if status is None or status.strip() or _nested_dirty(path, []) is not False:
+                    return False
+            except OSError:             # git was not let look: nothing is removed
                 return False
         if _wt.clear_links(path):
             return False
@@ -1602,11 +1613,11 @@ class LocalNode:
         return LocalNode.add_worktree(root, path, branch, base=base)
 
     @staticmethod
-    def project_git(workdir, args, stdin=None, deadline=None, timeout=60):
+    def project_git(workdir, args, stdin=None, deadline=None, timeout=60, merging=None):
         """The guarded call in a person's own checkout: the CompletedProcess, or None. It never
         refreshes the index on its own."""
         return _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin,
-                            deadline=deadline, timeout=timeout)
+                            deadline=deadline, timeout=timeout, merging=merging)
 
     @staticmethod
     def changes(root, head, timeout=15):
@@ -1772,6 +1783,12 @@ class LocalNode:
         and the branch left as it was. Raises OSError when git cannot run."""
         ident = ['-c', 'user.name=' + CORE_GIT_NAME, '-c', 'user.email=' + CORE_GIT_EMAIL,
                  '-c', 'commit.gpgsign=false']
+        dirs = gitfiles.git_dirs(workdir)
+        # what a person or a cut-short merge left open is theirs: nothing is aborted here
+        if dirs and os.path.exists(os.path.join(dirs[0], 'MERGE_HEAD')):
+            raise GitRefused('an earlier merge is still open in the worktree "%s". Finish it '
+                             'there with git commit, or undo it with git merge --abort, then '
+                             'try again.' % workdir)
         inside = _nested(workdir)
         if inside is None or inside:    # a merge starts a git in each of them
             raise OSError('git merge could not run: %s' % (
@@ -1785,13 +1802,21 @@ class LocalNode:
                          timeout=120)
         if r is None:
             raise OSError('git merge could not run')
+        if getattr(r, 'refused', False):
+            raise GitRefused(r.stderr)
         if r.returncode == 0:
             head = LocalNode.git_head(workdir)
             if head is None:      # a merge whose head is unknown must not be recorded as merged
                 raise OSError('git merge landed but its head could not be read')
             return 'merged', head
-        paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U']) or '').splitlines()
-        ab = _project_git(workdir, ['merge', '--abort'])
+        try:
+            paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U'])
+                     or '').splitlines()
+        finally:                    # a question that fails must not leave the merge open
+            ab = _project_git(workdir, ['merge', '--abort'])
+            # the abort looks into the same folders, so it may be refused as well
+            if getattr(ab, 'refused', False):
+                raise GitRefused('The merge is left open. ' + ab.stderr)
         if not paths:
             raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
         if ab is None or ab.returncode:   # a MERGE_HEAD left behind must not pass as a clean conflict
@@ -2355,8 +2380,11 @@ def _include_matters(ask, env, origin, value):
 
 
 def _project_git_text(root, args, timeout=60):
-    """The stdout of `_project_git` as text, or None when git fails or cannot run."""
+    """The stdout of `_project_git` as text, or None when git fails or cannot run. A refusal
+    raises OSError with its sentence, which a person reads."""
     r = _project_git(root, args, timeout=timeout)
+    if getattr(r, 'refused', False):
+        raise GitRefused(r.stderr)
     return None if r is None or r.returncode else r.stdout
 
 
@@ -2382,9 +2410,12 @@ def _nested(workdir):
 
 
 def _reads_inside(args):
-    """Whether git reads the commit of each nested repository for *args*, which opens its
-    configuration: always, except to compare two commits, named right before `--`."""
+    """Whether git looks into the folders of the work tree for *args*: to list new files, or
+    to read the commit of each nested repository, which opens its configuration. A diff does
+    unless it compares two commits, named right before `--`."""
     at = _subcommand(args)
+    if args[at] == 'ls-files':
+        return '--others' in args
     if args[at] == 'diff':
         two = args[at + 1:args.index('--')][-2:] if '--' in args else ()
         return len(two) < 2 or any(a.startswith('-') for a in two)
@@ -2531,7 +2562,7 @@ def _pinned(exe, empty):
 
 
 def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=None, expect=None,
-                 session=None, inside=()):
+                 session=None, inside=(), merging=None):
     """A Git call in a project's own repository that runs none of its code: no
     hook, fsmonitor, external diff, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
@@ -2594,13 +2625,81 @@ def _project_git(root, args, timeout=60, max_bytes=None, stdin=None, deadline=No
                 if _reads_inside(args):
                     pinned = argv
 
-                    def nested():
+                    def listed():
                         out = run(pinned + ['ls-files', '--stage', '-z'], root, text=None)
                         if out.returncode:
                             raise OSError('the index cannot be listed: %s' % root)
-                        paths = _filled_in(root, out.stdout.decode('utf-8', 'replace'))
+                        return out.stdout.decode('utf-8', 'replace')
+
+                    def ignored(names):
+                        # a merge looks into ignored folders that stand in its way, and a
+                        # listing that does not leave them out looks into all of them
+                        sub = args[_subcommand(args)]
+                        press = sub == 'merge' and '--no-overwrite-ignore' in args
+                        if sub == 'ls-files' and '--exclude-standard' not in args:
+                            return set()
+                        out = run(pinned + ['check-ignore', '-z', '--stdin'], root,
+                                  text='\0'.join([*names, '']))
+                        # when git cannot say, every folder is walked
+                        out = set(out.stdout.decode('utf-8', 'surrogateescape').split('\0'))
+                        into = args[-1] if press else merging
+                        if sub == 'merge' and not press:
+                            into = _tree_of('MERGE_HEAD' if args[-1] == '--abort' else args[-1])
+                        elif not into:
+                            return out
+                        # when what a merge writes cannot be told, every folder is walked
+                        return out - _in_the_way_of(into, out) if into else set()
+
+                    def _tree_of(rev):
+                        """The tree a merge of *rev* writes, or None."""
+                        got = run(pinned + pins + ['merge-tree', '--write-tree', '--no-messages',
+                                                   'HEAD', rev], root, text=None)
+                        if got.returncode not in (0, 1):
+                            return None
+                        return got.stdout.decode('utf-8', 'replace').partition('\n')[0].strip()
+
+                    def _in_the_way_of(into, names):
+                        """Those of *names* at, above or below a path that a merge of *into*
+                        writes: an ignored folder that stands there is looked into."""
+                        nonlocal writes
+                        if writes is None:
+                            got = run(pinned + pins + _own_git(
+                                ['diff', '--name-only', '--no-renames', '-z', 'HEAD', into,
+                                 '--']), root, text=None)
+                            if got.returncode:
+                                return names
+                            writes = set(filter(None, got.stdout.decode(
+                                'utf-8', 'surrogateescape').lower().split('\0')))
+                            above.update(w[:i] for w in writes
+                                         for i, c in enumerate(w) if c == '/')
+                        near = set()
+                        for name in filter(None, names):
+                            at = name[2:].lower()
+                            parts = at.split('/')
+                            if at in above or any('/'.join(parts[:i]) in writes
+                                                  for i in range(1, len(parts) + 1)):
+                                near.add(name)
+                        return near
+                    writes, above = None, set()
+                    # ponytail: the whole walk again on every such call; keep its answer for
+                    # one request if a large tree makes it felt
+                    until = time.monotonic() + timeout if deadline is None else deadline
+                    try:
+                        staged = listed()
+                        why = outward(root, env.get('GIT_COMMON_DIR', root), staged, ignored,
+                                      until)
+                    except (TimeoutError, subprocess.TimeoutExpired):
+                        why = ('Archeus did not run git here: looking through the folders of '
+                               'the project took too long. Nothing was changed.')
+                    if why:
+                        r = subprocess.CompletedProcess(args, 128, '', why)
+                        r.refused = True
+                        return r
+
+                    def nested(known=None):
+                        paths = _filled_in(root, listed() if known is None else known)
                         return {path: _own_dirs(path) for path in [*paths, *inside]}
-                    found = nested()
+                    found = nested(staged)
                     for path in found:
                         common = env['GIT_COMMON_DIR']
                         held.enter_context(_frozen_config(path, plain, env, run, empty, _JUDGED))

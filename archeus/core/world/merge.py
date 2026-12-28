@@ -83,9 +83,22 @@ def recorded(conn, repo_id):
     return path, executions, _open_missions(conn), tuple(project.root_paths)
 
 
-def _run(path, *args, stdin=None, timeout=60):
+def _run(path, *args, stdin=None, timeout=60, merging=None):
     from ...node.local import LocalNode         # local: top-level loads subprocess
-    return LocalNode.project_git(path, [*_PINS.get(), *args], stdin, _BY.get(), timeout)
+    return LocalNode.project_git(path, [*_PINS.get(), *args], stdin, _BY.get(), timeout,
+                                 merging)
+
+
+def _no_way_out(path, tree):
+    """Refused at the first look, not at the press: the folders the merge's own git calls
+    would follow out of the project, the ignored ones that stand where *tree* is written
+    included."""
+    r = _run(path, 'ls-files', '--others', '--exclude-standard', '--directory', '-z',
+             merging=tree)
+    if getattr(r, 'refused', False):
+        raise _Refused(r.stderr)
+    if r is None or r.returncode:
+        raise _Refused('Git could not read the repository.')
 
 
 def _git(path, *args, stdin=None, codes=(0,)):
@@ -503,6 +516,7 @@ def _judged(trees, main, source, into, branch, executions, missions, shown, full
     # before the first look at any of them: a name can lead out of the folder, or to a machine
     if any(_unsafe(n) for _, n in written):
         raise _Refused(UNSAFE_NAME)
+    _no_way_out(main['path'], tree)
     full = [os.path.join(main['path'], n) for x, n in written if x != 'D']
     longest = max((len(p) for p in full
                    if len(p) >= MAX_PATH or len(os.path.dirname(p)) >= MAX_DIR), default=0)
@@ -706,13 +720,18 @@ def _merge(repo_id, path, tree_id_, head, into, into_head, executions, missions,
                  '--commit', '--no-verify-signatures', commit, timeout=120)
         if r is None:                        # it may still be running
             return unconfirmed
-        if r.returncode:
+        refused = getattr(r, 'refused', False)     # git was never started
+        if refused:
+            pass
+        elif r.returncode:
             untouched = _as_it_was(got) == before
         elif _head(got['path']) != (got['into'], commit):
             return unconfirmed
     except (OSError, _Refused):
         log.exception('a worktree merge was not confirmed')
         return unconfirmed
+    if refused:
+        raise _Refused(r.stderr)
     if r.returncode:
         log.warning('git refused a worktree merge: %s', r.stderr.strip())
         if not untouched:
