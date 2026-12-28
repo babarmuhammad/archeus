@@ -100,7 +100,8 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id,
                              r.created_at, ' '.join([k.title, k.text]), 'candidate',
                              'DECISION candidate from meeting %s, %s: not confirmed' % (
-                                 src, scope), state=k.state, created_at=r.created_at))
+                                 src, scope), state=k.state, created_at=r.created_at,
+                             pinned=k.pinned))
             continue
         if k.state != 'CONFIRMED':
             excluded.append({'ref': ref, 'level': level, 'freshness': 'current',
@@ -120,7 +121,7 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             reason += '; stale: %s' % moved
         out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id, r.created_at,
                          text, authority, reason, stale=bool(moved), state=k.state,
-                         constraint=k.constraint, created_at=r.created_at))
+                         constraint=k.constraint, created_at=r.created_at, pinned=k.pinned))
 
 
 def _readable(stamp):
@@ -413,7 +414,7 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
         matched = [w for w in matched if w in shown]
         c['signals'] = {k: round(v, 6) for k, v in {
             'lex': score, 'anchor': 0.0, 'link': 0.0,
-            'rec': _recency(c['observed_at'], gathered['as_of_at']),
+            'rec': 1.0 if c.get('pinned') else _recency(c['observed_at'], gathered['as_of_at']),
             'auth': P.AUTHORITY[c['authority']], 'conf': 0.0,
             'stale': 1.0 if c['stale'] else 0.0, 'useless': 0.0}.items()}
         c['relevance'] = round(P.relevance(c['signals']), 6)

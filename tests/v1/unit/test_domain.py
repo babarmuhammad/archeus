@@ -159,6 +159,14 @@ def _sample(cls):
                       account_id=i('account')),
         E.ArtifactRecord: dict(id=i('artifact_record'), artifact_id='0' * 64,
                                produced_by=Ref('execution', i('execution')), kind='report'),
+        E.MigrationRun: dict(id=i('migration_run'), snapshot_id='0' * 64, manifest_sha='1' * 64,
+                             extracted_at='2026-01-02T03:04:05Z', tool_version='0',
+                             schema_version=1, records=0),
+        E.SourceRecord: dict(id=i('source_record'), source_kind='legacy', folder='~/.claude',
+                             path='CLAUDE.md', store='notes', record_kind='file',
+                             classification='copied', status='ok'),
+        E.RunSource: dict(id=i('run_source'), run_id=i('migration_run'),
+                          source_id=i('source_record')),
     }
     return cls(**samples[cls])
 
@@ -194,7 +202,8 @@ def test_the_entity_list_covers_domain_model_md():
                  'Verification', 'Review', 'Feedback', 'Artifact', 'Harness', 'Account',
                  'Model', 'ModelOffer', 'ResourcePolicy', 'UsageSnapshot', 'UsageLedger',
                  'RouteDecision', 'ExecutionNode', 'PolicyRule', 'PolicyDecision', 'Approval',
-                 'Automation', 'AutomationRun', 'PauseBatch', 'OptIn', 'Event'):
+                 'Automation', 'AutomationRun', 'PauseBatch', 'OptIn', 'MigrationRun', 'SourceRecord',
+                 'RunSource', 'Event'):
         assert noun in names, noun
 
 

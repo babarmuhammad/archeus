@@ -58,6 +58,9 @@ TABLES = {
     entities.PauseBatch: 'pause_batches',
     entities.OptIn: 'opt_ins',
     entities.ArtifactRecord: 'artifact_records',
+    entities.MigrationRun: 'migration_runs',
+    entities.SourceRecord: 'source_records',
+    entities.RunSource: 'run_sources',
 }
 
 #: Row metadata, never entity fields: optimistic-concurrency version, timestamps,
@@ -122,6 +125,9 @@ def decode(cls, record):
         raise ValueError('a stored body is nested too deeply to read') from None
     data.update({k: record[k] for k in record.keys()
                  if k in names and not (record[k] is None and k in data)})
+    # SQLite has no bool: a promoted one comes back as 0 or 1
+    data.update({k: bool(data[k]) for k, t in cls._TYPED.items()
+                 if t == 'bool' and k in record.keys() and data.get(k) in (0, 1)})
     # owner answer 109: a stored falsy non-list success_criteria reads as no criteria; any other
     # wrong shape is still refused here and skipped by `listed`
     criteria = data.get('success_criteria', [])

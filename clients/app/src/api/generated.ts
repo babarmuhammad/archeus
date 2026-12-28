@@ -935,6 +935,39 @@ export interface MetricsDaily {
   }>;
 }
 
+export interface MigrationRecorded {
+  id: string;
+  state: 'PLANNED' | 'SNAPSHOTTING' | 'SNAPSHOTTED' | 'DRY_RUN' | 'DRY_RUN_PASSED' | 'DRY_RUN_FAILED' | 'IMPORTING' | 'IMPORTED' | 'VERIFYING' | 'VERIFIED' | 'FAILED' | 'CUTOVER_APPROVED' | 'CUT_OVER' | 'ROLLED_BACK';
+  snapshot_id: string;
+  records: number;
+  added: number;
+  already: boolean;
+}
+
+export interface MigrationReport {
+  id: string;
+  state: 'PLANNED' | 'SNAPSHOTTING' | 'SNAPSHOTTED' | 'DRY_RUN' | 'DRY_RUN_PASSED' | 'DRY_RUN_FAILED' | 'IMPORTING' | 'IMPORTED' | 'VERIFYING' | 'VERIFIED' | 'FAILED' | 'CUTOVER_APPROVED' | 'CUT_OVER' | 'ROLLED_BACK';
+  snapshot_id: string;
+  extracted_at: string;
+  tool_version: string;
+  records: number;
+  kinds: {
+    [field: string]: unknown;
+  };
+  folders: {
+    folder: string;
+    counts: {
+      [field: string]: unknown;
+    };
+  }[];
+  left_out: {
+    folder: string;
+    path: string;
+    classification: string;
+    reason: string;
+  }[];
+}
+
 export interface Mission {
   id: string;
   state: 'APPROVAL_REQUIRED' | 'APPROVED' | 'BLOCKED' | 'CANCELLED' | 'COMPLETED' | 'CONTEXT_GATHERING' | 'CREATED' | 'EXECUTING' | 'FAILED' | 'PAUSED' | 'PLANNING' | 'REASONING' | 'REPLANNING' | 'RESUMED' | 'REVIEWING' | 'UNDERSTANDING' | 'VERIFYING';
@@ -2149,6 +2182,11 @@ export interface ApplyDiskCleanupRequest {
   idempotency_key: string;
 }
 
+export interface ImportRecordsRequest {
+  snapshot: string;
+  idempotency_key: string;
+}
+
 export interface RegisterAccountRequest {
   harness_id: string;
   label: string;
@@ -2477,6 +2515,7 @@ export const paths = {
   listAccounts: () => '/v1/accounts',
   listModels: () => '/v1/models',
   listUpdates: () => '/v1/updates',
+  migrationReport: (id: string) => '/v1/migrations/' + seg(id),
   getClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/accounts/' + seg(id) + '/claude-md' + qs(query),
   getProjectClaudeMd: (id: string, query: { version?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md' + qs(query),
   getLoadedClaudeMd: (id: string, query: { account?: string } = {}) => '/v1/projects/' + seg(id) + '/claude-md/loaded' + qs(query),
@@ -2660,6 +2699,10 @@ export const api = {
     send<DiskPreview>('POST', '/v1/disk-cleanup/preview', body),
   applyDiskCleanup: (send: Send, body: ApplyDiskCleanupRequest) =>
     send<DiskResult>('POST', '/v1/disk-cleanup/apply', body),
+  importRecords: (send: Send, body: ImportRecordsRequest) =>
+    send<MigrationRecorded>('POST', '/v1/migrations', body),
+  migrationReport: (send: Send, id: string) =>
+    send<MigrationReport>('GET', paths.migrationReport(id)),
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>

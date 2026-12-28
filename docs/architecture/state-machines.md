@@ -777,3 +777,35 @@ A row that the reader cannot decode is a poison row. The consumer delivers every
 before it, then raises at the poison row and stops there; the cursor never moves past it, so no
 row is skipped. A reader with no effects (SSE and REST replay) skips the row with a log line and
 moves past it (`outbox.page_after`), so one bad row never ends a stream.
+
+---
+
+## 15. Migration run (one snapshot of the old app)
+
+```mermaid
+stateDiagram-v2
+    [*] --> PLANNED
+    PLANNED --> SNAPSHOTTING: snapshot_started
+    SNAPSHOTTING --> SNAPSHOTTED: sources_recorded
+    SNAPSHOTTED --> DRY_RUN: dry_run_started
+    DRY_RUN --> DRY_RUN_PASSED: dry_run_passed
+    DRY_RUN --> DRY_RUN_FAILED: dry_run_failed
+    DRY_RUN_PASSED --> IMPORTING: import_started
+    IMPORTING --> IMPORTED: import_finished
+    IMPORTED --> VERIFYING: verification_started
+    VERIFYING --> VERIFIED: verification_passed
+    VERIFYING --> FAILED: verification_failed
+    VERIFIED --> CUTOVER_APPROVED: cutover_approved
+    CUTOVER_APPROVED --> CUT_OVER: cut_over
+    IMPORTED --> ROLLED_BACK: rolled_back
+    VERIFIED --> ROLLED_BACK: rolled_back
+    FAILED --> ROLLED_BACK: rolled_back
+    CUT_OVER --> ROLLED_BACK: rolled_back
+    DRY_RUN_FAILED --> [*]
+    ROLLED_BACK --> [*]
+```
+
+The states and moves are those of legacy-context-migration.md §6. `SNAPSHOTTING` lasts while the
+run's source records are written; a run stopped there is finished by running it again. There is no
+edge from it to a failed state: a snapshot with a missing or altered copy is refused before the
+first record is written.

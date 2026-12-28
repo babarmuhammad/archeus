@@ -78,7 +78,9 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'knowledge.confirm', 'knowledge.forget',
                        'knowledge.import_meeting', 'knowledge.record_feedback',
                        'knowledge.reject', 'knowledge.request_consolidation', 'knowledge.retract',
-                       'knowledge.supersede', 'loadable.switch', 'loadable.switch_off',
+                       'knowledge.supersede', 'legacy_history.finish_run',
+                       'legacy_history.record_sources', 'legacy_history.start_run',
+                       'loadable.switch', 'loadable.switch_off',
                        'optins.set_opt_in', 'own_calls.decide_provider_terms',
                        'req.api.authorization.create_rule', 'req.api.authorization.decide',
                        'req.api.authorization.decide_by_message',
@@ -416,6 +418,11 @@ FYQ1807 = {('GET', '/v1/repositories/{id}/worktrees/merge', 'admin', None),
            ('POST', '/v1/repositories/{id}/worktrees/merge', 'admin', 'required')}
 
 
+#: fyq1840 (P22-H step H3): record a snapshot's sources, and read the run
+FYQ1840 = {('POST', '/v1/migrations', 'admin', 'required'),
+           ('GET', '/v1/migrations/{id}', 'admin', None)}
+
+
 def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     """L2, and P9's E4 / P10's / P11's / P12's / P13's / P14's / P15's boundary:
     no `retry` (P12 did not build it, p12-design-gate D17), no event append or
@@ -425,7 +432,8 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
               | P18 | P195 | P20 | P21 | P22 | T150 | P28 | FYQ1594 | FYQ1740 | FYQ1768 | FYQ1769 | FYQ1776 | FYQ1773 | FYQ1782
-              | FYQ1788 | FYQ1791 | FYQ1795 | FYQ1796 | FYQ1800 | FYQ1803 | FYQ1804 | FYQ1807 | FYQ1810 | FYQ1811)
+              | FYQ1788 | FYQ1791 | FYQ1795 | FYQ1796 | FYQ1800 | FYQ1803 | FYQ1804 | FYQ1807 | FYQ1810 | FYQ1811
+              | FYQ1840)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start, redeem and withdraw (fyq1509); no route pairs a node

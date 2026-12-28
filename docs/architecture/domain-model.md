@@ -196,7 +196,8 @@ columns, `state` (ACTIVE | ARCHIVED unless noted), `version`, timestamps.
 (present, never filled by a P6 pass), `route_decision_id` (the call that produced it: harness,
 account, model), `context_package_id` (what that call was shown); `valid_until`,
 `superseded_by_id`, `anchors`, `purged` (a forget-purge tombstone). `stale_after`, `hits`,
-`last_used_at`, `useful_count`, `useless_count` and `pinned` are not yet persisted.
+`last_used_at`, `useful_count` and `useless_count` are not yet persisted. `pinned` is (P22-H, a
+column): a pinned item's recency never decays in context ranking. Nothing sets it yet.
 
 ### 5.2 Relation
 `(id, src_kind, src_id, rel, dst_kind, dst_id, confidence_tier, source_kind, source_ref,
@@ -396,6 +397,16 @@ Content-addressed blob: `sha256`, `media_type`, `size`, `path` (under
 `<ARCHEUS_HOME>/artifacts/ab/cd/<sha>`), `produced_by` (`{kind,id}`), `label`. Transcripts,
 reports, diffs, rendered checkpoints, meeting notes and screenshots are artifacts. Artifacts
 are immutable; "editing" produces a new artifact.
+
+### 7.10 MigrationRun, SourceRecord, RunSource (P22-H)
+The copy of the old app's history (legacy-context-migration §6–§9). **MigrationRun**: one run
+over one snapshot (`snapshot_id`, `manifest_sha`, `extracted_at`, `tool_version`,
+`schema_version`, `records`, `state`: state-machines §15). **SourceRecord**: one file, or one
+logical record inside it, as the snapshot kept it: source, path, record key, hashes,
+classification and the record's own time. It holds only what does not depend on a run, so it is
+immutable and shared by every run whose snapshot holds the same thing. **RunSource**: that a
+run holds a record, with what was true of it there (place inside the file, the file's hash and
+time). The three ids are derived from what they name, never minted.
 
 ---
 

@@ -9,6 +9,8 @@ millisecond differ by incrementing the random part, so they still sort in the
 order they were made. Tests pin the output with `at_ms` + `entropy`.
 """
 
+import hashlib
+import json
 import secrets
 import threading
 import time
@@ -37,6 +39,7 @@ PREFIXES = {
     'automation': 'aut', 'automation_run': 'arn',
     'context_package': 'ctx', 'pause_batch': 'pab', 'opt_in': 'opi',
     'artifact_record': 'arc',
+    'migration_run': 'mig', 'source_record': 'src', 'run_source': 'rsr',
 }
 assert len(set(PREFIXES.values())) == len(PREFIXES), 'two kinds share a prefix'
 
@@ -106,6 +109,13 @@ def ulid_ms(value):
 def new_id(kind, **pin):
     """`<prefix>_<ULID>` for an entity kind, e.g. new_id('mission') -> 'msn_01J…'."""
     return '%s_%s' % (PREFIXES[kind], new_ulid(**pin))
+
+
+def derived_id(kind, *parts):
+    """The id of *kind* that *parts* alone decide, for rows a repeated run must find
+    again. Its time bits are hash bits: it does not sort by creation."""
+    n = int.from_bytes(hashlib.sha256(json.dumps(parts).encode('ascii')).digest()[:16], 'big')
+    return '%s_%s' % (PREFIXES[kind], encode(n >> 80, n & _MAX_RAND))
 
 
 def is_id(value, kind):

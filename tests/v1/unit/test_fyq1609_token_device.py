@@ -194,8 +194,8 @@ def test_migration_20_backfills_only_single_device_principals_and_leaves_other_k
     _principal(conn, 'principal_none')
     _token(conn, 'h_none', 'device', 'principal_none')
 
-    assert migrate.migrate(conn) == 20
-    assert migrate.version(conn) == 20 == migrate.migrations()[-1][0]
+    assert migrate.migrate(conn) == 21
+    assert migrate.version(conn) == 21 == migrate.migrations()[-1][0]
     got = {r[0]: r[1] for r in conn.execute('SELECT token_hash, device_id FROM tokens')}
     assert got == {'h_one': 'device_one', 'h_exec': None, 'h_node': None,
                    'h_two': None, 'h_none': None}
@@ -203,7 +203,7 @@ def test_migration_20_backfills_only_single_device_principals_and_leaves_other_k
 
 def test_migration_20_runs_on_an_empty_database(tmp_path):
     conn = _raw(tmp_path)
-    assert migrate.migrate(conn) == migrate.migrations()[-1][0] == 20
+    assert migrate.migrate(conn) == migrate.migrations()[-1][0] == 21
     cols = [r[1] for r in conn.execute('PRAGMA table_info(tokens)')]
     assert 'device_id' in cols
     assert conn.execute('SELECT COUNT(*) FROM tokens').fetchone()[0] == 0

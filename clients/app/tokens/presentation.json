@@ -90,7 +90,13 @@
       "PENDING": "neutral", "MERGING": "active", "MERGED": "done", "CONFLICT": "blocked",
       "ABANDONED": "inactive"
     },
-    "execution_node": {"ONLINE": "neutral", "GRACE": "paused", "OFFLINE": "blocked", "RETIRED": "inactive"}
+    "execution_node": {"ONLINE": "neutral", "GRACE": "paused", "OFFLINE": "blocked", "RETIRED": "inactive"},
+    "migration": {
+      "PLANNED": "neutral", "SNAPSHOTTING": "active", "SNAPSHOTTED": "done", "DRY_RUN": "active",
+      "DRY_RUN_PASSED": "done", "DRY_RUN_FAILED": "failed", "IMPORTING": "active",
+      "IMPORTED": "neutral", "VERIFYING": "verifying", "VERIFIED": "done", "FAILED": "failed",
+      "CUTOVER_APPROVED": "approved", "CUT_OVER": "done", "ROLLED_BACK": "inactive"
+    }
   },
   "labels": {
     "mission": {"APPROVAL_REQUIRED": "Waiting for approval", "APPROVED": "Approved — not started",

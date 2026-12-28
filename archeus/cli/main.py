@@ -85,6 +85,8 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus migrate report <sha>
                                 read an inventory or a snapshot back
        archeus migrate diff <a> <b>
+       archeus migrate import --records-only <snapshot>
+       archeus migrate report <run>
                                 what two snapshots hold, per file: unchanged, changed,
                                 new, gone, or not compared (nothing hashed it)
        archeus terms            the provider-terms answers
@@ -310,12 +312,14 @@ def _core_args(args):
 
 
 def _migrate_args(args):
-    """('report', sha), ('diff', (a, b)) or ('inventory' | 'snapshot', home, projects),
-    else None."""
+    """('report', sha or run), ('diff', (a, b)), ('import', sha) or
+    ('inventory' | 'snapshot', home, projects), else None."""
     if args[:1] == ['report'] and len(args) == 2:
         return 'report', args[1]
     if args[:1] == ['diff'] and len(args) == 3:
         return 'diff', args[1:]
+    if args[:2] == ['import', '--records-only'] and len(args) == 3:
+        return 'import', args[2]
     pairs = list(zip(args[1::2], args[2::2]))
     homes = [v for k, v in pairs if k == '--home']
     projects = [v for k, v in pairs if k == '--project']
@@ -329,6 +333,9 @@ def _migrate_args(args):
 def migrate(what, where, projects=()):
     from ..infra.artifacts import store
     from ..legacy import inventory, snapshot
+    from ..core.domain import ids
+    if what == 'import' or what == 'report' and ids.is_id(where, 'migration_run'):
+        return _migration_run(what, where)
     try:
         if what == 'report':
             try:
@@ -357,6 +364,37 @@ def migrate(what, where, projects=()):
               file=sys.stderr)
         return 2
     print('\n'.join(lines))
+    return 0
+
+
+def _migration_run(what, where):
+    """The two steps that are Core's: recording a snapshot's sources and reading a run."""
+    from ..core.domain import ids
+    from .tui.view import clean
+    info = _running()
+    if info is None:
+        return 1
+    if what == 'import':
+        out = _get(info, 'POST', endpoints.import_records(),
+                   {'snapshot': where, 'idempotency_key': ids.new_ulid()})
+    else:
+        out = _get(info, 'GET', endpoints.migration_report(where))
+    if out is None:
+        return 2
+    if what == 'import':
+        print('run %s: %s, %d source records, %s' % (
+            out['id'], out['state'], out['records'],
+            'already recorded, nothing added' if out['already'] else
+            '%d added' % out['added']))
+        return 0
+    print('run %s: %s, %d source records from snapshot %s' % (
+        out['id'], out['state'], out['records'], out['snapshot_id']))
+    print(', '.join('%s %d' % k for k in sorted(out['kinds'].items())))
+    for f in out['folders']:
+        print(clean('%s  %s' % (f['folder'], ', '.join(
+            '%s %d' % c for c in sorted(f['counts'].items())))))
+    for x in out['left_out']:
+        print(clean('%s: %s/%s  %s' % (x['classification'], x['folder'], x['path'], x['reason'])))
     return 0
 
 

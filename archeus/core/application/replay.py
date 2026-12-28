@@ -81,6 +81,11 @@ CATEGORIES = (
     ('integration', 'CONFLICT', 'SUSPENDED'),
     ('integration', 'ABANDONED', 'RECONCILED'),
     ('harness', 'AVAILABLE MISSING MISCONFIGURED', 'RECORDED'),
+    ('migration', 'PLANNED', 'INTENDED'),
+    ('migration', 'SNAPSHOTTING DRY_RUN IMPORTING VERIFYING', 'MAY-HAVE-TAKEN-EFFECT'),
+    ('migration', 'CUTOVER_APPROVED', 'AUTHORIZED'),
+    ('migration', 'SNAPSHOTTED DRY_RUN_PASSED DRY_RUN_FAILED IMPORTED VERIFIED FAILED CUT_OVER '
+     'ROLLED_BACK', 'RECORDED'),
 )
 _CATEGORY = {(machine, state): answer for machine, names, answer in CATEGORIES
              for state in names.split()}

@@ -204,6 +204,12 @@ TYPES = (
     ('device.step_up_locked', 'device', 'system', False,
      'a paired device was locked out of step-up after wrong PIN proofs (payload: attempts, wait_s, ends_at)'),
     ('principal.created', 'principal', 'system', False, 'an actor was registered'),
+    ('migration.created', 'migration_run', 'system', False,
+     'a run over one snapshot of the old app was started (payload: records)'),
+    ('migration.recorded', 'migration_run', 'system', False,
+     'a batch of source records was written for a run (payload: added, linked)'),
+    ('migration.state_changed', 'migration_run', 'system', False,
+     'a migration run moved state (payload: from, to, reason)'),
     ('legacy.worklog', 'project', 'system', False, 'a legacy worklog entry, imported as history'),
 )
 
