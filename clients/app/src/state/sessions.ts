@@ -1,6 +1,6 @@
 // Finding a session: the filters, how the address keeps them, and the missions
 // a session may continue. The list is filtered here, over Core's whole answer.
-import type { Mission, Session } from '../api/generated.ts';
+import type { CreateMissionRequest, Mission, Session } from '../api/generated.ts';
 import { parse } from '../nav/destinations.ts';
 
 export interface Filters {
@@ -80,3 +80,19 @@ export const sessionWord = (p: { session_policy?: string | null; from_project?: 
 /** What the one "Session" control sends: '', 'new', or the id of the session to start from. */
 export const sessionChoice = (v: string) =>
   v.startsWith('ses_') ? { session_policy: 'from_session' as const, from_session: v } : { session_policy: (v || null) as 'new' | null, from_session: null };
+
+/** Core takes no agent's run and no deleted session as the start of a mission. */
+export const startsMission = (x: Session) => x.mode !== 'headless' && !x.deleted_at && !x.deleting_at;
+
+/** A mission that starts from *x*, named after the first line of its goal. */
+export function missionFrom(x: Session, goal: string, key: string): CreateMissionRequest {
+  const objective = goal.trim();
+  const line = objective.split('\n')[0]!.replace(/\s+/g, ' ').trim();
+  return {
+    title: [...line].slice(0, 120).join(''),
+    objective,
+    from_session: x.id,
+    ...(x.project_id ? { project_id: x.project_id } : {}),
+    idempotency_key: key,
+  };
+}

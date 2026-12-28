@@ -184,6 +184,10 @@ the mission's own project are offered.
   first runs have happened, a new choice is refused: make a new mission.
 - `POST /v1/missions` takes `from_session` too, so the choice can be made with
   the mission. It needs the `admin` scope, like the preferences.
+- On a session's page, **Start a mission from this session** asks for the goal
+  and makes that mission, in the session's project. The mission is named after
+  the first line of the goal and starts at once. The button needs the `admin`
+  scope; an agent's run and a deleted session have none.
 - A very long session is read from its end (the last 32 MB).
 - The session itself is not resumed or changed.
 - If the session is gone, deleted or cannot be read, the mission is blocked and

@@ -36,7 +36,7 @@ import { canCommand } from '../data/connection.ts';
 import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ONLY_ENTRY, SavedFiles, SessionCuration, Transcript, sessionTitle } from './SessionRecord.tsx';
+import { ONLY_ENTRY, SavedFiles, SessionCuration, StartMission, Transcript, sessionTitle } from './SessionRecord.tsx';
 import { LaunchFailure, NewSession, SessionState } from './NewSession.tsx';
 import { modeName, offeredModes } from '../state/newsession.ts';
 import { atFilters, FILTERS, filtering, findSessions, missionChoices, PAGE, readFilters, STATE_CHOICES, writeFilters, type Filters } from '../state/sessions.ts';
@@ -1131,6 +1131,7 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
               <>
                 <SessionMission key={`mission-${x.id}`} x={x} />
                 <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
+                <StartMission key={`start-${x.id}`} x={x} />
                 <SessionCuration key={x.id} x={x} onOnlyEntry={() => setOnlyEntry(x.id)} />
               </>
             )}
