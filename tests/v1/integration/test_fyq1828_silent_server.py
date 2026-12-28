@@ -289,6 +289,33 @@ def test_an_inspection_that_does_not_answer_fails_after_the_others(h, srv, monke
     assert state == 'FAILED' and why.startswith(inspection.TOO_LONG + ': the folder answers')
 
 
+def test_a_folder_that_goes_silent_mid_inspection_is_inspected_when_it_answers(h, srv, monkeypatch):
+    away, _near = _away_and_near(h, srv)
+    srv.network()
+    silent, asked, real = [False], [], inspection.apart
+
+    def apart(what, arg, seconds):
+        asked.append(what)
+        silent[0] = silent[0] or what == 'inspect'      # it answers for its HEAD, then no more
+        if silent[0]:
+            raise TimeoutError(what)
+        return real(what, arg, seconds)
+    monkeypatch.setattr(inspection, 'apart', apart)
+    for _ in range(world.MAX_ATTEMPTS + 1):
+        silent[0] = False
+        h.world.pass_once()
+        n = len(asked)
+        h.world.pass_once()
+        assert len(asked) == n                          # paused, not asked again at once
+        h.clock.skipped += backoff(1) + 1
+    assert asked.count('inspect') == world.MAX_ATTEMPTS + 1
+    assert _failures(h, away) == [('FAILED', inspection.SILENT)]
+
+    monkeypatch.setattr(inspection, 'apart', real)      # the same HEAD, no commit in between
+    h.pump()
+    assert h.repo(away.repository_id).architecture_state == 'CONSISTENT'
+
+
 def test_an_inspection_of_a_folder_that_went_silent_says_so(tmp_path, srv, monkeypatch):
     srv.network()
 

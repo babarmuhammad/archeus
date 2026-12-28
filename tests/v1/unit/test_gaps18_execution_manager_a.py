@@ -19,6 +19,9 @@ from archeus.node.isolation import profile_name
 from v1.unit.test_execution_units import _spawn_rig, _steps
 
 
+PIPE = 'archeus.pv20.broker.core1.exe_1.3.ab'
+
+
 class Spy:
     def __init__(self, log, fail=None):
         self.log, self.fail = log, fail
@@ -32,7 +35,7 @@ class Spy:
         self.log.append(('issue', binding))
         if self.fail:
             raise self.fail
-        return 'brk_tok', 'd' * 64, 'ep', 'http://127.0.0.1:4321'   # an address since ab5e7e9a
+        return 'brk_tok', 'd' * 64, 'ep', PIPE
 
     def revoke(self, execution_id):
         self.log.append(('revoke', execution_id))
@@ -72,7 +75,7 @@ def test_broker_grant_builds_binding_and_returns_grant():
     spy = Spy([])
     m, log = manager(spy)
     got = m._broker_grant(ent(), account('api_key'), 3)
-    assert got == ('brk_tok', 4321, 'd' * 64)
+    assert got == ('brk_tok', PIPE, 'd' * 64)
     assert log == []
     assert spy.log[0] == ('upstream_of', 'acc_1')
     op, binding = spy.log[1]

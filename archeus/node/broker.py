@@ -194,9 +194,12 @@ def digest(token):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
+PIPE_PREFIX = 'archeus.pv20.broker.'
+
+
 def pipe_name(b, nonce):
     """The pipe's logical name: Core's values only, so an execution cannot choose it."""
-    return 'archeus.pv20.broker.%s.%s.%d.%s' % (b.core_instance, b.execution_id,
+    return '%s%s.%s.%d.%s' % (PIPE_PREFIX, b.core_instance, b.execution_id,
                                                 b.process_seq, nonce)
 
 
@@ -355,6 +358,8 @@ class Broker:
         self.busy_refused = 0       # 503s for the pool or a grant's share, counted
         self._pending = {}
         self._grants = {}           # digest -> grant
+        # digests issued and never presented; outlives revoke
+        self._unasked = set()       # ponytail: one per such launch until Core restarts
         self._closed = False
         self._lock = threading.Lock()
         self._issuing = []          # the threads inside `issue`, which close waits for
@@ -438,6 +443,7 @@ class Broker:
             if not closed:
                 self._grants[d] = {'binding': binding, 'endpoint': endpoint, 'requests': 0,
                                    'active': 0, 'address': address}
+                self._unasked.add(d)
         if closed:
             # A launch already in flight may finish after close drained its endpoint.
             self.transport.close(endpoint)
@@ -460,6 +466,12 @@ class Broker:
         with self._lock:
             return next((g['address'] for g in self._grants.values()
                          if g['binding'].execution_id == execution_id), None)
+
+    def unused(self, token_digest):
+        """True when this broker issued the grant and its holder never presented it. False
+        for a grant it does not know, as after a Core restart."""
+        with self._lock:
+            return token_digest in self._unasked
 
     def sweep(self, live_ids):
         """Revoke every grant whose execution is no longer live: every end path, without
@@ -540,6 +552,8 @@ class Broker:
             g, d = self.authorize(_bearer(head), principal, endpoint)
             b = g['binding']
             held.update(g=g, d=d, b=b)
+            with self._lock:
+                self._unasked.discard(d)
             size = len(head.method) + len(head.target) + 13 + sum(
                 len(k) + len(v) + 4 for k, v in head.headers) + 2
             if len(head.headers) > b.limits.max_headers or size > b.limits.max_header_bytes:

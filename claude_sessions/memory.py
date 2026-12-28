@@ -607,7 +607,7 @@ def spawn_background_worker(project_path, proj_folder):
             [sys.executable, '-m', 'claude_sessions', '--bg-scan',
              root, proj_folder or ''],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, creationflags=flags, cwd=root, env=env,
+            stderr=subprocess.DEVNULL, creationflags=flags, cwd=pkg_parent, env=env,
             start_new_session=not proc.WINDOWS)
     except Exception:
         _c.log.exception('memory: bg worker spawn failed')

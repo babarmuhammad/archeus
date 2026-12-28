@@ -5,7 +5,7 @@ The scripts' own unit tests stand in fakes for the harness, so they pinned the i
 harness used to have and nothing caught the production classes moving on. Here the harness is
 the scripts' own `Harness`, built the way their `prepare` builds it, and what it drives is
 production: `MxcLaunch`, `mxc_native.Backend` and its transport, `mxc_ledger.Ledger` and
-`reconcile`, `MxcBoundary`, `Isolation.run_confined`, `ConfinedChild`, `staging`, `BrokerLaunch`.
+`reconcile`, `MxcBoundary`, `Isolation.run_confined`, `ConfinedChild`, `staging`.
 A call the scripts make with arguments production refuses fails these tests.
 
 Nothing native runs. Windows is a scripted machine (`World`): its Win32 api and its Job

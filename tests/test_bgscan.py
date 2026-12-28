@@ -141,6 +141,16 @@ def test_spawn_background_worker_detached_args(monkeypatch, tmp_path):
     assert spawned['kw']['creationflags'] == want
 
 
+def test_the_worker_starts_where_the_package_is(monkeypatch, tmp_path):
+    sb = Sandbox(monkeypatch, tmp_path)
+    actual, enc, folder, _ = sb.add_project('alpha', n_sessions=0)
+    started = []
+    monkeypatch.setattr(subprocess, 'Popen', lambda argv, **kw: started.append(kw))
+    memory.spawn_background_worker(actual, folder)
+    assert [kw['cwd'] for kw in started] == [
+        os.path.dirname(os.path.dirname(os.path.abspath(memory.__file__)))]
+
+
 def test_spawn_skipped_while_worker_lock_live(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, enc, folder, _ = sb.add_project('alpha', n_sessions=0)

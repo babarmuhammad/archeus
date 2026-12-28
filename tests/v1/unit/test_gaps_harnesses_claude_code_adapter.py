@@ -429,7 +429,7 @@ def test_g11_no_hook_asked_for_means_no_hook_installed_and_no_preflight_switch_w
         _settings(_spec(tmp_path, hook_settings=None))
     doc = _settings(_spec(tmp_path))
     assert 'skipWebFetchPreflight' not in doc
-    doc = _settings(_spec(tmp_path, broker=base.BrokerLaunch(54321, 'brk_a1b2')))
+    doc = _settings(_spec(tmp_path, broker=base.BrokerLaunch('brk_a1b2')))
     assert doc['skipWebFetchPreflight'] is True
 
 
@@ -443,7 +443,7 @@ def test_g12_the_hook_is_installed_for_both_events_with_its_own_argv_and_both_ti
     read apart here. The file is rewritten whole on every spawn, which is why a
     broker that went away does not leave its key behind (g11's other half)."""
     spec = _spec(tmp_path, hook_settings=(sys.executable, 'hook dir', 'hook.py'),
-                 broker=base.BrokerLaunch(54321, 'brk_a1b2'))
+                 broker=base.BrokerLaunch('brk_a1b2'))
     doc = _settings(spec)
     want = ' '.join('"%s"' % a for a in (sys.executable, 'hook dir', 'hook.py'))
     (pre,) = doc['hooks']['PreToolUse']

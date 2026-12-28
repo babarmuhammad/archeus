@@ -335,8 +335,20 @@ def launchable(tmp_path, host=None, **over):
     sid = boundary.derive_sid(req.execution_id)
     for g in req.grants:
         boundary.jobs._part.acl[_key(g.path)] = [(0, sid, MASK[g.access], 3)]
+    if over.get('transport') is not None and 'relay' not in over:
+        add_relay(tmp_path, boundary, sid)
     authority = iso.Isolation(FakeNode(), boundary=boundary, plan=lambda spec: req)
     return authority, boundary, req, host
+
+
+def add_relay(tmp_path, boundary, sid, access='rx'):
+    """A stand-in for the built relay, on a folder the run may read."""
+    folder = tmp_path / 'built-relay'
+    folder.mkdir(exist_ok=True)
+    (folder / 'relay.exe').write_bytes(b'MZ')
+    boundary.relay = lambda: str(folder / 'relay.exe')
+    boundary.jobs._part.acl[_key(str(folder))] = [(0, sid, MASK[access], 3)]
+    return str(folder)
 
 
 def launch(tmp_path, boundary, authority, req, env=None, **kw):
@@ -391,7 +403,7 @@ def test_a_folder_variable_outside_the_writable_folders_starts_nothing(tmp_path,
     authority, boundary, req, host = launchable(tmp_path)
     env = environment(tmp_path, req.state_dir)
     env[name] = str(tmp_path)
-    with pytest.raises(staging.StageError):
+    with pytest.raises(iso.IsolationUnavailable, match='stage'):
         launch(tmp_path, boundary, authority, req, env)
     assert host.created is None
 
@@ -406,7 +418,7 @@ def test_the_path_names_only_read_only_stages_and_the_system_folder(tmp_path):
     host.created = None
     for outside in (str(tmp_path), req.workspace):
         env['PATH'] = os.pathsep.join(good + [outside])
-        with pytest.raises(staging.StageError, match='PATH'):
+        with pytest.raises(iso.IsolationUnavailable, match='stage.*PATH'):
             launch(tmp_path, boundary, authority, req, env)
     assert host.created is None
 
@@ -547,14 +559,29 @@ class Transport:
         self.log.append('serve')
 
 
+BROKERED = {'ANTHROPIC_BASE_URL': 'http://127.0.0.1:9', 'ANTHROPIC_AUTH_TOKEN': 'brk_t',
+            'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1'}
+
+
 def test_the_pipe_is_served_before_the_start(tmp_path):
     host = Machine()
     transport = Transport(host.log)
     authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
-    run = launch(tmp_path, boundary, authority, req)
+    env = environment(tmp_path, req.state_dir)
+    env.update(BROKERED, ANTHROPIC_API_KEY='k', ANTHROPIC_UNIX_SOCKET='s')
+    run = launch(tmp_path, boundary, authority, req, env)
     wanted = ['reach', 'pair', 'serve', 'create_profile', 'create_suspended', 'resume']
     assert [c for c in host.log if c in wanted] == wanted
-    assert host.extra == 99 and host.created[1]['ARCHEUS_PIPE_HANDLE'] == '99'
+    relay = str(tmp_path / 'built-relay' / 'relay.exe')
+    assert host.extra == 99
+    assert host.created[0] == (relay, '99', os.path.join('root', 's'), 'C:\\a.exe')
+    built = host.created[1]
+    assert set(built) == set(CORE_NAMES) | set(BROKERED)
+    assert all(built[name] == value for name, value in BROKERED.items())
+    # Core's own PATH is not the run's: the staged runtime and the system's programs
+    assert built['PATH'] == os.pathsep.join(
+        [os.path.normpath(req.grant_for('runtime').path),
+         os.path.join(env['SystemRoot'], 'System32')])
     finish(run)
     assert transport.one.closed and 'revoke' in host.log
 
@@ -680,7 +707,7 @@ def test_a_confined_check_never_touches_a_grant(tmp_path, monkeypatch):
     child = boundary.launch_confined(['C:\\a.exe'], **kw)
     assert child.wait(10) == 0
     kw['env']['TEMP'] = str(tmp_path)
-    with pytest.raises(staging.StageError):
+    with pytest.raises(iso.IsolationUnavailable, match='stage'):
         boundary.launch_confined(['C:\\a.exe'], **kw)
     assert not {'reach', 'pair', 'serve', 'revoke', 'close'} & set(host.log)
 
@@ -746,4 +773,103 @@ def test_no_grant_means_no_pipe(tmp_path):
     authority, boundary, req, _ = launchable(tmp_path, host, transport=transport)
     finish(launch(tmp_path, boundary, authority, req))
     assert 'pair' not in host.log and 'revoke' not in host.log
-    assert 'ARCHEUS_PIPE_HANDLE' not in host.created[1]
+    assert host.created[0] == ('C:\\a.exe',) and host.extra is None
+
+
+# ── the relay (fyq1832) ──
+
+def granted(tmp_path, host, **over):
+    """(authority, boundary, req, rig): a live grant of this execution on the real transport."""
+    rig = Rig()
+    authority, boundary, req, _ = launchable(tmp_path, host, transport=rig.transport, **over)
+    profile = authority.establish(req).profile
+    rig.broker.issue(binding(execution_id=req.execution_id, principal=profile, limits=LIMITS))
+    return authority, boundary, req, rig
+
+
+def start(tmp_path, boundary, req, argv=('C:\\a.exe',)):
+    return boundary.launch(list(argv), cwd=req.workspace,
+                           env=environment(tmp_path, req.state_dir),
+                           profile=iso.profile_name(req.execution_id), job='j', stdin=None,
+                           stdout=None, timeout_ms=30000)
+
+
+@pytest.mark.parametrize('how', ['none given', 'not built', 'not readable', 'writable',
+                                 'others write it', 'inside a writable grant'])
+def test_a_relay_the_run_cannot_trust_starts_nothing(tmp_path, how):
+    host = Machine()
+    authority, boundary, req, rig = granted(tmp_path, host)
+    sid = boundary.derive_sid(req.execution_id)
+    folder = str(tmp_path / 'built-relay')
+    if how == 'none given':
+        boundary.relay = None
+    elif how == 'not built':
+        def fail():
+            raise iso.IsolationUnavailable('relay_build', 'no compiler')
+        boundary.relay = fail
+    elif how == 'not readable':
+        boundary.jobs._part.acl[_key(folder)] = []
+    elif how == 'writable':
+        add_relay(tmp_path, boundary, sid, 'rw')
+    elif how == 'others write it':
+        boundary.jobs._part.acl[_key(folder)].append((0, 'S-1-5-32-545', MASK['rw'], 3))
+    else:
+        inside = os.path.join(req.workspace, 'relay.exe')
+        boundary.relay = lambda: inside
+        boundary.jobs._part.acl[_key(req.workspace)] = [(0, sid, MASK['rw'], 3)]
+    try:
+        with pytest.raises(iso.IsolationUnavailable, match='relay'):
+            start(tmp_path, boundary, req)
+        assert host.created is None
+        assert rig.pairs[0].closed and rig.broker.reach(req.execution_id) is None
+    finally:
+        rig.broker.close()
+
+
+def test_a_relay_that_changed_is_not_resumed(tmp_path):
+    host = Machine()
+    authority, boundary, req, rig = granted(tmp_path, host)
+
+    def changed():
+        def fail():
+            raise iso.IsolationUnavailable('relay_program', 'its hash differs')
+        boundary.relay = fail
+    host.at['create_suspended'] = changed
+    try:
+        with pytest.raises(iso.IsolationUnavailable, match='relay_program'):
+            start(tmp_path, boundary, req)
+        assert 'resume' not in host.log and host.profiles == set()
+    finally:
+        rig.broker.close()
+
+
+@pytest.mark.parametrize('program', ['claude.exe', 'C:\\cli\\claude.cmd', '\\cli\\claude.exe',
+                                     'C:claude.exe'])
+def test_the_relay_is_given_a_full_exe_or_nothing(tmp_path, program):
+    host = Machine()
+    authority, boundary, req, rig = granted(tmp_path, host)
+    try:
+        with pytest.raises(iso.IsolationUnavailable, match='run_program'):
+            start(tmp_path, boundary, req, [program])
+        assert host.created is None and rig.broker.reach(req.execution_id) is None
+    finally:
+        rig.broker.close()
+
+
+def test_a_second_launch_is_refused_and_leaves_the_running_one_its_grant(tmp_path):
+    def program(ends, killed):
+        killed.wait(10)
+        return 1
+    host = Machine(program)
+    authority, boundary, req, rig = granted(tmp_path, host)
+    before = set(threading.enumerate())
+    try:
+        run = start(tmp_path, boundary, req)
+        with pytest.raises(iso.IsolationUnavailable, match='launch_running'):
+            start(tmp_path, boundary, req)
+        assert rig.broker.reach(req.execution_id) and not rig.pairs[0].closed
+        run.cancel('done')
+        for t in set(threading.enumerate()) - before:
+            t.join(10)
+    finally:
+        rig.broker.close()

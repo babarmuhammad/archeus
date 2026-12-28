@@ -10,16 +10,10 @@ P03 base.py:840       `read_stream(max_events=0)` consumes nothing and returns t
 P04 base.py:840, 645  a trailing partial line is held back by a capped read and read once complete
 P05 base.py:607-616   `drop_mcp_config` removes a temp copy named the way `config.write_atomic` names it,
                       and leaves siblings that only look similar
-P06 base.py:131-133   STRICT XFAIL: a bool is accepted as a broker port (`isinstance(True, int)`)
 
 Fakes only: no probe starts a process. The process seams (`base.proc.spawn_detached`,
 `base.proc.process_create_time`, `base.proc.kill_tree`) are replaced by failing stand-ins,
 and `tests/v1/conftest.py` points ARCHEUS_HOME at a temp directory for every test.
-
-The strict xfail (P06) is a real source defect, checked as the brief asks: the source path
-(`BrokerLaunch.__post_init__` -> `BrokerLaunch.env`, which formats the port with `%d`) was
-read end to end, the only tests of the port check (`test_broker_execution.py:333-338` and
-`test_gaps_harnesses_base.py` BA21) never pass a bool, and no test pins a bool as valid.
 """
 
 import os
@@ -107,12 +101,3 @@ def test_P05_drop_mcp_config_takes_a_write_atomic_temp_copy_and_keeps_similar_na
             f.write('{"k": "v"}')
     base.drop_mcp_config(paths)
     assert sorted(os.listdir(os.path.dirname(paths.mcp))) == sorted(keep)
-
-
-def test_P06_a_bool_is_not_a_broker_port():
-    refused = False
-    try:
-        base.BrokerLaunch(True, 'brk_a')
-    except ValueError:
-        refused = True
-    assert refused

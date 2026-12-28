@@ -118,11 +118,14 @@ def test_looking_during_a_removal_keeps_the_list_and_then_tells_the_outcome(home
         look.click()
         wait(page, lambda: 'A removal is running' in section.inner_text(), what='it is said')
         check('paste-cache' in section.inner_text(), section.inner_text())
+        # a removal that ends before its request does is told by that request, and the next look clears it
+        wait(page, lambda: 'Still removing' in section.inner_text(), what='its request gave up waiting')
     finally:
         monkeypatch.setattr(cleanup, 'DEADLINE_S', usual)
         gate.set()
-    wait(page, lambda: not (home / 'paste-cache' / 'b').exists()
-         and not (home / 'paste-cache' / 'a').exists(), what='the removal ends')
+    # the files go first and the outcome is written after them: one look between says "running"
+    wait(page, lambda: not core.core.api.cleanup._busy(), what='the removal ends')
+    check(not any((home / 'paste-cache' / n).exists() for n in 'ab'), 'the files are gone')
     look.click()
     wait(page, lambda: 'Removed 2 files' in section.inner_text(), what='the outcome')
     check('A removal is running' not in section.inner_text(), section.inner_text())

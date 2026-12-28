@@ -24,9 +24,11 @@ Every Win32 effect goes through the injected bindings; this module makes none it
     process_started(pid) -> creation time of the process under pid; None only when there
         is none, and a raise when it cannot be read
 
-`pipe` is an appcontainer_pipe.PipePair. From the start on it is this launch's: its client end
-is lent to the one process creation, which finds its value in PIPE_VARIABLE; the program there
-removes the variable and the inheritance before it starts another. The ending closes the pipe.
+`pipe` is an appcontainer_pipe.PipePair, and comes with `relay`, the path of relay.exe
+(relay_build). From the start on the pipe is this launch's: its client end is lent to the one
+process creation, whose command is then `relay <handle> <socket file> <spec argv ...>`; the relay
+removes the inheritance before it starts the CLI. The socket file stands in the profile's own
+folder, so it goes when the profile does. The ending closes the pipe.
 It is not closed when the start was refused before it began, nor when the ending was
 interrupted: the caller closes the pipe again once the launch is over. That closes nothing
 twice, and raises again when a handle was refused.
@@ -68,8 +70,9 @@ log = logging.getLogger(__name__)
 
 
 _PROFILE_TAG = 'appcontainer-profile:'
-#: the handle's value, for the program it is lent to; not in the digest, known only at creation
-PIPE_VARIABLE = 'ARCHEUS_PIPE_HANDLE'
+#: the relay's socket file in the profile folder, and the bytes of UTF-8 an AF_UNIX path holds
+SOCKET = 's'
+SOCKET_BYTES = 107
 
 
 class LaunchError(RuntimeError):
@@ -106,12 +109,15 @@ class AppContainerLaunch(JournalledLaunch):
     _resource = None        # read by MxcLaunch._separate over the shared live set
 
     def __init__(self, bindings, *, spec, execution_id, process_seq, ledger, broker=None,
-                 pipe=None, watchdog, seed_recheck, clock=time.monotonic, pause=time.sleep,
+                 pipe=None, relay=None, watchdog, seed_recheck, clock=time.monotonic,
+                 pause=time.sleep,
                  quiescence_wait=MXC_QUIESCENCE_WAIT_S):
         if watchdog is None or seed_recheck is None:
             raise LaunchError('the launch needs its watchdog and its seed re-check')
         if type(quiescence_wait) not in (int, float) or not 0 <= quiescence_wait < math.inf:
             raise LaunchError('the launch needs a finite bound for its ending')
+        if pipe is not None and relay is None:
+            raise LaunchError('a pipe is lent to the relay alone, and there is none')
         try:
             self.journal = mxc_ledger.journal_name(execution_id, process_seq)
         except ValueError:
@@ -120,7 +126,7 @@ class AppContainerLaunch(JournalledLaunch):
         self._b = self.boundary = bindings
         self.spec, self.execution_id, self.ledger = spec, execution_id, ledger
         self.broker, self.watchdog, self.seed_recheck = broker, watchdog, seed_recheck
-        self.pipe, self._given = pipe, False
+        self.pipe, self.relay, self._given = pipe, relay, False
         self.clock, self.pause, self.quiescence_wait = clock, pause, quiescence_wait
         self.profile = isolation.profile_name(execution_id)
         self._tag = _PROFILE_TAG + self.profile
@@ -167,23 +173,25 @@ class AppContainerLaunch(JournalledLaunch):
         digest = hashlib.sha256(mxc_ledger._json({
             'argv': list(spec['argv']), 'cwd': os.fspath(spec['cwd']), 'env': spec['env'],
             'profile': self.profile,
+            'relay': None if self.pipe is None else os.fspath(self.relay),
             'capabilities': list(appcontainer_spec.CAPABILITIES)})).hexdigest()
         self._check()
         self.ledger.append(self.journal, 'intent', requested_policy_digest=digest,
                            planned=[self._tag], applied=[], observed={})
         self._check()
         self._profile_asked = True
-        sid, _root = b.create_profile(self.profile)
+        sid, root = b.create_profile(self.profile)
         self._profile_made = True
         self._check()
         if self.pipe is None:
             self.process = b.create_suspended(self.job, spec['argv'], spec['env'], spec['cwd'],
                                               sid)
         else:
+            socket = self._socket(root)
             with self.pipe.client() as handle:      # ours before the handle's close can fail
                 self.process = b.create_suspended(
-                    self.job, spec['argv'], {**spec['env'], PIPE_VARIABLE: str(handle)},
-                    spec['cwd'], sid, extra=handle)
+                    self.job, (os.fspath(self.relay), str(handle), socket, *spec['argv']),
+                    spec['env'], spec['cwd'], sid, extra=handle)
             self._given = True
         child = self.process
         self._check()
@@ -198,6 +206,19 @@ class AppContainerLaunch(JournalledLaunch):
         self._check()
         b.resume(child)
         self._check()
+
+    def _socket(self, root):
+        """Refusals name neither folder nor path: they are recorded."""
+        path = os.path.join(os.fspath(root), SOCKET)
+        size = len(path.encode('utf-8', 'surrogatepass'))
+        if size > SOCKET_BYTES:
+            raise isolation.IsolationUnavailable(
+                'socket_path', 'your Windows user folder path is too long: the relay\'s socket '
+                'file there would take %d bytes, and Windows allows %d' % (size, SOCKET_BYTES))
+        if os.path.lexists(path):
+            raise isolation.IsolationUnavailable(
+                'socket_path', 'something already stands where the relay makes its socket file')
+        return path
 
     def _check(self):
         if self._cancelled is not None or self._ended:

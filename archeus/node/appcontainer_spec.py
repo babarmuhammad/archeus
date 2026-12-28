@@ -19,6 +19,13 @@ ENV_ALLOWLIST = ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 
                  'GIT_CONFIG_NOSYSTEM', 'GIT_TERMINAL_PROMPT', 'GIT_ASKPASS',
                  'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')
 
+#: what `base.BrokerLaunch.env` sets, kept for a child that has the relay's pipe and no other:
+#: the list above drops them
+BROKER_ENV = ('ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN',
+              'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC')
+
+#: the relay's exit code when it could not run the program it was given (relay.cs)
+RELAY_FAILED = 250
 
 #: FILE_GENERIC_READ | FILE_GENERIC_WRITE: what GR and GW of pipe_sddl are expected to map to
 #: on a pipe (from memory; N-b2 compared the SDDL text, not the raw mask)

@@ -631,16 +631,16 @@ def test_BA22_one_real_home_is_one_account_key_whichever_way_it_is_written(world
 
 # ------------------------------------------------------------------- the broker binding
 
-@pytest.mark.parametrize('port, token', [
-    pytest.param(80, 'brk_', id='the prefix alone'),
-    pytest.param(80, 'brk_a\n', id='a token with a newline after it'),
-    pytest.param(80, 'brk_a\nb', id='two tokens in one value'),
-    pytest.param(80, 'brk_a;b=1', id='a token with a metacharacter in it'),
-    pytest.param(80, None, id='no token at all'),
-    pytest.param(80, 42, id='a token that is a number'),
-    pytest.param(80, b'brk_a', id='a token that is bytes'),
+@pytest.mark.parametrize('token', [
+    pytest.param('brk_', id='the prefix alone'),
+    pytest.param('brk_a\n', id='a token with a newline after it'),
+    pytest.param('brk_a\nb', id='two tokens in one value'),
+    pytest.param('brk_a;b=1', id='a token with a metacharacter in it'),
+    pytest.param(None, id='no token at all'),
+    pytest.param(42, id='a token that is a number'),
+    pytest.param(b'brk_a', id='a token that is bytes'),
 ])
-def test_BA21_a_broker_binding_that_is_not_a_port_and_a_token_is_a_valueerror(port, token):
+def test_BA21_a_broker_binding_that_is_not_a_token_is_a_valueerror(token):
     """`BrokerLaunch.__post_init__` base.py:125-129: `if not (isinstance(self.token, str)
     and _BROKER_TOKEN.fullmatch(self.token)): raise ValueError('not a broker token')`.
     The `isinstance` half is not decoration: drop it and `fullmatch(None)` raises
@@ -650,4 +650,4 @@ def test_BA21_a_broker_binding_that_is_not_a_port_and_a_token_is_a_valueerror(po
     the child's only credential to the broker, and `brk_` alone is the shape of "no
     credential", which the bridge would accept as a match against nothing."""
     with pytest.raises(ValueError):             # never TypeError: callers handle this one
-        base.BrokerLaunch(port, token)
+        base.BrokerLaunch(token)
