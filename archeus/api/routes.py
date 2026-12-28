@@ -948,7 +948,10 @@ def import_records(req):
 def migration_report(req):
     _loopback(req)
     with req.api.db.read() as conn:
-        return 200, legacy_history.report(conn, req.params['id'])
+        try:
+            return 200, legacy_history.report(conn, req.params['id'])
+        except errors.NotFound:
+            raise Refused(404, 'run_not_found') from None
 
 
 def list_models(req):

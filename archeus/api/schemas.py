@@ -917,12 +917,16 @@ TYPES = {
             'folder': {'type': 'string'},
             'counts': {'type': 'object', 'open': True, 'properties': {}}},
             'required': ['folder', 'counts']}},
+        'notes': {'type': 'array', 'nullable': True, 'items': {'type': 'string'}},
+        'unread': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'folder': {'type': 'string'}, 'path': {'type': 'string'},
+            'parsed': {'type': 'string'}}, 'required': ['folder', 'path', 'parsed']}},
         'left_out': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'folder': {'type': 'string'}, 'path': {'type': 'string'},
             'classification': {'type': 'string'}, 'reason': {'type': 'string'}},
             'required': ['folder', 'path', 'classification', 'reason']}}},
         'required': ['id', 'state', 'snapshot_id', 'extracted_at', 'tool_version', 'records',
-                     'kinds', 'folders', 'left_out']},
+                     'kinds', 'folders', 'notes', 'unread', 'left_out']},
     'DiskPreview': {'type': 'object', 'properties': {
         'state': {'type': 'string', 'enum': ['ready', 'running', 'removing']},
         'preview_id': {'type': 'string', 'nullable': True},

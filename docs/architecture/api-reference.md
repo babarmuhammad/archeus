@@ -1523,6 +1523,12 @@ interface MigrationReport {
       [field: string]: unknown;
     };
   }[];
+  notes: string[] | null;
+  unread: {
+    folder: string;
+    path: string;
+    parsed: string;
+  }[];
   left_out: {
     folder: string;
     path: string;

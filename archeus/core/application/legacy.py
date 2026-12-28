@@ -6,7 +6,7 @@ it again, and the same snapshot twice writes nothing."""
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
-from ...legacy import records, snapshot
+from ...legacy import inventory, records, snapshot
 from ..domain import entities, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
@@ -59,16 +59,33 @@ def finish_run(tx, *, actor, run_id):
 
 def prepare(sha, tool_version):
     """(the run of the snapshot at *sha* of the artifact store, its source records in
-    batches of `BATCH`). Every copy is read and checked here, before the first write.
-    Raises `inventory.Refused` for no such snapshot and `records.Damaged` for one
-    that lost a copy."""
+    batches of `BATCH`). Every copy is read and every row built here, so a refusal
+    comes before the first write. Raises `inventory.Refused` for no such snapshot and
+    `records.Damaged` for one that lost a copy or says what no snapshot says."""
     manifest = snapshot.load(sha)
-    found = records.build(manifest)
-    run = {'id': ids.derived_id('migration_run', records.TRANSFORM, manifest['id']),
-           'snapshot_id': manifest['id'], 'manifest_sha': sha,
-           'extracted_at': manifest['created_at'], 'tool_version': tool_version,
-           'schema_version': manifest['version'], 'records': len(found)}
+    try:
+        found = records.build(manifest)
+        run = {'id': ids.derived_id('migration_run', records.TRANSFORM, manifest['id']),
+               'snapshot_id': manifest['id'], 'manifest_sha': sha,
+               'extracted_at': manifest['created_at'], 'tool_version': tool_version,
+               'schema_version': manifest['version'], 'records': len(found)}
+        entities.MigrationRun(**run)
+        for source_id, record, link in found:
+            entities.SourceRecord(id=source_id, **record)
+            entities.RunSource(id=ids.derived_id('run_source', run['id'], source_id),
+                               run_id=run['id'], source_id=source_id, **link)
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError):
+        raise records.Damaged('its manifest is not one a snapshot writes') from None
     return run, [found[n:n + BATCH] for n in range(0, len(found), BATCH)]
+
+
+def _notes(manifest_sha):
+    """What the walk itself could not look at, read from the run's manifest; None when
+    that artifact is gone or altered."""
+    try:
+        return [str(n) for n in snapshot.load(manifest_sha)['notes']]
+    except (inventory.Refused, KeyError, TypeError):
+        return None
 
 
 def report(conn, run_id):
@@ -88,6 +105,9 @@ def report(conn, run_id):
             'extracted_at': run.extracted_at, 'tool_version': run.tool_version,
             'records': len(held), 'kinds': kinds,
             'folders': [{'folder': f, 'counts': c} for f, c in sorted(folders.items())],
+            'notes': _notes(run.manifest_sha),
+            'unread': [{'folder': r.folder, 'path': r.path, 'parsed': r.parsed}
+                       for r in held if r.record_kind == 'file' and r.parsed],
             'left_out': [{'folder': r.folder, 'path': r.path,
                           'classification': r.classification,
                           'reason': r.reason or r.status}

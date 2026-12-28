@@ -597,6 +597,7 @@ RULES = {'mission': ['/v1/world/graph**',
  'principal': ['/v1/**'],
  'execution_node': [],
  'model': [],
+ 'migration_run': ['/v1/migrations/{id}'],
  'pause_batch': ['/v1/status**']}
 
 EDGE_WORDS = {'missions.project_id': ['in project', 'mission'],

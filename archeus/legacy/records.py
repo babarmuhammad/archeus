@@ -1,11 +1,13 @@
 """The source records a snapshot gives (P22-H step H3): one per item and one per
 logical piece. Reads the artifact store only."""
 
+import hashlib
 import json
 import os
 
 from ..core.domain import ids, instants
 from ..infra.artifacts import store
+from . import secrets
 
 #: part of every record's id: a change of what a record holds makes new records
 TRANSFORM = 'record.v1'
@@ -25,8 +27,8 @@ def _read(sha):
 
 
 def _said(data, codec):
-    """(the old record's own id, its own time), where it has them. Never a name: that is
-    a title. Both are unchecked text of an old file, so only a short id and a real time."""
+    """(the old record's own id, its own time), where it has them. The name field is not
+    taken (an old id may still spell one). Unchecked text: a short id and a real time."""
     try:
         found = json.loads(data.decode(codec))
         key = found.get('id')
@@ -60,8 +62,13 @@ def build(manifest):
 
 def _of(item):
     """(place in the file, what the record holds of its own) for the file and each piece."""
-    if 'blob' in item:
-        _read(item['blob'])
+    whole = _read(item['blob']) if 'blob' in item else None
+    if item.get('pieces'):
+        # cut again from the copy itself: each piece is the one the manifest names
+        cut = secrets.pieces(item['store'], whole)[1]
+        if item['pieces'] != [{'kind': k, 'at': at, 'blob': hashlib.sha256(b).hexdigest()}
+                              for k, at, b in cut]:
+            raise Damaged('its pieces are not the ones its copy holds')
     yield '', {'record_kind': 'file', 'reason': item.get('reason'), 'sha256': item.get('sha256'),
                'blob': item.get('blob'), 'size': item.get('size', item.get('copy_size')),
                'redacted': item.get('redacted', []), 'encoding': item.get('encoding'),

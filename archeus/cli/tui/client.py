@@ -26,6 +26,8 @@ MALFORMED = ' malformed'
 TIMEOUT_S = 10
 #: creating a project and adding a folder search it first, which Core gives 20 s
 SEARCH_TIMEOUT_S = 40
+#: recording a snapshot reads every copy it cites and writes them in many commands
+IMPORT_TIMEOUT_S = 900
 
 
 def _searches(path):
@@ -263,7 +265,8 @@ class Core:
             return body, seq
 
     def post(self, path, body, timeout=None):
-        timeout = timeout or (SEARCH_TIMEOUT_S if _searches(path) else TIMEOUT_S)
+        timeout = timeout or (IMPORT_TIMEOUT_S if path == endpoints.import_records()
+                              else SEARCH_TIMEOUT_S if _searches(path) else TIMEOUT_S)
         try:
             with self._open('POST', path, body, timeout=timeout,
                             deadline=time.monotonic() + timeout) as r:

@@ -3,10 +3,11 @@ its source records in the database. Made-up homes and made-up keys only."""
 
 import json
 import os
-import shutil
+import time
 
 import pytest
 
+from archeus.api import routes
 from archeus.cli import main as cli
 from archeus.core.context import assemble
 from archeus.core.domain import entities, ids
@@ -249,3 +250,126 @@ def test_a_pinned_item_does_not_decay(db, actor):
                             'as_of_seq': 0, 'excluded': [], 'missing_information': []})
     rec = {made[i['ref']['id']]: i['signals']['rec'] for i in body['items']}
     assert rec == {True: 1.0, False: 0.0}
+
+
+def test_the_report_names_what_the_snapshot_could_not_tell(tc, legacy, capsys):
+    write(os.path.join(legacy.home, '.claude', 'archeus.json'), b'{"accounts": [')
+    sha, manifest = taken(legacy)
+    assert manifest['notes']
+    run = post(tc, sha).json()['id']
+    out = tc.http('GET', '/v1/migrations/%s' % run).json()
+    assert out['notes'] == manifest['notes']
+    # the second project's graph does not parse
+    assert ('.archeus/memory/graph.json', 'corrupt') in [(u['path'], u['parsed'])
+                                                       for u in out['unread']]
+    assert cli.main(['migrate', 'report', run]) == 0
+    said = capsys.readouterr().out
+    assert 'note: ' + manifest['notes'][0] in said and 'no single record' in said
+    (path,) = [os.path.join(d, n) for d, _s, names in os.walk(store.root())
+               for n in names if n == sha]
+    write(path, b'altered')
+    assert tc.http('GET', '/v1/migrations/%s' % run).json()['notes'] is None
+    os.remove(path)
+    assert tc.http('GET', '/v1/migrations/%s' % run).json()['notes'] is None
+    assert cli.main(['migrate', 'report', run]) == 0
+    assert 'manifest is gone' in capsys.readouterr().out
+
+
+def test_refusals_are_said_in_words(tc, legacy, capsys):
+    assert cli.main(['migrate', 'import', '--records-only', '0' * 64]) == 2
+    said = capsys.readouterr().err
+    assert 'no snapshot with that id' in said and 'snapshot_not_found' not in said
+    sha, manifest = taken(legacy)
+    blob = next(i['blob'] for i in manifest['items'] if 'blob' in i)
+    (path,) = [os.path.join(d, n) for d, _s, names in os.walk(store.root())
+               for n in names if n == blob]
+    os.remove(path)
+    assert cli.main(['migrate', 'import', '--records-only', sha]) == 2
+    said = capsys.readouterr().err
+    assert 'Nothing was recorded' in said and 'missing or altered' in said
+    assert cli.main(['migrate', 'report', ids.new_id('migration_run')]) == 2
+    assert 'no migration run' in capsys.readouterr().err
+
+
+def test_an_answer_that_does_not_come_says_to_run_it_again(tc, legacy, capsys, monkeypatch):
+    from archeus.cli.tui import client
+    from archeus.core.application import legacy as history
+    real = history.record_sources
+
+    def record_sources(tx, **kw):
+        time.sleep(1.5)
+        return real(tx, **kw)
+
+    monkeypatch.setattr(history, 'record_sources', record_sources)
+    monkeypatch.setattr(client, 'IMPORT_TIMEOUT_S', 1, raising=False)
+    sha, _m = taken(legacy)
+    assert cli.main(['migrate', 'import', '--records-only', sha]) == 2
+    said = capsys.readouterr().err
+    assert 'Run the same command again' in said and 'archeus status' not in said
+    deadline = time.monotonic() + 30
+    while [r.state for r in held(tc, entities.MigrationRun)] != ['SNAPSHOTTED']:
+        assert time.monotonic() < deadline
+        time.sleep(0.1)
+
+
+def test_recording_waits_longer_than_other_commands():
+    from archeus.cli.tui import client
+    assert client.IMPORT_TIMEOUT_S >= 600 > client.TIMEOUT_S
+
+
+@pytest.mark.parametrize('handler', [routes.import_records, routes.migration_report])
+def test_the_migration_routes_are_this_computers_only(handler):
+    """The handler's own check, asked directly: the layers above it refuse a paired
+    device too, so only this goes red when it is taken off."""
+    from types import SimpleNamespace
+    req = SimpleNamespace(peer=('192.0.2.1', 1), headers={'Host': '127.0.0.1'}, params={'id': 'x'},
+                          body={'snapshot': '0' * 64},
+                          api=SimpleNamespace(origin=SimpleNamespace(local_host=lambda h: True)))
+    with pytest.raises(routes.Refused) as no:
+        handler(req)
+    assert no.value.code == 'host_not_allowed'
+
+
+def test_each_migrate_command_has_its_own_description():
+    lines = cli.USAGE.splitlines()
+    under = {line.split('migrate ')[1].split()[0]: lines[n + 1].strip()
+             for n, line in enumerate(lines) if 'archeus migrate ' in line
+             and n + 1 < len(lines)}
+    assert under['diff'].startswith('what two snapshots hold')
+    assert under['import'].startswith('have Core record')
+
+
+def forged(manifest, change):
+    """The manifest changed by hand and stored again, its id made to fit."""
+    m = json.loads(json.dumps(manifest))
+    change(m)
+    m['id'] = snapshot._identity(m)
+    return store.put(json.dumps(m).encode())
+
+
+def _late_value(m):
+    m['items'][-1]['store'] = 7
+
+
+def _unknown_root(m):
+    m['items'][-1]['root'] = 'nowhere'
+
+
+def _no_key(m):
+    del m['items'][-1]['classification']
+
+
+def _other_piece(m):
+    item = next(i for i in m['items'] if i.get('pieces'))
+    item['pieces'][-1]['blob'] = store.put(b'{"id": "not the one"}')
+
+
+@pytest.mark.parametrize('change', [_late_value, _unknown_root, _no_key, _other_piece])
+def test_a_hand_made_manifest_is_refused_before_anything_is_written(tc, legacy, change,
+                                                                    monkeypatch):
+    from archeus.core.application import legacy as history
+    monkeypatch.setattr(history, 'BATCH', 7)
+    _sha, manifest = taken(legacy)
+    got = post(tc, forged(manifest, change))
+    assert (got.status, got.json()['error']) == (409, 'snapshot_damaged'), got.body
+    assert not held(tc, entities.MigrationRun) and not held(tc, entities.SourceRecord)
