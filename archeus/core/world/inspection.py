@@ -72,12 +72,14 @@ def known_key(path):
 def inside(path, root):
     """Is *path* *root* or inside it? The root decides what is looked at: under one that may
     not be, both are compared as text; under a local one, a path that leads away is outside and
-    is not resolved."""
+    is not resolved. A root with nothing above it ('/') bounds nothing."""
     if folders.unlookable(os.path.normpath(root)):
-        return _within(os.path.normpath(path), os.path.normpath(root))
-    if folders.unlookable(os.path.normpath(path)):
+        path, root = os.path.normpath(path), os.path.normpath(root)
+    elif folders.unlookable(os.path.normpath(path)):
         return False
-    return _within(path_key(path), path_key(root))
+    else:
+        path, root = path_key(path), path_key(root)
+    return bool(root.strip(os.sep)) and _within(path, root)
 
 
 def portable_key(path):
@@ -129,6 +131,12 @@ def _git(args, path, timeout):
     """git's answer, or None. A project's own settings can name programs, and a project is
     inspected as soon as it is added: the guarded call runs none of them."""
     from ...node.local import LocalNode         # local: top-level loads subprocess
+    if args[0] == 'status':
+        try:
+            head = head_revision(path)
+        except Unreadable:
+            return None
+        return LocalNode.changes(path, head, timeout)
     r = LocalNode.project_git(path, args, timeout=timeout)
     return None if r is None or r.returncode else r.stdout
 

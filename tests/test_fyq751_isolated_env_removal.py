@@ -28,14 +28,14 @@ def _spec(tmp_path, **kw):
 
 
 def test_an_isolated_claude_launch_keeps_the_broker_token(tmp_path):
-    spec = _spec(tmp_path, broker=base.BrokerLaunch(4321, 'brk_tok'), isolation=object())
+    spec = _spec(tmp_path, broker=base.BrokerLaunch('brk_tok'), isolation=object())
     asked = cc.ClaudeCodeAdapter(exe='claude')._env(spec)
     assert 'ANTHROPIC_AUTH_TOKEN' not in asked
     paths = _paths(tmp_path)
     paths.config = base.ExecPaths(spec.execution_id).config    # the adapter names it
     env = base._isolated_env(replace(spec, env=asked), paths)
     assert env['ANTHROPIC_AUTH_TOKEN'] == 'brk_tok'
-    assert env['ANTHROPIC_BASE_URL'] == 'http://127.0.0.1:4321'
+    assert env['ANTHROPIC_BASE_URL'] == base.CLOSED_BASE_URL
     assert 'ANTHROPIC_API_KEY' not in env and 'CLAUDE_CODE_OAUTH_TOKEN' not in env
 
 

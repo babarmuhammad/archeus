@@ -11,7 +11,6 @@ from archeus.node import broker as B
 from archeus.node import mxc_ledger
 from archeus.node import pipe_channel as wire
 from archeus.node import pipe_transport as P
-from archeus.node.appcontainer_launch import PIPE_VARIABLE
 from v1.unit.test_appcontainer_launch import Fake, make as launch_of
 from v1.unit.test_broker_gaps import MODEL, UPSTREAM_KEY, Resp, binding, request
 from v1.unit.test_pipe_channel import WAIT, Relay
@@ -91,7 +90,7 @@ def test_the_child_of_a_launch_is_answered_on_the_pipe_it_was_given(rig, tmp_pat
     r.transport.serve(address, launch.requester)
     relay = r.pairs[0].server
     launch.start(job='job')
-    assert f.created[1][PIPE_VARIABLE] == '77'
+    assert f.created[0][1] == '77'
     relay.ask(1, request(token=token).read())
     out, how = relay.answer(1)
     assert status(out) == b'200' and out.endswith(b'{"ok":1}') and how == wire.END

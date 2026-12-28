@@ -2,6 +2,7 @@
 (p11-design-gate §19; p12-design-gate D6): one pattern list, shared by every
 writer of text that leaves a process."""
 
+import array
 import bisect
 import re
 import unicodedata
@@ -163,10 +164,13 @@ def _folded(text, quotes=False):
     an en dash as `-`."""
     if text.isascii():
         return None
-    parts = [_fold_char(text, i, quotes) for i in range(len(text))]
-    if ''.join(parts) == text:
+    # ASCII folds to itself, and the indexes go in an array: a list of ints cost 80 bytes
+    # a character, gigabytes for one large file
+    parts = [c if c < '\x80' else _fold_char(text, i, quotes) for i, c in enumerate(text)]
+    norm = ''.join(parts)
+    if norm == text:
         return None
-    return ''.join(parts), [i for i, p in enumerate(parts) for _ in p]
+    return norm, array.array('I', (i for i, p in enumerate(parts) for _ in p))
 
 
 def _splice(text, norm, at, rx=SECRET):

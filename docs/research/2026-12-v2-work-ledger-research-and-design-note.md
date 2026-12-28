@@ -241,7 +241,7 @@ The **Why** view is cheap because Core already evaluates guards (`guards.py`) an
 1. **Structured filter**: one query endpoint, JSON filter over a fixed field list (`kind`, `state_category`, `project`, `mission`, `harness`, `account`, `model`, `claimed_by`, `age_gt`, `blocked_by`, `touches`, `since`, `has_note_kind`); returns ids, a count, and the snapshot sequence. Saved filters are Core rows owned by a principal. A text query language (JQL / WIQL style) is deferred: it would need a parser, a grammar test suite and a hostile-input review (see grammar fixes in this repo), and the JSON filter covers the stated use (question W-Q5).
 2. **Feed**: the existing event stream filtered by agent, task, mission, kind; resumable by sequence (CODE: `/v1/events`, `/v1/events/stream`).
 3. **Ask**: the assistant answers "what is agent X doing", "what changed overnight", "which missions are behind" from the filter API only, citing the snapshot sequence, never from free text (PV-31 rule). Out of scope for the first slices.
-4. **Export**: webhook and JSON export of the feed; OTel-shaped spans later (section 3.3). Two-way sync with Jira, Azure Boards or Linear is not proposed in the first slices (W-Q6).
+4. **Export**: webhook and JSON export of the feed; OTel-shaped spans later (section 3.3). Connections to Jira and Azure Boards are part of the plan (W-Q6, answered 2026-12-26); two-way sync waits for its own ADR and is not in the first slices.
 
 ### 6.8 Cross-harness and sessions
 
@@ -302,9 +302,9 @@ A rough size: W-1 to W-4 are each one thin slice (the size of a PV-28 or MR-7 ca
 - **W-Q3 Agent-proposed work.** Agents propose, a coordinator or a person accepts through plan edit (Recommended) / agents add tasks inside a budget with no approval / no proposals.
 - **W-Q4 Transport.** HTTP with a CLI shim first, MCP after PV-17 (Recommended) / MCP first / HTTP only.
 - **W-Q5 Query language.** JSON filter and saved filters first (Recommended) / a JQL-like text language from the start.
-- **W-Q6 External trackers.** Export and webhook only in the first slices, two-way sync by its own ADR later (Recommended) / build a Jira or Azure bridge now.
+- **W-Q6 External trackers.** Export and webhook only in the first slices, two-way sync by its own ADR later (Recommended) / build a Jira or Azure bridge now. **Answered 2026-12-26:** Archeus keeps its own full tracker of projects, missions and tasks, and that tracker is the source; connections to other trackers such as Jira and Azure Boards belong to the plan, not only an export. Two-way sync gets its own ADR before it is built (what wins on a conflict, which fields cross, where credentials live).
 - **W-Q7 Agent estimates.** Keep Q159: the coordinator's baseline decides the percentage; agent percent is shown labelled CLAIMED and never counted (Recommended) / let agents revise remaining time directly.
-- **W-Q8 Visibility.** An agent reads its own mission only; the coordinator role reads across missions (Recommended) / every agent reads everything.
+- **W-Q8 Visibility.** An agent reads its own mission only; the coordinator role reads across missions (Recommended) / every agent reads everything. **Answered 2026-12-26:** agents are to profit from what was learned in other projects. That goes through memory, not through the board: a lesson seen in two or more projects that passes a fixed screen and a second check is shared by itself, with a list and an undo; a private project gives nothing and receives nothing; a new project starts open. An agent's view of the board stays its own mission.
 
 ## 9. Risks
 

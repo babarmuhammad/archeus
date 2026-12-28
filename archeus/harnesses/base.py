@@ -124,22 +124,23 @@ class AuthStatus:
     detail: str = ''
 
 
+#: a loopback port nothing listens on. The CLI goes by ANTHROPIC_UNIX_SOCKET, which the relay
+#: sets itself; this URL only keeps it from going anywhere else (probe N-d, section 6.0)
+CLOSED_BASE_URL = 'http://127.0.0.1:9'
+
+
 @dataclass(frozen=True)
 class BrokerLaunch:
-    """PV-20: where this process's isolated bridge listens and the broker token it
-    presents. Core's values; an adapter derives the CLI's variables from them and from
-    nothing a caller passes in `env`."""
-    port: int
+    """PV-20: the broker token this process presents. Core's value; an adapter derives the
+    CLI's variables from it and from nothing a caller passes in `env`."""
     token: str = field(repr=False)
 
     def __post_init__(self):
-        if not (type(self.port) is int and 0 < self.port < 65536):
-            raise ValueError('a broker bridge port is a TCP port')
         if not (isinstance(self.token, str) and _BROKER_TOKEN.fullmatch(self.token)):
             raise ValueError('not a broker token')
 
     def env(self):
-        return {'ANTHROPIC_BASE_URL': 'http://127.0.0.1:%d' % self.port,
+        return {'ANTHROPIC_BASE_URL': CLOSED_BASE_URL,
                 'ANTHROPIC_AUTH_TOKEN': self.token,
                 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1'}
 

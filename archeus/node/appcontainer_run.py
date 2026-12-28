@@ -12,6 +12,9 @@ told to end. Everything else ends the launch first. Either way the Job's end is 
 thread still blocked. No callback starts once the run is sealed, and `wait` joins the threads,
 so it returns after the one in flight has. A callback that has not returned `JOIN_S` after the
 launch ended is left running on its daemon thread, with a warning.
+
+`pipe_over`, of a brokered run, is set when its pipe has ended. The relay's exit ends it too, so
+a child that is still there `drain_s` later has lost its way to the model and the run ends.
 """
 import logging
 import os
@@ -44,11 +47,11 @@ def _take(stream, mode):
 
 class AppContainerRun:
     def __init__(self, launch, *, timeout, output_limit, total_limit=None, drain_s=DRAIN_S,
-                 clock=time.monotonic):
+                 clock=time.monotonic, pipe_over=None):
         self.launch, self.pid, self.process = launch, launch.pid, self
         self.output_limit = output_limit
         self.total_limit = 2 * output_limit if total_limit is None else total_limit
-        self.clock, self.drain_s = clock, drain_s
+        self.clock, self.drain_s, self.pipe_over = clock, drain_s, pipe_over
         self.deadline = clock() + timeout
         self.stop_reason, self.incomplete = None, ()
         self._sink = self._stdin_reader = self._code = self._fault = None
@@ -126,7 +129,7 @@ class AppContainerRun:
                 del self._files[name]
 
     def _watch(self, deadline, cancelled):
-        code = seen = quiet_until = None
+        code = seen = quiet_until = lost_at = None
         while True:
             if self._cancelled.is_set() or cancelled is not None and cancelled():
                 raise mxc_native.MxcUnavailable('the run was cancelled')
@@ -136,6 +139,10 @@ class AppContainerRun:
                 raise TimeoutError('the run passed its deadline')
             if code is None:
                 code = self.launch.exited()
+            if code is None and self.pipe_over is not None and self.pipe_over.is_set():
+                lost_at = lost_at or self.clock() + self.drain_s
+                if self.clock() >= lost_at:
+                    raise mxc_native.MxcUnavailable('the pipe to the run ended under it')
             if code is not None:
                 open_ = tuple(n for n in ('stdout', 'stderr') if self._threads[n].is_alive())
                 if not open_:

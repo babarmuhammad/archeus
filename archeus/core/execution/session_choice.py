@@ -42,7 +42,7 @@ _FRESH = (
     ('model_changed', 'the model changed, or the one served was not the one asked for',
      lambda f: _differs(f['model']) or f['served_other']),
     ('effort_changed', 'the effort changed', lambda f: _differs(f['effort'])),
-    ('permission_changed', 'what the tool may load or do changed',
+    ('permission_changed', 'what the tool may load or do changed, or is not fully known',
      lambda f: _unsure(f['permission'])),
     ('folder_changed', 'the working folder is another one',
      lambda f: _unsure(f['folder'])),

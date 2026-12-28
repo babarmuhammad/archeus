@@ -364,6 +364,17 @@ def test_a_tool_that_cannot_resume_gets_a_fresh_session(x, tmp_path):
     assert x.started[1].resume_ref is None
 
 
+def test_a_settings_list_that_was_cut_short_is_not_taken_for_unchanged(x, tmp_path):
+    """Two lists cut at the same length read the same, whatever was left out."""
+    x.registry.get('fake').inventory = lambda spec, isolated=False: {'sources': [],
+                                                                     'truncated': True}
+    mid = _mission(x, tmp_path)
+    _fail_check(x, mid)
+    second = _attempt(x, mid, 2)
+    assert second.session_choice['condition'] == 'permission_changed'
+    assert x.started[1].resume_ref is None
+
+
 def test_an_exit_0_that_reports_a_task_failure_is_not_a_failed_resume(x, tmp_path):
     _mid, first, second = _dispatched(x, tmp_path)
     _prepare(x, first, second)

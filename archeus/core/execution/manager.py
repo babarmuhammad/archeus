@@ -22,7 +22,6 @@ import json
 import logging
 import math
 import os
-import re
 import secrets
 import sys
 import time
@@ -35,6 +34,7 @@ from ...infra.artifacts import store
 from ...infra.db import rows
 from ...infra.paths import ExecPaths, task_worktree
 from ...node import broker as broker_mod, staging
+from ...node.appcontainer_spec import RELAY_FAILED
 from ...node.isolation import profile_name
 from ...node.local import LocalNode, PathTooLong, seed_ref
 from ...node.pv20_switches import checked
@@ -57,8 +57,6 @@ HANDBACK_CONTRACT = ('Finish with a hand-back. Your final message must contain e
                      'labelled lines, at the start of a line: %s. Goal: the task, in your own words. '
                      'Decisions taken: what you chose and why. Next steps: what remains, or none.'
                      % ', '.join(X.HANDBACK_LABELS))
-#: the address the broker grant of an isolated start is reached at (broker_listener)
-_LOOPBACK_ADDRESS = re.compile(r'http://127\.0\.0\.1:([1-9][0-9]{0,4})')
 
 
 def mission_branch(mission_id):
@@ -530,7 +528,7 @@ class ExecutionManager:
             # call imports nothing the execution could plant (T-031 §3)
             hook_settings=hook,
             opt_ins=opt_ins, opt_pins=opt_pins,
-            broker=brk and base.BrokerLaunch(brk[1], brk[0]),
+            broker=brk and base.BrokerLaunch(brk[0]),
             task_contract={'key': t.key, 'kind': t.kind, 'estimate': t.estimate,
                            'action_classes': list(t.action_classes),
                            'continuation': continuation,
@@ -561,6 +559,7 @@ class ExecutionManager:
             can_resume = False
         out = self._do(X.prepare_process, execution_id=e.id, token_digest=X.token_hash(token),
                        can_resume=can_resume, handover=source,
+                       inventory_cut=bool(got) and bool(got.get('truncated')),
                        # read before the process exists: nothing it commits can move this base
                        head=head if based else None, workdir=workdir, branch=branch,
                        process_seq=seq, isolated=isolated,
@@ -635,9 +634,9 @@ class ExecutionManager:
         return True
 
     def _broker_grant(self, e, account, seq):
-        """(token, bridge port, digest) for this isolated process's broker grant, or None
+        """(token, pipe name, digest) for this isolated process's broker grant, or None
         once it is refused: a harness/account the broker cannot serve, or a grant that
-        cannot be issued (no native pipe yet, no ceiling, a bad upstream). Nothing starts
+        cannot be issued (no pipe, no ceiling, a bad upstream). Nothing starts
         then, and nothing starts unbrokered instead. The account's recorded kind decides:
         the adapter's subscription login check is never called."""
         kind = account.entity.auth_kind if account is not None else None
@@ -662,17 +661,14 @@ class ExecutionManager:
                      stop_reason='spawn' if isinstance(err, broker_mod.BrokerClosed)
                      else 'binding', reason='no broker grant: %s' % err)
             return None
-        # BrokerLaunch takes a TCP port: an address that is not a loopback port (a pipe
-        # name, until a CLI can reach one) is refused here, never handed to the spawn
-        m = _LOOPBACK_ADDRESS.fullmatch(address) if isinstance(address, str) else None
-        port = m and int(m.group(1))
-        if not (port and port < 65536):
+        # the CLI reaches the broker through the relay on a pipe alone: a transport that
+        # answers anything else (a loopback URL, ADR-0054 decision 3) starts nothing
+        if not (isinstance(address, str) and address.startswith(broker_mod.PIPE_PREFIX)):
             b.revoke(e.id)
             self._do(X.refuse, execution_id=e.id, stop_reason='binding',
-                     reason='no broker grant: the broker address %r is not a loopback port'
-                     % (address,))
+                     reason='no broker grant: the broker address %r is not a pipe' % (address,))
             return None
-        return token, port, digest
+        return token, address, digest
 
     def _revoke_broker(self, e, brk):
         if brk is not None:
@@ -1382,7 +1378,12 @@ class ExecutionManager:
                  failure=result.failure, usage=usage, usage_total=total,
                  summary=result.reported_summary, adapter_state=result.adapter_state,
                  final_offset=p['offset'], output=p['offset'] > 0, facts=facts,
-                 isolated=isolated, **imp)
+                 isolated=isolated, **imp,
+                 # the relay never ran the CLI: the start failed, not the task. The CLI may
+                 # end with that code itself, so only a grant nobody presented says so
+                 **({'start_failed': True} if isolated and st.exit_code == RELAY_FAILED
+                    and self.broker is not None and self.broker.unused(e.broker_token_hash)
+                    and not killed else {}))
         if self._reload(e).state in _ENDED:
             self._release_isolation(e)                      # §3.2 Cleanup
 

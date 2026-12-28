@@ -33,8 +33,9 @@ from .queries import view
 log = logging.getLogger(__name__)
 
 #: Failures that say nothing about the repository, so they do not count
-#: against the retry cap: the walk raced a commit, or Core died under it.
-UNCOUNTED = ('revision_moved_during', 'core_restarted')
+#: against the retry cap: the walk raced a commit, Core died under it, or the
+#: server its folder is on did not answer.
+UNCOUNTED = ('revision_moved_during', 'core_restarted', inspection.SILENT)
 MAX_ATTEMPTS = 3
 
 

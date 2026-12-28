@@ -4,7 +4,7 @@ both ends opened by Core, in place of a loopback listener.
 `Broker.issue` opens the pair and answers its name as the grant's address. Whoever starts
 the process then joins the two:
 
-    launch = AppContainerLaunch(..., broker=broker, pipe=transport.pair(address))
+    launch = AppContainerLaunch(..., broker=broker, pipe=transport.pair(address), relay=program)
     transport.serve(address, launch.requester)      # before the start: the child may ask at once
     launch.start(job=job)
 
@@ -30,10 +30,15 @@ MAX_STREAMS = 8
 WRITE_S = wire.DEADLINE_S
 
 
+class PipeTaken(B.BrokerUnavailable):
+    """Another start holds this grant's pipe: it is not the caller's to use or to revoke."""
+
+
 class _Endpoint:
     def __init__(self, name, pair):
         self.name, self.pair = name, pair
         self.limits = self.channel = None
+        self.lent, self.over = False, threading.Event()
 
 
 class PipeTransport:
@@ -104,12 +109,18 @@ class PipeTransport:
         return endpoint
 
     def pair(self, address):
+        """The grant's pipe, to one start alone."""
         with self._lock:
-            return self._granted(address).pair
+            endpoint = self._granted(address)
+            if endpoint.lent:
+                raise PipeTaken('the pipe is already taken')
+            endpoint.lent = True
+            return endpoint.pair
 
     def serve(self, address, requester):
         """Answer what arrives on the pipe, once per grant. *requester()* is asked for every
-        request, twice: the principal of whoever holds the client end, or it raises."""
+        request, twice: the principal of whoever holds the client end, or it raises.
+        Returns an event set once the pipe has ended, however it ended."""
         with self._lock:
             endpoint = self._granted(address)
             if endpoint.channel is not None:
@@ -118,11 +129,17 @@ class PipeTransport:
             channel = endpoint.channel = Channel(
                 endpoint.pair.server, self._answer(endpoint, requester), streams=MAX_STREAMS,
                 request_bytes=limits.max_header_bytes + limits.max_body, write_s=WRITE_S)
+        def read():
+            try:
+                channel.run()
+            finally:
+                endpoint.over.set()
         try:
-            threading.Thread(target=channel.run, daemon=True).start()
+            threading.Thread(target=read, daemon=True).start()
         except RuntimeError as err:
             self.close(endpoint)
             raise B.BrokerUnavailable('no thread to serve the pipe') from err
+        return endpoint.over
 
     def _answer(self, endpoint, requester):
         def who():

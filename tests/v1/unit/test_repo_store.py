@@ -796,7 +796,7 @@ LOCAL = 'archeus/node/local.py'
 #: the two reviewed runners that may spell these literals: Core's store, and a
 #: project's own repository (pinned by tests/v1/unit/test_gaps_node_local_b.py).
 #: Different repositories, different pins; a third copy still fails this gate
-PINNED = ('_store_pin', '_project_git', '_frozen_config')
+PINNED = ('_store_pin', '_pinned', 'changes', '_project_git', '_frozen_config')
 #: and the shared git runner of the session tools (bf7b5adf): it switches the project's own
 #: fsmonitor and hooks off for read-only status calls, never opens Core's store
 PROC_GIT = ('claude_sessions/proc.py', 'git')
