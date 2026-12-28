@@ -11,12 +11,15 @@ mtime — cannot see an edit made in the same second.
 """
 
 import base64
+import errno
 import fnmatch
+import ipaddress
 import json
 import logging
 import os
 import pickle
 import re
+import socket
 import subprocess
 import sys
 
@@ -116,25 +119,106 @@ def _within(child, parent):
         return False
 
 
-def same_files(path, own):
-    """Whether *path* is, lies in or holds one of *own*, by the file the disk says each
-    is: every name of a folder gets the same answer. It looks at the disk."""
-    def chain(p):
-        while True:
+#: why another device's network folder is refused after the PIN (fyq1836)
+HERE_SHARE = ('That network folder is on this computer: a folder on this computer is added by '
+              'its own path.')
+UNTOLD = 'It could not be told whether that network folder is on this computer. Nothing was saved.'
+NO_ID = ('That folder has no identity on its server, so it could not be told whether it is one '
+         'only this computer may add. Nothing was saved.')
+
+
+def _server(path):
+    """The server a path's text names, or None."""
+    p = path.replace('/', '\\')
+    if p[:8].upper() == '\\\\?\\UNC\\':
+        p = '\\\\' + p[8:]
+    return p[2:].split('\\')[0] if p.startswith('\\\\') and p[2:3] not in ('?', '.') else None
+
+
+def _this_computer(server):
+    """Whether *server* is this computer, by a name it goes by or an address it stands for.
+    OSError or ValueError: it could not be told."""
+    name = server.casefold().rstrip('.')
+    if name.endswith('.ipv6-literal.net'):              # how a UNC path writes an IPv6 address
+        name = name[:-len('.ipv6-literal.net')].replace('-', ':').replace('s', '%')
+    own = {n.casefold().split('.')[0]
+           for n in (socket.gethostname(), os.environ.get('COMPUTERNAME')) if n}
+    if name == 'wsl$' or name == 'localhost' or name.endswith('.localhost') \
+            or name.split('.')[0] in own:
+        return True
+    try:
+        if ipaddress.ip_address(name.split('%')[0]).is_loopback:
+            return True
+    except ValueError:
+        pass                                            # a name, not an address
+    answers = socket.getaddrinfo(name, 0, type=socket.SOCK_DGRAM)
+    if not answers:
+        raise OSError('no address')
+    for family, _type, _proto, _canon, address in answers:
+        ip = ipaddress.ip_address(address[0].split('%')[0])
+        ip = getattr(ip, 'ipv4_mapped', None) or ip
+        if ip.is_loopback or ip.is_unspecified:
+            return True
+        # only an address of this computer can be bound, and binding sends nothing
+        with socket.socket(family, socket.SOCK_DGRAM) as s:
             try:
-                st = os.stat(p)
-                # the low half: the two ways of asking for a volume's number agree on it
-                yield (st.st_dev & 0xffffffff, st.st_ino) if st.st_ino else None
-            except OSError:
-                yield None
-            up = os.path.dirname(p)
-            if up == p:
-                return
-            p = up
-    new = list(chain(path))
+                s.bind(address)
+            except OSError as e:
+                if e.errno not in (errno.EADDRNOTAVAIL, getattr(errno, 'WSAEADDRNOTAVAIL', None)):
+                    raise
+                continue
+        return True
+    return False
+
+
+def identities(path):
+    """Which file the disk says *path* and each folder above it is, None where it says
+    none. It looks at the disk."""
+    out = []
+    while True:
+        try:
+            st = os.stat(path)
+            # the low half: the two ways of asking for a volume's number agree on it
+            out.append('%x:%x' % (st.st_dev & 0xffffffff, st.st_ino) if st.st_ino else None)
+        except OSError:
+            out.append(None)
+        up = os.path.dirname(path)
+        if up == path:
+            return out
+        path = up
+
+
+def share_check(path):
+    """[why another device may not add the network folder *path*, or None; its
+    `identities`]. The server judged is the one its text names and the one it finally leads
+    to, a mapped drive or a link followed."""
+    try:
+        server = _server(path)
+        if server and _this_computer(server):
+            return [HERE_SHARE, None]
+        final = os.path.realpath(path)
+        server = _server(final)
+        if server:
+            if _this_computer(server):
+                return [HERE_SHARE, None]
+        elif os.name == 'nt':
+            drive = os.path.splitdrive(final)[0]
+            if not re.fullmatch('[A-Za-z]:', drive) or folders._remote(drive):
+                return [UNTOLD, None]                   # nothing says whose server it is
+            return [HERE_SHARE, None]                   # a network path that ends on a disk here
+    except (OSError, ValueError):
+        return [UNTOLD, None]
+    named = identities(path)
+    return [None, named] if named[0] else [NO_ID, None]
+
+
+def same_files(path, own, named=None):
+    """Whether *path* is, lies in or holds one of *own*, by `identities`."""
+    # it cannot see above where a share, a mapped drive or a link starts
+    named = named or identities(path)
     for folder in own:
-        old = list(chain(folder))
-        if (old[0] and old[0] in new) or (new[0] and new[0] in old):
+        old = identities(folder)
+        if (old[0] and old[0] in named) or (named[0] and named[0] in old):
             return True
     return False
 

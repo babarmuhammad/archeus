@@ -109,7 +109,8 @@ share itself: type its whole path, such as `\\server\share\project` (no suggesti
 there), and create the project or add the folder as usual. This works only from the computer running
 Core, and, for adding a folder to a project, from a device you gave admin rights once it gives its
 PIN: looking into a network folder signs that computer in to the server, so nothing looks at it
-before the PIN is accepted. Such a device cannot create a project. Device addresses are refused
+before the PIN is accepted. Such a device cannot create a project, nor add a network folder that is
+on the computer running Core: that one is added by its own path. Device addresses are refused
 everywhere.
 
 Archeus searches the folder for repositories before it saves anything, and gives it 20 seconds. If

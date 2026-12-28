@@ -3004,8 +3004,8 @@ interface CreateProjectRequest {
 interface AddProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
+  step_up?: string | null;
 }
 ```
 
@@ -3015,7 +3015,6 @@ interface AddProjectFolderRequest {
 interface RemoveProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
 }
 ```
@@ -3026,7 +3025,6 @@ interface RemoveProjectFolderRequest {
 interface SetFirstProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
 }
 ```

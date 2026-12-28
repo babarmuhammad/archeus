@@ -1491,9 +1491,10 @@ CREATE_PROJECT = {'type': 'object', 'properties': {
     'root_paths': {'type': 'array', 'maxItems': MAX_ROOTS,
                    'items': {'type': 'string'}},
     'idempotency_key': KEY}, 'required': ['name', 'root_paths', 'idempotency_key']}
-ADD_FOLDER = {'type': 'object', 'properties': {
+FOLDER = {'type': 'object', 'properties': {
     'path': {'type': 'string', 'maxLength': 4096}, 'expected_version': {'type': 'integer'},
-    'step_up': _PROOF, 'idempotency_key': KEY}, 'required': ['path', 'expected_version', 'idempotency_key']}
+    'idempotency_key': KEY}, 'required': ['path', 'expected_version', 'idempotency_key']}
+ADD_FOLDER = dict(FOLDER, properties=dict(FOLDER['properties'], step_up=_PROOF))
 DECLARE_CONSTRAINT = {'type': 'object', 'properties': {
     'statement': {'type': 'string', 'maxLength': TEXT_MAX},
     'kind': {'type': 'string', 'nullable': True, 'enum': sorted(entities.CONSTRAINT_SPECS)},

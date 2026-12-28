@@ -813,7 +813,7 @@ def known_numbers(items, now_ms):
 
 #: said before a code that gives `admin` is made (fyq1815); the app's form says the same words
 ADMIN_WARNING = (
-    'With admin rights this device can add folders on this computer to a project (not a '
+    'With admin rights this device can add folders, on this computer or on the network, to a project (not a '
     'tool’s account folder or Archeus’s own data, nor one that contains them), change the rules for what agents may do '
     'and how much they do on their own, create and switch on automations that start agents, '
     'change what new sessions use and accounts may spend, and revoke your other paired '

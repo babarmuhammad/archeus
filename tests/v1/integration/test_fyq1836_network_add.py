@@ -6,24 +6,30 @@ recorded, and the process that would look at a folder is replaced: it answers fr
 records what it was asked."""
 import base64
 import builtins
+import errno
 import os
 import pickle
+import socket
+import stat
 import subprocess
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from archeus.api import auth, routes
-from archeus.core.application import resources, world
+from archeus.core.application import commands, resources, world
 from archeus.core.domain import entities, ids
 from archeus.core.domain.values import Ref
 from archeus.core.world import inspection, worker
+from archeus.cli.tui import present
 from archeus.infra import folders
 from archeus.infra.db import rows
 from v1.judge.http import TempCore, request
 
 TUNNEL = 'archeus.example.test'
 PIN = '482913'
-SAYS = 'Windows signs in to the server this path names.'
+SAYS = ('Windows' if os.name == 'nt' else 'This computer') + ' signs in to the server this path names.'
 NETWORK = ['//fyqhost/share/work'] + (
     [r'\\fyqhost\share\work', r'Q:\work'] if os.name == 'nt' else [])
 
@@ -39,6 +45,8 @@ class Net:
 
     def __init__(self):
         self.touched, self.looks, self.same = [], [], False
+        #: why the share is refused, and whether the own folders answer
+        self.why, self.silent = None, False
 
     def apart(self, what, arg, seconds):
         if what == 'search':
@@ -47,6 +55,10 @@ class Net:
         assert what == 'call', what
         fn, args = pickle.loads(base64.b64decode(arg))
         self.looks.append((fn.__name__, args[0]))
+        if fn.__name__ == 'share_check':
+            return {'found': [self.why, ['1:1']]}
+        if self.silent:
+            raise TimeoutError(what)
         return {'found': self.same}
 
     def looked(self):
@@ -159,14 +171,15 @@ def test_with_the_pin_it_is_added_and_a_replay_asks_nothing(net, tmp_path, path)
     assert r.status == 200, (r.body, net.touched)
     stored = os.path.abspath(path)
     assert r.json()['project']['root_paths'][1:] == [stored]
-    assert net.looked() == [('same_files', stored), ('search', [stored])]
+    assert net.looked() == [('share_check', stored), ('same_files', stored),
+                            ('search', [stored])]
     again = _add(net.core, project, path, key=key, **phone)
     assert again.status == 200 and again.json() == r.json(), again.body
-    assert len(net.looked()) == 2
+    assert len(net.looked()) == 3
     # it is in the project now: said before the PIN is asked for
     r = _add(net.core, r.json()['project'], path, **phone)
     assert 'already in this project' in r.json()['detail']['why'], r.body
-    assert len(net.looked()) == 2 and net.touched == []
+    assert len(net.looked()) == 3 and net.touched == []
 
 
 def test_the_pin_is_asked_each_time(net, tmp_path):
@@ -210,7 +223,7 @@ def test_a_share_that_is_one_of_the_own_folders_on_the_disk_is_refused(net, tmp_
     net.same = True
     r = _add(net.core, project, NETWORK[0], pin=PIN, **_phone(net.core))
     assert r.status == 400 and 'from this computer' in r.json()['detail']['why'], r.body
-    assert [k for k, _ in net.looked()] == ['same_files']       # and nothing in it is read
+    assert [k for k, _ in net.looked()] == ['share_check', 'same_files']   # nothing in it is read
     assert _roots(net.core, project) == project['root_paths']
 
 
@@ -281,3 +294,198 @@ def test_the_disk_says_which_folder_a_path_is(tmp_path):
     # an own folder that is not there yet is still contained by what would hold it
     assert inspection.same_files(alias, [str(tmp_path / 'logins' / 'none' / 'yet')])
     assert not inspection.same_files(str(tmp_path / 'beside'), [str(tmp_path / 'none')])
+
+
+@pytest.mark.parametrize('why', ['HERE_SHARE', 'UNTOLD', 'NO_ID'])
+def test_a_share_the_look_judges_against_is_refused_and_nothing_else_is_asked(net, tmp_path, why):
+    project = _project(net.core, tmp_path)
+    net.why = getattr(inspection, why)
+    r = _add(net.core, project, NETWORK[0], pin=PIN, **_phone(net.core))
+    assert r.status == 400 and r.json()['detail']['why'] == net.why, r.body
+    assert [k for k, _ in net.looked()] == ['share_check']
+    assert _roots(net.core, project) == project['root_paths']
+
+
+def test_an_own_folder_that_does_not_answer_is_not_blamed_on_the_typed_one(net, tmp_path):
+    project = _project(net.core, tmp_path)
+    net.silent = True
+    r = _add(net.core, project, NETWORK[0], pin=PIN, **_phone(net.core))
+    assert r.status == 400 and r.json()['detail']['why'] == world.OWN_SILENT, r.body
+    assert [k for k, _ in net.looked()] == ['share_check', 'same_files']
+
+
+def test_this_computer_is_not_asked_while_a_phone_with_a_pin_is_paired(net, tmp_path):
+    project = _project(net.core, tmp_path)
+    _phone(net.core)
+    r = _add(net.core, project, NETWORK[0])
+    assert r.status == 200, r.body
+    assert net.looked() == [('search', [os.path.abspath(NETWORK[0])])] and net.touched == []
+
+
+def test_a_device_paired_without_a_pin_is_told_the_way_out(net, tmp_path):
+    project = _project(net.core, tmp_path)
+    core = net.core.core
+    token = auth.new_token()
+    core.db.writer.execute(commands.register_device, {
+        'actor': core.system, 'name': 'old', 'platform': 'web',
+        'token_hash': auth.token_hash(token), 'scopes': tuple(auth.SCOPES), 'origin': 'paired',
+        'expires_at': auth.iso_in(3600)}, timeout=30)
+    r = _add(net.core, project, NETWORK[0], pin=PIN, token=token, headers={'Host': TUNNEL})
+    reason = r.json()['detail']['reason']
+    assert r.status == 422 and 'pair it again with a PIN' in reason, r.body
+    assert SAYS not in reason
+    _nothing_was_looked_at(net)
+
+
+def test_a_local_link_that_leads_to_a_share_asks_the_pin(net, tmp_path):
+    """No link is made: the two calls that read one answer for this name, so that nothing
+    on the disk leads anywhere."""
+    project = _project(net.core, tmp_path)
+    phone = _phone(net.core)
+    link = str(tmp_path / 'linked')
+    with pytest.MonkeyPatch.context() as mp:
+        lstat, readlink = os.lstat, os.readlink
+        mp.setattr(os, 'lstat', lambda p, *a, **k: SimpleNamespace(
+            st_mode=stat.S_IFLNK, st_file_attributes=0x400) if str(p) == link
+            else lstat(p, *a, **k))
+        mp.setattr(os, 'readlink', lambda p, *a, **k: NETWORK[-1 if os.name != 'nt' else 1]
+                   if str(p) == link else readlink(p, *a, **k))
+        r = _add(net.core, project, link, **phone)
+        assert r.status == 422 and SAYS in r.json()['detail']['reason'], r.body
+        _nothing_was_looked_at(net)
+        assert [k for k, _ in net.looks] == ['search']          # the local project's creation
+        r = _add(net.core, project, link, pin=PIN, **phone)
+        assert r.status == 200, (r.body, net.touched)
+        assert [k for k, _ in net.looks][1:] == ['share_check', 'same_files', 'search']
+        assert net.touched == []
+
+
+def test_the_words_name_windows_only_where_core_runs_on_it():
+    on, off = world.signs_in(True), world.signs_in(False)
+    assert on.count('Windows signs in') == 2 and 'Windows' not in off
+    for said in (on, off):
+        assert 'reads the folder again as long as it is in the project' in said
+        assert 'each time without asking' in said
+    assert 'folders, on this computer or on the network,' in present.ADMIN_WARNING
+
+
+def test_only_adding_a_folder_takes_a_pin():
+    text = (Path(__file__).parents[3] / 'clients/app/src/api/generated.ts').read_text(
+        encoding='utf-8')
+    for name, takes in (('Add', True), ('Remove', False), ('SetFirst', False)):
+        body = text.split('interface %sProjectFolderRequest {' % name)[1].split('}')[0]
+        assert ('step_up' in body) is takes, name
+
+
+# ── the judgement of a share, in this process: every call that could leave it is replaced ──
+
+def _away_text(path):
+    return str(path).startswith(('\\\\', '//')) or str(path).upper().startswith('Q:')
+
+
+class Names:
+    """A computer called fyqbox: what names resolve to, and where paths finally lead."""
+
+    def __init__(self):
+        self.addresses, self.final, self.asked, self.resolved = {}, {}, [], []
+        self.identity = SimpleNamespace(st_dev=1, st_ino=7)
+
+    def getaddrinfo(self, name, port, *a, **k):
+        self.asked.append(name)
+        if name not in self.addresses:
+            raise socket.gaierror('no such name')
+        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (a, 0)) for a in self.addresses[name]]
+
+
+@pytest.fixture
+def names(monkeypatch):
+    n = Names()
+    real_stat, real_realpath = os.stat, os.path.realpath
+
+    def stat_(p, *a, **k):
+        if not _away_text(p):
+            return real_stat(p, *a, **k)
+        if isinstance(n.identity, Exception):
+            raise n.identity
+        return n.identity
+
+    def realpath(p, *a, **k):
+        if not _away_text(p):
+            return real_realpath(p, *a, **k)
+        n.resolved.append(p)
+        return n.final.get(p, p)
+    monkeypatch.setattr(os, 'stat', stat_)
+    monkeypatch.setattr(os.path, 'realpath', realpath)
+    monkeypatch.setattr(folders, '_remote', lambda drive: drive.upper() == 'Q:')
+    monkeypatch.setattr(socket, 'getaddrinfo', n.getaddrinfo)
+    monkeypatch.setattr(socket, 'gethostname', lambda: 'FyqBox.example.test')
+    monkeypatch.setenv('COMPUTERNAME', 'FYQBOX')
+    return n
+
+
+@pytest.mark.parametrize('server', [
+    'localhost', 'LOCALHOST.', 'fyqbox', 'fyqbox.example.test', 'FyqBox.other.test',
+    '127.0.0.1', '127.8.9.10', '--1.ipv6-literal.net', 'wsl$', 'wsl.localhost'])
+def test_a_name_this_computer_goes_by_is_refused_from_the_text(names, server):
+    assert inspection.share_check('//%s/share/work' % server) == [inspection.HERE_SHARE, None]
+    assert names.asked == [] and names.resolved == []
+
+
+@pytest.mark.parametrize('addresses, why', [
+    (['127.0.0.2'], 'HERE_SHARE'), (['0.0.0.0'], 'HERE_SHARE'),
+    (['192.0.2.1'], None),                      # a documentation address: no interface has it
+    ([], 'UNTOLD'), (None, 'UNTOLD')], ids=['loopback', 'any', 'elsewhere', 'none', 'no-such-name'])
+def test_any_other_name_is_judged_by_its_addresses(names, addresses, why):
+    if addresses is not None:
+        names.addresses['fyqhost'] = addresses
+    got, named = inspection.share_check('//fyqhost/share/work')
+    assert got == (why and getattr(inspection, why))
+    assert names.asked[0] == 'fyqhost' and (named is None) is bool(why)
+
+
+@pytest.mark.parametrize('error, why', [(None, 'HERE_SHARE'), (errno.EACCES, 'UNTOLD')])
+def test_an_address_of_this_computer_is_one_it_can_listen_on(names, monkeypatch, error, why):
+    bound = []
+
+    class Socket:
+        def __init__(self, *a):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def bind(self, address):
+            bound.append(address)
+            if error:
+                raise OSError(error, 'refused')
+    monkeypatch.setattr(socket, 'socket', Socket)
+    names.addresses['fyqhost'] = ['192.0.2.7']
+    assert inspection.share_check('//fyqhost/share/work')[0] == getattr(inspection, why)
+    assert bound == [('192.0.2.7', 0)]
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='drives and UNC finals are Windows')
+@pytest.mark.parametrize('typed, final, why', [
+    (r'Q:\work', r'\\localhost\share\work', 'HERE_SHARE'),
+    (r'Q:\work', r'\\?\UNC\fyqbox\share\work', 'HERE_SHARE'),
+    (r'Q:\work', r'C:\work', 'HERE_SHARE'),
+    (r'Q:\work', r'Q:\work', 'UNTOLD'),
+    (r'Q:\work', r'\\?\Volume{0}\work', 'UNTOLD'),
+    (r'\\fyqhost\share\work', r'\\wsl$\distro\work', 'HERE_SHARE'),
+    (r'Q:\work', r'\\fyqhost\share\work', None)])
+def test_the_server_is_the_one_the_path_finally_leads_to(names, typed, final, why):
+    names.addresses['fyqhost'] = ['192.0.2.1']
+    names.final[typed] = final
+    assert inspection.share_check(typed)[0] == (why and getattr(inspection, why))
+    assert names.resolved == [typed]
+
+
+@pytest.mark.parametrize('identity', [SimpleNamespace(st_dev=1, st_ino=0), OSError('gone')],
+                         ids=['zero', 'error'])
+def test_a_folder_with_no_identity_is_refused(names, identity):
+    names.addresses['fyqhost'] = ['192.0.2.1']
+    names.identity = identity
+    assert inspection.share_check('//fyqhost/share/work')[0] == inspection.NO_ID

@@ -144,8 +144,17 @@ def _within_any(path, folders_):
     return any(inspection._within(n, o) for f in folders_ for o in forms(f) for n in new)
 
 
-#: why the PIN is asked, after the refusal's own words
-SIGNS_IN = '. Windows signs in to the server this path names.'
+def signs_in(windows):
+    """Why the PIN is asked, and what the PIN does not cover, after the refusal's own words."""
+    who = 'Windows' if windows else 'This computer'
+    return ('. %s signs in to the server this path names. Archeus reads the folder again as long '
+            'as it is in the project, and %s signs in each time without asking.'
+            % (who, 'Windows' if windows else 'this computer'))
+
+
+SIGNS_IN = signs_in(os.name == 'nt')
+OWN_SILENT = ('A folder that only this computer may add did not answer, so it could not be told '
+              'whether this is one of them. Nothing was saved.')
 OWN_REFUSED = ('a tool\u2019s account folder, Archeus\u2019s own data folder and a folder that '
                'contains one are added only from this computer')
 
@@ -156,12 +165,18 @@ def needs_pin(path):
 
 
 def refuse_own_on_disk(path, own):
-    """`refuse_own` for a share, asked only once the PIN is given: a share may be this
-    computer's own disk under another name, which no text says."""
+    """`refuse_own` for a share, asked only once the PIN is given: a share of this computer
+    is refused whole, and any other is compared by file with the folders only it may add."""
     try:
-        found = inspection.called(inspection.same_files, path, own)
+        why, named = inspection.called(inspection.share_check, path)
     except TimeoutError:
         raise ValueError(inspection.SLOW) from None
+    if why:
+        raise ValueError(why)
+    try:
+        found = inspection.called(inspection.same_files, path, own, named)
+    except TimeoutError:
+        raise ValueError(OWN_SILENT) from None
     if found:
         raise ValueError(OWN_REFUSED)
 
@@ -183,14 +198,16 @@ def folder_to_add(conn, *, actor, project_id, path, expected_version, here=True,
     # an update loads the row as stored, which skips the entity's own guard
     if entities.CONTROL.search(path):
         raise ValueError('a folder has no control character or line break')
-    if not here and needs_pin(path):        # before anything looks at the path
+    # before anything looks at the path; for a typed drive letter Windows is asked, from its own
+    # table of drives, what kind it is
+    if not here and needs_pin(path):
         # a folder the project has is not asked for again: its text says so
         text = os.path.normcase(os.path.normpath(path))
         if any(os.path.normcase(os.path.normpath(r)) == text for r in e.root_paths):
             raise ValueError('that folder is already in this project')
         why = A.step_up_missing(conn, actor, step_up)
         if why:
-            raise A.step_up_refused(why + SIGNS_IN)
+            raise A.step_up_refused(why if why == A.NO_PIN else why + SIGNS_IN)
     else:
         _may_name(path, here)
     path = os.path.abspath(path)            # text only: drops what Windows drops on opening

@@ -101,6 +101,11 @@ gives admin rights. It is a second proof for the riskiest actions from that devi
   restriction, or a mission's cost ceiling or worker count; loosening a project's resource
   preferences, which its new missions copy; setting a permission mode that does not ask. Making any of these stricter needs no PIN.
 
+Adding a network folder asks for the PIN, but the folder is then read again as long as it is in the
+project, and Windows (on another system, the computer running Core) signs in to its server each time
+without asking. A network folder on the computer running Core itself is refused from another device:
+add it by its own path.
+
 A device paired without a PIN cannot do these. One paired with admin rights before the PIN was
 required has to be revoked and paired again. Your own computer does not need a PIN.
 

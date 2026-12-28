@@ -1991,21 +1991,19 @@ export interface CreateProjectRequest {
 export interface AddProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
+  step_up?: string | null;
 }
 
 export interface RemoveProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
 }
 
 export interface SetFirstProjectFolderRequest {
   path: string;
   expected_version: number;
-  step_up?: string | null;
   idempotency_key: string;
 }
 
