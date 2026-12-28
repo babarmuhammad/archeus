@@ -67,3 +67,16 @@ const FINISHED = ['COMPLETED', 'FAILED', 'CANCELLED'];
  * one is not offered (Core itself does not refuse it). */
 export const missionChoices = (missions: readonly Mission[], x: Session) =>
   missions.filter((m) => m.workspace_id === x.workspace_id && (m.project_id ?? null) === (x.project_id ?? null) && !FINISHED.includes(m.state));
+
+/** The sessions a mission may start from (ADR-0055 clause 2): its own workspace and project,
+ * and not an agent's run. */
+export const startChoices = (sessions: readonly Session[], m: Mission) =>
+  sessions.filter((x) => x.mode !== 'headless' && x.workspace_id === m.workspace_id && (x.project_id ?? null) === (m.project_id ?? null));
+
+/** The setting in words, when no session is chosen. */
+export const sessionWord = (p: { session_policy?: string | null; from_project?: { key: string; id: string }[] }) =>
+  p.session_policy !== 'new' ? 'Archeus decides' : `always a new one${p.from_project?.some((d) => d.key === 'session_policy') ? ' (from the project)' : ''}`;
+
+/** What the one "Session" control sends: '', 'new', or the id of the session to start from. */
+export const sessionChoice = (v: string) =>
+  v.startsWith('ses_') ? { session_policy: 'from_session' as const, from_session: v } : { session_policy: (v || null) as 'new' | null, from_session: null };

@@ -117,7 +117,7 @@ def insert_mission(tx, m, actor):
 
 def create_mission(tx, *, actor, title, objective, project_id=None,
                    workspace_id=ids.GLOBAL_WORKSPACE, success_criteria=(), max_replans=2,
-                   origin='api', origin_ref=None, cause=()):
+                   origin='api', origin_ref=None, cause=(), from_session=None):
     """A mission in CREATED. `origin`/`origin_ref`/`cause` are for Core's own
     callers (an automation run, P14, a chat message's mission): the API default is
     `api`, so only a chat-made mission is `conversation` (T-150 (a))."""
@@ -139,7 +139,18 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
     e = tx.append(new_event('mission.created', Ref('mission', m.id), actor,
                             payload={'title': title}, workspace=workspace_id,
                             project=project_id, cause_chain=cause))
-    return {'id': m.id, 'state': m.state, 'version': row.version, 'seq': e.seq}
+    version = row.version
+    if from_session:
+        # in this transaction: the engine starts a new mission by itself
+        from . import resources                 # resources imports from here
+        prefs = dict(m.resource_preferences or {}, session_policy='from_session',
+                     from_session=from_session)
+        if 'from_project' in prefs:
+            prefs['from_project'] = [d for d in prefs['from_project']
+                                     if d['key'] != 'session_policy']
+        version = resources.set_mission_resources(tx, actor=actor, mission_id=m.id,
+                                                  preferences=prefs)['version']
+    return {'id': m.id, 'state': m.state, 'version': version, 'seq': e.seq}
 
 
 # ── devices and their tokens (P3.5b local auth) ──────────────────────────

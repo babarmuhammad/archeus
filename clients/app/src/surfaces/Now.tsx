@@ -744,7 +744,7 @@ type ChangeCard = {
   based_on: string | null;
 };
 
-const MISSION_FIELDS = ['preferred_accounts', 'preferred_harnesses', 'forbidden_accounts', 'forbidden_harnesses', 'max_cost_band', 'max_parallel', 'session_policy'];
+const MISSION_FIELDS = ['preferred_accounts', 'preferred_harnesses', 'forbidden_accounts', 'forbidden_harnesses', 'max_cost_band', 'max_parallel', 'session_policy', 'from_session'];
 const POLICY_FIELDS = ['consumption'];
 /** Only the fields Core names: a card's body is data, never spread into a write. */
 const pickFields = (body: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in body).map((k) => [k, body[k]]));

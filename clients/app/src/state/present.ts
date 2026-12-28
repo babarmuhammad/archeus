@@ -195,6 +195,7 @@ const STOPPED: Record<string, string> = {
   disarmed: 'stopped: Archeus was disarmed',
   workspace: 'stopped: its workspace could not be made',
   path_too_long: 'stopped: its workspace path is too long for Git; use a shorter Archeus folder',
+  no_handover: 'stopped: the session its mission starts from could not be handed over',
   spawn: 'stopped: its agent CLI could not start a process; Archeus tries again',
   pressure: 'stopped: its context was nearly full, so Archeus handed it off',
   handoff_user: 'stopped: you handed it off',

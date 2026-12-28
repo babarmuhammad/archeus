@@ -882,11 +882,13 @@ COST_BANDS = ('low', 'medium', 'high')      # bands, never precise (domain-model
 RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
                             'forbidden_harnesses', 'max_cost_band', 'since', 'directives',
                             'max_tokens', 'max_cost_usd', 'max_parallel', 'from_project',
-                            'session_policy')
+                            'session_policy', 'from_session')
 #: what a project may set for its missions (ADR-0041 §4): the lists and the ceiling
 PROJECT_PREFERENCE_KEYS = RESOURCE_PREFERENCE_KEYS[:5] + ('session_policy',)
-#: ADR-0055 clause 1: how a mission's attempts choose their session; absent is 'auto'
-SESSION_POLICIES = ('auto', 'new')
+#: ADR-0055 clause 1: how a mission's attempts choose their session; absent is 'auto'.
+#: 'from_session' goes with `from_session`, the id of the session handed over, and is
+#: a mission's alone: a project has no default session
+SESSION_POLICIES = ('auto', 'new', 'from_session')
 SESSION_DEFAULT_KEYS = ('harness_id', 'account_id', 'model', 'effort', 'permission_mode')
 #: how many of a mission's workers run at once: its `max_parallel`, else the default (owner Q431)
 PARALLEL_DEFAULT, PARALLEL_MAX = 3, 10
@@ -979,6 +981,11 @@ class Mission(Entity):
                                  % (RESOURCE_PREFERENCE_KEYS, rp))
             if rp.get('session_policy') not in (None,) + SESSION_POLICIES:
                 raise ValueError('session_policy is one of %s' % (SESSION_POLICIES,))
+            sid = rp.get('from_session')
+            if (rp.get('session_policy') == 'from_session') != bool(sid) or \
+                    not isinstance(sid or '', str):
+                raise ValueError("the policy 'from_session' names its session in from_session, "
+                                 'and no other policy does')
             if rp.get('max_cost_band') not in (None,) + COST_BANDS:
                 raise ValueError('max_cost_band is one of %s' % (COST_BANDS,))
             for k in RESOURCE_PREFERENCE_KEYS[:4]:
@@ -1140,6 +1147,9 @@ STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'pause_timeout', 'cancel',
                 # T-078: Git for Windows refuses the worktree for its path's length
                 # alone; the same on every attempt, so its mission waits for the user
                 'path_too_long',
+                # ADR-0055 clause 2: the chosen session cannot be handed over; its
+                # mission waits for the user
+                'no_handover',
                 # T-106 (O7): the harness started no process; its breaker counts these
                 'spawn',
                 # FYQ-418 (owner answer 136-138): the ceiling has no policy to check by

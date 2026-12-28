@@ -479,6 +479,15 @@ class Core:
             reviewer=self.ports.reviewer, scenarios=self.ports.scenarios,
             usage=self.ports.usage, pv20=self.pv20)
         self.manager = eng.manager
+        from .sessions.service import SessionService
+        from ..harnesses.sessions import real_session_adapters
+        from ..node.local import LocalNode
+        self.sessions = SessionService(
+            self.db, system=self.system,
+            node=LocalNode() if self.ports.terminal is None else self.ports.terminal,
+            adapters=real_session_adapters() if self.ports.sessions is None
+            else self.ports.sessions)
+        self.manager.sessions = self.sessions      # before the pass that reads it
         self.loop = EngineLoop(eng, self.db, idle_s=self.idle_s, on_fail=self._engine_failed)
         self.loop.start()
         self.exec = ExecLoop(eng.manager, self.db, on_fail=self._engine_failed)
@@ -533,14 +542,6 @@ class Core:
         self.metrics = WorldLoop(Metrics(self.db), self.db, poll_s=self.world_poll_s,
                                  on_fail=self._engine_failed, name='archeus-metrics')
         self.metrics.start()
-        from .sessions.service import SessionService
-        from ..harnesses.sessions import real_session_adapters
-        from ..node.local import LocalNode
-        self.sessions = SessionService(
-            self.db, system=self.system,
-            node=LocalNode() if self.ports.terminal is None else self.ports.terminal,
-            adapters=real_session_adapters() if self.ports.sessions is None
-            else self.ports.sessions)
         try:        # D21: a launch a previous Core was asked for is expired, never replayed
             self.sessions.sweep()
         except Exception:                           # never a reason not to start

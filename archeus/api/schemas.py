@@ -1466,6 +1466,7 @@ CREATE_MISSION = {'type': 'object', 'properties': {
     'project_id': ID_NULL,
     'success_criteria': {'type': 'array', 'maxItems': CRITERIA_MAX,
                           'items': {'ref': 'Criterion'}},
+    'from_session': ID_NULL,
     'idempotency_key': KEY}, 'required': ['title', 'objective', 'idempotency_key']}
 KEYED = {'type': 'object', 'properties': {'idempotency_key': KEY},
          'required': ['idempotency_key']}
@@ -1713,6 +1714,7 @@ MISSION_RESOURCES = {'type': 'object', 'properties': {
                      'maximum': entities.PARALLEL_MAX},
     'session_policy': {'type': 'string', 'nullable': True,
                        'enum': list(entities.SESSION_POLICIES)},
+    'from_session': ID_NULL,
     'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['idempotency_key']}
 _S ={'type': 'string', 'nullable': True}
@@ -1746,7 +1748,10 @@ HIDE_PROJECT = {'type': 'object', 'properties': {
 PROJECT_DEFAULTS = {'type': 'object', 'properties': {
     'step_up': _PROOF,
     'resource_preferences': {'type': 'object', 'nullable': True, 'properties': {
-        k: MISSION_RESOURCES['properties'][k] for k in entities.PROJECT_PREFERENCE_KEYS}},
+        k: MISSION_RESOURCES['properties'][k] if k != 'session_policy'
+        # 'from_session' names one session of one mission
+        else {'type': 'string', 'nullable': True, 'enum': ['auto', 'new']}
+        for k in entities.PROJECT_PREFERENCE_KEYS}},
     'session_defaults': {'type': 'object', 'nullable': True, 'properties': {
         'harness_id': ID_NULL, 'account_id': ID_NULL, 'model': _S, 'effort': _S,
         'permission_mode': _S}},

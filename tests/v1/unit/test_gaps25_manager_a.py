@@ -92,7 +92,7 @@ def _kws(m, command):
 
 
 def _mission(state='EXECUTING'):
-    return SimpleNamespace(id='msn', project_id=None, objective='obj',
+    return SimpleNamespace(id='msn', project_id=None, objective='obj', resource_preferences=None,
                            context_package_id=None, state=state)
 
 

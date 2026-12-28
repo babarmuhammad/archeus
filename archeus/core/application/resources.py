@@ -298,6 +298,15 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
     caps = {k: v for k, v in (m.resource_preferences or {}).items() if k in entities.SPEND_CAP_KEYS}
     prefs = dict(caps, **preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
+    chosen = prefs.get('from_session')
+    # an unchanged choice is not judged again, so the other preferences can still be saved
+    if chosen and chosen != (m.resource_preferences or {}).get('from_session'):
+        from . import errors, sessions              # both import from here
+        sessions.startable_from(tx, m, chosen)
+        if not X.can_still_hand_over(tx, mission_id):
+            raise errors.Conflict('the first tasks of this mission have already run, so a '
+                                  'session to start from would reach nothing: make a new '
+                                  'mission from that session')
     if _resources_loosen(tx, m.resource_preferences or {}, prefs):
         A.require_step_up(tx, actor, step_up)
     out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor,

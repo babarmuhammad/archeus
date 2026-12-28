@@ -238,7 +238,7 @@ def test_create_mission_with_a_malformed_body_dispatches_no_command_and_smuggles
     (run,) = req.runs.calls
     assert run.fn is routes.commands.create_mission
     assert run.kwargs == {'title': 't', 'objective': 'o', 'project_id': None,
-                          'success_criteria': []}         # the defaults, nothing smuggled
+                          'success_criteria': [], 'from_session': None}   # nothing smuggled
     assert run.keyed is True
 
     req = _Req(body={'title': 't', 'objective': 'o', 'project_id': 'prj_1',
@@ -246,7 +246,8 @@ def test_create_mission_with_a_malformed_body_dispatches_no_command_and_smuggles
     routes.create_mission(req)
     assert req.runs.calls[-1].kwargs == {'title': 't', 'objective': 'o',
                                          'project_id': 'prj_1',
-                                         'success_criteria': [{'id': 'c1'}]}
+                                         'success_criteria': [{'id': 'c1'}],
+                                         'from_session': None}
 
 
 def test_an_empty_reconnect_header_is_a_refused_cursor_that_starts_no_stream():
