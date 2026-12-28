@@ -32,7 +32,7 @@ import { sessionChoice, sessionWord, startChoices } from '../state/sessions.ts';
 import { sessionTitle } from './SessionRecord.tsx';
 import { useRead } from '../data/cache.ts';
 import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
-import { ago, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
+import { ago, blockedReason, endReason, ended, explainState, handbackSaid, inline, inventoryLines, offers, statusLine, stepUpBlocked, stopConfirm, taskCancel, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
 import { Conversation, landOnCancelCard } from './Now.tsx';
 import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
@@ -53,6 +53,8 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
               {mission.project_id ? <a href={href({ view: 'world', project: mission.project_id })}>project</a> : null}
               <Fresh snap={m} />
             </div>
+            {/* a blocked planning is already said by the status line */}
+            {mission.state === 'BLOCKED' && !mission.planning_blocked ? <BlockedReason id={id} /> : null}
             <MissionActions mission={mission}>
               <AskCancel mission={mission} onAsked={() => onTab('now')} />
             </MissionActions>
@@ -74,6 +76,16 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
       )}
     </Loadable>
   );
+}
+
+function BlockedReason({ id }: { id: string }) {
+  const t = useRead<TimelineT>(paths.missionTimeline(id, { limit: 50 }));
+  const why = blockedReason(t.data?.events ?? []);
+  return why ? (
+    <p data-blocked-reason="">
+      <Prose text={why} />
+    </p>
+  ) : null;
 }
 
 export type Prefs = Partial<Record<'preferred_harnesses' | 'forbidden_harnesses' | 'preferred_accounts' | 'forbidden_accounts', string[] | null>> & {

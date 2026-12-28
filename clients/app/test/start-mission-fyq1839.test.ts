@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { missionFrom, startsMission } from '../src/state/sessions.ts';
+import { blockedReason } from '../src/state/present.ts';
 import type { Session } from '../src/api/generated.ts';
 
 const s = (over: Record<string, unknown> = {}) => ({ id: 'ses_1', project_id: 'prj_1', mode: 'manual', ...over }) as unknown as Session;
@@ -26,4 +27,11 @@ test('the goal is sent whole, named by its first line, for the session and its p
 
 test('a session with no project names none', () => {
   assert.equal('project_id' in missionFrom(s({ project_id: null }), 'go', 'k'), false);
+});
+
+test('a blocked mission’s reason is its newest move to blocked', () => {
+  const e = (to: string, reason?: string, type = 'mission.state_changed') => ({ type, payload: { to, reason } });
+  assert.equal(blockedReason([e('BLOCKED', 'task', 'task.state_changed'), e('BLOCKED', 'new'), e('BLOCKED', 'old')]), 'new');
+  assert.equal(blockedReason([e('BLOCKED'), e('READY', 'other')]), '');
+  assert.equal(blockedReason([]), '');
 });

@@ -1,6 +1,6 @@
 // P22: what a user does with a session's record: name it, take it out of the
 // list, delete it, read what was said, and save that to a file.
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, paths, type Created, type Session, type SessionFileDiff, type SessionFileVersions, type SessionTranscript } from '../api/generated.ts';
 import { useRead } from '../data/cache.ts';
 import { send } from '../data/core.ts';
@@ -8,6 +8,7 @@ import { CoreError } from '../api/transport.ts';
 import { explain, tupleKey } from '../data/commands.ts';
 import { ActionButton, Empty, Loadable, Skeleton, useMe } from '../components/ui.tsx';
 import { objectHref } from '../nav/destinations.ts';
+import { pressed } from '../nav/keys.ts';
 import { missionFrom, startsMission } from '../state/sessions.ts';
 import { readTranscript, transcriptMarkdown, transcriptNote } from '../state/transcript.ts';
 
@@ -83,12 +84,21 @@ function StartForm({ x }: { x: Session }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const name = 'Start a mission from this session';
+  const [sending, setSending] = useState(false);
+  // The mission is made whatever closes the dialog, so it stays until Core answers.
+  // On the window: the disabled button drops focus out of the dialog.
+  useEffect(() => {
+    if (!sending) return;
+    const stay = (e: KeyboardEvent) => pressed('app', e.key) === 'close' && e.preventDefault();
+    addEventListener('keydown', stay, true);
+    return () => removeEventListener('keydown', stay, true);
+  }, [sending]);
   return (
     <div>
       <button type="button" className="btn secondary" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         {name}
       </button>
-      <dialog ref={dialog} className="confirm" aria-labelledby={id + 'h'} aria-describedby={id + 'd'}>
+      <dialog ref={dialog} className="confirm" aria-labelledby={id + 'h'} aria-describedby={id + 'd'} onCancel={(e) => sending && e.preventDefault()}>
         <h2 id={id + 'h'}>{name}</h2>
         {/* not a <form>: Enter in the goal is a new line */}
         <div className="form">
@@ -96,7 +106,11 @@ function StartForm({ x }: { x: Session }) {
             From <strong>{sessionTitle(x)}</strong>
           </p>
           <p className="hint" id={id + 'd'}>
-            This conversation stays as it is. The new mission gets a session of its own, which starts from what this one knows. Of a very long conversation, only the last part is read. The mission starts as soon as you send it.
+            This conversation stays as it is. The new mission gets a session of its own,{' '}
+            {x.mission_id
+              ? 'which is told where this session’s mission stands, not what was said here.'
+              : 'which starts from what this one knows. Of a very long conversation, only the last part is read.'}{' '}
+            The mission starts as soon as you send it.
           </p>
           <label>
             Goal
@@ -104,7 +118,7 @@ function StartForm({ x }: { x: Session }) {
           </label>
         </div>
         <div className="row">
-          <button type="button" className="btn secondary" onClick={() => dialog.current?.close()}>
+          <button type="button" className="btn secondary" disabled={sending} onClick={() => dialog.current?.close()}>
             Cancel
           </button>
           <ActionButton
@@ -112,8 +126,11 @@ function StartForm({ x }: { x: Session }) {
             scope="admin"
             kind="primary"
             disabled={goal.trim() ? null : 'Write the goal first.'}
-            run={(key) => api.createMission(send(), missionFrom(x, goal, key))}
-            sig={tupleKey(x.id, goal)}
+            run={(key) => {
+              setSending(true);
+              return api.createMission(send(), missionFrom(x, goal, key)).finally(() => setSending(false));
+            }}
+            sig={tupleKey(x.id, goal.trim())}
             onDone={(out) => {
               dialog.current?.close();
               location.hash = objectHref('mission', (out as Created).id);

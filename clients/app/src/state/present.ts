@@ -337,6 +337,12 @@ export function statusLine(m: StatusInputs): string {
   return ''; // nothing beyond what the state badge already says
 }
 
+/** Why a blocked mission is blocked, from its events, newest first: the mission's row does not say. */
+export function blockedReason(events: readonly { type: string; payload: Record<string, unknown> }[]): string {
+  const why = events.find((e) => e.type === 'mission.state_changed' && e.payload.to === 'BLOCKED')?.payload.reason;
+  return typeof why === 'string' ? why : '';
+}
+
 // ── why is this in the state it is in? (§6.3) ──
 
 export interface Why {

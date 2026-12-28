@@ -147,11 +147,11 @@ def test_a_session_that_cannot_be_read_leads_to_the_blocked_mission(browser, cor
     page.get_by_role('heading', name='Go on', exact=True).wait_for()
     (made,) = _missions(core)
     wait(page, lambda: _missions(core)[0]['state'] == 'BLOCKED', what='blocked')
-    page.get_by_role('tab', name='Timeline').click()
-    reason = page.get_by_text('cannot be handed over').first
-    reason.wait_for()
+    # said on the view the mission opens on, beside "Blocked"
+    reason = page.locator('.insp-head [data-blocked-reason]')
+    reason.wait_for(timeout=10_000)
     assert 'conversation is gone' in reason.inner_text()
-    _shot(page, 'blocked-timeline')
+    _shot(page, 'blocked-outcome')
     assert made['project_id'] is None
     assert not errors, errors
     context.close()
@@ -173,4 +173,90 @@ def test_no_button_for_an_agent_run(browser, core, tmp_path):
     page.get_by_role('button', name='Delete session').wait_for()
     assert page.get_by_role('button', name=BUTTON).count() == 0
     assert not errors, errors
+    context.close()
+
+
+def _held(page):
+    """The POSTs of a new mission, kept unanswered until the test answers them."""
+    held = []
+    page.route('**/v1/missions',
+               lambda r: held.append(r) if r.request.method == 'POST' else r.continue_())
+    return held
+
+
+def test_a_space_after_a_lost_answer_makes_no_second_mission(browser, core, tmp_path):
+    sid = _session(core, tmp_path)
+    context, page, _errors = _open(browser, core, **WIDE)
+    _opener, form = _form(page, sid)
+    held = _held(page)
+    goal, send = form.get_by_label('Goal'), form.get_by_role('button', name='Start mission')
+    goal.fill('Go on')
+    send.click()
+    wait(page, lambda: len(held) == 1, what='the request')
+    held[0].fetch()                                 # Core makes it
+    held[0].abort()                                 # and the answer is lost
+    form.get_by_role('alert').wait_for()
+    goal.fill('Go on ')
+    send.click()
+    wait(page, lambda: len(held) == 2, what='the second request')
+    held[1].continue_()
+    page.get_by_role('heading', name='Go on', exact=True).wait_for()
+    assert len(_missions(core)) == 1
+    context.close()
+
+
+def test_the_form_cannot_be_closed_while_it_sends(browser, core, tmp_path):
+    sid = _session(core, tmp_path)
+    context, page, errors = _open(browser, core, **WIDE)
+    _opener, form = _form(page, sid)
+    held = _held(page)
+    form.get_by_label('Goal').fill('Go on')
+    form.get_by_role('button', name='Start mission').click()
+    wait(page, lambda: len(held) == 1, what='the request')
+    assert form.get_by_role('button', name='Cancel').is_disabled()
+    # twice: a browser lets a second Escape past a dialog that only refused the first
+    page.keyboard.press('Escape')
+    page.keyboard.press('Escape')
+    page.wait_for_timeout(200)
+    assert form.is_visible() and page.evaluate('() => location.hash').endswith(sid)
+    held[0].continue_()
+    page.get_by_role('heading', name='Go on', exact=True).wait_for()
+    assert not errors, errors
+    context.close()
+
+
+def test_a_linked_session_says_it_hands_over_the_mission(browser, core, tmp_path):
+    sid = _session(core, tmp_path)
+    r = _post(core, '/v1/missions', {'title': 'Old', 'objective': 'o'})
+    assert r.status == 200, r.body
+    r = _post(core, '/v1/sessions/%s/link' % sid, {'mission_id': r.json()['id']})
+    assert r.status == 200, r.body
+    context, page, errors = _open(browser, core, **WIDE)
+    _opener, form = _form(page, sid)
+    said = form.inner_text()
+    assert 'where this session’s mission stands' in said, said
+    assert 'last part' not in said and 'starts as soon as you send it' in said, said
+    assert not errors, errors
+    context.close()
+
+
+def test_no_button_without_admin(browser, core, tmp_path):
+    sid = _session(core, tmp_path)
+    context, page, errors = _open(browser, core, **WIDE)
+
+    def lesser(route):
+        answer = route.fetch()
+        body = answer.json()
+        body['client']['scopes'] = ['observe', 'control', 'approve']
+        route.fulfill(response=answer, json=body)
+
+    page.route('**/v1/sync*', lesser)
+    page.reload()
+    page.evaluate("id => { location.hash = '#/o/session/' + id }", sid)
+    # drawn for every client, disabled with the reason: the page has its rights by then
+    delete = page.get_by_role('button', name='Delete session')
+    wait(page, lambda: 'admin' in (delete.get_attribute('title') or ''), what='the rights')
+    assert page.get_by_role('button', name=BUTTON).count() == 0
+    assert not errors, errors
+    page.unroute_all(behavior='ignoreErrors')
     context.close()
