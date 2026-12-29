@@ -28,6 +28,7 @@ import re
 import unicodedata
 
 from ...infra.db import rows
+from ..context import assemble as context
 from ..domain import entities, ids, states
 from ..domain.events import new_event
 from ..domain.words import LABELS
@@ -187,14 +188,16 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
             raise ValueError('in_reply_to is a message of this conversation')
     m, e = _message(tx, actor, conversation_id=conversation_id, author='user', text=text,
                     in_reply_to=in_reply_to)
+    # said about a private project: what it makes stays there
+    own = context.own_private(tx.conn, m) if create in ('idea', 'mission') else None
     if create == 'idea':
         # the Intent row is what keeps the intent worker from reading this turn with the brain
         _idea(tx, actor, m, _intent(tx, actor, m, kind='idea', via='grammar', reason='/idea'),
-              {'project': None}, parsed.args)
+              {'project': own and {'id': own}}, parsed.args)
     elif create == 'feedback':
         _lesson(tx, actor, m, parsed.args)
     elif create == 'mission':
-        p = {'target': None, 'project': project, 'title': mission_text,
+        p = {'target': None, 'project': project or own and {'id': own}, 'title': mission_text,
              'objective': mission_text, 'desired_outcome': '', 'constraints': [],
              'requirements': [{'text': mission_text, 'origin': 'explicit'}]}
         _new_mission(tx, actor, m, _intent(tx, actor, m, kind='new_work', via='grammar',
@@ -422,7 +425,7 @@ class Conversations:
         else:                                               # remember
             conv = tx.get(entities.Conversation, msg.conversation_id).entity
             pid = (lifecycle.load(tx, entities.Mission, conv.mission_id).entity.project_id
-                   if conv.mission_id else None)
+                   if conv.mission_id else None) or context.own_private(tx.conn, msg)
             text, k, scope = _remember(tx, actor, arg, msg, project_id=pid)
             cards.append(_card('knowledge', 'knowledge_item', k, scope=scope, says=text))
             links.append({'ref': {'kind': 'knowledge_item', 'id': k}})
@@ -610,6 +613,9 @@ class Conversations:
         makes — or none, and the call ends `failed` instead."""
         msg = _user(tx, message_id)
         p = proposal
+        own = context.own_private(tx.conn, msg)
+        if own and p['project'] is None:    # said about a private project: it stays there
+            p = dict(p, project={'kind': 'project', 'id': own})
         _end(tx, actor, called, kind=p['kind'])
         answering = None
         if msg.in_reply_to is not None:
@@ -758,6 +764,7 @@ class Conversations:
         """Feedback and preferences land on P6's `record_feedback`: history,
         and at most a CANDIDATE (never confirmed from a model's reading)."""
         fb, target = p['feedback'], p['target']
+        own = context.own_private(tx.conn, msg)
         subject = target if (p['kind'] == 'feedback' and target
                              and target['kind'] in K.FEEDBACK_SUBJECTS) else {
             'kind': 'message', 'id': msg.id}
@@ -770,6 +777,8 @@ class Conversations:
             if sup is not None:
                 old = tx.get(entities.KnowledgeItem, sup)
                 scope = K.feedback_scope(tx, K.Ref.from_wire(subject))
+                if own:
+                    scope = (scope[0], own)
                 if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED') and (
                         old.entity.workspace_id, old.entity.project_id) == scope:
                     promote['supersedes_id'] = sup
@@ -777,7 +786,7 @@ class Conversations:
                 elif old is not None:            # refused: say so, never drop it silently
                     note = '; it does not replace "%s" (%s)' % (old.entity.title, sup)
         out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],
-                                text=msg.text, promote=promote)
+                                text=msg.text, promote=promote, project_id=own)
         it = _set(tx, actor, it, resolution='answered',
                   reason='feedback %s' % out['feedback_id'])
         k = out['promoted']
@@ -1264,14 +1273,16 @@ def _lesson(tx, actor, msg, text):
     mission = tx.get(entities.Conversation, msg.conversation_id).entity.mission_id
     subject = ({'kind': 'mission', 'id': mission} if mission
                else {'kind': 'message', 'id': msg.id})
-    _workspace_id, project = K.feedback_scope(tx, Ref.from_wire(subject))
+    own = context.own_private(tx.conn, msg)
+    project = own or K.feedback_scope(tx, Ref.from_wire(subject))[1]
     scope = ('all projects' if project is None
              else lifecycle.load(tx, entities.Project, project).entity.name)
     title = text[:200].strip()
     body = '' if title == text else text.encode('utf-8')[:entities.BODY_MAX_BYTES].decode(
         'utf-8', 'ignore')
     out = K.record_feedback(tx, actor=actor, subject=subject, signal='correction', text=text,
-                            promote={'type': 'LESSON', 'title': title, 'text': body})
+                            promote={'type': 'LESSON', 'title': title, 'text': body},
+                            project_id=own)
     k = out['promoted']
     says = 'Learn "%s" for %s? Confirm on the card.' % (k['title'], scope)
     if body and body != text:

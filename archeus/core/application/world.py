@@ -386,6 +386,24 @@ def set_hidden(tx, *, actor, project_id, hidden):
     return view(_project(tx.conn, e.id))
 
 
+def set_private(tx, *, actor, project_id, private, expected_version, step_up=None):
+    """The private switch (fyq1837; context/assemble). Only a user device; turning it
+    off lets things out again, so a paired one gives its PIN for that (Q518)."""
+    if actor.kind != 'user_device':
+        raise A.NotPermitted('only a user device makes a project private or not')
+    if not isinstance(private, bool):
+        raise ValueError('private is true or false')
+    e = _project(tx.conn, project_id).entity
+    if e.private and not private:
+        A.require_step_up(tx, actor, step_up)
+    out = tx.update(entities.Project, e.id, {'private': private}, actor=actor,
+                    expected_version=expected_version)
+    tx.append(new_event('project.defaults_changed', Ref('project', e.id), actor,
+                        payload={'fields': ['private']}, workspace=e.workspace_id,
+                        project=e.id))
+    return view(out)
+
+
 # ── a project's defaults (ADR-0041 §4) ────────────────────────────────────
 
 def set_project_defaults(tx, *, actor, project_id, expected_version, resource_preferences=None,

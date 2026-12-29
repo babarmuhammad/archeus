@@ -453,11 +453,12 @@ def test_n23_notes_with_no_date_are_refused_rather_than_guessed(tmp_path):
 
 # ── N24 lessons and corroboration ──
 
-def test_n24_a_lesson_confirms_itself_only_when_two_missions_corroborate_it(archeus_home):
+def test_n24_a_lesson_two_missions_corroborate_without_a_project_waits(archeus_home):
     """Three missions run to COMPLETED on the walking-skeleton engine; the
-    lesson pass follows each. The same lesson from two distinct missions
-    confirms itself; a differently titled one does not; model confidence is
-    not an input at all."""
+    lesson pass follows each. The same lesson from two distinct missions is one
+    item learned from both; these name no project, so it waits for the person
+    (fyq1837; in a project it confirms itself, test_gaps_core_application_knowledge).
+    A differently titled one is its own; model confidence is not an input at all."""
     from v1.judge.client import InProcessClient
     lesson = {'lessons': [{'title': 'Pin the formatter', 'text': 'it drifts',
                            'outcome': 'failed'}]}
@@ -484,7 +485,7 @@ def test_n24_a_lesson_confirms_itself_only_when_two_missions_corroborate_it(arch
         assert sorted(x['state'] for x in lessons().values()) == ['CANDIDATE', 'CANDIDATE']
         m3 = finish('three')
         got = lessons()
-        assert got['Pin the formatter']['state'] == 'CONFIRMED'
+        assert got['Pin the formatter']['state'] == 'CANDIDATE'
         assert got['Pin the formatter version']['state'] == 'CANDIDATE'
         rels = {r['dst_id'] for r in c._read(queries.get_knowledge,
                                              got['Pin the formatter']['id'])['relations']

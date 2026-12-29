@@ -1219,6 +1219,7 @@ export interface Project {
   hidden_at?: string | null;
   resource_preferences?: Record<string, unknown> | null;
   session_defaults?: Record<string, unknown> | null;
+  private?: boolean;
   session_defaults_now?: Record<string, unknown>;
   defaults_notes?: string[];
   session_notes?: string[];
@@ -2072,6 +2073,13 @@ export interface SetProjectDefaultsRequest {
   idempotency_key: string;
 }
 
+export interface SetProjectPrivateRequest {
+  step_up?: string | null;
+  private: boolean;
+  expected_version: number | null;
+  idempotency_key: string;
+}
+
 export interface DeclareConstraintRequest {
   statement: string;
   kind?: 'doc_matches_code' | 'forbid_dependency' | 'framework_pinned' | 'module_exists' | 'require_layering' | null;
@@ -2642,6 +2650,8 @@ export const api = {
     send<Project>('POST', '/v1/projects/' + seg(id) + '/hide', body),
   setProjectDefaults: (send: Send, id: string, body: SetProjectDefaultsRequest) =>
     send<Project>('POST', '/v1/projects/' + seg(id) + '/defaults', body),
+  setProjectPrivate: (send: Send, id: string, body: SetProjectPrivateRequest) =>
+    send<Project>('POST', '/v1/projects/' + seg(id) + '/private', body),
   folderSuggestions: (send: Send, query: { text?: string } = {}) =>
     send<FolderSuggestions>('GET', paths.folderSuggestions(query)),
   declareConstraint: (send: Send, id: string, body: DeclareConstraintRequest) =>

@@ -18,6 +18,12 @@ from archeus.core.domain import entities
 from archeus.infra.db.writer import NotFound
 
 
+@pytest.fixture(autouse=True)
+def no_private_project(monkeypatch):
+    # the fakes here hold no Project rows (fyq1837)
+    monkeypatch.setattr('archeus.core.context.assemble._private', lambda conn: set())
+
+
 def _item(id_, type_, state, title):
     return SimpleNamespace(entity=SimpleNamespace(id=id_, type=type_, state=state, title=title))
 
@@ -127,7 +133,7 @@ def _proposal(kind, conflicts=(), mentions=(), ambiguities=(), resource_directiv
 
 def _apply(p):
     return Conversations(missions=None).apply_intent(
-        None, actor='actor', message_id='m1', proposal=p,
+        SimpleNamespace(conn=None), actor='actor', message_id='m1', proposal=p,
         called={'route_decision_id': 'rd', 'context_package_id': 'cp', 'attempts': 1,
                 'account_ref': None, 'usage': None})
 

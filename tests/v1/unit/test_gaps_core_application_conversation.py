@@ -25,6 +25,13 @@ from archeus.core.domain.values import Ref
 
 # ── the in-memory tx (the writer Tx's interface, no database) ──
 
+
+@pytest.fixture(autouse=True)
+def no_private_project(monkeypatch):
+    # the fakes here hold no Project rows (fyq1837)
+    monkeypatch.setattr('archeus.core.context.assemble._private', lambda conn: set())
+
+
 class Row:
     def __init__(self, entity, version=1):
         self.entity, self.version = entity, version
@@ -429,7 +436,7 @@ def test_decline_says_why_and_writes_only_the_reply(tx, state, detail, needle):
 def patch_feedback(monkeypatch, promoted=None):
     seen = []
 
-    def fake(tx, *, actor, subject, signal, text, promote):
+    def fake(tx, *, actor, subject, signal, text, promote, project_id=None):
         seen.append({'subject': subject, 'signal': signal, 'text': text, 'promote': promote})
         return {'feedback_id': ids.new_id('feedback'), 'promoted': promoted}
     monkeypatch.setattr(conv_mod.K, 'record_feedback', fake)
