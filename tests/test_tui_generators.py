@@ -46,6 +46,8 @@ def test_scaffold_preserves_user_content(monkeypatch, tmp_path):
 # ── AI analyze with a faked subprocess ───────────────────────
 
 class _FakePopen:
+    stdin = None
+
     def __init__(self, lines, returncode=0):
         import io
         body = ''.join(lines)
@@ -53,7 +55,10 @@ class _FakePopen:
         self.stderr = io.StringIO('')
         self.returncode = returncode
 
-    def wait(self):
+    def wait(self, timeout=None):
+        return self.returncode
+
+    def poll(self):
         return self.returncode
 
     def terminate(self):

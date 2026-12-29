@@ -27,15 +27,21 @@ Four things worth knowing before changing this:
   unchanged. Nothing here can empty the launch picker.
 """
 
+import http.client
 import json
+import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 
 from . import config as _c
 from . import jsonstore
+from . import netsafe
+
+netsafe.install()
 
 __all__ = ['fetch', 'roster', 'all_models', 'notices', 'retired_pins',
            'catalogue', 'alias', 'family', 'refresh_in_background', 'status',
@@ -47,6 +53,7 @@ CATALOG_URL = 'https://api.anthropic.com/v1/models?limit=100'
 #: to be gained by asking more often.
 CATALOG_TTL = 86400
 _TIMEOUT = 20
+_MAX_CATALOG_BYTES = 8 * 1024 * 1024
 
 #: Cheapest to most capable — the order the launch picker has always used.
 #: FAMILIES change far less often than the models inside them, and a family this
@@ -73,15 +80,42 @@ def alias(model_id):
 
 
 def family(model_id):
-    """'claude-opus-4-5-20251101' -> 'opus'. The name up to the first numeric
-    part, which is what distinguishes a generation from a line."""
+    """'claude-opus-4-5-20251101' -> 'opus', 'claude-3-haiku-20240307' -> 'haiku'.
+    The name is the run of words between the leading and the trailing numbers,
+    which is what distinguishes a generation from a line."""
     parts = [p for p in alias(model_id).split('-') if p and p != 'claude']
     out = []
     for p in parts:
         if p.isdigit():
-            break
+            if out:
+                break
+            continue
         out.append(p)
     return '-'.join(out)
+
+
+def _num(v, kind=int):
+    """A cache or API number, or 0 when it is not one. A JSON boolean and an
+    infinity are not counts, so both read as 0."""
+    if isinstance(v, bool):
+        return kind()
+    try:
+        out = kind(v or 0)
+    except (TypeError, ValueError, OverflowError):
+        return kind()
+    if isinstance(out, float) and not math.isfinite(out):
+        return kind()
+    return out
+
+
+def _fresh(stamp):
+    """True when a cached 'fetched' is within the TTL: not in the future, not absent."""
+    age = time.time() - _num(stamp, float)
+    return 0 <= age < CATALOG_TTL
+
+
+def _pin(v):
+    return v.strip() if isinstance(v, str) else ''
 
 
 def _token():
@@ -95,7 +129,9 @@ def _token():
 def _row(m):
     """One API model object reduced to what archeus renders."""
     mid = alias(m.get('id'))
-    eff = ((m.get('capabilities') or {}).get('effort') or {})
+    caps = m.get('capabilities')
+    eff = caps.get('effort') if isinstance(caps, dict) else None
+    eff = eff if isinstance(eff, dict) else {}
     return {
         'id': mid,
         'snapshot': str(m.get('id') or ''),
@@ -103,11 +139,19 @@ def _row(m):
         'display': str(m.get('display_name') or ''),
         'created': str(m.get('created_at') or ''),
         'family': family(mid),
-        'context': int(m.get('max_input_tokens') or 0),
-        'max_out': int(m.get('max_tokens') or 0),
+        'context': _num(m.get('max_input_tokens')),
+        'max_out': _num(m.get('max_tokens')),
         'efforts': [k for k in ('low', 'medium', 'high', 'xhigh', 'max')
-                    if (eff.get(k) or {}).get('supported')],
+                    if isinstance(eff.get(k), dict) and eff[k].get('supported')],
     }
+
+
+def _failed(keep, why):
+    """Keep the cached catalogue and save why the fetch failed, so status() can
+    report it after a restart; the next good fetch clears it."""
+    keep = dict(keep, error=why)
+    jsonstore.save(_cache_path(), keep)
+    return keep
 
 
 def fetch(refresh=False):
@@ -119,17 +163,19 @@ def fetch(refresh=False):
     uses, and for the same reason: a stale answer with a note beats an empty one.
     """
     cached = jsonstore.load(_cache_path(), {})
+    if isinstance(cached, dict) and not isinstance(cached.get('models'), list):
+        cached = {}
     fresh = (isinstance(cached, dict) and cached.get('models')
-             and time.time() - float(cached.get('fetched') or 0) < CATALOG_TTL)
+             and _fresh(cached.get('fetched')))
     if fresh and not refresh:
         return dict(cached, error='')
     keep = dict(cached) if isinstance(cached, dict) else {}
     keep.setdefault('models', [])
-    if (_c.load_settings().get('auto_update') or 'notify') == 'off':
+    if str(_c.load_settings().get('auto_update') or 'notify').strip().lower() == 'off':
         return dict(keep, error='')
     token = _token()
     if not token:
-        return dict(keep, error='not logged in — run `claude login`')
+        return _failed(keep, 'not logged in — run `claude login`')
     try:
         req = urllib.request.Request(CATALOG_URL, headers={
             'Authorization': 'Bearer %s' % token,
@@ -138,13 +184,19 @@ def fetch(refresh=False):
             'User-Agent': 'archeus',
         })
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        return dict(keep, error=str(e)[:200])
+            raw = resp.read(_MAX_CATALOG_BYTES + 1)
+        if len(raw) > _MAX_CATALOG_BYTES:
+            raise ValueError('model catalog too large')
+        doc = json.loads(raw.decode('utf-8', 'ignore'))
+        if not isinstance(doc, dict):
+            raise ValueError('the catalogue is not a JSON object')
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError,
+            RecursionError) as e:       # a deeply nested body parses to RecursionError
+        return _failed(keep, str(e)[:200])
     rows = [_row(m) for m in (doc.get('data') or []) if isinstance(m, dict)]
     rows = [r for r in rows if r['id']]
     if not rows:
-        return dict(keep, error='the catalogue came back empty')
+        return _failed(keep, 'the catalogue came back empty')
     rows.sort(key=lambda r: r['created'], reverse=True)      # newest first
     out = {'models': rows, 'fetched': time.time()}
     jsonstore.save(_cache_path(), out)
@@ -154,7 +206,10 @@ def fetch(refresh=False):
 def catalogue():
     """The cached catalogue, or {} — a pure disk read, safe on any path."""
     c = jsonstore.load(_cache_path(), {})
-    return c if isinstance(c, dict) and c.get('models') else {}
+    if not isinstance(c, dict) or not isinstance(c.get('models'), list):
+        return {}
+    rows = [r for r in c['models'] if isinstance(r, dict) and 'id' in r]
+    return dict(c, models=rows) if rows else {}
 
 
 def all_models():
@@ -168,7 +223,8 @@ def roster():
     to its bundled table rather than show an empty picker."""
     best = {}
     for r in all_models():                       # already newest-first
-        best.setdefault(r['family'], r)
+        if isinstance(r.get('family'), str):
+            best.setdefault(r['family'], r)
     order = {f: i for i, f in enumerate(FAMILY_ORDER)}
     return sorted(best.values(),
                   key=lambda r: (order.get(r['family'], len(order)), r['family']))
@@ -180,13 +236,42 @@ def _pins():
     pins = []
     for key in ('default_model', 'plan_model', 'exec_model', 'extract_model',
                 'default_subagent_model', 'review_model'):
-        mid = (s.get(key) or '').strip()
+        mid = _pin(s.get(key))
         if mid:
             pins.append((key, mid))
-    for enc, d in (s.get('project_defaults') or {}).items():
-        mid = ((d or {}).get('model') or '').strip() if isinstance(d, dict) else ''
+    defaults = s.get('project_defaults')
+    for enc, d in (defaults.items() if isinstance(defaults, dict) else ()):
+        mid = _pin((d or {}).get('model')) if isinstance(d, dict) else ''
         if mid:
             pins.append(('project %s' % enc, mid))
+    # Three more pins live outside the six keys, and each reader coerces what
+    # settings holds: launch.py's fallback chain, memory.py's headless model,
+    # config.failover_models_of per provider profile. Mirror those coercions
+    # here, or a retired id in one of them stays invisible until an API error
+    # that names no field says otherwise. A value starting with '-' is not a
+    # model anywhere archeus passes one, so it reads as unset.
+    def usable(v):
+        mid = _pin(v)
+        return '' if mid.startswith('-') else mid
+
+    v = s.get('launch_fallback_models')
+    if isinstance(v, str):                       # a str is one model, never a set of characters
+        v = [v]
+    elif not isinstance(v, list):
+        v = []
+    for i, item in enumerate(v):
+        mid = usable(item)
+        if mid:
+            pins.append(('launch_fallback_models[%d]' % i, mid))
+    mid = usable(s.get('headless_harness_model'))
+    if mid:
+        pins.append(('headless_harness_model', mid))
+    for prof in _c.provider_profiles(s):
+        for i, item in enumerate(_c.failover_models_of(prof)):
+            mid = usable(item)
+            if mid:
+                who = prof.get('name') or prof.get('id') or '?'
+                pins.append(('failover %s[%d]' % (who, i), mid))
     return pins
 
 
@@ -206,8 +291,12 @@ def retired_pins():
     if not have:
         return []
     seen, out = set(), []
-    for _where, mid in _pins():
-        if mid in have or mid in seen:
+    for where, mid in _pins():
+        # headless and failover slots may hold another provider's model: against the Anthropic catalogue it would always read as retired
+        if (where == 'headless_harness_model' or where.startswith('failover ')) \
+                and not str(mid).lower().startswith('claude'):
+            continue
+        if alias(mid) in have or mid in seen:
             continue
         seen.add(mid)
         out.append(mid)
@@ -235,6 +324,7 @@ def notices():
 
 
 _bg_started = False
+_bg_lock = threading.Lock()
 
 
 def refresh_in_background():
@@ -246,10 +336,10 @@ def refresh_in_background():
     one because neither module should have to import the other to start.
     """
     global _bg_started
-    import threading
-    if _bg_started:
-        return
-    _bg_started = True
+    with _bg_lock:  # check and set in one step, so two launches never both fetch
+        if _bg_started:
+            return
+        _bg_started = True
 
     def _work():
         try:
@@ -257,7 +347,12 @@ def refresh_in_background():
         except Exception:
             pass       # a catalogue refresh must never be why archeus misbehaves
 
-    threading.Thread(target=_work, daemon=True).start()
+    try:
+        threading.Thread(target=_work, daemon=True).start()
+    except RuntimeError:
+        with _bg_lock:
+            _bg_started = False
+        raise
 
 
 def status():
@@ -269,12 +364,14 @@ def status():
     """
     c = catalogue()
     rows = list(c.get('models') or [])
-    fetched = float(c.get('fetched') or 0)
+    fetched = _num(c.get('fetched'), float)
+    raw = jsonstore.load(_cache_path(), {})
+    err = raw.get('error') if isinstance(raw, dict) else ''
     return {
         'count': len(rows),
-        'families': len({r.get('family') for r in rows if r.get('family')}),
+        'families': len({r['family'] for r in rows if isinstance(r.get('family'), str) and r['family']}),
         'fetched': fetched,
         'age': (time.time() - fetched) if fetched else 0.0,
         'live': bool(rows),
-        'error': '',
+        'error': err if isinstance(err, str) else '',
     }

@@ -27,6 +27,7 @@ are unchanged across all three.
 """
 
 import os
+import stat
 
 from . import transcripts as _t
 
@@ -37,7 +38,9 @@ _WRAP = '--'
 
 def _dirs(home):
     """Every session directory under *home*."""
-    root = os.path.join(home or '', 'sessions')
+    if not home:
+        return []
+    root = os.path.join(home, 'sessions')
     out = []
     try:
         names = os.listdir(root)
@@ -45,7 +48,7 @@ def _dirs(home):
         return out
     for n in names:
         d = os.path.join(root, n)
-        if n.startswith(_WRAP) and os.path.isdir(d):
+        if n != _WRAP and n.startswith(_WRAP) and os.path.isdir(d):
             out.append(d)
     return out
 
@@ -62,11 +65,42 @@ def _files(d):
             continue
         p = os.path.join(d, n)
         try:
-            out.append((os.path.getmtime(p), p))
+            if stat.S_ISREG(os.stat(p).st_mode):      # opening a FIFO would block for ever
+                out.append((os.path.getmtime(p), p))
         except OSError:
             continue
     out.sort(reverse=True)
     return out
+
+
+def check_readable(home):
+    """Raise when part of the session store cannot be read: 'not found' is then no
+    answer. The listings above skip such a part."""
+    if not home:
+        return
+    root = os.path.join(home, 'sessions')
+    try:
+        names = os.listdir(root)
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    for n in names:
+        if n == _WRAP or not n.startswith(_WRAP):
+            continue
+        d = os.path.join(root, n)
+        try:
+            files = os.listdir(d)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        for f in files:
+            if not f.endswith('.jsonl'):
+                continue
+            p = os.path.join(d, f)
+            try:
+                if stat.S_ISREG(os.stat(p).st_mode):
+                    with open(p, 'rb'):
+                        pass
+            except (FileNotFoundError, NotADirectoryError):
+                continue
 
 
 def header(path):
@@ -80,10 +114,14 @@ def header(path):
     return {}
 
 
+def _stripped(v):
+    return v.strip() if isinstance(v, str) else ''
+
+
 def _sid(path, head=None):
     """The session id: the header's, falling back to the uuid half of the file
     name for a file whose first line is unreadable."""
-    sid = ((header(path) if head is None else head).get('id') or '').strip()
+    sid = _stripped((header(path) if head is None else head).get('id'))
     if sid:
         return sid
     base = os.path.basename(path)[:-len('.jsonl')]
@@ -94,7 +132,7 @@ def _sid(path, head=None):
 def _cwd_of(d):
     """The real working directory a session directory stands for, or ''."""
     for _m, p in _files(d):
-        cwd = (header(p).get('cwd') or '').strip()
+        cwd = _stripped(header(p).get('cwd'))
         if cwd:
             return cwd
     return ''
@@ -105,11 +143,11 @@ def projects(home):
     from . import paths as _paths
     best = {}
     for d in _dirs(home):
-        # an empty directory answers '' here, which is the same rejection: pi
-        # leaves one behind for a `--no-session` run, and there is nothing in
-        # it that says which project it stood for
+        # a directory with no transcript, or none that names a cwd, is skipped:
+        # pi leaves such directories behind for a `--no-session` run, and
+        # nothing in them says which project they stood for
         cwd, files = _cwd_of(d), _files(d)
-        if not cwd:
+        if not cwd or not files:
             continue
         enc = _paths.encode_component(cwd)
         cur = best.get(enc)
@@ -175,11 +213,18 @@ def _text(content):
     did not have to structure, and a list of typed blocks otherwise."""
     if isinstance(content, str):
         return content.strip()
+    if not isinstance(content, list):
+        return ''
     out = []
-    for b in content or []:
+    for b in content:
         if isinstance(b, dict) and b.get('type') == 'text':
-            out.append(b.get('text') or '')
+            out.append(b['text'] if isinstance(b.get('text'), str) else '')
     return ' '.join(out).strip()
+
+
+def _msg(obj):
+    m = obj.get('message')
+    return m if isinstance(m, dict) else {}
 
 
 def _turn(obj, s):
@@ -192,7 +237,7 @@ def _turn(obj, s):
     """
     if obj.get('type') != 'message':
         return
-    m = obj.get('message') or {}
+    m = _msg(obj)
     if m.get('role') not in ('user', 'assistant'):
         return
     s['count'] += 1
@@ -221,7 +266,7 @@ def fold(obj, s):
 
     kind = obj.get('type')
     if kind == 'session':
-        if obj.get('cwd'):
+        if isinstance(obj.get('cwd'), str) and obj['cwd']:
             s['cwd'] = obj['cwd']
         return
     if kind == 'model_change':
@@ -229,7 +274,7 @@ def fold(obj, s):
         # LAST, matching `codex.fold`, so a session that went A, B, A does not
         # leave B looking like the one it ended on.
         m = obj.get('modelId')
-        if m:
+        if isinstance(m, str) and m:
             if m in s['models']:
                 s['models'].remove(m)
             s['models'].append(m)
@@ -238,8 +283,8 @@ def fold(obj, s):
         return
 
     _turn(obj, s)
-    m = obj.get('message') or {}
-    model = m.get('model') or ''
+    m = _msg(obj)
+    model = m.get('model') if isinstance(m.get('model'), str) else ''
     if model:
         if model in s['models']:
             s['models'].remove(model)
@@ -250,7 +295,12 @@ def fold(obj, s):
     # That is real spend on this session's behalf, so it is banked — under the
     # message's own model where it names one, and the session's otherwise.
     u = m.get('usage') or {}
-    if not u:
+    if not isinstance(u, dict) or not u:
+        return
+    # all four or none: a bad field must not leave the good ones banked
+    counts = [u.get(k) for k in ('input', 'output', 'cacheRead', 'cacheWrite')]
+    if any(c is not None and (isinstance(c, bool) or not isinstance(c, int)
+                              or c < 0) for c in counts):
         return
     key = model or (s['models'][-1] if s['models'] else 'pi')
     agg = s['usage_by_model'].setdefault(
@@ -270,42 +320,47 @@ def launch_argv(exe, choice, opts, cwd):
     recent. `cwd` is not a flag here — pi has no `-C`, it works in the process's
     working directory, which is what `_direct_launch` already sets.
     """
+    from .launch import _value
     args = [exe]
     if choice == 'continue':
         args += ['-c']
     elif choice.startswith('resume:'):
-        args += ['--session', choice[7:]]
+        args += ['--session', _value('session', choice[7:])]
     elif choice.startswith('resume-named::'):
-        args += ['--session', choice[14:].split('::', 1)[0]]
+        args += ['--session', _value('session', choice[14:].split('::', 1)[0])]
     elif choice.startswith('fork:'):
-        args += ['--fork', choice[5:]]
+        args += ['--fork', _value('session', choice[5:])]
     if opts.get('model'):
-        args += ['--model', opts['model']]
+        args += ['--model', _value('model', opts['model'])]
     # pi's own scale, not Claude Code's token budget: `--thinking` takes a
     # LEVEL (off/minimal/low/medium/high/xhigh/max) where `MAX_THINKING_TOKENS`
     # takes a number. `effort` is the field that already means a level.
     if opts.get('effort') in THINKING:
         args += ['--thinking', opts['effort']]
     if choice == 'new' and opts.get('name'):
-        args += ['-n', opts['name']]
+        args += ['-n', _value('name', opts['name'])]
     # the per-project system prompt, which archeus resolves above the harness
-    # dispatch. pi APPENDS rather than replacing — `--append-system-prompt` —
-    # which is the honest mapping: Claude Code's `--system-prompt-file` swaps
-    # the whole prompt out, and pi has no equivalent of that.
+    # dispatch; appended, as under Claude Code
     if opts.get('system_prompt_file'):
-        args += ['--append-system-prompt', opts['system_prompt_file']]
+        args += ['--append-system-prompt', _value('system prompt file', opts['system_prompt_file'])]
     if opts.get('prompt'):
         args += ['--', str(opts['prompt'])]
     return args
 
 
-def headless_argv(exe, model=''):
+def headless_argv(exe, model='', no_tools=False):
     """One of archeus's own calls: print mode, prompt on stdin (pi reads piped
     stdin), read-only tools — the same fence Claude Code's `--disallowedTools
     Write,Edit,NotebookEdit,Bash` puts up — and `--no-session`, so memory
-    extraction is not listed back to the user as a session they had."""
-    args = [exe, '-p', '--no-session', '--tools', 'read,grep,find,ls']
-    return args + (['--model', model] if model else [])
+    extraction is not listed back to the user as a session they had.
+
+    *no_tools*: no tool at all. `--no-tools` alone only changes pi's default,
+    so `--no-extensions` keeps an extension from bringing one back; verified on
+    pi 0.85.1 with a real call that answered without a tool event (T-085)."""
+    from .launch import _value
+    tools = ['--no-tools', '--no-extensions'] if no_tools else ['--tools', 'read,grep,find,ls']
+    args = [exe, '-p', '--no-session'] + tools
+    return args + (['--model', _value('model', model)] if model else [])
 
 
 #: the levels `--thinking` accepts. An effort archeus offers that pi does not
@@ -322,13 +377,12 @@ _MODEL_SCAN = 25
 
 def models(home):
     """Every model this pi install has been pointed at, newest first, plus the
-    ids declared in its own `models.json`.
+    ids declared in its own `models.json` — a picker SUGGESTION list, read for
+    free from what pi recorded.
 
-    `pi --list-models` is the real catalogue and it is deliberately not called:
-    it needs the provider to be logged in, and spawning a node CLI to fill a
-    picker is a second of latency on every modal open. What archeus has for
-    free is what pi recorded — and a custom provider the user configured, which
-    is the case `--list-models` would not cover either until they log in.
+    It is not an answer to "what can this home run": a model that was run once
+    may have lost its login since, and a declared one may have no key. That
+    answer is pi's own, `configured()` below.
     """
     seen = []
     files = sorted((f for d in _dirs(home) for f in _files(d)), reverse=True)
@@ -343,24 +397,164 @@ def models(home):
     return seen
 
 
+def _declared_file(home):
+    """The parsed `<home>/models.json`, or None. An unnamed home has none, as
+    `_dirs` refuses it, and a BOM from a Windows editor is stripped."""
+    import json
+    if not home:
+        return None
+    try:
+        with open(os.path.join(home, 'models.json'), encoding='utf-8-sig',
+                  errors='ignore') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 def _declared_models(home):
     """Model ids from `<home>/models.json` — how pi is told about Ollama, vLLM
     or any other OpenAI-compatible server. Its shape is documented
     (`providers: {name: {models: [{id}]}}`); anything else is read as none."""
+    return [mid for _, m in _model_entries(_declared_file(home))
+            if (mid := m.get('id'))]
+
+
+def _model_entries(data):
+    """(provider, model dict) for each well-formed entry; a hand-edited file
+    of another shape yields nothing rather than raising."""
+    provs = data.get('providers') if isinstance(data, dict) else None
+    for name, prov in (provs.items() if isinstance(provs, dict) else ()):
+        models = prov.get('models') if isinstance(prov, dict) else None
+        for m in (models if isinstance(models, list) else ()):
+            if isinstance(m, dict):
+                yield name, m
+
+
+def _declared_contexts(home):
+    """{'provider/id': contextWindow} for every model `<home>/models.json`
+    declares with an integer window — the exact figure, where `--list-models`
+    prints it rounded ("262.1K")."""
+    return {'%s/%s' % (name, m['id']): m['contextWindow']
+            for name, m in _model_entries(_declared_file(home))
+            if m.get('id') and type(m.get('contextWindow')) is int}
+
+
+# ── what ONE pi home can run, in pi's own words (C-22) ───────────────────────
+#
+# pi keeps two lists: every model it knows (`ModelRegistry.getAll()`, which is
+# the shipped catalogue below plus `models.json`) and the ones whose provider's
+# auth resolves for this home (`getAvailable()`). `pi --list-models` prints
+# exactly the second (`dist/cli/list-models.js`), as a padded table under the
+# header `provider  model  context  max-out  thinking  images`, or the single
+# line `No models available. …` when there are none. That answer is the only
+# one that says a model is usable HERE, so it is asked per home and never
+# re-derived from auth.json / models.json, whose rules are pi's to change.
+
+#: the files under a pi home that can change its answer
+_CONFIG_FILES = ('models.json', 'auth.json', 'settings.json')
+#: {normalised home: (key, result)} — one entry per home, so a home that is
+#: re-keyed replaces its own entry and can never read another home's
+_CONFIGURED = {}
+_NO_MODELS = 'No models available'
+#: a FAILED answer is retried after this long even with nothing changed: a
+#: timeout or a server that was down must not hide a home's models for the
+#: life of the process. A successful one lives until its key changes.
+_FAIL_TTL_S = 60
+
+
+def _now():
+    import time
+    return time.monotonic()
+
+
+def _version(exe):
+    """The installed pi's version, read from its package.json beside the npm
+    shim; '' when it cannot be found (the shim's own mtime then keys the
+    cache, so an upgrade still invalidates it)."""
     import json
+    pkg = os.path.join(os.path.dirname(os.path.abspath(exe)), 'node_modules',
+                       '@earendil-works', 'pi-coding-agent', 'package.json')
     try:
-        with open(os.path.join(home or '', 'models.json'),
-                  encoding='utf-8', errors='ignore') as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    out = []
-    for prov in (data.get('providers') or {}).values():
-        for m in ((prov or {}).get('models') or []):
-            mid = (m or {}).get('id')
-            if mid:
-                out.append(mid)
-    return out
+        with open(pkg, encoding='utf-8') as f:
+            return str(json.load(f).get('version') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
+
+
+def _stamp(path):
+    try:
+        st = os.stat(path)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _list_models(exe, home):
+    """(ok, [row], why) from `pi --list-models` run on *home*. A failure or an
+    answer this parser does not recognise is (False, [], why): an unknown
+    capability is never an available one."""
+    from . import proc
+    env = dict(os.environ)
+    env['PI_CODING_AGENT_DIR'] = home
+    r = proc.run([exe, '--list-models'], env=env, timeout=30)
+    if r is None:
+        return False, [], 'pi --list-models could not be run'
+    if r.returncode:
+        err = ((r.stderr or r.stdout or '').strip().splitlines() or [''])[0]
+        return False, [], 'pi --list-models exited %s%s' % (r.returncode,
+                                                             ': ' + err if err else '')
+    lines = [ln.strip() for ln in (r.stdout or '').splitlines() if ln.strip()]
+    if not lines:
+        return False, [], 'pi --list-models printed nothing'
+    if lines[0].startswith(_NO_MODELS):
+        return True, [], ''
+    if lines[0].split()[:2] != ['provider', 'model']:
+        return False, [], 'pi --list-models printed an unrecognised table'
+    rows = []
+    for ln in lines[1:]:
+        cells = ln.split()
+        if len(cells) < 2:
+            return False, [], 'pi --list-models printed an unrecognised row'
+        rows.append((cells[0], cells[1]))
+    return True, rows, ''
+
+
+def configured(home=None):
+    """{'ok', 'models': [{'id', 'provider', 'model', 'context'}], 'why'} — the
+    models *home* can run, as pi itself lists them.
+
+    `id` is `provider/model`, the form `--model` takes. `context` is the
+    window `models.json` declares for it, else the one the shipped catalogue
+    states for the same id (a fact about the model, not a claim that it runs
+    here), else None. `ok` False means discovery failed and `models` is empty:
+    the caller offers nothing rather than falling back to the catalogue.
+
+    Cached per home on (pi executable, version, the shim's stamp, the stamps of
+    `_CONFIG_FILES`), so the node spawn is paid once per change, not per read.
+    """
+    from . import harnesses as _h
+    home = home or _h.home_dir('pi')
+    exe = _h.exe('pi')
+    if not exe:
+        return {'ok': False, 'models': [], 'why': 'pi is not installed'}
+    if not home or not os.path.isdir(home):
+        return {'ok': False, 'models': [], 'why': 'no pi home found'}
+    where = os.path.normcase(os.path.abspath(home))
+    key = (exe, _version(exe), _stamp(exe)) + tuple(
+        _stamp(os.path.join(home, f)) for f in _CONFIG_FILES)
+    held = _CONFIGURED.get(where)
+    if (held is None or held[0] != key
+            or (not held[1]['ok'] and _now() - held[2] >= _FAIL_TTL_S)):
+        ok, rows, why = _list_models(exe, home)
+        ctx = _declared_contexts(home)
+        if ok and rows and any('%s/%s' % r not in ctx for r in rows):
+            ctx = {c['id']: c['context'] for c in catalogue() if c.get('context')} | ctx
+        found = [{'id': '%s/%s' % (p, m), 'provider': p, 'model': m,
+                  'context': ctx.get('%s/%s' % (p, m))} for p, m in rows]
+        held = (key, {'ok': ok, 'models': found, 'why': why}, _now())
+        _CONFIGURED[where] = held
+    got = held[1]
+    return {'ok': got['ok'], 'models': [dict(m) for m in got['models']], 'why': got['why']}
 
 
 # ── the catalogue pi ships, which is the one thing it did not have to run ────
@@ -378,10 +572,10 @@ def _declared_models(home):
 # which is the same posture `codex.models` takes toward the threads index and
 # `checkpoints.py` takes toward Claude Code's file-history store.
 #
-# It is deliberately preferred over `pi --list-models`, which is the obvious
-# move and the wrong one: that command needs the provider to be LOGGED IN (it
-# answers `No models available` otherwise, measured), and spawning a node CLI to
-# fill a modal is a second of latency every time it opens.
+# It answers a different question from `pi --list-models`: this is what pi
+# SHIPS WITH, every provider whether or not it is logged in; `configured()`
+# above is what one home can RUN. The catalogue is suggestion and fact (a
+# model's context window, its price) — never a claim that a model is available.
 
 #: where the package keeps them, relative to whichever node_modules root has it.
 #: npm may hoist `pi-ai` to the top level or nest it under the agent package, so
@@ -465,13 +659,17 @@ def catalogue(home=None):
                 if not isinstance(m, dict):
                     continue
                 prov = m.get('provider') or os.path.splitext(f)[0]
+                label = m.get('name') or mid
+                if not isinstance(prov, str) or not isinstance(label, str):
+                    continue
+                tl = m.get('thinkingLevelMap')
                 out.append({
                     'id': '%s/%s' % (prov, mid),
-                    'label': m.get('name') or mid,
+                    'label': label,
                     'provider': prov,
                     'cost': m.get('cost') or {},
                     'context': m.get('contextWindow') or 0,
-                    'thinking': sorted((m.get('thinkingLevelMap') or {}).keys()),
+                    'thinking': sorted(tl.keys()) if isinstance(tl, dict) else [],
                 })
     out.sort(key=lambda r: (r['provider'], r['label']))
     _CAT.clear()            # one install, one catalogue; never a growing map
@@ -488,15 +686,29 @@ def auth_state(home=None):
 
     An empty object is the freshly-installed state, which is a different answer
     from "no file" only to an installer.
+
+    A `models.json` provider that carries its own `apiKey` is a login too — it
+    is how a self-hosted server is configured, with `auth.json` left `{}` — so
+    it answers 'ok' as well. Which of its models actually run stays
+    `configured()`'s answer, not this one.
     """
     import json
     from . import harnesses as _h
+    home = home or _h.home_dir('pi')
     try:
-        with open(os.path.join(home or _h.home_dir('pi'), 'auth.json'),
-                  encoding='utf-8') as f:
-            return 'ok' if json.load(f) else 'missing'
-    except (OSError, ValueError):
+        with open(os.path.join(home, 'auth.json'), encoding='utf-8-sig') as f:
+            if json.load(f):
+                return 'ok'
+    except (OSError, ValueError, RecursionError):
+        pass
+    try:
+        with open(os.path.join(home, 'models.json'), encoding='utf-8-sig') as f:
+            provs = (json.load(f) or {}).get('providers') or {}
+    except (OSError, ValueError, AttributeError, RecursionError):
         return 'missing'
+    keyed = any(isinstance(p, dict) and p.get('apiKey') and p.get('models')
+                for p in (provs.values() if isinstance(provs, dict) else ()))
+    return 'ok' if keyed else 'missing'
 
 
 def doctor(home=None):
@@ -514,5 +726,6 @@ def doctor(home=None):
         return {'version': '', 'latest': '', 'auth': 'missing',
                 'notes': ['pi is not installed.']}
     r = proc.run([exe, '--version'], timeout=20)
-    ver = (r.stdout or '').strip().splitlines()[0].strip() if r and r.stdout else ''
+    out = (r.stdout or '').strip() if r else ''
+    ver = out.splitlines()[0].strip() if out else ''
     return {'version': ver, 'latest': '', 'auth': auth_state(home), 'notes': []}

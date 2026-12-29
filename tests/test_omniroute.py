@@ -1,5 +1,5 @@
 from claude_sessions import config as c
-from claude_sessions import omniroute
+from claude_sessions import omniroute, proc
 
 
 def test_provider_env_disabled_by_default():
@@ -41,9 +41,8 @@ def test_omniroute_client_degrades_quietly_when_unreachable():
 
 
 def test_ensure_running_reports_missing_binary(monkeypatch):
-    import shutil
     dead = 'http://127.0.0.1:1'
-    monkeypatch.setattr(shutil, 'which', lambda name: None)
+    monkeypatch.setattr(proc, 'which', lambda name, *a, **k: None)
     ok, msg = omniroute.ensure_running(dead, timeout=1)
     assert ok is False and 'npm install' in msg
 
@@ -65,8 +64,7 @@ def test_health_summary_carries_provider_counts(monkeypatch):
 
 
 def test_cli_connections_missing_binary_returns_empty(monkeypatch):
-    import shutil
-    monkeypatch.setattr(shutil, 'which', lambda name: None)
+    monkeypatch.setattr(proc, 'which', lambda name, *a, **k: None)
     assert omniroute.cli_connections() == []
 
 
@@ -382,14 +380,9 @@ def test_cli_strips_ansi_log_preamble_before_json(monkeypatch):
         stdout = raw
         stderr = ''
         returncode = 0
-    import shutil
-    import subprocess
-    monkeypatch.setattr(shutil, 'which', lambda name: 'omniroute')
-    # `_cli` goes through proc.run, which is the only place a subprocess starts.
-    # This used to patch `omniroute.subprocess` and worked only because that name
-    # was the shared module object — i.e. it was patching this same attribute by
-    # a longer route, through an import omniroute no longer has.
-    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: FakeCompleted())
+    import os
+    monkeypatch.setattr(proc, 'which', lambda name, *a, **k: os.path.abspath('omniroute'))
+    monkeypatch.setattr(proc, 'run', lambda *a, **k: FakeCompleted())
     assert omniroute._cli(['providers', 'list', '--json']) == {'providers': []}
 
 
@@ -505,3 +498,14 @@ def test_context_warning_counts_claude_codes_own_system_prompt():
     assert omniroute.context_warning({'context_tokens': 4096}, 0) == ''
     # a big window swallows the same payload
     assert omniroute.context_warning({'context_tokens': 200000}, 4000) == ''
+
+
+def test_probe_request_timeout_is_clamped_to_remaining_budget(monkeypatch):
+    seen = []
+
+    def fake_live(base, model=None, api_key='', timeout=30):
+        seen.append(timeout)
+        return False, '', 'timed out'
+    monkeypatch.setattr(omniroute, 'test_live', fake_live)
+    omniroute.probe_models('http://x', ['hung'], timeout=600, budget=3, workers=1, skip={})
+    assert seen and all(0 < t <= 3 for t in seen)   # first try and the retry both clamped

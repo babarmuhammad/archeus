@@ -15,6 +15,7 @@ Writes docs/img/tui-*.png.
 import io
 import os
 import re
+import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -250,7 +251,7 @@ def demoise(text, tmp):
     for base in (str(tmp), os.path.expanduser('~')):
         for form in (base, base.replace(os.sep, '/')):
             if form:
-                text = text.replace(form, DEMO_ROOT)
+                text = re.sub(re.escape(form), DEMO_ROOT, text, flags=re.IGNORECASE)
     # the tail of a rewritten path keeps the platform's separators, which reads
     # as a mangled path rather than a demo one
     return re.sub(re.escape(DEMO_ROOT) + r'[^\s\x1b]*',
@@ -321,6 +322,7 @@ def record_tour(which='short', hold=2.6, out=''):
             frames.append(render_image(rows, cols=100))
         finally:
             mp.undo()
+            shutil.rmtree(tmp, ignore_errors=True)
     if not frames:
         print('no frames')
         return 1
@@ -406,6 +408,7 @@ def main():
             total += 1
         finally:
             mp.undo()
+            shutil.rmtree(tmp, ignore_errors=True)
     print('wrote %d frames to %s' % (total, OUT))
     return 0
 
@@ -434,11 +437,11 @@ def _sessions_screen(H, mp, sb):
 
 
 def _catch(fn, *a):
+    # a screen quits by SystemExit on ESC; any other exception must reach the
+    # caller, or a broken screen is published as a good PNG
     try:
         return fn(*a)
     except SystemExit:
-        return None
-    except Exception:
         return None
 
 

@@ -84,6 +84,8 @@ PNG_FILES = [
     os.path.join('docs', 'assets', 'logo-256.png'),
     os.path.join('docs', 'assets', 'og-card.png'),
     os.path.join('www', 'public', 'og-card.png'),
+    os.path.join('clients', 'app', 'public', 'assets', 'icon-512.png'),
+    os.path.join('clients', 'app', 'public', 'assets', 'icon-192.png'),
 ]
 
 #: Files published on both sites from one source, `(source, copy)`. The
@@ -105,6 +107,11 @@ RMSE_MAX = 4.0
 #: Don't rewrite for nothing. A file already within this of its optimized size is
 #: left alone, which is what makes `--check` stable across runs.
 MIN_GAIN = 0.05
+
+#: A screenshot is about 2 M pixels. Pillow's default cap (about 89 M) lets a committed
+#: PNG cost gigabytes of CI memory before anything refuses it, so the header is checked first.
+MAX_PIXELS = 25_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 
 def _rmse(a, b):
@@ -132,9 +139,38 @@ def _has_alpha(im):
     return 'A' in im.getbands() or 'transparency' in im.info
 
 
+def _open(path):
+    """The image at *path*, refused from its header when over MAX_PIXELS (decode costs memory)."""
+    with Image.open(path) as im:
+        if im.width * im.height > MAX_PIXELS:
+            raise ValueError('%s is %d x %d pixels, over the %d-pixel cap'
+                             % (path, im.width, im.height, MAX_PIXELS))
+        im.load()
+        return im.copy()
+
+
+def _put(path, data):
+    """Replace *path* with *data* through a temp file: an interrupted write leaves the
+    old bytes in place, never a truncated master."""
+    tmp = path + '.tmp'
+    # unlink first: a planted link or hard link at tmp must not be written through
+    if os.path.lexists(tmp):
+        os.remove(tmp)
+    try:
+        with open(tmp, 'xb') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def _optimized_png(path):
     """The smallest honest PNG for this file, or None if it cannot be improved."""
-    original = Image.open(path)
+    original = _open(path)
     alpha = _has_alpha(original)
     src = original.convert('RGBA' if alpha else 'RGB')
     # MAXCOVERAGE picks the palette from the whole colour cube rather than from
@@ -153,13 +189,14 @@ def _optimized_png(path):
     return buf.getvalue()
 
 
-def _webp_sibling(path):
-    """The screenshot as WebP, or None if the PNG beside it is already smaller."""
-    src = Image.open(path)
+def _webp_sibling(path, png=None):
+    """The screenshot as WebP, or None if the PNG beside it is already smaller.
+    *png* is the bytes the PNG is about to get, when it gets new ones."""
+    src = _open(io.BytesIO(png) if png else path)
     im = src.convert('RGBA' if _has_alpha(src) else 'RGB')
     buf = io.BytesIO()
     im.save(buf, 'WEBP', quality=WEBP_QUALITY, method=6)
-    return buf.getvalue() if buf.tell() < os.path.getsize(path) else None
+    return buf.getvalue() if buf.tell() < (len(png) if png else os.path.getsize(path)) else None
 
 
 def _targets():
@@ -200,13 +237,14 @@ def _write(out_rel, src_rel, data, stale, check, note):
                 os.remove(out)
                 print('%-34s removed — the PNG beside it is smaller' % out_rel)
         return 0
-    if os.path.isfile(out) and abs(os.path.getsize(out) - len(data)) <= 1024:
-        return 0
+    if os.path.isfile(out):
+        with open(out, 'rb') as f:
+            if f.read() == data:
+                return 0
     before = os.path.getsize(os.path.join(ROOT, src_rel))
     stale.append(out_rel)
     if not check:
-        with open(out, 'wb') as f:
-            f.write(data)
+        _put(out, data)
         print('%-34s %6d -> %6d KB  (%s)'
               % (out_rel, before // 1024, len(data) // 1024, note))
     return max(0, before - len(data))
@@ -214,6 +252,9 @@ def _write(out_rel, src_rel, data, stale, check, note):
 
 def main(check=False):
     stale, saved = [], 0
+    # check mode never rewrites a PNG, so its WebP is built from the bytes a real
+    # run would have written first, or check and run would disagree
+    planned = {}
     targets = _targets()
     for kind, rel in targets:
         path = os.path.join(ROOT, rel)
@@ -221,15 +262,15 @@ def main(check=False):
             data = _optimized_png(path)
             if data is None:
                 continue
+            planned[rel] = data
             before = os.path.getsize(path)
             stale.append(rel)
             saved += before - len(data)
             if not check:
-                with open(path, 'wb') as f:
-                    f.write(data)
+                _put(path, data)
                 print('%-34s %6d -> %6d KB' % (rel, before // 1024, len(data) // 1024))
         elif kind == 'webp':
-            saved += _write(rel[:-4] + '.webp', rel, _webp_sibling(path),
+            saved += _write(rel[:-4] + '.webp', rel, _webp_sibling(path, planned.get(rel)),
                             stale, check, 'q%d' % WEBP_QUALITY)
         else:
             with open(path, 'rb') as f:

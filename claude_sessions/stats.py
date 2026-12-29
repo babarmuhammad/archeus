@@ -2,6 +2,8 @@
 
 import os
 import json
+import math
+import time
 
 # waiver: the stats cache is per account by design (its numbers are that
 # account's sessions), and the multi-account roll-up walks all_config_dirs.
@@ -12,6 +14,7 @@ from .sessions import (get_session_stats, scan_sessions, format_age, load_name,
                        _is_anthropic_model, _used_provider)
 from . import sessions as _sessions
 from . import config as _c
+from . import jsonstore
 from . import render
 from . import store
 
@@ -23,6 +26,9 @@ _cache_dirty = False
 # Sessions larger than this are still parsed, but flagged so the UI can warn.
 BIG_FILE_BYTES = 50 * 1024 * 1024
 
+# A day window longer than this is clamped: timedelta(days=) overflows near 10**9.
+MAX_DAYS = 3660
+
 
 # ── persistent stats cache ───────────────────────────────────
 
@@ -30,7 +36,6 @@ def _load_disk_cache():
     global _disk_cache
     if _disk_cache is not None:
         return _disk_cache
-    from . import jsonstore
     _disk_cache = jsonstore.load(cache_file, expect=dict)
     return _disk_cache
 
@@ -39,12 +44,15 @@ def save_disk_cache():
     global _cache_dirty
     if not _cache_dirty or _disk_cache is None:
         return
-    # snapshot first: a GUI job thread writing to the cache while this iterated
+    # clear before the snapshot: an insert made during the write re-raises the flag and
+    # is published by the next save; a failed write re-arms it so the save is retried
+    _cache_dirty = False
+    # snapshot: a GUI job thread writing to the cache while this iterated
     # raised "dictionary changed size during iteration" and lost the whole save
     snapshot = dict(_disk_cache)
     pruned = {p: v for p, v in snapshot.items() if os.path.exists(p)}
-    _c.write_json_atomic(cache_file, pruned)
-    _cache_dirty = False
+    if not jsonstore.save(cache_file, pruned):
+        _cache_dirty = True
 
 
 def get_session_stats_cached(jsonl_path):
@@ -68,7 +76,13 @@ def _cost_table():
     if isinstance(user, dict):
         for k, v in user.items():
             if isinstance(v, dict) and 'in' in v and 'out' in v:
-                table[k] = v
+                try:
+                    rate = {**v, 'in': float(v['in']), 'out': float(v['out'])}
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                # a NaN or inf price would make every estimate for the model NaN or inf
+                if math.isfinite(rate['in']) and math.isfinite(rate['out']):
+                    table[k] = rate
     return table
 
 
@@ -82,6 +96,10 @@ def _cost_table():
 #: Process-lifetime, because what it reads is a file npm wrote at install time.
 #: Registered in tests/conftest's cache-leak fixture with the other three.
 _HARNESS_RATES = {}
+#: "the catalogue was read" lives IN the dict, under a key no model id can be, so
+#: a clear() of the dict (conftest, test_pi) also forgets the read; an empty
+#: catalogue is then remembered instead of walked again on every call
+_READ = ('catalogue-read',)
 
 
 def _harness_rates():
@@ -98,7 +116,7 @@ def _harness_rates():
     guess. `_GUESS_RATES` deliberately does not apply — an opus-tier guess on a
     gpt-5.6-luna session would be wrong by a factor of fifty.
     """
-    if _HARNESS_RATES:
+    if _READ in _HARNESS_RATES:
         return _HARNESS_RATES
     from . import harnesses as _h
     for hid in _h.ids():
@@ -109,15 +127,21 @@ def _harness_rates():
         except Exception:
             continue
         for r in rows:
+            if not isinstance(r, dict) or not isinstance(r.get('id'), str):
+                continue
             c = r.get('cost') or {}
             if not isinstance(c, dict) or 'input' not in c:
                 continue
-            rates = {'in': float(c.get('input') or 0),
-                     'out': float(c.get('output') or 0)}
+            try:
+                rates = {'in': float(c.get('input') or 0),
+                         'out': float(c.get('output') or 0)}
+            except (TypeError, ValueError):
+                continue
             # both the qualified `provider/id` and the bare id: pi records the
             # first and Codex the second, for models that are often the same
             for key in (r['id'], r['id'].split('/', 1)[-1]):
                 _HARNESS_RATES.setdefault(key, rates)
+    _HARNESS_RATES[_READ] = True
     return _HARNESS_RATES
 
 
@@ -162,26 +186,38 @@ def estimate_cost(usage_by_model):
     total = 0.0
     exact = True
     for model, u in (usage_by_model or {}).items():
+        if not isinstance(u, dict):
+            exact = False
+            continue
         rates, known = _rates_for(model, table)
         if not known:
             exact = False
-        total += (u.get('in', 0) * rates['in']
-                  + u.get('out', 0) * rates['out']
-                  + u.get('cache_read', 0) * rates['in'] * CACHE_READ_MULT
-                  + u.get('cache_create', 0) * rates['in'] * CACHE_WRITE_MULT) / 1e6
+        try:
+            total += (u.get('in', 0) * rates['in']
+                      + u.get('out', 0) * rates['out']
+                      + u.get('cache_read', 0) * rates['in'] * CACHE_READ_MULT
+                      + u.get('cache_create', 0) * rates['in'] * CACHE_WRITE_MULT) / 1e6
+        except OverflowError:
+            # a count too big for a float is left out and the total marked inexact,
+            # rather than inventing a price for it
+            exact = False
     return total, exact
 
 
 def _sum_usage(stats):
     t = {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0}
     for u in (stats.get('usage_by_model') or {}).values():
+        if not isinstance(u, dict):
+            continue
         for k in t:
             t[k] += u.get(k, 0)
     return t
 
 
 def fmt_tok(n):
-    if n >= 1_000_000:
+    if n < 0:
+        return '-' + fmt_tok(-n)
+    if n >= 999_950:  # anything that would round to 1000.0k
         return f"{n/1e6:.1f}M"
     if n >= 1_000:
         return f"{n/1e3:.1f}k"
@@ -330,6 +366,7 @@ def assemble_breakdown(entries, days=14, silent=True, recent=6):
     from datetime import datetime, timedelta
     from . import harnesses as _h
 
+    days = min(days, MAX_DAYS)
     now = datetime.now()
     win = [(now - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days - 1, -1, -1)]
     # BOTH maps from ONE call, above the loop. `instances()` returns
@@ -356,7 +393,9 @@ def assemble_breakdown(entries, days=14, silent=True, recent=6):
     #
     # Both of these are free: the loop below already has every session's mtime,
     # account and message count. No extra scan, no deeper parse.
-    now_ts = now.timestamp()
+    # mtimes are on time.time()'s clock; datetime.now() is coarser on Windows and
+    # reads up to a tick EARLIER, which makes a just-touched session's age negative
+    now_ts = time.time()
     hour_b = [0] * 24                       # sessions touched, per hour, last 24h
     live_by_acct = {}                       # sessions touched within LIVE_WINDOW
     live_b = []                             # …and which ones they are
@@ -525,7 +564,8 @@ def usage_by_day(entries, days=14, silent=False):
     """[(date_str, usage_dict, cost_usd, n_sessions)] newest-first, last `days`
     calendar days. A session is bucketed by its last activity day."""
     from datetime import datetime, timedelta
-    cutoff = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d')
+    days = min(days, MAX_DAYS)
+    cutoff = (datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     buckets = {}
     for item in iter_all_sessions(entries, 'DAILY USAGE', silent=silent):
         if item is None:
@@ -570,17 +610,17 @@ def today_tokens(hid=None):
     if hid:
         from .harnesses import of_path as _of_path
         of_path = _of_path
-    for path, rec in _load_disk_cache().items():
-        stats = rec.get('stats') or {}
-        ts = stats.get('last_ts')
+    for path, rec in list(_load_disk_cache().items()):
         try:
+            stats = rec.get('stats') or {}
+            ts = stats.get('last_ts')
             if not (ts and datetime.fromtimestamp(ts).strftime('%Y-%m-%d') == today):
                 continue
             if of_path and of_path(path)['id'] != hid:
                 continue
             u = _sum_usage(stats)
             total += u['in'] + u['out']
-        except Exception:
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
     return total
 

@@ -25,6 +25,14 @@ docs_dir: docs
 # publishing it put a megabyte into every deploy that no reader ever requests.
 exclude_docs: |
   assets/logo.png
+  # Internal engineering documents (the V1 blueprint and its research). They
+  # live beside the manual so the repo has one docs tree, but are not pages;
+  # tests/test_docs_site.py reads this block and exempts them from the nav gate.
+  /architecture/
+  /design/
+  /research/
+  # Owner-maintained agent context (AGENTS.md links here); private, never a page
+  /project-context/
 
 theme:
   name: material
@@ -131,6 +139,18 @@ nav:
       - Model providers: providers.md
       - Plan → Execute & OmniRoute: plan-execute.md
       - Status line, failover & checkpoints: statusline.md
+  - Archeus V1 (not released):
+      - First run: v1/first-run.md
+      - Missions: v1/missions.md
+      - Approvals and safety rules: v1/safety.md
+      - Sessions and executions: v1/sessions.md
+      - Disk clean-up: v1/disk-cleanup.md
+      - Memory and knowledge: v1/knowledge.md
+      - Instructions (CLAUDE.md): v1/instructions.md
+      - Phones and other computers: v1/devices.md
+      - Accounts and usage: v1/accounts.md
+      - Automations: v1/automations.md
+      - Commands: v1/cli.md
   - Reference:
       - API reference: api.md
       - Files, layout & encoding: reference.md

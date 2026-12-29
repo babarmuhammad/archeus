@@ -105,7 +105,7 @@ def test_guard_hook_blocks_and_passes(tmp_path):
     assert run('{"tool_input":{"command":"rm -rf /"}}', 'command', r'rm\s+-rf', 'x') == 2
     assert run('{"tool_input":{"command":"ls -la"}}', 'command', r'rm\s+-rf', 'x') == 0
     assert run('{"tool_input":{"file_path":"a/.env"}}', 'file_path', r'\.env', 'x') == 2
-    assert run('not json', 'command', 'x', 'y') == 0            # never wrongly block
+    assert run('not json', 'command', 'x', 'y') == 2            # owner Q119: unparseable stdin is refused
 
 
 def test_is_broken_detects_legacy():

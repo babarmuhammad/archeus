@@ -28,6 +28,10 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE — cp1252 on Windows — so a non-ASCII
 # character in an agent's description would mojibake or raise, losing the hook.
 # Guarded: `sys.stdout` is None in a windowed process (pythonw with no
@@ -47,6 +51,9 @@ _STOP = {
     'make', 'need', 'want', 'like', 'also', 'more', 'than', 'then', 'them',
 }
 _WORD = re.compile(r'[a-z][a-z0-9+#._-]{2,}')
+#: an agent name is written into the prompt context, so keep it to plain text
+_NAME_UNSAFE = re.compile(r'[^\w .-]')
+_NAME_MAX = 60
 
 #: below this many shared words a "match" is a coincidence
 _MIN_HITS = 2
@@ -60,11 +67,12 @@ def _words(text):
 
 def _index(cwd):
     try:
-        with open(os.path.join(cwd, '.claude', INDEX_NAME), encoding='utf-8') as f:
+        with open(os.path.join(cwd, '.claude', INDEX_NAME), encoding='utf-8-sig') as f:
             data = json.load(f)
     except Exception:
         return []
-    return data.get('agents') or [] if isinstance(data, dict) else []
+    agents = data.get('agents') if isinstance(data, dict) else None
+    return agents if isinstance(agents, list) else []
 
 
 def suggest(prompt, agents):
@@ -77,21 +85,32 @@ def suggest(prompt, agents):
         return []
     scored = []
     for a in agents:
-        keys = {str(k).lower() for k in (a.get('keywords') or [])}
+        if not isinstance(a, dict):
+            continue
+        kw = a.get('keywords') or []
+        if not isinstance(kw, list):
+            continue
+        keys = {str(k).lower() for k in kw}
         hit = want & keys
         if len(hit) >= _MIN_HITS:
-            scored.append((a.get('name', ''), len(hit), sorted(hit)[:4]))
+            name = ' '.join(_NAME_UNSAFE.sub(' ', str(a.get('name', ''))).split())[:_NAME_MAX]
+            if name:
+                scored.append((name, len(hit), [w[:_NAME_MAX] for w in sorted(hit)[:4]]))
     scored.sort(key=lambda t: -t[1])
     return scored[:_MAX_SUGGEST]
 
 
 def main():
     try:
-        payload = json.load(sys.stdin)
+        payload = read_stdin_json(sys.stdin)
     except Exception:
+        return 0
+    if not isinstance(payload, dict):
         return 0
     prompt = payload.get('prompt') or payload.get('user_prompt') or ''
     cwd = payload.get('cwd') or os.getcwd()
+    if not isinstance(prompt, str):
+        return 0
     hits = suggest(prompt, _index(cwd))
     if not hits:
         return 0                      # silence is the default, deliberately

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Roadmap tab: design reference (PV-29, card MR-9)</title>
+<!--
+  Design reference for card MR-9 (docs/research/2026-12-mission-roadmap-design-note.md).
+  Owner choice 2026-12-12 (Q160): one tab combining the Ledger, Forecast and Crew prototypes.
+  Self-contained; tokens copied from clients/app/src/styles/tokens.css. Not product code:
+  MR-9 rebuilds this in clients/app/src/surfaces/Mission.tsx on the real roadmap snapshot.
+-->
+<style>
+:root {
+  --space-1: 2px; --space-2: 4px; --space-3: 8px; --space-4: 12px; --space-5: 16px; --space-6: 24px; --space-7: 32px; --space-8: 48px;
+  --radius-control: 6px; --radius-raised: 8px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --type-display: 1.75rem/2.125rem var(--font);
+  --type-title-1: 1.25rem/1.625rem var(--font);
+  --type-title-2: 1rem/1.375rem var(--font);
+  --type-body: 0.8125rem/1.25rem var(--font);
+  --type-caption: 0.75rem/1rem var(--font);
+  color-scheme: dark light;
+  --bg: #0E1116; --surface-1: #141922; --surface-2: #1A2130; --surface-3: #202838;
+  --line: #2A3344; --line-strong: #3A4558;
+  --text: #E6EAF0; --text-2: #AAB3C0; --text-3: #8A94A3;
+  --focus: #F4F1EA;
+  --state-active: #5AA9FF; --state-attention: #F2B544; --state-blocked: #F07178;
+  --state-paused: #A7B0BD; --state-done: #5FD08B;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #F7F8FA; --surface-1: #FFFFFF; --surface-2: #F1F3F6; --surface-3: #FFFFFF;
+    --line: #DDE1E7; --line-strong: #B9C0CB;
+    --text: #11151C; --text-2: #4A5463; --text-3: #5E6776; --focus: #11151C;
+    --state-active: #0B63CE; --state-attention: #8A5600; --state-blocked: #B3261E;
+    --state-paused: #5B6472; --state-done: #1E7F45;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: var(--type-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in srgb, var(--state-active) 35%, transparent); color: var(--text); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+* { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+
+/* Product context: sidebar + mission inspector */
+.shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+.side { border-right: 1px solid var(--line); background: var(--surface-1); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.side h2 { font: var(--type-caption); color: var(--text-3); margin-bottom: var(--space-2); font-weight: 400; }
+.side a { color: var(--text-2); text-decoration: none; padding: 6px 8px; border-radius: var(--radius-control); display: flex; gap: 8px; align-items: center; }
+.side a[aria-current] { background: var(--surface-2); color: var(--text); }
+.main { padding: clamp(12px, 2vw, 32px); min-width: 0; max-width: 2000px; }
+.head { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; justify-content: space-between; }
+.head h1 { font: var(--type-title-1); font-weight: 600; }
+.badge { font: var(--type-caption); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line-strong); display: inline-flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); margin: var(--space-5) 0 var(--space-6); overflow-x: auto; }
+.tabs a { padding: 8px 12px; color: var(--text-2); border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+.tabs a[aria-selected="true"] { color: var(--text); border-color: var(--text); }
+
+/* Status line: the one sentence that answers "where are we" */
+.status { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-5); }
+.status .pct { font: var(--type-display); font-weight: 600; letter-spacing: -0.01em; }
+.status .say { color: var(--text-2); max-width: 75ch; }
+.status .say strong { color: var(--text); font-weight: 600; }
+.ask { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-3); padding: 6px 6px 6px 12px; border-radius: var(--radius-raised); background: color-mix(in srgb, var(--state-attention) 12%, transparent); color: var(--text); }
+.ask .dot { background: var(--state-attention); }
+.btn { font: inherit; border: 1px solid var(--line-strong); background: var(--surface-1); color: var(--text); border-radius: var(--radius-control); padding: 4px 10px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--surface-2); } }
+
+/* Phase strip: spent per phase over the likely total */
+.strip { display: flex; gap: 2px; height: 8px; margin: var(--space-4) 0 var(--space-7); }
+.strip span { display: block; height: 100%; border-radius: 2px; background: var(--surface-2); position: relative; overflow: hidden; }
+.strip span i { position: absolute; inset: 0 auto 0 0; background: var(--state-active); transform-origin: left center; }
+.strip span.done i { background: var(--state-done); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 340px), 0.42fr); gap: var(--space-7); align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+section + section { margin-top: var(--space-7); }
+.sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
+.sec-h h2 { font: var(--type-title-2); font-weight: 600; }
+.sec-h p { margin: 0; font: var(--type-caption); color: var(--text-3); }
+
+/* Burn-up */
+.chart > svg { width: 100%; height: auto; aspect-ratio: 16 / 5; display: block; overflow: visible; }
+.chart .grid-l { stroke: var(--line); }
+.chart text { fill: var(--text-3); font: 11px var(--font); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-3); font: var(--type-caption); color: var(--text-2); }
+.legend svg { vertical-align: middle; margin-right: 6px; }
+
+/* Phases: crew rows that open into the ledger */
+.phases { border-top: 1px solid var(--line); }
+.phase { border-bottom: 1px solid var(--line); }
+.phase > button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 16px minmax(0, 1.3fr) minmax(0, 1fr) 72px 104px minmax(120px, 1.1fr); gap: var(--space-4); align-items: center; padding: 12px 8px; border-radius: var(--radius-control); }
+@media (hover: hover) and (pointer: fine) { .phase > button:hover { background: var(--surface-1); } }
+.phase > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.chev { transition: transform 160ms var(--ease-out); color: var(--text-3); }
+.phase > button[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.pname { font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pname small { font-weight: 400; color: var(--text-3); }
+.crew { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font: var(--type-caption); padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.r { text-align: right; }
+.rng { position: relative; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.rng i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; transform-origin: left center; }
+.rng .band { background: color-mix(in srgb, var(--state-active) 30%, transparent); }
+.rng .fill { background: var(--state-active); }
+.rng.done .fill { background: var(--state-done); }
+.rng .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); border-radius: 1px; }
+.tasks { display: none; padding: 0 8px 12px 36px; }
+.phase > button[aria-expanded="true"] + .tasks { display: block; }
+.tasks table { width: 100%; border-collapse: collapse; }
+.tasks th { font: var(--type-caption); color: var(--text-3); font-weight: 400; text-align: left; padding: 6px 8px; }
+.tasks td { padding: 6px 8px; border-top: 1px solid var(--line); color: var(--text-2); overflow-wrap: anywhere; }
+.tasks td:first-child { color: var(--text); }
+.tasks th.r, .tasks td.r { text-align: right; }
+.gate { color: var(--state-attention); }
+.cols { display: grid; grid-template-columns: 16px minmax(0, 1.3fr) minmax(0, 1fr) 72px 104px minmax(120px, 1.1fr); gap: var(--space-4); padding: 0 8px 6px; font: var(--type-caption); color: var(--text-3); }
+
+/* Side: why this date, then the feed */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 0; }
+.facts dt { color: var(--text-3); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); padding: 10px 0; border-top: 1px solid var(--line); }
+.feed time { color: var(--text-3); font: var(--type-caption); padding-top: 1px; }
+.feed .who { font-weight: 600; }
+.feed em { font-style: normal; color: var(--text); }
+.feed .delta { font: var(--type-caption); color: var(--text-3); display: block; margin-top: 2px; }
+
+/* The one authored moment: on open, spent draws in, ranges grow, rows settle. */
+@keyframes grow { from { transform: scaleX(0.001); } }
+@keyframes draw { from { stroke-dashoffset: var(--len); } }
+@keyframes settle { from { opacity: 0; transform: translateY(4px); } }
+.m-grow { animation: grow 320ms var(--ease-out) both; }
+.m-draw { stroke-dasharray: var(--len); animation: draw 480ms var(--ease-out) both; }
+.m-settle { animation: settle 240ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .m-grow, .m-draw, .m-settle { animation: none; } }
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { display: none; }
+  .cols { display: none; }
+  .phase > button { grid-template-columns: 16px minmax(0, 1fr); row-gap: 8px; }
+  .phase > button > :not(.chev) { grid-column: 2; text-align: left; }
+  .phase > button .left div { display: inline; margin-left: 6px; }
+  .phase > button .spent { display: none; }
+  .chart text { font-size: 22px; }
+  .ask { margin-left: 0; }
+  .tasks { padding-left: 8px; overflow-x: auto; }
+  .tasks table { min-width: 520px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="shell">
+  <nav class="side" aria-label="Missions">
+    <h2>Missions</h2>
+    <a href="#" aria-current="page"><span class="dot" style="background:var(--state-active)"></span>Device login for the CLI</a>
+    <a href="#"><span class="dot" style="background:var(--state-attention)"></span>Migrate session index to SQLite</a>
+    <a href="#"><span class="dot" style="background:var(--state-done)"></span>Theme contrast audit</a>
+    <a href="#"><span class="dot" style="background:var(--state-paused)"></span>Weekly limit forecast</a>
+  </nav>
+  <main class="main">
+    <div class="head">
+      <h1>Device login for the CLI</h1>
+      <span class="badge"><span class="dot" style="background:var(--state-active)"></span>Running, 3 agents</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Mission">
+      <a href="#">Outcome</a><a href="#">Plan</a><a href="#" role="tab" aria-selected="true">Roadmap</a><a href="#">Now</a><a href="#">Evidence</a><a href="#">Timeline</a><a href="#">Trace</a>
+    </nav>
+    <div id="app"></div>
+  </main>
+</div>
+<script>
+// Every figure derives from these records: Core-measured spent hours, the latest
+// low/likely/high remaining revision, and the estimate written before each task.
+const PHASES = [
+  { name: 'Design', crew: [['Claude, coordinator', 'done']], tasks: [
+    { t: 'Device-flow design note', s: 'done', est: [1, 1.5, 2.5], spent: 1.6, rem: [0, 0, 0] }] },
+  { name: 'Core changes', crew: [['Haiku, worker 1', 'running'], ['Claude, coordinator', 'done']], tasks: [
+    { t: 'Token store with expiry', s: 'done', est: [1, 1.5, 2.5], spent: 1.9, rem: [0, 0, 0] },
+    { t: 'Device-code poller', s: 'running', est: [1.5, 2.5, 3.5], spent: 1.2, rem: [0.8, 1.4, 2.6] }] },
+  { name: 'API and CLI', crew: [['Haiku, worker 2', 'running']], tasks: [
+    { t: '/v1/auth/device route', s: 'running', est: [0.8, 1.2, 2], spent: 0.9, rem: [0.4, 0.6, 1.3] },
+    { t: 'archeus login --device', s: 'waiting', est: [0.8, 1.2, 1.8], spent: 0, rem: [0.8, 1.2, 1.8] }] },
+  { name: 'Review and tests', crew: [['Haiku, worker 1', 'running'], ['Codex, reviewer', 'queued']], tasks: [
+    { t: 'Red tests for expiry', s: 'running', est: [0.8, 1.2, 2], spent: 0.8, rem: [0.3, 0.5, 0.9] },
+    { t: 'Codex delta review', s: 'queued', est: [0.7, 1, 1.5], spent: 0, rem: [0.7, 1, 1.5] }] },
+  { name: 'Release notes', crew: [], tasks: [
+    { t: 'Changelog entry', s: 'unestimated', est: null, spent: 0, rem: [0.3, 0.4, 0.8] }] },
+];
+const COLOR = { done: 'var(--state-done)', running: 'var(--state-active)', waiting: 'var(--state-attention)', queued: 'var(--state-paused)', unestimated: 'var(--state-attention)' };
+const WORD = { done: 'Done', running: 'Running', waiting: 'Waiting for your approval', queued: 'Queued', unestimated: 'Not started: no estimate yet, so it will not be dispatched' };
+const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+for (const p of PHASES) {
+  p.spent = sum(p.tasks, (t) => t.spent);
+  p.rem = [0, 1, 2].map((i) => sum(p.tasks, (t) => t.rem[i]));
+  p.done = p.tasks.every((t) => t.s === 'done');
+}
+const S = sum(PHASES, (p) => p.spent);
+const R = [0, 1, 2].map((i) => sum(PHASES, (p) => p.rem[i]));
+const pct = (r) => Math.round(100 * S / (S + r));
+const h = (x) => (Math.round(x * 10) / 10).toString() + ' h';
+
+function rng(p, max, i) {
+  const w = (v) => (100 * v / max).toFixed(2) + '%';
+  const label = p.done ? `${h(p.spent)} spent, closed` : `${h(p.spent)} spent, ${h(p.rem[0])} to ${h(p.rem[2])} left, likely ${h(p.rem[1])}`;
+  return `<div class="rng${p.done ? ' done' : ''}" role="img" aria-label="${label}">
+    ${p.done ? '' : `<i class="band m-grow" style="width:${w(p.spent + p.rem[2])};animation-delay:${i * 40}ms"></i>`}
+    <i class="fill m-grow" style="width:${w(p.spent)};animation-delay:${i * 40}ms"></i>
+    ${p.done ? '' : `<span class="tick" style="left:calc(${w(p.spent + p.rem[1])} - 1px)"></span>`}</div>`;
+}
+
+function chart() {
+  const W = 960, H = 300, L = 40, B = 28, T = 10;
+  const days = ['Fri 11', 'Sat 12', 'Sun 13', 'Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18'];
+  const x = (d) => L + d * (W - L - 8) / (days.length - 1);
+  const top = 16, y = (v) => T + (H - T - B) * (1 - v / top);
+  const now = 2.4;
+  const spent = [[0, 0], [1, 2.4], [2, 4.1], [now, S]];
+  const scope = [[0, 11], [1, 11.2], [2, 12.6], [now, S + R[1]], [7, S + R[1]]];
+  const line = (pts) => pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Burn-up: ${h(S)} spent by now; scope about ${h(S + R[1])}; likely finish Thursday 17 December, range Wednesday 16 to Friday 18">
+    ${[0, 4, 8, 12, 16].map((v) => `<line class="grid-l" x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}"/><text x="0" y="${y(v) + 4}">${v} h</text>`).join('')}
+    ${days.map((d, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${d}</text>`).join('')}
+    <path d="M${x(now)} ${y(S)} L${x(5)} ${y(S + R[0])} L${x(7)} ${y(S + R[0])} L${x(7)} ${y(S + R[2])} Z" fill="color-mix(in srgb, var(--state-active) 14%, transparent)"/>
+    <path d="${line(scope)}" fill="none" stroke="var(--text-3)" stroke-width="1.25" stroke-dasharray="4 4"/>
+    <path d="M${x(now)} ${y(S)} L${x(6)} ${y(S + R[1])}" fill="none" stroke="var(--state-active)" stroke-width="1.5" stroke-dasharray="2 4"/>
+    <path class="m-draw" style="--len:620" d="${line(spent)}" fill="none" stroke="var(--state-active)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${x(now)}" cy="${y(S)}" r="4" fill="var(--state-active)" stroke="var(--bg)" stroke-width="2"/>
+    <line x1="${x(6)}" x2="${x(6)}" y1="${T}" y2="${H - B}" stroke="var(--state-done)" stroke-width="1.25"/>
+    <text x="${x(6) - 6}" y="${T + 12}" text-anchor="end">likely finish</text>
+  </svg>`;
+}
+
+function render() {
+  const max = Math.max(...PHASES.map((p) => p.spent + p.rem[2]));
+  const total = S + R[1];
+  document.getElementById('app').innerHTML = `
+    <div class="status">
+      <span class="pct">${pct(R[1])}%</span>
+      <span class="say"><strong>${h(S)}</strong> spent, about <strong>${h(R[1])}</strong> to go (${h(R[0])} to ${h(R[2])}). Likely finish <strong>Thu 17 Dec, afternoon</strong>; range ${pct(R[2])}–${pct(R[0])}%.</span>
+      <span class="ask"><span class="dot"></span>Approve the /v1/auth/device route to unblock 1.2 h of work <button class="btn" type="button">Review</button></span>
+    </div>
+    <div class="strip" role="img" aria-label="Spent per phase across the likely total">
+      ${PHASES.map((p, i) => `<span class="${p.done ? 'done' : ''}" style="flex:${(p.spent + p.rem[1]).toFixed(2)}" title="${p.name}: ${h(p.spent)} of about ${h(p.spent + p.rem[1])}"><i class="m-grow" style="width:${(100 * p.spent / (p.spent + p.rem[1])).toFixed(1)}%;animation-delay:${i * 40}ms"></i></span>`).join('')}
+    </div>
+    <div class="grid">
+      <div>
+        <section class="chart" aria-labelledby="h-forecast">
+          <div class="sec-h"><h2 id="h-forecast">Forecast</h2><p>Spent is measured by Core; the finish range is the remaining range placed on the hours agents can run per day under current limits.</p></div>
+          ${chart()}
+          <div class="legend">
+            <span><svg width="16" height="4"><line x1="0" x2="16" y1="2" y2="2" stroke="var(--state-active)" stroke-width="2.5"/></svg>Spent</span>
+            <span><svg width="16" height="4"><line x1="0" x2="16" y1="2" y2="2" stroke="var(--text-3)" stroke-width="1.25" stroke-dasharray="4 3"/></svg>Scope: spent plus likely remaining</span>
+            <span><svg width="16" height="8"><rect width="16" height="8" rx="2" fill="color-mix(in srgb, var(--state-active) 25%, transparent)"/></svg>Finish range</span>
+          </div>
+        </section>
+        <section aria-labelledby="h-phases">
+          <div class="sec-h"><h2 id="h-phases">Phases</h2><p>Open a phase for each task's first estimate, spent and remaining.</p></div>
+          <div class="cols" aria-hidden="true"><span></span><span>Phase</span><span>Who</span><span class="r">Spent</span><span class="r">Left</span><span>Spent and remaining</span></div>
+          <div class="phases">
+            ${PHASES.map((p, i) => `
+            <div class="phase m-settle" style="animation-delay:${i * 40}ms">
+              <button type="button" aria-expanded="${i === 1}" aria-controls="t${i}">
+                <svg class="chev" width="16" height="16"><use href="#chev"/></svg>
+                <span class="pname">${p.name}${p.done ? ' <small>closed</small>' : ''}</span>
+                <span class="crew">${p.crew.map(([n, s]) => `<span class="chip"><span class="dot" style="background:${COLOR[s]}"></span>${n}</span>`).join('') || '<span class="chip">Nobody yet</span>'}</span>
+                <span class="r spent">${h(p.spent)}</span>
+                <span class="r left">${p.done ? '<span class="faint">none</span>' : `${h(p.rem[1])}<div class="faint">${h(p.rem[0])}–${h(p.rem[2])}</div>`}</span>
+                <span class="rng-cell">${rng(p, max, i)}</span>
+              </button>
+              <div class="tasks" id="t${i}">
+                <table>
+                  <thead><tr><th>Task</th><th>Status</th><th class="r">First estimate</th><th class="r">Spent</th><th class="r">Left</th></tr></thead>
+                  <tbody>${p.tasks.map((t) => `<tr>
+                    <td><span class="dot" style="background:${COLOR[t.s]};margin-right:8px"></span>${t.t}</td>
+                    <td class="${t.s === 'unestimated' ? 'gate' : ''}">${WORD[t.s]}</td>
+                    <td class="r">${t.est ? `${t.est[0]} / ${t.est[1]} / ${t.est[2]} h` : '<span class="faint">none</span>'}</td>
+                    <td class="r">${t.spent ? h(t.spent) : '<span class="faint">none</span>'}</td>
+                    <td class="r">${t.s === 'done' ? '<span class="faint">none</span>' : `${h(t.rem[0])}–${h(t.rem[2])}`}</td></tr>`).join('')}</tbody>
+                </table>
+              </div>
+            </div>`).join('')}
+          </div>
+        </section>
+      </div>
+      <aside>
+        <section aria-labelledby="h-why">
+          <div class="sec-h"><h2 id="h-why">Why this date</h2></div>
+          <dl class="facts">
+            <dt>Likely finish</dt><dd>Thu 17 Dec, afternoon (range Wed 16 to Fri 18)</dd>
+            <dt>Depends on</dt><dd>Your approval of the /v1/auth/device route</dd>
+            <dt>Limits</dt><dd>Weekly limit resets Sun 13 at 08:00; no slowdown expected</dd>
+            <dt>Accuracy</dt><dd>The last 41 Haiku fix tasks ran 1.3× their likely estimate, so remaining ranges are widened to match</dd>
+            <dt>Updated</dt><dd>2 min ago, after the token-store hand-back</dd>
+          </dl>
+        </section>
+        <section aria-labelledby="h-feed">
+          <div class="sec-h"><h2 id="h-feed">Hand-backs and estimate changes</h2></div>
+          <ol class="feed">
+            <li><time>14:02</time><div><span class="who">Haiku, worker 1</span> handed back <em>Token store with expiry</em>. 18 tests passed.<span class="delta">1.9 h measured against 1.5 h likely</span></div></li>
+            <li><time>13:40</time><div><span class="who">Claude, coordinator</span> raised <em>Review and tests</em>: the review asked for expiry tests.<span class="delta">remaining 0.6 → 1.5 h likely</span></div></li>
+            <li><time>13:15</time><div><span class="who">Haiku, worker 2</span> accepted the estimate for <em>/v1/auth/device route</em> before starting.<span class="delta">0.8 / 1.2 / 2 h</span></div></li>
+            <li><time>11:20</time><div><span class="who">Claude, coordinator</span> closed <em>Design</em>.<span class="delta">1.6 h measured against 1.5 h likely</span></div></li>
+          </ol>
+        </section>
+      </aside>
+    </div>`;
+  document.querySelectorAll('.phase > button').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true')));
+}
+render();
+</script>
+</body>
+</html>

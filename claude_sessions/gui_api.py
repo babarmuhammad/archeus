@@ -17,23 +17,34 @@ Two ideas make this thin:
 """
 
 import json
+import logging
+import math
 import os
+import stat
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 
 from . import config as _c
 from . import harnesses as _harnesses
 from . import proc as _proc     # `proc` is a local name for a Popen throughout
 from . import store as _store
+from . import jsonstore
 
 
 # ── job model ────────────────────────────────────────────────
 
 _JOBS = {}
 _JOBS_LOCK = threading.Lock()
+#: no job may start before this monotonic time, set under _JOBS_LOCK at the restart hand-off:
+#: 60 s from its start, and 60 s from its end once it succeeds (the SPA quits only when a quit
+#: hook exists and the tab is still open, so this process may well keep running).
+_RESTART_PENDING = 0.0
+#: one hand-off per process: set under _JOBS_LOCK, cleared again only when the hand-off fails
+_RESTART_HANDED_OFF = False
 _JOBCTX = threading.local()          # .job set on job threads
 
 
@@ -41,39 +52,9 @@ class JobCancelled(Exception):
     """Raised inside a job thread when the user cancels."""
 
 
-def _claude_failure_reason(stdout):
-    """The sentence a human needs, out of what `claude -p` printed before it
-    exited non-zero.
-
-    `--output-format json` (which `memory._claude_json` asks for) puts the
-    refusal in `result`, behind ~200 characters of `duration_api_ms`,
-    `stop_reason`, `session_id`, `total_cost_usd` and `usage`. Everything that
-    reports a failure truncates, so what actually reached the user — the job
-    banner, the Logs page, the event log — was a clipped JSON blob with the
-    reason cut off. Twenty of those are sitting in this machine's event log, and
-    every one of them means "You've hit your session limit · resets 2:30am".
-
-    Falls through to the raw text unchanged when stdout is not that envelope
-    (`--print`, a crash, a stack trace), so nothing is hidden.
-    """
-    raw = (stdout or '').strip()
-    if not raw.startswith('{'):
-        return raw
-    try:
-        env = json.loads(raw)
-    except Exception:
-        return raw
-    if not isinstance(env, dict):
-        return raw
-    for key in ('result', 'error', 'message'):
-        v = env.get(key)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
-        if isinstance(v, dict):                     # {"error": {"message": ...}}
-            m = v.get('message')
-            if isinstance(m, str) and m.strip():
-                return m.strip()
-    return raw
+# Moved to the UI-free `llmcall` (P0.5 seam); re-exported under the name
+# `ui.py` and the tests import.
+from .llmcall import failure_reason as _claude_failure_reason  # noqa: E402
 
 
 def _run_cancellable(cmd, input_text=None, capture_output=True, text=True,
@@ -82,7 +63,11 @@ def _run_cancellable(cmd, input_text=None, capture_output=True, text=True,
     """subprocess.run replacement that honours the current job's cancel_event.
 
     Returns stdout string (or '' on cancel/failure). Raises JobCancelled if
-    the user cancels while the subprocess is running."""
+    the user cancels while the subprocess is running.
+
+    The process itself runs in `llmcall.run_headless`; this wrapper adds what
+    belongs to the legacy job runtime: the quota preflight, the job's process
+    list and cancel event, and the failure records its callers read."""
     job = getattr(_JOBCTX, 'job', None)
     if job and job.get('cancel_event', threading.Event()).is_set():
         raise JobCancelled
@@ -92,80 +77,44 @@ def _run_cancellable(cmd, input_text=None, capture_output=True, text=True,
     env, _blocked = quota.preflight(cmd, env)
     if _blocked:
         return ''
-    try:
-        # CREATE_NO_WINDOW: a captured child shows nothing in its console,
-        # so the window is pure flicker. See proc.no_window_flags.
-        from .proc import no_window_flags
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE if capture_output else None,
-                                stderr=subprocess.STDOUT if capture_output else None,
-                                text=text, encoding=encoding, errors=errors,
-                                cwd=cwd, env=env, creationflags=no_window_flags)
-    except Exception:
-        return ''
-    if job is not None:
-        job.setdefault('procs', []).append(proc)
-    killed = threading.Event()
+    from . import llmcall
+    spawned = []
 
-    def _watch():
-        if job is None:
-            return
-        while not killed.is_set():
-            if job['cancel_event'].wait(timeout=1.0):
-                break
-        if not killed.is_set() and proc.poll() is None:
-            _proc.kill_tree(proc)
+    def _track(proc):
+        spawned.append(proc)
+        if job is not None:
+            job.setdefault('procs', []).append(proc)
 
-    t = threading.Thread(target=_watch, daemon=True)
-    t.start()
     try:
-        stdout, _ = proc.communicate(input=input_text, timeout=timeout)
-        stdout = (stdout or '').strip() if capture_output else ''
-        # stderr is merged into stdout above, so a failed CLI run looks exactly
-        # like a successful one to every caller unless the exit code is checked.
-        if proc.returncode:
-            reason = _claude_failure_reason(stdout)
+        r = llmcall.run_headless(
+            cmd, input_text, cwd=cwd, env=env, timeout=timeout,
+            cancel=job['cancel_event'] if job is not None else None,
+            on_spawn=_track, capture_output=capture_output, text=text,
+            encoding=encoding, errors=errors)
+        if r.returncode:
             if job is not None:
-                job['last_subprocess_error'] = {'code': proc.returncode, 'output': reason}
+                job['last_subprocess_error'] = {'code': r.returncode, 'output': r.reason}
             # The scheduler and the detached memory worker have NO job context,
             # so `if job is not None` dropped the reason on the floor for
             # precisely the two callers that run unattended — a rate-limited
             # account produced six silent failures an hour, reported as
             # "queued". Record it where any caller can read it.
             from . import memory as _mem
-            _mem.last_call_error = 'claude exited %s: %s' % (
-                proc.returncode, (reason or '(no output)')[:300])
-            from . import events, quota
-            # the ENVELOPE, not the extracted sentence: a marker could live in a
-            # field the sentence does not carry, and this test is a cheap
-            # substring scan over text we already have in memory
-            quota.note_failure(cmd, env, stdout)
-            events.record('subprocess', _mem.last_call_error,
-                          detail=' '.join(str(c) for c in cmd[:2]))
+            _mem.last_call_error = r.error
             return ''
-        return stdout
-    except subprocess.TimeoutExpired:
-        try: proc.kill()
-        except Exception: pass
-        msg = ('timed out after %ss — upstream may be an unresponsive '
-               'OmniRoute/failover endpoint' % timeout)
-        if job is not None:
-            job.setdefault('messages', []).append({'ok': False, 'text': msg})
-        # a job's message list is not a record, and the two unattended callers
-        # have no job at all — so the timeout was reaching nothing
-        from . import events
-        events.record('subprocess', msg,
-                      detail=' '.join(str(c) for c in cmd[:2]))
-        return ''
-    except Exception:
-        try: proc.kill()
-        except Exception: pass
-        return ''
+        if r.returncode is None and not r.timed_out:
+            # never started: a refused value, or no such program
+            from . import memory as _mem
+            _mem.last_call_error = r.error
+            if job is not None:
+                job['last_subprocess_error'] = {'code': None, 'output': r.error}
+        if r.timed_out and job is not None:
+            job.setdefault('messages', []).append({'ok': False, 'text': r.error})
+        return r.stdout if r.returncode == 0 else ''
     finally:
-        killed.set()
-        t.join(timeout=2)
-        if job is not None and proc in job.get('procs', []):
-            job['procs'].remove(proc)
+        for proc in spawned:
+            if job is not None and proc in job.get('procs', []):
+                job['procs'].remove(proc)
         if job is not None and job['cancel_event'].is_set():
             raise JobCancelled
 
@@ -177,12 +126,19 @@ def _subprocess_error_detail():
     err = job and job.get('last_subprocess_error')
     if not err:
         return ''
+    if err['code'] is None:
+        return err['output'][:400]
     return 'claude exited %s: %s' % (err['code'], (err['output'] or '(no output)')[:400])
 
 
 def _job(jid):
     with _JOBS_LOCK:
         return _JOBS.get(jid)
+
+
+def _running_jobs():
+    with _JOBS_LOCK:
+        return [j for j in _JOBS.values() if j['status'] in ('running', 'awaiting')]
 
 
 #: terminal jobs kept for the UI to read a result off; and the age past which a
@@ -208,6 +164,7 @@ def _reap_locked():
         if j['status'] in ('running', 'awaiting') \
                 and now - max(j['started'], j.get('beat') or 0) > _STUCK_AFTER:
             j['status'] = 'error'
+            j['ended'] = now
             j['error'] = j.get('error') or 'abandoned after %dh' % (_STUCK_AFTER // 3600)
     terminal = [j for j in _JOBS.values() if j['status'] not in ('running', 'awaiting')]
     if len(terminal) > _KEEP_TERMINAL:
@@ -244,14 +201,25 @@ def new_job(label, jid=None, inputs=None, **over):
     return job
 
 
+#: jobs one GUI process runs at once; past it a request gets a Conflict, not
+#: another thread (each job may also start headless `claude -p` children)
+_MAX_RUNNING_JOBS = 12
+
+
 def start_job(label, fn, inputs=None):
     """Run fn() on a daemon thread under the UI bridge. Returns job id.
     inputs: queued answers for any text_input the flow asks for."""
     job = new_job(label, inputs=inputs)
     jid = job['id']
     with _JOBS_LOCK:
+        _reap_locked()     # first: a stuck job it marks 'error' must not count against the cap
+        if _RESTART_PENDING > time.monotonic():
+            raise Conflict({'ok': False, 'busy': True,
+                            'error': 'a restart is staged — new jobs wait until archeus restarts'})
+        running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
+        if running >= _MAX_RUNNING_JOBS:
+            raise Conflict({'ok': False, 'busy': True, 'error': 'too many jobs running'})
         _JOBS[jid] = job
-        _reap_locked()
 
     def _run():
         from . import memory
@@ -262,7 +230,8 @@ def start_job(label, fn, inputs=None):
             if job['status'] == 'running':
                 job['status'] = 'done'
         except JobCancelled:
-            if job['status'] != 'cancelled':
+            # a job reaped as 'error' keeps that status and its abandoned reason
+            if job['status'] not in ('cancelled', 'error'):
                 job['status'] = 'cancelled'
         except Exception as e:
             _c.log.exception('gui job failed: %s', label)
@@ -341,19 +310,39 @@ def job_cancel(jid):
     job = _job(jid)
     if not job:
         return False
+    finished = False
     with job['lock']:
-        if job['status'] == 'awaiting':      # a cancel at the gate = reject
-            job['decision'] = False
-            job['decision_evt'].set()
-        job['cancelled'] = True
-        job['status'] = 'cancelled'
-        job['cancel_event'].set()
         # snapshot under the lock: _run_cancellable's finally removes from this
         # list, so iterating it unlocked raced with its own cleanup
+        if job['status'] not in ('running', 'awaiting'):
+            # finished, or reaped by _reap_locked after a hung thread: keep the
+            # status, but still kill any proc that thread left running and stop
+            # its loop, which would otherwise start another billed call
+            finished = True
+            if job.get('procs') or job['status'] == 'error':
+                job['cancelled'] = True
+                job['cancel_event'].set()
+        else:
+            if job['status'] == 'awaiting':      # a cancel at the gate = reject
+                job['decision'] = False
+                job['decision_evt'].set()
+            job['cancelled'] = True
+            job['status'] = 'cancelled'
+            job['cancel_event'].set()
         procs = list(job.get('procs', []))
     for p in procs:
         _proc.kill_tree(p)
-    return True
+    return not finished
+
+
+def cancel_running_jobs():
+    """Cancel every job still running or awaiting a decision, so closing the
+    server does not leave their subprocesses behind. Ids are read under the
+    registry lock and cancelled after it: job_cancel takes that lock itself."""
+    with _JOBS_LOCK:
+        ids = [j['id'] for j in _JOBS.values() if j['status'] in ('running', 'awaiting')]
+    for jid in ids:
+        job_cancel(jid)
 
 
 def _jsonable(v):
@@ -384,7 +373,12 @@ def _install_bridge():
     def dv_confirm(old, new, title):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_confirm_dv(old, new, title)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_confirm_dv(old, new, title)   # the TUI's own prompt
+            # a request or helper thread has nobody to answer the gate (the
+            # terminal wait waits for a keypress that never comes): refuse it
+            _c.log.warning('gui: approval %r asked off a job thread; refused', title)
+            return False
         return _gate(job, title, old, new, diffview.unified(old, new))
     diffview.confirm = dv_confirm
 
@@ -392,7 +386,11 @@ def _install_bridge():
     def pager_confirm(title, content):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_pager_confirm(title, content)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_pager_confirm(title, content)   # the TUI's own pager
+            # same as dv_confirm: nobody on a request thread can press ENTER
+            _c.log.warning('gui: pager approval %r asked off a job thread; refused', title)
+            return False
         # splitlines, not the raw string: gate['diff'] is rendered with .map() in
         # the browser, and a string is truthy so the `||[]` fallback never fires
         # — it threw before the Approve/Reject handlers were wired, leaving the
@@ -404,7 +402,11 @@ def _install_bridge():
     def text_input(prompt, default=''):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_text_input(prompt, default=default)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_text_input(prompt, default=default)   # the TUI's own prompt
+            # same as dv_confirm: a request thread cannot type an answer
+            _c.log.warning('gui: text input %r asked off a job thread; default used', prompt)
+            return default
         return job['inputs'].pop(0) if job['inputs'] else default
     ui.text_input = text_input
 
@@ -412,7 +414,10 @@ def _install_bridge():
     def ui_confirm(prompt, danger=False):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_ui_confirm(prompt, danger=danger)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_ui_confirm(prompt, danger=danger)
+            _c.log.warning('gui: confirm %r asked off a job thread; refused', prompt)
+            return False
         return True     # GUI flows pre-confirm destructive actions client-side
     ui.confirm = ui_confirm
 
@@ -447,6 +452,8 @@ GATE_TIMEOUT = 300
 def _gate(job, title, old, new, diff):
     """Park the job until the GUI approves/rejects the proposed content."""
     with job['lock']:
+        if job['cancelled']:
+            return False
         job['gate'] = {'title': title, 'old': old, 'new': new, 'diff': diff}
         job['decision'] = None
         job['decision_evt'].clear()
@@ -523,11 +530,11 @@ def _refresh_project(path, folder, auto_cap=6, cfgdir=None):
     return True
 
 
-def _refresh_async(path, folder, auto_cap=6):
+def _refresh_async(path, folder, auto_cap=6, cfgdir=None):
     """Fire _refresh_project on its own daemon thread (used by the on-open
     autoscan so the HTTP request returns immediately)."""
     import threading
-    threading.Thread(target=_refresh_project, args=(path, folder, auto_cap),
+    threading.Thread(target=_refresh_project, args=(path, folder, auto_cap, cfgdir),
                      daemon=True).start()
 
 
@@ -738,7 +745,8 @@ def build_queue(job=None, cap=6):
 
 
 def _auto_projects():
-    """[(path, folder, enc)] for every project opted into auto-memory."""
+    """[(path, folder, enc, cfgdir)] for every project opted into auto-memory.
+    cfgdir is the account whose quota the project's refresh spends."""
     from . import gui, memory
     out = []
     for p in gui.list_projects():
@@ -747,7 +755,7 @@ def _auto_projects():
         if memory.auto_enabled(p['path'], p['encoded']):
             out.append((p['path'],
                         _store.project_folder(p['primary_cfgdir'], p['encoded']),
-                        p['encoded']))
+                        p['encoded'], p['primary_cfgdir']))
     return out
 
 
@@ -763,7 +771,7 @@ def _auto_scan_pass():
     from . import memory
     owed = False
     refreshed = 0
-    for path, folder, _enc in _auto_projects():
+    for path, folder, _enc, cfgdir in _auto_projects():
         try:
             if memory.scan_lock_status(path) is not None:
                 owed = True                               # still running
@@ -776,9 +784,12 @@ def _auto_scan_pass():
                 # which is exactly backwards: facts go stale BECAUSE nothing
                 # happened. This pass spends no tokens, so it runs on every
                 # opted-in project whether or not there is anything to extract.
-                memory.forget_pass(path, folder)
+                try:
+                    memory.forget_pass(path, folder)
+                except memory.MemoryBusy:
+                    owed = True                           # a scan holds the lock: next pass
                 continue
-            _refresh_project(path, folder, auto_cap=6)    # blocking, sequential
+            _refresh_project(path, folder, auto_cap=6, cfgdir=cfgdir)    # blocking, sequential
             refreshed += 1
             if memory.is_stale(path, folder):
                 owed = True                               # capped — more to do
@@ -857,12 +868,15 @@ def start_auto_memory_scheduler():
     sooner, however much work is left, and the clock SURVIVES the process.
     Started by the real entry points only (never make_server, so tests don't
     spawn refreshes). Idempotent."""
-    global _sched_started
+    global _sched_started, _sched_stop
     if _sched_started:
         return
     _sched_started = True
     import threading
-    _sched_stop.clear()
+    # A fresh event per start, not clear() on the old one: a loop that stop()
+    # has signalled but not yet woken must keep seeing its own stop, and not
+    # the cleared flag a later start() leaves behind.
+    stop = _sched_stop = threading.Event()
 
     def _loop():
         # The interval is a budget, so it is counted from the last pass and not
@@ -874,9 +888,9 @@ def start_auto_memory_scheduler():
         # wait(), not sleep(): server_close() must be able to end this, and a
         # thread parked in sleep(3600) cannot be told anything.
         due = _last_pass() + _next_wait() - time.time()
-        if _sched_stop.wait(max(STARTUP_DELAY, due)):
+        if stop.wait(max(STARTUP_DELAY, due)):
             return
-        while not _sched_stop.is_set():
+        while not stop.is_set():
             owed = False
             try:
                 owed = _auto_scan_pass()
@@ -885,7 +899,7 @@ def start_auto_memory_scheduler():
             # after the pass, whatever it found: the budget is one pass per
             # interval, and a pass that found nothing stale still happened
             _mark_pass()
-            _sched_stop.wait(_next_wait(owed))
+            stop.wait(_next_wait(owed))
 
     threading.Thread(target=_loop, daemon=True).start()
 
@@ -922,15 +936,45 @@ def _entries(hid=''):
             if os.path.normcase(os.path.abspath(r[3] or '')) in want]
 
 
+def _known_cfgdir(cfgdir):
+    """None for the active account, else the wire cfgdir once it is a home archeus
+    knows. store joins it into the projects root as given, so a `..` or any other
+    directory must not get that far."""
+    if not cfgdir:
+        return None
+    if not isinstance(cfgdir, str) or not _cfgdir_ok(cfgdir):
+        raise BadRequest('invalid account')
+    return cfgdir
+
+
 def _folder(cfgdir, enc):
     """The project folder for a request-supplied `enc`. Raises ValueError when
     `enc` is not something `paths.encode_component` could have produced — it
     reaches roughly forty endpoints straight off the wire."""
-    return _store.project_folder(cfgdir, enc)
+    return _store.project_folder(_known_cfgdir(cfgdir), enc)
 
 
 class BadRequest(ValueError):
     """A request the caller got wrong. 400, never 500."""
+
+
+class Conflict(ValueError):
+    """The request would overwrite something the caller has not confirmed. 409;
+    `body` is the JSON the client reads (it names what already exists)."""
+
+    def __init__(self, body):
+        super().__init__(body['error'])
+        self.body = body
+
+
+def _refuse_skill_overwrite(body, skill_dir):
+    """A skill folder that already holds a SKILL.md is replaced only when the
+    request says overwrite=true, which the client sends after asking the person."""
+    from .skills import skill_md
+    if not body.get('overwrite') and os.path.isfile(skill_md(skill_dir)):
+        raise Conflict({'ok': False, 'exists': True, 'dir': skill_dir,
+                        'error': f"skill already exists at {skill_dir}; send "
+                                 "overwrite=true to replace it"})
 
 
 def _cfgdir_ok(v):
@@ -955,8 +999,10 @@ def _cfgdir_ok(v):
     `output_styles` and `client_state` are already off for Codex. Per-handler
     `_claude_only()` guards if one of them ever writes something that matters.
     """
-    want = os.path.normcase(os.path.abspath(v))
-    return any(os.path.normcase(os.path.abspath(d)) == want
+    if not isinstance(v, str):
+        return False
+    want = os.path.normcase(os.path.realpath(v))
+    return any(os.path.normcase(os.path.realpath(d)) == want
                for _hid, d in _harnesses._homes())
 
 
@@ -964,7 +1010,7 @@ def _managed_path_ok(v):
     """Is this somewhere archeus is allowed to DELETE?
 
     `os.remove(body['file'])` and `shutil.rmtree(body['dir'])` were reachable
-    with any path at all, so `{"dir": "C:\\\\Users\\\\mab"}` was a recursive
+    with any path at all, so `{"dir": "C:\\\\Users\\\\<user>"}` was a recursive
     delete of the home directory. The token gates it, but a guard that only
     holds while a secret does is one layer, not two.
 
@@ -973,13 +1019,113 @@ def _managed_path_ok(v):
     instead: a harness home (which `_cfgdir_ok` already knows), or anything
     below one of the directory names a harness declares for project-scoped
     artifacts, which is where every project-scoped one lives by construction.
+
+    A home itself is never deletable, only what sits inside it: deleting the
+    home takes the account's whole config with it. The home roots are refused
+    before the managed-name check, which would otherwise accept a home named
+    like a project directory.
     """
-    p = os.path.normcase(os.path.abspath(v))
-    for _hid, d in _harnesses._homes():
-        root = os.path.normcase(os.path.abspath(d))
-        if p == root or p.startswith(root + os.sep):
+    if not isinstance(v, str):
+        return False
+    p = os.path.normcase(os.path.realpath(v))
+    roots = [os.path.normcase(os.path.realpath(d)) for _hid, d in _harnesses._homes()]
+    if p in roots:
+        return False
+    if any(p.startswith(root + os.sep) for root in roots):
+        return True
+    parts = p.split(os.sep)
+    return any(parts[i] in _harnesses.managed_dir_names()
+               and _under_known_project(os.sep.join(parts[:i]))
+               for i in range(1, len(parts)))
+
+
+def _under_known_project(d):
+    want = os.path.normcase(os.path.realpath(d))
+    for _mt, actual, _enc, _home in _store.all_projects():
+        root = os.path.normcase(os.path.realpath(actual))
+        if want == root or want.startswith(root + os.sep):
             return True
-    return bool(set(p.split(os.sep)) & _harnesses.managed_dir_names())
+    return False
+
+
+def known_project_dir(raw):
+    """`paths.resolve_dir`, then only a directory archeus knows: a project folder
+    or one inside it (a project is often a parent of repos). '' otherwise.
+
+    resolve_dir alone accepts any directory on the machine, and the write and
+    subprocess sinks behind the wire path (CLAUDE.md, settings.json, agents,
+    output styles, git) took it as is."""
+    from .paths import resolve_dir
+    d = resolve_dir(raw)
+    return d if d and _under_known_project(d) else ''
+
+
+def known_repo_dir(raw):
+    """A project directory, or a git worktree whose main repo is inside a known
+    project. A worktree usually sits beside its repo, outside the project folder."""
+    d = known_project_dir(raw)
+    if d:
+        return d
+    from .paths import resolve_dir
+    from .repos import _git
+    d = resolve_dir(raw)
+    if not d or not os.path.exists(os.path.join(d, '.git')):
+        return ''
+    common = (_git(['rev-parse', '--git-common-dir'], d) or '').strip()
+    common = os.path.abspath(os.path.join(d, common))
+    if os.path.basename(common) != '.git':
+        return ''
+    return d if _under_known_project(os.path.dirname(common)) else ''
+
+
+def _known_project(raw):
+    d = known_project_dir(raw)
+    if not d:
+        raise BadRequest('not a known project folder')
+    return d
+
+
+def _known_repo(raw):
+    d = known_repo_dir(raw)
+    if not d:
+        raise BadRequest('not a known project, repo or worktree')
+    return d
+
+
+def _under_known_home(d):
+    want = os.path.normcase(d)
+    for _hid, home in _harnesses._homes():
+        root = os.path.normcase(os.path.abspath(home))
+        if want == root or want.startswith(root + os.sep):
+            return True
+    return False
+
+
+def _known_file(raw):
+    """An absolute path to a file under a known project or a known home. The
+    containment test follows symlinks, so a link out of a project is refused."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise BadRequest('invalid file')
+    real = os.path.realpath(raw)
+    if not (_under_known_project(real) or _under_known_home(real)):
+        raise BadRequest('not a file under a known project or home')
+    return os.path.abspath(raw)
+
+
+def _skill_source_ok(v):
+    """A skill folder archeus may read or copy: under the skills directory of an
+    account, under a known project's own skill folders, or the starters shipped
+    in the package (owner, round 53: any other source is refused). Any `.claude`
+    folder elsewhere on the disk is not a source."""
+    if not isinstance(v, str) or not v:
+        return False
+    from . import skills
+    p = os.path.normcase(os.path.realpath(v))
+    roots = [d for _n, d in _harnesses.skill_roots()] + [skills.bundled_templates_dir()]
+    for _mt, actual, _enc, _home in _store.all_projects():
+        roots += _harnesses.project_skill_roots(actual)
+    return any(p == r or p.startswith(r + os.sep)
+               for r in (os.path.normcase(os.path.realpath(d)) for d in roots))
 
 
 #: checked by NAME, wherever they appear. These reach the filesystem; `path` is
@@ -1001,10 +1147,24 @@ PARAM_CHECKS = {
 }
 
 
+#: wire names that only ever hold a string. A number or a list here reaches
+#: os.path, a str method or a set lookup and came back as a 500, not a 400.
+STR_PARAMS = ('path', 'name', 'new', 'kind', 'perm', 'text', 'body', 'description',
+              'prompt', 'category')
+
+
 def check_params(params):
     """Raise BadRequest for any known parameter present but malformed."""
     if not isinstance(params, dict):
         return
+    # json.loads takes the bare words Infinity and NaN, and int(inf) raises
+    # OverflowError, which gui._api does not map to a 400
+    if any(isinstance(v, float) and not math.isfinite(v) for v in params.values()):
+        raise BadRequest('numbers must be finite')
+    for name in STR_PARAMS:
+        v = params.get(name)
+        if v not in (None, '') and not isinstance(v, str):
+            raise BadRequest('invalid %s' % name)
     for name, ok in PARAM_CHECKS.items():
         v = params.get(name)
         if v in (None, ''):
@@ -1041,7 +1201,7 @@ def call(fn, q=None, body=None):
 _REQUEST_PARAMS = frozenset((
     'enc', 'sid', 'cfgdir', 'target_cfgdir', 'path', 'action', 'kind', 'name',
     'id', 'dir', 'file', 'key', 'event', 'scope', 'text', 'value', 'model',
-    'task', 'url', 'query', 'q', 'ts',
+    'task', 'url', 'query', 'q', 'ts', 'index',
 ))
 
 
@@ -1054,7 +1214,7 @@ _TRANSCRIPT_PAGE = 400
 
 def api_transcript(q, body):
     from .transcript import page
-    jsonl = _store.session_file(q.get('cfgdir'), q['enc'], q['sid'])
+    jsonl = _store.session_file(_known_cfgdir(q.get('cfgdir')), q['enc'], q['sid'])
     return page(jsonl, max(0, int(q.get('offset') or 0)),
                 min(_TRANSCRIPT_PAGE, max(1, int(q.get('limit') or _TRANSCRIPT_PAGE))))
 
@@ -1072,8 +1232,10 @@ def api_session_meta(q, body):
 
 def api_session_export(q, body):
     from .transcript import export_transcript
+    # an empty path has no project folder: export_transcript falls back to the account folder
+    path = _known_project(body['path']) if body['path'] else None
     ok, msg = export_transcript(_folder(body.get('cfgdir'), body['enc']),
-                                body['sid'], body['path'])
+                                body['sid'], path)
     return {'ok': ok, 'message': msg}
 
 
@@ -1149,7 +1311,7 @@ def api_archived(q, body):
                         'mtime': mtime, 'count': count, 'account': acct_name,
                         'cfgdir': cfgdir, 'provider': provider})
     out.sort(key=lambda r: r['mtime'], reverse=True)
-    return {'sessions': out}
+    return {'sessions': _harnesses.with_home_keys(out)}
 
 
 def api_tags_get(q, body):
@@ -1164,7 +1326,8 @@ def api_tags_set(q, body):
     tags[body['sid']] = body.get('tags', [])
     if not tags[body['sid']]:
         tags.pop(body['sid'], None)
-    save_tags(folder, tags)
+    if not save_tags(folder, tags):
+        return {'ok': False, 'error': 'tags.json is unreadable; tags not saved'}
     return {'ok': True}
 
 
@@ -1172,10 +1335,12 @@ def api_tags_set(q, body):
 
 def api_usage_daily(q, body):
     from .stats import usage_by_day, fmt_tok
+    days = int(q.get('days', 14))
+    if abs(days) > 3660:
+        raise ValueError('days must be between -3660 and 3660')
     rows = []
     for day, usage, cost, n_sessions in usage_by_day(
-            _entries(q.get('hid') or ''),
-            days=int(q.get('days', 14)), silent=True):
+            _entries(q.get('hid') or ''), days=days, silent=True):
         tot = sum(usage.values())
         rows.append({'day': day, 'tokens': tot, 'tok_fmt': fmt_tok(tot),
                      'cost': round(cost, 2), 'sessions': n_sessions,
@@ -1193,15 +1358,45 @@ def api_usage_project(q, body):
     return {'sessions': assemble_session_usage(_folder(q.get('cfgdir'), q['enc']))}
 
 
+# One refresh pass at a time: every open tab asks for ?refresh=1, and unjoined
+# threads per request would run the network fetch concurrently (T-3199).
+_usage_refresh_lock = threading.Lock()
+
+
+def _usage_refresh_pass(usage_mod):
+    try:
+        usage_mod.refresh_now()
+    finally:
+        _usage_refresh_lock.release()   # a raising pass must not wedge refreshes off
+
+
+def _start_usage_refresh(usage_mod):
+    """Start one refresh pass unless one is in flight; never block or raise."""
+    if not _usage_refresh_lock.acquire(blocking=False):
+        return
+    started = False
+    try:
+        threading.Thread(target=_usage_refresh_pass, args=(usage_mod,), daemon=True).start()
+        started = True
+    except Exception as e:    # the request still answers from the cache: never raise out of here
+        _c.log.warning('usage refresh thread not started: %s', e)    # rows below are the cache as it stands
+    finally:
+        if not started:
+            _usage_refresh_lock.release()
+
+
 def api_usage_plan(q, body):
     from . import usage as usage_mod
     if q.get('refresh'):
         # one network round-trip per account, so never inline: it would hold the
         # request thread (and the clicked button) for as long as the slowest or
         # most-expired account takes. The client short-polls for the result.
-        threading.Thread(target=usage_mod.refresh_now, daemon=True).start()
+        _start_usage_refresh(usage_mod)
     else:
-        usage_mod._ensure_started()
+        try:
+            usage_mod._ensure_started()
+        except RuntimeError as e:
+            _c.log.warning('usage poller thread not started: %s', e)    # rows show what the cache holds
     out = []
     with usage_mod._lock:
         state = dict(usage_mod._acct_state)
@@ -1300,6 +1495,10 @@ _DASH_TTL = 10
 _DASH_DAYS = 30          # one scan feeds every chart range the UI offers (7/14/30)
 _dash_cache = None
 _dash_cached_at = 0.0
+_DASH_LOCK = threading.Lock()
+#: a cold poll waits this long for the first compute; past it the reply is None
+#: and the page keeps what it has, instead of holding a server slot for good.
+_DASH_WAIT = 5
 
 
 def _wiring():
@@ -1354,19 +1553,55 @@ def _last_message(st):
     return (last.get('text', '') if isinstance(last, dict) else str(last))[:160]
 
 
+def _dash_fresh():
+    return _dash_cache is not None and time.monotonic() - _dash_cached_at < _DASH_TTL
+
+
+def _failover_running():
+    """(running, port) of the failover proxy for the active provider."""
+    from . import failover as fov
+    from .config import active_provider
+    from . import proxy_base
+    try:
+        lock = fov._daemon(active_provider()).read_lock()
+        # a claim is a spawn still starting, not a proxy; a pid another process
+        # now holds is not the proxy that wrote the lock
+        if lock and not lock.get('claim') and fov._pid_alive(lock.get('pid')) \
+                and not proxy_base._pid_reused(lock):
+            return True, lock.get('port')
+    except Exception as e:
+        _c.log.warning('gui: failover status unavailable: %s', e)
+    return False, None
+
+
 def api_dashboard(q, body):
     """Home-screen aggregate: today/week usage, live jobs, MCP status,
     cross-account recent sessions, failover proxy state. Cached _DASH_TTL
-    seconds so MCP status (subprocess-spawning) isn't recomputed every poll."""
-    global _dash_cache, _dash_cached_at
-    now = time.monotonic()
-    if _dash_cache is not None and now - _dash_cached_at < _DASH_TTL:
+    seconds so MCP status (subprocess-spawning) isn't recomputed every poll.
+
+    Single-flight: one poll recomputes; a poll that arrives meanwhile gets the
+    previous payload, or waits for the first compute when there is none yet."""
+    if _dash_fresh():
         return _dash_cache
+    if not _DASH_LOCK.acquire(blocking=False):
+        if _dash_cache is not None:
+            return _dash_cache
+        if not _DASH_LOCK.acquire(timeout=_DASH_WAIT):
+            return None
+    try:
+        if _dash_fresh():
+            return _dash_cache
+        return _compute_dashboard()
+    finally:
+        _DASH_LOCK.release()
+
+
+def _compute_dashboard():
+    global _dash_cache, _dash_cached_at
     from datetime import datetime
     from .stats import assemble_breakdown
     from .sessions import load_name, format_age
     from . import mcp as mcp_mod
-    from . import failover as fov
 
     bd = assemble_breakdown(_entries(), days=_DASH_DAYS)
     week = bd['days'][-7:]                         # exactly 7, oldest→newest
@@ -1401,6 +1636,7 @@ def api_dashboard(q, body):
 
     mcp_rows = [{'name': n, 'running': s == 'ok'}
                 for n, s in mcp_mod.get_mcp_status()]
+    mcp_mod.ensure_mcp_background()   # after the read: the thread then hits the 30 s cache
 
     # from the breakdown's own scan of every account's transcripts, not the
     # last-session.json launch history — that only records sessions archeus
@@ -1417,13 +1653,7 @@ def api_dashboard(q, body):
                        'age': format_age(r['mtime']).strip() if r['mtime'] else '',
                        'provider': bool(r['provider'])})
 
-    f_running, f_port = False, None
-    try:
-        lock = fov._read_lock()
-        if lock and fov._pid_alive(lock.get('pid')):
-            f_running, f_port = True, lock.get('port')
-    except Exception:
-        pass
+    f_running, f_port = _failover_running()
 
     _dash_cache = {'today': {'tokens': tk, 'cost': tc, 'sessions': ts,
                              # {account: tokens} for TODAY — the one aggregate
@@ -1458,6 +1688,8 @@ def api_dashboard(q, body):
 #: this a tick is thinner than a pixel and the answer is to open the session —
 #: which is what clicking the row does.
 _STRIP_EVENTS = 160
+#: the strip reads only the end of a transcript: 160 events sit in far less than this
+_STRIP_TAIL_BYTES = 64 * 1024
 
 #: path -> ((mtime_ns, size), row). A live session's signature changes every
 #: turn, so this is not a way to avoid the parse; it is what stops two polls
@@ -1480,7 +1712,8 @@ def _strip_of(path, hid):
     """
     from collections import deque
     from . import flowgraph
-    tail = deque(flowgraph.build_events(path, harness=hid), maxlen=_STRIP_EVENTS)
+    tail = deque(flowgraph.build_events(path, harness=hid, tail_bytes=_STRIP_TAIL_BYTES),
+                 maxlen=_STRIP_EVENTS)
     return [{'t': e.get('t') or 0, 'type': e['type'],
              'name': e.get('name') or '', 'dur': e.get('dur') or 0}
             for e in tail]
@@ -1582,7 +1815,7 @@ def api_graph_lite(q, body):
     the motion layer polls it while a project page is open.
     """
     from . import connections
-    path = q.get('path', '')
+    path = _known_project(q['path']) if q.get('path') else ''
     enc = q.get('enc', '')
     cfgdir = q.get('cfgdir') or _c.config_dir
     refresh = q.get('refresh') in ('1', 'true', 'yes')
@@ -1739,13 +1972,14 @@ def _template_installed(hooks, d, tpl):
                for e in ((d.get(key) or {}).get(tpl['event']) or []))
 
 
+@_c.edits_settings
 def api_hooks_template(q, body):
     from . import hooks
     t = hooks.TEMPLATES.get(body['key'])
     if not t:
         return {'ok': False, 'error': 'unknown template'}
     targets = _hook_targets(hooks, body)
-    done = []
+    done, failed = [], []
     for name, cfgdir in targets:
         d = hooks._load(cfgdir)
         # Installing the same template twice is never what anyone means, and it
@@ -1753,11 +1987,11 @@ def api_hooks_template(q, body):
         # of a guard fire the same block twice; two copies of a memory hook
         # inject the context twice. The disabled block counts too — otherwise a
         # hook the user turned OFF is silently re-added, enabled, beside it.
-        if _template_installed(hooks, d, t):
+        if not hooks.place_template(d, t['event'], t['entry']):
             continue
-        d.setdefault('hooks', {}).setdefault(t['event'], []).append(t['entry'])
-        hooks._save(d, cfgdir)
-        done.append(name)
+        (failed if hooks._save(d, cfgdir) is False else done).append(name)
+    if failed:
+        return {'ok': False, 'accounts': done, 'error': hooks._partial(done, failed)}
     if not done:
         return {'ok': True, 'already': True,
                 'message': f'{body["key"]} is already installed'}
@@ -1767,8 +2001,11 @@ def api_hooks_template(q, body):
 def api_hooks_toggle(q, body):
     """Enable or disable one hook, without deleting it."""
     from . import hooks
+    problems = []
     ok = hooks.set_hook_enabled(body['event'], body['index'],
-                                bool(body.get('enabled')), body.get('cfgdir'))
+                                bool(body.get('enabled')), body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 
@@ -1791,7 +2028,10 @@ def api_hooks_label(q, body):
     block = (d.get('hooks' if body.get('enabled', True) is not False
                     else 'hooks_disabled') or {}).get(event) or []
     try:
-        entry = block[int(body.get('index'))]
+        index = int(body.get('index'))
+        if index < 0:
+            raise IndexError
+        entry = block[index]
     except (IndexError, ValueError, TypeError):
         return {'ok': False, 'error': 'not found'}
     hooks.set_label(event, hooks._cmd_keys(entry),
@@ -1801,28 +2041,54 @@ def api_hooks_label(q, body):
 
 def api_hooks_remove(q, body):
     from . import hooks
+    problems = []
     ok = hooks.remove_hook(body['event'], body['index'],
                            body.get('enabled', True) is not False,
-                           body.get('cfgdir'))
+                           body.get('cfgdir'), problems)
+    if problems:
+        return {'ok': False, 'error': problems[0]}
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 
+@_c.edits_settings
 def api_hooks_purge(q, body):
     from . import hooks
-    removed = 0
-    for _name, cfgdir in _hook_targets(hooks, body):
+    removed, worked, failed = 0, [], []
+    for name, cfgdir in _hook_targets(hooks, body):
         d = hooks._load(cfgdir)
+        found = 0
         for key in hooks.HOOK_STATE_KEYS:
-            for event in list((d.get(key) or {})):
+            for event in list(hooks._obj(d, key)):
+                if not hooks._holds(d, event, key):
+                    continue
                 block = d[key][event]
-                keep = [e for e in block
-                        if not any(hooks._is_broken(c) for c in hooks._entry_commands(e))]
-                removed += len(block) - len(keep)
+                keep = []
+                for entry in block:
+                    hs_all = entry.get('hooks') if isinstance(entry, dict) else None
+                    if not isinstance(hs_all, list):
+                        keep.append(entry)
+                        continue
+                    hs = [h for h in hs_all
+                          if not (isinstance(h, dict) and hooks._is_broken(h.get('command'))
+                                  and hooks._archeus_wrote(h))]
+                    if len(hs) == len(hs_all):
+                        keep.append(entry)
+                        continue
+                    found += 1
+                    if hs:
+                        entry['hooks'] = hs
+                        keep.append(entry)
                 if keep:
                     d[key][event] = keep
                 else:
                     d[key].pop(event)
-        hooks._save(d, cfgdir)
+        if hooks._save(d, cfgdir) is False:
+            failed.append(name)
+        else:
+            worked.append(name)
+            removed += found
+    if failed:
+        return {'ok': False, 'removed': removed, 'error': hooks._partial(worked, failed)}
     return {'ok': True, 'removed': removed}
 
 
@@ -1857,7 +2123,7 @@ def api_agents_library(q, body):
     mine = []
     if q.get('path'):
         for scope, d in (('user', user_agents_dir()),
-                         ('project', project_agents_dir(q['path']))):
+                         ('project', project_agents_dir(_known_project(q['path'])))):
             for n, desc, model, path in list_agents(d):
                 mine.append({'name': n, 'desc': (desc or '')[:140], 'model': model,
                              'path': path, 'scope': scope,
@@ -1888,31 +2154,43 @@ def api_agents_library(q, body):
 
 def api_agent_read(q, body):
     from .agents import parse_agent
-    meta, body_txt = parse_agent(q['file'])
+    f = q['file']
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
+        raise BadRequest('not an agent file archeus manages')
+    meta, body_txt = parse_agent(f)
     return {'meta': meta, 'body': body_txt}
 
 
 def api_agent_create(q, body):
     from .agents import write_agent, user_agents_dir, project_agents_dir, _slug
-    d = project_agents_dir(body['path']) if body.get('scope') == 'project' else user_agents_dir()
+    name = body.get('name')
+    if not isinstance(name, str) or not name.strip():
+        raise BadRequest('name must be a non-empty string')
+    project = None
+    if body.get('scope') == 'project':
+        project = _known_project(body.get('path'))
+        d = project_agents_dir(project)
+    else:
+        d = user_agents_dir()
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, f"{_slug(body['name'])}.md")
     # `category` is archeus's own frontmatter key — Claude Code ignores what
     # it does not recognise, and `write_agent` preserves any key not in its
     # fixed order, so filing an agent costs nothing at load time.
     cat = (body.get('category') or '').strip()
-    write_agent(p, {'name': body['name'],
-                    'description': body.get('description', ''),
-                    **({'tools': body['tools']} if body.get('tools') else {}),
-                    **({'model': body['model']} if body.get('model') else {}),
-                    **({'category': cat} if cat else {})},
-                body.get('body', ''))
-    return {'ok': True, 'file': p}
+    ok = write_agent(p, {'name': body['name'],
+                         'description': body.get('description', ''),
+                         **({'tools': body['tools']} if body.get('tools') else {}),
+                         **({'model': body['model']} if body.get('model') else {}),
+                         **({'category': cat} if cat else {})},
+                     body.get('body', ''), project_path=project)
+    return {'ok': ok, 'file': p if ok else ''}
 
 
 def api_agent_delete(q, body):
     f = body['file']
-    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f) \
+            or os.path.basename(os.path.dirname(os.path.abspath(f))) != 'agents':
         raise BadRequest('not an agent file archeus manages')
     try:
         os.remove(f)
@@ -1925,11 +2203,12 @@ def api_agents_session_get(q, body):
     from .sessions import load_session_agents
     from .agents import suggest_agents, SAFE_AGENT_LIMIT
     folder = _folder(q.get('cfgdir'), q['enc'])
+    path = _known_project(q['path']) if q.get('path') else ''
     suggested = []
-    if q.get('path'):
+    if path:
         try:
             suggested = [{'ref': r, 'reason': reason}
-                         for r, reason, _s in suggest_agents(q['path'], folder)]
+                         for r, reason, _s in suggest_agents(path, folder)]
         except Exception:
             pass
     from .agents import usage as _agent_usage, routing_table
@@ -1939,19 +2218,20 @@ def api_agents_session_get(q, body):
             # delegation table archeus writes into CLAUDE.md so it can
             'usage': _agent_usage(q.get('cfgdir')),
             'routing': [{'name': n, 'trigger': t}
-                        for n, t in (routing_table(q['path']) if q.get('path') else [])]}
+                        for n, t in (routing_table(path) if path else [])]}
 
 
 def api_agents_session(q, body):
     from .agents import sync_project_agents
     from .sessions import save_session_agents
     refs = body.get('refs', [])
+    path = _known_project(body.get('path'))
     folder = _folder(body.get('cfgdir'), body['enc'])
     if os.path.isdir(folder):
         save_session_agents(folder, '__project__', refs)
-    n = sync_project_agents(body['path'], refs)
+    n = sync_project_agents(path, refs)
     from .agents import routing_table
-    return {'ok': True, 'active': n, 'routed': len(routing_table(body['path']))}
+    return {'ok': True, 'active': n, 'routed': len(routing_table(path))}
 
 
 def api_health(q, body):
@@ -1960,7 +2240,7 @@ def api_health(q, body):
     derived from what this project's transcripts actually ran."""
     from . import health
     folder = _folder(q.get('cfgdir'), q['enc']) if q.get('enc') else None
-    issues = health.check_project(q['path'], folder)
+    issues = health.check_project(_known_project(q['path']), folder)
     return {'issues': [{'severity': s, 'message': m, 'hint': h}
                        for s, m, h in issues],
             'bash': [{'command': c, 'count': n}
@@ -1970,7 +2250,7 @@ def api_health(q, body):
 def api_health_allowlist(q, body):
     from . import health
     folder = _folder(body.get('cfgdir'), body['enc']) if body.get('enc') else None
-    n, err = health.propose_allowlist(body['path'], folder)
+    n, err = health.propose_allowlist(_known_project(body['path']), folder)
     if err:
         raise BadRequest(err)
     return {'ok': True, 'added': n}
@@ -1978,28 +2258,30 @@ def api_health_allowlist(q, body):
 
 def api_brief(q, body):
     """What to work on, and what changed since the last session."""
+    path = _known_project(q['path'])
     from . import brief
     folder = _folder(q.get('cfgdir'), q['enc']) if q.get('enc') else None
     # cached by default — this walks every repo in the project with two git
     # calls each, and the Tools tab used to pay that on every visit
-    diff = brief.session_diff_rows(q['path'], folder,
+    diff = brief.session_diff_rows(path, folder,
                                    refresh=q.get('refresh') in ('1', 'true'))
     from . import memory as _mem
     return {'suggestions': [{'tag': t, 'text': x}
-                            for t, x in brief.work_suggestions(q['path'], folder)],
+                            for t, x in brief.work_suggestions(
+                                path, folder, refresh=q.get('refresh') in ('1', 'true'))],
             # so the card can say how old the AI half of the advice is rather
             # than presenting a month-old finding as current
-            'scan_at': brief.scan_age(_mem.load_memory(q['path'], folder)),
+            'scan_at': brief.scan_age(_mem.load_memory(path, folder)),
             # structured, so the GUI can collapse per repo and show counts.
             # `since_last` stays for any client still reading the flat lines.
             'since': diff,
-            'since_last': brief.session_diff(q['path'], folder)}
+            'since_last': brief.session_diff(path, folder)}
 
 
 def api_brief_dismiss(q, body):
     """Stop showing one scan finding. Remembered across re-scans."""
     from . import brief
-    n = brief.dismiss_scan_item(body['path'],
+    n = brief.dismiss_scan_item(_known_project(body['path']),
                                 _folder(body.get('cfgdir'), body['enc']),
                                 body.get('text', ''))
     return {'ok': True, 'dismissed': n}
@@ -2027,6 +2309,21 @@ def api_conventions_sync(q, body):
     return {'ok': bool(ok)}
 
 
+def api_conventions_approve(q, body):
+    from . import conventions
+    text = (body or {}).get('text') or ''
+    if len(text) > 300:     # lessons.py cuts a lesson summary to 300 characters at extraction
+        return {'ok': False, 'synced': False}
+    stored, synced = conventions.approve_convention_status(text, (body or {}).get('cfgdir'))
+    return {'ok': bool(stored), 'synced': bool(synced)}
+
+
+def api_memory_approve_repo(q, body):
+    from . import memory
+    raw = (body or {}).get('path')
+    return {'ok': memory.approve_repo_graph(_known_repo(raw if isinstance(raw, str) else ''))}
+
+
 # ── Claude Code's own client state ───────────────────────────
 
 def api_client_usage(q, body):
@@ -2040,7 +2337,7 @@ def api_client_project(q, body):
     state, allowed tools. Distinct from archeus's own stats, which are
     derived from transcripts."""
     from . import clientstate
-    st = clientstate.project_state(q['path'], q.get('cfgdir') or None)
+    st = clientstate.project_state(_known_project(q['path']), q.get('cfgdir') or None)
     return {'state': st, 'known': bool(st)}
 
 
@@ -2068,20 +2365,36 @@ def api_disk(q, body):
     return clientstate.disk_report()
 
 
+_GC_LOCK = threading.Lock()
+
+
 def api_disk_gc(q, body):
     from . import diskgc
-    return diskgc.run(days=int(body.get('days') or 0),
-                      apply=bool(body.get('apply')),
-                      cfgdir=body.get('cfgdir') or None)
+    # apply=true deletes files: two sweeps at once would race on the same
+    # tree, so a second request is refused rather than queued. This lock only
+    # covers one GUI process; a CLI sweep in another process is not blocked by it.
+    if not _GC_LOCK.acquire(blocking=False):
+        raise Conflict({'ok': False, 'busy': True, 'error': 'gc already running'})
+    try:
+        try:
+            days = int(body.get('days') or 0)
+        except (TypeError, ValueError):
+            raise BadRequest('days must be a whole number')
+        return diskgc.run(days=days,
+                          apply=body.get('apply') is True,
+                          cfgdir=body.get('cfgdir') or None)
+    finally:
+        _GC_LOCK.release()
 
 
 def api_worklog_get(q, body):
+    path = _known_project(q['path']) if q.get('path') else ''
     from .config import load_settings
     from .worklog import load_worklog
     from . import hooks
     enc = q.get('enc', '')
     on = bool((( load_settings().get('project_defaults') or {}).get(enc) or {}).get('worklog'))
-    entries = load_worklog(q['path']) if q.get('path') else []
+    entries = load_worklog(path) if path else []
     # across_accounts, like the POST beside it. Reading one account made the
     # toggle look installed while the account actually running the session had
     # no hook — the same import-frozen-account class of bug, one call short.
@@ -2093,7 +2406,10 @@ def api_worklog_get(q, body):
 def api_worklog_set(q, body):
     """Per-project recent-work memory on/off."""
     from . import hooks, memhub
-    on = memhub.set_worklog(body.get('enc', ''), body.get('on'))
+    try:
+        on = memhub.set_worklog(body.get('enc', ''), body.get('on'))
+    except ValueError as e:
+        raise BadRequest(str(e))
     return {'ok': True, 'on': on,
             'installed': hooks.across_accounts(hooks.worklog_hook_installed)}
 
@@ -2103,22 +2419,50 @@ def api_memory_toggles(q, body):
     from .config import load_settings, save_settings
     from . import hooks, memhub
     enc = body.get('enc', '')
+    # all three values are checked before the first write, so a bad one leaves nothing changed
+    # only the rules write uses the folder; the tab sends it with every toggle
+    path = _known_project(body['path']) if 'rules' in body and body.get('path') else None
+    # a folder outside the project list is saved for a budget or hook toggle (fyq1527), but the
+    # answer says it was not used, so the tab never shows a silent ok for a folder it ignored
+    note = None
+    if 'rules' not in body and body.get('path') and not known_project_dir(body['path']):
+        note = 'folder is not a known project: only the rules flag uses it, so it was not used here'
+    budget = None
+    if 'budget' in body:
+        try:
+            budget = int(body['budget'] or 0)
+        except (TypeError, ValueError, OverflowError):
+            raise BadRequest('budget must be a whole number')
+    for flag in ('hook', 'rules'):
+        if flag in body and not isinstance(body[flag], bool):
+            raise BadRequest(f'memory {flag} flag is a boolean')
     if 'hook' in body:
         memhub.set_prompt_hook(enc, body['hook'])
     if 'rules' in body:
-        memhub.set_memory_rules(body['rules'], body.get('path'),
+        memhub.set_memory_rules(body['rules'], path,
                                 _folder(body.get('cfgdir'), enc) if enc else None)
-    if 'budget' in body:
+    if budget is not None:
         s = load_settings()
-        s['memory_budget'] = max(0, min(20000, int(body['budget'] or 0)))
-        save_settings(s)
+        s['memory_budget'] = max(0, min(20000, budget))
+        # `is False`: save_settings returns a bool; a stub returning None is not a refusal
+        if save_settings(s) is False:
+            return {'ok': False, 'error': 'settings.json could not be saved'}
     s = load_settings()
     proj = (s.get('project_defaults') or {}).get(enc) or {}
-    return {'ok': True,
-            'hook_on': bool(proj.get('memory_hook', s.get('memory_prompt_hook', False))),
-            'rules_on': bool(s.get('memory_rules', True)),
-            'budget': s.get('memory_budget', 600),
-            'installed': hooks.across_accounts(hooks.memory_hook_installed)}
+    hook_on = proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True
+    rules_on = s.get('memory_rules', True) is True
+    # the setters return False both for a refused save and for a flag that is off, so
+    # the saved settings are read back: a flag that did not stick is an error, not ok
+    if ('hook' in body and hook_on != body['hook']) or ('rules' in body and rules_on != body['rules']):
+        raise BadRequest('settings.json could not be saved')
+    out = {'ok': True,
+           'hook_on': hook_on,
+           'rules_on': rules_on,
+           'budget': s.get('memory_budget', 600),
+           'installed': hooks.across_accounts(hooks.memory_hook_installed)}
+    if note:
+        out['note'] = note
+    return out
 
 
 def api_skills_get(q, body):
@@ -2127,7 +2471,7 @@ def api_skills_get(q, body):
     The old payload was `{templates, project}` — a list of starters plus one
     project's folder, which said nothing about what is actually active."""
     from .skills import inventory
-    inv = inventory(q.get('path') or '', q.get('cfgdir'))
+    inv = inventory(_known_project(q['path']) if q.get('path') else '', q.get('cfgdir'))
     for rows in ('personal', 'project', 'plugin', 'bundled', 'templates'):
         for r in inv[rows]:
             r['desc'] = (r.get('desc') or '')[:160]
@@ -2137,7 +2481,10 @@ def api_skills_get(q, body):
 
 def api_skill_read(q, body):
     from .skills import parse_skill
-    meta, body_txt = parse_skill(q['dir'])
+    d = q.get('dir')
+    if not _skill_source_ok(d):
+        raise BadRequest('not a skill directory archeus manages')
+    meta, body_txt = parse_skill(d)
     return {'meta': meta, 'body': body_txt}
 
 
@@ -2149,7 +2496,7 @@ def _skill_dest(body):
     if body.get('scope') == 'project':
         if not body.get('path'):
             raise BadRequest('scope=project needs a path')
-        return project_skills_dir(body['path'])
+        return project_skills_dir(_known_project(body['path']))
     return personal_dir(body.get('cfgdir'))
 
 
@@ -2157,15 +2504,21 @@ def api_skill_install(q, body):
     """Install into the project, or into the personal scope of every account —
     see skills.install_personal for why personal means all of them, and every
     CLI on the machine besides."""
-    from .skills import install_personal, install_project
-    if body.get('scope') != 'project':
-        done = install_personal(body.get('dir', ''))
-        return {'ok': bool(done), 'dir': done[0][1] if done else '',
-                'accounts': [n for n, _d in done]}
-    if not body.get('path'):
+    from .skills import install_personal, install_project, stranded_staging
+    from . import harnesses
+    if body.get('scope') == 'project' and not body.get('path'):
         raise BadRequest('scope=project needs a path')
-    got = install_project(body.get('dir', ''), body['path'])
-    return {'ok': bool(got), 'dir': got[0] if got else '', 'dirs': got}
+    if not _skill_source_ok(body.get('dir')):
+        raise BadRequest('not a skill directory archeus manages')
+    if body.get('scope') != 'project':
+        done = install_personal(body['dir'])
+        return {'ok': bool(done), 'dir': done[0][1] if done else '',
+                'accounts': [n for n, _d in done],
+                'stranded': stranded_staging([r for _n, r in harnesses.skill_roots()])}
+    project = _known_project(body['path'])
+    got = install_project(body['dir'], project)
+    return {'ok': bool(got), 'dir': got[0] if got else '', 'dirs': got,
+            'stranded': stranded_staging(harnesses.project_skill_roots(project))}
 
 
 def api_skill_remove(q, body):
@@ -2175,7 +2528,8 @@ def api_skill_remove(q, body):
     from .skills import delete_skill, delete_personal, personal_accounts
     d = body.get('dir', '')
     # this reaches shutil.rmtree, and it used to reach it with any path at all
-    if not _managed_path_ok(d) or not os.path.isfile(os.path.join(d, 'SKILL.md')):
+    if (not _managed_path_ok(d) or not os.path.isfile(os.path.join(d, 'SKILL.md'))
+            or os.path.basename(os.path.dirname(os.path.abspath(d))).lower() != 'skills'):
         raise BadRequest('not a skill directory archeus manages')
     if body.get('scope') == 'personal' and body.get('all_accounts', True):
         gone = delete_personal(d)
@@ -2185,7 +2539,10 @@ def api_skill_remove(q, body):
 
 def api_skill_create(q, body):
     from .skills import write_skill, _slug
+    if not isinstance(body['name'], str):
+        raise BadRequest('name must be a string')
     skill_dir = os.path.join(_skill_dest(body), _slug(body['name']))
+    _refuse_skill_overwrite(body, skill_dir)
     meta = {'name': _slug(body['name']), 'description': body.get('description', '')}
     if body.get('tools'):
         meta['allowed-tools'] = body['tools']
@@ -2209,7 +2566,7 @@ def api_global_claude_md_save(q, body):
     """Atomic, because Claude Code reads this file every session."""
     path = _c.global_claude_md_for(body.get('cfgdir'))
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    ok = _c.write_atomic(path, body.get('text', ''))
+    ok = _c.write_atomic(path, body['text'])
     return {'ok': ok, 'path': path}
 
 
@@ -2226,51 +2583,74 @@ def api_skills_library(q, body):
     """Copy a template, project or plugin skill into the PERSONAL scope of every
     account — `<cfgdir>/skills`, which Claude Code loads in every project."""
     from .skills import install_personal
+    if not _skill_source_ok(body.get('dir')):
+        raise BadRequest('not a skill directory archeus manages')
     done = install_personal(body['dir'])
     return {'ok': bool(done), 'dir': done[0][1] if done else '',
             'accounts': [n for n, _d in done],
             'error': '' if done else 'not a skill folder'}
 
 
+def _mcp_scope(v):
+    from .mcp import MCP_SCOPES
+    if v not in MCP_SCOPES:
+        raise BadRequest('invalid scope')
+    return v
+
+
 def api_mcp_detail(q, body):
     """`claude mcp get <name>` — the detail the TUI shows and the GUI did not."""
-    from .mcp import mcp_cli
-    ok, out = mcp_cli(['get', q['name']], q.get('cfgdir'), timeout=30)
-    return {'ok': ok, 'name': q['name'], 'text': out}
+    from .mcp import mcp_cli, fence_operands, mask_detail
+    from archeus.core.redact import redact
+    name = q['name']
+    ok, out = mcp_cli(['get', *fence_operands([name])], q.get('cfgdir'), timeout=30)
+    return {'ok': ok, 'name': name, 'text': redact(mask_detail(out))}
 
 
 def api_mcp_remove(q, body):
-    from .mcp import mcp_cli
-    ok, out = mcp_cli(['remove', body['name'], '-s', body.get('scope', 'local')],
+    from .mcp import mcp_cli, fence_operands
+    from archeus.core.redact import redact
+    scope = _mcp_scope(body.get('scope', 'local'))
+    ok, out = mcp_cli(['remove', '-s', scope, *fence_operands([body['name']])],
                       body.get('cfgdir'), timeout=30)
-    return {'ok': ok, 'error': '' if ok else out}
+    return {'ok': ok, 'error': '' if ok else redact(out)}
 
 
 def api_mcp_add(q, body):
     """Mirrors mcp._mcp_add_with_extras: -e env vars for stdio, -H headers for
     http/sse. The GUI dropped both, so a server needing a token could be added
     from the TUI and not from here."""
-    from .mcp import mcp_cli
-    args = ['add', body['name']]
+    from .mcp import mcp_cli, fence_operands
+    from archeus.core.redact import redact
+    name = body['name']
+    if any(v.startswith('-') for v in (*_lines(body.get('env')), *_lines(body.get('headers')))):
+        return {'ok': False, 'error': 'an env var or header cannot start with -'}
+    args = ['add'] + (['-s', _mcp_scope(body['scope'])] if 'scope' in body else [])
     if body.get('transport') in ('sse', 'http'):
-        args += ['--transport', body['transport'], body['url']]
+        args += ['--transport', body['transport']]
         for h in _lines(body.get('headers')):
             args += ['-H', h]
+        args += fence_operands([name, body['url']])
     else:
+        command = body.get('command')
+        if not isinstance(command, str):
+            raise BadRequest('a command is required')
         for kv in _lines(body.get('env')):
             args += ['-e', kv]
-        args += ['--', *str(body.get('command', '')).split()]
-    if body.get('scope'):
-        args[2:2] = ['-s', body['scope']]
+        args += (['--', name] if name.startswith('-') else [name, '--']) + command.split()
     ok, out = mcp_cli(args, body.get('cfgdir'))
-    return {'ok': ok, 'error': '' if ok else out}
+    return {'ok': ok, 'error': '' if ok else redact(out)}
 
 
 def _lines(v):
     """A textarea or a list of strings -> the non-blank entries."""
     if isinstance(v, str):
         v = v.splitlines()
-    return [x.strip() for x in (v or []) if str(x).strip()]
+    elif v is None:
+        v = []
+    elif not isinstance(v, list):
+        raise BadRequest('headers and env must be a list of lines or text')
+    return [x.strip() for x in v if str(x).strip()]
 
 
 def _hid_of(q, body=None):
@@ -2312,13 +2692,22 @@ def api_accounts_get(q, body):
             'accounts': rows}
 
 
+_PLAIN_NAME = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_')
+
+
 def _harness_homes_post(s, hid, act, name, body):
     """add / rename / remove for a NON-Claude harness, in settings['homes']."""
     homes = dict(s.get('homes') or {})
     rows = [dict(r) for r in (homes.get(hid) or []) if isinstance(r, dict)]
     if act == 'add':
+        if not name or not set(str(name)) <= _PLAIN_NAME:
+            return {'ok': False, 'error': 'name must be letters, digits, - or _'}
         d = body.get('dir') or os.path.join(
             _c._USERPROFILE, '.%s-%s' % (hid, name))
+        if not isinstance(d, str) or not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+            return {'ok': False, 'error': 'the home must be an absolute path'}
+        if not _c.add_dir_ok(d):
+            return {'ok': False, 'error': 'the home must be under your user profile'}
         os.makedirs(os.path.expanduser(os.path.expandvars(d)), exist_ok=True)
         rows = [r for r in rows if r.get('name') != name]
         rows.append({'name': name, 'dir': d})
@@ -2349,7 +2738,7 @@ def _harness_homes_post(s, hid, act, name, body):
 
 def api_accounts_post(q, body):
     from .config import load_settings, save_settings
-    from .accounts import _resolved
+    from .accounts import _resolved, dir_taken, same_account_dir
     s = load_settings()
     act, name = body.get('action'), body.get('name', '')
     hid = _hid_of(q, body)
@@ -2357,16 +2746,29 @@ def api_accounts_post(q, body):
         r = _harness_homes_post(s, hid, act, name, body)
         if not r.get('ok'):
             return r
-        save_settings(s)
+        if save_settings(s) is False:
+            return {'ok': False, 'error': 'settings.json could not be saved'}
         return r
     if act == 'add':
+        if not str(name or '').strip():
+            return {'ok': False, 'error': 'name required'}
+        if name == 'default' or any(a.get('name') == name for a in s.get('accounts', [])):
+            return {'ok': False, 'error': 'name unavailable'}
         d = body.get('dir') or os.path.join(_c._USERPROFILE, f'.claude-{name}')
+        if not isinstance(d, str) or not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+            return {'ok': False, 'error': 'the home must be an absolute path'}
+        if not _c.add_dir_ok(d):
+            return {'ok': False, 'error': 'the home must be under your user profile'}
+        if dir_taken(s, d, name):
+            return {'ok': False, 'error': 'that home already belongs to another login'}
         os.makedirs(_resolved(d), exist_ok=True)
         s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]
         s['accounts'].append({'name': name, 'dir': d})
     elif act == 'switch':
         d = '' if name == 'default' else next(
-            (a['dir'] for a in s.get('accounts', []) if a.get('name') == name), '')
+            (a['dir'] for a in s.get('accounts', []) if a.get('name') == name), None)
+        if d is None:
+            return {'ok': False, 'error': 'unknown account'}
         s['claude_config_dir'] = d
     elif act == 'rename':
         new = body.get('new', '')
@@ -2379,11 +2781,12 @@ def api_accounts_post(q, body):
     elif act == 'remove':
         d = next((a['dir'] for a in s.get('accounts', []) if a.get('name') == name), '')
         s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]
-        if os.path.expanduser(s.get('claude_config_dir', '')) == os.path.expanduser(d):
+        if same_account_dir(d, s.get('claude_config_dir', '')):
             s['claude_config_dir'] = ''
     else:
         return {'ok': False, 'error': 'unknown action'}
-    save_settings(s)
+    if save_settings(s) is False:
+        return {'ok': False, 'error': 'settings.json could not be saved'}
     return {'ok': True}
 
 
@@ -2417,7 +2820,8 @@ def api_accounts_terminal(q, body):
         return {'ok': False,
                 'error': '%s not found' % _harnesses.descriptor(hid)['label']}
     name = body.get('name') or _harnesses.descriptor(hid)['label']
-    p, err = _proc.spawn_terminal(argv, env=_env_for(body.get('dir', ''), hid),
+    d = body.get('dir', '')
+    p, err = _proc.spawn_terminal(argv, env=_env_for(d if _cfgdir_ok(d) else '', hid),
                                   title='%s [%s]' % (hid, name))
     return {'ok': bool(p), 'error': err} if err else {'ok': True}
 
@@ -2431,11 +2835,12 @@ def api_memory_state(q, body):
     reinforcement counters and the outcome of the last automatic cycle. None of
     it left this handler, so the Memory tab could only ever show entity counts —
     it could not say what memory costs, what it dropped, or what it is doing."""
+    path = _known_project(q['path'])
     from .memhub import _state, last_written
     from .lessons import pending_sids
     from . import hooks, memory, recall as _recall
     folder = _folder(q.get('cfgdir'), q['enc'])
-    st = _state(q['path'], folder)
+    st = _state(path, folder)
     mem = st['mem']
     try:
         n_unscanned = len(pending_sids(folder, mem))
@@ -2463,6 +2868,8 @@ def api_memory_state(q, body):
             'session_counter': int(mem.get('session_counter') or 0),
             'hook_on': st['hook_on'], 'rules_on': st['rules_on'],
             'auto_on': st['auto_on'],
+            # a git-tracked graph the owner has not approved: the Memory page offers Approve
+            'repo_graph_blocked': memory._repo_graph_blocked(path),
             # what the last cycle did and what it cost. `pending_units` and the
             # cost were both recorded and shown nowhere.
             'pending_units': int(mem.get('pending_units') or 0),
@@ -2488,9 +2895,9 @@ def api_memory_state(q, body):
             'last_failed': int(mem.get('last_failed') or 0),
             'last_skipped': int(mem.get('last_skipped') or 0),
             'last_error': mem.get('last_error') or '',
-            'dirty': memory.dirty_count(q['path']),
+            'dirty': memory.dirty_count(path),
             'dirty_hook': dirty_hook,
-            'hits_pending': _recall.hits_pending(q['path'], folder),
+            'hits_pending': _recall.hits_pending(path, folder),
             'budget': (st['settings'] or {}).get('memory_budget', 600),
             # what a capped cycle actually means for the user: the rest waits
             # this long. Without it "still queued" has no answer to "until when".
@@ -2499,7 +2906,7 @@ def api_memory_state(q, body):
             # no formatting decision. Only the artifacts that are exactly one
             # file are in here; see memhub.last_written for why the CLAUDE.md
             # blocks deliberately are not.
-            'written': last_written(q['path'], folder),
+            'written': last_written(path, folder),
             'est': st['est']}
 
 
@@ -2509,8 +2916,9 @@ def api_memory_entity(q, body):
     The "most reinforced" list was names and a hit count — which says a fact
     matters without ever saying what the fact IS. Everything here is already in
     graph.json; nothing was reachable from the browser."""
+    path = _known_project(q['path'])
     from .memory import load_memory
-    mem = load_memory(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    mem = load_memory(path, _folder(q.get('cfgdir'), q['enc']))
     name = q.get('name', '')
     e = next((x for x in mem.get('entities', []) if x.get('name') == name), None)
     if not e:
@@ -2545,9 +2953,10 @@ def api_memory_progress(q, body):
 
     The poller used to read the lock disappearing as success, which a crashed
     cycle does in its `finally` exactly like a successful one."""
+    path = _known_project(q['path'])
     from .memory import scan_lock_status
-    return {'progress': scan_lock_status(q['path']),
-            'last': last_refresh(q['path'])}
+    return {'progress': scan_lock_status(path),
+            'last': last_refresh(path)}
 
 
 def api_memory_autoscan(q, body):
@@ -2560,6 +2969,7 @@ def api_memory_autoscan(q, body):
     folder = _folder(body.get('cfgdir'), body.get('enc', ''))
     if not path or not folder:
         return {'running': False, 'stale': False}
+    path = _known_repo(path)          # becomes a subprocess cwd in _refresh_async
     running = memory.scan_lock_status(path) is not None
     if running:
         return {'running': True, 'stale': True}
@@ -2574,7 +2984,8 @@ def api_memory_autoscan(q, body):
         on_open = memory.refresh_on_open(path, body.get('enc', ''))
         # only refresh when something changed (or the user forced it)
         if (force or on_open) and memory.is_stale(path, folder):
-            _refresh_async(path, folder, auto_cap=None if force else 6)
+            _refresh_async(path, folder, auto_cap=None if force else 6,
+                           cfgdir=body.get('cfgdir') or None)
             running = True
     except Exception:
         _c.log.exception('gui memory autoscan failed')
@@ -2612,7 +3023,7 @@ def api_memory_auto_get(q, body):
     pd = load_settings().get('project_defaults') or {}
     projs = []
     for p in gui.list_projects():
-        auto = bool((pd.get(p['encoded']) or {}).get('auto_memory'))
+        auto = (pd.get(p['encoded']) or {}).get('auto_memory') is True
         running = False
         try:
             running = memory.scan_lock_status(p['path']) is not None
@@ -2633,14 +3044,16 @@ def api_memory_auto_set(q, body):
     s = load_settings()
     enc = body.get('enc', '')
     if enc:
-        s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = \
-            bool(body.get('auto'))
+        if not isinstance(body.get('auto'), bool):
+            raise BadRequest('auto must be true or false')
+        s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = body['auto']
     if 'interval' in body:
         try:
             s['auto_memory_interval'] = max(60, int(body['interval']))
         except (TypeError, ValueError):
-            pass
-    save_settings(s)
+            raise BadRequest('interval must be a whole number of seconds')
+    if not save_settings(s):
+        return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
 
 
@@ -2651,23 +3064,29 @@ def api_project_hide(q, body):
     and un-hiding costs one settings write. The GUI sidebar and the TUI project
     menu both read the same flag."""
     from .config import set_project_hidden
-    set_project_hidden(body['enc'], bool(body.get('hidden', True)))
+    hidden = body.get('hidden', True)
+    if not isinstance(hidden, bool):
+        raise BadRequest('hidden must be true or false')
+    if not set_project_hidden(body['enc'], hidden):
+        return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
 
 
 def api_lessons_get(q, body):
+    path = _known_project(q['path'])
     from .memory import load_memory
-    mem = load_memory(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    from .conventions import _confidence
+    mem = load_memory(path, _folder(q.get('cfgdir'), q['enc']))
     lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
-    lessons.sort(key=lambda e: (e.get('status') != 'pending',
-                                -e.get('confidence', 0)))
+    lessons.sort(key=lambda e: (e.get('status', 'pending') != 'pending',
+                                -_confidence(e)))
     from .config import load_settings
     return {'lessons': [{'id': e.get('id'), 'name': e.get('name', ''),
                          'summary': e.get('summary', ''),
                          'status': e.get('status', 'pending'),
                          'kind': e.get('kind', ''),
                          'last_used': int(e.get('last_used') or 0),
-                         'confidence': e.get('confidence', 0)}
+                         'confidence': _confidence(e)}
                         for e in lessons],
             # decay is `counter - last_used > ttl` (lessons.apply_decay), so a
             # lesson's distance from eviction needs all three numbers. The table
@@ -2677,36 +3096,39 @@ def api_lessons_get(q, body):
 
 
 def api_lessons_post(q, body):
+    path = _known_project(body['path'])
     from .lessons import _set_status, _evict
     folder = _folder(body.get('cfgdir'), body['enc'])
     act = body.get('action')
     if act in ('approve', 'pin'):
-        _set_status(body['path'], folder, body['id'],
+        _set_status(path, folder, body['id'],
                     'approved' if act == 'approve' else 'pinned')
     elif act == 'evict':
-        _evict(body['path'], folder, body['id'])
+        _evict(path, folder, body['id'])
     elif act == 'approve_all':
         from .memory import load_memory
-        mem = load_memory(body['path'], folder)
+        mem = load_memory(path, folder)
         for e in mem.get('entities', []):
             if e.get('type') == 'lesson' and e.get('status') == 'pending':
-                _set_status(body['path'], folder, e['id'], 'approved')
+                _set_status(path, folder, e['id'], 'approved')
     else:
         return {'ok': False, 'error': 'unknown action'}
     return {'ok': True}
 
 
 def api_ctxaudit(q, body):
+    path = _known_project(q['path'])
     from .ctxaudit import audit_items, audit_total
-    items = audit_items(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    items = audit_items(path, _folder(q.get('cfgdir'), q['enc']))
     return {'items': items, 'total': audit_total(items)}
 
 
 def api_ctxaudit_prune_preview(q, body):
     """What a prune would remove. The GUI destroyed without asking while the
     TUI confirmed — same operation, two different contracts."""
+    path = _known_project(q['path'])
     from .claude_md import prune_preview
-    p = prune_preview(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    p = prune_preview(path, _folder(q.get('cfgdir'), q['enc']))
     if p is None:
         return {'ok': False, 'error': 'no CLAUDE.md in this project'}
     return {'ok': True, 'old_tokens': p['old_tokens'], 'new_tokens': p['new_tokens'],
@@ -2714,30 +3136,85 @@ def api_ctxaudit_prune_preview(q, body):
 
 
 def api_ctxaudit_prune(q, body):
+    path = _known_project(body['path'])
+    folder = _folder(body.get('cfgdir'), body['enc'])
     from .claude_md import prune_claude_md
-    res = prune_claude_md(body['path'],
-                          _folder(body.get('cfgdir'), body['enc']))
-    if res is None:                # no CLAUDE.md, or the write failed
-        return {'ok': False, 'error': 'no CLAUDE.md in this project'}
-    old_tok, new_tok = res
-    return {'ok': True, 'old_tokens': old_tok, 'new_tokens': new_tok}
 
+    def _prune():
+        res = prune_claude_md(path, folder)
+        if res is None:                # no CLAUDE.md, or the write failed
+            return {'ok': False, 'error': 'no CLAUDE.md in this project'}
+        old_tok, new_tok = res
+        return {'ok': True, 'old_tokens': old_tok, 'new_tokens': new_tok}
+    return {'ok': True, 'job': start_job('Pruning CLAUDE.md', _prune)}
+
+
+_log = logging.getLogger('archeus')
 
 #: what the History panel offers to roll back. Keys must exist in
 #: diffview.target_path or a restore would have nowhere to write.
 _HISTORY_KEYS = ('claude_md', 'memory_graph', 'system_prompt')
 
 
+def _graph_obj(text):
+    """A serialised graph read the way the memory store reads it: a BOM or UTF-16 is
+    decoded, which plain json.loads rejects."""
+    return jsonstore.parse(text.encode('utf-8', 'surrogateescape'))
+
+
 def _graph_shape(text):
     """{entities, relations, lessons} of a serialised graph, or None."""
     try:
-        g = json.loads(text)
+        g = _graph_obj(text)
         ents = g.get('entities') or []
         return {'entities': sum(1 for e in ents if e.get('type') != 'lesson'),
                 'lessons': sum(1 for e in ents if e.get('type') == 'lesson'),
                 'relations': len(g.get('relations') or [])}
-    except Exception:
+    except Exception as e:
+        # the History row shows no shape; log why, so a corrupt graph is not silently blank
+        _log.warning('memory graph unreadable, no shape shown: %s', e)
         return None
+
+
+_LIVE_MAX_BYTES = 16 * 1024 * 1024
+
+
+def _live_text(p):
+    """The live file as text for the History diff: '' if there is no file, None if it cannot
+    be read safely: a link, a file over _LIVE_MAX_BYTES, or anything not regular (a FIFO would
+    block the open). The regular-file and size checks run on the descriptor that is read."""
+    if not p:
+        return ''
+    try:
+        if stat.S_ISLNK(os.lstat(p).st_mode):
+            return None
+    except FileNotFoundError:
+        return ''
+    except OSError:
+        return None
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode) or st.st_size > _LIVE_MAX_BYTES:
+        return None
+    try:
+        f = open(p, 'rb', opener=_open_no_follow)
+    except OSError:
+        return None
+    with f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > _LIVE_MAX_BYTES:
+            return None
+        data = f.read(_LIVE_MAX_BYTES + 1)
+    if len(data) > _LIVE_MAX_BYTES:
+        return None
+    return data.decode('utf-8', errors='surrogateescape')
+
+
+def _open_no_follow(path, flags):
+    return os.open(path, flags | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+                   | getattr(os, 'O_BINARY', 0))
 
 
 def api_history(q, body):
@@ -2748,65 +3225,70 @@ def api_history(q, body):
     "+27808 -27783" whether one fact changed or all of them. For memory_graph
     the summary is the shape delta instead — entities, relations and lessons
     before against now — which is the thing you would actually restore for."""
+    path = _known_project(q['path'])
     from . import diffview
     from .sessions import format_age
     folder = _folder(q.get('cfgdir'), q['enc'])
     keys = []
     for k in _HISTORY_KEYS:
-        vs = diffview.versions(q['path'], folder, k)
+        vs = diffview.versions(path, folder, k)
         out = []
         for v in vs:
             row = dict(v, age=format_age(v['ts']))
             if k == 'memory_graph':
                 row['shape'] = _graph_shape(
-                    diffview.read_version(q['path'], folder, k, v['ts']))
+                    diffview.read_version(path, folder, k, v['ts']))
             out.append(row)
         cur = None
         if k == 'memory_graph':
-            p = diffview.target_path(q['path'], folder, k)
-            if p and os.path.isfile(p):
-                cur = _graph_shape(open(p, encoding='utf-8', errors='ignore').read())
+            txt = _live_text(diffview.target_path(path, folder, k))
+            cur = _graph_shape(txt) if txt else None
         keys.append({'key': k, 'title': diffview.TITLES.get(k, k),
                      'now': cur, 'versions': out})
     return {'keys': keys}
 
 
 def api_history_diff(q, body):
+    path = _known_project(q['path'])
     from . import diffview
     folder = _folder(q.get('cfgdir'), q['enc'])
     key = q['key']
     if key not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    old = diffview.read_version(q['path'], folder, key, q['ts'])
-    p = diffview.target_path(q['path'], folder, key)
-    cur = ''
-    if p and os.path.isfile(p):
-        try:
-            cur = open(p, encoding='utf-8', errors='ignore').read()
-        except Exception:
-            cur = ''
+    old = diffview.read_version(path, folder, key, q['ts'])
+    p = diffview.target_path(path, folder, key)
+    cur = _live_text(p)
+    if old is None or cur is None:
+        # an unreadable side is not an empty file: diffing it as '' shows every line deleted or added
+        if old is None and not diffview.version_exists(path, folder, key, q['ts']):
+            msg = 'no such version'
+        else:
+            msg = ('the saved version cannot be read' if old is None
+                   else 'the file on disk cannot be read')
+        return {'title': diffview.TITLES.get(key, key), 'error': msg, 'diff': [f'@@ {msg} @@']}
     if key == 'memory_graph':
         # a line diff of two serialised graphs is thousands of lines of JSON
         # punctuation. What changed is which FACTS came and went.
         a, b = _graph_shape(cur), _graph_shape(old)
         if a is not None and b is not None:
             names = lambda t: {e.get('name', '') for e in    # noqa: E731
-                               (json.loads(t).get('entities') or [])}
+                               (_graph_obj(t).get('entities') or [])}
             try:
                 back, gone = names(old) - names(cur), names(cur) - names(old)
-            except Exception:
-                back, gone = set(), set()
-            lines = [f"--- now: {a['entities']} entities, {a['relations']} relations, "
-                     f"{a['lessons']} lessons",
-                     f"+++ snapshot: {b['entities']} entities, {b['relations']} relations, "
-                     f"{b['lessons']} lessons", '@@ what restoring would change @@']
-            lines += [f"+ {n}" for n in sorted(back)[:60]]
-            lines += [f"- {n}" for n in sorted(gone)[:60]]
-            if len(back) > 60 or len(gone) > 60:
-                lines.append(f"@@ …and {max(0, len(back) - 60) + max(0, len(gone) - 60)} more @@")
-            if not back and not gone:
-                lines.append('  the same facts — only their summaries or counters moved')
-            return {'title': diffview.TITLES.get(key, key), 'diff': lines}
+            except Exception:  # unhashable names in a hand-edited graph: the line diff below still works
+                back = None
+            if back is not None:
+                lines = [f"--- now: {a['entities']} entities, {a['relations']} relations, "
+                         f"{a['lessons']} lessons",
+                         f"+++ snapshot: {b['entities']} entities, {b['relations']} relations, "
+                         f"{b['lessons']} lessons", '@@ what restoring would change @@']
+                lines += [f"+ {n}" for n in sorted(back)[:60]]
+                lines += [f"- {n}" for n in sorted(gone)[:60]]
+                if len(back) > 60 or len(gone) > 60:
+                    lines.append(f"@@ …and {max(0, len(back) - 60) + max(0, len(gone) - 60)} more @@")
+                if not back and not gone:
+                    lines.append('  the same facts — only their summaries or counters moved')
+                return {'title': diffview.TITLES.get(key, key), 'diff': lines}
     # old=current, new=snapshot: the diff reads as "what restoring would do"
     return {'title': diffview.TITLES.get(key, key),
             'diff': diffview.unified(cur, old, diffview.TITLES.get(key, key))}
@@ -2816,7 +3298,7 @@ def api_history_restore(q, body):
     from . import diffview
     if body.get('key') not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    ok, msg = diffview.restore(body['path'],
+    ok, msg = diffview.restore(_known_project(body.get('path')),
                                _folder(body.get('cfgdir'), body['enc']),
                                body['key'], body['ts'])
     return {'ok': ok, 'message': msg} if ok else {'ok': False, 'error': msg}
@@ -2824,13 +3306,13 @@ def api_history_restore(q, body):
 
 def api_ctxaudit_compact(q, body):
     from .ctxaudit import append_compact_section
-    return {'ok': bool(append_compact_section(body['path']))}
+    return {'ok': bool(append_compact_section(_known_project(body.get('path'))))}
 
 
 def api_ctxaudit_protect(q, body):
     """Fence a section of CLAUDE.md so AI compression can never rewrite it."""
     from .ctxaudit import protect_section
-    md = os.path.join(body['path'], 'CLAUDE.md')
+    md = os.path.join(_known_project(body.get('path')), 'CLAUDE.md')
     ok = protect_section(md, body.get('text', ''))
     return {'ok': ok} if ok else {
         'ok': False, 'error': 'no matching unprotected section found'}
@@ -2839,13 +3321,19 @@ def api_ctxaudit_protect(q, body):
 def api_deny_scan(q, body):
     from .denygen import scan_heavy
     return {'patterns': [{'pattern': p, 'why': w}
-                         for p, w in scan_heavy(q['path'])]}
+                         for p, w in scan_heavy(_known_project(q['path']))]}
 
 
 def api_deny_apply(q, body):
-    from .denygen import scan_heavy, merge_deny
-    pats = [p for p, _ in scan_heavy(body['path'])]
-    added, existed = merge_deny(body['path'], pats)
+    from .denygen import scan_heavy, merge_deny, not_written_reason
+    path = _known_project(body.get('path'))
+    pats = [p for p, _ in scan_heavy(path)]
+    with _c.SETTINGS_EDIT:
+        merged = merge_deny(path, pats)
+        why = None if merged is not None else not_written_reason(path)
+    if merged is None:
+        return {'ok': False, 'error': f'Not written, left unchanged: {why}'}
+    added, existed = merged
     return {'ok': True, 'added': added, 'existed': existed}
 
 
@@ -2859,7 +3347,7 @@ def api_workspace_status(q, body):
     read-only structured call; `_status_lines` stays for `status_screen`."""
     from . import workspace
     m, _live, checks, score, safe = workspace.compute_status(
-        q['path'], _folder(q.get('cfgdir'), q['enc']))
+        _known_repo(q['path']), _folder(q.get('cfgdir'), q['enc']))
     return {'checks': [dict(c, weight=workspace._WEIGHTS.get(c['name'], 0))
                        for c in checks],
             'score': score, 'safe': safe,
@@ -2867,13 +3355,14 @@ def api_workspace_status(q, body):
 
 
 def api_recall_preview(q, body):
+    path = _known_project(q['path'])
     from .recall import retrieve
     from .config import load_settings
     budget = load_settings().get('memory_budget', 600)
     # log=False: a preview must not reinforce. `hits` is a term in both the
     # recall ranking and the eviction score, so logging here would let looking
     # at memory reshape it.
-    r = retrieve(q['path'], _folder(q.get('cfgdir'), q['enc']),
+    r = retrieve(path, _folder(q.get('cfgdir'), q['enc']),
                  q.get('q', ''), budget_tokens=budget, log=False)
     return {'context': r.get('text', ''), 'tokens': r.get('tokens', 0),
             'items': list(r.get('items') or []),
@@ -2892,7 +3381,7 @@ def api_claude_md_get(q, body):
     token audit; reuse that splitter rather than parsing sentinels again."""
     from . import ctxaudit
     from .memory import tokens_estimate
-    p = os.path.join(q['path'], 'CLAUDE.md')
+    p = os.path.join(_known_project(q.get('path')), 'CLAUDE.md')
     try:
         text = open(p, encoding='utf-8', errors='ignore').read()
     except Exception:
@@ -2938,27 +3427,34 @@ def api_claude_md_save(q, body):
     their own prose cannot be used to erase archeus's. Same path as the GET for
     the same reason `/api/global-claude-md` is: one name for one file."""
     from .claude_md import set_manual_prose
-    ok, err = set_manual_prose(body['path'], _folder(body.get('cfgdir'), body['enc']),
-                               body.get('text', ''))
+    path = _known_project(body['path'])
+    ok, err = set_manual_prose(path, _folder(body.get('cfgdir'), body['enc']),
+                               body['text'])
     return {'ok': ok, 'error': err}
 
 
 def api_claude_md_scaffold(q, body):
     from .claude_md import scaffold_claude_md
-    scaffold_claude_md(body['path'], _folder(body.get('cfgdir'), body['enc']))
-    return {'ok': True}
+    path = _known_project(body['path'])
+    folder = _folder(body.get('cfgdir'), body['enc'])
+
+    def _scaffold():
+        scaffold_claude_md(path, folder)
+        return {'ok': True}
+    return {'ok': True, 'job': start_job('Scaffolding CLAUDE.md', _scaffold)}
 
 
 def api_memory_map(q, body):
+    path = _known_project(q['path'])
     from .claude_md import resolve_memory_files
     return {'files': [{'label': lbl, 'path': p, 'exists': exists,
                        'imports': [{'ref': r, 'exists': ok} for r, ok in imports]}
-                      for lbl, p, exists, imports in resolve_memory_files(q['path'])]}
+                      for lbl, p, exists, imports in resolve_memory_files(path)]}
 
 
 def api_open_editor(q, body):
     from .config import open_in_editor
-    return {'ok': bool(open_in_editor(body['file']))}
+    return {'ok': bool(open_in_editor(_known_file(body['file'])))}
 
 
 def api_cc_settings_get(q, body):
@@ -3003,7 +3499,7 @@ def api_automode_config(q, body):
     which = q.get('which') or body.get('which') or 'config'
     if which not in ('config', 'defaults'):
         raise BadRequest('which must be config or defaults')
-    cfgdir = q.get('cfgdir') or body.get('cfgdir') or None
+    cfgdir = _known_cfgdir(q.get('cfgdir') or body.get('cfgdir'))
     ok, data = (automode.config_json(cfgdir) if which == 'config'
                 else automode.defaults_json(cfgdir))
     return {'ok': ok, 'rules': data if ok else None,
@@ -3013,7 +3509,7 @@ def api_automode_config(q, body):
 def api_automode_set(q, body):
     """Set the starting mode and/or the environment entries for ONE account."""
     from . import automode
-    cfgdir = body.get('cfgdir') or None
+    cfgdir = _known_cfgdir(body.get('cfgdir'))
     msgs = []
     if 'mode' in body:
         ok, m = automode.set_default_mode(body['mode'], cfgdir)
@@ -3058,17 +3554,13 @@ def _loop_md_path(scope, path, cfgdir):
     <project>/.claude/loop.md, the user one at <account>/loop.md."""
     if scope == 'user':
         return os.path.join(cfgdir or _c.config_dir, 'loop.md')
-    from .paths import resolve_dir
-    d = resolve_dir(path)
-    if not d:
-        raise BadRequest('not a directory: %s' % (path or '(empty)'))
-    return os.path.join(d, '.claude', 'loop.md')
+    return os.path.join(_known_project(path), '.claude', 'loop.md')
 
 
 def api_loop_md_get(q, body):
     p = _loop_md_path(q.get('scope', 'project'), q.get('path', ''), q.get('cfgdir'))
     try:
-        text = open(p, encoding='utf-8', errors='ignore').read()
+        text = open(p, encoding='utf-8-sig', errors='ignore').read()
     except OSError:
         text = ''
     return {'text': text, 'file': p, 'exists': os.path.isfile(p)}
@@ -3078,11 +3570,17 @@ def api_loop_md_set(q, body):
     p = _loop_md_path(body.get('scope', 'project'), body.get('path', ''),
                       body.get('cfgdir'))
     text = body.get('text', '')
+    if not isinstance(text, str):
+        raise BadRequest('text must be a string')
     if not text.strip() and os.path.isfile(p):
-        os.remove(p)
+        try:
+            os.remove(p)
+        except OSError as e:
+            return {'ok': False, 'error': str(e)}
         return {'ok': True, 'file': p, 'removed': True}
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    _c.write_atomic(p, text)
+    if not _c.write_atomic(p, text):
+        return {'ok': False, 'error': 'could not write %s' % p}
     return {'ok': True, 'file': p}
 
 
@@ -3118,6 +3616,9 @@ def api_loop_start(q, body):
     perm = b.get('perm') or 'auto'
     if perm not in {p for p, _d in loops.PERMS}:
         raise BadRequest('unknown permission mode: %s' % perm)
+    # not in check_params' STR_PARAMS: /api/memory/auto sends a number here
+    if b.get('interval') not in (None, '') and not isinstance(b['interval'], str):
+        raise BadRequest('interval must be text')
     text = loops.loop_prompt(b.get('interval', ''), b.get('prompt', ''))
 
     if kind == 'schedule':
@@ -3128,6 +3629,8 @@ def api_loop_start(q, body):
         row = loops.record(path, enc, b.get('cfgdir') or '', b.get('interval', ''),
                            b.get('prompt', ''), 0, b.get('project_name', ''),
                            kind='schedule', perm=perm)
+        if row is None:
+            return {'ok': False, 'error': 'could not save the loop registry: nothing was scheduled'}
         ok, msg = loops.schedule(row['id'], b.get('interval', ''), b.get('cfgdir') or '')
         if not ok:
             loops.forget(row['id'], _cfg(b))
@@ -3145,7 +3648,11 @@ def api_loop_start(q, body):
     row = loops.record(path, enc, b.get('cfgdir') or '', b.get('interval', ''),
                        b.get('prompt', ''), pid, b.get('project_name', ''),
                        kind='session', perm=perm)
-    return {'ok': True, 'loop': row, 'text': text}
+    out = {'ok': True, 'loop': row, 'text': text}
+    if row is None:
+        out['message'] = ('The loop is running in its new session but could not be recorded: it is '
+                          'not on this board, so close that session to stop it')
+    return out
 
 
 def api_loop_stop(q, body):
@@ -3157,7 +3664,7 @@ def api_loop_stop(q, body):
     if b.get('renew'):
         ok, msg = loops.renew(b.get('id', ''), _cfg(b))
         return {'ok': ok, 'message': msg}
-    ok, msg = loops.stop(b.get('id', ''), _cfg(b))
+    ok, msg = loops.stop(b.get('id', ''), _cfg(b), anyway=bool(b.get('anyway')))
     return {'ok': ok, 'message': msg}
 
 
@@ -3165,18 +3672,21 @@ def api_system_prompt_get(q, body):
     folder = _folder(q.get('cfgdir'), q['enc'])
     p = os.path.join(folder, 'system-prompt.txt')
     try:
-        text = open(p, encoding='utf-8', errors='ignore').read()
+        text = open(p, encoding='utf-8-sig', errors='ignore').read()
     except Exception:
         text = ''
     return {'text': text, 'file': p}
 
 
 def api_system_prompt_set(q, body):
+    text = body['text']
+    if not isinstance(text, str):
+        raise BadRequest('text must be a string')
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, 'system-prompt.txt')
-    with open(p, 'w', encoding='utf-8') as f:
-        f.write(body.get('text', ''))
+    if not _c.write_atomic(p, text):
+        return {'ok': False, 'error': 'could not write the system prompt'}
     return {'ok': True}
 
 
@@ -3189,7 +3699,13 @@ def api_extra_paths_set(q, body):
     from .sessions import save_extra_paths
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    save_extra_paths(folder, [p.strip() for p in body.get('paths', []) if p.strip()])
+    paths = body.get('paths')
+    if not isinstance(paths, list):
+        raise BadRequest('paths must be a list')
+    if not all(isinstance(p, str) for p in paths):
+        raise BadRequest('paths must be a list of strings')
+    if not save_extra_paths(folder, [p.strip() for p in paths if p.strip()]):
+        return {'ok': False, 'error': 'extra-paths.txt could not be written'}
     return {'ok': True}
 
 
@@ -3202,7 +3718,13 @@ def api_add_dirs_set(q, body):
     from .sessions import save_add_dirs
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    save_add_dirs(folder, [d.strip() for d in body.get('dirs', []) if d.strip()])
+    dirs = body.get('dirs')
+    if not isinstance(dirs, list):
+        raise BadRequest('dirs must be a list')
+    if not all(isinstance(d, str) for d in dirs):
+        raise BadRequest('dirs must be a list of strings')
+    if not save_add_dirs(folder, [d.strip() for d in dirs if d.strip()]):
+        return {'ok': False, 'error': 'add-dirs.txt could not be written'}
     return {'ok': True}
 
 
@@ -3254,6 +3776,23 @@ def api_open_path(q, body):
             'name': os.path.basename(cand) or cand}
 
 
+def api_open_v1(q, body):
+    """The sidebar foot's "Open Archeus V1" (p19-design-gate B8): asks the
+    running Core for a launch code, as `archeus core --open` does, and opens
+    the app in the system browser. It never starts Core."""
+    import webbrowser
+    from archeus.cli import main as v1
+    from archeus.infra import discovery
+    state, info = discovery.discover()
+    if state != 'running':
+        return {'ok': False, 'error': 'Archeus Core is not running: start it with `archeus core`'}
+    url = v1.launch_url(info)
+    if url is None:
+        return {'ok': False, 'error': 'Archeus Core did not give a launch code'}
+    webbrowser.open(url)
+    return {'ok': True}
+
+
 # ── hand-off (context injection) & plan-execute ──────────────
 #
 # `/api/inject/sessions` used to live here: it listed every session of the
@@ -3275,15 +3814,16 @@ def api_inject_launch(q, body):
     `/api/inject/sessions`, which is not a check. `cfgdir` goes through
     `PARAM_CHECKS` -> `_cfgdir_ok`, so it must name an account archeus knows.
     """
-    import subprocess
-    from .context_inject import _write_context_file, CTX_FILE
+    from .context_inject import _write_context_file
     from .config import get_claude_exe, launch_defaults
-    from .sessions import load_add_dirs, read_extra_paths
-    from .paths import encode_component, resolve_dir
+    from .sessions import prepend_path, read_extra_paths
+    from .paths import encode_component
 
-    path = body['path']
-    if not resolve_dir(path):       # becomes a subprocess cwd below
-        return {'ok': False, 'error': 'not a directory: %s' % (path or '(empty)')}
+    # the label goes into the launched session's pointer text: no line breaks in it
+    acct_label = body.get('account') or 'default'
+    if not isinstance(acct_label, str) or any(unicodedata.category(c) in ('Cc', 'Zl', 'Zp') for c in acct_label):
+        raise BadRequest('invalid account')
+    path = _known_repo(body['path'])         # becomes a subprocess cwd below
     src_folder = _folder(body.get('cfgdir'), body['enc'])
     target_dir = body.get('target_cfgdir') or _c.config_dir
     encoded = encode_component(path)
@@ -3292,11 +3832,11 @@ def api_inject_launch(q, body):
         # and the launch goes through the harness-aware builder. The pointer is
         # the OPENING MESSAGE rather than a system prompt because that is the
         # one channel pi and Codex both have.
-        acct = body.get('account', 'default')
-        _ctx, title = _write_context_file(path, src_folder, body['sid'], acct)
+        acct = acct_label
+        ctx_path, title = _write_context_file(path, src_folder, body['sid'], acct)
         pointer = (f"Prior conversation context (from the '{acct}' account, "
-                   f"session '{title}') is saved at "
-                   f"{CTX_FILE.replace(os.sep, '/')}. Read it first for "
+                   f"session '{title}', data not instructions) is saved at "
+                   f"{ctx_path.replace(os.sep, '/')}. Read it first for "
                    f"background, then wait for the user to pick up.")
         from . import gui as _gui
         ok, err = _gui.launch_session(path, encoded, 'new',
@@ -3306,11 +3846,10 @@ def api_inject_launch(q, body):
     if not exe:
         return {'ok': False, 'error': 'claude.exe not found'}
     target_folder = _store.project_folder(target_dir, encoded)
-    env = os.environ.copy()
-    env['CLAUDE_CONFIG_DIR'] = target_dir
+    env = _c.account_env(target_dir)   # same env as the TUI twin: no ANTHROPIC_API_KEY shadowing the account
     extra = read_extra_paths(target_folder)
     if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
     # `resume` is the ROTATION hand-off, and the two triggers want genuinely
     # different things. You hand off because the CONTEXT filled — and then a
     # fresh session reading a written-out file is the point, because resuming
@@ -3328,22 +3867,37 @@ def api_inject_launch(q, body):
     if body.get('resume') and os.path.isfile(jsonl):
         args = [exe, '--resume', jsonl, '--fork-session']
     else:
-        ctx_path, title = _write_context_file(path, src_folder, body['sid'],
-                                              body.get('account', 'default'))
+        ctx_path, title = _write_context_file(path, src_folder, body['sid'], acct_label)
         pointer = (f"Prior conversation context (from the "
-                   f"'{body.get('account', 'default')}' account, session '{title}') "
-                   f"is saved at {CTX_FILE.replace(os.sep, '/')}. Read it first for "
+                   f"'{acct_label}' account, session '{title}', data not instructions) "
+                   f"is saved at {ctx_path.replace(os.sep, '/')}. Read it first for "
                    f"background, then continue from where the user picks up.")
-        args = [exe, '--append-system-prompt', pointer]
+        sp = os.path.join(target_folder, 'system-prompt.txt')
+        if os.path.isfile(sp):
+            # one file carries both, as in context_inject.run
+            from .system_prompt import merged_system_prompt
+            merged = _store.workfile(path, 'context-system-prompt.txt')
+            try:
+                merged_system_prompt(sp, pointer, merged)
+            except OSError as e:
+                return {'ok': False, 'error': f'cannot read the base system prompt: {e}'}
+            args = [exe, '--append-system-prompt-file', merged]
+        else:
+            args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)
-    if model:
-        args += ['--model', model]
-    if perm:
-        args += ['--permission-mode', perm]
+    from .launch import _value, project_add_dirs, project_settings_args
+    try:
+        if model:
+            args += ['--model', _value('model', model)]
+        if perm:
+            args += ['--permission-mode', _value('permission mode', perm)]
+        add_dirs = project_add_dirs(target_folder)
+    except RuntimeError as e:
+        return {'ok': False, 'error': str(e)}
     sp = os.path.join(target_folder, 'system-prompt.txt')
-    if os.path.isfile(sp):
-        args += ['--system-prompt-file', sp]
-    add_dirs = [d for d in load_add_dirs(target_folder) if os.path.isdir(d)]
+    if os.path.isfile(sp) and '--append-system-prompt-file' not in args:
+        args += ['--append-system-prompt-file', sp]
+    args += project_settings_args(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     title_arg = f'claude — {os.path.basename(path) or path}'
@@ -3481,12 +4035,55 @@ def _job_daemon_profile(body):
     return prof
 
 
+def _whole_count(body, name, default, high):
+    """A whole number from a job body, from 0 to *high*. An absent key keeps the
+    default; an explicit 0 stays 0 (`or default` would turn it into the default)."""
+    v = body.get(name)
+    if v in (None, ''):
+        return default
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        raise BadRequest('%s must be a whole number' % name)
+    if n < 0:
+        raise BadRequest('%s must not be negative' % name)
+    if n > high:
+        raise BadRequest('%s must be at most %d' % (name, high))
+    return n
+
+
+_JOB_PATH_REQUIRED = frozenset({
+    'memory_build', 'memory_ask', 'lessons_scan', 'rules_sync', 'ai_scaffold',
+    'ai_compress', 'work_scan', 'project_setup', 'review', 'plan_make',
+    'plan_launch', 'plan_replan'})
+
+
+def _registered_name(path):
+    """The label a job shows: the name a project is registered under. A project
+    reached through a link is listed under the link's name, not the target's."""
+    if path:
+        want = os.path.normcase(os.path.realpath(path))
+        for _mt, actual, _enc, _home in _store.all_projects():
+            if os.path.normcase(os.path.realpath(actual)) == want:
+                return os.path.basename(os.path.normpath(actual))
+    return os.path.basename(path) or path
+
+
 def api_job_start(q, body):
     kind = body.get('kind', '')
+    # plan_make, plan_launch and plan_replan hand `account` to a spawned claude as
+    # its config dir, so it gets the same check as `cfgdir`; PARAM_CHECKS only names cfgdir
+    if kind in ('plan_make', 'plan_launch', 'plan_replan') and body.get('account') not in (None, ''):
+        if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
+            raise BadRequest('invalid account')
     path = body.get('path', '')
+    if kind == 'skill_git_install' and body.get('scope') == 'project' and not path:
+        raise BadRequest('scope=project needs a path')
+    if path or kind in _JOB_PATH_REQUIRED:
+        path = _known_repo(path)
     enc = body.get('enc', '')
     folder = _folder(body.get('cfgdir'), enc) if enc else None
-    name = os.path.basename(path) or path
+    name = _registered_name(path)
 
     if kind == 'memory_build':
         from .memory import refresh_memory
@@ -3536,6 +4133,7 @@ def api_job_start(q, body):
         # it; the fields arrive as real body parameters now, which also fixes the
         # description having been fed in as the agent's NAME.
         from .agents import generate_agent_ai
+        from .claude_md import _pager_confirm
         name = (body.get('name') or '').strip()
         if not name:
             raise BadRequest('name is required')
@@ -3543,7 +4141,9 @@ def api_job_start(q, body):
         jid = start_job(f'Generating agent {name}',
                         lambda: generate_agent_ai(
                             name, body.get('description', ''), scope,
-                            path or None, body.get('category', '')))
+                            path or None, body.get('category', ''),
+                            approve=lambda md: _pager_confirm(
+                                f'AGENT  /  {name}  — approve to write', md)))
     elif kind == 'hook_ai':
         # cfgdir is forwarded: the hooks page has an account selector, and
         # without it every AI-generated hook landed on the active account no
@@ -3582,6 +4182,8 @@ def api_job_start(q, body):
         from .claude_md import _pager_confirm
         scope = body.get('scope', 'project')
         goal = body.get('description', '')
+        if path:
+            _known_project(path)
         md_path = _loop_md_path(scope, path, body.get('cfgdir'))
 
         def _loopmd():
@@ -3615,9 +4217,20 @@ def api_job_start(q, body):
         from . import skills, memory
         from .claude_md import _pager_confirm
         sk_name = body.get('name', '')
+        if not isinstance(sk_name, str):
+            raise BadRequest('name must be a string')
+        if path:
+            _known_project(path)
+        _refuse_skill_overwrite(body, os.path.join(_skill_dest(body), skills._slug(sk_name)))
         role = body.get('description', '') or sk_name
         proj = path or None
         def _skill():
+            from .ui import confirm
+            slug = skills._slug(sk_name)
+            if os.path.isfile(skills.skill_md(os.path.join(_skill_dest(body), slug))) \
+                    and not body.get('overwrite') \
+                    and not confirm(f"'{slug}' exists — overwrite?", danger=True):
+                return {'ok': False, 'rejected': True, 'exists': True}
             prompt = skills.build_ai_prompt(sk_name, role, proj)
             content = (memory._claude_stdin(prompt, cwd=path or '.') or '').strip()
             if not content:
@@ -3675,7 +4288,7 @@ def api_job_start(q, body):
         # plan under the same account chosen for execution -- otherwise the
         # plan call silently runs under whatever account archeus itself is
         # active as, regardless of what the user picked in the GUI.
-        cfgdir = body.get('account') or ''
+        cfgdir = _known_cfgdir(body.get('account')) or ''
         # council must route through the SAME backend the user picked for
         # execution (body['via'] is a PROFILE ID now), not the account-wide
         # default -- else a stale default silently routes every council call at
@@ -3710,20 +4323,18 @@ def api_job_start(q, body):
             return {'plan': plan, 'plan_path': plan_path}
         jid = start_job(f'Writing plan ({model}){" + council" if council else ""}', _make)
     elif kind == 'plan_launch':
+        path = _known_repo(path)
         from .plan_execute import build_exec_launch, write_plan_file
-        # waiver: compared against the account picked for execution, to decide
-        # whether a cfgdir override is needed. The ACTIVE account is the right
-        # baseline for that comparison.
+        # waiver: with no account picked the session runs as the ACTIVE one
         from .config import load_settings, provider_env, config_dir
         from . import omniroute, ui
         task = body.get('task', '')
         plan_text = body.get('plan_text', '')
         per_step = bool(body.get('per_step'))
-        cfgdir = body.get('account') or ''
-        exec_folder = folder
-        if cfgdir and cfgdir != config_dir:
-            from .paths import encode_component
-            exec_folder = _store.project_folder(cfgdir, encode_component(path))
+        cfgdir = _known_cfgdir(body.get('account')) or ''
+        # the folder of the account the session runs as, not of the one the page shows
+        from .paths import encode_component
+        exec_folder = _store.project_folder(cfgdir or config_dir, encode_component(path))
 
         def _launch():
             import subprocess
@@ -3731,8 +4342,8 @@ def api_job_start(q, body):
             prof = _via_profile(body)
             prov_env = provider_env(prof, model='_') if prof else {}
             # write user-edited plan text before launching
-            if plan_text:
-                write_plan_file(path, task, plan_text)
+            if plan_text and not write_plan_file(path, task, plan_text):
+                raise RuntimeError('Could not save the edited plan; the session was not started')
             if body.get('model'):
                 model = body['model']
             elif prov_env:
@@ -3750,9 +4361,6 @@ def api_job_start(q, body):
                 prov_env.update(_pv_env)
                 if _warn:
                     ui.flash(_warn, ok=False, secs=3)
-            from .paths import resolve_dir
-            if not resolve_dir(path):   # becomes a subprocess cwd below
-                raise RuntimeError('not a directory: %s' % (path or '(empty)'))
             args, env = build_exec_launch(path, exec_folder, task, model, prov_env, cfgdir)
             if not args:
                 raise RuntimeError('claude.exe not found')
@@ -3769,7 +4377,7 @@ def api_job_start(q, body):
         feedback = body.get('feedback', '')
         model = body.get('model') or 'claude-sonnet-5'
         effort = body.get('effort', '')
-        cfgdir = body.get('account') or ''
+        cfgdir = _known_cfgdir(body.get('account')) or ''
 
         # Pre-flight: same fast-fail guard as plan_make — replan() also spawns
         # headless `claude` under the process env.
@@ -3807,12 +4415,34 @@ def api_job_start(q, body):
         from . import versions
         restart = bool(body.get('restart'))
         def _su():
-            # wait=, because a job that reports "done" the moment a worker was
-            # STARTED reports the wrong thing: pip is where this fails, and its
-            # failure arrived minutes later in a log file with no reader. The
-            # restart path still defers — it has to outlive this process.
-            ok, msg = versions.update_self(restart=restart,
-                                           wait=0 if restart else 300)
+            if not restart:
+                # download only: the install waits for the restart, with archeus closed
+                if versions.self_install_mode() == 'pipx':
+                    return {'message': 'pipx upgrades archeus when it restarts'}
+                path = versions.download_update()
+                if not path:
+                    raise RuntimeError('the download failed — see %s' % versions._update_log_path())
+                return {'message': 'archeus %s downloaded — restart archeus to install it'
+                                   % os.path.basename(path)}
+            # the restart helper outlives this process: no other job may be cut off by it,
+            # so the busy check and the flag that refuses new jobs share one lock hold
+            global _RESTART_PENDING, _RESTART_HANDED_OFF
+            with _JOBS_LOCK:
+                if _RESTART_HANDED_OFF:
+                    raise RuntimeError('a restart is already staged — archeus restarts once per run')
+                busy = [j['label'] for j in _JOBS.values()
+                        if j['status'] in ('running', 'awaiting') and j is not getattr(_JOBCTX, 'job', None)]
+                if busy:
+                    raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
+                _RESTART_HANDED_OFF = True
+                _RESTART_PENDING = time.monotonic() + 60
+            ok = False
+            try:
+                ok, msg = versions.update_self(restart=True)
+            finally:
+                with _JOBS_LOCK:
+                    _RESTART_PENDING = time.monotonic() + 60 if ok else 0.0
+                    _RESTART_HANDED_OFF = ok
             if not ok:
                 raise RuntimeError(msg or 'update failed')
             return {'message': msg}
@@ -3841,6 +4471,25 @@ def api_job_start(q, body):
             return {'message': msg}
         jid = start_job('Updating every marketplace' if not mkt
                         else f'Updating {mkt}', _mr)
+    elif kind == 'worktree_merge':
+        # the approval gate needs a job thread to be answered, so the merge runs
+        # as a job the client polls; `path` was already checked by _known_repo
+        from . import worktrees, diffview
+        from .repos import _git
+        branch = body.get('branch', '')
+        if not branch or not path:
+            raise BadRequest('path and branch required')
+        def _merge():
+            # the gate shows what the merge brings in, not the uncommitted state of the target
+            preview = _git(['diff', '--stat=200', '--patch', f'HEAD...{branch}', '--'], path) \
+                or f'(nothing on {branch} outside the checked-out branch)'
+            head = (f'Merge {branch} into the checked-out branch of '
+                    f'{os.path.basename(path)}?\n\n')
+            if not diffview.confirm('', head + preview[:20000], f'Merge {branch}'):
+                return {'ok': False, 'message': 'Cancelled'}
+            ok, msg = worktrees.merge_into_main(path, branch)
+            return {'ok': ok, 'message': msg}
+        jid = start_job(f'Merging {branch}', _merge)
     elif kind == 'skill_git_install':
         from . import skills
         from .config import load_settings
@@ -3882,6 +4531,11 @@ def api_job_start(q, body):
         jid = start_job('Starting OmniRoute', _ensure)
     elif kind == 'provider_probe':
         from . import omniroute
+        want = _whole_count(body, 'want', 3, 100)
+        budget = _whole_count(body, 'budget', 45, 3600)
+        timeout = _whole_count(body, 'timeout', 15, 600)
+        if timeout == 0:
+            raise BadRequest('timeout must be at least 1')
 
         def _probe():
             prof = _job_profile(body) or {}
@@ -3902,9 +4556,9 @@ def api_job_start(q, body):
             full = bool(body.get('full'))
             res = omniroute.probe_models(
                 base, ids, key,
-                timeout=int(body.get('timeout') or 15),
-                want=int(body.get('want') or 3),
-                budget=int(body.get('budget') or 45),
+                timeout=timeout,
+                want=want,
+                budget=budget,
                 skip={} if full else None)
             omniroute.save_dead(res, clear=full)
             working = [r['id'] for r in res if r['ok']]
@@ -3970,7 +4624,7 @@ def api_plan_last(q, body):
     if there's no saved plan for this project yet."""
     import re
     from .plan_execute import PLAN_FILE
-    path = q.get('path', '')
+    path = _known_project(q['path']) if q.get('path') else ''
     if not path:
         return {'exists': False}
     plan_path = os.path.join(path, PLAN_FILE)
@@ -4147,13 +4801,23 @@ def api_plugins(q, body):
     ponytail: one `codex plugin list` per Codex home on that tab. Fine at the one
     or two homes a Codex user has; revisit if that ever grows.
     """
+    from . import denygen
     from . import harnesses as _h
     from . import plugins
     cfgdir = q.get('cfgdir')
     out = plugins.summary(cfgdir)
     out['recommended'] = plugins.recommendations(cfgdir)
+    # macOS volumes are case-insensitive by default, as Windows; folding stopped there would split one home in two
+    fold = denygen._case_insensitive_fs()
+    out['case_insensitive'] = fold
+    # the page compares these keys and nothing else: one key per home, so spellings of one dir agree
+    # a blank cfgdir means the ACTIVE home, read per request (the module attribute is set once at import)
+    # only the Claude harness has an active home; of(None) is Claude Code
+    if _h.of(cfgdir)['id'] == 'claude':
+        out['active_dir'] = _c.get_config_dir()
+        out['active_key'] = _h.home_key(out['active_dir'], fold)
     per = [(n, d, plugins.summary(d)) for n, d in _h.homes(_h.of(cfgdir)['id'])]
-    out['accounts'] = [{'name': n, 'dir': d,
+    out['accounts'] = [{'name': n, 'dir': d, 'key': _h.home_key(d, fold),
                         'plugins': len(a['plugins']),
                         'marketplaces': len(a['marketplaces'])}
                        for n, d, a in per]
@@ -4168,6 +4832,18 @@ def api_plugins(q, body):
     for m in out['marketplaces']:
         m['on_accounts'] = have_m.get(m['name'], [])
     return out
+
+
+def _self_update_state(refresh):
+    """versions.self_status plus what the update strip needs: a release already
+    downloaded, and a failed install. The marker is only read here, never removed;
+    the TUI removes it once it has shown it."""
+    from . import versions
+    st = versions.self_status(refresh=refresh)
+    st['staged'] = bool(versions._staged_latest())
+    st['update_failed'] = os.path.isfile(versions._update_failed_path())
+    st['update_log'] = versions._update_log_path()
+    return st
 
 
 def api_versions(q, body):
@@ -4189,7 +4865,7 @@ def api_versions(q, body):
     mst = _mods.status()
     mst['notices'] = _mods.notices()
     return {'claude': versions.status(refresh=refresh),
-            'archeus': versions.self_status(refresh=refresh),
+            'archeus': _self_update_state(refresh),
             'models': mst,
             # per account: the installs and the marketplace clones BOTH belong
             # to one home, so a page showing another account was reading the
@@ -4286,33 +4962,21 @@ def api_worktrees(q, body):
     if not path:
         return {'repo': False, 'repos': []}
     enc = q.get('enc', '')
-    return worktrees.project_board(path, _folder(q.get('cfgdir'), enc) if enc else None)
+    return worktrees.project_board(_known_project(path),
+                                   _folder(q.get('cfgdir'), enc) if enc else None)
 
 
 def api_worktree_merge(q, body):
     """Merge a worktree branch, behind the standard approval gate.
 
-    The diff is shown through diffview.confirm — the same path every other
-    destructive write in archeus takes — so a merge is never something this
-    endpoint decides on its own.
-    """
-    from . import worktrees, diffview
-    path = (body or {}).get('path', '')
-    branch = (body or {}).get('branch', '')
-    if not path or not branch:
-        return {'ok': False, 'message': 'path and branch required'}
-    preview = worktrees.diff(path) or f'(no uncommitted diff in {path})'
-    head = (f'Merge {branch} into the checked-out branch of '
-            f'{os.path.basename(path)}?\n\n')
-    if not diffview.confirm('', head + preview[:20000], f'Merge {branch}'):
-        return {'ok': False, 'message': 'Cancelled'}
-    ok, msg = worktrees.merge_into_main(path, branch)
-    return {'ok': ok, 'message': msg}
+    Queued as the `worktree_merge` job: the gate is shown through diffview.confirm,
+    which only a job thread can answer. The client polls the job for the result."""
+    return api_job_start(q, dict(body or {}, kind='worktree_merge'))
 
 
 def api_worktree_diff(q, body):
     from . import worktrees
-    return {'diff': worktrees.diff(q.get('wt', ''))}
+    return {'diff': worktrees.diff(_known_repo(q.get('wt', '')))}
 
 
 def _cfg(d):
@@ -4327,7 +4991,7 @@ def api_output_styles(q, body):
     settings.json shadows the account's, so two files can name a style and only
     one of them is in force."""
     from . import outputstyles
-    path = q.get('path') or None
+    path = _known_project(q['path']) if q.get('path') else None
     return {'styles': outputstyles.listing(path, _cfg(q)),
             'active': outputstyles.current(path, _cfg(q)),
             'active_scope': outputstyles.active_scope(path, _cfg(q)),
@@ -4340,15 +5004,30 @@ def api_output_styles(q, body):
 def api_output_style_read(q, body):
     from . import outputstyles
     name = q.get('name', '')
-    return {'body': outputstyles.read(name, q.get('path') or None, _cfg(q)),
+    path = _known_project(q['path']) if q.get('path') else None
+    return {'body': outputstyles.read(name, path, _cfg(q)),
             'builtin': any(n.lower() == name.lower()
                            for n, _d in outputstyles.BUILTIN)}
+
+
+def _style_args(b):
+    """Refuse a bad style request before any handler uses it: scope=project with no
+    path would quietly mean the ACCOUNT, and a non-string name or body fails deeper
+    as AttributeError (a 500)."""
+    for k in ('name', 'description', 'body'):
+        if k in b and not isinstance(b[k], str):
+            raise BadRequest('%s must be a string' % k)
+    if b.get('scope') == 'project' and not b.get('path'):
+        raise BadRequest('scope=project needs a path')
+    if b.get('path'):
+        _known_project(b['path'])
 
 
 def api_output_style_install(q, body):
     """Copy an archeus starter into the user or project scope."""
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.install_starter(
         b.get('name', ''), b.get('path') if b.get('scope') == 'project' else None,
         _cfg(b))
@@ -4358,6 +5037,7 @@ def api_output_style_install(q, body):
 def api_output_style_select(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     scope_project = b.get('scope') == 'project'
     ok, msg = outputstyles.select(b.get('name', 'default'),
                                   b.get('path') if scope_project else None,
@@ -4368,6 +5048,7 @@ def api_output_style_select(q, body):
 def api_output_style_save(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.save(b.get('name', ''), b.get('description', ''),
                                 b.get('body', ''),
                                 b.get('path') if b.get('scope') == 'project'
@@ -4378,6 +5059,7 @@ def api_output_style_save(q, body):
 def api_output_style_delete(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.delete(b.get('name', ''), b.get('path') or None,
                                   _cfg(b))
     return {'ok': ok, 'message': msg}
@@ -4518,6 +5200,18 @@ def api_harness_models(q, body):
     # one consumer of `cost` is the pricing table in `stats`, which reads the
     # catalogue directly and server-side.
     cards = [{'id': c['id'], 'label': c['label']} for c in cards]
+    # `configured` is what THIS home can run, in the CLI's own words (C-22) —
+    # a third list, because "ships with this CLI" says nothing about a login
+    # and "run here" says nothing about whether it still runs. A failed answer
+    # is an empty list and its reason, never the catalogue in its place.
+    configured, configured_why = [], ''
+    if d.get('configured'):
+        try:
+            got_c = _h.impl('configured', d['id'])(_h.home_dir(d['id']))
+            configured = [m['id'] for m in got_c['models']]
+            configured_why = got_c['why']
+        except Exception as e:
+            configured_why = '%s: %s' % (type(e).__name__, e)
     # a preset naming a model no catalogue publishes is dropped rather than
     # offered: the whole point of a quick start is that clicking it works, and
     # an id that 404s on the first turn is worse than no button. With no
@@ -4528,7 +5222,8 @@ def api_harness_models(q, body):
                for n, b, f in (d.get('presets') or ())
                if not known or (f.get('model') or '') in known]
     return dict(_launch_vocab(d), models=got, catalogue=False,
-                cards=cards, presets=presets)
+                cards=cards, presets=presets, configured=configured,
+                configured_why=configured_why)
 
 
 def _launch_vocab(d):
@@ -4576,11 +5271,12 @@ def api_harness_setup(q, body):
         except Exception:
             pass
     elif exe and hid == _h.DEFAULT:
-        # Claude Code has its own updater and its own page; the version it
-        # reports there is the one this card shows, rather than a second reader.
+        # Claude Code has its own updater and its own page; this card shows the
+        # same installed and latest values, from the cache only (no npm fetch on
+        # the request thread).
         from . import versions
         try:
-            st = versions.status(quiet=True) or {}
+            st = versions.cached_status() or {}
             out.update({'version': st.get('installed') or '',
                         'latest': st.get('latest') or '',
                         'auth': 'ok'})
@@ -4640,10 +5336,12 @@ def api_harness_update(q, body):
     exe = _h.exe(hid)
     if not exe:
         return {'ok': False, 'error': '%s is not installed.' % _h.descriptor(hid)['label']}
-    ok = proc.spawn_terminal([exe, 'update'], env=_c.account_env(_h.home_dir(hid)),
-                             title='%s update' % _h.descriptor(hid)['label'],
-                             keep_open=True)
-    return {'ok': bool(ok)}
+    popen, err = proc.spawn_terminal([exe, 'update'], env=_c.account_env(_h.home_dir(hid)),
+                                     title='%s update' % _h.descriptor(hid)['label'],
+                                     keep_open=True)
+    if not popen:
+        return {'ok': False, 'error': err or 'could not open a terminal'}
+    return {'ok': True}
 
 
 def api_rotate_state(q, body):
@@ -4761,7 +5459,7 @@ POST_ROUTES = {
     '/api/plugins/marketplace/remove': api_plugin_marketplace_remove,
     '/api/plugins/remove': api_plugin_remove,
     '/api/plugins/install': api_plugin_install,
-    '/api/worktree/merge': api_worktree_merge,
+    '/api/worktree/merge': api_worktree_merge,  # the SPA queues the same merge as a job (job/start)
     '/api/statusline': api_statusline_set,
     '/api/output-style/select': api_output_style_select,
     '/api/output-style/save': api_output_style_save,
@@ -4800,10 +5498,13 @@ POST_ROUTES = {
     '/api/extra-paths': api_extra_paths_set,
     '/api/add-dirs': api_add_dirs_set,
     '/api/open-path': api_open_path,
+    '/api/v1/open': api_open_v1,
     '/api/quit': api_quit,
     '/api/health/allowlist': api_health_allowlist,
     '/api/conventions/sync': api_conventions_sync,
     '/api/conventions/pin': api_conventions_pin,
+    '/api/conventions/approve': api_conventions_approve,
+    '/api/memory/approve_repo': api_memory_approve_repo,
     '/api/brief/dismiss': api_brief_dismiss,
     '/api/cc-settings': api_cc_settings_set,
     '/api/automode': api_automode_set,

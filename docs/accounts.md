@@ -85,12 +85,17 @@ What the new session gets depends on why you moved, and the two reasons want dif
   window filled, so a fresh session reading `.archeus/injected-context.md` is the point.
   Resuming would start the new session at exactly the pressure that ended the old one.
 
-### It never touches a credential
+### Rotation never touches a credential
 
 archeus rotates by launching the **unmodified** `claude` binary under each account's own
 `CLAUDE_CONFIG_DIR` — the mechanism Anthropic documents for running several accounts side by
-side. It never reads, stores, forwards or refreshes an OAuth token, so nothing here can log
-an account out of Claude Code.
+side. Rotation never reads, writes or refreshes an OAuth token, so nothing here can log an
+account out of Claude Code.
+
+One feature does read a token: the plan-usage poll. It reads the account's `accessToken` from
+the account's `.credentials.json`, read-only, and sends it only to Anthropic, as the Bearer
+header of its usage request. archeus never writes the token back and never forwards it anywhere
+else.
 
 That is a deliberate design choice, not an omission. Tools that pool accounts by substituting
 credentials into a local proxy have to refresh those tokens, and an Anthropic refresh token is

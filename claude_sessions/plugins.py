@@ -146,13 +146,14 @@ def known_marketplaces(cfg_dir=None):
     raw = _read_json(os.path.join(plugins_dir(cfg_dir), 'known_marketplaces.json'), {})
     out = []
     for name, v in (raw.items() if isinstance(raw, dict) else []):
-        src = (v or {}).get('source') or {}
+        v = v if isinstance(v, dict) else {}
+        src = v.get('source') if isinstance(v.get('source'), dict) else {}
         out.append({
             'name': name,
             'source': src.get('source', ''),
             'repo': src.get('repo') or src.get('url') or '',
-            'path': (v or {}).get('installLocation', ''),
-            'updated': (v or {}).get('lastUpdated', ''),
+            'path': v.get('installLocation', ''),
+            'updated': v.get('lastUpdated', ''),
         })
     out.sort(key=lambda r: r['name'].lower())
     return out
@@ -168,19 +169,20 @@ def installed(cfg_dir=None):
     to find out.
     """
     raw = _read_json(os.path.join(plugins_dir(cfg_dir), 'installed_plugins.json'), {})
+    plugs = raw.get('plugins') if isinstance(raw, dict) else None
     out = []
-    for key, entries in ((raw.get('plugins') or {}).items()
-                         if isinstance(raw, dict) else []):
+    for key, entries in (plugs.items() if isinstance(plugs, dict) else []):
         name, _, mkt = str(key).partition('@')
         for e in (entries if isinstance(entries, list) else [entries]):
-            e = e or {}
+            if not isinstance(e, dict):
+                continue
             out.append({
                 'key': key, 'name': name, 'marketplace': mkt,
                 'scope': e.get('scope', ''),
-                'version': str(e.get('version', ''))[:12],
+                'version': str(e.get('version') or '')[:12],
                 'path': e.get('installPath', ''),
                 'installed_at': e.get('installedAt', ''),
-                'sha': str(e.get('gitCommitSha', ''))[:12],
+                'sha': str(e.get('gitCommitSha') or '')[:12],
             })
     out.sort(key=lambda r: (r['marketplace'].lower(), r['name'].lower()))
     return out
@@ -193,9 +195,11 @@ def contents(install_path):
     directory is the truth, and provenance is only useful if it matches what is
     really on disk.
     """
+    if not isinstance(install_path, str) or not install_path:
+        return {}
     out = {}
     for folder, kind in KINDS:
-        d = os.path.join(install_path or '', folder)
+        d = os.path.join(install_path, folder)
         if not os.path.isdir(d):
             continue
         names = []
@@ -217,7 +221,7 @@ def contents(install_path):
             continue
         if names:
             out[kind] = names
-    if os.path.isfile(os.path.join(install_path or '', '.mcp.json')):
+    if os.path.isfile(os.path.join(install_path, '.mcp.json')):
         out['mcp'] = ['(mcp servers)']
     return out
 
@@ -389,18 +393,24 @@ def add_marketplace(source, cfgdir=None):
     option position. Neither needs a shell to be a problem.
     """
     from . import proc
-    source = (source or '').strip()
+    source = source.strip() if isinstance(source, str) else ''
     if not source:
         return False, 'No source given'
-    if not (re.match(r'^[\w.-]+/[\w.-]+$', source)         # owner/repo
-            or proc.remote_url_ok(source)                  # a git remote URL
+    if source.startswith('-'):
+        return False, 'a source cannot start with -'
+    owner_repo = re.match(r'^[\w.-]+/[\w.-]+$', source)
+    # GitHub names cannot be . or .., and the CLI may read the string either way
+    if owner_repo and {'.', '..'} & set(source.split('/')):
+        return False, 'ambiguous source: give a local marketplace as an absolute path'
+    if not (owner_repo                                     # owner/repo
+            or proc.remote_url_ok(source)              # a git remote URL
             or os.path.isdir(source)):                     # a local marketplace
         return False, 'not an owner/repo, a git URL, or a directory that exists'
     return _cli('mkt_add', [source], cfgdir=cfgdir)
 
 
 def remove_marketplace(name, cfgdir=None):
-    name = (name or '').strip()
+    name = name.strip() if isinstance(name, str) else ''
     if not _ID.match(name):
         return False, 'not a marketplace name'
     return _cli('mkt_remove', [name], cfgdir=cfgdir)
@@ -414,6 +424,8 @@ def update_marketplaces(name='', cfgdir=None):
     than in `versions.py` because it is a plugin MUTATION: the version module
     reads and compares, this writes a clone.
     """
+    if not isinstance(name or '', str):
+        return False, 'not a marketplace name'
     name = (name or '').strip()
     if name and not _ID.match(name):
         return False, 'not a marketplace name'
@@ -427,7 +439,9 @@ def install_plugin(name, marketplace='', cfgdir=None):
     so it is the same exposure as `install_from_git` with more moving parts —
     which is what `review_plugin` is for on the paths that can draw a screen.
     """
-    spec = f'{name}@{marketplace}' if marketplace else (name or '')
+    if not isinstance(name, str):
+        return False, 'not a plugin name — use name or name@marketplace'
+    spec = f'{name}@{marketplace}' if marketplace else name
     spec = spec.strip()
     if not _ID.match(spec):
         return False, 'not a plugin name — use name or name@marketplace'
@@ -435,7 +449,7 @@ def install_plugin(name, marketplace='', cfgdir=None):
 
 
 def remove_plugin(key, cfgdir=None):
-    key = (key or '').strip()
+    key = key.strip() if isinstance(key, str) else ''
     if not _ID.match(key):
         return False, 'not a plugin name — use name or name@marketplace'
     return _cli('remove', [key], cfgdir=cfgdir)
@@ -448,7 +462,7 @@ def update_plugin(key, cfgdir=None):
     Claude Code alone has this — see PLUGIN_VERBS — so on any other CLI this
     answers with the verb table's refusal rather than a subprocess.
     """
-    key = (key or '').strip()
+    key = key.strip() if isinstance(key, str) else ''
     if not _ID.match(key):
         return False, 'not a plugin name — use name or name@marketplace'
     return _cli('update', [key], cfgdir=cfgdir, timeout=600)
@@ -461,14 +475,21 @@ def review_plugin(name, marketplace, cfg_dir=None):
     the approval gate are identical to the git-bundle path — one review screen,
     not two that drift.
     """
+    name = name.strip() if isinstance(name, str) else ''
+    if not _ID.match(name):
+        return False
     from . import skillscan
     mkt = next((m for m in known_marketplaces(cfg_dir)
                 if m['name'] == marketplace), None)
     root = ''
-    for cand in ([os.path.join(mkt['path'], 'plugins', name)] if mkt and mkt['path'] else []):
+    if mkt and isinstance(mkt['path'], str) and mkt['path']:
+        base = os.path.realpath(os.path.join(mkt['path'], 'plugins'))
+        cand = os.path.realpath(os.path.join(base, name))
+        # commonpath raises across drives; a prefix test cannot
+        if not os.path.normcase(cand).startswith(os.path.normcase(base) + os.sep):
+            return False
         if os.path.isdir(cand):
             root = cand
-            break
     if not root:
         # nothing local to inspect — say so rather than implying it was checked
         from . import diffview
@@ -478,10 +499,17 @@ def review_plugin(name, marketplace, cfg_dir=None):
                 'source you would give your shell to.',
             'Install without review?'))
     plan = []
-    for base, _dirs, files in os.walk(root):
+    walk_errors = []
+    for base, dirs, files in os.walk(root, onerror=walk_errors.append):
+        for fn in dirs + files:
+            full = os.path.join(base, fn)
+            if not skillscan._contained(full, root):
+                return False    # refused outright, as skills.install_from_git refuses it
         for fn in files:
             full = os.path.join(base, fn)
-            rel = os.path.relpath(full, root).replace('\\', '/')
+            rel = os.path.relpath(full, root).replace(os.sep, '/')
             kind = 'agent' if rel.startswith('agents/') else 'skill'
             plan.append((rel, f'(plugin {name}@{marketplace}) {rel}', kind))
+    if walk_errors:
+        return False    # a subtree was never listed: refuse rather than bless a partial bundle
     return skillscan.review_gate(root, plan, source=f'{name}@{marketplace}')

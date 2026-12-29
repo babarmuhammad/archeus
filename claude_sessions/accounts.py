@@ -6,6 +6,7 @@ you switch the active one, and — the point — **launch a second account in a 
 terminal with one key** so both run at the same time.
 """
 
+import math
 import os
 import subprocess
 
@@ -18,15 +19,54 @@ def _default_dir():
     return os.path.join(_c._USERPROFILE, '.claude')
 
 
+def same_account_dir(d, active):
+    """Is account dir *d* the active setting, compared by normalised path.
+
+    An empty side never matches: normpath('') is '.', a real directory.
+    """
+    if not (isinstance(d, str) and isinstance(active, str) and d and active):
+        return False
+    return (os.path.normcase(os.path.normpath(_resolved(d)))
+            == os.path.normcase(os.path.normpath(_resolved(active))))
+
+
+def dir_taken(s, d, name):
+    """Is home *d* already another Claude login's (or the default one's)? A second
+    account on the same home would share its credentials and its session folders."""
+    if same_account_dir(d, _default_dir()):
+        return True
+    return any(a.get('name') != name and same_account_dir(a.get('dir'), d) for a in _roster(s))
+
+
 def _accounts(s):
     """[(name, dir, is_active)] — always includes the built-in default account."""
-    active = s.get('claude_config_dir', '') or ''
-    out = [('default', '', not active)]                  # '' dir = ~/.claude
-    for a in s.get('accounts', []):
-        if isinstance(a, dict) and a.get('dir'):
-            out.append((a.get('name', a['dir']), a['dir'],
-                        os.path.expanduser(a['dir']) == os.path.expanduser(active)))
+    # env first, as config.get_config_dir resolves it: the list shows the account in force
+    active = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip() or s.get('claude_config_dir', '')
+    active = active if isinstance(active, str) else ''
+    accts = s.get('accounts')
+    out = [('default', '', not active or same_account_dir(_default_dir(), active))]  # '' dir = ~/.claude
+    for a in accts if isinstance(accts, list) else []:
+        if not isinstance(a, dict):
+            continue
+        d, name = a.get('dir'), a.get('name', a.get('dir'))
+        if isinstance(d, str) and d.strip() and isinstance(name, str) and name:
+            out.append((name, d, same_account_dir(d, active)))
     return out
+
+
+def _roster(s):
+    """The dict rows of settings 'accounts'; a hand-edited null, string or stray entry is skipped."""
+    accts = s.get('accounts')
+    return [a for a in accts if isinstance(a, dict)] if isinstance(accts, list) else []
+
+
+def _claude_row(s, key):
+    """The roster dict a menu key names: the name when unique, else the dir (see _homes_menu)."""
+    accts = _roster(s)
+    named = [a for a in accts if a.get('name') == key]
+    if len(named) == 1:
+        return named[0]
+    return next((a for a in accts if a.get('dir') == key), None)
 
 
 def _resolved(d):
@@ -75,13 +115,15 @@ def _homes_menu(hid):
                 else [(n, d, False) for n, d in harnesses.homes(hid)])
         built_in = '' if claude else harnesses.home_dir(hid)
         items = []
+        names = [n for n, _d, _a in rows]
         for name, d, active in rows:
             dot = f"{_c.C_OK}●{_c.C_RESET}" if active else '○'
             loc = d or '~/.claude'
             tag = f"  {_c.C_OK}(active){_c.C_RESET}" if active else ''
-            items.append((f"{dot} {name}  {_c.C_DIM}{render.trunc(loc, 40)}{_c.C_RESET}{tag}"
+            key = name if names.count(name) == 1 else d
+            items.append((f"{dot} {render.clean(name)}  {_c.C_DIM}{render.trunc(loc, 40)}{_c.C_RESET}{tag}"
                           f"{_rotation_tag(d) if claude else ''}",
-                          f'acct:{name}'))
+                          f'acct:{key}'))
         items += [(f"{'─' * _c.W}", None),
                   (f'＋  Add {"account" if claude else "login"}', '__add__')]
         if claude:
@@ -114,7 +156,7 @@ def _rotation_tag(d):
     try:
         pct = rotate.used_pct(d)
         out = '' if rotate.is_enabled(d) else f"  {_c.C_DIM}(out of rotation){_c.C_RESET}"
-        if not pct:
+        if not pct or not math.isfinite(pct):
             return out
         col = _c.C_ERR if rotate.spent(d) else _c.C_DIM
         return f"  {col}{pct:.0f}%{_c.C_RESET}{out}"
@@ -154,9 +196,10 @@ def _rotation_menu():
         for a in st['accounts']:
             mark = f"{_c.C_OK}✓{_c.C_RESET}" if a['enabled'] else '·'
             state = (f"{_c.C_ERR}spent{_c.C_RESET}" if a['spent']
-                     else '' if not a['signed_in'] else f"{_c.C_DIM}{a['pct']:.0f}%{_c.C_RESET}")
+                     else '' if not a['signed_in'] or not math.isfinite(a['pct'])
+                     else f"{_c.C_DIM}{a['pct']:.0f}%{_c.C_RESET}")
             live = f"  {_c.C_OK}(live){_c.C_RESET}" if a['live'] else ''
-            items.append((f"{mark} {a['name']}  {state}{live}", 'acct:' + a['resolved']))
+            items.append((f"{mark} {render.clean(a['name'])}  {state}{live}", 'acct:' + a['resolved']))
         items += [(f"{'─' * _c.W}", None), ('Back', 'back')]
         sel = menu(items, 'ACCOUNTS  /  ROTATION')
         if not sel or sel == 'back':
@@ -167,29 +210,37 @@ def _rotation_menu():
                         'ROTATION  /  MODE')
             if pick:
                 s['rotate_mode'] = pick
-                save_settings(s)
+                if not save_settings(s):
+                    flash("Could not save settings", ok=False, secs=2)
+                    continue
                 rotate.ensure_hook()
         elif sel == '__thr__':
             v = text_input('Switch away at what percent? (50-100)',
                            default=f"{st['threshold']:.0f}")
             try:
-                s['rotate_threshold'] = float(v)
+                t = float(v)
             except (TypeError, ValueError):
+                t = math.nan
+            if not math.isfinite(t):
                 flash('Not a number', ok=False, secs=1.4)
                 continue
-            save_settings(s)
+            s['rotate_threshold'] = min(100.0, max(50.0, t))
+            if not save_settings(s):
+                flash("Could not save settings", ok=False, secs=2)
         elif sel.startswith('acct:'):
             d = sel[5:]
             # compared through rotate's own normaliser, not `_resolved`: the
             # list is hand-editable and `~/.claude-work` and `C:\Users\…\
             # .claude-work` must be the same entry or a toggle adds a duplicate
-            off = [x for x in (s.get('rotate_disabled') or [])
+            raw = s.get('rotate_disabled')
+            off = [x for x in (raw if isinstance(raw, list) else [])
                    if isinstance(x, str) and rotate._norm(
                        _c.resolve_config_dir(x)) != rotate._norm(d)]
             if rotate.is_enabled(d):        # it was in — take it out
                 off.append(d)
             s['rotate_disabled'] = off
-            save_settings(s)
+            if not save_settings(s):
+                flash("Could not save settings", ok=False, secs=2)
 
 
 def _sync_accounts():
@@ -230,10 +281,21 @@ def _add_account(s, hid=None):
     name = text_input("Login name (e.g. work, personal):")
     if not name:
         return
+    taken = ([a.get('name') for a in _roster(s)] + ['default']
+             if claude else [n for n, _dd in harnesses.homes(hid)])
+    if name in taken:
+        flash(f"Name '{name}' already in use", ok=False, secs=1.8)
+        return
     stem = '.claude' if claude else '.' + hid
     d = text_input(f"{harnesses.descriptor(hid)['home_env']} for this login:",
                    default=os.path.join(_c._USERPROFILE, f'{stem}-{name}'))
     if not d:
+        return
+    if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+        flash("The home must be an absolute path", ok=False, secs=2)
+        return
+    if not _c.add_dir_ok(d):
+        flash("The home must be under your user profile", ok=False, secs=2)
         return
     rd = _resolved(d)
     try:
@@ -242,7 +304,10 @@ def _add_account(s, hid=None):
         flash(f"Could not create dir: {e}", ok=False, secs=2)
         return
     if claude:
-        accts = [a for a in s.get('accounts', []) if a.get('name') != name]
+        if dir_taken(s, d, name):
+            flash("That home already belongs to another login", ok=False, secs=2)
+            return
+        accts = [a for a in _roster(s) if a.get('name') != name]
         accts.append({'name': name, 'dir': d})
         s['accounts'] = accts
     else:
@@ -252,24 +317,48 @@ def _add_account(s, hid=None):
         rows.append({'name': name, 'dir': d})
         homes[hid] = rows
         s['homes'] = homes
-    save_settings(s)
+    if not save_settings(s):
+        flash("Could not save settings", ok=False, secs=2)
+        return
     if confirm(f"Log in to '{name}' now? (opens {label})"):
         _login(d, hid)
     else:
         flash(f"Login '{name}' added — sign in later from its row", secs=1.6)
 
 
+def _is_home_row(r, name, d):
+    """A saved non-Claude login row, matched by name AND directory: two rows may
+    share a name, and the menu keys such a row by its directory."""
+    return (isinstance(r, dict) and r.get('name') == name
+            and os.path.abspath(os.path.expanduser(os.path.expandvars(r.get('dir') or '')))
+            == os.path.abspath(d))
+
+
+def _reloaded(s):
+    """The settings as they are on disk now, for an action that saves after a prompt. A file
+    that is there but does not read as a dict keeps the menu's copy, as the switch arm does."""
+    from . import config as _config, jsonstore
+    from .config import load_settings
+    fresh = jsonstore.load(_config.settings_file, expect=None)
+    return load_settings() if isinstance(fresh, dict) else s
+
+
 def _account_actions(s, name, hid=None, built_in=''):
     from . import harnesses
-    from .config import save_settings
+    from .config import load_settings, save_settings
     hid = harnesses.descriptor(hid)['id']
     claude = hid == harnesses.DEFAULT
+    key = name
     if claude:
-        d = '' if name == 'default' else next(
-            (a['dir'] for a in s.get('accounts', []) if a.get('name') == name), '')
+        # '' is the built-in row's key when an account is also named 'default' (_homes_menu)
+        row = None if name == '' else _claude_row(s, name)
+        d = (row or {}).get('dir', '')
+        name = (row or {}).get('name', name or 'default')
         removable = name != 'default'
     else:
-        d = next((dd for n, dd in harnesses.homes(hid) if n == name), '')
+        rows_h = harnesses.homes(hid)
+        name, d = next((r for r in rows_h if r[1] == name), None) or next(
+            (r for r in rows_h if r[0] == name), (name, ''))
         removable = d != built_in
     acts = []
     # Only Claude Code has an ACTIVE login, because only Claude Code is a CLI
@@ -287,8 +376,29 @@ def _account_actions(s, name, hid=None, built_in=''):
     acts.append(('Cancel', 'cancel'))
     act = menu(acts, f"LOGIN  /  {name}")
     if act == 'switch':
+        if not d and name != 'default':
+            flash(f"No login named '{name}'", ok=False, secs=1.8)
+            return
+        # the menu may have waited: take what was saved meanwhile. A file that is there but
+        # does not parse is moved aside as a .corrupt copy, so its bytes survive, and the menu's
+        # copy is kept rather than defaults (load_settings would reset the settings); a file that
+        # cannot be read at all is refused by save_settings
+        from . import config as _config, jsonstore
+        path = _config.settings_file
+        existed = os.path.exists(path)     # before the read: a file created after it is not "absent"
+        # expect=None: the caller decides what is a dict; a valid {} comes back as {} and is reloaded
+        fresh = jsonstore.load(path, expect=None)
+        if isinstance(fresh, dict) or not existed:
+            s = load_settings()
+            if isinstance(fresh, dict) and name != 'default':     # the login may have been renamed or re-pointed or removed
+                d = (_claude_row(s, name) or {}).get('dir', '')
+                if not d:
+                    flash(f"No login named '{name}'", ok=False, secs=1.8)
+                    return
         s['claude_config_dir'] = d
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Active account → {name}. Restart archeus to fully apply.", secs=2)
     elif act == 'parallel':
         _open_terminal(d, name, hid)
@@ -298,34 +408,47 @@ def _account_actions(s, name, hid=None, built_in=''):
         new = text_input("New login name:", default=name)
         if not new or new == name:
             return
-        taken = ([a.get('name') for a in s.get('accounts', [])] + ['default']
+        s = _reloaded(s)
+        row = _claude_row(s, key) if claude else None
+        if claude and row is None:
+            flash(f"No login named '{name}'", ok=False, secs=1.8)
+            return
+        taken = ([a.get('name') for a in _roster(s)] + ['default']
                  if claude else [n for n, _dd in harnesses.homes(hid)])
         if new in taken:
             flash(f"Name '{new}' already in use", ok=False, secs=1.8)
             return
         if claude:
-            for a in s.get('accounts', []):
-                if a.get('name') == name:
-                    a['name'] = new
+            if row is not None:
+                row['name'] = new
         else:
             homes = dict(s.get('homes') or {})
             for r in (homes.get(hid) or []):
-                if isinstance(r, dict) and r.get('name') == name:
+                if _is_home_row(r, name, d):
                     r['name'] = new
             s['homes'] = homes
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Renamed '{name}' → '{new}' (its directory is unchanged)", secs=1.8)
     elif act == 'remove':
+        s = _reloaded(s)
+        row = _claude_row(s, key) if claude else None
+        if claude and row is None:
+            flash(f"No login named '{name}'", ok=False, secs=1.8)
+            return
         if claude:
-            s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]
-            if os.path.expanduser(s.get('claude_config_dir', '')) == os.path.expanduser(d):
+            s['accounts'] = [a for a in _roster(s) if a is not row]
+            if same_account_dir(d, s.get('claude_config_dir', '')):
                 s['claude_config_dir'] = ''
         else:
             homes = dict(s.get('homes') or {})
             homes[hid] = [r for r in (homes.get(hid) or [])
-                          if isinstance(r, dict) and r.get('name') != name]
+                          if isinstance(r, dict) and not _is_home_row(r, name, d)]
             s['homes'] = homes
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Removed '{name}' (its directory on disk is untouched)", secs=1.8)
 
 
@@ -336,7 +459,7 @@ def _env_for(d, hid=None):
     from . import harnesses
     resolved = _resolved(d) if hid in (None, harnesses.DEFAULT) else (
         d or harnesses.home_dir(hid))
-    return _c.account_env(resolved)
+    return _c.account_env(resolved, hid)
 
 
 def _login(d, hid=None):

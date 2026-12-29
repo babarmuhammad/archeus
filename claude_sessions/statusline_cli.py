@@ -29,4 +29,7 @@ from claude_sessions.statusline import main  # noqa: E402
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Exception:
+        sys.exit(0)

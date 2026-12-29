@@ -29,7 +29,7 @@ def workdir(project_path):
     Everything archeus parks in someone else's repository goes here, and some
     of it is sensitive: `bash-log.txt` is every Bash command Claude Code ran in
     that project (`export TOKEN=…`, `curl -H "Authorization: …"`), and
-    `injected-context.md` is an entire transcript. archeus's own repo has the
+    `injected-context-*.md` is an entire transcript. archeus's own repo has the
     directory in `.gitignore`; nobody else's does, so the file landed in users'
     working trees looking like something to commit.
 
@@ -54,9 +54,14 @@ def workfile(project_path, *parts):
     return os.path.join(project_path, WORKDIR, *parts)
 
 
+_DEVICE_NAMES = frozenset({'CON', 'PRN', 'AUX', 'NUL', 'CLOCK$', 'CONIN$', 'CONOUT$'} | {f'{p}{i}' for p in ('COM', 'LPT') for i in range(1, 10)})
+
+
 def is_encoded(enc):
     """True if *enc* looks like something `paths.encode_component` produced."""
-    return bool(enc) and all(c.isascii() and (c.isalnum() or c == '-') for c in enc)
+    return (isinstance(enc, str) and bool(enc)
+            and all(c.isascii() and (c.isalnum() or c == '-') for c in enc)
+            and enc.upper() not in _DEVICE_NAMES)
 
 
 def projects_root(cfgdir=None):
@@ -89,6 +94,8 @@ def transcript_path(folder, sid):
 
 
 def _transcript_claude(folder, sid):
+    if not is_encoded(sid):
+        raise ValueError('not a session id: %r' % (sid,))
     return os.path.join(folder, sid + '.jsonl')
 
 
@@ -110,7 +117,10 @@ def _projects_claude(home):
             continue
         actual = _paths.find_actual_path(enc, folder=proj)
         if actual:
-            out.append((os.path.getmtime(proj), actual, enc))
+            try:
+                out.append((os.path.getmtime(proj), actual, enc))
+            except OSError:
+                continue                  # gone since isdir: only this entry is lost
     return out
 
 

@@ -257,7 +257,11 @@ def _render(r, seconds):
     soft = any(s in (r['renderer'] or '').lower()
                for s in ('swiftshader', 'warp', 'llvmpipe', 'software'))
     print()
-    if r['rafP50'] > 20:
+    measured = bool(r['frames'] and r['rafN'])
+    if not measured:
+        print('  VERDICT  NOT MEASURED: no frames were rendered in the window, so there is')
+        print('           no budget verdict. Zero frames is not a good number.')
+    elif r['rafP50'] > 20:
         print(f"  VERDICT  THE PAGE ITSELF runs at {1000 / r['rafP50']:.0f}fps before the")
         print('           stage draws anything. The scene cannot be faster than the')
         print('           frame it is drawn into, so the cost is not in it — look at')
@@ -274,6 +278,7 @@ def _render(r, seconds):
     else:
         print('  VERDICT  within budget on this machine.')
     print()
+    return measured
 
 
 def _shoot(app, n):
@@ -289,17 +294,15 @@ def _shoot(app, n):
     gives a small diff spread over the whole canvas; something toggling gives a
     large diff with a box around it, and the box says WHAT.
     """
-    from PyQt6.QtGui import QGuiApplication
+    from PySide6.QtGui import QGuiApplication, QImage
     scr = QGuiApplication.primaryScreen()
     os.makedirs('.qa', exist_ok=True)
     frames = []
     for i in range(n):
-        img = scr.grabWindow(0).toImage().convertToFormat(4)   # RGB32
+        img = scr.grabWindow(0).toImage().convertToFormat(QImage.Format.Format_RGB32)
         img.save(f'.qa/flicker-{i:02d}.png')
         w, h = img.width(), img.height()
-        ptr = img.constBits()
-        ptr.setsize(img.sizeInBytes())
-        frames.append((w, h, img.bytesPerLine(), bytes(ptr)))
+        frames.append((w, h, img.bytesPerLine(), bytes(img.constBits())))
         app.processEvents()
 
     print(f"\n  screen     {frames[0][0]}x{frames[0][1]}, {n} grabs -> .qa/flicker-*.png")
@@ -432,7 +435,7 @@ def main():
                          'fullscreen one can be handed direct scanout, which can')
     a = ap.parse_args()
 
-    # BEFORE PyQt6 is imported: QtWebEngine reads this when Chromium starts,
+    # BEFORE PySide6 is imported: QtWebEngine reads this when Chromium starts,
     # and run_desktop() deliberately does not override a pre-set value.
     if a.flags:
         cur = os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS', '')
@@ -440,8 +443,10 @@ def main():
         print(f"  flags      QTWEBENGINE_CHROMIUM_FLAGS="
               f"{os.environ['QTWEBENGINE_CHROMIUM_FLAGS']}")
 
-    from PyQt6.QtCore import QTimer
+    from PySide6.QtCore import QTimer
     from claude_sessions.gui_qt import run_desktop
+
+    verdicts = []
 
     def ready(view, app):
         page = view.page()
@@ -506,14 +511,16 @@ def main():
                                lambda _: QTimer.singleShot(int(a.seconds * 1000), step4))
 
         def step4():
-            page.runJavaScript(REPORT, done)
+            # PySide6 hands an object result back as '', so the page sends JSON text
+            page.runJavaScript('JSON.stringify(%s)' % REPORT.strip().rstrip(';'),
+                               lambda r: done(json.loads(r) if r else None))
 
         def done(r):
             if not r or not r.get('ok'):
                 print('\n  the stage is not running in the Qt window '
                       f'(got {r!r})\n', file=sys.stderr)
             else:
-                _render(r, a.seconds)
+                verdicts.append(_render(r, a.seconds))
             if a.shots:
                 _shoot(app, a.shots)
             if a.hold:
@@ -537,7 +544,7 @@ def main():
         wait_ready(False)
 
     run_desktop(on_ready=ready)
-    return 0
+    return 0 if verdicts and all(verdicts) else 1
 
 
 if __name__ == '__main__':

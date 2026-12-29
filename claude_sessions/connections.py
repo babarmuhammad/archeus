@@ -17,6 +17,7 @@ import html as _htmlmod
 
 from . import cluster_spec as _spec
 from . import config as _c
+from . import jsonstore as _jsonstore
 from . import render
 from . import store as _store
 
@@ -33,6 +34,7 @@ SOURCE_EXT = {'.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.java', '.rb',
 GROUP_MAX_FILES = 12000   # whole-project walk cap (only dir nodes emitted)
 MAX_DEPTH = 12            # directory depth cap
 MAX_DEP_EDGES = 8000      # file→file dependency edges cap (lifted client-side)
+MAX_READ_CHARS = 2 * 1024 * 1024   # a larger source file is parsed from its head only
 AUTO_EXPAND_NODES = 60    # small projects: expand everything at once
 
 _CACHE_NAME = 'connections-cache.json'
@@ -43,9 +45,24 @@ MODEL_VERSION = 'v3-repos'   # bump to invalidate caches when the model changes
 
 def _rel(root, path):
     try:
-        return os.path.relpath(path, root).replace('\\', '/')
+        return os.path.relpath(path, root).replace(os.sep, '/')
     except Exception:
         return os.path.basename(path)
+
+
+def _real_child(parent, n):
+    # os.walk descends a Windows junction, which Python 3.10 does not report as a
+    # symlink, so the walk would index files that live outside the project
+    child = os.path.join(parent, n)
+    return os.path.normcase(os.path.realpath(child)) == os.path.normcase(
+        os.path.join(os.path.realpath(parent), n))
+
+
+def _inside_root(root, path):
+    # a file symlink may point at a sibling in the project; only a target outside is refused
+    real = os.path.normcase(os.path.realpath(path))
+    base = os.path.normcase(os.path.realpath(root)).rstrip(os.sep)
+    return real.startswith(base + os.sep)
 
 
 def _module_key(rel_path):
@@ -72,34 +89,43 @@ def _match_modmap(modmap, dotted):
 
 def _read(f):
     try:
-        with open(f, encoding='utf-8', errors='ignore') as fh:
-            return fh.read()
+        with open(f, encoding='utf-8-sig', errors='ignore') as fh:
+            return fh.read(MAX_READ_CHARS)
     except Exception:
         return ''
 
 
 def _walk_source_files(root, max_files):
     """Collect source-file paths (pruned, depth/count-capped). Pure — no graph
-    mutation. Returns (abs_paths, truncated)."""
+    mutation. Returns (abs_paths, truncated); a directory that cannot be listed
+    counts as truncated, its subtree is missing."""
     files = []
-    truncated = False
+    capped = False
+    unreadable_seen = False
     root = os.path.abspath(root)
-    for cur, dirs, names in os.walk(root):
+
+    def unreadable(_err):
+        nonlocal unreadable_seen
+        unreadable_seen = True
+
+    for cur, dirs, names in os.walk(root, onerror=unreadable):
         depth = _rel(root, cur).count('/') if cur != root else 0
         if depth >= MAX_DEPTH:
             dirs[:] = []
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith('.'))
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith('.')
+                         and _real_child(cur, d))
         for nm in sorted(names):
             ext = os.path.splitext(nm)[1].lower()
-            if ext in SKIP_EXT or ext not in SOURCE_EXT:
+            if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT \
+                    or not _inside_root(root, os.path.join(cur, nm)):
                 continue
-            files.append(os.path.join(cur, nm))
             if len(files) >= max_files:
-                truncated = True
+                capped = True
                 break
-        if truncated:
+            files.append(os.path.join(cur, nm))
+        if capped:
             break
-    return files, truncated
+    return files, capped or unreadable_seen
 
 
 def _discover_repos(root, proj_folder):
@@ -136,9 +162,10 @@ def _discover_repos(root, proj_folder):
 def _cluster_of(path, root, rsorted):
     """Project key for a path: owning git repo, else top-level dir, else 'root'."""
     if path:
-        ap = os.path.abspath(path)
+        ap = os.path.normcase(os.path.abspath(path))
         for rp in rsorted:
-            if ap == rp or ap.startswith(rp + os.sep):
+            nrp = os.path.normcase(rp)
+            if ap == nrp or ap.startswith(nrp.rstrip(os.sep) + os.sep):
                 return os.path.basename(rp) or rp
     rel = _rel(root, path) if path else ''
     parts = rel.split('/')
@@ -167,6 +194,32 @@ def _language_breakdown(files):
 
 # ── dependency resolvers (multi-language) ────────────────────
 
+_PY_IMPORT_RE = re.compile(
+    r'^[ \t]*(?:import[ \t]+([^\n#;]+)|from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+([^\n#;]+))', re.M)
+
+
+def _py_names(s):
+    return [re.split(r'\s+as\s+', p.strip(' ()\t'))[0] for p in s.split(',') if p.strip(' ()\t')]
+
+
+def _regex_import_targets(src, cur_dir, modmap):
+    """Import edges of a file ast cannot parse, read off its import lines."""
+    targets = set()
+    for m in _PY_IMPORT_RE.finditer(src):
+        if m.group(1):
+            cands = _py_names(m.group(1))
+        else:
+            level = len(m.group(2))
+            base = [] if not level else (cur_dir[:len(cur_dir) - (level - 1)] if (level - 1) <= len(cur_dir) else [])
+            mod = base + (m.group(3).split('.') if m.group(3) else [])
+            cands = (['.'.join(mod)] if mod else []) + ['.'.join(mod + [n]) for n in _py_names(m.group(4))]
+        for c in cands:
+            t = _match_modmap(modmap, c)
+            if t:
+                targets.add(t)
+    return targets
+
+
 def _py_import_targets(root, files):
     root = os.path.abspath(root)
     pyfiles = [f for f in files if f.lower().endswith('.py')]
@@ -177,13 +230,19 @@ def _py_import_targets(root, files):
     for f in pyfiles:
         rel = _rel(root, f)
         fid = f"file:{rel}"
+        src = _read(f)
         try:
-            tree = ast.parse(_read(f), filename=f)
+            tree = ast.parse(src, filename=f)
+        except SyntaxError:
+            # newer grammar than this interpreter, or cut mid-statement past MAX_READ_CHARS
+            _c.log.warning('connections: %s does not parse, its import lines are read by regex', rel)
+            tree = None
         except Exception:
+            _c.log.warning('connections: %s does not parse, its import edges are missing', rel)
             continue
         cur_dir = rel[:-3].split('/')[:-1]
-        targets = set()
-        for node in ast.walk(tree):
+        targets = _regex_import_targets(src, cur_dir, modmap) if tree is None else set()
+        for node in (ast.walk(tree) if tree is not None else ()):
             if isinstance(node, ast.Import):
                 for a in node.names:
                     t = _match_modmap(modmap, a.name)
@@ -302,14 +361,16 @@ def _all_import_targets(root, files):
 
 # ── hierarchy builder + cache ────────────────────────────────
 
-def _signature(root, files):
-    mt = 0.0
+def _signature(root, files, repos=()):
+    mt = 0
     for f in files:
         try:
-            mt = max(mt, os.path.getmtime(f))
+            mt = max(mt, os.stat(f).st_mtime_ns)
         except OSError:
             pass
-    return f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{int(mt)}"
+    sig = f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{mt}"
+    # a repo found or dropped relabels files without touching any of them
+    return sig + '|' + ';'.join(sorted(repos)) if repos else sig
 
 
 def _cache_path(project_path, proj_folder):
@@ -320,13 +381,16 @@ def _cache_path(project_path, proj_folder):
 
 
 def _load_cache(project_path, proj_folder):
-    p = _cache_path(project_path, proj_folder)
-    if p and os.path.isfile(p):
-        try:
-            with open(p, encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
-            return None
+    for base in (project_path, proj_folder):
+        p = _store.workfile(base, _CACHE_NAME) if base else ''
+        if p and os.path.isfile(p):
+            try:
+                with open(p, 'rb') as f:
+                    c = _jsonstore.parse(f.read())
+                if isinstance(c, dict):
+                    return c
+            except Exception:
+                pass
     return None
 
 
@@ -336,9 +400,8 @@ def _save_cache(graph, project_path, proj_folder):
             continue
         try:
             d = _store.workdir(base)
-            with open(os.path.join(d, _CACHE_NAME), 'w', encoding='utf-8') as f:
-                json.dump(graph, f)
-            return True
+            if _c.write_json_atomic(os.path.join(d, _CACHE_NAME), graph, indent=None):
+                return True
         except Exception:
             continue
     return False
@@ -349,14 +412,16 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
     signature. Returns {nodes, dep_edges, meta}. Best-effort."""
     root = os.path.abspath(project_path)
     files, trunc = _walk_source_files(root, max_files)
-    sig = _signature(root, files)
-    if not force:
-        cached = _load_cache(project_path, proj_folder)
-        if cached and cached.get('meta', {}).get('signature') == sig:
-            return cached
-
     repos = _discover_repos(root, proj_folder)
     repo_set = {os.path.abspath(p) for p in repos}
+    sig = _signature(root, files, repo_set)
+    if not force:
+        cached = _load_cache(project_path, proj_folder)
+        meta = cached.get('meta') if cached else None
+        if (isinstance(meta, dict) and meta.get('signature') == sig
+                and isinstance(cached.get('nodes'), list) and isinstance(meta.get('counts'), dict)):
+            return cached
+
     rsorted = sorted(repo_set, key=len, reverse=True)
 
     nodes = {'root:': {'id': 'root:', 'label': os.path.basename(root) or root,
@@ -372,7 +437,7 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
             did = 'dir:' + '/'.join(acc)
             if did not in nodes:
                 ap = os.path.join(root, *acc)
-                is_repo = ap in repo_set or i == 0
+                is_repo = i == 0 or any(os.path.normcase(ap) == os.path.normcase(r) for r in repo_set)
                 nodes[did] = {'id': did, 'label': part, 'parent': parent,
                               'type': 'repo' if is_repo else 'dir', 'own_files': 0,
                               'total_files': 0, 'repo': _cluster_of(ap, root, rsorted),
@@ -860,6 +925,17 @@ loop();setTimeout(fit,500);
 </script></body></html>"""
 
 
+def _nonempty_str(v):
+    return isinstance(v, str) and bool(v)
+
+
+def _num(v):
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def build_memory_hierarchy(project_path, proj_folder=None):
     """Semantic memory (entities + typed relations) + lessons + per-project
     agents as a graph in the SAME schema as build_hierarchy, so the canvas
@@ -887,24 +963,33 @@ def build_memory_hierarchy(project_path, proj_folder=None):
     for e in ents:
         repo = e.get('repo') or 'mem'
         module = e.get('module') or repo
+        eid, name = e.get('id'), e.get('name')
+        if not (_nonempty_str(repo) and _nonempty_str(module) and _nonempty_str(eid)):
+            continue
+        if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:', 'lessons:', 'agents:', 'agent:')):
+            continue
+        if _nonempty_str(name):
+            name2id[name] = eid
+        if eid in nodes:                      # first writer wins; the skipped name still resolves above
+            continue
         rid, mid = 'mrepo:' + repo, 'mmod:' + repo + '/' + module
         if rid not in nodes:
             add(rid, label=repo, parent='root:', type='repo', repo=repo)
         if mid not in nodes:
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
-        eid = e.get('id')
-        if not eid:
-            continue
-        if e.get('name'):
-            name2id[e['name']] = eid
-        add(eid, label=e.get('name', eid), parent=mid, type=e.get('type', 'concept'),
-            repo=repo, zone=mid, total_files=int(e.get('hits', 0) or 0) + 1,
-            rank=int(e.get('rank', 0) or 0), summary=e.get('summary', ''),
+        add(eid, label=name if _nonempty_str(name) else eid, parent=mid, type=e.get('type', 'concept'),
+            repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
+            rank=_num(e.get('rank')), summary=e.get('summary', ''),
             dim=(not e.get('valid', True)))
 
     edges = []
     for r in rels:
-        a, b = name2id.get(r.get('source')), name2id.get(r.get('target'))
+        if not isinstance(r, dict):
+            continue
+        src, tgt = r.get('source'), r.get('target')
+        if not (_nonempty_str(src) and _nonempty_str(tgt)):
+            continue
+        a, b = name2id.get(src), name2id.get(tgt)
         if a and b and a != b:
             edges.append({'source': a, 'target': b, 'weight': 1, 'rel': r.get('rel', '')})
 
@@ -913,9 +998,11 @@ def build_memory_hierarchy(project_path, proj_folder=None):
             repo='lessons', zone='zlessons')
         for l in lessons:
             lid = l.get('id')
-            if not lid:
+            if not _nonempty_str(lid) or lid == 'root:' or lid in nodes or lid.startswith(
+                    ('mrepo:', 'mmod:', 'lessons:', 'agents:', 'agent:')):
                 continue
-            add(lid, label=l.get('name', lid), parent='lessons:', type='lesson',
+            nm = l.get('name')
+            add(lid, label=nm if _nonempty_str(nm) else lid, parent='lessons:', type='lesson',
                 repo='lessons', zone='zlessons', total_files=1, summary=l.get('summary', ''),
                 status=l.get('status', ''), kind=l.get('kind', ''),
                 dim=(l.get('status') == 'pending'))
@@ -952,9 +1039,11 @@ def build_memory_hierarchy(project_path, proj_folder=None):
     for nid, n in nodes.items():
         if n.get('parent'):
             kids.setdefault(n['parent'], []).append(nid)
-    def _leaves(nid):
+    def _leaves(nid, seen=frozenset()):
         ch = kids.get(nid)
-        return sum(_leaves(c) for c in ch) if ch else 1
+        if not ch or nid in seen:
+            return 1
+        return sum(_leaves(c, seen | {nid}) for c in ch)
     for nid, n in nodes.items():
         if n['type'] in ('root', 'repo', 'module_group', 'lessons_group', 'agents_group'):
             n['total_files'] = _leaves(nid)
@@ -983,6 +1072,7 @@ def _script_json(obj):
     """
     return (json.dumps(obj, ensure_ascii=False)
             .replace('</', '<\\/')
+            .replace('<!--', '\\u003c!--')
             .replace('\u2028', '\\u2028')
             .replace('\u2029', '\\u2029'))
 
@@ -1009,14 +1099,16 @@ def render_html(graph, memory=None, default_view='code'):
     if not memory:
         default_view = 'code'
     title = _htmlmod.escape(graph['meta'].get('project_name', 'project'))
-    return (_HTML_TEMPLATE
-            .replace('__GRAPH_JSON__', payload)
-            .replace('__MEMORY_JSON__', mem_payload)
-            .replace('__DEFAULT_VIEW__', json.dumps(default_view))
-            .replace('__COLORS_JSON__', json.dumps(TYPE_COLORS))
-            .replace('__CLUSTER_JSON__', json.dumps(_cluster_payload()))
-            .replace('__AUTOEXP__', str(AUTO_EXPAND_NODES))
-            .replace('__TITLE__', title))
+    subs = {'__GRAPH_JSON__': payload,
+            '__MEMORY_JSON__': mem_payload,
+            '__DEFAULT_VIEW__': json.dumps(default_view),
+            '__COLORS_JSON__': json.dumps(TYPE_COLORS),
+            '__CLUSTER_JSON__': json.dumps(_cluster_payload()),
+            '__AUTOEXP__': str(AUTO_EXPAND_NODES),
+            '__TITLE__': title}
+    # one pass, so a value that holds a placeholder name (a file or node called
+    # __TITLE__) is never rescanned and rewritten inside the graph payload
+    return re.sub('|'.join(map(re.escape, subs)), lambda m: subs[m.group(0)], _HTML_TEMPLATE)
 
 
 def _cluster_payload():
@@ -1060,9 +1152,9 @@ def write_graph_html(graph, project_path, proj_folder=None, memory=None, default
         try:
             d = _store.workdir(base)
             p = os.path.join(d, 'connections-graph.html')
-            with open(p, 'w', encoding='utf-8') as f:
-                f.write(render_html(graph, memory=memory, default_view=default_view))
-            return p
+            html = render_html(graph, memory=memory, default_view=default_view)
+            if _c.write_atomic(p, html):
+                return p
         except Exception:
             continue
     return None
@@ -1076,7 +1168,9 @@ def open_graph(path):
             os.startfile(path)          # Windows default browser
         else:
             import webbrowser
-            webbrowser.open('file://' + os.path.abspath(path))
+            from pathlib import Path
+            if not webbrowser.open(Path(path).absolute().as_uri()):
+                return False, 'no browser opened the graph'
         return True, ''
     except Exception as e:
         _c.log.exception('connections: open_graph failed')
@@ -1110,7 +1204,7 @@ def connections_screen(project_path, proj_folder, project_name):
         if tops:
             frame += ['', f"  {_c.C_BOLD}Top projects (by size){R}"]
             for nd in tops:
-                frame.append(f"    {render.trunc(nd['label'], 32):<32} {D}{nd.get('total_files', 0)} files · {nd.get('rank', 0)} deps{R}")
+                frame.append(f"    {render.trunc(render.clean(nd['label']), 32):<32} {D}{nd.get('total_files', 0)} files · {nd.get('rank', 0)} deps{R}")
         frame += ['', render.hline(), '', render.hint_keys(
             [('o', 'open graph'), ('r', 'rebuild'), ('m', 'build memory (Claude)'),
              ('a', 'ask'), ('p', 'preview injection'), ('h', 'prompt-hook on/off'),
@@ -1162,7 +1256,7 @@ def connections_screen(project_path, proj_folder, project_name):
                 s = load_settings()
                 enc = encode_component(os.path.abspath(project_path))
                 proj = (s.get('project_defaults') or {}).get(enc) or {}
-                cur = proj.get('memory_hook', s.get('memory_prompt_hook', False))
+                cur = proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True
                 new_state = memhub.set_prompt_hook(enc, not cur)
                 flash(f"Per-prompt memory hook {'ENABLED' if new_state else 'disabled'} "
                       f"for this project", ok=new_state, secs=1.8)
@@ -1177,4 +1271,4 @@ def connections_screen(project_path, proj_folder, project_name):
                 except Exception as e:
                     ans = f"(failed: {e})"
                 pager(('ARCHEUS', project_name, 'ASK'),
-                      (ans or '(no answer)').splitlines(), hint='ESC back')
+                      render.clean_block(ans or '(no answer)').splitlines(), hint='ESC back')

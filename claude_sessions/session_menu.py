@@ -9,8 +9,15 @@ from .ui import (text_input, paths_menu, _cls, wait_event, help_screen,
                  flash, menu, confirm)
 from . import render
 from . import store
+from . import config as _c
+from . import status_hook
 from .claude_md import scaffold_claude_md, ai_scaffold_claude_md
 from .system_prompt import edit_system_prompt
+
+
+def _tag_list(v):
+    v = v if isinstance(v, list) else [v] if v else []
+    return [str(t) for t in v]
 
 
 #: THE inventory of this screen. Everything a key does is here once, and both
@@ -149,29 +156,64 @@ def _sid_of(val):
     return None
 
 
+def _strictly_inside(parent, child):
+    p, c = os.path.realpath(parent), os.path.realpath(child)
+    try:
+        return c != p and os.path.commonpath([p, c]) == p
+    except ValueError:
+        return False
+
+
 def _delete_session(folder, sid):
     """Remove session files. Returns list of error strings (empty = ok)."""
+    if not store.is_encoded(sid):
+        return [f"not a session id: {sid!r}, nothing removed"]
+    sid_dir = os.path.join(folder, sid)
+    if os.path.isdir(sid_dir) and not _strictly_inside(folder, sid_dir):
+        return [f"{sid}/: outside the project folder, not removed"]
     errors = []
-    for fname in [f"{sid}.name", f"{sid}.jsonl"]:
-        fp = os.path.join(folder, fname)
+    # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
+    # survival must not be reported as a successful delete
+    transcript = store.transcript_path(folder, sid)
+    if not transcript:
+        errors.append(f"{sid}: no transcript found for it here, nothing to remove")
+    removed = []
+    fps = [os.path.join(folder, f"{sid}.name")]
+    if _same_file(os.path.dirname(transcript), folder):
+        fps.append(transcript)
+    for fp in fps:
         if os.path.exists(fp):
             try:
                 os.remove(fp)
+                removed.append(fp)
             except Exception as e:
-                errors.append(f"{fname}: {e}")
-    sid_dir = os.path.join(folder, sid)
+                errors.append(f"{os.path.basename(fp)}: {e}")
     if os.path.isdir(sid_dir):
         try:
             shutil.rmtree(sid_dir)
         except Exception as e:
             errors.append(f"{sid}/: {e}")
+    if os.path.exists(transcript) and not any(_same_file(transcript, r) for r in removed):
+        errors.append(f"{os.path.basename(transcript)}: transcript still there")
     return errors
+
+
+def _same_file(a, b):
+    """Two paths name one file. realpath, not samefile: the own transcript may not exist yet."""
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def _move_session(src_folder, dst_folder, sid):
     """Move session files between live and archived folders.
     Moves the .jsonl LAST so a partial failure leaves the session resumable.
     Returns list of error strings."""
+    if not store.is_encoded(sid):
+        return [f"not a session id: {sid!r}, nothing moved"]
+    if os.path.isdir(os.path.join(src_folder, sid)) and not _strictly_inside(src_folder, os.path.join(src_folder, sid)):
+        return [f"{sid}/: outside the project folder, not moved"]
+    transcript = store.transcript_path(src_folder, sid)
+    if not _strictly_inside(src_folder, transcript):
+        return [f"{os.path.basename(transcript)}: outside the project folder, not moved"]
     errors = []
     try:
         os.makedirs(dst_folder, exist_ok=True)
@@ -184,14 +226,25 @@ def _move_session(src_folder, dst_folder, sid):
     sid_dir = os.path.join(src_folder, sid)
     if os.path.isdir(sid_dir):
         moves.append((sid_dir, os.path.join(dst_folder, sid)))
-    moves.append((store.transcript_path(src_folder, sid),
-                  store.transcript_path(dst_folder, sid)))     # jsonl last
+    moves.append((transcript, store.transcript_path(dst_folder, sid)))     # jsonl last
+    taken = [dst for _, dst in moves if os.path.exists(dst)]
+    if taken:
+        # a move onto an existing name nests the source inside it (shutil.move), and the
+        # session would split across two folders: refuse before anything moves
+        return [f"{os.path.basename(taken[0])}: already in {dst_folder}, nothing moved"]
+    done = []
     for src, dst in moves:
         try:
             shutil.move(src, dst)
         except Exception as e:
             errors.append(f"{os.path.basename(src)}: {e}")
+            for back_src, back_dst in reversed(done):
+                try:
+                    shutil.move(back_src, back_dst)
+                except Exception as back:
+                    errors.append(f"{os.path.basename(back_src)}: could not move back: {back}")
             break
+        done.append((dst, src))
     return errors
 
 
@@ -199,6 +252,14 @@ def _move_session(src_folder, dst_folder, sid):
 
 def _arch_of(folder):
     return os.path.join(folder, 'archived') if folder else None
+
+
+def _status_mark(state):
+    """Read the palette live: `apply_theme` rebinds config's globals, which a
+    name imported at module load never sees."""
+    return {status_hook.WORKING: f"{_c.C_OK}● working{_c.C_RESET}",
+            status_hook.NEEDS_INPUT: f"{_c.C_WARN}● needs input{_c.C_RESET}",
+            status_hook.IDLE: f"{_c.C_DIM}○ idle{_c.C_RESET}"}.get(state, '')
 
 
 def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_accounts=None):
@@ -333,6 +394,8 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
     def build_rows(active):
         tags_map = load_tags(proj_folder) if not show_archived else {}
+        status_of = {}
+        sess_at = {}
         if show_archived:
             rows = [(f"{'─' * W}", None)]
             if not active:
@@ -348,7 +411,10 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 rows.append((f"  {C_DIM}RESUME  ({len(active)}){C_RESET}", None))
         for i, (mtime, sid, preview, count, s_folder, acct_name) in enumerate(active, 1):
             age  = format_age(mtime).strip()
-            date = datetime.fromtimestamp(mtime).strftime('%d %b %Y')
+            try:
+                date = datetime.fromtimestamp(mtime).strftime('%d %b %Y')
+            except (OSError, OverflowError, ValueError):
+                date = '?'
             name = _name_of(s_folder, sid)
             badge = f"{C_DIM}[{count}]{C_RESET} " if count else ''
             if name:
@@ -356,31 +422,39 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 # part you are reading, and on a wide terminal 30 cut a title
                 # that had room to spare while the preview beside it ran on
                 name_w = max(30, render.content_width() // 3)
-                disp = f"{C_NAME}{render.trunc(name, name_w)}{C_RESET}  {C_DIM}{preview if preview else date}{C_RESET}"
+                disp = f"{C_NAME}{render.trunc(render.clean(name), name_w)}{C_RESET}  {C_DIM}{render.clean(preview) if preview else date}{C_RESET}"
             elif preview:
-                disp = f"{badge}{preview}"
+                disp = f"{badge}{render.clean(preview)}"
             else:
                 disp = f"{badge}{C_DIM}(no preview — {date}){C_RESET}"
-            tg = tags_map.get(sid)
+            if not show_archived:
+                cfg = os.path.dirname(os.path.dirname(s_folder))
+                if cfg not in status_of:
+                    status_of[cfg] = status_hook.read_all(cfg)
+                mark = _status_mark(status_of[cfg].get(sid))
+                if mark:
+                    disp += f"  {mark}"
+            tg = _tag_list(tags_map.get(sid))
             if tg:
-                disp += f"  {C_SRCH}#{' #'.join(tg)}{C_RESET}"
+                disp += f"  {C_SRCH}#{render.clean(' #'.join(map(str, tg)))}{C_RESET}"
             if acct_name:
                 disp += f"  {C_DIM}[{acct_name}]{C_RESET}"
             val = f"resume-named::{sid}::{name}" if name else f"resume:{sid}"
             label = render.cols(
                 [f"{C_DIM}#{i}{C_RESET}", f"{C_DIM}{age}{C_RESET}", disp],
                 [5, 7, None])
+            sess_at[len(rows)] = (mtime, sid, preview, count, s_folder, acct_name)
             rows.append((label, val))
         if not show_archived:
             rows += [(f"{'─' * W}", None), (f"{C_DIM}Terminal only{C_RESET}", 'terminal')]
-        return rows
+        return rows, sess_at
 
     while True:
         if show_archived and arch_sessions is None:
             arch_sessions = _rescan_archived()
 
         active      = active_sessions()
-        rows        = build_rows(active)
+        rows, sess_at = build_rows(active)
         nav_indices = [i for i, (_, v) in enumerate(rows) if v is not None]
         if not nav_indices:
             # archived view can be empty — fall back to a dummy nav target
@@ -414,9 +488,9 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         # Search bar — always visible; focused = cursor + blinking input indicator
         if search_focused:
-            frame.append(f"  {C_SEL}▸{C_RESET} {C_SRCH}[ {filter_str}▌ ]{C_RESET}")
+            frame.append(f"  {C_SEL}▸{C_RESET} {C_SRCH}[ {render.clean(filter_str)}▌ ]{C_RESET}")
         elif filter_str:
-            frame.append(f"    {C_SRCH}[ {filter_str} ]{C_RESET}  {C_DIM}(↑ to edit, ESC to clear){C_RESET}")
+            frame.append(f"    {C_SRCH}[ {render.clean(filter_str)} ]{C_RESET}  {C_DIM}(↑ to edit, ESC to clear){C_RESET}")
         else:
             frame.append(f"    {C_DIM}[ search... ]{C_RESET}  {C_DIM}(↑ from top to search){C_RESET}")
         frame.append('')
@@ -487,7 +561,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         cur_val = rows[cur][1]
         cur_sid = _sid_of(cur_val)
-        cur_row = next((s for s in active if s[1] == cur_sid), None) if cur_sid else None
+        cur_row = sess_at.get(cur)
         folder  = cur_row[4] if cur_row else (archived_dir if show_archived else proj_folder)
 
         # ── list focused ──────────────────────────────────────
@@ -584,7 +658,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                         flash("Archive failed: " + "; ".join(errors)[:120], ok=False, secs=2)
                     else:
                         flash("Session archived")
-                        sessions = [s for s in sessions if s[1] != cur_sid]
+                        sessions = [s for s in sessions if s != cur_row]
                         arch_sessions = None
                 elif act == 'delete':
                     if confirm(f"Delete '{label}' permanently?", danger=True):
@@ -593,8 +667,9 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                             flash("Delete failed: " + "; ".join(errors)[:120], ok=False, secs=2)
                         else:
                             flash("Session deleted")
-                        if not os.path.exists(store.transcript_path(sess_live_dir, cur_sid)):
-                            sessions = [s for s in sessions if s[1] != cur_sid]
+                        transcript = store.transcript_path(sess_live_dir, cur_sid)
+                        if transcript and not os.path.exists(transcript):
+                            sessions = [s for s in sessions if s != cur_row]
                             names.pop((sess_live_dir, cur_sid), None)
                 # rows shrank by one selectable; loop top also re-clamps
                 nav_pos = max(0, min(nav_pos, len(nav_indices) - 2))
@@ -632,7 +707,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         elif ev[0] == 'char' and ev[1] == 't' and cur_sid and not show_archived:
             tags = load_tags(proj_folder)
-            cur = ', '.join(tags.get(cur_sid, []))
+            cur = ', '.join(_tag_list(tags.get(cur_sid)))
             v = text_input("Tags (comma-separated):", default=cur)
             if v is not None:
                 newtags = [t.strip() for t in v.split(',') if t.strip()]
@@ -640,8 +715,10 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                     tags[cur_sid] = newtags
                 else:
                     tags.pop(cur_sid, None)
-                save_tags(proj_folder, tags)
-                flash("Tags saved")
+                if save_tags(proj_folder, tags):
+                    flash("Tags saved")
+                else:
+                    flash("Tags not saved: tags.json is unreadable", ok=False, secs=1.5)
 
         elif ev[0] == 'char' and ev[1] == 'u' and not show_archived:
             from .stats import project_usage_screen
@@ -728,8 +805,12 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 pend = lessons_mod.pending_sids(
                     proj_folder, memory_mod.load_memory(project_path, proj_folder))
                 if pend:
-                    added, scanned = lessons_mod.scan_sessions(project_path, proj_folder, pend)
-                    unlearned = 0
+                    try:
+                        lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                        unlearned = 0
+                    except memory_mod.MemoryBusy as e:
+                        flash(f'{e}; showing saved lessons',
+                              ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
 
         elif ev[0] == 'char' and ev[1] == 'g' and not show_archived:

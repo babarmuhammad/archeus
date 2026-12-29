@@ -13,9 +13,13 @@ the lesson this codebase already learned from the recall hook's counters.
 """
 
 import os
+import re
 import subprocess
 
+from archeus.core.redact import redact
+
 from . import memory
+from .render import clean
 
 #: where a work-scan's findings live in the graph dict
 SCAN_KEY = 'work_scan'
@@ -24,13 +28,46 @@ SCAN_KEY = 'work_scan'
 SCAN_KINDS = ('bug', 'vuln', 'perf', 'idea')
 
 
-def work_suggestions(project_path, proj_folder):
+_suggestions_cache = {}
+
+
+def _suggestions_key(project_path, proj_folder):
+    return (os.path.normcase(os.path.realpath(project_path)), proj_folder or '')
+
+
+def _graph_sig(project_path, proj_folder):
+    """The memory graph's (mtime, size) in each place it may be read from: a memory edit
+    from any path (CLI, GUI, a learned lesson) changes it, so the cached answer goes."""
+    return [memory._file_sig(os.path.join(d, memory.GRAPH_NAME))
+            for d in memory._mem_dirs(project_path, proj_folder)]
+
+
+def work_suggestions(project_path, proj_folder, refresh=False):
     """[(priority_str, text)] ranked next-steps. Pure local."""
+    # cached like session_diff_rows: the git greps and the tree walk ran on every render
+    import time
+    key = _suggestions_key(project_path, proj_folder)
+    sig = _graph_sig(project_path, proj_folder)
+    hit = _suggestions_cache.get(key)
+    if not refresh and hit and hit[0] > time.time() and hit[1] == sig:
+        return hit[2]
+    failed = []
+    out = _work_suggestions(project_path, proj_folder, failed)
+    now = time.time()
+    for k in [k for k, v in _suggestions_cache.items() if v[0] <= now]:
+        del _suggestions_cache[k]
+    if not failed:
+        _suggestions_cache[key] = (now + _DIFF_TTL, sig, out)
+    return out
+
+
+def _work_suggestions(project_path, proj_folder, failed):
     out = []
     mem = memory.load_memory(project_path, proj_folder)
+    ents = [e for e in mem.get('entities', []) if isinstance(e, dict)]
 
     # 1. unresolved error_fix lessons → likely recurring pain
-    fixes = [e for e in mem.get('entities', [])
+    fixes = [e for e in ents
              if e.get('type') == 'lesson' and e.get('kind') == 'error_fix'
              and e.get('status') in ('approved', 'pinned')]
     for l in fixes[:3]:
@@ -43,15 +80,16 @@ def work_suggestions(project_path, proj_folder):
         if pend:
             out.append(('learn', f"{len(pend)} session(s) not yet learned — press L"))
     except Exception:
-        pass
+        failed.append(1)
 
     # 3. most-connected modules (graph rank) → the project's backbone
     mods = {}
-    for e in mem.get('entities', []):
+    for e in ents:
         if e.get('type') == 'lesson':
             continue
         u = f"{e.get('repo')}/{e.get('module')}"
-        mods[u] = max(mods.get(u, 0), e.get('rank', 0))
+        r = e.get('rank', 0)
+        mods[u] = max(mods.get(u, 0), r if isinstance(r, (int, float)) else 0)
     top = sorted(mods.items(), key=lambda kv: -kv[1])[:3]
     for u, r in top:
         if r > 0:
@@ -64,12 +102,12 @@ def work_suggestions(project_path, proj_folder):
             if sev == 'warn':
                 out.append(('health', msg))
     except Exception:
-        pass
+        failed.append(1)
 
     # 5. context the model is being given, and how far it has drifted. The
     #    freshness score was a number on a screen nobody acted on; here it is a
     #    line in the list you already read, with the key that clears it.
-    for tag, text in _stale_items(project_path, proj_folder):
+    for tag, text in _stale_items(project_path, proj_folder, failed):
         out.append((tag, text))
 
     # 6-8. signals that are already in the repo and cost nothing to read
@@ -77,7 +115,7 @@ def work_suggestions(project_path, proj_folder):
         try:
             out += fn(project_path)
         except Exception:
-            pass
+            failed.append(1)
 
     # 9. whatever the last AI work-scan found, if one has been run
     out += [(s.get('kind', 'idea'), s.get('text', ''))
@@ -111,13 +149,14 @@ def _dedupe(items):
     return uniq[:MAX_SUGGESTIONS]
 
 
-def _stale_items(project_path, proj_folder):
+def _stale_items(project_path, proj_folder, failed):
     """Freshness checks that are genuinely failing, with their remedy."""
     try:
         from . import workspace
         _m, _live, checks, _score, _safe = workspace.compute_status(project_path,
                                                                     proj_folder)
     except Exception:
+        failed.append(1)
         return []
     out = []
     for c in checks:
@@ -149,7 +188,7 @@ def _todo_items(project_path, cap=4):
     rows = []
     for ln in out.splitlines():
         parts = ln.split(':', 2)
-        if len(parts) < 3 or '/vendor/' in parts[0].replace('\\', '/'):
+        if len(parts) < 3 or '/vendor/' in '/' + parts[0].replace('\\', '/'):
             continue
         note = parts[2].strip().lstrip('#/*- ').strip()
         rows.append(('todo', f"{parts[0]}:{parts[1]} — {note[:110]}"))
@@ -187,14 +226,14 @@ def _untested_items(project_path, cap=3):
     if not os.path.isdir(tests_dir):
         return []
     have = set()
-    for p in glob.glob(os.path.join(tests_dir, 'test_*.py')):
+    for p in glob.glob(os.path.join(glob.escape(tests_dir), 'test_*.py')):
         have.add(os.path.basename(p)[5:-3])
     if not have:
         return []
     missing = []
-    for pkg in sorted(glob.glob(os.path.join(project_path, '*', '__init__.py'))):
+    for pkg in sorted(glob.glob(os.path.join(glob.escape(project_path), '*', '__init__.py'))):
         d = os.path.dirname(pkg)
-        for p in sorted(glob.glob(os.path.join(d, '*.py'))):
+        for p in sorted(glob.glob(os.path.join(glob.escape(d), '*.py'))):
             nm = os.path.basename(p)[:-3]
             if nm.startswith('_'):
                 continue
@@ -210,18 +249,25 @@ def _untested_items(project_path, cap=3):
 
 # ── AI work scan (a button, never a render) ──────────────────
 
+def _scan_record(mem):
+    """The graph's work_scan record, or an empty one: the graph is JSON another
+    build wrote, and a malformed value means no scan, never a dead brief."""
+    rec = (mem or {}).get(SCAN_KEY)
+    return rec if isinstance(rec, dict) else {}
+
+
 def stored_scan(mem):
     """The findings of the last scan, minus the ones you dismissed."""
-    rec = (mem or {}).get(SCAN_KEY) or {}
+    rec = _scan_record(mem)
     gone = set(rec.get('dismissed') or [])
     return [i for i in (rec.get('items') or [])
-            if i.get('text') and i['text'] not in gone]
+            if isinstance(i, dict) and i.get('text') and i['text'] not in gone]
 
 
 def scan_age(mem):
     """ISO timestamp of the last scan, or '' — so the UI can say how old this
     advice is instead of presenting it as current."""
-    return ((mem or {}).get(SCAN_KEY) or {}).get('at', '')
+    return _scan_record(mem).get('at', '')
 
 
 def scan_prompt(project_path, mem):
@@ -234,9 +280,10 @@ def scan_prompt(project_path, mem):
     from .repos import _git
     ents = [e for e in (mem.get('entities') or []) if e.get('type') != 'lesson']
     ents.sort(key=lambda e: -(e.get('rank', 0)))
-    graph = '\n'.join(f"- {e.get('name')} ({e.get('type')}, {e.get('module')}): "
-                      f"{(e.get('summary') or '')[:150]}" for e in ents[:40])
-    lessons = '\n'.join(f"- {e.get('summary', '')[:180]}"
+    graph = '\n'.join(f"- {str(e.get('name'))[:150]} ({e.get('type')}, "
+                      f"{str(e.get('module'))[:150]}): "
+                      f"{redact(e.get('summary') or '')[:150]}" for e in ents[:40])
+    lessons = '\n'.join(f"- {redact(e.get('summary') or '')[:180]}"
                         for e in (mem.get('entities') or [])
                         if e.get('type') == 'lesson')[:2000]
     stat = (_git(['diff', '--stat', 'HEAD~5', '--'], project_path) or '')[:1500]
@@ -266,11 +313,11 @@ def parse_scan(text):
     rather than being dropped: the sentence is the value, the tag is a label."""
     out = []
     for line in (text or '').splitlines():
-        line = line.strip().lstrip('-*0123456789. ').strip()
+        line = line.strip().lstrip('﻿-*0123456789. ').strip()
         if '|' not in line:
             continue
         kind, _, msg = line.partition('|')
-        kind, msg = kind.strip().strip('`').lower(), msg.strip()
+        kind, msg = clean(kind).strip().strip('`').lower(), clean(msg).strip()
         if len(msg) < 12:
             continue
         out.append({'kind': kind if kind in SCAN_KINDS else 'idea',
@@ -282,7 +329,7 @@ def save_scan(project_path, proj_folder, items):
     """Persist a scan's findings, keeping any dismissals already made."""
     from datetime import datetime, timezone
     mem = memory.load_memory(project_path, proj_folder)
-    prev = mem.get(SCAN_KEY) or {}
+    prev = _scan_record(mem)
     mem[SCAN_KEY] = {
         'at': datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         'items': items,
@@ -290,19 +337,23 @@ def save_scan(project_path, proj_folder, items):
         # said no to is how a suggestion list stops being read
         'dismissed': list(prev.get('dismissed') or []),
     }
-    memory.save_memory(project_path, proj_folder, mem)
+    if memory.save_memory(project_path, proj_folder, mem) is False:
+        raise RuntimeError('scan results not saved: the memory graph is unwritable')
+    _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return mem[SCAN_KEY]
 
 
 def dismiss_scan_item(project_path, proj_folder, text):
     mem = memory.load_memory(project_path, proj_folder)
-    rec = mem.get(SCAN_KEY) or {'items': [], 'dismissed': []}
+    rec = _scan_record(mem)
     d = list(rec.get('dismissed') or [])
     if text not in d:
         d.append(text)
     rec['dismissed'] = d[-200:]
     mem[SCAN_KEY] = rec
-    memory.save_memory(project_path, proj_folder, mem)
+    if memory.save_memory(project_path, proj_folder, mem) is False:
+        raise RuntimeError('dismissal not saved: the memory graph is unwritable')
+    _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return len(d)
 
 
@@ -327,10 +378,11 @@ def _last_session_stamp(project_path):
     if not os.path.isfile(p):
         return ''
     try:
-        for line in reversed(open(p, encoding='utf-8', errors='ignore').read().splitlines()):
-            if line.startswith('## '):
-                # "## 2026-07-05 14:30 — <sid>"
-                return line[3:].split('—')[0].strip().split()[0]
+        for line in reversed(open(p, encoding='utf-8-sig', errors='ignore').read().splitlines()):
+            # "## 2026-07-05 14:30 — <sid>"; a bare "## " is skipped for the older stamp
+            words = line[3:].split('—')[0].split() if line.startswith('## ') else ()
+            if words and re.fullmatch(r'\d{4}-\d{2}-\d{2}', words[0]):
+                return words[0]
     except Exception:
         pass
     return ''
@@ -387,8 +439,11 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
         if hit and hit[0] > time.time():
             return hit[1]
 
+    failed = []
+
     def _done(result):
-        _diff_cache[key] = (time.time() + _DIFF_TTL, result)
+        if not failed:
+            _diff_cache[key] = (time.time() + _DIFF_TTL, result)
         return result
 
     since = _last_session_stamp(project_path)
@@ -400,7 +455,10 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
     from .repos import _git as _repo_git
 
     def _git(cwd, args):
-        return (_repo_git(args, cwd, timeout=8) or '').strip()
+        out = _repo_git(args, cwd, timeout=8)
+        if out is None:
+            failed.append(cwd)
+        return (out or '').strip()
 
     root = os.path.abspath(project_path)
     out = []
@@ -414,7 +472,7 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
         out.append({
             'label': label if (len(repos) > 1 or repo != root) else '',
             'path': repo,
-            'commits': commits.splitlines()[:10] if commits else [],
+            'commits': [c[:110] for c in commits.splitlines()[:10]],
             'dirty': len(dirty.splitlines()) if dirty else 0,
         })
     if not out:

@@ -26,7 +26,7 @@
    forces a compositor readback tears the Qt surface (see CLAUDE.md), and a
    feature whose whole job is to draw attention is the last place to risk it. */
 const TOUR = {
-  steps: [], i: 0, which: '', on: false, _cache: {},
+  steps: [], i: 0, which: '', on: false, _cache: {}, _gen: 0,
 
   /* localStorage, wrapped: it throws in a private window and comes back empty
      after cleared site data. Remembering where a tour got to is a per-viewer
@@ -41,13 +41,16 @@ const TOUR = {
 
   async start(which, from) {
     which = which || 'short';
+    const gen = ++this._gen;
     if (!this._cache[which]) {
       try {
         const d = await api('/api/tour?which=' + encodeURIComponent(which));
-        this._cache[which] = (d && d.steps) || [];
-      } catch (e) { this._cache[which] = []; }
+        if (d && Array.isArray(d.steps) && d.steps.length) this._cache[which] = d.steps;
+      } catch (e) { /* not cached: the next start() asks again */ }
     }
-    this.steps = this._cache[which];
+    // a later start() owns the tour now: a slower earlier reply must not overwrite it
+    if (gen !== this._gen) return;
+    this.steps = this._cache[which] || [];
     if (!this.steps.length) { toast('The tour could not be loaded', 'err'); return; }
     this.which = which;
     this.i = Math.max(0, Math.min(this.steps.length - 1, from || 0));
@@ -64,6 +67,7 @@ const TOUR = {
 
   stop(done) {
     this.on = false;
+    this._gen++; // a start() still fetching must not reopen the tour just skipped
     this._ring(null);
     const h = $('#tour'); if (h) { h.hidden = true; h.innerHTML = ''; h.style.transform = ''; }
     document.removeEventListener('keydown', this._key);
@@ -136,6 +140,7 @@ const TOUR = {
   },
 
   async show() {
+    if (!this.on) return;
     const s = this.steps[this.i];
     if (!s) return this.stop(true);
     /* Navigate first, THEN resolve the target: `go()` rewrites the nav and the
@@ -147,6 +152,7 @@ const TOUR = {
       openTab(s.tab);
     }
     await new Promise(r => setTimeout(r, 0));
+    if (!this.on) return;
     const el = this._target(s);
     /* PAINT first: the card is placed against its own height, and an unpainted
        card has none. Then ring, then place — and bring the target into view

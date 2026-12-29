@@ -34,10 +34,17 @@ fetch — no new dependency.
 """
 
 import json
-import shutil
+import re
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
+
+from archeus.core.redact import redact
+
+from . import netsafe
+
+netsafe.install()
 
 # OmniRoute's own dynamic per-request router (docs/routing/AUTO-COMBO.md) —
 # passing this as the model id makes OmniRoute pick the best currently-
@@ -47,6 +54,8 @@ import urllib.error
 # to the `claude` client. No archeus-side ranking or retry logic needed;
 # this IS "automatically choose best model, fall back when it runs out."
 AUTO_MODEL = 'auto/coding'
+
+_MAX_RESPONSE_BYTES = 8 * 1024 * 1024      # models.py:56, the same job, already agreed
 
 
 def prepare_launch(model, prof, ctx_bytes=0):
@@ -96,7 +105,7 @@ def prepare_launch(model, prof, ctx_bytes=0):
         # With a gateway in front, `base_url` names an OpenAI-shaped host that
         # cannot answer /v1/models — probing it would fail every time and block
         # a working setup. The gateway's own startup check covers that hop.
-        raise RuntimeError(f'Provider not reachable at {base_url or "(unset)"}')
+        raise RuntimeError(f'Provider not reachable at {_banner_url(base_url, "(unset)")}')
     if prof.get('gateway_kind'):
         from . import gateway
         gok, gmsg = gateway.ensure_running(prof)
@@ -119,6 +128,23 @@ def prepare_launch(model, prof, ctx_bytes=0):
     return env, context_warning(prof, ctx_bytes)
 
 
+def _without_userinfo(url):
+    url = url or ''
+    if '//' not in url:
+        head, sep, rest = url.partition('/')
+        return head.rpartition('@')[2] + sep + rest
+    try:
+        parts = urllib.parse.urlsplit(url)
+        return parts._replace(netloc=parts.netloc.rpartition('@')[2]).geturl()
+    except ValueError:
+        return '(invalid URL)'
+
+
+def _banner_url(url, empty='?'):
+    # a query string can carry a key (?api_key=...): banners and refusals show host and path only
+    return _without_userinfo(url).partition('?')[0].partition('#')[0] or empty
+
+
 def context_warning(prof, ctx_bytes):
     """Advisory string, or '' — never a launch blocker.
 
@@ -129,7 +155,10 @@ def context_warning(prof, ctx_bytes):
     if not ctx_bytes or not prof:
         return ''
     est = 10000 + ctx_bytes // 4
-    window = int(prof.get('context_tokens') or 0)
+    try:
+        window = int(prof.get('context_tokens') or 0)
+    except (TypeError, ValueError):
+        window = 0   # advisory only: a bad setting must not block the launch
     if window:
         if est > window * 0.6:
             return (f"~{est // 1000}k tokens of context against a "
@@ -144,14 +173,42 @@ def _get(base_url, path, api_key, timeout=5):
     req = urllib.request.Request((base_url or '').rstrip('/') + path)
     if api_key:
         req.add_header('Authorization', f'Bearer {api_key}')
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode('utf-8', 'replace'))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            # the timeout bounds seconds, not bytes: cap the read (models.py:187-189,
+            # and this module's own test_live error arm) — read one over, then compare
+            raw = r.read(_MAX_RESPONSE_BYTES + 1)
+        if len(raw) > _MAX_RESPONSE_BYTES:
+            raise _Answered(f'{path}: response larger than {_MAX_RESPONSE_BYTES} bytes')
+        raw = raw.decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        try:
+            e.close()          # the error body stays open until it is closed
+        except Exception:      # a synthetic HTTPError (fp=None) has no body to close
+            pass
+        raise
+    try:
+        d = json.loads(raw)
+    except (ValueError, RecursionError) as e:   # models.py:193-194: a deeply nested
+                                                # body parses to RecursionError
+        raise _Answered(f'{path}: {e}') from e
+    if not isinstance(d, dict):    # every endpoint read here answers an object
+        raise _Answered(f'{path}: not a JSON object')
+    return d
+
+
+class _Answered(ValueError):
+    """The host sent a full HTTP answer, but not the object this endpoint should return."""
 
 
 def is_reachable(base_url, api_key='', timeout=3):
     try:
         _get(base_url, '/v1/models', api_key, timeout=timeout)
         return True
+    except urllib.error.HTTPError:
+        return True            # the host answered: a 404/401 is an answer, not a dead host
+    except _Answered:
+        return True            # a 200 with an array or an HTML page is still an answer
     except Exception:
         return False
 
@@ -162,12 +219,12 @@ def list_models(base_url, api_key=''):
         data = _get(base_url, '/v1/models', api_key)
     except Exception:
         return []
-    out = []
-    for m in (data or {}).get('data', []):
-        mid = m.get('id')
-        if mid:
-            out.append((mid, m.get('name') or mid))
-    return out
+    return [(m['id'], m.get('name') or m['id']) for m in _entries(data)]
+
+
+def _entries(d):
+    data = d.get('data')
+    return [m for m in data if isinstance(m, dict) and isinstance(m.get('id'), str) and m['id']] if isinstance(data, list) else []
 
 
 def health(base_url, api_key=''):
@@ -182,15 +239,17 @@ def health(base_url, api_key=''):
         d = _get(base_url, '/api/monitoring/health', api_key)
     except Exception:
         return {'providers': [], 'lockouts': [], 'summary': {}}
-    ph = (d or {}).get('providerHealth') or {}
-    providers = [{'name': k, 'state': (v or {}).get('state', 'UNKNOWN'),
-                  'failures': (v or {}).get('failures', 0),
-                  'last_failure': (v or {}).get('lastFailure') or ''}
+    ph = (d or {}).get('providerHealth')
+    ph = {k: v if isinstance(v, dict) else {} for k, v in ph.items()} if isinstance(ph, dict) else {}
+    providers = [{'name': k, 'state': v.get('state', 'UNKNOWN'),
+                  'failures': v.get('failures', 0),
+                  'last_failure': v.get('lastFailure') or ''}
                  for k, v in ph.items()]
     providers.sort(key=lambda p: (p['state'] != 'CLOSED', p['name']))
+    lk = (d or {}).get('lockouts')
     lockouts = [{'provider': l.get('provider', ''), 'model': l.get('model', ''),
                  'reason': l.get('reason', ''), 'remaining_ms': l.get('remainingMs') or 0}
-                for l in ((d or {}).get('lockouts') or [])]
+                for l in (lk if isinstance(lk, list) else []) if isinstance(l, dict)]
     return {'providers': providers, 'lockouts': lockouts,
             'summary': (d or {}).get('providerSummary') or {}}
 
@@ -202,7 +261,7 @@ def catalog(base_url, api_key=''):
         d = _get(base_url, '/v1/models', api_key)
     except Exception:
         return []
-    return [m for m in (d or {}).get('data', []) if m.get('id')]
+    return _entries(d)
 
 
 def usable_models(base_url, api_key=''):
@@ -254,11 +313,12 @@ def classify_models(entries, h):
     locked = {lk['model'] for lk in (h or {}).get('lockouts', []) if lk['model']}
     usable, autos, excluded = [], [], {}
     for m in entries or []:
-        mid, owner = m['id'], (m.get('owned_by') or '')
+        mid, owner = m['id'], m.get('owned_by')
+        owner = owner if isinstance(owner, str) else ''
         if owner == 'combo' or mid.startswith('auto/'):
             autos.append(mid)
             continue
-        caps = m.get('capabilities') or {}
+        caps = m.get('capabilities') if isinstance(m.get('capabilities'), dict) else {}
         ctx = m.get('context_length')
         state = (ph.get(owner) or {}).get('state', 'UNKNOWN')
         if state == 'OPEN':
@@ -285,11 +345,15 @@ def classify_failure(detail):
     d = (detail or '').lower()
     if 'timed out' in d or 'timeout' in d:
         return 'timeout'
-    if '410' in d:
+    def code(pattern):
+        # not \b: "upstream_status_429" carries a code too
+        return re.search(r'(?<![^\W_])(?:%s)(?![^\W_])' % pattern, d)
+
+    if code('410'):
         return 'gone'            # provider retired the id -- permanent
-    if 'limit' in d or '429' in d or 'quota' in d:
+    if 'limit' in d or code('429') or 'quota' in d:
         return 'limited'         # free-tier budget spent -- resets on a timer
-    if '403' in d or '401' in d or 'permission' in d:
+    if code('40[13]') or 'permission' in d:
         return 'auth'            # key not authorized for that provider
     return 'error'
 
@@ -319,7 +383,7 @@ def load_dead():
     now = _t.time()
     return {k: v.get('status') for k, v in _load_cache().items()
             if isinstance(v, dict) and v.get('status') in ('gone', 'auth')
-            and now - (v.get('ts') or 0) < _DEAD_TTL}
+            and isinstance(v.get('ts'), (int, float)) and now - v['ts'] < _DEAD_TTL}
 
 
 def load_alive():
@@ -329,7 +393,7 @@ def load_alive():
     now = _t.time()
     return [k for k, v in _load_cache().items()
             if isinstance(v, dict) and v.get('status') == 'works'
-            and now - (v.get('ts') or 0) < _ALIVE_TTL]
+            and isinstance(v.get('ts'), (int, float)) and now - v['ts'] < _ALIVE_TTL]
 
 
 def order_fairly(ids, alive=None):
@@ -359,15 +423,47 @@ def order_fairly(ids, alive=None):
 
 def save_dead(results, clear=False):
     import os
-    import time as _t
+    from . import proc
     p = dead_path()
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        # the read and the write under one lock, so a verdict another probe wrote in between is kept
+        with proc.file_lock(p + '.lock', wait=5.0):
+            _merge_dead(p, results, clear)
+    except TimeoutError as e:
+        from . import events
+        events.record('omniroute', 'dead-model cache lock busy; probe verdicts dropped',
+                      level='warn', detail=str(e))
+    except OSError as e:       # an unwritable folder: probe verdicts are a cache
+        from . import events
+        events.record('omniroute', 'dead-model cache not writable; probe verdicts dropped',
+                      level='warn', detail=str(e))
+
+
+def _merge_dead(p, results, clear):
+    import os
+    import time as _t
     cur = {} if clear else {}
     if not clear and os.path.isfile(p):
         try:
-            with open(p, encoding='utf-8') as f:
-                cur = json.load(f) or {}
-        except Exception:
-            cur = {}
+            with open(p, encoding='utf-8-sig') as f:
+                # a non-finite literal in the file would make the write below refuse every later save
+                cur = json.load(f, parse_constant=lambda _literal: None)
+        except FileNotFoundError:
+            pass                                # removed since the isfile check: nothing to protect
+        except (OSError, ValueError) as e:      # ValueError covers JSON and UTF-8 decode errors
+            from . import events
+            events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
+                          level='warn', detail=str(e))
+            return
+        if not isinstance(cur, dict):       # a wrong-type cache is moved aside, not overwritten
+            from . import jsonstore
+            cur = jsonstore.load(p, expect=dict)
+            if os.path.abspath(p) in jsonstore.unreadable:
+                from . import events
+                events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
+                              level='warn')
+                return
     for r in results or []:
         if r.get('ok'):
             cur[r['id']] = {'status': 'works', 'ts': _t.time()}
@@ -376,9 +472,9 @@ def save_dead(results, clear=False):
         elif r.get('status') == 'timeout':
             cur.pop(r['id'], None)         # never a verdict; don't let it stick
     try:
+        from .config import write_json_atomic
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'w', encoding='utf-8') as f:
-            json.dump(cur, f, indent=1)
+        write_json_atomic(p, cur, indent=1)
     except Exception:
         pass
 
@@ -424,6 +520,13 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
     import time as _t
 
     def _one(mid, per):
+        # a request may not outlive the budget: a hung endpoint would block the batch.
+        # The 1 s floor must fit inside what is left, or the probe is not sent.
+        left = budget - (_t.time() - t0)
+        if left < 1:
+            return {'id': mid, 'ok': False, 'served': '', 'detail': 'not probed — time budget',
+                    'status': 'skipped'}
+        per = max(1, min(per, left))
         ok, served, msg = test_live(base_url, mid, api_key, timeout=per)
         return {'id': mid, 'ok': bool(ok), 'served': served or '',
                 'detail': msg or '',
@@ -449,7 +552,8 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
     step = max(1, workers)
     with concurrent.futures.ThreadPoolExecutor(max_workers=step) as ex:
         for i in range(0, len(pending), step):
-            if _t.time() - t0 > budget or (want and n_ok >= want):
+            # budget 0 probes nothing: the strict clock test alone lets one batch through
+            if budget <= 0 or _t.time() - t0 > budget or (want and n_ok >= want):
                 for mid in pending[i:]:
                     results.append({'id': mid, 'ok': False, 'status': 'skipped',
                                     'served': '', 'detail': 'not probed — enough found'
@@ -466,7 +570,7 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
         if _t.time() - t0 > budget or (want and n_ok >= want):
             break
         again = _one(r['id'], timeout * 2)
-        if again['ok'] or again['status'] != 'timeout':
+        if again['ok'] or again['status'] not in ('timeout', 'skipped'):
             again['detail'] = (again['detail'] or '') + ' (on retry)'
             results[results.index(r)] = again
             if again['ok']:
@@ -488,14 +592,14 @@ def ensure_running(base_url, timeout=25):
     """
     if is_reachable(base_url, timeout=2):
         return True, 'already running'
-    exe = shutil.which('omniroute')
+    from . import proc
+    exe = proc.which('omniroute')
     if not exe:
         return False, 'OmniRoute not installed — run: npm install -g omniroute'
-    from . import proc
     if proc.run([exe, 'serve', '--daemon'], timeout=15) is None:
         return False, 'could not start OmniRoute'
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         if is_reachable(base_url, timeout=2):
             return True, 'started'
         time.sleep(1)
@@ -513,10 +617,10 @@ def _cli(args, timeout=15):
     checking for '[': the ANSI escape codes themselves contain a literal
     '[' — e.g. '\\x1b[2m' — which sorts earlier than the real JSON and
     corrupts the parse if it's treated as a candidate start marker.)"""
-    exe = shutil.which('omniroute')
+    from . import proc
+    exe = proc.which('omniroute')
     if not exe:
         return None
-    from . import proc
     r = proc.run([exe, *args], timeout=timeout)
     if r is None:
         return None
@@ -534,12 +638,11 @@ def cli_connections():
     PASS/FAIL/error state via `omniroute providers list --json`, not just a
     count. [] if the CLI is missing/unavailable."""
     data = _cli(['providers', 'list', '--json'])
-    out = []
-    for p in (data or {}).get('providers', []):
-        out.append({'id': p.get('id', ''), 'provider': p.get('provider', ''),
-                    'name': p.get('name', ''), 'status': p.get('testStatus', 'unknown'),
-                    'error': p.get('lastError', '')})
-    return out
+    rows = data.get('providers') if isinstance(data, dict) else None
+    return [{'id': p.get('id', ''), 'provider': p.get('provider', ''),
+             'name': p.get('name', ''), 'status': p.get('testStatus', 'unknown'),
+             'error': p.get('lastError', '')}
+            for p in (rows if isinstance(rows, list) else []) if isinstance(p, dict)]
 
 
 def cli_test_connection(id_or_name):
@@ -549,10 +652,15 @@ def cli_test_connection(id_or_name):
     successful responses the whole time. Keep this only as a secondary/
     informational signal; test_live() below is the authoritative check.
     Returns (ok, message)."""
+    if not isinstance(id_or_name, str):
+        return False, 'a connection name must be text'
+    if id_or_name.startswith('-'):
+        return False, 'a connection name cannot start with -'
     data = _cli(['providers', 'test', id_or_name, '--json'], timeout=20)
-    if data is None:
+    if not isinstance(data, dict):
         return False, 'omniroute CLI not available'
-    return bool(data.get('valid')), (data.get('error') or 'ok')
+    valid = data.get('valid') is True
+    return valid, (data.get('error') or ('ok' if valid else 'connection check failed'))
 
 
 def test_live(base_url, model=None, api_key='', timeout=30):
@@ -565,17 +673,27 @@ def test_live(base_url, model=None, api_key='', timeout=30):
     model = model or AUTO_MODEL
     body = json.dumps({'model': model, 'max_tokens': 8,
                        'messages': [{'role': 'user', 'content': 'hi'}]}).encode('utf-8')
-    req = urllib.request.Request(
-        (base_url or '').rstrip('/') + '/v1/messages', data=body, method='POST',
-        headers={'Content-Type': 'application/json'})
-    if api_key:
-        req.add_header('Authorization', f'Bearer {api_key}')
     try:
+        req = urllib.request.Request(
+            (base_url or '').rstrip('/') + '/v1/messages', data=body, method='POST',
+            headers={'Content-Type': 'application/json'})
+        if api_key:
+            req.add_header('Authorization', f'Bearer {api_key}')
         with urllib.request.urlopen(req, timeout=timeout) as r:
             used = r.headers.get('x-omniroute-model', model)
             provider = r.headers.get('x-omniroute-provider', '')
             return True, used, f'routed to {used}' + (f' via {provider}' if provider else '')
     except urllib.error.HTTPError as e:
-        return False, '', f'HTTP {e.code}: {e.read().decode("utf-8", "replace")[:200]}'
+        try:
+            try:
+                body = e.read(4096).decode('utf-8', 'replace')
+            except Exception:
+                body = ''
+            return False, '', f'HTTP {e.code}: {redact(body)[:200]}'
+        finally:
+            try:
+                e.close()
+            except Exception:
+                pass
     except Exception as e:
         return False, '', str(e)

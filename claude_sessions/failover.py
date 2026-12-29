@@ -26,22 +26,47 @@ CREATE_NO_WINDOW: the original complaint was not "a model died", it was "I could
 not see that a model died", so the routing log is the feature.
 """
 
+import contextlib
 import http.client
 import json
 import os
+import socket
 import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
+from archeus.core.redact import redact
+
 from . import config as _c
 from . import proxy_base as _proxy
+from .omniroute import _banner_url
+from .render import clean
 
 _CONNECT_TIMEOUT = 10      # upstream is loopback; this is a safety net only
 _FIRST_BYTE_TIMEOUT = 45   # per candidate, waiting for status+headers
 _TOTAL_BUDGET = 90         # wall clock across ALL candidates for one request
+_IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long ends the relay
 _CHUNK = 65536
+# a key refused or a quota spent says nothing about the model, so it is never learned
+_NOT_A_MODEL_VERDICT = (401, 403, 429)
+# the account itself refused (forbidden, quota): no other candidate is sent with this key
+_ACCOUNT_REFUSED = (403, 429)
+# an account that refused us is skipped by routing for this long; a 429 names its own window
+_COOL_REFUSED = 60
+_COOL_CAP = 900
+_cooling = {}              # profile id -> time.monotonic() deadline
 _LOG_MAX = 1 << 20
+
+
+def _cooldown(status, retry_after):
+    if status != 429:
+        return _COOL_REFUSED
+    try:
+        secs = int(retry_after)
+    except (TypeError, ValueError):
+        return _COOL_REFUSED
+    return _COOL_REFUSED if secs < 0 else min(secs, _COOL_CAP)
 
 #: lock file, readiness marker, spawn/stop — shared with gateway.py, which is a
 #: SIBLING and not a mode of this module: it re-serializes response bodies and
@@ -84,7 +109,8 @@ def _marker():
 
 _HOP_BY_HOP = frozenset((
     'host', 'content-length', 'connection', 'proxy-connection', 'keep-alive',
-    'transfer-encoding', 'te', 'upgrade', 'accept-encoding',
+    'proxy-authenticate', 'proxy-authorization', 'te', 'trailer',
+    'transfer-encoding', 'upgrade', 'accept-encoding',
     'x-api-key', 'authorization',
 ))
 
@@ -95,7 +121,45 @@ def log_path():
     return os.path.join(os.path.dirname(_c.settings_file), 'failover.log')
 
 
+def _cut_socket(sock):
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def _deadline(conn, seconds):
+    """Cut conn's socket if the block outlives seconds. cancel() cannot stop a callback
+    that already started, so the cut checks a flag under the same lock the block-exit
+    takes: a late callback sees the block closed and does nothing."""
+    lock = threading.Lock()
+    state = {'open': True, 'fired': False}
+
+    def cut():
+        with lock:
+            if state['open'] and conn.sock is not None:
+                state['fired'] = True
+                _cut_socket(conn.sock)
+
+    timer = threading.Timer(seconds, cut)
+    timer.start()
+    try:
+        yield state
+    finally:
+        with lock:
+            state['open'] = False
+        timer.cancel()
+
+
 def _emit(line):
+    try:
+        # an upstream error body can echo the profile key (_brief): never print or log it
+        key = _SERVING and ((_c.provider_profile(_SERVING) or {}).get('api_key') or '')
+    except Exception:
+        key = ''
+    if key:
+        line = line.replace(key, '[redacted]')
     with _print_lock:
         try:
             print(line, flush=True)
@@ -104,10 +168,13 @@ def _emit(line):
         try:
             p = log_path()
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            mode = 'a'
             if os.path.isfile(p) and os.path.getsize(p) > _LOG_MAX:
-                mode = 'w'
-            with open(p, mode, encoding='utf-8') as f:
+                # keep one generation: this log is the sole record of which model failed and why
+                try:
+                    os.replace(p, p + '.1')
+                except OSError:
+                    pass    # held open by another process: keep appending, retry on the next line
+            with open(p, 'a', encoding='utf-8') as f:
                 f.write(line + '\n')
         except Exception:
             pass
@@ -118,7 +185,7 @@ def candidates(primary, prof):
     fallbacks, deduped with order preserved. Strips because the settings file is
     hand-editable and a whitespace-only entry is truthy."""
     out, seen = [], set()
-    for m in [primary] + list((prof or {}).get('failover_models') or []):
+    for m in [primary] + _c.failover_models_of(prof):
         m = str(m or '').strip()
         if m and m not in seen:
             seen.add(m)
@@ -127,12 +194,11 @@ def candidates(primary, prof):
 
 
 def enabled(prof):
-    return bool([m for m in ((prof or {}).get('failover_models') or [])
-                 if str(m or '').strip()])
+    return bool(_c.failover_models_of(prof))
 
 
 def port_of(prof):
-    return int((prof or {}).get('port') or _c.PROFILE_PORT_BASE)
+    return _c._usable_port((prof or {}).get('port')) or _c.PROFILE_PORT_BASE
 
 
 def base_url(prof):
@@ -183,7 +249,11 @@ def serve_cli(port, pid=''):
               % (pid or '(active)'))
         return 1
     _SERVING = prof['id']
-    port = int(port or port_of(prof))
+    try:
+        port = int(port or port_of(prof))
+    except ValueError:
+        _emit('archeus failover: port %r is not a number' % (port,))
+        return 1
     try:
         srv = make_server(port)
     except Exception as e:
@@ -196,11 +266,10 @@ def serve_cli(port, pid=''):
             'archeus failover :%d  %s' % (port, prof.get('name') or ''))
     except Exception:
         pass
-    cands = ', '.join([m for m in (prof.get('failover_models') or [])
-                       if str(m).strip()]) or '(none)'
+    cands = ', '.join(_c.failover_models_of(prof)) or '(none)'
     _emit('')
     _emit('archeus failover  :%d  %s -> %s'
-          % (port, prof.get('name') or '?', _c.provider_upstream(prof) or '?'))
+          % (port, prof.get('name') or '?', _banner_url(_c.provider_upstream(prof))))
     _emit('candidates: %s' % cands)
     _emit('%-8s  %-28s %-22s %7s  %s' % ('time', 'request', 'model', 'took', 'result'))
     try:
@@ -221,6 +290,7 @@ def make_server(port=0):
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    timeout = 30            # a client that stalls mid-request must not hold its thread
 
     def log_message(self, *a):
         pass
@@ -247,8 +317,18 @@ class _Handler(BaseHTTPRequestHandler):
         return _c.provider_upstream(prof).rstrip('/')
 
     def _fwd_headers(self, length, prof):
-        h = {k: v for k, v in self.headers.items()
-             if k.lower() not in _HOP_BY_HOP}
+        listed = {t.strip().lower() for v in self.headers.get_all('Connection') or []
+                  for t in v.split(',')}
+        h, names = {}, {}
+        for k, v in self.headers.items():
+            lk = k.lower()
+            if lk in _HOP_BY_HOP or lk in listed:
+                continue
+            if lk not in names:
+                names[lk] = k
+                h[k] = v
+            else:
+                h[names[lk]] += ('; ' if lk == 'cookie' else ', ') + v
         h['Content-Length'] = str(length)
         key = (prof or {}).get('api_key') or ''
         if key:
@@ -261,14 +341,35 @@ class _Handler(BaseHTTPRequestHandler):
         untouched — returning from here is the last point at which a retry is
         still possible."""
         u = urllib.parse.urlsplit(self._upstream(prof))
+        if u.path.rstrip('/').endswith('/v1') and self.path.startswith('/v1/'):
+            # a profile saved before the save-time refusal: never send /v1/v1/...
+            raise OSError('provider base_url ends in /v1; save it as the host root')
         cls = (http.client.HTTPSConnection if u.scheme == 'https'
                else http.client.HTTPConnection)
-        conn = cls(u.hostname, u.port, timeout=_CONNECT_TIMEOUT)
-        conn.request(self.command, self.path, body=body,
-                     headers=self._fwd_headers(len(body or b''), prof))
-        if conn.sock is not None:
-            conn.sock.settimeout(timeout)
-        return conn, conn.getresponse()
+        conn = cls(u.hostname, u.port, timeout=min(_CONNECT_TIMEOUT, timeout))
+        try:
+            conn.request(self.command, u.path.rstrip('/') + self.path, body=body,
+                         headers=self._fwd_headers(len(body or b''), prof))
+            sock = conn.sock
+            if sock is not None:
+                sock.settimeout(timeout)
+            # a per-read timeout never fires on a slow drip of header lines: the deadline
+            # cuts the socket when the time for this candidate runs out
+            with _deadline(conn, timeout) as cut:
+                try:
+                    resp = conn.getresponse()
+                except Exception:
+                    if not cut['fired']:
+                        raise
+            if cut['fired']:    # on POSIX the cut reads as the end of the headers, not as an error
+                raise TimeoutError('candidate deadline timed out')
+            # getresponse() detaches the socket from a close-delimited (SSE) reply, and
+            # _relay must still bound that socket after the commit point
+            conn.sock = sock
+            return conn, resp
+        except BaseException:
+            conn.close()
+            raise
 
     def _json(self, code, payload):
         data = json.dumps(payload).encode('utf-8')
@@ -281,31 +382,41 @@ class _Handler(BaseHTTPRequestHandler):
     def _relay(self, resp, conn, extra):
         """Stream the committed response through verbatim. The ONLY place that
         writes a proxied body — once here, no retry is possible."""
-        self.send_response(resp.status)
-        streaming = resp.getheader('Content-Length') is None
-        for k, v in resp.getheaders():
-            if k.lower() in ('transfer-encoding', 'connection'):
-                continue
-            self.send_header(k, v)
-        for k, v in extra.items():
-            self.send_header(k, v)
-        if streaming:
-            # ponytail: close-delimited SSE relay rather than re-emitting chunked
-            # framing. Costs one handshake per turn, and Claude Code already opens
-            # a fresh request per turn. Upgrade path: emit real chunked framing.
-            self.close_connection = True
-        self.end_headers()
-        if conn.sock is not None:
-            conn.sock.settimeout(None)      # long turns; no retry left to protect
+        try:
+            self.send_response(resp.status)
+            streaming = resp.getheader('Content-Length') is None
+            key = (_c.provider_profile(_SERVING) or {}).get('api_key') or ''
+            for k, v in resp.getheaders():
+                if k.lower() in ('transfer-encoding', 'connection'):
+                    continue
+                if resp.status == 204 and k.lower() == 'content-length':
+                    continue        # RFC 9110: a 204 has no body, so it must not declare one
+                # an upstream that echoes the profile key must not hand it back in a header
+                self.send_header(k, v.replace(key, '[redacted]') if key else v)
+            for k, v in extra.items():
+                self.send_header(k, v)
+            if streaming:
+                # ponytail: close-delimited SSE relay rather than re-emitting chunked
+                # framing. Costs one handshake per turn, and Claude Code already opens
+                # a fresh request per turn. Upgrade path: emit real chunked framing.
+                self.close_connection = True
+            self.end_headers()
+            if conn.sock is not None:
+                conn.sock.settimeout(_IDLE_TIMEOUT)     # long turns stay open; a dead stream does not
+        except Exception:
+            conn.close()
+            raise
         try:
             while True:
-                chunk = resp.read(_CHUNK)
+                chunk = resp.read1(_CHUNK)      # read(n) would hold a streamed reply until n bytes or EOF
                 if not chunk:
                     break
                 self.wfile.write(chunk)
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             pass                            # client left; long past the commit point
+        except TimeoutError:
+            self.close_connection = True    # upstream idle past _IDLE_TIMEOUT: close the client too
         finally:
             try:
                 conn.close()
@@ -318,11 +429,13 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             conn, resp = self._open(prof, body)
         except Exception as e:
-            self._note('-', time.monotonic() - t0, 'UNREACHABLE %s' % e)
+            self._note('-', time.monotonic() - t0, 'UNREACHABLE %s' % redact(str(e)))
             self._json(502, {'type': 'error', 'error': {
                 'type': 'api_error',
-                'message': 'archeus failover: upstream unreachable: %s' % e}})
+                'message': 'archeus failover: upstream unreachable: %s' % redact(str(e))}})
             return
+        if resp.status in _NOT_A_MODEL_VERDICT:
+            _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
         self._relay(resp, conn, {})
 
     def _learn(self, model, ok, detail):
@@ -337,8 +450,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _note(self, model, secs, result):
         _emit('%-8s  %-28s %-22s %6.1fs  %s' % (
             time.strftime('%H:%M:%S'),
-            '%s %s' % (self.command, self.path[:22]),
-            str(model)[:22], secs, result))
+            clean('%s %s' % (self.command, self.path[:22])),
+            clean(model)[:22], secs, clean(result)))
 
     # ── verbs ──
 
@@ -358,11 +471,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._guard():
             return
-        try:
-            n = int(self.headers.get('Content-Length') or 0)
-        except ValueError:
-            n = 0
-        body = self.rfile.read(n) if n else b''
+        body = _proxy.read_body(self, 'failover')
+        if body is None:
+            return
         if self.path.split('?')[0] in ('/v1/messages', '/v1/messages/count_tokens'):
             self._failover(body)
         else:
@@ -382,6 +493,13 @@ class _Handler(BaseHTTPRequestHandler):
             return
 
         cands = candidates(parsed['model'], prof)
+        if _cooling.get(_SERVING, 0) > time.monotonic():
+            self._note('-', 0, 'ACCOUNT COOLING DOWN after a refusal')
+            self._json(502, {'type': 'error', 'error': {
+                'type': 'failover_exhausted',
+                'message': 'archeus failover: the account is cooling down after a refusal',
+                'attempts': [{'model': m, 'error': 'skipped: account cooling down'} for m in cands]}})
+            return
         if len(cands) <= 1:
             self._passthrough(body)
             return
@@ -396,18 +514,23 @@ class _Handler(BaseHTTPRequestHandler):
             out = json.dumps(parsed).encode('utf-8')
             a0 = time.monotonic()
             last = (i == len(cands) - 1)
+            budget = min(_FIRST_BYTE_TIMEOUT, _TOTAL_BUDGET - (time.monotonic() - t0))
             try:
-                conn, resp = self._open(prof, out)
+                conn, resp = self._open(prof, out, timeout=budget)
             except Exception as e:
                 took = time.monotonic() - a0
-                why = 'TIMEOUT' if isinstance(e, (TimeoutError, OSError)) and 'timed out' in str(e).lower() else str(e)[:60]
+                why = 'TIMEOUT' if isinstance(e, (TimeoutError, OSError)) and 'timed out' in str(e).lower() else redact(str(e))[:60]
                 self._note(model, took, '%s -> next' % (why or 'ERROR'))
                 tried.append({'model': model, 'error': why})
                 continue
-            if resp.status >= 400 and not last:
+            if resp.status in _NOT_A_MODEL_VERDICT:
+                _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
+            if resp.status >= 400 and not last and resp.status not in _ACCOUNT_REFUSED:
                 detail = b''
                 try:
-                    detail = resp.read(4096)     # error bodies are small JSON, never SSE
+                    # error bodies are small JSON, never SSE; bounded by the same candidate deadline
+                    with _deadline(conn, budget - (time.monotonic() - a0)):
+                        detail = resp.read(4096)
                 except Exception:
                     pass
                 try:
@@ -415,19 +538,23 @@ class _Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 took = time.monotonic() - a0
-                msg = _brief(detail)
+                msg = _brief(detail, (prof or {}).get('api_key') or '')
                 self._note(model, took, 'HTTP %s %s -> next' % (resp.status, msg))
                 tried.append({'model': model, 'status': resp.status, 'error': msg})
                 _c.log.warning('failover: %s -> HTTP %s (%s), next candidate',
                                model, resp.status, msg)
-                self._learn(model, False, 'HTTP %s: %s' % (resp.status, msg))
+                if resp.status not in _NOT_A_MODEL_VERDICT:
+                    self._learn(model, False, 'HTTP %s: %s' % (resp.status, msg))
                 continue
             self._note(model, time.monotonic() - a0,
                        '%s  served' % resp.status if resp.status < 400
                        else 'HTTP %s (last candidate)' % resp.status)
-            self._learn(model, resp.status < 400, 'HTTP %s' % resp.status)
-            self._relay(resp, conn, {'X-Archeus-Model': model,
-                                     'X-Archeus-Attempts': str(i + 1)})
+            if resp.status not in _NOT_A_MODEL_VERDICT:
+                self._learn(model, resp.status < 400, 'HTTP %s' % resp.status)
+            extra = {'X-Archeus-Attempts': str(i + 1)}
+            if model.isascii() and model.isprintable():
+                extra['X-Archeus-Model'] = model
+            self._relay(resp, conn, extra)
             return
 
         self._note('-', time.monotonic() - t0, 'ALL %d CANDIDATES FAILED' % len(tried))
@@ -441,12 +568,18 @@ class _Handler(BaseHTTPRequestHandler):
             'attempts': tried}})
 
 
-def _brief(raw):
+def _brief(raw, key=''):
+    # one line, and the profile key masked before the cut so no fragment of it survives
+    def short(text):
+        text = redact(text)
+        if key:
+            text = text.replace(key, '[redacted]')
+        return ' '.join(text.splitlines())[:70]
     try:
         d = json.loads(raw)
         m = (d.get('error') or {}).get('message') or d.get('message') or ''
         if m:
-            return str(m)[:70]
+            return short(str(m))
     except Exception:
         pass
-    return raw.decode('utf-8', 'replace').strip()[:70]
+    return short(raw.decode('utf-8', 'replace').strip())

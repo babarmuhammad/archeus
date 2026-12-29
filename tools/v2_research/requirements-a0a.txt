@@ -1,0 +1,7 @@
+# V2-A0a venv (research only). The repo never installs this; the owner runs the install (run sheet step 2,
+# docs/research/2026-12-v2-a0a-owner-run-sheet.md). Pins are only versions the repo names.
+faster-whisper==1.2.1  # licence register :46, a0a survey :10
+ctranslate2==4.9.2  # a0a survey :11 (cp310 win_amd64 wheel, :183-185). Licence register :48 names 4.9.1 (no wheel check): OWNER picks one
+psutil  # UNKNOWN: no version named in the repo; optional import in a0a_bench.py (_watch), peak RAM reads UNVERIFIED without it
+# Transitive dependencies of faster-whisper (not named in the repo, not checked offline) are left to pip.
+# a0a survey :125 says onnxruntime 1.32.0 needs Python 3.11 or later, so it is not pinned for this Python 3.10 venv.

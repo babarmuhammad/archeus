@@ -27,6 +27,7 @@ Requires playwright + chromium (the same ones tools/smoke_gui.py uses):
 
 import http.server
 import os
+import shutil
 import socketserver
 import sys
 import threading
@@ -189,7 +190,9 @@ def _paths():
     for dirpath, _dirs, files in os.walk(SITE):
         if 'index.html' in files:
             rel = os.path.relpath(dirpath, SITE).replace(os.sep, '/')
-            out.append('/' if rel == '.' else '/%s/' % rel)
+            import urllib.parse
+            out.append('/' if rel == '.' else '/%s/' % '/'.join(
+                urllib.parse.quote(part) for part in rel.split('/')))
     return sorted(out)
 
 
@@ -228,20 +231,27 @@ def _serve_www():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
-    proc = subprocess.Popen(['npx', 'next', 'start', '-p', str(port)], cwd=WWW,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            shell=os.name == 'nt')
+    npx = shutil.which('npx')
+    if not npx:
+        print('npx is not on PATH')
+        return None, ''
+    proc = subprocess.Popen([npx, 'next', 'start', '-p', str(port), '-H', '127.0.0.1'], cwd=WWW,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = 'http://127.0.0.1:%d' % port
     for _ in range(120):
         try:
-            urllib.request.urlopen(base + '/', timeout=1).read(1)
+            with urllib.request.urlopen(base + '/', timeout=1) as r:
+                r.read(1)
             return proc, base
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.fp is not None:
+                e.fp.close()
             if proc.poll() is not None:
                 print('next start exited before it served anything')
                 return None, ''
             time.sleep(0.5)
     proc.kill()
+    proc.wait(timeout=10)
     print('next start did not come up in 60s')
     return None, ''
 
@@ -250,10 +260,27 @@ def _serve_www():
 MEASURED = [0]
 
 
+def _open(page, url, where, problems):
+    """Load a page; a page that answers 4xx/5xx is a finding, not a layout to measure."""
+    try:
+        resp = page.goto(url, wait_until='load')
+    except Exception as x:    # a refused or timed-out navigation is a finding, not a crash of the audit
+        problems.append('%s did not load (%s)' % (where, x))
+        return False
+    if resp is None:
+        problems.append('%s answered nothing (navigation did not commit)' % where)
+        return False
+    if resp.status >= 400:
+        problems.append('%s answered HTTP %d' % (where, resp.status))
+        return False
+    return True
+
+
 def _measure(page, base, paths, label, problems):
     """Does the prose stay inside a readable measure at desktop width?"""
     for path in paths:
-        page.goto(base + path, wait_until='load')
+        if not _open(page, base + path, label + path, problems):
+            continue
         r = page.evaluate(MEASURE_JS)
         MEASURED[0] += r['probed']
         for it in r['items']:
@@ -263,7 +290,8 @@ def _measure(page, base, paths, label, problems):
 
 def _walk(page, base, paths, label, problems):
     for path in paths:
-        page.goto(base + path, wait_until='load')
+        if not _open(page, base + path, label + path, problems):
+            continue
         r = page.evaluate(OVERFLOW_JS)
         where = label + path
         if r['scrollWidth'] > r['innerWidth'] + SLOP:
@@ -290,13 +318,12 @@ def main(argv):
     www_paths = _www_paths() if want_www else []
     httpd, base = _serve(SITE)
     www_proc = www_base = None
-    if www_paths:
-        www_proc, www_base = _serve_www()
-        if not www_base:
-            return 1
-
     problems = []
     try:
+        if www_paths:
+            www_proc, www_base = _serve_www()
+            if not www_base:
+                return 1
         with sync_playwright() as p:
             browser = p.chromium.launch(args=['--use-angle=swiftshader',
                                               '--enable-unsafe-swiftshader'])
@@ -316,8 +343,10 @@ def main(argv):
             browser.close()
     finally:
         httpd.shutdown()
+        httpd.server_close()
         if www_proc:
             www_proc.kill()
+            www_proc.wait(timeout=10)
 
     total = len(paths) + len(www_paths)
     print('checked %d pages at %dx%d and %dx%d, and %d paragraphs at %dpx'

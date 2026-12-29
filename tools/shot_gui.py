@@ -712,7 +712,23 @@ def audit_widths(pg, pages, tabs):
     return total
 
 
+def port_served(port):
+    """True when something already answers on 127.0.0.1:*port*. ThreadingHTTPServer sets
+    allow_reuse_address, so a leaked server would be bound over silently and every shot
+    would be of its JS, not this tree's."""
+    import socket
+    probe = socket.socket()
+    try:
+        return probe.connect_ex(('127.0.0.1', port)) == 0
+    finally:
+        probe.close()
+
+
 def main():
+    if port_served(PORT):
+        print('FAILURES: something is already serving 127.0.0.1:%d; shots would come from that '
+              'process, not this tree. Close it and try again.' % PORT)
+        return 1
     from playwright.sync_api import sync_playwright
     os.makedirs(OUT, exist_ok=True)
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), sg.H)

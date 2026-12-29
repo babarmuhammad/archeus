@@ -23,3 +23,6 @@ docs/CNAME text eol=lf
 .claude/rules/archeus-mem-*.md linguist-generated=true
 docs/api.md linguist-generated=true
 plugin/skills/** linguist-generated=true
+
+# The relay is built on each PC from these bytes, and its SHA-256 is a constant.
+archeus/node/relay/*.cs text eol=lf

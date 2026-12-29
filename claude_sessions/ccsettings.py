@@ -18,11 +18,12 @@ The schema is what makes the editor typed: a key's kind decides the control the
 UI draws and the validation applied before anything is written.
 """
 
+from . import config as _c
 from . import hooks
 
 __all__ = ['SCHEMA', 'read', 'write', 'read_all']
 
-#: (kind, choices, help, group). kind: bool | str | int | enum | list | json
+#: (kind, choices, help, group). kind: bool | str | int | enum | list | json (a JSON object only)
 #:
 #: Only keys archeus can validate are here. A key it does not know is still
 #: preserved — nothing outside this table is ever touched.
@@ -153,14 +154,23 @@ def _get_path(d, key):
 def _set_path(d, key, value):
     """Write a dotted key IN PLACE, creating intermediate dicts. Every level is
     read-modify-written, so the siblings health.propose_allowlist and denygen
-    put in `permissions` survive."""
+    put in `permissions` survive. An intermediate that holds a non-object is
+    never replaced: nothing is written and that dotted prefix is returned."""
     parts = key.split('.')
+    cur = d
+    for i, part in enumerate(parts[:-1]):
+        if part not in cur:
+            break
+        if not isinstance(cur[part], dict):
+            return '.'.join(parts[:i + 1])
+        cur = cur[part]
     cur = d
     for part in parts[:-1]:
         nxt = cur.get(part)
         cur[part] = dict(nxt) if isinstance(nxt, dict) else {}
         cur = cur[part]
     cur[parts[-1]] = value
+    return None
 
 
 def _del_path(d, key):
@@ -201,6 +211,11 @@ def read_all():
     return {name: read(d) for name, d in hooks.account_dirs()}
 
 
+#: autoMode sections where a list without "$defaults" replaces the built-in rules
+_AUTOMODE_LISTS = ('environment', 'allow', 'soft_deny', 'hard_deny')
+
+
+@_c.edits_settings
 def write(key, value, cfgdir=None):
     """Set or clear ONE key. Returns (ok, message).
 
@@ -209,19 +224,32 @@ def write(key, value, cfgdir=None):
     freezes behaviour against a future change in what the default means — the
     lesson `outputStyle: 'default'` already taught this codebase.
     """
-    if key not in SCHEMA:
+    if not isinstance(key, str) or key not in SCHEMA:
         return False, 'unknown setting %r' % (key,)
     kind, choices = SCHEMA[key][0], SCHEMA[key][1]
-    if value is None or value == '':
-        s = hooks._load(cfgdir)
+    coerced = None
+    if value is not None and value != '':
+        ok, coerced = _coerce(kind, choices, value)
+        if not ok:
+            return False, coerced
+    s = hooks._load(cfgdir)
+    if hooks._unreadable(cfgdir):
+        return False, 'settings.json could not be read; nothing was written'
+    if coerced in (None, [], {}):
         if not _del_path(s, key):
             return True, 'already unset'
         return bool(hooks._save(s, cfgdir)), 'cleared %s' % key
-    ok, coerced = _coerce(kind, choices, value)
-    if not ok:
-        return False, coerced
-    s = hooks._load(cfgdir)
-    _set_path(s, key, coerced)
+    if key == 'autoMode' and isinstance(coerced, dict):
+        bare = [k for k in _AUTOMODE_LISTS
+                if isinstance(coerced.get(k), list) and '$defaults' not in coerced[k]]
+        if bare:
+            return False, ('autoMode %s without "$defaults": the built-in rules would be '
+                           'discarded. Add "$defaults" to each list; not saved'
+                           % ', '.join(bare))
+    blocked = _set_path(s, key, coerced)
+    if blocked:
+        return False, ('%s holds a value that is not an object in settings.json; not saved. '
+                       'Fix that key by hand first' % blocked)
     return bool(hooks._save(s, cfgdir)), 'set %s' % key
 
 
@@ -238,6 +266,8 @@ def _coerce(kind, choices, value):
             return True, False
         return False, 'expected true or false'
     if kind == 'int':
+        if isinstance(value, bool) or isinstance(value, float) and not value.is_integer():
+            return False, 'expected a whole number'
         try:
             return True, int(value)
         except (TypeError, ValueError):
@@ -248,20 +278,28 @@ def _coerce(kind, choices, value):
         return False, 'expected one of: %s' % ', '.join(choices)
     if kind == 'list':
         if isinstance(value, list):
+            if not all(isinstance(v, str) for v in value):
+                return False, 'expected a list of text items'
             items = value
         else:
             items = [v.strip() for v in str(value).replace(',', '\n').split('\n')]
         items = [v for v in items if v]
         return True, items
     if kind == 'json':
-        if isinstance(value, (dict, list)):
-            return True, value
         import json
+        parsed = value
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except Exception as e:
+                return False, 'not valid JSON: %s' % e
+        if not isinstance(parsed, dict):
+            return False, 'expected a JSON object'
         try:
-            parsed = json.loads(value)
-        except Exception as e:
-            return False, 'not valid JSON: %s' % e
-        if not isinstance(parsed, (dict, list)):
-            return False, 'expected a JSON object or array'
+            json.dumps(parsed, allow_nan=False)
+        except ValueError:
+            return False, 'NaN and infinity are not valid JSON'
         return True, parsed
+    if isinstance(value, (dict, list)):
+        return False, 'expected text, not a %s' % type(value).__name__
     return True, str(value)

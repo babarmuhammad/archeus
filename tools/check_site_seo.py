@@ -38,6 +38,7 @@ import json
 import os
 import re
 import sys
+from html import unescape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, 'site')
@@ -106,7 +107,7 @@ def _check(path, base, types, problems, images=True):
         bad('canonical is not absolute: %s' % canon.group(1))
 
     # --- description ------------------------------------------------------
-    desc = meta.get('description', '')
+    desc = unescape(meta.get('description', ''))
     if not desc:
         bad('no meta description')
     elif len(desc) > DESC_MAX:
@@ -133,13 +134,20 @@ def _check(path, base, types, problems, images=True):
         except ValueError as exc:
             bad('JSON-LD does not parse: %s' % exc)
             continue
+        if not isinstance(data, (dict, list)):
+            bad('JSON-LD is neither an object nor an array')
+            continue
         nodes = data.get('@graph', [data]) if isinstance(data, dict) else data
+        if not isinstance(nodes, list):
+            nodes = [nodes]
         for node in nodes:
             if not isinstance(node, dict):
                 continue
-            seen.add(node.get('@type'))
+            node_type = node.get('@type')
+            seen.update(t for t in (node_type if isinstance(node_type, list) else [node_type])
+                        if isinstance(t, str))
             for key in ('name', 'headline', 'description'):
-                if key in node and not str(node[key]).strip():
+                if key in node and (node[key] is None or not str(node[key]).strip()):
                     bad('JSON-LD %s has an empty %s' % (node.get('@type'), key))
     for want in types:
         if want not in seen:

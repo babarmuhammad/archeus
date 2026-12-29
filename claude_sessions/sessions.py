@@ -1,7 +1,10 @@
 import os
 import json
+import itertools
+import math
 import time
 import re
+from copy import deepcopy
 
 # waiver: session DISCOVERY walks all_config_dirs (see account_folders_for);
 # these two are the active account, which is what the last-session and
@@ -11,21 +14,24 @@ from . import config as _c
 from . import transcripts as _t
 from . import harnesses as _harnesses
 from . import store as _store
+from . import jsonstore as _jsonstore
 
 
 # ── session parsing ──────────────────────────────────────────
 
 _info_cache = {}   # jsonl_path -> ((mtime_ns, size), (preview, count, title))
+_INFO_CACHE_MAX = 256
 
 
 def _extract_texts(obj):
     """Pull text blocks from a message object's content."""
-    content = obj.get('content') or obj.get('message', {}).get('content', '')
+    msg = obj.get('message')
+    content = obj.get('content') or (msg.get('content', '') if isinstance(msg, dict) else '')
     texts = []
     if isinstance(content, list):
         for block in content:
-            if isinstance(block, dict) and block.get('type') == 'text':
-                texts.append(block.get('text', '').strip())
+            if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
+                texts.append(block['text'].strip())
     elif isinstance(content, str):
         texts.append(content.strip())
     return texts
@@ -109,10 +115,27 @@ _EMPTY_STATS = {
 #: upgrade. A field being ADDED is caught automatically by the key-set check in
 #: `_disk_cache_hit` (an entry missing it would KeyError at the first indexed
 #: read); this constant is for the case that check cannot see.
-_STATS_SCHEMA = 2
+_STATS_SCHEMA = 5
 
 
 _iso_to_epoch = _t.iso_to_epoch
+
+
+def _cached_types_ok(st):
+    def num(v):
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            return False
+        try:
+            return math.isfinite(v)
+        except OverflowError:               # an int too big for float is not a usable number
+            return False
+    def whole(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+    # every field a reader uses without coercion: a hand-edited or old cache must miss, not feed garbage
+    return (isinstance(st['title'], str) and isinstance(st['preview'], str)
+            and num(st['count']) and whole(st['api_errors'])
+            and isinstance(st['models'], list) and all(isinstance(m, str) for m in st['models'])
+            and all(v is None or num(v) for v in (st['first_ts'], st['last_ts'])))
 
 
 def _disk_cache_hit(jsonl_path, key):
@@ -136,8 +159,9 @@ def _disk_cache_hit(jsonl_path, key):
         entry = stats._load_disk_cache().get(jsonl_path)
         if entry and entry.get('key') == list(key) \
                 and isinstance(entry.get('stats'), dict) \
-                and entry['stats'].keys() == _EMPTY_STATS.keys():
-            return True, entry['stats']
+                and entry['stats'].keys() == _EMPTY_STATS.keys() \
+                and _cached_types_ok(entry['stats']):
+            return True, deepcopy(entry['stats'])
     except Exception:
         pass
     return False, None
@@ -146,10 +170,29 @@ def _disk_cache_hit(jsonl_path, key):
 def _disk_cache_store(jsonl_path, key, s):
     try:
         from . import stats
-        stats._load_disk_cache()[jsonl_path] = {'key': list(key), 'stats': s}
+        stats._load_disk_cache()[jsonl_path] = {'key': list(key), 'stats': deepcopy(s)}
         stats._cache_dirty = True
     except Exception:
         pass
+
+
+def _response_id(obj):
+    """The API message id of a Claude assistant line, or ''.
+
+    Claude Code writes one line per content block of a response, and every one
+    of those lines carries the same id and the same usage, so a repeat is
+    counted once.
+    """
+    msg = obj.get('message')
+    mid = msg.get('id') if isinstance(msg, dict) else None
+    return mid if obj.get('type') == 'assistant' and isinstance(mid, str) else ''
+
+
+def _remember(jsonl_path, key, s):
+    _info_cache.pop(jsonl_path, None)
+    _info_cache[jsonl_path] = (key, s)
+    while len(_info_cache) > _INFO_CACHE_MAX:
+        _info_cache.pop(next(iter(_info_cache), None), None)   # another GUI thread may evict the same key
 
 
 def _parse_session(jsonl_path):
@@ -160,17 +203,16 @@ def _parse_session(jsonl_path):
     try:
         st = os.stat(jsonl_path)
     except OSError:
-        return dict(_EMPTY_STATS)
+        return {**_EMPTY_STATS, 'usage_by_model': {}, 'models': []}
     key = (st.st_mtime_ns, st.st_size, _STATS_SCHEMA)
-    # ponytail: _info_cache is unbounded — every stats dict for every session
-    # ever viewed, held for the life of the process. Bound it if a long-running
-    # GUI's RSS matters; the disk-cache hit below is what stops it filling fast.
     cached = _info_cache.get(jsonl_path)
     if cached and cached[0] == key:
+        _remember(jsonl_path, key, cached[1])     # a hit is recent: move it to the back of the FIFO
         return cached[1]
     hit, s = _disk_cache_hit(jsonl_path, key)
     if hit:
-        _info_cache[jsonl_path] = (key, s)
+        s['usage_by_model'] = _sane_ubm(s.get('usage_by_model'))
+        _remember(jsonl_path, key, s)
         return s
 
     s = dict(_EMPTY_STATS)
@@ -178,25 +220,54 @@ def _parse_session(jsonl_path):
     s['models'] = []
     # which CLI wrote this file decides what its records look like; the parse
     # around it — the cache, the key, the single pass — does not change
-    fold = _harnesses.impl('fold', _harnesses.of_path(jsonl_path)['id'])
+    harness = _harnesses.of_path(jsonl_path)['id']
+    fold = _harnesses.impl('fold', harness)
+    seen = set()
     for obj in _t.iter_json(jsonl_path):
-        fold(obj, s)
+        rid = _response_id(obj) if harness == _harnesses.DEFAULT else ''
+        if rid:
+            _fold_claude(obj, s, repeat=rid in seen)
+            seen.add(rid)
+        else:
+            fold(obj, s)
 
-    _info_cache[jsonl_path] = (key, s)
+    _remember(jsonl_path, key, s)
     _disk_cache_store(jsonl_path, key, s)
     return s
 
 
-def _fold_claude(obj, s):
+def _tok(v):
+    if isinstance(v, float) and not math.isfinite(v):
+        return 0
+    return max(0, v) if isinstance(v, (int, float)) else 0
+
+
+def _sane_ubm(ubm):
+    """usage_by_model read back from the disk cache: a model whose entry is not a
+    mapping is dropped, and a count that is not a number counts as zero. Once here,
+    so the stats consumers never see the wrong shape."""
+    if not isinstance(ubm, dict):
+        return {}
+    return {m: {k: _tok(u.get(k)) for k in ('in', 'out', 'cache_read', 'cache_create')}
+            for m, u in ubm.items() if isinstance(u, dict)}
+
+
+def _fold_claude(obj, s, repeat=False):
     """One record of a Claude Code transcript into the shared stats dict.
 
     Lifted out of the parser unchanged. Every field name in here is Claude
     Code's — `message.model`, `gitBranch`, `isApiErrorMessage`, the
     `<synthetic>` sentinel — which is exactly why it had to stop being the
     parser's own body: a Codex rollout answers to none of them.
+
+    `repeat` marks a further block of an assistant response already folded:
+    its metadata still counts (the last block can be the latest activity), but
+    the response count, its usage and its API error flag do not.
     """
     if obj.get('type') == 'ai-title' and not s['title']:
-        s['title'] = (obj.get('title', '') or obj.get('content', '')).strip()
+        title = obj.get('title') or obj.get('content') or ''
+        if isinstance(title, str):
+            s['title'] = title.strip()
 
     ts = obj.get('timestamp')
     if isinstance(ts, str):
@@ -211,12 +282,14 @@ def _fold_claude(obj, s):
         s['branch'] = obj['gitBranch']
     if obj.get('cwd'):
         s['cwd'] = obj['cwd']
-    if obj.get('isApiErrorMessage'):
+    if obj.get('isApiErrorMessage') and not repeat:
         s['api_errors'] += 1
 
-    msg  = obj.get('message') or {}
+    msg  = obj.get('message')
+    if not isinstance(msg, dict):
+        msg = {}
     role = obj.get('role') or msg.get('role', '')
-    if role in ('user', 'assistant'):
+    if role in ('user', 'assistant') and not repeat:
         s['count'] += 1
     if role == 'user':
         for text in _extract_texts(obj):
@@ -231,19 +304,21 @@ def _fold_claude(obj, s):
                 s['preview'] = text[:200].replace('\n', ' ')  # last good one wins
                 break
     elif role == 'assistant':
-        model = msg.get('model', '')
-        if model.startswith('<'):   # '<synthetic>' internal marker
+        model = msg.get('model')
+        if not isinstance(model, str) or model.startswith('<'):   # '<synthetic>' internal marker
             model = ''
-        usage = msg.get('usage') or {}
+        usage = msg.get('usage')
+        if not isinstance(usage, dict):
+            usage = {}
         if model and model not in s['models']:
             s['models'].append(model)
-        if usage and model:
+        if usage and model and not repeat:
             u = s['usage_by_model'].setdefault(
                 model, {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0})
-            u['in']           += usage.get('input_tokens', 0) or 0
-            u['out']          += usage.get('output_tokens', 0) or 0
-            u['cache_read']   += usage.get('cache_read_input_tokens', 0) or 0
-            u['cache_create'] += usage.get('cache_creation_input_tokens', 0) or 0
+            u['in']           += _tok(usage.get('input_tokens'))
+            u['out']          += _tok(usage.get('output_tokens'))
+            u['cache_read']   += _tok(usage.get('cache_read_input_tokens'))
+            u['cache_create'] += _tok(usage.get('cache_creation_input_tokens'))
 
 
 def get_session_info(jsonl_path):
@@ -268,16 +343,17 @@ def get_session_rich_summary(jsonl_path, max_user_msgs=15):
     user_msgs = []
 
     for obj in _t.iter_json(jsonl_path):
+        if len(user_msgs) >= max_user_msgs:
+            break
         if obj.get('type') == 'ai-title' and not ai_title:
             ai_title = obj.get('title', '') or obj.get('content', '')
-        role = obj.get('role') or obj.get('message', {}).get('role', '')
+        msg = obj.get('message')
+        role = obj.get('role') or (msg.get('role', '') if isinstance(msg, dict) else '')
         if role == 'user':
             for text in _extract_texts(obj):
                 if _good_text(text):
                     user_msgs.append(text[:200])
                     break
-        if len(user_msgs) >= max_user_msgs:
-            break
 
     return ai_title, user_msgs
 
@@ -293,6 +369,8 @@ def format_age(mtime):
 # ── persistence helpers ──────────────────────────────────────
 
 def load_name(proj_folder, sid):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', str(sid)):
+        return ''
     try:
         with open(os.path.join(proj_folder, f"{sid}.name"), 'r', encoding='utf-8') as f:
             return f.read().strip()
@@ -301,25 +379,46 @@ def load_name(proj_folder, sid):
 
 
 def save_name(proj_folder, sid, name):
+    if not isinstance(sid, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', sid):
+        raise ValueError(f'not a plain session id: {sid!r}')
     path = os.path.join(proj_folder, f"{sid}.name")
     if name:
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(name)
+        try:
+            name.encode('utf-8')
+        except (UnicodeEncodeError, AttributeError):
+            raise ValueError('session name is not valid text') from None
+        if not _c.write_atomic(path, name):
+            raise OSError('could not write the session name: %s' % path)
     elif os.path.exists(path):
         os.remove(path)
 
 
 def load_extra_paths(proj_folder):
     try:
-        with open(os.path.join(proj_folder, 'extra-paths.txt'), 'r', encoding='utf-8') as f:
-            return [l.strip() for l in f if l.strip()]
+        with open(os.path.join(proj_folder, 'extra-paths.txt'), 'r', encoding='utf-8-sig') as f:
+            return [l.strip() for l in f if l.strip() and not l.strip().startswith('#')]
     except Exception:
         return []
 
 
 def save_extra_paths(proj_folder, paths):
-    with open(os.path.join(proj_folder, 'extra-paths.txt'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(paths))
+    # one path per line: a line break would add entries, a leading '#' would vanish on read
+    if any('\n' in p or '\r' in p or p.startswith('#') for p in paths):
+        return False
+    target = os.path.join(proj_folder, 'extra-paths.txt')
+    comments = []
+    if os.path.exists(target):
+        # present but unreadable (UTF-16, say): load_extra_paths reads it as empty, so a save would erase it
+        try:
+            with open(target, 'r', encoding='utf-8-sig') as f:
+                # the GUI sends back only paths, so the '#' lines are carried over here
+                comments = [l.strip() for l in f if l.strip().startswith('#')]
+        except (OSError, UnicodeDecodeError):
+            return False
+    return _c.write_atomic(target, '\n'.join(comments + paths))
+
+
+_MAX_CHANGED_FILES = 2000    # a transcript past this many distinct paths shows the first ones only
 
 
 def session_changed_files(jsonl_path):
@@ -336,41 +435,83 @@ def session_changed_files(jsonl_path):
                 continue
             if block.get('name') not in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'):
                 continue
-            fp = (block.get('input') or {}).get('file_path') \
-                or (block.get('input') or {}).get('notebook_path')
-            if fp:
-                counts[fp] = counts.get(fp, 0) + 1
+            inp = block.get('input')
+            if not isinstance(inp, dict):
+                continue
+            fp = inp.get('file_path') or inp.get('notebook_path')
+            if not isinstance(fp, str) or not fp:
+                continue
+            if fp not in counts and len(counts) >= _MAX_CHANGED_FILES:
+                continue
+            counts[fp] = counts.get(fp, 0) + 1
     return sorted(counts.items(), key=lambda kv: -kv[1])
 
 
 # ── per-project tags (tags.json: sid -> [tags]) ──────────────
 
+def _read_json_dict(path):
+    """The JSON object in path through the jsonstore parser, so a UTF-8 BOM or UTF-16 file decodes."""
+    with open(path, 'rb') as f:
+        d = _jsonstore.parse(f.read())
+    return d if isinstance(d, dict) else {}
+
+
 def load_tags(proj_folder):
     try:
-        with open(os.path.join(proj_folder, 'tags.json'), encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'tags.json'))
     except Exception:
         return {}
 
 
 def save_tags(proj_folder, tags):
-    return _c.write_json_atomic(os.path.join(proj_folder, 'tags.json'), tags)
+    path = os.path.join(proj_folder, 'tags.json')
+    if os.path.exists(path):
+        kind = _tags_file_kind(path)
+        if kind is None:
+            return None
+        if not kind:
+            return False
+    return _c.write_json_atomic(path, tags)
+
+
+def _tags_file_kind(path):
+    """True for a JSON object, False for a file that is not one, None when the
+    file could not be read at all (locked, no access)."""
+    try:
+        with open(path, encoding='utf-8-sig') as f:
+            return isinstance(json.load(f), dict)
+    except OSError:
+        return None
+    except Exception:
+        return False
 
 
 def load_session_agents(proj_folder):
     """session-agents.json: {session_key: [agent refs]}. Key = sid, or
     '__new__'/'__continue__' for those actions."""
     try:
-        with open(os.path.join(proj_folder, 'session-agents.json'), encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'session-agents.json'))
     except Exception:
         return {}
 
 
+def _load_record(path):
+    """The JSON object at path, {} when absent, None when present but unreadable:
+    a writer must refuse rather than overwrite what it could not parse."""
+    try:
+        with open(path, encoding='utf-8-sig') as f:
+            d = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except Exception:
+        return None
+    return d if isinstance(d, dict) else None
+
+
 def save_session_agents(proj_folder, key, refs):
-    data = load_session_agents(proj_folder)
+    data = _load_record(os.path.join(proj_folder, 'session-agents.json'))
+    if data is None:
+        return False
     if refs:
         data[key] = refs
     else:
@@ -383,20 +524,19 @@ def load_session_providers(proj_folder):
     """session-providers.json: {sid: provider profile id}. '' is a RECORD, not a
     gap — it means "this one was launched on Anthropic direct"."""
     try:
-        with open(os.path.join(proj_folder, 'session-providers.json'),
-                  encoding='utf-8') as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
+        return _read_json_dict(os.path.join(proj_folder, 'session-providers.json'))
     except Exception:
         return {}
 
 
 def save_session_provider(proj_folder, sid, pid):
     """Write down which backend a session was launched on."""
-    data = load_session_providers(proj_folder)
+    path = os.path.join(proj_folder, 'session-providers.json')
+    data = _load_record(path)
+    if data is None:
+        return False
     data[sid] = pid or ''
-    return _c.write_json_atomic(
-        os.path.join(proj_folder, 'session-providers.json'), data)
+    return _c.write_json_atomic(path, data)
 
 
 def resolve_provider(rec, sid, stats):
@@ -421,15 +561,21 @@ def load_add_dirs(proj_folder):
     if not proj_folder:
         return []
     try:
-        with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8') as f:
-            return [l.strip() for l in f if l.strip() and not l.startswith('#')]
+        with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8-sig') as f:
+            return [l.strip() for l in f if l.strip() and not l.lstrip().startswith('#')]
     except Exception:
         return []
 
 
 def save_add_dirs(proj_folder, dirs):
-    with open(os.path.join(proj_folder, 'add-dirs.txt'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(dirs))
+    target = os.path.join(proj_folder, 'add-dirs.txt')
+    if os.path.isfile(target):
+        try:
+            with open(target, 'r', encoding='utf-8-sig') as f:
+                f.read()
+        except (OSError, UnicodeDecodeError):
+            return False    # not UTF-8 text: load_add_dirs reads it as empty, so a save would erase it
+    return _c.write_atomic(target, '\n'.join(dirs))
 
 
 def is_internal_session(jsonl_path):
@@ -438,11 +584,8 @@ def is_internal_session(jsonl_path):
     sessions with entrypoint 'sdk-cli'; interactive ones use 'cli'. These are
     not user conversations — exclude them from the browser and lesson scans."""
     try:
-        with open(jsonl_path, 'r', encoding='utf-8', errors='replace') as f:
-            for _ in range(5):
-                line = f.readline()
-                if not line:
-                    break
+        with open(jsonl_path, 'r', encoding='utf-8-sig', errors='replace') as f:
+            for line in itertools.islice(_t.capped_lines(f), 5):
                 if '"sdk-cli"' in line:
                     try:
                         if json.loads(line).get('entrypoint') == 'sdk-cli':
@@ -471,9 +614,10 @@ def _scan_claude(folder):
     if not folder or not os.path.isdir(folder):
         return sessions
     for f in os.listdir(folder):
-        if not f.endswith('.jsonl'):
-            continue
         fpath = os.path.join(folder, f)
+        if not f.endswith('.jsonl') or not _store.is_encoded(f[:-6]) \
+                or not os.path.isfile(fpath):
+            continue
         try:
             mtime = os.path.getmtime(fpath)
         except OSError:
@@ -486,6 +630,12 @@ def _scan_claude(folder):
     return sessions
 
 
+def prepend_path(extra, base):
+    """The child PATH with the project's extra entries first. An empty base PATH
+    gets no trailing separator, since an empty entry means the current directory."""
+    return os.pathsep.join(list(extra) + ([base] if base else []))
+
+
 def read_extra_paths(proj_folder):
     """Return list of extra PATH entries from extra-paths.txt, skipping blanks/comments."""
     if not proj_folder:
@@ -495,7 +645,7 @@ def read_extra_paths(proj_folder):
         return []
     paths = []
     try:
-        with open(ep, 'r', encoding='utf-8', errors='ignore') as f:
+        with open(ep, 'r', encoding='utf-8-sig', errors='replace') as f:
             for line in f:
                 p = line.strip()
                 if p and not p.startswith('#') and os.path.isdir(p):
@@ -542,6 +692,34 @@ def project_session_folders(proj_folder):
     return folders
 
 
+def _well_formed(e):
+    try:
+        return (isinstance(e, dict)
+                and isinstance(e.get('timestamp', 0), (int, float))
+                # a bool is an int here: refused, as a timestamp it is not a time (fyq1568)
+                and not isinstance(e.get('timestamp', 0), bool)
+                # isfinite only after the isinstance guard: a str timestamp is
+                # refused there, never reaches math.isfinite as a TypeError
+                and math.isfinite(e.get('timestamp', 0))
+                and all(isinstance(e.get(k) or '', str)
+                        for k in ('project_path', 'encoded_name', 'session_id', 'cfgdir', 'preview')))
+    except OverflowError:
+        # an int too big for float (10**400 is valid JSON) overflows in isfinite:
+        # not a well-formed timestamp, drop the entry instead of raising
+        return False
+
+
+def _read_store(path):
+    # a corrupt store is moved aside by jsonstore; None means it could be neither
+    # read nor moved, so a writer must not replace it
+    d = _jsonstore.load(path, default=[], expect=(list, dict))
+    if os.path.abspath(path) in _jsonstore.unreadable:
+        return None
+    if isinstance(d, dict):   # old single-entry format
+        d = [d]
+    return [e for e in d if _well_formed(e)]
+
+
 def load_recent_sessions(n=5):
     """Load up to n recent sessions across EVERY account's last-session store,
     merged by recency and deduped by sid — so switching the active account
@@ -555,30 +733,26 @@ def load_recent_sessions(n=5):
             stores.append(p)
     data = []
     for store in stores:
-        try:
-            with open(store, 'r', encoding='utf-8') as f:
-                d = json.load(f)
-        except Exception:
-            continue
-        data.extend([d] if isinstance(d, dict) else d)   # old single-entry format
-    data.sort(key=lambda e: e.get('timestamp', 0) if isinstance(e, dict) else 0,
-              reverse=True)
+        data.extend(_read_store(store) or [])
+    data.sort(key=lambda e: e.get('timestamp', 0), reverse=True)
     seen = set()
     valid = []
     for entry in data:
-        if not isinstance(entry, dict):
-            continue
         p   = entry.get('project_path', '')
         enc = entry.get('encoded_name', '')
         sid = entry.get('session_id', '')
         cfgdir = entry.get('cfgdir') or config_dir   # old entries predate this field
         if not (p and enc and sid) or sid in seen:
             continue
-        seen.add(sid)
         if not os.path.exists(p):
             continue
-        if not os.path.exists(_store.session_file(cfgdir, enc, sid)):
+        try:
+            transcript = _store.transcript_path(_store.project_folder(cfgdir, enc), sid)
+        except ValueError:
             continue
+        if not transcript or not os.path.exists(transcript):
+            continue
+        seen.add(sid)
         entry = dict(entry, cfgdir=cfgdir)
         valid.append(entry)
         if len(valid) >= n:
@@ -602,15 +776,9 @@ def save_last_session(project_path, encoded_name, session_id, preview='', cfgdir
             'timestamp':    time.time(),
             'cfgdir':       cfgdir or config_dir,
         }
-        # load existing list
-        try:
-            with open(last_session_file, 'r', encoding='utf-8') as f:
-                existing = json.load(f)
-            if isinstance(existing, dict):
-                existing = [existing]
-        except Exception:
-            existing = []
-        # dedup by session_id, newest first
+        existing = _read_store(last_session_file)
+        if existing is None:
+            return
         merged = [new_entry] + [e for e in existing if e.get('session_id') != session_id]
         _c.write_json_atomic(last_session_file, merged[:5], indent=None)
     except Exception:

@@ -32,6 +32,8 @@ block for anything neither shape fits.
 import json
 import os
 import re
+import secrets
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -47,11 +49,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INCLUDE = re.compile(r'^-{2}8<-{2}\s+"([^":]+)"\s*$', re.M)
 
 _PAGES = []
+_DIRTY = False
 
 
 def _expand(text):
     def sub(m):
-        path = os.path.join(ROOT, m.group(1).replace('/', os.sep))
+        root = os.path.realpath(ROOT)
+        path = os.path.realpath(os.path.join(root, m.group(1).replace('/', os.sep)))
+        try:
+            inside = os.path.normcase(os.path.commonpath([path, root])) == os.path.normcase(root)
+        except ValueError:
+            inside = False
+        if not inside:
+            return m.group(0)
         try:
             with open(path, encoding='utf-8') as f:
                 return f.read()
@@ -75,8 +85,8 @@ _FENCE = re.compile(r'^\s*(```|~~~)')
 _INLINE = [
     (re.compile(r'!\[[^\]]*\]\([^)]*\)'), ''),           # images
     (re.compile(r'\[([^\]]+)\]\([^)]*\)'), r'\1'),       # links -> their text
-    (re.compile(r'\{[^}\n]*\}'), ''),                    # attr_list
-    (re.compile(r'[*_`]{1,3}'), ''),                     # emphasis, code spans
+    (re.compile(r'\{\s*[:#.][^}\n]*\}'), ''),            # attr_list: {: x}, {#id}, {.class}
+    (re.compile(r'`+|\*{1,3}|(?<!\w)_{1,3}|_{1,3}(?!\w)'), ''),  # code, emphasis; snake_case kept
     (re.compile(r'^\s*[-*+]\s+', re.M), ''),             # list bullets
     (re.compile(r'^\s*!!!.*$', re.M), ''),               # admonition openers
     (re.compile(r'^\s*===.*$', re.M), ''),               # tabbed blocks
@@ -157,7 +167,9 @@ def _derived_jsonld(md, page, config):
 
 
 def on_pre_build(config, **kw):
+    global _DIRTY
     _PAGES.clear()
+    _DIRTY = bool(kw.get('dirty'))
 
 
 def on_page_markdown(markdown, page, config, **kw):
@@ -182,5 +194,17 @@ def on_post_build(config, **kw):
     for title, url, body in _PAGES:
         parts.append('\n---\n\n# %s\n\nSource: %s\n\n%s' % (title, url, body.strip()))
     out = os.path.join(config['site_dir'], 'llms-full.txt')
-    with open(out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\n'.join(parts) + '\n')
+    # A dirty build only saw the changed pages: keep the complete manual already on disk.
+    if kw.get('dirty', _DIRTY) and os.path.exists(out):
+        return
+    if kw.get('dirty', _DIRTY):
+        print('llms-full.txt: partial build, only the changed pages')
+    # Temp + os.replace: a failed write must not truncate the published manual.
+    tmp = '%s.%d.%d.%s.tmp' % (out, os.getpid(), threading.get_ident(), secrets.token_hex(4))
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(parts) + '\n')
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)

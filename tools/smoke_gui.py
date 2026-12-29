@@ -29,6 +29,14 @@ from claude_sessions import config as _TH_CFG    # noqa: E402
 from claude_sessions import harnesses as _TH_H   # noqa: E402
 
 PORT = 8793
+ERR_CAP = 200
+
+
+def keep_err(errs, item):
+    """The first ERR_CAP page errors: a page that throws on every frame must not grow the
+    list, and the first ones are the ones that started it."""
+    if len(errs) < ERR_CAP:
+        errs.append(item)
 
 STATE = {
     'projects': [{'name': 'acme-api', 'path': '/demo/acme-api', 'encoded': 'demo-acme-api',
@@ -897,6 +905,7 @@ class H(BaseHTTPRequestHandler):
         # project list every five seconds and the SPA swaps it in wholesale — a
         # stub that forgot the flag would revert the row mid-check and report a
         # bug in the app that only exists in the fixture.
+        ok = True
         if path == '/api/project/hide':
             try:
                 b = json.loads(raw or b'{}')
@@ -904,10 +913,10 @@ class H(BaseHTTPRequestHandler):
                     if p['encoded'] == b.get('enc'):
                         p['hidden'] = bool(b.get('hidden'))
             except Exception:
-                pass
+                ok = False      # a garbled request must not be acked as applied
         # /api/job answers with a job id so the client enters the poll loop and
         # reaches jobFinish; anything else keeps the bare ack it always sent.
-        self._j({'ok': True, 'job': 'j1'} if path == '/api/job' else {'ok': True})
+        self._j({'ok': ok, 'job': 'j1'} if path == '/api/job' else {'ok': ok})
 
 
 NL = chr(10)
@@ -965,11 +974,11 @@ def main():
             '--use-gl=angle', '--use-angle=swiftshader',
             '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = br.new_page(viewport={'width': 1600, 'height': 1000})
-        pg.on('console', lambda m: errs.append((m.type, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: keep_err(errs, (m.type, m.text)) if m.type == 'error' else None)
 
         # keep the stack: 'Cannot set properties of null' with no frame behind it
         # is a scavenger hunt across 3000 lines
-        pg.on('pageerror', lambda e: errs.append(('pageerror', str(e) + '\n' + (e.stack or ''))))
+        pg.on('pageerror', lambda e: keep_err(errs, ('pageerror', str(e) + '\n' + (e.stack or ''))))
         pg.goto(f'http://127.0.0.1:{PORT}/?k={gui.TOKEN}')   # / is token-gated
         pg.wait_for_timeout(1800)
 
@@ -1076,21 +1085,14 @@ def main():
         # It used to read the latter and so sat at 0 on a busy workspace.
         foot = pg.evaluate("document.querySelector('#iJobsFoot').textContent")
         check('activity says idle when nothing is live', 'idle' in foot, foot)
-        pg.evaluate("""refreshDashboard.__t = 1;
-          (function(){ const d = window.__DASH || {};
-            d.live = {total:3, by_account:{teamA:2, teamB:1}};
-            d.hours = [0,1,0,3,2,0,0,0,1,0,0,0,0,2,4,1,0,0,0,0,1,0,0,2];
-            window.__DASH = d; })()""")
+        # Fed through the page's own renderer, then the strip is read back from the page.
         live = pg.evaluate("""(()=>{
-          const d={live:{total:3,by_account:{teamA:2,teamB:1}},
+          feedDashboard({live:{total:3,by_account:{teamA:2,teamB:1}},
                    hours:[0,1,0,3,2,0,0,0,1,0,0,0,0,2,4,1,0,0,0,0,1,0,0,2],
-                   jobs:[],today:{sessions:9}};
-          const live=d.live, nlive=live.total, jobs=0, sess=9;
-          const byAcct=Object.entries(live.by_account)
-            .sort((a,b)=>b[1]-a[1]).map(([n,c])=>n+(c>1?' '+c:'')).join(' · ');
-          return nlive+'|'+byAcct;})()""")
+                   jobs:[],today:{sessions:9}}, null);
+          return document.querySelector('#iJobsFoot').textContent;})()""")
         check('and names every account when they are',
-              live == '3|teamA 2 · teamB', live)
+              '3 live' in live and 'teamA 2 · teamB' in live, live)
         # ── the guided tour ──
         # A tour that points at nothing still renders perfectly, which is why
         # this checks the RING as well as the card: the target is resolved by
@@ -1987,13 +1989,14 @@ def main():
               'global ~/.claude/CLAUDE.md' in au and 'MCP servers' in au)
 
         # every settings key the server accepts must resolve to a LIVE control.
-        # `editor`, `claude_exe`, `claude_config_dir` and `headless_budget_usd`
-        # round-tripped through the API with nothing on the page to set them.
+        # `claude_config_dir` and `headless_budget_usd` round-tripped through the
+        # API with nothing on the page to set them. The editor and the *_exe
+        # paths are TUI only now (Q220), so the GUI has no control for them.
         # The page is five sub-pages now, so the check names the one that owns
         # each control — asserting them all on `settings` would have passed for
         # the wrong reason once, and then failed the moment they moved.
         for page, cids in (('settings', ('sEff', 'sMod', 'sPlanMod')),
-                           ('paths', ('sEditor', 'sClaudeExe', 'sCfgDir',
+                           ('paths', ('sCfgDir',
                                       'sBudget', 'sMemCalls', 'sExtract')),
                            ('appearance', ('sMotion', 'sStage', 'sSurf')),
                            ('updates', ('sUpd', 'sNotif', 'amInt', 'mqStart'))):

@@ -11,11 +11,13 @@ SessionStart-injection pattern. Capture is deliberately heuristic (no Claude
 call) so it never spends tokens on every Stop.
 """
 
-import json
+import calendar
 import os
 import time
 
 from . import config as _c
+from .render import clean
+from archeus.core.redact import redact
 
 #: keep the most recent N sessions. 50, not 10: an episode is ~300 bytes, so
 #: the whole ring is ~30 KB, and `recall` retrieves from it by relevance rather
@@ -28,6 +30,9 @@ DIGEST_BUDGET = 700      # char budget for the injected block
 #: expires an episode on a project that went quiet, which is exactly when
 #: nothing else would ever trim it.
 TTL_DAYS = 60
+#: SessionEnd capture runs inside a 10 s hook: a bigger transcript is scanned at its first and
+#: last SCAN_BYTES only (a 25 MB one took 5 s to read whole)
+SCAN_BYTES = 1024 * 1024
 
 
 def worklog_path(project_path):
@@ -35,23 +40,62 @@ def worklog_path(project_path):
     return store.workfile(os.path.abspath(project_path), 'memory', 'worklog.json')
 
 
+def _where(project_path):
+    """The project folder name and the file, for an event detail. The bare file name is the same
+    for every project, so two projects' refusals would read as one."""
+    return os.path.join(os.path.basename(os.path.abspath(project_path)), 'worklog.json')
+
+
 def load_worklog(project_path):
     from . import jsonstore
-    return jsonstore.load(worklog_path(project_path), expect=list)
+    return [e for e in jsonstore.load(worklog_path(project_path), expect=list)
+            if isinstance(e, dict)]
 
 
 def save_worklog(project_path, entries):
-    return _c.write_json_atomic(worklog_path(project_path), entries[-CAP:])
+    from . import jsonstore
+    path = worklog_path(project_path)
+    if jsonstore.refused(path):
+        return False
+    return _c.write_json_atomic(path, entries[-CAP:])
 
 
 def add_entry(project_path, entry):
-    """Append (dedup by session_id) and trim to CAP. Returns the saved list."""
-    entries = [e for e in load_worklog(project_path)
-               if e.get('session_id') != entry.get('session_id')]
-    entries.append(entry)
-    entries = _fresh(entries)[-CAP:]
-    save_worklog(project_path, entries)
-    return entries
+    """Append (dedup by session_id) and trim to CAP. Returns the saved list.
+
+    Stop hooks of concurrent sessions in one project read-modify-write this
+    file, so the whole step runs under a lock file: one episode must not
+    overwrite another. A lock that stays busy skips the save and says so.
+    """
+    from . import events, store, term
+    path = worklog_path(project_path)
+    # a filesystem fault here must not escape: the hook would drop the episode silently
+    try:
+        store.workdir(project_path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lock = open(path + '.lock', 'a+b')
+    except OSError as e:
+        events.record('worklog', 'episode not saved: cannot open the worklog directory',
+                      detail=type(e).__name__)
+        return load_worklog(project_path)
+    with lock:
+        if not term.lock_file(lock):
+            events.record('worklog', 'episode not saved: worklog.json is locked by another writer',
+                          detail=_where(project_path))
+            return load_worklog(project_path)
+        sid = entry.get('session_id')
+        entries = [e for e in load_worklog(project_path)
+                   if not sid or e.get('session_id') != sid]
+        entries.append(entry)
+        entries = _fresh(entries)[-CAP:]
+        if not save_worklog(project_path, entries):
+            # save_worklog refuses for an unreadable file and also when the write itself fails
+            from . import jsonstore
+            why = ('worklog.json is unreadable' if os.path.abspath(path) in jsonstore.unreadable
+                   else 'worklog.json could not be written')
+            events.record('worklog', 'episode not saved: ' + why, detail=_where(project_path))
+            return load_worklog(project_path)
+        return entries
 
 
 def _fresh(entries, days=None):
@@ -65,8 +109,8 @@ def _fresh(entries, days=None):
     out = []
     for e in entries:
         try:
-            t = time.mktime(time.strptime(e.get('ended_at', ''),
-                                          '%Y-%m-%dT%H:%M:%SZ'))
+            t = calendar.timegm(time.strptime(e.get('ended_at', ''),
+                                              '%Y-%m-%dT%H:%M:%SZ'))
         except (ValueError, TypeError):
             out.append(e)
             continue
@@ -82,11 +126,29 @@ def apply_ttl(project_path):
     project nobody has touched is exactly where nothing else would ever trim
     the log, and it is also where the entries are most likely to be stale.
     """
-    entries = load_worklog(project_path)
-    kept = _fresh(entries)
-    if len(kept) != len(entries):
-        save_worklog(project_path, kept)
-    return len(entries) - len(kept)
+    from . import events, term
+    path = worklog_path(project_path)
+    if not os.path.isfile(path):          # nothing to expire: no lock file either
+        return 0
+    # same lock as add_entry: an unlocked read-modify-write here could drop an episode
+    # appended between the load and the save. A busy lock skips this pass; the next one retries.
+    try:
+        lock = open(path + '.lock', 'a+b')
+    except OSError as e:
+        events.record('worklog', 'ttl skipped: cannot open the lock', detail=f'{_where(project_path)}: {type(e).__name__}')
+        return 0
+    with lock:
+        if not term.lock_file(lock):
+            events.record('worklog', 'ttl skipped: worklog.json is locked by another writer', detail=_where(project_path))
+            return 0
+        entries = load_worklog(project_path)
+        kept = _fresh(entries)
+        if len(kept) == len(entries):
+            return 0
+        if not save_worklog(project_path, kept):
+            events.record('worklog', 'ttl not applied: worklog.json could not be saved', detail=_where(project_path))
+            return 0
+        return len(entries) - len(kept)
 
 
 # ── heuristic capture from a session transcript (no Claude call) ──
@@ -106,16 +168,18 @@ def _rel(path, root):
         # normcase BEFORE splitting, never after: on Windows it rewrites '/' to
         # '\', so a prefix test against a slash-joined root compares two
         # different separators and never matches.
-        r = os.path.normcase(os.path.abspath(root))
-        ap = os.path.abspath(path)
-        if os.path.normcase(ap).startswith(r.rstrip(os.sep) + os.sep):
-            return ap[len(r.rstrip(os.sep)) + 1:].replace('\\', '/')
-    return path.replace('\\', '/').rsplit('/', 1)[-1]
+        # realpath, not abspath: a symlink inside the project must be judged by
+        # the file it points at, else an outside file is named as a project file
+        r = os.path.normcase(os.path.realpath(root))
+        path = os.path.realpath(path)
+        if os.path.normcase(path).startswith(r.rstrip(os.sep) + os.sep):
+            return path[len(r.rstrip(os.sep)) + 1:].replace(os.sep, '/')
+    return path.replace(os.sep, '/').rsplit('/', 1)[-1]
 
 
-def _iter_json(transcript_path):
+def _iter_json(transcript_path, **kw):
     from . import transcripts
-    return transcripts.iter_json(transcript_path)
+    return transcripts.iter_json(transcript_path, **kw)
 
 
 def summarize_transcript(transcript_path, root=''):
@@ -146,10 +210,15 @@ def summarize_transcript(transcript_path, root=''):
     last_error = ''
     edits = 0
     tail_error = False
-    for obj in _iter_json(transcript_path):
+    try:
+        big = os.path.getsize(transcript_path) > 2 * SCAN_BYTES
+    except OSError:
+        big = False
+    head = _iter_json(transcript_path, max_bytes=SCAN_BYTES) if big else _iter_json(transcript_path)
+    for obj in head:
         if not isinstance(obj, dict):
             continue
-        if obj.get('type') == 'ai-title' and obj.get('title'):
+        if obj.get('type') == 'ai-title' and str(obj.get('title') or '').strip():
             title = str(obj['title'])
         msg = obj.get('message') if isinstance(obj.get('message'), dict) else obj
         role = obj.get('role') or (msg.get('role', '') if isinstance(msg, dict) else '')
@@ -164,12 +233,16 @@ def summarize_transcript(transcript_path, root=''):
             for block in content:
                 if not isinstance(block, dict):
                     continue
-                if block.get('type') == 'tool_use' and block.get('name') in _EDIT_TOOLS:
-                    fp = (block.get('input') or {}).get('file_path') \
-                        or (block.get('input') or {}).get('notebook_path')
+                if block.get('type') == 'tool_use' and isinstance(block.get('name'), str) \
+                        and block.get('name') in _EDIT_TOOLS:
+                    inp = block.get('input') if isinstance(block.get('input'), dict) else {}
+                    fp = inp.get('file_path') or inp.get('notebook_path')
                     if fp:
                         edits += 1
-                        files.add(_rel(str(fp), root))
+                        files.add(redact(clean(_rel(str(fp), root)))[:300])
+                        if len(files) > 400:
+                            # keep the 200 smallest: the 20 returned are the 20 smallest overall
+                            files = set(sorted(files)[:200])
                 # what FAILED, in the same pass. An episode that does not say
                 # what went wrong cannot stop the next session walking into it,
                 # which is the one thing this log exists to do.
@@ -178,11 +251,23 @@ def summarize_transcript(transcript_path, root=''):
                     tail_error = bad
                     if bad:
                         tool_errors += 1
-                        last_error = _err_text(block.get('content'))[:120]
-    summary = (title or first_user or '').strip().replace('\n', ' ')
+                        last_error = redact(_err_text(block.get('content'))[:4000])[:120]
+    if big:
+        # the head and tail windows do not overlap, so their failures add up; the middle is unread
+        for obj in _iter_json(transcript_path, tail_bytes=SCAN_BYTES):
+            msg = obj.get('message') if isinstance(obj.get('message'), dict) else obj
+            content = msg.get('content') if isinstance(msg, dict) else None
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get('type') == 'tool_result':
+                    tail_error = bool(block.get('is_error'))
+                    if tail_error:
+                        tool_errors += 1
+                        last_error = redact(_err_text(block.get('content'))[:4000])[:120]
+    text = ' '.join((title or first_user or '').split())[:4000]
+    summary = redact(' '.join(clean(text).split())[:4000])
     if len(summary) > 120:
         summary = summary[:117] + '…'
-    return summary, sorted(files), {
+    return summary, sorted(files)[:20], {
         'tool_errors': tool_errors, 'last_error': last_error,
         # ponytail: a trailing-state heuristic, not a real outcome — it reads
         # the LAST tool result and whether anything was edited. The upgrade path
@@ -234,7 +319,10 @@ def capture_session(project_path, session_id, transcript_path):
         if st.get('branch'):
             entry['branch'] = st['branch']
         if st.get('api_errors'):
-            entry['api_errors'] = int(st['api_errors'])
+            try:
+                entry['api_errors'] = int(st['api_errors'])
+            except (TypeError, ValueError):
+                pass
         from .stats import _sum_usage
         u = _sum_usage(st)
         tok = (u.get('in') or 0) + (u.get('out') or 0)
@@ -250,7 +338,7 @@ def capture_session(project_path, session_id, transcript_path):
 
 def _ago(iso):
     try:
-        t = time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
+        t = calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
         secs = max(0, time.time() - t)
     except Exception:
         return ''
@@ -265,23 +353,29 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     entries = load_worklog(project_path)
     if not entries:
         return ''
-    lines = ["## Recent work (archeus — last sessions)"]
-    for e in reversed(entries[-n:]):
+    from .recall import DATA_NOTE
+    lines = [f"## Recent work (archeus — last sessions): {DATA_NOTE}"]
+    for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
-        files = e.get('files') or []
+        raw = e.get('files')
+        # stored text is read back from disk and goes into the next session's
+        # context: clean() makes it one inert line (no break, no escape code)
+        files = [redact(clean(f)) for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
-        summ = e.get('summary') or '(no summary)'
+        summ = clean(e.get('summary') or '') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
         # cannot stop the next session walking into the same wall.
         mark = ''
+        # the count is written as an int only; a hand-edited or legacy value is not printed
+        tool_errors = e.get('tool_errors') if type(e.get('tool_errors')) is int else 0
         if e.get('outcome') == 'error':
             mark = ' [ended on an error'
-            if e.get('tool_errors'):
-                mark += f", {e['tool_errors']} failed"
+            if tool_errors:
+                mark += f", {tool_errors} failed"
             mark += ']'
-        elif e.get('tool_errors'):
-            mark = f" [{e['tool_errors']} tool error{'' if e['tool_errors'] == 1 else 's'}]"
-        line = f"- {when + ': ' if when else ''}{summ}{ftail}{mark}"
+        elif tool_errors:
+            mark = f" [{tool_errors} tool error{'' if tool_errors == 1 else 's'}]"
+        line = f"> - {when + ': ' if when else ''}{summ}{ftail}{mark}"
         if sum(len(x) + 1 for x in lines) + len(line) > budget:
             break
         lines.append(line)

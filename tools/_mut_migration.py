@@ -12,6 +12,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET = os.path.join(ROOT, 'claude_sessions', 'migrate.py')
+TIMEOUT_S = 900
 
 #: label -> (find, replace). Each removes exactly one behaviour.
 MUTANTS = [
@@ -36,13 +37,11 @@ MUTANTS = [
      "            if real and os.path.isdir(real):",
      "            if False:"),
     ('an existing destination is overwritten',
-     "    if os.path.isdir(src) and os.path.isdir(dst):\n"
-     "        _merge(src, dst, moved, failed)",
-     "    os.replace(src, dst)"),
+     "            _merge(src, dst, moved, failed)",
+     "            os.replace(src, dst)"),
     ('a destination a hook already created is skipped instead of merged',
-     "    if os.path.isdir(src) and os.path.isdir(dst):\n"
-     "        _merge(src, dst, moved, failed)",
-     "    pass"),
+     "            _merge(src, dst, moved, failed)",
+     "            pass"),
     ('the merge does not recurse into subdirectories',
      "        _move(os.path.join(src, name), os.path.join(dst, name), moved, failed)",
      "        pass"),
@@ -132,19 +131,50 @@ def _write(text):
         f.write(text)
 
 
+def _dirty():
+    """The git status of TARGET: a file already changed is the author's work, and a run
+    that is killed before its restore would leave a mutant that git then calls the source."""
+    r = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', TARGET],
+                       capture_output=True, text=True, check=True)
+    return r.stdout.strip()
+
+
 def main():
+    dirty = _dirty()
+    if dirty:
+        print('%s has uncommitted changes (%s); restore it from git, then run again'
+              % (TARGET, dirty))
+        return 1
+    try:
+        base = subprocess.run([sys.executable, '-m', 'pytest', '-q', 'tests/test_migration.py'],
+                              cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        print('the unmutated suite timed out; nothing was mutated')
+        return 1
+    if base.returncode:
+        # a red baseline makes every mutant "caught" (rc 1): refuse before mutating
+        print('the unmutated suite is not green (exit %d); nothing was mutated' % base.returncode)
+        return 1
     src = io.open(TARGET, encoding='utf-8', newline='').read()
+    nl = '\r\n' if '\r\n' in src else '\n'     # anchors are written with LF
     bad = []
     try:
         for label, find, repl in MUTANTS:
+            find, repl = find.replace('\n', nl), repl.replace('\n', nl)
             if find not in src:
                 bad.append('%s: anchor not found (migrate.py moved?)' % label)
                 continue
             _write(src.replace(find, repl, 1))
-            r = subprocess.run([sys.executable, '-m', 'pytest', '-q',
-                                'tests/test_migration.py'],
-                               cwd=ROOT, capture_output=True, text=True)
-            caught = r.returncode != 0
+            try:
+                r = subprocess.run([sys.executable, '-m', 'pytest', '-q',
+                                    'tests/test_migration.py'],
+                                   cwd=ROOT, capture_output=True, text=True,
+                                   timeout=TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                bad.append('%s: timed out' % label)
+                print('%-8s %s' % ('TIMEOUT', label))
+                continue
+            caught = r.returncode == 1
             if not caught:
                 bad.append(label)
             print('%-8s %s' % ('caught' if caught else 'MISSED', label))

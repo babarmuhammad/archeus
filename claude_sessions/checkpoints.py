@@ -27,16 +27,23 @@ import re
 
 from . import config as _c
 
-_VER = re.compile(r'^([0-9a-f]{8,64})@v(\d+)$')
+_VER = re.compile(r'^([0-9a-f]{8,64})@v(0|[1-9][0-9]*)\Z')
+_PLAIN_SID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 
 
 def store_dir(cfgdir=None):
     return os.path.join(cfgdir or _c.config_dir, 'file-history')
 
 
+def _sdir(sid, cfgdir=None):
+    if not _PLAIN_SID.match(sid):
+        raise ValueError(f'not a plain session id: {sid!r}')
+    return os.path.join(store_dir(cfgdir), sid)
+
+
 def _key(path):
     """The on-disk name for a path, under the scheme observed on disk."""
-    return hashlib.sha256(path.encode('utf-8', 'replace')).hexdigest()[:16]
+    return hashlib.sha256(path.encode('utf-8', 'surrogatepass')).hexdigest()[:16]
 
 
 def _versions(sdir):
@@ -70,8 +77,9 @@ def _edited_paths(jsonl):
     """
     from . import transcripts
     seen, order = set(), []
-    for o in transcripts.iter_json(jsonl, prefilter='file_path'):
-        content = (o.get('message') or {}).get('content')
+    for o in transcripts.iter_json(jsonl, prefilter=('file_path', 'notebook_path')):
+        msg = o.get('message')
+        content = msg.get('content') if isinstance(msg, dict) else None
         if not isinstance(content, list):
             continue
         for c in content:
@@ -79,8 +87,11 @@ def _edited_paths(jsonl):
                 continue
             if c.get('name') not in ('Write', 'Edit', 'NotebookEdit', 'MultiEdit'):
                 continue
-            fp = (c.get('input') or {}).get('file_path')
-            if fp and fp not in seen:
+            inp = c.get('input')
+            if not isinstance(inp, dict):
+                continue
+            fp = inp.get('file_path') or inp.get('notebook_path')
+            if isinstance(fp, str) and fp and fp not in seen:
                 seen.add(fp)
                 order.append(fp)
     return order
@@ -95,7 +106,7 @@ def history(sid, jsonl, cfgdir=None):
     session edited resolve to a snapshot — i.e. the naming scheme moved. The
     caller must hide the panel in that case rather than guess.
     """
-    sdir = os.path.join(store_dir(cfgdir), sid)
+    sdir = _sdir(sid, cfgdir)
     if not os.path.isdir(sdir):
         return {'recognised': True, 'files': [], 'orphans': 0, 'store': False}
     bykey = _versions(sdir)
@@ -125,26 +136,95 @@ def history(sid, jsonl, cfgdir=None):
 
 
 def read_version(sid, path, v, cfgdir=None, limit=400000):
-    """One snapshot's contents, or None. Read-only: nothing here restores."""
-    sdir = os.path.join(store_dir(cfgdir), sid)
-    full = os.path.join(sdir, f'{_key(path)}@v{int(v)}')
-    if not os.path.isfile(full):
+    """One snapshot's contents, or None. Read-only: nothing here restores.
+    limit=None reads the whole snapshot."""
+    full = os.path.join(_sdir(sid, cfgdir), f'{_key(path)}@v{int(v)}')
+    if os.path.islink(full) or not os.path.isfile(full):    # a link could name any file
         return None
     try:
-        with open(full, encoding='utf-8', errors='replace') as fh:
+        with open(full, encoding='utf-8', errors='replace', newline='') as fh:
             return fh.read(limit)
     except OSError:
         return None
 
 
-def diff_versions(sid, path, a, b, cfgdir=None):
-    """Unified diff between two snapshots, for the read-only viewer."""
+#: line pairs one pass of a comparison may look at, about a second of work
+_DIFF_WORK = 5_000_000
+
+
+def _matcher(x, y):
+    """A SequenceMatcher with bounded work: its cost is lines times their repeats, and a
+    small file of one repeated line would take minutes. An exact pass first; when it runs
+    out, one that starts no match at a very common line (blank, a lone brace), which only
+    then may show such a line as changed. Where that runs out too, a stretch counts as
+    changed whole: coarser and still right."""
     import difflib
-    ta, tb = (read_version(sid, path, a, cfgdir),
-              read_version(sid, path, b, cfgdir))
+
+    class Bounded(difflib.SequenceMatcher):
+        left = _DIFF_WORK
+
+        def find_longest_match(self, alo=0, ahi=None, blo=0, bhi=None):
+            ahi = len(self.a) if ahi is None else ahi
+            self.left -= ahi - alo + sum(len(self.b2j.get(l, ())) for l in self.a[alo:ahi])
+            if self.left < 0:
+                return difflib.Match(alo, blo, 0)
+            return super().find_longest_match(alo, ahi, blo, len(self.b) if bhi is None else bhi)
+
+    for common in (False, True):
+        m = Bounded(None, x, y, autojunk=common)
+        m.get_opcodes()                 # kept by the matcher, so the caller does not pay again
+        if m.left >= 0:
+            break
+    return m
+
+
+def diff_versions(sid, path, a, b, cfgdir=None, clean=None):
+    """Unified diff between two snapshots, for the read-only viewer. Both are
+    read whole: a cap would hide every change past it and show no diff. *clean* rewrites
+    each whole text before they are compared, so a redaction sees across lines."""
+    ta, tb = (read_version(sid, path, a, cfgdir, limit=None),
+              read_version(sid, path, b, cfgdir, limit=None))
     if ta is None or tb is None:
         return ''
-    return ''.join(difflib.unified_diff(
-        ta.splitlines(True), tb.splitlines(True),
-        fromfile=f'{os.path.basename(path)}@v{a}',
-        tofile=f'{os.path.basename(path)}@v{b}', n=3))
+    if clean is not None:
+        ta, tb = clean(ta), clean(tb)
+    name = os.path.basename(path)
+    return unified(ta, tb, name + "@v%s" % a, name + "@v%s" % b)
+
+
+def unified(ta, tb, name_a, name_b):
+    """Unified diff of two whole texts, in bounded time; '' when they are the same."""
+    import io
+    # newline='\n' only: splitlines() also breaks on form feed and U+2028, which made a
+    # content line look unterminated
+    x, y = (list(io.StringIO(t, newline='\n')) for t in (ta, tb))
+    groups = list(_matcher(x, y).get_grouped_opcodes(3))
+    if not groups:
+        return ''
+    from . import render
+    def line(prefix, l):
+        # a last line without a newline would weld onto the next emitted line
+        if l.endswith('\n'):
+            return prefix + l
+        return prefix + l + '\n\\ No newline at end of file\n'
+    out = [f'--- {render.clean(name_a)}\n', f'+++ {render.clean(name_b)}\n']
+    for g in groups:
+        out.append('@@ -%s +%s @@\n' % (_hunk_range(g[0][1], g[-1][2]),
+                                       _hunk_range(g[0][3], g[-1][4])))
+        for tag, i1, i2, j1, j2 in g:
+            if tag == 'equal':
+                out.extend(line(' ', l) for l in x[i1:i2])
+                continue
+            if tag in ('replace', 'delete'):
+                out.extend(line('-', l) for l in x[i1:i2])
+            if tag in ('replace', 'insert'):
+                out.extend(line('+', l) for l in y[j1:j2])
+    return ''.join(out)
+
+
+def _hunk_range(start, stop):
+    """difflib's own hunk range format: 1-based start, count, '0' for empty."""
+    length = stop - start
+    if length == 1:
+        return str(start + 1)
+    return f'{start + 1 if length else start},{length}'

@@ -40,7 +40,7 @@ import re
 import time
 
 from . import config as _c
-from . import store
+from . import jsonstore, store
 
 #: the only place both names are written down. Everywhere else the rename was a
 #: substitution, so `NEW` is spelled out here rather than derived from
@@ -106,7 +106,17 @@ def _move(src, dst, moved, failed):
             failed.append((src, str(e)))
         return
     if os.path.isdir(src) and os.path.isdir(dst):
-        _merge(src, dst, moved, failed)
+        if _is_link(src) or _is_link(dst):
+            # never merge THROUGH a link: it would empty or fill a shared directory
+            failed.append((src, 'a symlink or junction; nothing was merged through it'))
+        else:
+            _merge(src, dst, moved, failed)
+
+
+def _is_link(path):
+    # islink misses junctions on 3.10: a path whose real location is not its own is a link
+    real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    return os.path.realpath(path) != real
 
 
 def _merge(src, dst, moved, failed):
@@ -159,7 +169,7 @@ def _migrate_project(base, moved, failed):
 _PY_ARG = re.compile(r'"([^"]+\.py)"|(\S+\.py)')
 
 
-def _repoint(cmd, pkg_dir):
+def _repoint(cmd, pkg_dir, hook=False):
     """Re-point a command at THIS installation, or return it unchanged.
 
     Hooks and the statusline record an absolute path to a script inside the
@@ -175,15 +185,17 @@ def _repoint(cmd, pkg_dir):
     name, so a dead statusline still reports itself as installed and prints
     nothing at all, on every turn, forever.
 
-    Identity is the script FILENAME — the same rule `hooks.install_memory_hook`
-    already uses to repair a stale path. Only a path that is BOTH dead and one
-    of ours is rewritten; anything the user wrote by hand is left alone.
+    Identity is the script FILENAME inside a former installation's package
+    directory — `hooks.former_script`, the one rule `hooks.install_memory_hook`
+    and its siblings repair a stale path by. Only a path that is BOTH dead and
+    one of ours is rewritten; anything the user wrote by hand is left alone.
     """
+    from . import hooks
     out = cmd
     for m in _PY_ARG.finditer(cmd):
         raw = m.group(1) or m.group(2)
-        if os.path.isfile(raw):
-            continue                       # still resolves — not ours to touch
+        if not hooks.former_script(raw):
+            continue                       # resolves, or was never ours to touch
         ours = os.path.join(pkg_dir, os.path.basename(raw))
         if os.path.isfile(ours):
             out = out.replace(raw, ours)
@@ -195,11 +207,16 @@ def _repoint(cmd, pkg_dir):
     # already the "strip the interpreter, keep the rest" rule, so the arguments
     # a template appended (`--denied`) survive.
     import sys
-    from . import hooks
     tail = hooks._PYEXE.sub('', out.strip())
-    return f'"{sys.executable}" {tail}' if tail != out.strip() else out
+    if tail == out.strip():
+        return out
+    fixed = f'"{sys.executable}" {tail}'
+    if hook and 'guard_hook.py' not in fixed and not fixed.endswith(hooks._OPEN_TAIL):
+        fixed += hooks._OPEN_TAIL         # a repaired non-gate hook gets the current fail-open suffix
+    return fixed
 
 
+@_c.edits_settings
 def repair_commands(cfgdirs=None, moved=None, failed=None):
     """Fix hook and statusLine commands whose script path no longer exists.
 
@@ -255,7 +272,7 @@ def repair_commands(cfgdirs=None, moved=None, failed=None):
                 for h in (entry.get('hooks') or []):
                     if not isinstance(h, dict):
                         continue
-                    fixed = _repoint(str(h.get('command', '')), pkg_dir)
+                    fixed = _repoint(str(h.get('command', '')), pkg_dir, hook=True)
                     if fixed != h.get('command'):
                         h['command'] = fixed
                         changed = True
@@ -273,8 +290,8 @@ def repair_commands(cfgdirs=None, moved=None, failed=None):
             # path with `_interpreter()`'s pythonw preference, which is why it
             # exists.
             cur = str(sl.get('command', ''))
-            if _repoint(cur, pkg_dir) != cur:
-                from . import statusline
+            from . import statusline
+            if statusline._owned(sl) and _repoint(cur, pkg_dir) != cur:
                 sl['command'] = statusline._command()
                 changed = True
                 moved.append((cfgdir, 'statusLine -> ' + sl['command']))
@@ -292,13 +309,14 @@ def _old_config_dirs():
     out, seen = [], set()
     accounts = []
     try:
-        with open(OLD_SETTINGS, encoding='utf-8') as f:
-            accounts = (json.load(f) or {}).get('accounts') or []
+        with open(OLD_SETTINGS, encoding='utf-8-sig') as f:
+            old = json.load(f)
+        accounts = (old.get('accounts') if isinstance(old, dict) else None) or []
     except (OSError, ValueError):
         pass
     cands = [default]
-    for a in accounts:
-        if isinstance(a, dict) and a.get('dir'):
+    for a in accounts if isinstance(accounts, list) else []:
+        if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
             cands.append(os.path.expanduser(os.path.expandvars(a['dir'])))
     for d in cands:
         key = os.path.normcase(os.path.abspath(d))
@@ -319,8 +337,27 @@ def pending():
 
     The cost of a flag-only gate is that a brand-new install runs `run()` once
     for nothing; `_has_old_artifacts` keeps that to one listdir per account.
+    Capped: after MAX_ATTEMPTS failed runs within ATTEMPT_DAYS it answers False.
     """
-    return not _c.load_settings().get(FLAG)
+    return not _c.load_settings().get(FLAG) and len(_attempts()) < MAX_ATTEMPTS
+
+
+#: failed runs are retried on every start; this bounds a migration that never succeeds
+MAX_ATTEMPTS = 5
+ATTEMPT_DAYS = 30
+
+
+def _attempts_file():
+    """Beside the settings file, but not in it: a failed run must not rewrite settings."""
+    return os.path.join(os.path.dirname(_c.settings_file), 'brand-migration-attempts.json')
+
+
+def _attempts():
+    """The failed-run stamps of the last ATTEMPT_DAYS."""
+    now = time.time()
+    stamps = jsonstore.load(_attempts_file(), [], expect=list)
+    return [t for t in stamps if isinstance(t, (int, float)) and not isinstance(t, bool)
+            and 0 <= now - t < ATTEMPT_DAYS * 86400]
 
 
 def _has_old_artifacts(cfgdirs):
@@ -340,6 +377,28 @@ def _has_old_artifacts(cfgdirs):
 
 
 def run():
+    """Do the move, and record a run that failed or raised against the MAX_ATTEMPTS cap."""
+    try:
+        moved, failed = _run()
+    except Exception:
+        _record_attempt()
+        raise
+    if failed:
+        _record_attempt()
+    return moved, failed
+
+
+def _record_attempt():
+    attempts = _attempts() + [int(time.time())]
+    if not jsonstore.save(_attempts_file(), attempts):
+        _c.log.warning('could not record the brand migration attempt in %s; the retry cap may not hold',
+                       _attempts_file())
+    elif len(attempts) == MAX_ATTEMPTS:
+        _c.log.warning('brand migration stopped after %d failed runs in %d days; delete %s to retry',
+                       MAX_ATTEMPTS, ATTEMPT_DAYS, _attempts_file())
+
+
+def _run():
     """Do the move. Returns (moved, failed) as lists of tuples.
 
     The flag is written only on a clean run, so a project whose directory was
@@ -351,7 +410,7 @@ def run():
     cfgdirs = _old_config_dirs()
 
     if not _has_old_artifacts(cfgdirs):
-        _mark_done(moved)
+        _mark_done(moved, failed)
         return moved, failed
 
     for cfgdir in cfgdirs:
@@ -367,7 +426,11 @@ def run():
 
     # the config dirs LAST: the settings file is what `pending()` and
     # `_old_config_dirs()` both read, so moving it before the projects would
-    # mean a crash in the middle left nothing pointing at the rest.
+    # mean a crash in the middle left nothing pointing at the rest. A failed
+    # project step keeps them in place too: `_has_old_artifacts` is the retry
+    # gate and only looks at the config dirs, so moving them now strands the rest.
+    if failed:
+        return moved, failed
     for cfgdir in cfgdirs:
         _migrate_config_dir(cfgdir, moved, failed)
 
@@ -379,7 +442,7 @@ def run():
     failed.extend(_rfailed)
 
     if not failed:
-        _mark_done(moved)
+        _mark_done(moved, failed)
     return moved, failed
 
 
@@ -501,28 +564,34 @@ def _sweep_claude_md(base, fixed, failed):
     if not os.path.isfile(path):
         return
     try:
-        with open(path, encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8', newline='') as f:
             text = f.read()
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         _c.log.warning('sweep could not read %s: %s', path, e)
         return          # a read failure is not a reason to retry for ever
     if _OLD_TAG not in text:
         return
     for name in _UNIQUE_BLOCKS:
         start, end = _OLD_TAG + name + ':START -->', _OLD_TAG + name + ':END -->'
-        if (text.count(start) == text.count(end) > 0
-                and (_NEW_TAG + name + ':START -->') in text):
-            ok, _before, text = claude_md.upsert_block(base, start, end, '')
+        new_start, new_end = _NEW_TAG + name + ':START -->', _NEW_TAG + name + ':END -->'
+        while (claude_md.block_span(text, new_start, new_end)
+               and claude_md.block_span(text, start, end)):
+            ok, _before, after = claude_md.upsert_block(base, start, end, '')
             if not ok:
                 failed.append((path, 'could not drop the superseded %s block' % name))
                 return
+            text = after
             fixed.append((path, 'dropped the superseded %s block' % name))
     new = text
     for name in _SENTINEL_BLOCKS:
         start, end = _OLD_TAG + name + ':START -->', _OLD_TAG + name + ':END -->'
-        if new.count(start) == new.count(end) > 0:
-            new = (new.replace(start, _NEW_TAG + name + ':START -->')
-                      .replace(end, _NEW_TAG + name + ':END -->'))
+        marks = claude_md._markers(new, start, end)
+        if marks and claude_md.well_formed(new, start, end):
+            for begin, _stop, is_start in reversed(marks):
+                old_tag = start if is_start else end
+                at = new.index(old_tag, begin)
+                new = (new[:at] + _NEW_TAG + name + old_tag[len(_OLD_TAG) + len(name):]
+                       + new[at + len(old_tag):])
     if new == text:
         return
     if _c.write_atomic(path, new):
@@ -550,33 +619,77 @@ def _sweep_loops(cfgdir, fixed, failed):
     """
     from . import loops, proc
     rows = [r for r in loops._load(cfgdir) if r.get('id')]
+    from .checkpoints import _PLAIN_SID        # the shape launch.py:95 checks before an id reaches a child
+    kept = []
+    for r in rows:
+        if _PLAIN_SID.match(str(r['id'])):
+            kept.append(r)
+        else:
+            failed.append((cfgdir, 'loop %s: not a loop id, left where it is' % (r['id'],)))
+    rows = kept
     if not rows:
         return
-    stale = []
     if proc.WINDOWS:
         for r in rows:
             tn = OLD_TASK_PREFIX + r['id']
             q = proc.run(['schtasks', '/query', '/tn', tn], timeout=30)
             if q is None or q.returncode:
                 continue
-            proc.run(['schtasks', '/delete', '/tn', tn, '/f'], timeout=30)
-            stale.append(r)
-    else:
+            ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
+            if not ok:
+                failed.append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
+                continue
+            d = proc.run(['schtasks', '/delete', '/tn', tn, '/f'], timeout=30)
+            if d is None or d.returncode:
+                failed.append((cfgdir, 'could not delete the old task ' + tn))
+                continue
+            fixed.append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
+        return
+    def read_lines():
         cur = proc.run(['crontab', '-l'], timeout=15)
-        lines = ((cur.stdout or '').splitlines()
-                 if cur is not None and not cur.returncode else [])
-        keep = [ln for ln in lines if OLD_TASK_PREFIX not in ln]
+        if cur is None:
+            return None
+        return (cur.stdout or '').splitlines() if not cur.returncode else []
+
+    def ours(ln, loop_id):
+        # the line ends with the tag: a substring test takes loop 12's line for loop 1
+        return ln.rstrip().endswith(OLD_TASK_PREFIX + str(loop_id))
+
+    def old_entry(ln):
+        # an archeus entry runs --loop-run and ends with its tag; a user's own line that
+        # merely mentions the prefix does neither, and is carried through
+        return '--loop-run' in ln and ln.split()[-1].startswith(OLD_TASK_PREFIX)
+
+    # the read and the rewrite share the cron lock, so a concurrent schedule cannot slip
+    # between them; loops.schedule takes the same lock, which is why it is re-entrant
+    with loops._CRON_LOCK:
+        first = read_lines()
+        if first is None:
+            # the stale ids are unknown without a first read: a rewrite now would drop lines
+            # unseen. Not a failure (the gate stays closed, see _mark_sweep_done); logged, not reported
+            _c.log.warning('sweep could not read the crontab for %s; the loop entries under the '
+                           'old name stay put', cfgdir)
+            return
+        stale = [r for r in rows if any(ours(ln, r['id']) for ln in first)]
+        done, refused = set(), set()
+        for r in stale:
+            ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
+            (fixed if ok else failed).append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
+            (done if ok else refused).add(r['id'])
+        lines = read_lines()
+        if lines is None:
+            failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
+            return
+        # a line tagged with a loop just rescheduled goes too, marker or not: kept, it fires the loop twice.
+        # A refused id keeps its line only when no twin row with that id got rescheduled.
+        keep = [ln for ln in lines
+                if not (old_entry(ln) or any(ours(ln, i) for i in done))
+                or any(ours(ln, i) for i in refused - done)]
         if len(keep) == len(lines):
             return
         w = proc.run(['crontab', '-'], stdin='\n'.join(keep).strip() + '\n', timeout=15)
         if w is None or w.returncode:
             failed.append((cfgdir, 'could not rewrite the crontab'))
-            return
-        stale = [r for r in rows
-                 if any(OLD_TASK_PREFIX + r['id'] in ln for ln in lines)]
-    for r in stale:
-        ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
-        (fixed if ok else failed).append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
 
 
 def stale_env_warning():
@@ -650,7 +763,7 @@ def coinstalled_warning():
             f'Run:  pip uninstall {OLD} && pip install --force-reinstall archeus')
 
 
-def _mark_done(moved):
+def _mark_done(moved, failed):
     """Close the gate. `migrated_from` is the RECORD and is written only when
     something actually moved — it is what tells a support question apart: an
     install that came from claudectl, versus one that never had it."""
@@ -659,7 +772,8 @@ def _mark_done(moved):
     if moved:
         s['migrated_from'] = OLD
         s['migrated_at'] = int(time.time())
-    _c.save_settings(s)
+    if not _c.save_settings(s):
+        failed.append((_c.settings_file, 'could not save the done flag'))
 
 
 def _encoded_folders(cfgdir):

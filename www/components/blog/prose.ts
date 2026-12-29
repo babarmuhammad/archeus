@@ -11,13 +11,17 @@ export const readingTime = (text: string): number =>
   Math.max(1, Math.round(text.trim().split(/\s+/).length / 220));
 
 /** en-GB gives "1 September 2026" — unambiguous for both readings of 09/01. */
-export const humanDate = (iso: string): string =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+export const humanDate = (iso: string): string => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso)
+    throw new Error(`humanDate: "${iso}" is not a yyyy-mm-dd date`);
+  return d.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   });
+};
 
 export type Heading = { id: string; text: string };
 
@@ -37,6 +41,8 @@ const slugify = (s: string): string =>
   s
     .replace(/<[^>]+>/g, '')
     .replace(/&[a-z#0-9]+;/gi, ' ')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
@@ -48,7 +54,19 @@ const slugify = (s: string): string =>
  */
 export function withHeadingIds(html: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
-  const seen = new Map<string, number>();
+  // every authored id is reserved up front, so a slug never takes one a later heading carries
+  const authored = new Set([...html.matchAll(/<h2[^>]*\bid="([^"]*)"/g)].map((m) => m[1]));
+  const used = new Set<string>();
+  let sections = 0; // section-N fallbacks handed out: a fallback's number moves only with the fallbacks before it
+
+  // Two sections called "The short answer" must not share an anchor, and neither may
+  // a heading slugged "foo-2" once "Foo" twice has taken it.
+  const unique = (base: string): string => {
+    let id = base;
+    for (let n = 2; used.has(id) || authored.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return id;
+  };
 
   const out = html.replace(
     /<h2([^>]*)>([\s\S]*?)<\/h2>/g,
@@ -56,17 +74,17 @@ export function withHeadingIds(html: string): { html: string; headings: Heading[
       const text = decode(inner.replace(/<[^>]+>/g, '')).trim();
       const existing = attrs.match(/\bid="([^"]*)"/);
 
-      let id = existing?.[1] ?? slugify(text);
-      if (!id) return whole; // an empty heading anchors nothing
-      if (!existing) {
-        // Two sections called "The short answer" must not share an anchor.
-        const n = seen.get(id) ?? 0;
-        seen.set(id, n + 1);
-        if (n) id = `${id}-${n + 1}`;
+      // a heading that already carries an id keeps it, unless an earlier heading has it
+      if (existing && existing[1] && !used.has(existing[1])) {
+        used.add(existing[1]);
+        headings.push({ id: existing[1], text });
+        return whole;
       }
-
+      const base = existing ? existing[1] : slugify(text) || (text && `section-${++sections}`);
+      if (!base) return whole;
+      const id = unique(base);
       headings.push({ id, text });
-      return existing ? whole : `<h2${attrs} id="${id}">${inner}</h2>`;
+      return existing ? `<h2${attrs.replace(/\bid="[^"]*"/, `id="${id}"`)}>${inner}</h2>` : `<h2${attrs} id="${id}">${inner}</h2>`;
     },
   );
 

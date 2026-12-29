@@ -14,6 +14,8 @@ import io
 import json
 import threading
 
+import pytest
+
 from claude_sessions import gateway
 
 
@@ -195,10 +197,17 @@ def test_an_empty_upstream_stream_still_closes_the_message():
     assert _events(frames) == ['message_start', 'message_delta', 'message_stop']
 
 
-def test_iter_sse_stops_at_done_and_skips_unparseable_lines():
-    body = io.BytesIO(b'data: {"a":1}\n\n: comment\n\ndata: nonsense\n\n'
+def test_iter_sse_stops_at_done_and_skips_comment_lines():
+    body = io.BytesIO(b'data: {"a":1}\n\n: comment\n\n'
                       b'data: {"a":2}\n\ndata: [DONE]\n\ndata: {"a":3}\n\n')
     assert list(gateway.iter_sse(body)) == [{'a': 1}, {'a': 2}]
+
+
+def test_iter_sse_raises_on_an_unparseable_data_frame_before_done():
+    # fyq1543 row 3b: a truncated data frame is a lost frame; the test above no longer covers it
+    body = io.BytesIO(b'data: {"a":1}\n\ndata: nonsense\n\ndata: [DONE]\n\n')
+    with pytest.raises(ConnectionError, match='lost a frame'):
+        list(gateway.iter_sse(body))
 
 
 # ── the keepalive ────────────────────────────────────────────

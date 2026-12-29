@@ -7,13 +7,15 @@ API (stars, forks, issues, latest release). Nothing is fetched at page-render
 time, so the site stays a static build with no runtime service and no API key.
 
     py -3 tools/gen_metrics.py            # rewrite docs/dashboard.md + the badge
-    py -3 tools/gen_metrics.py --offline  # repo-only numbers, no network
+    py -3 tools/gen_metrics.py --offline  # badge only, no network: the page needs the remote numbers
+    GEN_METRICS_TESTS=defs py -3 tools/gen_metrics.py  # test count = def count (what CI commits)
 
 A failed fetch is an error, not a dash: writing placeholders over good data
 would quietly turn the dashboard into a page of em-dashes that still looks like
 it built correctly.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -67,9 +69,15 @@ def _get(url, tries=3):
 
 
 def _git(*args):
+    # a timeout propagates: main then writes nothing rather than zero commits
     r = subprocess.run(('git',) + args, cwd=ROOT, capture_output=True, text=True,
                        encoding='utf-8', errors='ignore', timeout=60)
     return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def _count(*args):
+    out = _git(*args)
+    return int(out) if out else None
 
 
 def _n(v):
@@ -81,11 +89,14 @@ def _day(stamp):
     """ISO-8601 from either API, or a git date, down to the day."""
     if not stamp:
         return '—'
-    return stamp[:10]
+    day = re.match(r'\d{4}-\d{2}-\d{2}', str(stamp))
+    if not day:
+        raise ValueError('%r is not a date; the page is not written' % str(stamp)[:40])
+    return day.group(0)
 
 
 def _collected_tests():
-    """What `pytest` says it has, or 0 when it cannot be asked.
+    """What `pytest` says it has; 0 only when pytest cannot be asked at all.
 
     A `def test_` count is not the number the suite reports: a parametrized
     function is one definition and many cases, and this project has hundreds of
@@ -93,14 +104,28 @@ def _collected_tests():
     added tests (2017 -> 1622), because the number it replaced had come from
     pytest. Collection does not execute anything, so it costs seconds.
 
-    The fallback matters: the metrics workflow installs nothing but Python.
+    Without pytest on the machine this returns 0 and repo_facts falls back to the
+    definition count. metrics.yml sets GEN_METRICS_TESTS=defs instead of relying on that.
+    A collection that fails raises rather than answering with a partial count or 0,
+    which repo_facts would turn into the definition count.
     """
+    if importlib.util.find_spec('pytest') is None:
+        return 0
     try:
         r = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
                            cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='ignore', timeout=600)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError('pytest collection timed out after 600 s') from e
     except Exception:
         return 0
+    out = (r.stdout or '') + (getattr(r, 'stderr', '') or '')
+    if getattr(r, 'returncode', 0) == 5:     # no tests collected: a real count of 0
+        return 0
+    if getattr(r, 'returncode', 0) != 0:
+        if 'No module named pytest' in out:
+            return 0
+        raise RuntimeError('pytest collection failed (rc %s): %s' % (r.returncode, out[-400:]))
     m = re.search(r'(\d+)\s+tests? collected', r.stdout or '')
     return int(m.group(1)) if m else 0
 
@@ -128,21 +153,25 @@ def repo_facts():
         'version': version,
         'py_files': py,
         'loc': loc,
-        # collected cases when pytest is here, definitions when it is not — a
-        # smaller true number beats a missing one
-        'tests': _collected_tests() or tests,
+        # GEN_METRICS_TESTS=defs is set by metrics.yml, which has no pytest: the
+        # definition count is then the one source, and the dashboard and the badge
+        # both carry it. Otherwise: collected cases, or definitions if pytest is absent.
+        'tests': (tests if os.environ.get('GEN_METRICS_TESTS') == 'defs'
+                  else _collected_tests() or tests),
         'docs_pages': len([f for f in os.listdir(os.path.join(ROOT, 'docs'))
-                           if f.endswith('.md')]),
-        'commits': int(_git('rev-list', '--count', 'HEAD') or 0),
-        'commits_30d': int(_git('rev-list', '--count', '--since=30 days ago', 'HEAD') or 0),
+                           if f.endswith('.md')]) if os.path.isdir(os.path.join(ROOT, 'docs'))
+        else 0,
+        'commits': _count('rev-list', '--count', 'HEAD'),
+        'commits_30d': _count('rev-list', '--count', '--since=30 days ago', 'HEAD'),
         'last_commit': _day(_git('log', '-1', '--format=%cI')),
     }
 
 
 def _read(rel):
     # join returns an absolute second argument unchanged, so a caller may pass
-    # either a repo-relative name or a full path out of os.walk.
-    with open(os.path.join(ROOT, rel), encoding='utf-8', errors='ignore') as f:
+    # either a repo-relative name or a full path out of os.walk. newline='' keeps CRLF
+    # and surrogateescape keeps invalid bytes (Q250); a leading BOM is still dropped for the readers.
+    with open(os.path.join(ROOT, rel), encoding='utf-8-sig', errors='surrogateescape', newline='') as f:
         return f.read()
 
 
@@ -159,7 +188,10 @@ def remote_facts():
     # a failure, so it is the one fetch allowed to come back empty.
     try:
         pypi = _get('https://pypi.org/pypi/%s/json' % PKG)
-        out['pypi_version'] = pypi['info']['version']
+        version = pypi['info']['version']
+        if not re.fullmatch(r'[0-9][0-9A-Za-z.+!-]{0,31}', version):
+            raise ValueError('PyPI version %r is not a version; the page is not written' % version)
+        out['pypi_version'] = version
         out['releases'] = len(pypi.get('releases') or {})
         files = pypi.get('urls') or []
         out['released'] = _day(files[0]['upload_time_iso_8601']) if files else '—'
@@ -239,11 +271,13 @@ def write_badge(tests):
     makes the badge and the dashboard the same measurement. No test asserts it —
     a gate would fail every pull request that adds a test, which is why this is
     refreshed weekly by the metrics workflow instead."""
+    if not tests:
+        return
     text = _read('README.md')
     new = re.sub(r'(badge/tests-)\d+', r'\g<1>%d' % tests, text)
     if new == text:
         return
-    with open(README, 'w', encoding='utf-8', newline='\n') as f:
+    with open(README, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
         f.write(new)
     print('wrote', README, '(tests badge: %d)' % tests)
 
@@ -257,10 +291,14 @@ def main(argv):
         print('metrics fetch failed (%s) — docs/dashboard.md left as it is' % e)
         return 1
     facts = repo_facts()
-    text = render(facts, remote)
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
-    print('wrote', OUT)
+    if '--offline' in argv:
+        # render() would print "not yet published" and dashes over the committed figures
+        print('--offline: docs/dashboard.md left as it is')
+    else:
+        text = render(facts, remote)
+        with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+        print('wrote', OUT)
     write_badge(facts['tests'])
     return 0
 

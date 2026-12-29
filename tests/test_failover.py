@@ -10,7 +10,9 @@ not exercised: a subprocess test would be flaky and would leak console windows.
 import http.client
 import json
 import os
+import sys
 import threading
+import time as _time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +29,7 @@ def _isolate_state(monkeypatch, tmp_path):
     """lock_path()/log_path() hang off settings_file — without this the suite
     writes into the user's real ~/.claude/failover.log and failover.lock."""
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
+    monkeypatch.setattr(failover, '_cooling', {}, raising=False)
 
 
 # ── fake upstream ────────────────────────────────────────────
@@ -182,6 +185,98 @@ def test_retries_next_candidate_on_401(monkeypatch):
         up.close()
 
 
+class _Clock:
+    """Replaces failover's `time` name only; monotonic is the one call moved by hand."""
+
+    def __init__(self, monkeypatch):
+        self.t = 1000.0
+        monkeypatch.setattr(failover, 'time', self)
+
+    def monotonic(self):
+        return self.t
+
+    def __getattr__(self, name):
+        return getattr(_time, name)
+
+
+@pytest.mark.parametrize('status,headers,skipped_at,free_at', [
+    (401, {}, 59, 60),
+])
+def test_refused_account_is_skipped_for_its_cooldown(monkeypatch, status, headers, skipped_at, free_at):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', headers),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
+        clock.t += skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 2
+        clock.t += free_at - skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
+        assert len(up.seen) == 4
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status,headers,skipped_at,free_at', [
+    (403, {}, 59, 60),
+    (429, {'Retry-After': '120'}, 119, 120),
+    (429, {'Retry-After': '99999'}, 899, 900),
+    (429, {'Retry-After': 'soon'}, 59, 60),
+    (429, {}, 59, 60),
+])
+def test_account_refusal_is_not_retried_until_its_cooldown_ends(monkeypatch, status, headers, skipped_at, free_at):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', headers),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        clock.t += skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 1
+        clock.t += free_at - skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        assert len(up.seen) == 2
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status', [403, 429])
+def test_account_refusal_stops_the_candidate_loop(monkeypatch, status):
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', {}),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        assert [m for _p, m in up.seen] == ['a']
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status', [401, 403, 429])
+def test_single_candidate_refusal_starts_the_cooldown(monkeypatch, status):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', {})})
+    _wire(monkeypatch, up, [])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        clock.t += 1
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 1
+    finally:
+        px.close()
+        up.close()
+
+
 def test_rewrites_model_per_attempt(monkeypatch):
     up = _Upstream({'a': (400, b'{}', {}), 'b': (400, b'{}', {}),
                     'c': (200, b'{"ok":1}', {})})
@@ -219,6 +314,23 @@ def test_single_candidate_is_plain_passthrough(monkeypatch):
         assert status == 401
         assert b'nope' in body
         assert 'X-Archeus-Model' not in headers
+        assert len(up.seen) == 1
+    finally:
+        px.close()
+        up.close()
+
+
+def test_single_candidate_request_waits_out_a_cooldown(monkeypatch):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (200, b'{"ok":"a"}', {})})
+    _wire(monkeypatch, up, [])
+    failover._cooling['p1'] = clock.t + 60
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert up.seen == []
+        clock.t += 60
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
         assert len(up.seen) == 1
     finally:
         px.close()
@@ -543,3 +655,104 @@ def test_a_failed_spawn_releases_the_claim(monkeypatch, tmp_path):
     ok, msg = failover.ensure_running(prof)
     assert not ok and 'could not start' in msg
     assert failover._daemon(prof).read_lock() is None
+
+
+def _sleeper():
+    import subprocess as _sp
+    return _sp.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'])
+
+
+def test_stop_never_kills_a_pid_that_is_not_the_process_that_wrote_the_lock():
+    """A crashed daemon's lock outlives it and the OS hands its pid to anything:
+    stop() terminated whatever owned it (audit H-07)."""
+    from claude_sessions import proc
+    stranger = _sleeper()
+    try:
+        d = failover._daemon(_P)
+        os.makedirs(os.path.dirname(d.lock_path()), exist_ok=True)
+        for lock in ({'pid': stranger.pid, 'port': 20129, 'started': 0},
+                     {'pid': stranger.pid, 'port': 20129, 'started': 0, 'ctime': 12345}):
+            with open(d.lock_path(), 'w', encoding='utf-8') as f:
+                json.dump(lock, f)
+            ok, _msg = d.stop()
+            assert not ok and stranger.poll() is None
+        d.write_lock(20129)
+        assert d.read_lock()['ctime'] == proc.process_create_time(os.getpid())
+        d.clear_lock()
+    finally:
+        stranger.kill()
+        stranger.wait()
+
+
+def test_a_refused_stop_keeps_the_lock_of_a_daemon_it_cannot_identify():
+    """A daemon started before the lock carried a creation time is still ours:
+    deleting its lock on a refused stop orphaned it (R3)."""
+    from claude_sessions import proc
+    child = _sleeper()
+    try:
+        d = failover._daemon(_P)
+        os.makedirs(os.path.dirname(d.lock_path()), exist_ok=True)
+        with open(d.lock_path(), 'w', encoding='utf-8') as f:
+            json.dump({'pid': child.pid, 'port': 20129, 'started': 0}, f)
+        ok, msg = d.stop()
+        assert not ok and 'no creation time' in msg and child.poll() is None
+        assert d.read_lock()['pid'] == child.pid
+        assert d.stop()[0] is False                       # and a second stop still finds it
+        with open(d.lock_path(), 'w', encoding='utf-8') as f:
+            json.dump({'pid': child.pid, 'port': 20129, 'started': 0,
+                       'ctime': proc.process_create_time(child.pid) + 1}, f)
+        assert d.stop()[0] is False
+        assert d.read_lock() is None and child.poll() is None   # another process's pid: lock goes
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_a_stop_that_fails_to_kill_the_daemon_keeps_the_lock(monkeypatch):
+    from claude_sessions import proc
+    child = _sleeper()
+    try:
+        d = failover._daemon(_P)
+        os.makedirs(os.path.dirname(d.lock_path()), exist_ok=True)
+        with open(d.lock_path(), 'w', encoding='utf-8') as f:
+            json.dump({'pid': child.pid, 'port': 20129, 'started': 0,
+                       'ctime': proc.process_create_time(child.pid)}, f)
+        monkeypatch.setattr(proc, 'kill_pid_tree', lambda pid, ctime: False)
+        assert d.stop()[0] is False and d.read_lock()['pid'] == child.pid
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_stop_ends_the_process_whose_creation_time_the_lock_recorded():
+    from claude_sessions import proc
+    child = _sleeper()
+    try:
+        d = failover._daemon(_P)
+        os.makedirs(os.path.dirname(d.lock_path()), exist_ok=True)
+        with open(d.lock_path(), 'w', encoding='utf-8') as f:
+            json.dump({'pid': child.pid, 'port': 20129, 'started': 0,
+                       'ctime': proc.process_create_time(child.pid)}, f)
+        assert d.stop() == (True, 'stopped')
+        assert child.wait(timeout=10) is not None
+    finally:
+        child.kill()
+        child.wait()
+
+
+def test_a_spawn_claim_is_never_a_daemon_to_kill(monkeypatch):
+    """The claim records the spawning caller's pid and creation time, which match
+    a live process: stop() ended the GUI or TUI that was starting the daemon."""
+    from claude_sessions import proc
+    killed = []
+    monkeypatch.setattr(proc, 'kill_pid_tree', lambda pid, ctime: killed.append(pid) or True)
+    d = failover._daemon(_P)
+    assert d.claim_spawn(20129) is True
+    ok, msg = d.stop()
+    assert killed == [] and not ok and 'starting' in msg
+    assert d.read_lock()['claim'] is True                     # the claimer still holds it
+    claim = dict(d.read_lock(), started=0, pid=999999)
+    with open(d.lock_path(), 'w', encoding='utf-8') as f:
+        json.dump(claim, f)
+    assert d.stop() == (True, 'no %s recorded' % d.label) and killed == []
+    assert d.read_lock() is None

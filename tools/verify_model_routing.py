@@ -1,7 +1,6 @@
 """Verify model routing: OmniRoute for main execution, Sonnet 5 for agents/skills."""
-import json, glob, os, sys
+import json, sys
 
-CONFIG_PROJECTS = r"C:\Users\mab\.claude\projects\D--Claude"
 SYNTHETIC = ("", "<synthetic>")
 
 
@@ -28,7 +27,7 @@ def is_provider_model(model):
 # ── Step 7 ──────────────────────────────────────────────────────────────
 def is_sonnet5(model):
     """Return True only for claude-sonnet-5 or claude-sonnet-5-* ids."""
-    m = (model or "")
+    m = (model or "").lower()
     return m == "claude-sonnet-5" or m.startswith("claude-sonnet-5-")
 
 
@@ -92,16 +91,11 @@ def check_routing(turns):
 
 
 # ── Step 10 ─────────────────────────────────────────────────────────────
-def newest_transcript():
-    """Find the newest .jsonl transcript in the config projects dir."""
-    files = glob.glob(os.path.join(CONFIG_PROJECTS, "*.jsonl"))
-    if not files:
-        sys.exit("ERROR: no transcript found in " + CONFIG_PROJECTS)
-    return max(files, key=os.path.getmtime)
-
-
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else newest_transcript()
+    # the transcript is named, never looked up: this tool does not read an account home
+    if len(sys.argv) < 2:
+        sys.exit("usage: verify_model_routing.py <transcript.jsonl>")
+    path = sys.argv[1]
 
     turns = load_assistant_turns(path)
     result = check_routing(turns)
@@ -117,7 +111,15 @@ def main():
     for t in result["agent_violations"]:
         print("  - [agent] %s (uuid=%s)" % (t["model"], t["uuid"]))
 
-    failed = bool(result["main_violations"] or result["agent_violations"])
+    judged = sum(1 for t in turns if _reported(t["model"]))
+    if not judged:
+        print("FAIL: no reported turn was judged (%d assistant turns, none with a model id)" % len(turns))
+    failed = not judged or bool(result["main_violations"] or result["agent_violations"])
+    for side, name in ((False, "main"), (True, "agent/skill")):
+        models = [t["model"] for t in turns if t["sidechain"] is side]
+        if judged and models and not any(map(_reported, models)):    # none at all is reported above
+            print("FAIL: no %s turn was judged (%d turns, none with a model id)" % (name, len(models)))
+            failed = True
     print("RESULT:", "FAIL" if failed else "PASS")
     sys.exit(1 if failed else 0)
 

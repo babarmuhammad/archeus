@@ -28,11 +28,13 @@ the whole failure mode: the endpoint answers 202 and silently drops everything,
 because it fetches the key afterwards, out of band.
 """
 
+import http.client
 import json
 import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 KEY = '216da8f491c6498c86010c5bc9089a25'
@@ -47,15 +49,28 @@ def _get(url):
         return r.read().decode('utf-8', 'replace')
 
 
+def _https_on(url, host):
+    try:
+        p = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+    return p.scheme == 'https' and p.netloc.lower() in (host, host + ':443')
+
+
 def urls_for(host):
-    """Every URL in that host's sitemap, in the order it lists them."""
-    return re.findall(r'<loc>\s*([^<\s]+)\s*</loc>',
-                      _get('https://%s/sitemap.xml' % host))
+    """Every URL in that host's sitemap, in the order it lists them; a <loc> on
+    another host is left out, so the key file never vouches for a foreign URL."""
+    locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', _get('https://%s/sitemap.xml' % host))
+    kept = [u for u in locs if _https_on(u, host)]
+    if len(kept) < len(locs):
+        print('%s: %d <loc> left out (not an https URL on this host)' % (host, len(locs) - len(kept)),
+              file=sys.stderr)
+    return kept
 
 
 def key_is_served(host):
     try:
-        return _get('https://%s/%s.txt' % (host, KEY)).strip() == KEY
+        return _get('https://%s/%s.txt' % (host, KEY)).lstrip('\ufeff').strip() == KEY
     except urllib.error.HTTPError as e:
         return 'HTTP %s' % e.code
     except Exception as e:                                  # noqa: BLE001
@@ -80,11 +95,20 @@ def main(argv):
     bad = 0
     for host in HOSTS:
         served = key_is_served(host)
-        urls = urls_for(host)
+        try:
+            urls = urls_for(host)
+        except (OSError, http.client.HTTPException) as e:   # this host's sitemap fails; the next host still runs
+            print('%s: sitemap FAILED: %s' % (host, e))
+            bad += 1
+            continue
         print('%s: %d URLs, key served: %s' % (host, len(urls), served))
         if served is not True:
             print('  the key is not readable on this host; '
                   'deploy it before submitting')
+            bad += 1
+            continue
+        if not urls:
+            print('  no URL on this host to submit')
             bad += 1
             continue
         if not go:
@@ -96,6 +120,10 @@ def main(argv):
         for attempt in (1, 2):
             try:
                 status, text = submit(host, urls)
+                if status not in (200, 202):
+                    print('  unexpected answer: HTTP %s %s' % (status, text.strip()))
+                    bad += 1
+                    break
                 print('  submitted: HTTP %s %s' % (status, text.strip()))
                 break
             except urllib.error.HTTPError as e:
@@ -105,6 +133,10 @@ def main(argv):
                     time.sleep(20)
                     continue
                 print('  REFUSED: HTTP %s %s' % (e.code, body))
+                bad += 1
+                break
+            except (OSError, http.client.HTTPException) as e:   # URLError, timeout, a garbled reply: this host fails, the next still runs
+                print('  FAILED: %s' % e)
                 bad += 1
                 break
     return 1 if bad else 0

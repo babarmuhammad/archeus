@@ -14,8 +14,10 @@ import json
 import os
 import re
 import subprocess
+import time
 
 from . import config as _c
+from . import llmcall as _llmcall
 from . import store
 
 PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
@@ -24,17 +26,35 @@ PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
 # (or a failover proxy whose candidates are all unreachable) must never leave
 # the plan job spinning in 'running' forever. Overridable via the
 # ARCHEUS_PLAN_TIMEOUT env var or the plan_timeout_sec setting (see
-# _plan_timeout); the value here is the floor default.
-_PLAN_TIMEOUT = int(os.environ.get('ARCHEUS_PLAN_TIMEOUT', '900'))
+# _plan_timeout); the value here is the default. Any override is capped at
+# PLAN_TIMEOUT_MAX.
+_PLAN_TIMEOUT = 900
+
+# half an hour (owner Q391); its own constant because proc.RUN_LIMIT is for pip restores
+PLAN_TIMEOUT_MAX = 1800
+
+
+def _env_timeout():
+    try:
+        t = int(os.environ.get('ARCHEUS_PLAN_TIMEOUT') or _PLAN_TIMEOUT)
+    except ValueError:
+        return _PLAN_TIMEOUT
+    return min(t, PLAN_TIMEOUT_MAX) if t > 0 else _PLAN_TIMEOUT
 
 
 def _plan_timeout():
-    """Effective plan-generation timeout in seconds: settings
-    'plan_timeout_sec' wins, then the env/constant default (900)."""
+    """Effective plan-generation timeout in seconds: the env var when set, else
+    settings 'plan_timeout_sec', else the constant (900); any override is capped
+    at PLAN_TIMEOUT_MAX and non-positive values fall back to the default. The env
+    var goes first because the settings file always carries the default and would
+    shadow it."""
+    if os.environ.get('ARCHEUS_PLAN_TIMEOUT'):
+        return _env_timeout()
     try:
-        return int(_c.load_settings().get('plan_timeout_sec') or _PLAN_TIMEOUT)
+        t = int(_c.load_settings().get('plan_timeout_sec') or _env_timeout())
     except Exception:
-        return _PLAN_TIMEOUT
+        return _env_timeout()
+    return min(t, PLAN_TIMEOUT_MAX) if t > 0 else _env_timeout()
 
 
 def check_endpoint(base, label='OmniRoute/failover endpoint'):
@@ -47,34 +67,40 @@ def check_endpoint(base, label='OmniRoute/failover endpoint'):
     base = (base or '').rstrip('/')
     if not base:
         return
+    if not base.startswith(('http://', 'https://')):
+        raise RuntimeError('%s %s is not an http(s) endpoint' % (label, base))
     import urllib.request
     import urllib.error
+    from . import netsafe
+    netsafe.install()
     try:
-        urllib.request.urlopen(base + '/v1/models', timeout=5)
-    except urllib.error.HTTPError:
-        pass                        # any HTTP status = alive
+        with urllib.request.urlopen(base + '/v1/models', timeout=5):
+            pass
+    except urllib.error.HTTPError as e:
+        if e.fp is not None:        # any HTTP status = alive; a fake HTTPError may carry no body
+            e.fp.close()
     except Exception as e:
         raise RuntimeError('%s %s is not reachable: %s' % (label, base, e))
 
 
 def plan_store_path():
     """Return path for plan persistence (JSON), stored near the settings file."""
-    return os.path.join(os.path.expanduser('~'), '.claude', 'last_plan.json')
+    return os.path.join(_c._USERPROFILE, '.claude', 'last_plan.json')
 
 
 def save_plan(plan_text, path):
-    """Write plan text and metadata to path as JSON."""
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump({'plan_text': plan_text, 'generated_at': None}, f, indent=2)
+    """Write plan text and metadata to path as JSON. False when the write failed."""
+    return _c.write_atomic(path, json.dumps({'plan_text': plan_text, 'generated_at': None}, indent=2))
 
 
 def load_plan(path):
     """Read plan text from JSON path, returns plan_text string or ''."""
     try:
-        d = json.loads(open(path, 'r', encoding='utf-8').read())
-        return d.get('plan_text', '')
-    except (FileNotFoundError, json.JSONDecodeError, ValueError):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = json.load(f).get('plan_text')
+    except (OSError, ValueError, AttributeError):
         return ''
+    return text if isinstance(text, str) else ''
 
 
 # The plan is written once by a strong/expensive model but EXECUTED by a
@@ -102,16 +128,37 @@ WEAK_MODEL_PLAN_INSTRUCTIONS = (
 
 # ── edit plan (pure) ───────────────────────────────────────────
 
+def _plan_lines(plan):
+    # splitlines would also break on U+2028 and friends inside a note line
+    return plan.replace('\r\n', '\n').split('\n')
+
+
 def _step_lines(plan):
     """Find all step lines (matching ``^\\d+\\. ``). Returns (indices, lines)
-    where indices are positions in the original splitlines and lines hold the
-    matched text."""
+    where indices are positions in _plan_lines and lines hold the matched text."""
     indices, lines = [], []
-    for i, ln in enumerate(plan.splitlines()):
+    for i, ln in enumerate(_plan_lines(plan)):
         if re.match(r'^\d+\.\s', ln):
             indices.append(i)
             lines.append(ln)
     return indices, lines
+
+
+def _step_end(lines, starts, n):
+    """Where the lines of step *n* end: before the next step, a heading or a rule, and for
+    the last step also before a new paragraph. Blank lines at the end are not its own."""
+    last = n == len(starts) - 1
+    end, fenced = starts[n] + 1, False
+    for i in range(end, len(lines) if last else starts[n + 1]):
+        ln = lines[i]
+        if ln.lstrip().startswith('```'):
+            fenced = not fenced
+        elif not fenced and (re.match(r'#|---', ln) or (
+                last and not lines[i - 1].strip() and re.match(r'[^\s*+-]', ln))):
+            break
+        if ln.strip():
+            end = i + 1
+    return end
 
 
 def edit_plan(plan, action, index=None, text=''):
@@ -119,13 +166,13 @@ def edit_plan(plan, action, index=None, text=''):
 
     Actions:
       'edit'   — replace step at *index* with *text*
-      'delete' — drop step at *index*
+      'delete' — drop step at *index* with its own lines
       'insert' — add *text* as new step at *index* (before existing step)
-      'move'   — move step at *index* to *text* position (``int(text)``)
+      'move'   — move step at *index*, with its own lines, to *text* position (``int(text)``)
 
     Returns the renumbered plan, or raises ValueError on invalid index/empty
     text."""
-    lines = plan.splitlines()
+    lines = _plan_lines(plan)
     si, steps = _step_lines(plan)
     n = len(steps)
     if not si:
@@ -142,16 +189,12 @@ def edit_plan(plan, action, index=None, text=''):
         lines[si[index]] = f'{index + 1}. {text}'
 
     elif action == 'delete':
-        del lines[si[index]]
-        si = [i if i < si[index] else i - 1 for i in si]
-        si.pop(index)
+        del lines[si[index]:_step_end(lines, si, index)]
 
     elif action == 'insert':
         if not text.strip():
             raise ValueError('Step text cannot be empty')
-        pos = si[index] if index < n else len(lines)
-        lines.insert(pos, f'{index + 1}. {text}')
-        si = [i if i < pos else i + 1 for i in si]
+        lines.insert(si[index] if index < n else _step_end(lines, si, n - 1), f'{index + 1}. {text}')
 
     elif action == 'move':
         dst = int(text)
@@ -159,10 +202,11 @@ def edit_plan(plan, action, index=None, text=''):
             raise ValueError(f'Target position {dst} out of range (0-{n - 1})')
         if dst == index:
             return plan
-        line = lines.pop(si[index])
-        new_idx = si[dst]
-        lines.insert(new_idx, line)
-        si = [i if i < new_idx else i + 1 for i in si]
+        start, end = si[index], _step_end(lines, si, index)
+        to = si[dst] if dst < index else _step_end(lines, si, dst) - (end - start)
+        step = lines[start:end]
+        del lines[start:end]
+        lines[to:to] = step
 
     else:
         raise ValueError(f'Unknown action {action!r}')
@@ -174,6 +218,13 @@ def edit_plan(plan, action, index=None, text=''):
             step_i += 1
             lines[i] = re.sub(r'^\d+', str(step_i), ln)
     return '\n'.join(lines)
+
+
+def _project_settings(env, cwd):
+    """The project's own settings, from the account the call runs under."""
+    from .launch import project_settings_args
+    from .paths import encode_component
+    return project_settings_args(store.project_folder(env['CLAUDE_CONFIG_DIR'], encode_component(cwd)))
 
 
 def _plan(task, plan_model, cwd, effort='', cfgdir=''):
@@ -203,34 +254,32 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
         "plan as markdown.\n\n" + WEAK_MODEL_PLAN_INSTRUCTIONS +
         "\n\nTASK:\n" + task
     )
-    args = [exe, '-p', '--disallowedTools', 'Write,Edit,NotebookEdit,Bash']
+    from .launch import _value
+    args = [exe, '-p', '--disallowedTools', _llmcall.DISALLOWED_TOOLS]
     if plan_model:
-        args += ['--model', plan_model]
+        args += ['--model', _value('model', plan_model)]
     if effort:
-        args += ['--effort', effort]
+        args += ['--effort', _value('effort', effort)]
     # plan_timeout_sec bounds how LONG this may run; this bounds what it may
     # spend. Same helper as memory's calls, so there is one cap for all of
     # archeus's own headless work.
     from .memory import _budget_args
     args += _budget_args()
 
-    env = None
-    if cfgdir:
-        env = os.environ.copy()
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
+    env = _c.account_env(cfgdir or None)
+    args += _project_settings(env, cwd)
 
     from .ui import run_with_progress_stdin
     out, _cancelled = run_with_progress_stdin(
         args, prompt, ('ARCHEUS', 'PLAN'),
         f'Planning with {plan_model}...', timeout=_plan_timeout(), cwd=cwd, env=env)
     result = (out or '').strip()
-    if result:
-        try: save_plan(result, plan_store_path())
-        except OSError: pass
+    if result and save_plan(result, plan_store_path()) is False:
+        return ''
     return result
 
 
-def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
     """One-shot headless call to `model` -- same plain-subprocess pattern
     _plan() uses for the silent/background path, minus the progress bar
     (council voices run back-to-back, not worth a renderer each).
@@ -255,15 +304,15 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
     exe = get_claude_exe()
     if not exe:
         return ''
-    args = [exe, '-p', '--disallowedTools', 'Write,Edit,NotebookEdit,Bash']
+    from .launch import _value
+    args = [exe, '-p', '--disallowedTools', _llmcall.DISALLOWED_TOOLS]
     if model:
-        args += ['--model', model]
+        args += ['--model', _value('model', model)]
     # a council is N extra calls per plan — exactly where an uncapped spend adds up
     from .memory import _budget_args
     args += _budget_args()
-    env = os.environ.copy()
-    if cfgdir:
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
+    env = _c.account_env(cfgdir or None)
+    args += _project_settings(env, cwd)
     if prov_env:
         env.update(prov_env)
         # Council voices bypass the failover proxy on purpose: they are short
@@ -287,10 +336,12 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
         _direct = _c.provider_upstream(prof_)
         if _direct:
             env['ANTHROPIC_BASE_URL'] = _direct
-    from .gui_api import _run_cancellable
+    from .gui_api import _run_cancellable, JobCancelled
     try:
         return _run_cancellable(args, input_text=prompt, cwd=cwd, env=env,
-                                timeout=_plan_timeout())
+                                timeout=_plan_timeout() if timeout is None else timeout)
+    except JobCancelled:
+        raise                # a user cancel ends the job as cancelled, not as a plan without council
     except Exception:
         return ''
 
@@ -332,9 +383,13 @@ def optimize_plan_council(task, plan, cwd, models=None, prov_env=None, cfgdir=''
         "points only, no restated plan, no code.\n\n"
         f"TASK:\n{task}\n\nDRAFT PLAN:\n{plan}"
     )
+    end = time.monotonic() + _plan_timeout()
     critiques = []
     for m in roster:
-        out = _headless(m, critique_prompt, cwd, prov_env, cfgdir, prof)
+        left = end - time.monotonic()
+        if left <= 0:
+            break
+        out = _headless(m, critique_prompt, cwd, prov_env, cfgdir, prof, timeout=left)
         if out:
             critiques.append((m, out))
     if not critiques:
@@ -349,7 +404,9 @@ def optimize_plan_council(task, plan, cwd, models=None, prov_env=None, cfgdir=''
         f"\n\nTASK:\n{task}\n\nDRAFT PLAN:\n{plan}\n\n"
         + "\n\n".join(f"CRITIQUE ({m}):\n{c}" for m, c in critiques)
     )
-    merged = _headless(roster[0], synth_prompt, cwd, prov_env, cfgdir, prof)
+    left = end - time.monotonic()
+    merged = (_headless(roster[0], synth_prompt, cwd, prov_env, cfgdir, prof, timeout=left)
+              if left > 0 else '')
     return merged or plan
 
 
@@ -359,9 +416,8 @@ def write_plan_file(project_path, task, plan):
     there's exactly one plan-file format."""
     plan_path = os.path.join(project_path, PLAN_FILE)
     try:
-        os.makedirs(os.path.dirname(plan_path), exist_ok=True)
-        with open(plan_path, 'w', encoding='utf-8') as f:
-            f.write(f"# Plan: {task}\n\n{plan}\n")
+        if not _c.write_atomic(plan_path, f"# Plan: {task}\n\n{plan}\n"):
+            return ''
         return plan_path
     except Exception:
         return ''
@@ -372,8 +428,8 @@ def replan(task, feedback):
     prompt = task + "\n\nFeedback/constraints based on prior review:\n" + feedback
     plan = _plan(prompt, _c.load_settings().get('plan_model', 'claude-opus-5'),
                  os.getcwd())
-    if plan:
-        save_plan(plan, plan_store_path())
+    if plan and save_plan(plan, plan_store_path()) is False:
+        return ''
     return plan
 
 
@@ -381,8 +437,8 @@ def replan_from_plan(plan_text, feedback, plan_model, cwd, effort='', cfgdir='')
     """Regenerate plan keeping original content + feedback."""
     revised = _plan(f"Original plan:\n{plan_text}\n\nFeedback:\n{feedback}",
                     plan_model, cwd, effort, cfgdir)
-    if revised:
-        save_plan(revised, plan_store_path())
+    if revised and save_plan(revised, plan_store_path()) is False:
+        return ''
     return revised
 
 
@@ -427,22 +483,22 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     """
     # waiver: config_dir is the baseline the chosen account is compared against —
     # 'is this the active one?' is exactly what it should answer.
-    from .config import get_claude_exe, config_dir
-    from .sessions import load_add_dirs, read_extra_paths
+    from .config import get_claude_exe
+    from .sessions import prepend_path, read_extra_paths
+    from .launch import project_add_dirs, project_settings_args
     from .system_prompt import merged_system_prompt
 
     exe = get_claude_exe()
     if not exe:
         return None, None
 
-    env = os.environ.copy()
-    env['CLAUDE_CONFIG_DIR'] = cfgdir or config_dir
+    env = _c.account_env(cfgdir)
     env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     extra = read_extra_paths(proj_folder)
-    if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
     if prov_env:
         env.update(prov_env)
+    if extra:
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
 
     pointer = (f"An approved implementation plan for this task is saved at "
                f"{PLAN_FILE.replace(os.sep, '/')}. Read it first, then execute it "
@@ -451,10 +507,12 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     merged_path = store.workfile(project_path, 'plan-system-prompt.txt')
     merged_system_prompt(sp_file, pointer, merged_path)
 
-    args = [exe, '--system-prompt-file', merged_path]
+    args = [exe, '--append-system-prompt-file', merged_path]
     if exec_model:
-        args += ['--model', exec_model]
-    add_dirs = [d for d in load_add_dirs(proj_folder) if os.path.isdir(d)]
+        from .launch import _value
+        args += ['--model', _value('model', exec_model)]
+    args += project_settings_args(proj_folder)
+    add_dirs = project_add_dirs(proj_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     return args, env
@@ -551,7 +609,9 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     s = load_settings()
     plan_model = s.get('plan_model', 'claude-opus-5')
     prof = _c.active_provider(s)
-    prov_env = _c.provider_env(prof)
+    # model='_' forces the env for a profile that names no model (as gui_api does):
+    # the exec model falls back to the router's auto model, not to Anthropic direct
+    prov_env = _c.provider_env(prof, model='_')
     if prov_env:
         from . import omniroute
         exec_model = prof.get('model') or omniroute.AUTO_MODEL
@@ -576,9 +636,11 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
         if picked is None:
             return False
         cfgdir = picked if picked != config_dir else ''
-        if cfgdir:
-            from .paths import encode_component
-            proj_folder = store.project_folder(cfgdir, encode_component(project_path))
+    # the folder of the account the plan runs under: the menu may be showing another one
+    account = cfgdir or config_dir
+    if os.path.normcase(os.path.dirname(proj_folder or '')) != os.path.normcase(store.projects_root(account)):
+        from .paths import encode_component
+        proj_folder = store.project_folder(account, encode_component(project_path))
 
     task = text_input(f"Task to plan ({plan_model} · {effort or 'default'} effort) "
                        f"then execute ({exec_model} via {exec_via}):")
@@ -604,7 +666,7 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     # per-step approval: show each step and let user approve/skip
     if per_step and plan:
         accepted = []
-        for step_no, line in enumerate(plan.splitlines(), 1):
+        for step_no, line in enumerate(_plan_lines(plan), 1):
             if not line.strip() or not line.strip()[0].isdigit():
                 continue
             if should_cancel and should_cancel():
@@ -644,15 +706,23 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
             _pv_env, warn = omniroute.prepare_launch(
                 exec_model, prof, ctx_bytes=context_bytes(project_path, plan))
         except (RuntimeError, ValueError) as e:
-            flash(str(e), ok=False, secs=3)
+            flash(f"Cannot prepare the launch: {e}", ok=False, secs=3)
             return False
         prov_env.update(_pv_env)
         if warn:
             flash(warn, ok=False, secs=3)
 
-    args, env = build_exec_launch(project_path, proj_folder, task, exec_model, prov_env, cfgdir)
+    try:
+        args, env = build_exec_launch(project_path, proj_folder, task, exec_model, prov_env, cfgdir)
+    except (OSError, RuntimeError) as e:
+        flash(f"Cannot prepare the launch: {e}", ok=False, secs=3)
+        return False
     if not args:
         flash("claude.exe not found", ok=False, secs=1.8)
+        return False
+    from .proc import _CMD_REFUSED, _cmd_unsafe
+    if _cmd_unsafe(args):
+        flash(_CMD_REFUSED, ok=False, secs=3)
         return False
 
     # Leave the alt screen before anything else owns the console (same as
@@ -665,12 +735,15 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     print(f"  Plan saved: {plan_path}")
     print(f"  Executing with {exec_model} via {exec_via} (planned by {plan_model})")
     print(f"  {'-' * 42}\n")
+    launched = True
     try:
         subprocess.call(args, cwd=project_path, env=env)
     except Exception as e:
         print(f"\n  Execution launch failed: {e}")
         import time
         time.sleep(2)
-    # Back to the TUI loop -- re-enter the alt screen so it resumes normally.
-    render.screen_init()
-    return True
+        launched = False
+    finally:
+        # Back to the TUI loop -- re-enter the alt screen even when Ctrl+C ends the exec.
+        render.screen_init()
+    return launched

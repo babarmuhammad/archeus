@@ -21,6 +21,7 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -189,10 +190,11 @@ def test_the_hook_latches_the_account_and_applies_the_mode(monkeypatch, tmp_path
     _live(monkeypatch, a)
     seen = {}
     monkeypatch.setattr(rotate, '_notify', lambda t, m: seen.setdefault('n', (t, m)))
+    transcript = os.path.join(a, 'projects', 'p', 'S1.jsonl')
     out = limit_hook.handle({'cwd': str(tmp_path), 'session_id': 'S1',
-                             'transcript_path': ''})
+                             'transcript_path': transcript})
     assert out == {'terminalSequence': limit_hook.BELL}
-    assert quota.window_limited(a)              # latched, for every process
+    assert quota.window_limited(a)              # latched on the transcript's account, for every process
     assert 'b' in seen['n'][1]                  # and the user was told where to go
 
 
@@ -217,6 +219,14 @@ def test_the_hook_never_raises_and_never_blocks(tmp_path):
         p = subprocess.run([sys.executable, script], input=payload, env=env,
                            capture_output=True, text=True, timeout=60)
         assert p.returncode == 0, (payload, p.stderr[-400:])
+    # a refusal latches only the account its transcript sits in (limit_hook._owner_config_dir),
+    # so the latch case names a transcript under the redirected config dir
+    owned = home / '.claude' / 'projects' / 'p' / 's.jsonl'
+    p = subprocess.run([sys.executable, script], env=env, capture_output=True, text=True,
+                       timeout=60, input=json.dumps({'hook_event_name': 'StopFailure',
+                                                     'cwd': str(home), 'session_id': 's',
+                                                     'transcript_path': str(owned)}))
+    assert p.returncode == 0, p.stderr[-400:]
     # …and it stayed inside the redirect
     assert not os.path.isfile(os.path.join(
         os.path.dirname(_c.settings_file), 'archeus-limits.json'))
@@ -463,6 +473,13 @@ def test_the_cooldown_expires_so_a_lost_handoff_is_retried(monkeypatch, tmp_path
     old = os.path.getmtime(stamp) - quota.OFFER_COOLDOWN - 5
     os.utime(stamp, (old, old))
     assert not quota.offered_recently('S6')
+
+
+def test_a_just_marked_stamp_reads_as_offered_despite_clock_skew(monkeypatch):
+    quota.mark_offered('S8')
+    mtime = os.path.getmtime(quota._offer_stamp('S8'))
+    monkeypatch.setattr(quota, 'time', SimpleNamespace(time=lambda: mtime - 0.001))
+    assert quota.offered_recently('S8')
 
 
 def test_a_rotation_and_its_absence_both_reach_the_log(monkeypatch, tmp_path):

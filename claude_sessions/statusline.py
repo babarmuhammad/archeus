@@ -33,8 +33,13 @@ Two Windows details that are not cosmetic:
 """
 
 import json
+import math
 import os
+import re
 import sys
+import threading
+
+from archeus.core.domain.instants import instant
 
 from . import render as _r      # NOT `render` — the public function below would shadow it
 from . import config as _c
@@ -55,6 +60,20 @@ def _sep():
 _QUIET_EFFORT = 'high'
 
 
+def _d(v):
+    return v if isinstance(v, dict) else {}
+
+
+def _num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) else None
+
+
 def _age(seconds):
     """Compact age: 20m / 4h / 6d. Never a date — the point is the distance."""
     if seconds < 90:
@@ -70,23 +89,35 @@ def _age(seconds):
 #: once, but the GUI and the TUI both call render() in a loop, and a mature
 #: graph.json is hundreds of KB to re-parse for two numbers.
 _graph_cache = {}
+_graph_lock = threading.Lock()
 
 
 def _load(project_path):
-    """The graph for this cwd. `load_memory` resolves the folder itself, so the
-    statusline never has to reproduce the encoding rules."""
-    from . import memory
-    p = os.path.join(project_path or '', memory.MEM_SUBDIR, memory.GRAPH_NAME)
+    """The graph for this cwd, the copy load_memory reads: the account copy wins over a
+    shipped (git-tracked) one (fyq1644). Cached on the mtime of the copy read, so a
+    refresh that wrote the account copy shows at once."""
+    from . import memory, store
+    from .paths import encode_component
+    folder = os.path.join(store.projects_root(), encode_component(project_path)) if project_path else None
+    p = next((q for q in (os.path.join(d, memory.GRAPH_NAME)
+                          for d in memory._read_dirs(project_path, folder))
+              if os.path.isfile(q)), None)
     try:
-        mtime = os.stat(p).st_mtime_ns
+        mtime = os.stat(p).st_mtime_ns if p else None
     except OSError:
         mtime = None
-    hit = _graph_cache.get(project_path)
-    if hit and mtime is not None and hit[0] == mtime:
-        return hit[1]
-    mem = memory.load_memory(project_path)
+    with _graph_lock:
+        hit = _graph_cache.get(project_path)
+        if hit and mtime is not None and hit[0] == mtime:
+            _graph_cache[project_path] = _graph_cache.pop(project_path)  # a hit is most recently used
+            return hit[1]
+    mem = memory.load_memory(project_path, folder)
     if mtime is not None:
-        _graph_cache[project_path] = (mtime, mem)
+        with _graph_lock:
+            _graph_cache.pop(project_path, None)
+            _graph_cache[project_path] = (mtime, mem)
+            while len(_graph_cache) > 64:
+                _graph_cache.pop(next(iter(_graph_cache)), None)
     return mem
 
 
@@ -96,14 +127,11 @@ def _iso_age(stamp):
     not of the last time something touched the file."""
     if not stamp:
         return None
-    try:
-        from datetime import datetime, timezone
-        t = datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=timezone.utc)
-        return max(0.0, datetime.now(timezone.utc).timestamp() - t.timestamp())
-    except Exception:
+    from datetime import datetime, timezone
+    t = instant(str(stamp))
+    if t is None:
         return None
+    return max(0.0, datetime.now(timezone.utc).timestamp() - t.timestamp())
 
 
 def _memory_bit(mem):
@@ -141,10 +169,15 @@ def _account_bit():
         cur = os.path.normcase(os.path.abspath(_c.config_dir))
         for name, d in accts:
             if os.path.normcase(os.path.abspath(d)) == cur:
-                return f'{_c.C_DIM}{name}{_c.C_RESET}'
+                return f'{_c.C_DIM}{_r.clean(name)}{_c.C_RESET}'
     except Exception:
         pass
     return ''
+
+
+#: OWNER Q114 (a): the roots-cache-miss walk on the render path is small; a walk
+#: cut short shows nothing and caches nothing. The GUI keeps repos.MAX_DIRS.
+WALK_DIRS = 300
 
 
 def _git_bits(cwd):
@@ -160,16 +193,16 @@ def _git_bits(cwd):
         from . import repos
         root = repos.owner_of(cwd)
         if not root:
-            summary = repos.summary(cwd)
-            if summary['repos']:
+            summary = repos.summary(cwd, max_dirs=WALK_DIRS)
+            if summary and summary['repos']:
                 d = summary['dirty']
                 tail = f' ({d} dirty)' if d else ''
                 return '', f'{_c.C_DIM}{summary["repos"]} repos{tail}{_c.C_RESET}'
             return '', ''
         st = repos.state(root, refresh=False)
-        parts = [f'{_c.C_DIM}{os.path.basename(root) or root}{_c.C_RESET}']
+        parts = [f'{_c.C_DIM}{_r.clean(os.path.basename(root) or root)}{_c.C_RESET}']
         if st['branch']:
-            parts.append(f'⑂{_r.trunc(st["branch"], 24)}')
+            parts.append(f'⑂{_r.trunc(_r.clean(st["branch"]), 24)}')
         elif st['head']:
             parts.append(f'@{st["head"]}')
         if st['dirty']:
@@ -178,7 +211,7 @@ def _git_bits(cwd):
             parts.append(f'↑{st["ahead"]}')
         if st['behind']:
             parts.append(f'{_c.C_WARN}↓{st["behind"]}{_c.C_RESET}')
-        sub = repos.summary(root)
+        sub = repos.summary(root, max_dirs=WALK_DIRS) or {'repos': 0, 'dirty': 0}
         subs = ''
         if sub['repos'] > 1:
             n = sub['repos'] - 1
@@ -198,15 +231,14 @@ def _context_bit(data):
     tier is live, which is actionable at any percentage.
     """
     try:
-        cw = data.get('context_window') or {}
-        pct = cw.get('used_percentage')
-        if not isinstance(pct, (int, float)) or isinstance(pct, bool):
-            used, size = cw.get('total_input_tokens'), cw.get('context_window_size')
-            if not (isinstance(used, (int, float)) and isinstance(size, (int, float))
-                    and size):
+        cw = _d(data.get('context_window'))
+        pct = _num(cw.get('used_percentage'))
+        if pct is None:
+            used, size = _num(cw.get('total_input_tokens')), _num(cw.get('context_window_size'))
+            if used is None or not size:
                 return ''
             pct = 100.0 * used / size
-        pct = max(0.0, min(100.0, float(pct)))
+        pct = max(0.0, min(100.0, pct))
         big = bool(data.get('exceeds_200k_tokens'))
         col = _c.C_ERR if (pct >= 85 or big) else (_c.C_WARN if pct >= 70 else _c.C_DIM)
         return (f'{_r.meter(pct, 10, col)}{col}{int(pct)}% ctx'
@@ -253,12 +285,13 @@ def _limit_bits(data):
     """
     out = []
     try:
-        rl = data.get('rate_limits') or {}
+        rl = _d(data.get('rate_limits'))
         for key, label in (('five_hour', '5h'), ('seven_day', '7d')):
-            win = rl.get(key) or {}
-            pct = win.get('used_percentage')
-            if not isinstance(pct, (int, float)) or isinstance(pct, bool):
+            win = _d(rl.get(key))
+            pct = _num(win.get('used_percentage'))
+            if pct is None:
                 continue
+            pct = max(0.0, min(100.0, pct))
             col = _c.C_ERR if pct >= 90 else (_c.C_WARN if pct >= 75 else _c.C_DIM)
             at = _reset_at(win.get('resets_at'))
             out.append(f'{col}{label} {int(pct)}%{_c.C_RESET}'
@@ -319,18 +352,22 @@ def _rotate_bit(data):
         # usage poller's cache — which a statusline process has never filled, so
         # it answered with the very account being left and this row said "no
         # account with headroom" beside five idle logins.
-        to = rotate.next_account()
+        # The same choice `rotate.offer` makes (it leaves the transcript's own account),
+        # so the name in the row is the account the hand-off goes to.
+        frm = rotate.owner_config_dir(data.get('transcript_path') or '')
+        to = rotate.next_account(exclude=frm) if frm else rotate.next_account()
         if not to:
             return f'{_c.C_ERR}{int(pct)}% — no account with headroom{_c.C_RESET}'
-        name = rotate.name_of(to)
+        name = _r.clean(rotate.name_of(to))
         # ACTING is `auto` only, and it is safe to be here: `offer` writes its
         # stamp before it spawns, so the worst a cancelled statusline can do is
         # lose one hand-off and retry ten minutes later.
         if rotate.hands_off() and not rotate.recently_offered(data.get('session_id')):
-            rotate.offer(data.get('cwd') or '', data.get('transcript_path') or '',
-                         str(data.get('session_id') or ''),
-                         why='%d%% of the window' % int(pct))
-            return f'{_c.C_ERR}{int(pct)}% — moving to {name}{_c.C_RESET}'
+            res = rotate.offer(data.get('cwd') or '', data.get('transcript_path') or '',
+                               str(data.get('session_id') or ''),
+                               why='%d%% of the window' % int(pct))
+            if res and res[0]:
+                return f'{_c.C_ERR}{int(pct)}% — moving to {name}{_c.C_RESET}'
         return f'{_c.C_ERR}{int(pct)}% — continue on {name}{_c.C_RESET}'
     except Exception:
         return ''
@@ -346,16 +383,16 @@ def _mode_bit(data):
             parts.append('fast')
         eff = (data.get('effort') or {}).get('level')
         if isinstance(eff, str) and eff and eff != _QUIET_EFFORT:
-            parts.append(eff)
+            parts.append(_r.clean(eff))
         style = (data.get('output_style') or {}).get('name')
         if isinstance(style, str) and style and style != 'default':
-            parts.append(style)
+            parts.append(_r.clean(style))
         agent = (data.get('agent') or {}).get('name')
         if isinstance(agent, str) and agent:
-            parts.append(f'@{agent}')
+            parts.append(f'@{_r.clean(agent)}')
         wt = (data.get('workspace') or {}).get('git_worktree')
         if isinstance(wt, str) and wt:
-            parts.append(f'wt:{wt}')
+            parts.append(f'wt:{_r.clean(wt)}')
         pr = (data.get('pr') or {}).get('number')
         if isinstance(pr, int) and not isinstance(pr, bool):
             parts.append(f'PR #{pr}')
@@ -366,13 +403,14 @@ def _mode_bit(data):
 
 def _cost_bit(data):
     try:
-        cost = (data.get('cost') or {}).get('total_cost_usd')
-        if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost <= 0:
+        cost_d = _d(data.get('cost'))
+        cost = _num(cost_d.get('total_cost_usd'))
+        if cost is None or cost <= 0:
             return ''
-        add = (data.get('cost') or {}).get('total_lines_added')
-        rem = (data.get('cost') or {}).get('total_lines_removed')
+        add = cost_d.get('total_lines_added')
+        rem = cost_d.get('total_lines_removed')
         lines = (f' +{add}/-{rem}'
-                 if isinstance(add, int) and isinstance(rem, int) and (add or rem) else '')
+                 if all(type(x) is int for x in (add, rem)) and (add or rem) else '')
         return f'{_c.C_DIM}${cost:.2f}{lines}{_c.C_RESET}'
     except Exception:
         return ''
@@ -402,10 +440,10 @@ def _fit(bits, cols):
 
 def render_rows(data):
     """The rows, as a list. Pure — the tests call this."""
-    ws = data.get('workspace') or {}
+    ws = _d(data.get('workspace'))
     cwd = data.get('cwd') or ws.get('current_dir') or ''
-    model = ((data.get('model') or {}).get('display_name')
-             or (data.get('model') or {}).get('id') or '')
+    model_d = _d(data.get('model'))
+    model = _r.clean(model_d.get('display_name') or model_d.get('id') or '')
     git, subs = _git_bits(cwd)
     mem_bit = les_bit = ''
     if cwd:
@@ -445,6 +483,7 @@ def plain(line):
 
 #: the form that only worked inside the source checkout — see statusline_cli
 _LEGACY = '-m claude_sessions'
+_OURS_LEGACY = re.compile(r'"[^"]+" -m claude_sessions statusline')
 
 
 def _command():
@@ -470,17 +509,26 @@ def _interpreter():
     to the captured pipe exactly the same way.
     """
     exe = sys.executable
-    if os.name != 'nt':
-        return exe
-    w = os.path.join(os.path.dirname(exe),
-                     os.path.basename(exe).replace('python.exe', 'pythonw.exe'))
+    if os.name != 'nt' or not os.path.dirname(exe):
+        return exe      # a bare name would be looked up in the working directory, not beside the interpreter
+    w = os.path.join(os.path.dirname(exe), 'pythonw.exe')
     return w if w != exe and os.path.isfile(w) else exe
+
+
+def _owned(entry):
+    # by the script path we write (samefile or a former install), never by the
+    # file name alone: a foreign statusline ending in claude_sessions/statusline_cli.py
+    # must be refused by install and kept by remove
+    from . import hooks
+    if not isinstance(entry, dict):
+        return False
+    return bool(_OURS_LEGACY.fullmatch(str(entry.get('command', '')).strip())) \
+        or hooks._is_ours(entry, 'statusline_cli.py')
 
 
 def is_installed(cfgdir=None):
     from . import hooks
-    sl = (hooks._load(cfgdir).get('statusLine') or {})
-    return 'claude_sessions' in str(sl.get('command', ''))
+    return _owned(hooks._load(cfgdir).get('statusLine'))
 
 
 def blockers(cfgdir=None):
@@ -496,7 +544,7 @@ def blockers(cfgdir=None):
     from . import hooks
     s = hooks._load(cfgdir)
     out = []
-    cmd = str((s.get('statusLine') or {}).get('command', ''))
+    cmd = str(_d(s.get('statusLine')).get('command', ''))
     # The one that actually bit: `-m claude_sessions` resolves the package off
     # the CURRENT DIRECTORY, so it printed a statusline in the archeus
     # checkout and nothing anywhere else. Claude Code swallows the failure, so
@@ -547,6 +595,7 @@ def by_account():
     return [(n, d, is_installed(d), blockers(d)) for n, d in hooks.account_dirs()]
 
 
+@_c.edits_settings
 def install(cfgdir=None):
     """Point ONE account's settings.json at us. Returns (ok, message).
 
@@ -556,8 +605,8 @@ def install(cfgdir=None):
     """
     from . import hooks
     s = hooks._load(cfgdir)
-    cur = (s.get('statusLine') or {}).get('command', '')
-    if cur and 'claude_sessions' not in str(cur):
+    cur = s.get('statusLine')
+    if cur and not _owned(cur):
         return False, f'A different statusline is already set: {str(cur)[:60]}'
     s['statusLine'] = {'type': 'command', 'command': _command()}
     # Claude Code's classic TUI does not draw a statusLine at all, so an
@@ -568,6 +617,7 @@ def install(cfgdir=None):
             else (False, 'Write failed'))
 
 
+@_c.edits_settings
 def remove(cfgdir=None):
     from . import hooks
     s = hooks._load(cfgdir)
@@ -616,15 +666,19 @@ def main(argv=None):
     except Exception:
         pass
     try:
-        raw = sys.stdin.read()
-        data = json.loads(raw) if raw.strip() else {}
+        raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
+        data = json.loads(raw.decode('utf-8-sig')) if raw.strip() else {}
     except Exception:
         data = {}
     try:
         out = render(data)
     except Exception:
         out = ''
-    sys.stdout.write(out + '\n')
+    try:
+        sys.stdout.write(out + '\n')
+    except Exception:
+        # Claude Code cancels and re-runs the statusline; a closed pipe is the normal case
+        pass
     return 0
 
 

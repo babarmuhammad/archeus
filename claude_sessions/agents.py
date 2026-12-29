@@ -5,14 +5,20 @@ Format: YAML-ish frontmatter between `---` fences (name, description,
 tools, model) followed by the system-prompt body.
 """
 
+import hashlib
 import os
 import re
+import stat
+import tempfile
 
 from .config import W, get_claude_exe, open_in_editor
 from .ui import (menu, text_input, flash, pause, confirm, multiselect,
                  pager, _cls)
 from . import config as _c
+from . import proc
 from . import render
+from . import skillscan
+from .store import _DEVICE_NAMES
 
 # Tools a subagent can be granted (Claude Code built-ins). '' frontmatter
 # (omit the field) inherits all tools.
@@ -35,7 +41,7 @@ def project_agents_dir(project_path):
 def parse_agent(path):
     """Return (meta: dict, body: str). Tolerates missing/!malformed frontmatter."""
     try:
-        text = open(path, encoding='utf-8', errors='ignore').read()
+        text = open(path, encoding='utf-8-sig', errors='ignore').read()
     except Exception:
         return {}, ''
     meta, body = {}, text
@@ -51,19 +57,66 @@ def parse_agent(path):
     return meta, body
 
 
-def write_agent(path, meta, body):
-    """Write an agent .md with frontmatter. Returns True on success."""
+#: frontmatter key of the ownership mark. Claude Code ignores keys it does not know
+#: (as it does `category`), and write_agent keeps them.
+_KEY = 'archeus-managed'
+
+
+def _mark(fn):
+    return hashlib.sha256(fn.encode('utf-8')).hexdigest()[:12]
+
+
+def _stamp(text, fn):
+    """`text` with the ownership mark as the last frontmatter line. A file with no
+    frontmatter gets a block that holds only the mark, and a file already marked
+    for `fn` comes back unchanged."""
+    if _parse_md(text)[0].get(_KEY) == _mark(fn):
+        return text
+    line = f'{_KEY}: {_mark(fn)}'
+    if text.startswith('---'):
+        end = text.find('\n---', 3)
+        if end != -1:
+            return text[:end] + '\n' + line + text[end:]
+    return f'---\n{line}\n---\n\n{text.lstrip()}'
+
+
+def _ours(path):
+    """True when archeus placed this file: its frontmatter carries the mark for its name.
+    A manifest in the repo can name any file, but it cannot make the user's own file
+    carry this line."""
+    if not os.path.isfile(path):
+        return False
+    meta, _ = parse_agent(path)
+    return meta.get(_KEY) == _mark(os.path.basename(path))
+
+
+def write_agent(path, meta, body, project_path=None):
+    """Write an agent .md with frontmatter. Returns True on success. A new file in
+    `project_path` (project scope) is git-ignored."""
+    meta = {**meta, _KEY: _mark(os.path.basename(path))}
     order = ['name', 'description', 'tools', 'model']
-    keys = order + [k for k in meta if k not in order]
-    fm = '\n'.join(f"{k}: {meta[k]}" for k in keys if meta.get(k))
+    keys = order + [k for k in meta if k not in order
+                    and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', k)]
+    fm = '\n'.join(f"{k}: {' '.join(str(meta[k]).splitlines())}"
+                   for k in keys if meta.get(k))
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
+        existed = os.path.exists(path)   # a dangling link here is replaced by the write, so it is new
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(out)
-        return True
+        ok = _c.write_atomic(path, out)
     except Exception:
         return False
+    if ok and project_path:
+        _ignore_written(project_path, path, existed)
+    return ok
+
+
+def _ignore_written(project_path, path, existed):
+    # the file is already written: a failed git-ignore must not turn the write into a failure
+    try:
+        _c.exclude_created(project_path, path, existed)
+    except Exception as e:
+        _c.log.warning('could not git-ignore %s: %s', path, e)
 
 
 def list_agents(scope_dir):
@@ -72,11 +125,11 @@ def list_agents(scope_dir):
     if not scope_dir or not os.path.isdir(scope_dir):
         return out
     for f in sorted(os.listdir(scope_dir)):
-        if not f.endswith('.md'):
-            continue
         path = os.path.join(scope_dir, f)
+        if not f.endswith('.md') or not os.path.isfile(path):
+            continue
         meta, _ = parse_agent(path)
-        out.append((meta.get('name', f[:-3]), meta.get('description', ''),
+        out.append((meta.get('name') or f[:-3], meta.get('description', ''),
                     meta.get('model', ''), path))
     return out
 
@@ -115,7 +168,8 @@ def installed_categories():
 
 
 def _slug(name):
-    return re.sub(r'[^a-z0-9-]+', '-', name.lower()).strip('-') or 'agent'
+    stem = re.sub(r'[^a-z0-9-]+', '-', name.lower()).strip('-') or 'agent'
+    return stem + '-agent' if stem.upper() in _DEVICE_NAMES else stem
 
 
 # ── agents menu ──────────────────────────────────────────────
@@ -151,9 +205,9 @@ def _category_browse(category, project_path):
         agents = list_library_agents(category)
         items = []
         for name, desc, model, path in agents:
-            tail = f"  {_c.C_DIM}{render.trunc(desc, 44)}{_c.C_RESET}" if desc else ''
-            mtag = f"  {_c.C_DIM}[{model}]{_c.C_RESET}" if model else ''
-            items.append((f"{name}{mtag}{tail}", f'agent:{path}'))
+            tail = f"  {_c.C_DIM}{render.trunc(render.clean(desc), 44)}{_c.C_RESET}" if desc else ''
+            mtag = f"  {_c.C_DIM}[{render.clean(model)}]{_c.C_RESET}" if model else ''
+            items.append((f"{render.clean(name)}{mtag}{tail}", f'agent:{path}'))
         if not agents:
             items.append((f"{_c.C_DIM}(empty category){_c.C_RESET}", None))
         sel = menu(items, f"AGENTS  /  {category}")
@@ -236,12 +290,15 @@ def _new_agent_manual(project_path):
 def build_ai_prompt(name, role, project_path=None):
     """The authoring prompt. Pure — shared by the TUI flow and the GUI job so
     both produce identical output."""
-    from .claude_md import _build_ai_context
+    from .claude_md import _build_ai_context, fence_untrusted
+    # one line each: a newline in either would start a frontmatter key of its own
+    name = ' '.join(str(name).split())
+    role = ' '.join(str(role).split())
     ctx = _build_ai_context(project_path, None) if project_path else ''
     return (
         f"Author a Claude Code subagent definition named '{name}'.\n"
         f"Purpose: {role}\n\n"
-        + (f"PROJECT CONTEXT:\n{ctx}\n\n" if ctx else "")
+        + (f"PROJECT CONTEXT:\n{fence_untrusted(ctx)}\n\n" if ctx else "")
         + "Output a markdown file with EXACTLY this shape and nothing else:\n"
         "---\n"
         f"name: {name}\n"
@@ -256,6 +313,10 @@ def build_ai_prompt(name, role, project_path=None):
     )
 
 
+def lint_warnings(md):
+    return [f'{f.rule} (line {f.line})' for f in skillscan.lint(md[:skillscan._MAX_BYTES])]
+
+
 def write_agent_raw(md, name, scope='user', project_path=None, category=''):
     """Write generated agent markdown where Claude Code actually reads it.
 
@@ -265,27 +326,41 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
     subfolder per category would hide every agent inside it. The category rides
     in the frontmatter instead.
 
-    Returns {'ok', 'path', 'name', 'error'}.
+    Returns {'ok', 'path', 'name', 'error', 'warnings'}; `warnings` are advisory
+    skillscan.lint findings and never stop the write.
     """
     md = (md or '').strip()
     if not md:
-        return {'ok': False, 'error': 'nothing to write', 'path': '', 'name': name}
-    d = (project_agents_dir(project_path) if scope == 'project' and project_path
-         else user_agents_dir())
+        return {'ok': False, 'error': 'nothing to write', 'path': '', 'name': name,
+                'warnings': []}
+    if scope == 'project' and not project_path:
+        # a project-only agent in the user dir would be visible to every project
+        return {'ok': False, 'error': 'project scope needs a project path', 'path': '',
+                'name': name, 'warnings': []}
+    warnings = lint_warnings(md)
+    d = project_agents_dir(project_path) if scope == 'project' else user_agents_dir()
     path = os.path.join(d, f'{_slug(name)}.md')
-    if category.strip():
-        meta, body = _parse_md(md)
-        meta.setdefault('category', category.strip())
-        if write_agent(path, meta, body):
-            return {'ok': True, 'path': path, 'name': name, 'error': ''}
-        return {'ok': False, 'error': 'write failed', 'path': path, 'name': name}
+    text = md
+    cat = ' '.join(category.split())
+    if cat and 'category' not in _parse_md(md)[0]:
+        # spliced into the frontmatter as written: re-emitting it would drop block lists and folded values
+        if md.startswith('---') and md.find('\n---', 3) != -1:
+            text = md[:3] + '\ncategory: ' + cat + md[3:]
+        else:
+            text = f'---\ncategory: {cat}\n---\n\n{md}'
+    text = _stamp(text, os.path.basename(path))
     try:
+        existed = os.path.exists(path)   # a dangling link here is replaced by the write, so it is new
         os.makedirs(d, exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(md if md.endswith('\n') else md + '\n')
-        return {'ok': True, 'path': path, 'name': name, 'error': ''}
+        if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
+            raise OSError('write failed')
+        if scope == 'project':
+            _ignore_written(project_path, path, existed)
+        return {'ok': True, 'path': path, 'name': name, 'error': '',
+                'warnings': warnings}
     except Exception as e:
-        return {'ok': False, 'error': str(e), 'path': path, 'name': name}
+        return {'ok': False, 'error': str(e), 'path': path, 'name': name,
+                'warnings': warnings}
 
 
 def _parse_md(text):
@@ -302,7 +377,8 @@ def _parse_md(text):
     return meta, body
 
 
-def generate_agent_ai(name, role='', scope='user', project_path=None, category=''):
+def generate_agent_ai(name, role='', scope='user', project_path=None, category='',
+                      approve=None):
     """Author an agent with Claude and write it. NON-INTERACTIVE — this is what
     the GUI job calls, so it must not touch a keyboard primitive.
 
@@ -311,6 +387,9 @@ def generate_agent_ai(name, role='', scope='user', project_path=None, category='
     `--max-budget-usd` cap. Returns the same dict as `write_agent_raw`, so the
     job has something to report; the old flow returned None and the UI could not
     tell written from rejected from failed.
+
+    `approve(text)` is asked before anything is written: an agent file can grant
+    tools, so a generated one is written only after the user has read it.
     """
     from . import memory
     name = (name or '').strip()
@@ -324,6 +403,8 @@ def generate_agent_ai(name, role='', scope='user', project_path=None, category='
     if not (out or '').strip():
         return {'ok': False, 'error': memory.why_failed('No output from Claude'),
                 'path': '', 'name': name}
+    if approve is not None and not approve(out):
+        return {'ok': False, 'rejected': True, 'error': 'rejected', 'path': '', 'name': name}
     return write_agent_raw(out, name, scope, project_path, category)
 
 
@@ -352,7 +433,10 @@ def _new_agent_ai(project_path):
     content = (md or '').strip()
     if not content:
         flash(memory.why_failed(), ok=False, secs=2.4); return
-    if not _pager_confirm(f"AGENT  /  {name}  — approve to write", content):
+    warnings = lint_warnings(content)
+    title = f"AGENT  /  {name}" + (f"  — {len(warnings)} lint finding(s)" if warnings else '')
+    shown = '\n'.join(['LINT (advisory):'] + warnings + ['', content]) if warnings else content
+    if not _pager_confirm(f"{title}  — approve to write", shown):
         _cls(); print("\n  Rejected — not written.\n"); pause("  Press Enter..."); return
     r = write_agent_raw(content, name, scope, project_path, category)
     if r['ok']:
@@ -368,14 +452,14 @@ def view_agent_file(path):
         flash("Agent file not found", ok=False, secs=1.2)
         return
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8', errors='replace') as f:
             text = f.read()
     except Exception as e:
         flash(f"Read failed: {e}", ok=False, secs=1.4)
         return
     w = render.content_width()
     lines = []
-    for raw in text.replace('\t', '    ').split('\n'):
+    for raw in skillscan._inert(text.replace('\t', '    ')).split('\n'):
         if not raw:
             lines.append('')
             continue
@@ -390,6 +474,7 @@ def view_agent_file(path):
 
 def _agent_detail(path):
     meta, body = parse_agent(path)
+    meta = {k: render.clean(v) for k, v in meta.items()}
     items = [
         (f"Name   :  {meta.get('name', '?')}", None),
         (f"Tools  :  {meta.get('tools', '(all)')}", None),
@@ -398,7 +483,7 @@ def _agent_detail(path):
         ('📝  Edit in editor', 'edit'),
         ('🗑  Delete', 'delete'),
     ]
-    sel = menu(items, f"AGENT  /  {meta.get('name', os.path.basename(path))}")
+    sel = menu(items, f"AGENT  /  {meta.get('name', render.clean(os.path.basename(path)))}")
     if sel == 'edit':
         open_in_editor(path)
     elif sel == 'delete':
@@ -460,7 +545,10 @@ def find_library_agent(ref):
     if '/' not in ref:
         return None
     cat, name = ref.split('/', 1)
-    p = os.path.join(category_dir(cat), f"{name}.md")
+    lib = os.path.normcase(os.path.realpath(library_dir()))
+    p = os.path.realpath(os.path.join(category_dir(cat), f"{name}.md"))
+    if not os.path.normcase(p).startswith(lib + os.sep):
+        return None
     return p if os.path.isfile(p) else None
 
 
@@ -557,16 +645,80 @@ def write_agents_json_tempfile(refs):
     js = build_agents_json(refs)
     if js == '{}':
         return ''
-    path = os.path.join(tempfile.gettempdir(), 'archeus_agents.json')
     try:
-        with open(path, 'w', encoding='utf-8') as f:
+        fd, path = tempfile.mkstemp(suffix='.json')
+    except Exception:
+        return ''
+    try:
+        f = os.fdopen(fd, 'w', encoding='utf-8')
+    except Exception:
+        os.close(fd)
+        _unlink_quiet(path)
+        return ''
+    try:
+        with f:
             f.write(js)
         return path
     except Exception:
+        _unlink_quiet(path)
         return ''
 
 
+def _unlink_quiet(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 _MANIFEST = '.archeus-managed.json'
+
+
+def _linked(path):
+    """A symlink or a Windows junction. A project folder reached through one is not the
+    project's own: its files would land in the link's target. A path that cannot be
+    inspected counts as linked: the guard must fail closed."""
+    if os.path.islink(path):
+        return True
+    try:
+        return bool(os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except (FileNotFoundError, NotADirectoryError, AttributeError):
+        return False
+    except OSError:
+        return True
+
+
+def _unsafe_project(project_path):
+    """True when the project or its .claude or agents folder is reached through a link."""
+    return any(_linked(p) for p in (project_path, os.path.join(project_path, '.claude'),
+                                    os.path.join(project_path, '.claude', 'agents')))
+
+
+def _own_file(path, root):
+    # the manifest sits in the project, so it can name a link or hard link that points elsewhere
+    real_root = os.path.realpath(root)
+    try:
+        inside = os.path.commonpath([os.path.realpath(path), real_root]) == real_root
+    except ValueError:
+        return False
+    return inside and (not os.path.lexists(path) or os.lstat(path).st_nlink == 1)
+
+
+def _managed_name(fn):
+    """A manifest entry is a bare agent file name. The manifest sits in the
+    project, so its entries are data a repository can forge."""
+    return (isinstance(fn, str) and fn.endswith('.md') and fn not in ('.', '..')
+            and not any(c in fn for c in '/\\:') and fn == os.path.basename(fn))
+
+
+_SYNC_LOCK_WAIT_S = 10.0
+_SYNC_LOCK_STALE_S = 30.0
+
+
+def _sync_lock_path(project_path):
+    real = os.path.normcase(os.path.realpath(project_path))
+    key = hashlib.sha256(real.encode('utf-8')).hexdigest()[:32]
+    return os.path.join(tempfile.gettempdir(), 'archeus-agents-%s.lock' % key)
 
 
 def sync_project_agents(project_path, refs, routed=None):
@@ -591,8 +743,19 @@ def sync_project_agents(project_path, refs, routed=None):
         from .config import load_settings
         from .config import active_provider
         routed = bool(active_provider())
-    import json, shutil, re
     if not project_path:
+        return 0
+    try:
+        with proc.file_lock(_sync_lock_path(project_path), wait=_SYNC_LOCK_WAIT_S,
+                            stale=_SYNC_LOCK_STALE_S):
+            return _sync_locked(project_path, refs, routed)
+    except TimeoutError:
+        return 0
+
+
+def _sync_locked(project_path, refs, routed):
+    import json, re
+    if _unsafe_project(project_path):
         return 0
     dest = os.path.join(project_path, '.claude', 'agents')
     manifest_path = os.path.join(dest, _MANIFEST)
@@ -609,55 +772,104 @@ def sync_project_agents(project_path, refs, routed=None):
         src = find_library_agent(ref)
         if src:
             desired[os.path.basename(src)] = src
+    # only a file that carries archeus's mark is ours: a name the manifest lists, on disk
+    # without the mark (the user's own, or an older archeus file), is never removed or overwritten
+    managed = {fn for fn in prev if _managed_name(fn) and _ours(os.path.join(dest, fn))}
+    for fn in list(desired):
+        if fn not in managed and os.path.lexists(os.path.join(dest, fn)):
+            del desired[fn]
 
     if not desired and not prev:
         return 0
     os.makedirs(dest, exist_ok=True)
 
+    def _record(names):
+        if names:
+            existed = os.path.lexists(manifest_path)
+            if not _c.write_json_atomic(manifest_path, names, indent=None):
+                return False
+            _c.exclude_created(project_path, manifest_path, existed)
+            return True
+        if os.path.isfile(manifest_path):
+            os.remove(manifest_path)
+        return True
+
+    # The record goes down first, and it is refused as a whole: a refused record
+    # changes nothing on disk. No file is removed or copied that no manifest names.
+    # Previously managed names stay in it until their file is confirmed gone.
+    first = list(desired) + sorted(managed - set(desired))
+    try:
+        recorded = _record(first)
+    except Exception:
+        recorded = False
+    if not recorded:
+        return 0
+
     # remove managed files no longer selected
-    for fn in prev:
-        if fn not in desired:
-            fp = os.path.join(dest, fn)
-            if os.path.isfile(fp):
-                try:
-                    os.remove(fp)
-                except Exception:
-                    pass
+    for fn in sorted(managed - set(desired)):
+        fp = os.path.join(dest, fn)
+        if os.path.isfile(fp):
+            try:
+                os.remove(fp)
+            except Exception:
+                pass
 
     # copy selected (strip model: frontmatter when routing via OmniRoute
     # so agents inherit CLAUDE_CODE_SUBAGENT_MODEL instead of trying to
-    # call a bare Anthropic model id through the OmniRoute proxy)
+    # call a bare Anthropic model id through the OmniRoute proxy). Every copy
+    # is stamped with the mark, so a later sync can remove or update it.
     written = []
+    collided = set()
+    created = []
     for fn, src in desired.items():
+        # a name not yet managed is created exclusively, so a user file that
+        # appeared after the check above wins; a managed name is overwritten
+        new = fn not in managed
         try:
             dest_path = os.path.join(dest, fn)
-            if routed:
-                content = open(src, encoding='utf-8').read()
+            if not _own_file(dest_path, dest):
+                collided.add(fn)
+                continue
+            with open(src, encoding='utf-8-sig', errors='surrogateescape', newline='') as f:
+                content = f.read()
+            if routed and content.startswith('---'):
                 # Remove model: line from YAML frontmatter between --- fences
-                if content.startswith('---'):
-                    end = content.find('\n---', 3)
-                    if end != -1:
-                        fm = content[3:end]
-                        body = content[end + 4:]
-                        fm_lines = [l for l in fm.splitlines()
-                                    if not l.strip().startswith('model:')]
-                        content = '---' + '\n'.join(fm_lines) + '\n---' + body
-                with open(dest_path, 'w', encoding='utf-8') as f:
-                    f.write(content)
-            else:
-                shutil.copyfile(src, dest_path)
+                end = content.find('\n---', 3)
+                if end != -1:
+                    fm = content[3:end]
+                    body = content[end + 4:]
+                    fm_lines = [l for l in fm.splitlines()
+                                if not l.strip().startswith('model:')]
+                    content = '---' + '\n'.join(fm_lines) + '\n---' + body
+            content = _stamp(content, fn)
+            if new:
+                # 'x' raises FileExistsError for a user file that appeared after the check, which
+                # the handler below records as a collision; a partly written file of ours is removed
+                fh = open(dest_path, 'x', encoding='utf-8', errors='surrogateescape',
+                          newline='')
+                try:
+                    with fh:
+                        fh.write(content)     # a refused flush at close is a failed write too
+                except Exception:
+                    os.remove(dest_path)
+                    raise
+            elif not _c.write_atomic(dest_path, content, errors='surrogateescape'):
+                # a managed file is replaced whole, so a write that fails keeps the old file
+                continue
+            if new:
+                created.append(dest_path)
             written.append(fn)
+        except FileExistsError:
+            collided.add(fn)
         except Exception:
             pass
-
-    try:
-        if written:
-            with open(manifest_path, 'w', encoding='utf-8') as f:
-                json.dump(written, f)
-        elif os.path.isfile(manifest_path):
-            os.remove(manifest_path)
-    except Exception:
-        pass
+    _c.exclude_created_many(project_path, created)
+    kept = [fn for fn in first if fn not in collided and os.path.lexists(os.path.join(dest, fn))]
+    if kept != first:
+        try:
+            _record(kept)
+        except Exception:
+            pass
     # Installing an agent is only half of getting it used — see the note above
     # write_routing_block. Refreshed here so the table can never describe a
     # selection that is no longer on disk.
@@ -742,6 +954,8 @@ def keywords_for(name, description, cap=24):
 def write_agent_index(project_path):
     """Refresh `.claude/.archeus-agents.json` from what is installed."""
     import json
+    if _unsafe_project(project_path):
+        return 0
     dest = os.path.join(project_path, '.claude', 'agents')
     rows = [{'name': name, 'keywords': keywords_for(name, desc)}
             for name, desc, _m, _p in list_agents(dest)]
@@ -752,7 +966,15 @@ def write_agent_index(project_path):
         except OSError:
             pass
         return 0
-    _c.write_atomic(path, json.dumps({'agents': rows}, indent=1))
+    existed = os.path.lexists(path)
+    if not _c.write_atomic(path, json.dumps({'agents': rows}, indent=1)):
+        # the old index names agents that may be gone: no index beats a stale one
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return 0
+    _c.exclude_created(project_path, path, existed)
     return len(rows)
 
 
@@ -761,6 +983,8 @@ def write_routing_block(project_path):
     actually installed. Removes it when no agents are. Returns the row count."""
     from .claude_md import upsert_block
     from .config import _AGENTS_START, _AGENTS_END, generated_note
+    if _unsafe_project(project_path):
+        return 0
     rows = routing_table(project_path)
     if not rows:
         upsert_block(project_path, _AGENTS_START, _AGENTS_END, '')
@@ -804,20 +1028,38 @@ def sharpen_prompt(rows):
 def apply_descriptions_dir(agents_dir, new_by_name):
     """Write rewritten descriptions into one directory of agent files.
 
-    Frontmatter only: `write_agent` re-emits the file from (meta, body), so the
-    body is carried through byte-for-byte and a bad rewrite can only ever have
-    damaged one field. Knows nothing about projects, so it serves a project's
-    `.claude/agents`, an account's user-level agents and the library alike."""
+    Only the description line changes in the raw text: the parser cannot read every
+    frontmatter shape (a block-list `tools:` is lost on a re-emit), so the rest of the
+    file is carried through as written. Knows nothing about projects, so it serves a
+    project's `.claude/agents`, an account's user-level agents and the library alike."""
     done = []
     for name, desc, _model, path in list_agents(agents_dir):
         new = (new_by_name.get(name) or '').strip()
         if not new or new == desc:
             continue
-        meta, body = parse_agent(path)
-        meta['description'] = new
-        if write_agent(path, meta, body):
+        try:
+            text = open(path, encoding='utf-8-sig', newline='').read()
+        except Exception:
+            continue
+        if not text:
+            continue
+        if _c.write_atomic(path, _with_description(text, new)):
             done.append(name)
     return done
+
+
+def _with_description(text, new):
+    line = 'description: ' + ' '.join(new.splitlines())
+    end = text.find('\n---', 3) if text.startswith('---') else -1
+    if end == -1:
+        return f"---\n{line}\n---\n\n{text.rstrip()}\n"
+    fm, rest = text[3:end], text[end:]
+    if re.search(r'(?m)^description:', fm):
+        # the indented lines under a block scalar (`description: >`) belong to the old value
+        fm = re.sub(r'(?m)^description:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*', lambda _m: line, fm, count=1)
+    else:
+        fm = '\n' + line + fm
+    return '---' + fm + rest
 
 
 def apply_descriptions(project_path, new_by_name):
@@ -958,7 +1200,7 @@ def select_session_agents(project_name, preselected=None, project_path=None,
                   ('✗  Clear all', '__clear__')]
         sel = menu(items, f"SESSION AGENTS  /  {project_name}")
         if sel is None:
-            return sorted(chosen) if chosen else []
+            return None
         if sel == '__done__':
             if over:
                 flash(f"{len(chosen)} agents selected — over the safe limit of "

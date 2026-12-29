@@ -6,6 +6,11 @@ description: >-
 
 # More than one CLI
 
+!!! note
+    This page is about the released Archeus app. Archeus V1, which is not released
+    yet, runs mission work on Claude Code only: see
+    [Accounts and usage](v1/accounts.md).
+
 ⚙ Settings → **Which tools archeus shows**, and the tab strip on **New session**.
 
 archeus began with one coding CLI behind it. It now reads three, and the distinction that
@@ -134,11 +139,11 @@ have it" from "archeus has not got to it yet".
 
 The sidebar carries what more than one CLI has. Everything that is one CLI's own lives
 behind **Harnesses**, under a tab for that CLI: Setup — whether it is installed, where,
-which version, whether an update is waiting and what it can do — plus, for Claude Code,
-Accounts, its own client state, output styles, subagents and hooks.
+which version, whether an update is waiting and what it can do — and Accounts. Claude
+Code's tab also has its own client state, output styles, subagents and hooks.
 
-Five screens moved there rather than staying in the sidebar greyed out for the two CLIs
-that do not have them. A greyed row teaches you the app has the feature; five of them
+Those last four moved there rather than staying in the sidebar greyed out for the two CLIs
+that do not have them. A greyed row teaches you the app has the feature; several of them
 teach you the app is about one tool.
 
 ## Models and quick starts

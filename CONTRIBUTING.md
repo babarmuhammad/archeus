@@ -27,6 +27,20 @@ python -m pip install pytest ruff        # tests and lint
 python -m pip install -r requirements-docs.txt   # the docs site
 ```
 
+## Local Archeus Environment
+
+Developer tooling for manually testing the V1 rearchitecture, not part of Archeus itself: it
+orchestrates the real Core and changes nothing it does. Build the app once
+(`npm ci && npm run build` in `clients/app`), then:
+
+```bash
+python tools/v1_env.py                     # start Core, open the app once healthy; Ctrl+C stops it
+python tools/v1_env.py --install-shortcut  # Windows: an "Archeus V1" desktop shortcut
+```
+
+The runbook (logs, restarts, resetting the database, the CLI and TUI alongside, and the manual
+acceptance checks) is `notes/v1-local-environment.md`.
+
 ## Before you open a pull request
 
 ```bash
@@ -130,7 +144,7 @@ manual actually links; `tests/test_demo_fixtures.py` rejects anything else in th
 **Zero runtime dependencies.** Everything the installed package imports comes from the
 standard library. Test, docs and build tooling live in their own install steps —
 `requirements-docs.txt` and the CI job that needs them — never in `pyproject.toml`.
-PyQt6 is the one optional extra, and the GUI falls back to the browser without it.
+PySide6 is the one optional extra, and the GUI falls back to the browser without it.
 
 **Read the gotchas first.** `CLAUDE.md` in the repo root documents the traps this
 codebase has already fallen into: why animations may only touch `transform` and

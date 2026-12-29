@@ -33,6 +33,9 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale codepage
 # (cp1252 on Windows) and a non-ASCII byte either mojibakes or raises. Guarded:
 # `sys.stdout` is None under pythonw with no console.
@@ -47,6 +50,11 @@ except (AttributeError, ValueError, OSError):
 BELL = '\a'
 
 
+def _owner_config_dir(transcript):
+    from claude_sessions import rotate
+    return rotate.owner_config_dir(transcript)
+
+
 def handle(data):
     """The whole hook, minus stdin/stdout. Returns the JSON to print."""
     from claude_sessions import quota, rotate
@@ -54,21 +62,32 @@ def handle(data):
     sid = str(data.get('session_id') or '')
     transcript = data.get('transcript_path') or ''
 
-    # The refusal is a WINDOW limit, not a bare 429: Claude Code has its own
-    # `overloaded` error type for the transient case, so `rate_limit` reaching
-    # this hook means the plan window. Latching it as a window limit is what
-    # makes `rotate.spent` true for this account in every other process.
-    quota.note_limit(None, window=True)
+    # The account is the one whose config dir holds the transcript; a transcript
+    # outside <config>/projects/<project>/ names no account, so nothing is latched.
+    # Only a refusal that names a plan window latches as one (rotate.spent stays
+    # true for it in every process); a short rate limit latches for the short
+    # observation window. The `error` field is always the matcher's `rate_limit`,
+    # so only the details tell the two apart; no details keeps the window latch.
+    owner = _owner_config_dir(transcript)
+    if owner:
+        text = str(data.get('error_details') or '')
+        window = quota.is_window_limit(text) if text.strip() else True
+        quota.note_limit(owner, window=window)
     # No `events` import here on purpose: a hook is on a per-turn path and every
     # writer to that log is an archeus-owned process. `rotate.offer` records
     # what happened, which is the fact worth having anyway.
-    rotate.offer(cwd, transcript, sid, why='rate_limit in a live session')
+    # An Archeus V1 execution (ARCHEUS_EXECUTION_ID set) hands off through its
+    # own checkpoint; a rotation offer here would open a second, competing
+    # session. The latch above is still wanted: both apps must agree the
+    # account is limited. (P0.5 hook guard)
+    if not os.environ.get('ARCHEUS_EXECUTION_ID'):
+        rotate.offer(cwd, transcript, sid, why='rate_limit in a live session')
     return {'terminalSequence': BELL}
 
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):

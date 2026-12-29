@@ -152,11 +152,14 @@ It is independent of the CLI install, and it deliberately ships no hooks. See
 ### GUI setup
 
 The [desktop app](desktop.md) needs no extra dependencies for the Edge/browser shells. For the
-native window install PyQt6 (optional):
+native window install PySide6 (optional):
 
 ```
-pip install PyQt6 PyQt6-WebEngine
+pip install PySide6
 ```
+
+Earlier versions used a different Qt binding for this window. If you had it, install PySide6 as
+above: without it the window does not open.
 
 Start it with:
 
