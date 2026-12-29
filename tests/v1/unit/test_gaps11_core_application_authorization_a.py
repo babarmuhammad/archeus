@@ -165,7 +165,11 @@ def test_set_profile_refuses_a_profile_outside_the_set(monkeypatch, profile):
 
 def test_set_profile_allows_clearing_a_mission_profile(monkeypatch):
     monkeypatch.setattr(A, '_principal', lambda *a: None)
-    _load(monkeypatch, {'mission_1': SimpleNamespace(workspace_id='ws_1', project_id='p_1')})
+    # what the person's PIN is needed for is in test_fyq1835_step_up; here only the write
+    monkeypatch.setattr(A, '_require_if_raised', lambda *a: None)
+    monkeypatch.setattr(A, 'owner', lambda conn: None)
+    _load(monkeypatch, {'mission_1': SimpleNamespace(
+        workspace_id='ws_1', project_id='p_1', autonomy_profile=None)})
     tx = Tx()
     out = A.set_profile(tx, actor=object(), scope='mission', profile=None, mission_id='mission_1')
     assert out == {'scope': 'mission', 'mission_id': 'mission_1', 'profile': None}
@@ -175,8 +179,9 @@ def test_set_profile_allows_clearing_a_mission_profile(monkeypatch):
 # 5. 1025-1036: user scope updates an existing row, or inserts 'owner' when none exists
 def test_set_profile_user_updates_the_existing_user_row(monkeypatch):
     monkeypatch.setattr(A, '_principal', lambda *a: None)
+    monkeypatch.setattr(A, '_require_if_raised', lambda *a: None)
     monkeypatch.setattr(A.rows, 'where', lambda conn, cls: [SimpleNamespace(
-        entity=SimpleNamespace(id='user_1'))])
+        entity=SimpleNamespace(id='user_1', autonomy_profile='standard'))])
     tx = Tx()
     out = A.set_profile(tx, actor='actor_1', scope='user', profile='careful')
     assert out == {'scope': 'user', 'profile': 'careful'}
@@ -188,6 +193,7 @@ def test_set_profile_user_updates_the_existing_user_row(monkeypatch):
 
 def test_set_profile_user_inserts_the_owner_when_no_user_row_exists(monkeypatch):
     monkeypatch.setattr(A, '_principal', lambda *a: None)
+    monkeypatch.setattr(A, '_require_if_raised', lambda *a: None)
     monkeypatch.setattr(A.rows, 'where', lambda conn, cls: [])
     tx = Tx()
     A.set_profile(tx, actor='actor_1', scope='user', profile='autonomous')
@@ -213,7 +219,10 @@ def test_set_profile_refuses_any_other_scope_without_writing(monkeypatch, scope)
 # 7. 1039-1044: mission scope updates the row and names its workspace and project
 def test_set_profile_mission_updates_and_names_its_workspace_and_project(monkeypatch):
     monkeypatch.setattr(A, '_principal', lambda *a: None)
-    _load(monkeypatch, {'mission_1': SimpleNamespace(workspace_id='ws_1', project_id='p_1')})
+    monkeypatch.setattr(A, '_require_if_raised', lambda *a: None)
+    monkeypatch.setattr(A, 'owner', lambda conn: None)
+    _load(monkeypatch, {'mission_1': SimpleNamespace(
+        workspace_id='ws_1', project_id='p_1', autonomy_profile=None)})
     tx = Tx()
     out = A.set_profile(tx, actor='actor_1', scope='mission', profile='standard',
                         mission_id='mission_1')
