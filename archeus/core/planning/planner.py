@@ -20,7 +20,7 @@ Nothing here writes, spawns, routes, authorises, executes or verifies.
 
 from ...infra.db import rows
 from ...infra.eventlog import outbox
-from ..context.assemble import CHALLENGEABLE, withheld
+from ..context.assemble import CHALLENGEABLE, mark, stopped, withheld
 from ..domain import entities
 from ..domain.actions import ACTION_CLASSES
 from ..homes import scrub_shape
@@ -133,11 +133,13 @@ def describe(conn, pkg, mission, scrub=None):
     for h, ref in handles(pkg):
         kind, f = ref['kind'], dict(ref)
         if kind == 'knowledge_item':
-            k = rows.get(conn, entities.KnowledgeItem, ref['id']).entity
+            row = rows.get(conn, entities.KnowledgeItem, ref['id'])
+            k = row.entity
             if withheld(conn, mission.project_id, k):    # a package from before the switch
                 continue
             f.update(state=k.state, ktype=k.type)
-            label, text = '%s %s' % (k.type, k.state), '%s. %s' % (k.title, k.text or '')
+            label = '%s %s%s' % (k.type, k.state, mark(conn, row))
+            text = '%s. %s' % (k.title, k.text or '')
         elif kind == 'project':
             p = rows.get(conn, entities.Project, ref['id']).entity
             label, text = 'project', '%s (%s)' % (p.name, ', '.join(p.root_paths))
@@ -364,6 +366,10 @@ def currency(conn, mission, package_id):
         return False, 'the context package %s does not exist' % package_id
     pkg = pkg.entity
     cited = {it['ref']['id'] for it in pkg.items if it['ref']['kind'] == 'knowledge_item'}
+    for kid in sorted(cited):
+        k = rows.get(conn, entities.KnowledgeItem, kid)
+        if k is not None and stopped(conn, mission.project_id, k.entity):
+            return False, 'knowledge item %s it cites is no longer shared' % kid
     for r in conn.execute('SELECT * FROM events WHERE seq > ? ORDER BY seq', (pkg.as_of_seq,)):
         e = outbox.decode(r)
         sid = e.subject.id

@@ -148,6 +148,63 @@ def _subject(conn, m, private):
     return said.pop() if len(said) == 1 and said <= private else None
 
 
+def gives(conn, project_id):
+    """Whether what project *project_id* learned may leave it."""
+    return _reaches(_private(conn), None, project_id)
+
+
+# ── shared items (fyq1842) ─────────────────────────────────────────────────
+
+def _shared(k):
+    """Of no project and not the person's own typing: learned somewhere else."""
+    return k.project_id is None and k.origin != 'explicit' and k.state == 'CONFIRMED'
+
+
+def _copy_of(conn, k):
+    """(whether *k* is a shared copy, the row it was copied from or None)."""
+    if k.project_id is None:
+        for r in rows.where(conn, entities.Relation, src_kind='knowledge_item', src_id=k.id,
+                            rel='copied_from'):
+            return True, rows.get(conn, entities.KnowledgeItem, r.entity.dst_id)
+    return False, None
+
+
+def _lapsed(private, project_id, origin, at):
+    """Why a copy no longer goes to work of *project_id*: its origin is gone, no longer
+    CONFIRMED and valid, or kept by the private switch."""
+    return (origin is None or origin.entity.state != 'CONFIRMED'
+            or _elapsed(origin.entity.valid_until, at)
+            or not _reaches(private, project_id, origin.entity.project_id))
+
+
+def stopped(conn, project_id, item):
+    """Whether *item* is a shared copy that work of *project_id* may no longer read."""
+    copy, origin = _copy_of(conn, item)
+    return copy and _lapsed(_private(conn), project_id, origin,
+                            datetime.now(timezone.utc).isoformat())
+
+
+def _cites_stopped(conn, package, project_id):
+    for it in package.items:
+        if it['ref']['kind'] == 'knowledge_item':
+            k = rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
+            if k is not None and stopped(conn, project_id, k.entity):
+                return it['ref']['id']
+    return None
+
+
+def mark(conn, row):
+    """What a prompt says beside a shared item: never where it came from."""
+    if not _shared(row.entity):
+        return ''
+    # nothing but a purge edits a CONFIRMED item: the row's last writer confirmed it
+    by = rows.get(conn, entities.Principal, row.updated_by)
+    word = ('approved' if by is not None and by.entity.kind == 'user_device'
+            else 'shared after checks')
+    return ' [learned in another project, %s %s; check it applies here]' % (
+        word, row.updated_at[:10])
+
+
 def own_private(conn, message):
     """The private project the conversation is about at *message*, or None: what it
     says is that project's."""
@@ -160,8 +217,9 @@ def withheld(conn, project_id, item):
     """Whether the switch, perhaps set after the package was recorded, keeps the
     knowledge *item* from work of *project_id*."""
     own = getattr(item, 'project_id', None)
-    return own != project_id and not _reaches(_private(conn), project_id, own,
-                                              item.origin == 'explicit')
+    return (own != project_id and not _reaches(_private(conn), project_id, own,
+                                               item.origin == 'explicit')
+            or stopped(conn, project_id, item))
 
 
 def may_see(conn, message, other):
@@ -198,6 +256,13 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             level, scope = _KNOWLEDGE_LEVEL.get(k.type, 'L1'), 'this project\'s'
         else:
             continue                                    # out of scope: never a candidate
+        copy, origin = _copy_of(conn, k)
+        if copy:
+            if _lapsed(private, subject if message else project_id, origin, as_of_at):
+                continue                                # not named either
+            o = origin.entity
+            if o.project_id == project_id or (message and o.type in CHALLENGEABLE):
+                continue                                # the original is read here already
         ref = {'kind': 'knowledge_item', 'id': k.id, 'version': r.version}
         if k.state == 'SUPERSEDED':
             by = k.superseded_by_id or superseding.get(k.id)
@@ -241,7 +306,8 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             reason += '; stale: %s' % moved
         out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id, r.created_at,
                          text, authority, reason, stale=bool(moved), state=k.state,
-                         constraint=k.constraint, created_at=r.created_at, pinned=k.pinned))
+                         constraint=k.constraint, created_at=r.created_at, pinned=k.pinned,
+                         shared=_shared(k)))
 
 
 def _readable(stamp):
@@ -549,16 +615,25 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
         c['tokens'] = tokens_estimate(c['text'])
         if matched:
             c['reason'] += '; matches %s' % ', '.join(matched[:8])
+        c['words'] = len(matched)
+    excluded = list(gathered['excluded'])
+    unfit = [c for c in cands if c.get('shared') and c['words'] < P.SHARED_MIN_WORDS]
+    excluded += [{'ref': c['ref'], 'level': c['level'], 'freshness': _fresh(c),
+                  'reason': 'learned elsewhere and does not fit this task: fewer than %d words '
+                            'in common' % P.SHARED_MIN_WORDS} for c in unfit]
+    cands = [c for c in cands if c not in unfit]
     found = conflicts(cands)
     for f in found:
         for c in cands:
             if c['ref']['id'] == f['items'][0]:
                 c['reason'] += '; conflicts with %s, which is preferred' % f['preferred']
-    excluded = list(gathered['excluded'])
     chosen, budget, carry = [], {}, 0
+    shared, shared_tokens = 0, 0
     for level in P.LEVELS:
         quota = int(limit_tokens * P.SHARES[level]) + carry
-        mine = sorted((c for c in cands if c['level'] == level), key=_key)
+        # shared items last: they take what is left and displace nothing
+        mine = sorted((c for c in cands if c['level'] == level),
+                      key=lambda c: (c.get('shared', False),) + _key(c))
         if level not in levels:
             excluded += [{'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
                           'reason': 'level %s is not in scope' % level} for c in mine]
@@ -567,9 +642,17 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
             continue
         used = 0
         for c in mine:
-            if used + c['tokens'] <= quota:
+            if c.get('shared') and (shared >= P.SHARED_MAX_ITEMS
+                                    or shared_tokens + c['tokens'] > P.SHARED_MAX_TOKENS):
+                excluded.append({'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
+                                 'reason': 'learned elsewhere: a package takes at most %d such '
+                                           'items and %d tokens of them' % (
+                                               P.SHARED_MAX_ITEMS, P.SHARED_MAX_TOKENS)})
+            elif used + c['tokens'] <= quota:
                 chosen.append(c)
                 used += c['tokens']
+                if c.get('shared'):
+                    shared, shared_tokens = shared + 1, shared_tokens + c['tokens']
             else:
                 excluded.append({'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
                                  'reason': 'over the %s budget: needs %d tokens, %d left' % (
@@ -577,7 +660,8 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
         budget[level] = {'limit_tokens': quota, 'used_tokens': used}
         carry = quota - used
     order = {s: i for i, s in enumerate(P.STORES)}
-    chosen.sort(key=lambda c: (P.LEVELS.index(c['level']), order[c['store']]) + _key(c))
+    chosen.sort(key=lambda c: (P.LEVELS.index(c['level']), order[c['store']],
+                               c.get('shared', False)) + _key(c))
     items = [{'ref': c['ref'], 'level': c['level'], 'store': c['store'], 'type': c['type'],
               'source_kind': c['source_kind'], 'source_ref': c['source_ref'],
               'observed_at': c['observed_at'], 'freshness': _fresh(c),
@@ -612,7 +696,8 @@ def fresh(conn, package):
     work, or of the workspace's knowledge. Conservative on purpose — anything in
     scope makes it stale — and a snapshot older than the retained log cannot
     be proven fresh. Read-only."""
-    if package.as_of_seq < outbox.floor(conn):
+    if (package.as_of_seq < outbox.floor(conn)
+            or _cites_stopped(conn, package, package.project_id)):
         return False
     for r in conn.execute("SELECT * FROM events WHERE seq > ? AND visibility = 'user' "
                           "AND workspace_id = ? ORDER BY seq",
@@ -673,8 +758,9 @@ def memory_text(conn, package_id, homes, cut=None):
         if (k is not None and k.entity.state == 'CONFIRMED'
                 and not _elapsed(k.entity.valid_until, now)
                 and not withheld(conn, getattr(pkg.entity, 'project_id', None), k.entity)):
-            entries.append((it['ref']['id'], '- %s %s: %s%s' % (
-                k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it))))
+            entries.append((it['ref']['id'], '- %s %s: %s%s%s' % (
+                k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it),
+                mark(conn, k))))
     if not entries:
         return ''
     # the header and labels cost tokens too (select counts item text only). Render and

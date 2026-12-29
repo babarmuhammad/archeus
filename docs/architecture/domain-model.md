@@ -206,7 +206,8 @@ A relation never changes the state of either end.
 
 - `rel` vocabulary (closed set, extendable by migration): `contains`, `depends_on`, `uses`,
   `calls`, `implements`, `mentions`, `decided_in`, `constrains`, `motivated`, `produced`,
-  `learned_from`, `supersedes`, `contradicts`, `blocks`, `relates_to`, `owns`, `attended`.
+  `learned_from`, `supersedes`, `contradicts`, `blocks`, `relates_to`, `owns`, `attended`,
+  `copied_from` (a shared copy and the item it was copied from).
 - `confidence_tier`: **EXTRACTED** (deterministic: AST/import graph, explicit user link),
   **INFERRED** (model-derived), **AMBIGUOUS** (model unsure → surfaced in Attention as a
   knowledge proposal). Adopted from Graphify; tiers are labels, not probabilities.

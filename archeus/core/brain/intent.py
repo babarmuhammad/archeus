@@ -17,7 +17,7 @@ from ...infra.db import rows
 from ..domain import entities, states
 from ..homes import scrub_shape, scrub_text
 from ..redact import redact
-from ..context.assemble import CHALLENGEABLE
+from ..context.assemble import CHALLENGEABLE, mark, stopped
 
 #: blank-looking letters that str.strip() keeps (the user-turn checks refuse them too)
 _BLANK_FILLERS = frozenset('ᅟᅠㅤﾠ⠀')
@@ -129,9 +129,11 @@ def describe(conn, pkg, homes):
             if row is None:
                 continue          # no line, no fact: check() cannot be shown what could not be read
             k = row.entity
+            if stopped(conn, None, k):
+                continue
             f.update(state=k.state, ktype=k.type, source_kind=k.source_kind)
-            label = '%s %s' % (k.type, 'CONFIRMED' if k.state == 'CONFIRMED'
-                               else 'not confirmed (%s)' % k.state.lower())
+            label = '%s %s%s' % (k.type, 'CONFIRMED' if k.state == 'CONFIRMED'
+                                 else 'not confirmed (%s)' % k.state.lower(), mark(conn, row))
             text = scrub_shape(scrub_text(redact('%s. %s' % (k.title, k.text) if k.text else k.title), homes))
         elif kind == 'mission':
             row = rows.get(conn, entities.Mission, ref['id'])

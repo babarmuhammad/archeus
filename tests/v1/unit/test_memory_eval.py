@@ -201,6 +201,17 @@ def run_case(db, case):
                 out = _run(db, K.supersede, knowledge_item_id=ref_id[it['supersedes']],
                            title=it['title'], text=it['text'])
                 ref_id[it['ref']] = out['knowledge_item']['id']
+    elif kind == 'shared':
+        # an item marked `shared` is a lesson of another project, copied by the real command
+        elsewhere = _project(db, 'elsewhere')
+        for it in case['items']:
+            shared = it.get('shared', False)
+            made = _item(db, project_id=elsewhere if shared else pid, title=it['title'],
+                         text=it['text'], state=it['state'], type_='LESSON')
+            if shared:
+                made = _run(db, K.share, knowledge_item_id=made)['knowledge_item']['id']
+                _run(db, K.confirm, knowledge_item_id=made)
+            ref_id[it['ref']] = made
     else:
         for it in case['items']:
             ref_id[it['ref']] = _item(db, project_id=pid, title=it['title'],
@@ -237,7 +248,8 @@ def test_recall_at_k_is_a_pure_ratio_all_half_none():
 def test_the_fixture_is_well_formed():
     assert DOC['metric'] == 'recall@k' and DOC['k'] == 3
     assert len(CASES) >= 9
-    assert {'recall', 'supersede', 'contradiction', 'verbatim'} <= {c['kind'] for c in CASES}
+    assert {'recall', 'supersede', 'contradiction', 'verbatim', 'shared'} <= {
+        c['kind'] for c in CASES}
     for case in CASES:
         assert case['k'] == 3, case['id']
         known = {i['ref'] for i in case['items']} | {r['ref'] for r in case.get('raw', [])}

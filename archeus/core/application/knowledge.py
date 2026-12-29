@@ -24,6 +24,8 @@ from .queries import view
 #: a relation's endpoints that a model may name (the rest are Core's)
 FEEDBACK_SUBJECTS = ('message', 'mission', 'plan', 'route_decision', 'knowledge_item')
 PROMOTABLE = ('PREFERENCE', 'LESSON')
+#: what may be copied to every project: facts, decisions and architecture stay at home
+SHAREABLE = ('LESSON', 'PREFERENCE', 'STANDARD')
 #: distinct missions a LESSON needs before it confirms itself (§3)
 CORROBORATION = 2
 #: why a CANDIDATE predecessor leaves when its replacement is confirmed (P7 D4)
@@ -195,7 +197,11 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
     if mode not in ('retract', 'purge'):
         raise ValueError('mode is retract or purge')
     changes = []
-    for r in _selected(tx, selector):
+    chosen = {r.entity.id: r for r in _selected(tx, selector)}
+    if mode == 'purge':                 # a copy holds the same words: it goes with its origin
+        for origin_id in list(chosen):
+            chosen.update((i, _load(tx, i)) for i in _copies(tx, origin_id))
+    for r in chosen.values():
         e = r.entity
         trigger = {'CONFIRMED': 'retract', 'CANDIDATE': 'reject'}.get(e.state)
         purge = mode == 'purge' and not e.purged
@@ -223,6 +229,35 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
                                 workspace=e.workspace_id, project=e.project_id))
     return {'dry_run': dry_run, 'mode': mode, 'changes': changes, 'changed': bool(
         changes) and not dry_run}
+
+
+# ── sharing across projects (fyq1842) ──────────────────────────────────────
+
+def _copies(tx, origin_id):
+    return [r.entity.src_id for r in tx.where(
+        entities.Relation, dst_kind='knowledge_item', dst_id=origin_id, rel='copied_from')]
+
+
+def share(tx, *, actor, knowledge_item_id):
+    """Copy a CONFIRMED item of an open project into an item of no project: a
+    CANDIDATE linked `copied_from`, delivered once confirmed and only while the
+    origin stands. The words alone cross: no anchors, constraint or project."""
+    old = _load(tx, knowledge_item_id).entity
+    if old.state != 'CONFIRMED' or old.project_id is None:
+        raise ValueError('only a CONFIRMED item of a project is shared')
+    if old.type not in SHAREABLE or old.source_kind == 'review':
+        raise ValueError('only a LESSON, PREFERENCE or STANDARD is shared, and never what '
+                         'came from a review')
+    if not context.gives(tx.conn, old.project_id):
+        raise ValueError('%s belongs to a private project' % old.id)
+    if _copies(tx, old.id):
+        raise ValueError('%s was already shared' % old.id)
+    k = new_item(tx, actor=actor, workspace_id=old.workspace_id, project_id=None,
+                 type=old.type, title=old.title, text=old.text, origin='inferred',
+                 source_kind='user', source_ref=Ref('knowledge_item', old.id))
+    relate(tx, actor=actor, src=('knowledge_item', k.id), rel='copied_from',
+           dst=('knowledge_item', old.id), tier='EXTRACTED', source_kind='user')
+    return {'knowledge_item': view(_load(tx, k.id)), 'changed': True}
 
 
 # ── feedback (domain-model §7.8) ───────────────────────────────────────────

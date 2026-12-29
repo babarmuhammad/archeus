@@ -121,6 +121,20 @@
       "queries": [
         {"q": "copper vessel for boiling milk", "gold": ["P1"], "absent": [], "expect_miss": true}
       ]
+    },
+    {
+      "id": "shared-fits-or-stays-out",
+      "kind": "shared",
+      "k": 3,
+      "items": [
+        {"ref": "S1", "title": "Windlass brake drift", "text": "A windlass brake drifts when its lining is wet.", "state": "CONFIRMED", "supersedes": null, "shared": true},
+        {"ref": "S2", "title": "Kiln glaze order", "text": "Fire the kiln glaze in one batch.", "state": "CONFIRMED", "supersedes": null, "shared": true},
+        {"ref": "P1", "title": "Anchor chain store", "text": "The anchor chain is stored aft of the windlass.", "state": "CONFIRMED", "supersedes": null}
+      ],
+      "queries": [
+        {"q": "why does the windlass brake drift", "gold": ["S1"], "absent": ["S2"]},
+        {"q": "where is the anchor chain of the windlass", "gold": ["P1"], "absent": ["S1", "S2"]}
+      ]
     }
   ]
 }

@@ -601,7 +601,8 @@ KNOWLEDGE_TYPES = ('FACT', 'DECISION', 'LESSON', 'PREFERENCE', 'STANDARD',
 CONFIDENCE_TIERS = ('EXTRACTED', 'INFERRED', 'AMBIGUOUS')
 RELATIONS = ('contains', 'depends_on', 'uses', 'calls', 'implements', 'mentions',
              'decided_in', 'constrains', 'motivated', 'produced', 'learned_from',
-             'supersedes', 'contradicts', 'blocks', 'relates_to', 'owns', 'attended')
+             'supersedes', 'contradicts', 'blocks', 'relates_to', 'owns', 'attended',
+             'copied_from')
 BODY_MAX_BYTES = 2048
 
 
