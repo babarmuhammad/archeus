@@ -241,6 +241,30 @@ def test_a_removal_that_fails_at_close_keeps_its_row_and_the_close_goes_on(prote
     assert not [p for p in os.listdir(root) if p.startswith('tmp')]     # the private folder
 
 
+def test_a_stuck_establishment_does_not_hang_the_close(candidate, monkeypatch):
+    authority = candidate.activate().pv20.node.isolation
+    monkeypatch.setattr(iso, 'EXIT_WAIT_S', 0.05)
+    monkeypatch.setattr(authority.boundary, 'grant_logs',
+                        lambda: pytest.fail('read behind a held lock'), raising=False)
+    held, release = threading.Event(), threading.Event()
+
+    def stuck():
+        with authority._lock:
+            held.set()
+            release.wait(10)
+    worker = threading.Thread(target=stuck, daemon=True)
+    worker.start()
+    try:
+        assert held.wait(5)
+        closer = threading.Thread(target=authority.release_ended_grants, daemon=True)
+        closer.start()
+        closer.join(5)
+        assert not closer.is_alive()
+    finally:
+        release.set()
+        worker.join(5)
+
+
 # ── (c) a part that fails while the Core is built ──
 
 def _nothing_left(candidate):
