@@ -24,8 +24,6 @@ from .queries import view
 #: a relation's endpoints that a model may name (the rest are Core's)
 FEEDBACK_SUBJECTS = ('message', 'mission', 'plan', 'route_decision', 'knowledge_item')
 PROMOTABLE = ('PREFERENCE', 'LESSON')
-#: what may be copied to every project: facts, decisions and architecture stay at home
-SHAREABLE = ('LESSON', 'PREFERENCE', 'STANDARD')
 #: distinct missions a LESSON needs before it confirms itself (§3)
 CORROBORATION = 2
 #: why a CANDIDATE predecessor leaves when its replacement is confirmed (P7 D4)
@@ -245,7 +243,7 @@ def share(tx, *, actor, knowledge_item_id):
     old = _load(tx, knowledge_item_id).entity
     if old.state != 'CONFIRMED' or old.project_id is None:
         raise ValueError('only a CONFIRMED item of a project is shared')
-    if old.type not in SHAREABLE or old.source_kind == 'review':
+    if old.type not in entities.SHAREABLE or old.source_kind == 'review':
         raise ValueError('only a LESSON, PREFERENCE or STANDARD is shared, and never what '
                          'came from a review')
     if not context.gives(tx.conn, old.project_id):

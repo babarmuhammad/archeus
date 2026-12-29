@@ -603,6 +603,9 @@ RELATIONS = ('contains', 'depends_on', 'uses', 'calls', 'implements', 'mentions'
              'decided_in', 'constrains', 'motivated', 'produced', 'learned_from',
              'supersedes', 'contradicts', 'blocks', 'relates_to', 'owns', 'attended',
              'copied_from')
+#: What may be copied to every project (facts, decisions and architecture stay at home),
+#: and so what the floor, the cap and the mark of a shared item apply to.
+SHAREABLE = ('LESSON', 'PREFERENCE', 'STANDARD')
 BODY_MAX_BYTES = 2048
 
 

@@ -122,10 +122,11 @@ def _named(conn, text, private=()):
 
 
 def _about(conn, m, private):
-    """The projects the turn of message *m* (what was said, the replies to it and
-    the question it answers) is about: what their cards, links and reading cite,
-    and what their words name. None among them: it cites material of no project
-    that the person did not type."""
+    """(about, origins) of the turn of message *m* (what was said, the replies to it
+    and the question it answers). about: the projects it is about, from what their
+    cards, links and reading cite and what their words name; None among them: it cites
+    material of no project that the person did not type. origins: the projects the
+    shared copies it cites were copied from, which do not make the turn about them."""
     root = m
     if m.author != 'user' and m.in_reply_to:
         parent = rows.get(conn, entities.Message, m.in_reply_to)
@@ -145,7 +146,19 @@ def _about(conn, m, private):
     out = (out | {_project_of(conn, ref) for ref in cited}) - {None}
     if any(_untyped(conn, ref) for ref in cited):
         out.add(None)
-    return out
+    origins = set()
+    for ref in cited:
+        k = ref['kind'] == 'knowledge_item' and rows.get(conn, entities.KnowledgeItem, ref['id'])
+        origin = k and _copy_of(conn, k.entity)[1]
+        if origin:
+            origins.add(origin.entity.project_id)
+    return out, origins
+
+
+def _admits(conn, private, subject, m):
+    """Whether the turn of message *m* may be in a context about *subject*."""
+    about, origins = _about(conn, m, private)
+    return all(_reaches(private, subject, p, typed=False) for p in about | origins)
 
 
 def _subject(conn, m, private):
@@ -163,7 +176,7 @@ def _subject(conn, m, private):
     if m.in_reply_to:
         asked = rows.get(conn, entities.Message, m.in_reply_to)
         if asked is not None:
-            said |= _about(conn, asked.entity, private) - {None}
+            said |= _about(conn, asked.entity, private)[0] - {None}
     return said.pop() if len(said) == 1 and said <= private else None
 
 
@@ -175,13 +188,16 @@ def gives(conn, project_id):
 # ── shared items (fyq1842) ─────────────────────────────────────────────────
 
 def _shared(k):
-    """Of no project and not the person's own typing: learned somewhere else."""
-    return k.project_id is None and k.origin != 'explicit' and k.state == 'CONFIRMED'
+    """Of no project, not the person's own typing and of a type that is shared:
+    learned somewhere else."""
+    return (k.project_id is None and k.origin != 'explicit' and k.state == 'CONFIRMED'
+            and k.type in entities.SHAREABLE)
 
 
 def _copy_of(conn, k):
     """(whether *k* is a shared copy, the row it was copied from or None)."""
-    if k.project_id is None and k.origin != 'explicit':   # share() never copies as typed
+    # share() copies only these types, and never as typed
+    if k.project_id is None and k.origin != 'explicit' and k.type in entities.SHAREABLE:
         for r in rows.where(conn, entities.Relation, src_kind='knowledge_item', src_id=k.id,
                             rel='copied_from'):
             return True, rows.get(conn, entities.KnowledgeItem, r.entity.dst_id)
@@ -220,7 +236,7 @@ def mark(conn, row):
     by = rows.get(conn, entities.Principal, row.updated_by)
     word = ('approved' if by is not None and by.entity.kind == 'user_device'
             else 'shared after checks')
-    return ' [learned in another project, %s %s; check it applies here]' % (
+    return ' [learned elsewhere, %s %s; check it applies here]' % (
         word, row.updated_at[:10])
 
 
@@ -245,8 +261,7 @@ def may_see(conn, message, other):
     """Whether what was said in *other* may be in the context of *message*."""
     private = _private(conn)
     subject = _subject(conn, message, private)
-    return all(_reaches(private, subject, p, typed=False)
-               for p in _about(conn, other, private))
+    return _admits(conn, private, subject, other)
 
 
 # ── gather: one read snapshot ──────────────────────────────────────────────
@@ -469,8 +484,7 @@ def _message(conn, mrow, out, missing, workspace_id, private, subject):
              if r.entity.id != m.id and r.created_at <= mrow.created_at][-RECENT_TURNS:]
     for r in turns:
         t = r.entity
-        if private and not all(_reaches(private, subject, p, typed=False)
-                               for p in _about(conn, t, private)):
+        if private and not _admits(conn, private, subject, t):
             continue
         made = ', '.join('%s %s' % (c['type'], c['ref']['id']) for c in t.cards)
         out.append(_cand({'kind': 'message', 'id': t.id, 'version': r.version}, 'L0', 'state',

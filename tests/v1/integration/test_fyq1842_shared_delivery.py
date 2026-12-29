@@ -22,7 +22,7 @@ from v1.integration.test_settings_sources import (_git_commit, opt, ready_in,  #
 
 #: two words the lesson's text ('how we decide about logging') shares with a task
 TASK = 'decide about logging'
-MARK = re.compile(r'\[learned in another project, (approved|shared after checks) '
+MARK = re.compile(r'\[learned elsewhere, (approved|shared after checks) '
                   r'\d{4}-\d{2}-\d{2}; check it applies here\]')
 
 
@@ -120,6 +120,35 @@ def test_typed_and_the_projects_own_items_have_no_floor_or_cap(rg):
              if i['level'] == 'L4']
     assert set(order[:7]) == set(typed)             # shared ones never displace a typed one
 
+
+@pytest.mark.parametrize('type_', ['DECISION', 'REFERENCE', 'FACT'])
+def test_what_is_never_shared_has_no_floor_cap_or_mark(rg, type_):
+    made = [_knows(rg.run, None, 'kept%d' % i, origin='inferred', type_=type_) for i in range(7)]
+    assert set(made) <= _items(_body(rg, 'project', rg.here, 'unrelated'))
+    assert rg.read(lambda c: assemble.mark(
+        c, rows.get(c, entities.KnowledgeItem, made[0]))) == ''
+
+
+def test_a_shared_item_never_takes_the_room_of_a_typed_one(rg):
+    typed = _loose(rg.run, 'roomTTT', origin='explicit')
+    shared = _loose(rg.run, 'roomSSS')
+
+    def pick(c):
+        g = assemble.gather(c, 'project', rg.here)
+        # the typed one matches nothing here, so the shared one scores higher
+        query = 'roomSSS logging'
+        both = assemble.select(g, query=query, levels=('L4',))
+        score = {i['ref']['id']: (i['relevance'], i['tokens']) for i in both['items']}
+        room = max(score[typed][1], score[shared][1])
+        for limit in range(room, 2 * room + 10):    # the first where L4 holds one of them
+            body = assemble.select(g, query=query, levels=('L4',), limit_tokens=limit)
+            if body['budget']['levels']['L4']['limit_tokens'] >= room:
+                break
+        assert body['budget']['levels']['L4']['limit_tokens'] < sum(t for _, t in score.values())
+        return score, body
+    score, body = rg.read(pick)
+    assert score[shared][0] > score[typed][0]
+    assert typed in _items(body) and shared not in _items(body)
 
 # ── the copy ───────────────────────────────────────────────────────────────
 
@@ -315,3 +344,59 @@ def test_a_turn_that_made_work_of_no_project_is_not_quoted_into_a_private_one(va
     assert 'madeMMM' in _ask(vault, 'And now?')[0]
     _set_private(vault, vault.vault)
     assert 'madeMMM' not in _ask(vault, PRIVATE_ASK)[0]
+
+
+# ── a turn that quoted a copy, after its origin went private ───────────────
+
+@pytest.fixture
+def quoted(make, tmp_path):  # noqa: F811
+    r = make([brain((TASK, SAID), (PRIVATE_ASK, ANSWER), ('And now?', ANSWER))])
+    for name in ('Zorigin', 'Here', 'Vault'):
+        setattr(r, name.lower(), _project(r, tmp_path, name))
+    r.origin, r.item = r.zorigin, None
+    r.item, _ = _lesson(r.run, r.origin, 'copyKKK')
+    return r
+
+
+@pytest.mark.parametrize('where', ['no subject', 'an open project', 'another private project'])
+def test_a_turn_quoting_a_copy_is_left_out_once_its_origin_is_private(quoted, where):
+    rg = quoted
+    thread = None
+    if where == 'an open project':                  # a mission's id names its thread
+        thread = rg.run(commands.create_mission, title='T', objective='o',
+                        project_id=rg.here)['id']
+    elif where == 'another private project':
+        _set_private(rg, rg.vault)
+    later = PRIVATE_ASK if where == 'another private project' else 'And now?'
+    first = rg.run(post_message, text=TASK, conversation_id=thread)['message_id']
+    rg.settle()
+    reply = rg.read(queries.reply_to, first)['id']
+    assert 'answerSSS' in rg.read(queries.reply_to, first)['text']
+
+    def seen():
+        prompt = _ask(rg, later, conversation=thread)[0]
+        mid = rg.run(post_message, text=later, conversation_id=thread,
+                     in_reply_to=reply)['message_id']
+        rg.settle()
+
+        def said(c):
+            msg = rows.get(c, entities.Message, mid).entity
+            other = rows.get(c, entities.Message, reply).entity
+            return assemble.may_see(c, msg, other), assemble.own_private(c, msg)
+        return ('answerSSS' in prompt,) + rg.read(said)
+    open_to = where != 'another private project'    # a private subject takes no copy at all
+    subject = rg.vault if where == 'another private project' else None
+    assert seen() == (open_to, open_to, subject)
+    _set_private(rg, rg.origin)
+    assert seen() == (False, False, subject)
+    _set_private(rg, rg.origin, False)
+    assert seen() == (open_to, open_to, subject)
+
+
+def test_a_turn_quoting_a_retracted_lesson_stays(quoted):
+    first = quoted.run(post_message, text=TASK)['message_id']
+    quoted.settle()
+    assert 'answerSSS' in quoted.read(queries.reply_to, first)['text']
+    quoted.run(K.retract, knowledge_item_id=quoted.item)
+    _set_private(quoted, quoted.vault)              # the rule runs only with a private project
+    assert 'answerSSS' in _ask(quoted, 'And now?')[0]

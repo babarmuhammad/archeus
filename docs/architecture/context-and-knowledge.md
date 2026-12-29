@@ -83,10 +83,12 @@ preferences, L4 global knowledge. Only for a message, a DECISION candidate impor
 is a candidate too, at the `candidate` authority and labelled not confirmed; the mission and
 project subjects keep P5's rule that candidates are excluded.
 
-**Shared items** (of no project and not typed by the person) are unchecked knowledge from
+**Shared items** (lessons, preferences and standards of no project that the person did not type)
+are unchecked knowledge from
 elsewhere. One comes only when at least two words match the request, at most 5 and 800 tokens of
-them per package, after everything else of its level; a prompt marks it as learned in another
-project and never says which. A shared copy is linked `copied_from` to its origin and stops, also
+them per package, after everything else of its level; a prompt marks it as learned elsewhere
+and never says where. A chat turn that cites a copy is left out, like one that cites the
+original, while the origin's project is private. A shared copy is linked `copied_from` to its origin and stops, also
 in a stored package, when the origin is no longer CONFIRMED or its project is private; a purge of
 the origin purges the copy.
 

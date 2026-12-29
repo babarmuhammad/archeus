@@ -30,7 +30,7 @@ HISTORY_WINDOW_DAYS = 7
 #: ranking input: the level budget decides what of it is included.
 HISTORY_CANDIDATES = 50
 
-#: A shared item (of no project, not typed by the person) comes only when it fits the
+#: A shared item (of no project, not typed by the person, of a shareable type) comes only when it fits the
 #: task and in small number: unchecked reuse does harm. Guesses, to be tuned on the eval cases.
 SHARED_MIN_WORDS = 2
 SHARED_MAX_ITEMS = 5
