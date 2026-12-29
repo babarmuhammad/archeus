@@ -218,12 +218,14 @@ def test_a_purge_of_the_origin_leaves_no_copy_text(rg, db, retract_first):  # no
 # ── the three paths ────────────────────────────────────────────────────────
 
 def test_the_chat_marks_it_and_never_names_where_from(rg):
-    _lesson(rg.run, rg.origin, 'chatCCC')
+    origin, _ = _lesson(rg.run, rg.origin, 'chatCCC')
     prompt, pkg = _ask(rg, TASK)
     (line,) = [ln for ln in prompt.splitlines() if 'chatCCC' in ln]
     assert MARK.search(line)
-    cited = json.dumps(pkg)
-    assert 'Zorigin' not in cited
+    _nowhere(rg, line)
+    assert 'Zorigin' not in json.dumps(pkg)
+    rg.run(K.retract, knowledge_item_id=origin)
+    assert 'chatCCC' not in _ask(rg, TASK)[0]
 
 
 def test_the_planner_marks_it_and_never_names_where_from(rg):

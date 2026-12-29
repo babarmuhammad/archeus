@@ -359,8 +359,8 @@ def resolve_block(block, facts):
 def currency(conn, mission, package_id):
     """(current, why) of a mission's context package: stale when, after the
     package was assembled, the mission's planning inputs changed, a knowledge
-    item it cites moved state, or the mission's project changed. Pure over the
-    event log and the package row."""
+    item it cites moved state, the mission's project changed, or a shared copy it
+    cites is stopped. Reads the package row, the event log and the cited copies."""
     pkg = rows.get(conn, entities.ContextPackage, package_id)
     if pkg is None:
         return False, 'the context package %s does not exist' % package_id
