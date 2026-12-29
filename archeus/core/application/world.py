@@ -393,7 +393,10 @@ def set_private(tx, *, actor, project_id, private, expected_version, step_up=Non
         raise A.NotPermitted('only a user device makes a project private or not')
     if not isinstance(private, bool):
         raise ValueError('private is true or false')
-    e = _project(tx.conn, project_id).entity
+    row = _project(tx.conn, project_id)
+    e = row.entity
+    if e.private == private:            # no news: a package made since stays good
+        return view(row)
     if e.private and not private:
         A.require_step_up(tx, actor, step_up)
     out = tx.update(entities.Project, e.id, {'private': private}, actor=actor,

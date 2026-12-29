@@ -328,6 +328,33 @@ def test_remember_and_feedback_naming_a_private_project_belong_to_it(make, tmp_p
                 if 'all projects' in c.get('says', '')]
 
 
+def test_a_project_named_with_at_wins_over_the_private_thread(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    _set_private(rg, p['Alpha'])
+    _say(rg, '/mission logging markPPP @Beta', p['Alpha_mission'])
+    assert [r.entity.project_id for r in rg.read(rows.where, entities.Mission)
+            if 'markPPP' in r.entity.title] == [p['Beta']]
+
+
+def test_feedback_in_the_thread_of_a_mission_without_a_project_follows_the_name(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    _set_private(rg, p['Alpha'])
+    _say(rg, '/mission sort markNNN')
+    mid, = [r.entity.id for r in rg.read(rows.where, entities.Mission)
+            if 'markNNN' in r.entity.title]
+    _say(rg, '/feedback Alpha logging broke markQQQ', mid)
+    assert [k.project_id for k in rg.all(entities.KnowledgeItem) if 'markQQQ' in k.title] == [
+        p['Alpha']]
+
+
+def test_only_a_person_turns_the_switch(make, tmp_path):  # noqa: F811
+    rg, p = _chat(make, tmp_path)
+    with pytest.raises(world.A.NotPermitted, match='only a user device'):
+        rg.run(lambda tx, *, actor: world.set_private(
+            tx, actor=Ref('execution', ids.new_id('execution')), project_id=p['Alpha'],
+            private=True, expected_version=1))
+
+
 def test_only_the_switch_among_the_defaults_makes_a_missions_package_stale(make, tmp_path):  # noqa: F811
     rg, p = _chat(make, tmp_path)
 
@@ -347,6 +374,9 @@ def test_only_the_switch_among_the_defaults_makes_a_missions_package_stale(make,
         pid = package()
         _set_private(rg, p['Alpha'], on)
         assert not current(pid)
+        pid = package()
+        _set_private(rg, p['Alpha'], on)        # as it already was
+        assert current(pid)
 
 
 def test_another_projects_package_from_before_the_switch_holds_nothing_of_it(make, tmp_path):  # noqa: F811
