@@ -27,7 +27,8 @@ NATIVE = 'archeus/node/mxc_native.py'
 BOUNDARY = 'archeus/node/mxc_boundary.py'
 HOST = 'archeus/node/mxc_watchdog_host.py'
 HB = 'archeus/node/mxc_heartbeat.py'
-LISTENER = 'archeus/node/broker_listener.py'
+PIPE = 'archeus/node/pipe_transport.py'
+APPC = 'archeus/node/appcontainer_boundary.py'
 VER = 'archeus/core/application/verification.py'
 WORKER = 'archeus/core/verification/worker.py'
 RES = 'archeus/core/application/resources.py'
@@ -122,13 +123,13 @@ MUTATIONS = [
     ('PA26', 'the proxy is built without the bundle', [(PV,
      "max_age_s=max_age_s, switches=switches)", "max_age_s=max_age_s)")], [BINDS]),
     ('PA27', 'the boundary is built without the bundle', [(PV,
-     "env_rows=env_rows, switches=switches)", "env_rows=env_rows)")], [BINDS]),
+     "timeout_ms=timeout_ms, switches=switches)", "timeout_ms=timeout_ms)")], [BINDS]),
     ('PA28', 'the node is built without the bundle', [(PV,
      "heartbeat=sender, switches=switches)", "heartbeat=sender)")], [BINDS]),
     ('PA29', 'the node is built without Core authorization', [(PV,
      "LocalNode(boundary=boundary, authorize=authorize, plan=plan,",
      "LocalNode(boundary=boundary, plan=plan,")], [A4, AUTH]),
-    ('PA31', 'the broker is not built from its options', [(LISTENER,
+    ('PA31', 'the broker is not built from its options', [(PIPE,
      "B.Broker(transport=self, **broker_options)", "None")], [BINDS]),
     ('PS01', 'a partial bundle is accepted', [(SW,
      " or len(set(values)) != 1", "")], [BUNDLE]),
@@ -240,6 +241,44 @@ MUTATIONS = [
     ('PK21', 'the host entry point reads the global flag', [(HOST,
      "    if bindings is None or enabled(bindings.get('switches'), 'host', HOST_ENABLED) is not True:",
      "    if bindings is None or HOST_ENABLED is not True:")], [HOST_SWITCH]),
+]
+
+N = 'tests/v1/unit/test_fyq1844_protected_core.py::'
+ASSEMBLED = N + 'test_activation_assembles_the_appcontainer_boundary_and_its_pipe_broker'
+WHOLE = N + 'test_a_protected_execution_goes_from_the_grant_to_the_creation_call_and_back'
+RELAY = N + 'test_a_relay_that_cannot_be_had_refuses_with_its_own_reason'
+MISSING = N + 'test_a_missing_part_is_refused_before_anything_is_made'
+OWED = N + 'test_closing_removes_the_entries_a_run_that_ended_still_owes'
+
+MUTATIONS += [
+    ('PB01', 'a missing pipe opener is not refused up front', [(PV,
+     "            bindings.open_pair, bindings.relay,", "            bindings.relay,")], [MISSING]),
+    ('PB02', 'a native part that answers nothing is accepted', [(PV,
+     "                if None in (native_origin, jobs, containers, writer):",
+     "                if False:")], [N + 'test_a_part_that_answers_nothing_is_refused_before_anything_is_made']),
+    ('PB03', 'the relay is not checked at activation', [(PV,
+     "                relay()\n", "                pass\n")], [RELAY]),
+    ('PB04', 'a relay that cannot be had is a build failure', [(PV,
+     "                raise ActivationRefused('relay_unavailable') from error",
+     "                raise")], [RELAY]),
+    ('PB05', 'the relay is built again at each use', [(PV,
+     "relay=relay, timeout_ms=timeout_ms,", "relay=bindings.relay, timeout_ms=timeout_ms,")],
+     [WHOLE]),
+    ('PB06', 'the boundary is given no writer of access entries', [(PV,
+     "                writer=writer, relay=relay,", "                writer=None, relay=relay,")],
+     [ASSEMBLED]),
+    ('PB07', 'the boundary is given no pipe', [(PV,
+     "watchdog=proxy, transport=transport,", "watchdog=proxy, transport=None,")], [ASSEMBLED]),
+    ('PB08', 'the entries of an ended run are not removed at close', [(PV,
+     "            resources.callback(lambda: _remove_owed_entries(node))\n",
+     "")], [OWED]),
+    ('PB09', 'a close takes the entries of a run that may resume', [(ISO,
+     "                    rec.state not in ('pending', 'established') or rec.failure):",
+     "                    True):")],
+     [N + 'test_closing_over_a_running_child_ends_it_and_keeps_what_it_may_resume_with']),
+    ('PB10', 'the AppContainer boundary takes a bundle unchecked', [(APPC,
+     "        self.switches = checked(switches)\n", "        self.switches = switches\n")],
+     [T + 'test_a_constructor_takes_only_the_real_bundle']),
 ]
 
 CTOR = T + 'test_a_constructor_takes_only_the_real_bundle'

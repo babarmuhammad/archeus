@@ -14,7 +14,8 @@ import pytest
 
 from archeus.core import pv20
 
-PARTS = ('identity_reader', 'terminate', 'engage_sentinel', 'start_host', 'win32', 'origin_api')
+PARTS = ('identity_reader', 'terminate', 'engage_sentinel', 'start_host', 'origin_api',
+         'appcontainer', 'writer', 'open_pair', 'relay')
 
 
 @pytest.fixture
@@ -23,9 +24,9 @@ def activate(tmp_path, monkeypatch):
     bindings = SimpleNamespace(**{p: (lambda *a, **k: None) for p in PARTS})
 
     def call(**over):
-        args = dict(ledger_dir=tmp_path / 'ledger', sdk_root=tmp_path / 'sdk',
+        args = dict(ledger_dir=tmp_path / 'ledger',
                     authorize=lambda eid, adapter: True, plan=lambda spec: None,
-                    bindings=bindings, broker_options={}, principal_of=lambda evidence: None,
+                    bindings=bindings, broker_options={},
                     core_port=7337, core_identity=(900, 9000), enabled=True)
         args.update(over)
         return pv20.activate_pv20(**args)

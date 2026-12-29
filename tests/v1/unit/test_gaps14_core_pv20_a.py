@@ -13,8 +13,9 @@ import pytest
 
 from archeus.core import pv20
 
-PARTS = ('identity_reader', 'terminate', 'engage_sentinel', 'start_host', 'win32', 'origin_api')
-ARGS = ('authorize', 'plan', 'principal_of')
+PARTS = ('identity_reader', 'terminate', 'engage_sentinel', 'start_host', 'origin_api',
+         'appcontainer', 'writer', 'open_pair', 'relay')
+ARGS = ('authorize', 'plan')
 
 
 def _bindings(missing=None):
@@ -26,9 +27,9 @@ def activate(tmp_path, monkeypatch):
     monkeypatch.setattr(pv20, 'sys', SimpleNamespace(platform='win32'))
 
     def call(**over):
-        args = dict(ledger_dir=tmp_path / 'ledger', sdk_root=tmp_path / 'sdk',
+        args = dict(ledger_dir=tmp_path / 'ledger',
                     authorize=lambda eid, adapter: True, plan=lambda spec: None,
-                    bindings=_bindings(), broker_options={}, principal_of=lambda evidence: None,
+                    bindings=_bindings(), broker_options={},
                     core_port=7337, core_identity=(900, 9000), enabled=True)
         args.update(over)
         return pv20.activate_pv20(**args)
@@ -52,8 +53,8 @@ def test_the_enabled_switch_is_read_before_the_platform(activate, monkeypatch, e
 
 @pytest.mark.parametrize('part', PARTS + ARGS)
 def test_a_missing_backend_part_is_refused_as_unavailable(activate, part):
-    """pv20.py:111-115 (`all(callable(part) for part in (...))`): each of the six binding
-    attributes and the three injected callables must be callable. One None in any of them
+    """pv20.py:111-115 (`all(callable(part) for part in (...))`): each of the nine binding
+    attributes and the two injected callables must be callable. One None in any of them
     refuses as backend_unavailable, and the ledger directory is never created."""
     over = {'bindings': _bindings(missing=part)} if part in PARTS else {part: None}
     with pytest.raises(pv20.ActivationRefused) as caught:

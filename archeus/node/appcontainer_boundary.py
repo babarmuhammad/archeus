@@ -1,5 +1,5 @@
 """The AppContainer boundary (ADR-0054): the OS facts `Isolation` reads, and the two launches.
-Nothing builds it.
+`core.pv20.activate_pv20` alone builds it, and nothing in the product calls that.
 
 The profile lives for one process: `AppContainerLaunch` creates and deletes it. Core's side of the
 identity is the SID its name derives, and only a leftover the ledger shows as this execution's is

@@ -138,10 +138,12 @@ MUTATIONS = [
      [A + 'test_a_held_workload_is_disposed_after_the_grants_and_before_the_watchdog']),
     ('G21', 'the watchdog closes before the broker and the workloads', [(PV,
      r"""            resources.callback(running.close)
+            resources.callback(lambda: _remove_owed_entries(node))
             resources.callback(lambda: _dispose(node))
             resources.callback(broker.close, deadline=0.0)
 """,
-     r"""            resources.callback(lambda: _dispose(node))
+     r"""            resources.callback(lambda: _remove_owed_entries(node))
+            resources.callback(lambda: _dispose(node))
             resources.callback(broker.close, deadline=0.0)
             resources.callback(running.close)
 """)],

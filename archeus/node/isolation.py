@@ -1529,6 +1529,21 @@ class Isolation:
                     done.append(execution_id)
         return done
 
+    def release_ended_grants(self):
+        """Core is stopping and its Jobs are closed: the access entries still logged for a run
+        that is over are removed by a sweep's own teardown. One a resume may still take
+        (pending or established, owner 117) keeps them, and a log with no record is left to
+        the sweep, which knows what is live."""
+        listing = getattr(type(self.boundary), 'grant_logs', None)
+        if listing is None:
+            return
+        for execution_id in listing(self.boundary)[0]:
+            rec = self.record(execution_id)
+            if rec is not None and rec.state != 'invalid' and (
+                    rec.state not in ('pending', 'established') or rec.failure):
+                self._contained(execution_id, self._claimed, execution_id,
+                                self.teardown, execution_id)
+
     def _contained(self, execution_id, step, *args):
         try:
             gone = step(*args)

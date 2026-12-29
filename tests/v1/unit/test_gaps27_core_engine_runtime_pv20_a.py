@@ -33,20 +33,19 @@ def activate(tmp_path, monkeypatch):
     monkeypatch.setattr(pv20, 'sys', SimpleNamespace(platform='win32'))
     seen = []
 
-    def pins():
-        seen.append('pins')
+    def reached():
+        seen.append('native')
         raise StagingReached('the guard let the call through')
-
-    monkeypatch.setattr(pv20.staging, 'mxc_sdk_pins', pins)
 
     def call(**over):
         bindings = pv20.NativeBindings(
             identity_reader=lambda *a: None, terminate=lambda *a: None,
             engage_sentinel=lambda *a: None, start_host=lambda *a, **k: None,
-            win32=lambda *a: None, origin_api=lambda *a: None)
-        args = dict(ledger_dir=tmp_path / 'ledger', sdk_root=tmp_path / 'sdk',
+            origin_api=reached, appcontainer=lambda: None, writer=lambda: None,
+            open_pair=lambda name: None, relay=lambda: None)
+        args = dict(ledger_dir=tmp_path / 'ledger',
                     authorize=lambda eid, adapter: True, plan=lambda spec: None,
-                    bindings=bindings, broker_options={}, principal_of=lambda evidence: None,
+                    bindings=bindings, broker_options={},
                     core_port=7337, core_identity=(900, 9000), enabled=True)
         args.update(over)
         return pv20.activate_pv20(**args)
@@ -97,14 +96,13 @@ def test_a_backend_error_text_never_reaches_the_refusal(activate, monkeypatch):
     def boom(*args):
         raise RuntimeError('token=%s C:\\Users\\someone\\.archeus\\token' % secret)
 
-    monkeypatch.setattr(pv20.staging, 'mxc_sdk_pins', lambda: {})
-    monkeypatch.setattr(pv20.staging, 'verify_mxc', lambda *a, **k: None)
-    monkeypatch.setattr(pv20.staging, 'mxc_schema_validator', lambda root: None)
     with pytest.raises(pv20.ActivationRefused) as caught:
         activate(bindings=pv20.NativeBindings(
             identity_reader=lambda *a: None, terminate=lambda *a: None,
             engage_sentinel=lambda *a: None, start_host=lambda *a, **k: None,
-            win32=boom, origin_api=lambda *a: None))
+            origin_api=lambda *a: object(), appcontainer=boom, writer=lambda: None,
+            open_pair=lambda name: None, relay=lambda: None,
+            jobs=lambda: object()))
     assert caught.value.reason == 'backend_unavailable'
     assert str(caught.value) == 'backend_unavailable'
     assert secret not in repr(caught.value)
