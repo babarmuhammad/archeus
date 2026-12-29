@@ -396,6 +396,9 @@ class JournalledLaunch:
             self._stand_down()
             self.ledger.append(self.journal, 'disposal', verified_absent=True)
             self.ledger.complete(self.journal, outcome)
+        except staging.StageError as err:   # the watchdog's words: a person releases by them
+            self._quarantine('completion unrecorded: StageError: %s' % err)
+            return mxc_cancel.QUARANTINE_UNVERIFIED
         except Exception as err:
             self._quarantine('completion unrecorded: %s' % type(err).__name__)
             return mxc_cancel.QUARANTINE_UNVERIFIED
