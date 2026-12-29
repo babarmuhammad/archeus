@@ -34,6 +34,7 @@ def _package(pid, *items):
 
 def _item(kid, state='CONFIRMED', type_='FACT', title='Title', text='body'):
     return {kid: SimpleNamespace(entity=SimpleNamespace(
+        project_id=None, origin='explicit', 
         type=type_, title=title, text=text, state=state, valid_until=None))}
 
 

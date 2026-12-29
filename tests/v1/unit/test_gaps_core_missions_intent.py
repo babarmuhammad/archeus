@@ -706,7 +706,7 @@ def test_the_call_is_asked_for_as_a_tool_less_call_over_this_message_s_package(m
     r = make()
     k = r.knowledge()
     said = r.turn('archeus', 'Ask me anything about the release.')
-    posted = r.post('what do we hold about releases?')
+    posted = r.post('what do we hold about the weekly review?')
     r.calls.left = [reading({'kind': 'question', 'answer': [{'text': 'Fridays', 'refs': []}]})]
     assert r.pass_once()['changed'] is True
     spec = r.calls.spec

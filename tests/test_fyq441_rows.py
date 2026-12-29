@@ -37,7 +37,7 @@ class _Known:
         if kid not in self.items:
             return None
         title, text = self.items[kid]
-        return SimpleNamespace(entity=SimpleNamespace(title=title, text=text))
+        return SimpleNamespace(entity=SimpleNamespace(title=title, text=text, project_id='prj'))
 
 
 def test_fyq441_existing_knowledge_lines_carry_the_title_and_a_bounded_text(monkeypatch):

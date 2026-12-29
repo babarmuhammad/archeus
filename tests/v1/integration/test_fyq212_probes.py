@@ -44,7 +44,7 @@ def test_the_brain_prompt_scrubs_a_generic_profile_path(monkeypatch):
         if cls is entities.Project:
             return SimpleNamespace(entity=SimpleNamespace(name='demo', root_paths=[HOME]))
         return SimpleNamespace(entity=SimpleNamespace(
-            title='note', text='see ' + HOME, type='LESSON', state='CONFIRMED', source_kind='review'))
+            project_id=None, origin='explicit', title='note', text='see ' + HOME, type='LESSON', state='CONFIRMED', source_kind='review'))
     monkeypatch.setattr(brain.rows, 'get', get)
     pkg = {'subject_id': 'none', 'items': [
         {'ref': {'kind': 'knowledge_item', 'id': 'K1'}, 'type': 'lesson', 'reason': 'r'},

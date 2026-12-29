@@ -86,7 +86,7 @@ def test_a_title_of_only_zero_width_characters_is_said_with_nothing(v):
 
 def test_control_characters_and_line_breaks_flatten_to_one_context_line(db):
     kid = ids.new_id('knowledge_item')
-    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='Note',
+    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, origin='explicit', type='FACT', title='Note',
                                     text='one\r\rtwo three\x0bfour\x0cfive\x85six seven',
                                     state='CONFIRMED'))
     lines, _f = _describe(db, [(KN, kid)])
@@ -108,7 +108,7 @@ def test_a_project_root_that_forges_a_second_line_stays_on_one_line(db):
 
 def test_a_huge_knowledge_text_is_capped_at_its_line_length(db):
     kid = ids.new_id('knowledge_item')
-    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='Huge',
+    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, origin='explicit', type='FACT', title='Huge',
                                     text='word ' * 400, state='CONFIRMED'))
     lines, _f = _describe(db, [(KN, kid)])
     assert len(lines[0]) == len('[k1] FACT CONFIRMED: ') + 400
@@ -134,7 +134,7 @@ SECRET = 'sk-proj-ABCdef123456789XYZ'
 
 def test_a_token_in_a_knowledge_item_does_not_reach_the_prompt(db):
     kid = ids.new_id('knowledge_item')
-    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='Note',
+    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, origin='explicit', type='FACT', title='Note',
                                     text='use the key ' + SECRET + ' for the api',
                                     state='CONFIRMED'))
     lines, _f = _describe(db, [(KN, kid)])

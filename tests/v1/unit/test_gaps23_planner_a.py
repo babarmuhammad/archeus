@@ -58,7 +58,7 @@ def test_a_cited_state_change_that_names_no_target_still_stales_the_package():
 
 def test_a_knowledge_item_with_empty_text_is_described_without_a_stray_separator():
     conn = Conn()
-    conn.put(entities.KnowledgeItem(id=KNO, workspace_id=WS, type='DECISION', title='Ship it',
+    conn.put(entities.KnowledgeItem(id=KNO, workspace_id=WS, origin='explicit', type='DECISION', title='Ship it',
                                     text='', state='CONFIRMED'))
     lines, facts = planner.describe(conn, world_pkg(ref('knowledge_item', KNO)), mission())
     assert lines[-1] == '[k1] DECISION CONFIRMED: Ship it.'

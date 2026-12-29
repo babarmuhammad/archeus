@@ -15,6 +15,7 @@ from archeus.core.homes import Homes
 
 def test_memory_text_scrubs_a_generic_home_shape(monkeypatch):
     item = SimpleNamespace(entity=SimpleNamespace(
+        project_id=None, origin='explicit',
         state='CONFIRMED', valid_until=None, type='DECISION', title='Setup', text='copied from /home/alice/notes'))
     pkg = SimpleNamespace(entity=SimpleNamespace(
         items=[{'ref': {'kind': 'knowledge_item', 'id': 'k1'}}]))

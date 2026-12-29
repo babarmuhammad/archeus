@@ -159,6 +159,7 @@ def test_a_secret_in_a_confirmed_item_never_reaches_the_memory_text(monkeypatch)
     secret = 'sk-' + 'ant-' + 'z' * 20
     pkg = SimpleNamespace(entity=SimpleNamespace(items=[{'ref': {'kind': 'knowledge_item', 'id': 'k1'}}]))
     item = SimpleNamespace(entity=SimpleNamespace(state='CONFIRMED', valid_until=None, type='DECISION', title='Key',
+                                                  project_id=None, origin='explicit',
                                                   text='use ' + secret))
 
     def fake_get(conn, cls, row_id):

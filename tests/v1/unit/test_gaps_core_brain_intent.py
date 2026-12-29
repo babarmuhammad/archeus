@@ -388,7 +388,7 @@ def test_the_context_line_projects_the_home_before_it_caps_it(db, tmp_path):
     leak T-144 closed in the review prompt and this line still refuses."""
     home = str(tmp_path / 'Brain-Gap-Home')
     kid = ids.new_id('knowledge_item')
-    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='Note',
+    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, origin='explicit', type='FACT', title='Note',
                                     text=home + '/settings.json ' + 'w' * 500, state='CONFIRMED'))
     lines, _f = _describe(db, [(KN, kid)],
                           homes=Homes(registered_homes=[home], shorts=lambda p: None))
@@ -399,7 +399,7 @@ def test_the_context_line_projects_the_home_before_it_caps_it(db, tmp_path):
 
 def test_the_context_line_collapses_what_a_writer_left_behind_before_the_cap(db):
     kid = ids.new_id('knowledge_item')
-    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='Note',
+    _put(db, entities.KnowledgeItem(id=kid, workspace_id=WS, origin='explicit', type='FACT', title='Note',
                                     text='one\n\t two   three   ', state='CONFIRMED'))
     lines, _f = _describe(db, [(KN, kid)])
     assert lines == ['[k1] FACT CONFIRMED: Note. one two three']

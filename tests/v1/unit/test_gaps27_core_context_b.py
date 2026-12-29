@@ -32,6 +32,7 @@ def _memory(monkeypatch, title, text):
     pkg = {'p1': SimpleNamespace(entity=SimpleNamespace(
         items=({'ref': {'kind': 'knowledge_item', 'id': 'k1'}},)))}
     item = {'k1': SimpleNamespace(entity=SimpleNamespace(
+        project_id=None, origin='explicit', 
         type='FACT', title=title, text=text, state='CONFIRMED', valid_until=None))}
     tables = {entities.ContextPackage: pkg, entities.KnowledgeItem: item}
     monkeypatch.setattr(A.rows, 'get', lambda conn, cls, i: tables[cls].get(i))

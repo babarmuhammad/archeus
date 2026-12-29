@@ -181,7 +181,7 @@ def _shared(k):
 
 def _copy_of(conn, k):
     """(whether *k* is a shared copy, the row it was copied from or None)."""
-    if k.project_id is None:
+    if k.project_id is None and k.origin != 'explicit':   # share() never copies as typed
         for r in rows.where(conn, entities.Relation, src_kind='knowledge_item', src_id=k.id,
                             rel='copied_from'):
             return True, rows.get(conn, entities.KnowledgeItem, r.entity.dst_id)

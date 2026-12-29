@@ -70,7 +70,7 @@ def test_the_brain_context_projects_roots_knowledge_and_system_turns_not_user_te
     put(db, entities.Project(id=prj, workspace_id=WS, name='Atlas ' + live,
                              root_paths=[live + '/repo', '/plain/root']),
         entities.KnowledgeItem(id=kid, workspace_id=WS, type='FACT', title='seen in ' + live,
-                               text='path ' + live + '/x', state='CONFIRMED'),
+                               text='path ' + live + '/x', state='CONFIRMED', origin='explicit'),
         entities.Conversation(id=conv, kind='primary'),
         entities.Message(id=umsg, conversation_id=conv, author='user',
                          text='please look at ' + live),
