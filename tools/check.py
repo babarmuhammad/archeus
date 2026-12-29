@@ -53,7 +53,7 @@ def changed(base):
 
 def names(file):
     """A pattern for a test that names *file* (a repo-relative path): a module the way it is
-    imported, any other file by its name."""
+    imported or its quoted file name, any other file by its name."""
     if not file.endswith('.py'):
         return re.compile(r'(?<![\w.-])%s\b' % re.escape(file.split('/')[-1]))
     path = file[:-3].split('/')
@@ -64,7 +64,8 @@ def names(file):
         return re.compile(r'\b%s\b' % stem)
     parent = re.escape(path[-2])
     return re.compile(r'\b%s[./\\]%s\b|from [\w.]*\b%s import [^\n]*(?:\([^)]*)?\b%s\b'
-                      % (parent, stem, parent, stem))
+                      r'''|(?<=['"/\\])%s\.py(?=['"])'''
+                      % (parent, stem, parent, stem, stem))
 
 
 def tests_for(files, texts):

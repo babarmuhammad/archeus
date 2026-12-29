@@ -18,6 +18,7 @@ MODULE = 'archeus/core/world/worker.py'
     'from archeus.core.world import (\n    inspection,\n    worker)',
     'import archeus.core.world.worker',
     "SRC = 'archeus/core/world/worker.py'",
+    "SRC = ROOT / 'archeus' / 'core' / 'world' / 'worker.py'",
 ])
 def test_a_test_that_names_a_changed_module_is_selected(text):
     assert check.tests_for([MODULE], {'tests/test_x.py': text}) == ['tests/test_x.py']

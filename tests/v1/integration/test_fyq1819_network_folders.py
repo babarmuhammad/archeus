@@ -353,7 +353,10 @@ def test_a_network_folder_is_not_taken_from_another_device(net, tmp_path, monkey
     del searched[:]
     monkeypatch.setattr(inspection, 'apart', lambda *a: looked.append(a))
     r = _add(core, project, path, token=token, headers={'Host': TUNNEL})
-    assert r.status == 422 and 'step-up' in r.json()['detail']['reason'], r.body    # Q522
+    if os.path.isabs(path):
+        assert r.status == 422 and 'step-up' in r.json()['detail']['reason'], r.body    # Q522
+    else:                   # outside Windows a backslash starts no path, so no PIN is asked
+        assert r.status == 400 and r.json()['detail']['why'] == folders.NETWORK, r.body
     for headers in ({'Host': TUNNEL}, {}):
         r = _create(core, [path], 'away', token=token, headers=headers)
         assert r.status == 403, r.body
