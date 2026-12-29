@@ -242,6 +242,8 @@ def test_mission_worktree_refuses_when_git_cannot_even_run(monkeypatch, tmp_path
 class _Merge:
     def __init__(self, monkeypatch, merge, unmerged):
         self.runs, self.merge, self.unmerged = [], merge, unmerged
+        # 'wd' is no folder: its git folder would be looked for above this repository
+        monkeypatch.setattr(local.gitfiles, 'git_dirs', lambda workdir: None)
         monkeypatch.setattr(local.proc, 'run', self._run)
         monkeypatch.setattr(local.proc, 'git', self._git)
         monkeypatch.setattr(local, '_project_git_text', lambda root, args, timeout=60:
