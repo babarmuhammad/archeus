@@ -303,7 +303,7 @@ A rough size: W-1 to W-4 are each one thin slice (the size of a PV-28 or MR-7 ca
 - **W-Q4 Transport.** HTTP with a CLI shim first, MCP after PV-17 (Recommended) / MCP first / HTTP only.
 - **W-Q5 Query language.** JSON filter and saved filters first (Recommended) / a JQL-like text language from the start.
 - **W-Q6 External trackers.** Export and webhook only in the first slices, two-way sync by its own ADR later (Recommended) / build a Jira or Azure bridge now. **Answered 2026-12-26:** Archeus keeps its own full tracker of projects, missions and tasks, and that tracker is the source; connections to other trackers such as Jira and Azure Boards belong to the plan, not only an export. Two-way sync gets its own ADR before it is built (what wins on a conflict, which fields cross, where credentials live).
-- **W-Q7 Agent estimates.** Keep Q159: the coordinator's baseline decides the percentage; agent percent is shown labelled CLAIMED and never counted (Recommended) / let agents revise remaining time directly.
+- **W-Q7 Agent estimates.** Keep Q159: the coordinator's baseline decides the percentage; agent percent is shown labelled CLAIMED and never counted (Recommended) / let agents revise remaining time directly. **Decided 28 Dec 2026: shown as the agent's claim, never counted.**
 - **W-Q8 Visibility.** An agent reads its own mission only; the coordinator role reads across missions (Recommended) / every agent reads everything. **Answered 2026-12-26:** agents are to profit from what was learned in other projects. That goes through memory, not through the board: a lesson seen in two or more projects that passes a fixed screen and a second check is shared by itself, with a list and an undo; a private project gives nothing and receives nothing; a new project starts open. An agent's view of the board stays its own mission.
 
 ## 9. Risks
@@ -453,12 +453,12 @@ Two anchors in the review differ from the tree and are corrected here: the missi
 |---|---|---|---|
 | W-Q9 | Which identity may pull READY work from outside Core's spawn? | A-1 a project-granted Session (Recommended) / A-2 a claim-only worker token / A-3 Core-side pull only **Decided 23 Dec 2026: A-1, a project-granted Session.** | W-6 |
 | W-Q10 | May a pulled task run as a process Core does not spawn (an external execution with a Core-issued token)? | Yes, with a liveness rule from the two signals (Recommended, needed for W-Q2 pull) / no, Core always spawns; pull is Core-side only / no pull at all **Decided 23 Dec 2026: yes, with the liveness rule, and only in projects where the owner turned pull on; the task goes back when the session stops responding.** | W-6 |
-| W-Q11 | Is a question a note with an Attention item (no state), and does a blocker end the execution? | Question as note and Attention; blocker ends the execution with a Need row (Recommended) / blocker keeps the process alive in an AWAITING_INPUT state / no blocker kind | W-3 (blocker part), W-6 |
+| W-Q11 | Is a question a note with an Attention item (no state), and does a blocker end the execution? | Question as note and Attention; blocker ends the execution with a Need row (Recommended) / blocker keeps the process alive in an AWAITING_INPUT state / no blocker kind **Decided 28 Dec 2026: yes. A blocked agent ends its run, the need is a row in the attention list and the answer starts a new run; a question that does not block is a note and an attention item.** | W-3 (blocker part), W-6 |
 | W-Q12 | Who resolves a Need and so releases a blocked task? | A person with approve authority (Recommended) / the coordinator role / any device with control scope **Decided 23 Dec 2026: a person with approve authority.** | W-3 blocker part |
 | W-Q13 | When a proposal is accepted during EXECUTING, what happens to live work? | Stop live executions with an uncharged reason and carry completed work (Recommended) / hold acceptance until a safe point / cancel and restart the mission **Decided 23 Dec 2026: stop live executions uncharged and carry completed work.** | W-5 |
 | W-Q14 | Does an accepted proposal count against `max_replans`? | Yes, it is a replan (Recommended: the budget stays honest) / no, a separate budget of proposals / no budget **Decided 23 Dec 2026: yes, it counts as a replan.** | W-5 |
 
-W-3 can ship the question path (9c.2) without waiting for W-Q11; only the blocker path waits.
+With W-Q11 decided, both paths of W-3 are settled as a design. Building them still needs PV-49 to be authorised.
 
 
 ## 10. Not checked
