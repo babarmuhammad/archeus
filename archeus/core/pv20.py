@@ -52,13 +52,15 @@ class Activation:
     """Core.stop calls quiesce(), joins the workers that admit work, then close(). close()
     ends it in the order its parts were registered, last first: the broker (every grant
     revoked, no new one issued), the Jobs Core still holds, the access entries of runs
-    that are over, then the watchdog host and the private directory."""
+    that are over, then the watchdog host and the private directory. Those entries are a
+    Core's to remove only if it held core.lock (`Core.start` says so): without it they may
+    be a running Core's."""
 
     def __init__(self, *, switches, node, broker, host, backend, registry, resources):
         self.switches, self.node, self.broker = switches, node, broker
         self.host, self.backend, self.registry = host, backend, registry
         self.resources = resources
-        self.closed = False
+        self.closed = self.lock_held = False
 
     def quiesce(self, *, deadline=None):
         """Close isolation admission before draining the broker and workers."""
@@ -91,9 +93,9 @@ def _dispose(node):
         raise first
 
 
-def _remove_owed_entries(node):
-    if node is not None:
-        node.isolation.release_ended_grants()
+def _remove_owed_entries(activation):
+    if activation is not None and activation.lock_held:
+        activation.node.isolation.release_ended_grants()
 
 
 def _rollback(resources):
@@ -135,7 +137,7 @@ def activate_pv20(*, ledger_dir, authorize, plan, bindings=None, broker_options,
         raise ActivationRefused('invalid_parameters') from error
     if '\0' in root:       # Windows 3.12+ realpath returns a NUL path instead of raising
         raise ActivationRefused('invalid_parameters')
-    node = None
+    node = activation = None
     with _lock:
         claims = {('ledger', root), ('port', core_port)}
         if claims & _claimed:
@@ -183,7 +185,7 @@ def activate_pv20(*, ledger_dir, authorize, plan, bindings=None, broker_options,
                 engage_sentinel=bindings.engage_sentinel, journals=ledger.journals)
             running = bindings.start_host(host, poll_s=poll_s)
             resources.callback(running.close)
-            resources.callback(lambda: _remove_owed_entries(node))
+            resources.callback(lambda: _remove_owed_entries(activation))
             resources.callback(lambda: _dispose(node))
             resources.callback(broker.close, deadline=0.0)
             if running.ready() is not True:

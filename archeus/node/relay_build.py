@@ -86,7 +86,8 @@ def _checked(folder):
             raise staging.StageError('its hash differs from the one written down at the build')
     except (OSError, ValueError) as err:
         raise IsolationUnavailable('relay_program', 'the built relay in %s cannot be trusted '
-                                   '(%s); remove that folder to build it again'
+                                   '(%s); remove that folder if it is there and restart Archeus to '
+                                   'build it again'
                                    % (folder, err)) from err
     return program
 

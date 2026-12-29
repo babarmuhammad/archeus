@@ -249,6 +249,7 @@ WHOLE = N + 'test_a_protected_execution_goes_from_the_grant_to_the_creation_call
 RELAY = N + 'test_a_relay_that_cannot_be_had_refuses_with_its_own_reason'
 MISSING = N + 'test_a_missing_part_is_refused_before_anything_is_made'
 OWED = N + 'test_closing_removes_the_entries_a_run_that_ended_still_owes'
+STOPPED_ONLY = N + 'test_a_stop_takes_the_entries_only_of_a_run_nothing_may_resume'
 
 MUTATIONS += [
     ('PB01', 'a missing pipe opener is not refused up front', [(PV,
@@ -270,7 +271,7 @@ MUTATIONS += [
     ('PB07', 'the boundary is given no pipe', [(PV,
      "watchdog=proxy, transport=transport,", "watchdog=proxy, transport=None,")], [ASSEMBLED]),
     ('PB08', 'the entries of an ended run are not removed at close', [(PV,
-     "            resources.callback(lambda: _remove_owed_entries(node))\n",
+     "            resources.callback(lambda: _remove_owed_entries(activation))\n",
      "")], [OWED]),
     ('PB09', 'a close takes the entries of a run that may resume', [(ISO,
      "                    rec.state not in ('pending', 'established') or rec.failure):",
@@ -279,6 +280,31 @@ MUTATIONS += [
     ('PB10', 'the AppContainer boundary takes a bundle unchecked', [(APPC,
      "        self.switches = checked(switches)\n", "        self.switches = switches\n")],
      [T + 'test_a_constructor_takes_only_the_real_bundle']),
+    ('PB11', 'the relay is checked once, at activation, and not at each use', [(PV,
+     "relay=relay, timeout_ms=timeout_ms,",
+     "relay=lambda: os.path.join(relay.args[0], relay_build.PROGRAM), timeout_ms=timeout_ms,")],
+     [N + 'test_a_relay_changed_between_the_grants_and_the_resume_starts_nothing']),
+    ('PB12', 'a stop takes the entries of a pending run', [(ISO,
+     "('pending', 'established') or rec.failure", "('established',) or rec.failure")],
+     [STOPPED_ONLY]),
+    ('PB13', 'a stop keeps the entries of an established run that failed', [(ISO,
+     "('pending', 'established') or rec.failure", "('pending', 'established')")],
+     [STOPPED_ONLY]),
+    ('PB14', 'a stop acts on an unreadable record', [(ISO,
+     "rec is not None and rec.state != 'invalid' and (", "rec is not None and (")],
+     [N + 'test_a_stop_leaves_an_unreadable_record_and_its_job_alone']),
+    ('PB15', 'a stop takes a run that is being established', [(ISO,
+     "                    self._contained(execution_id, self._claimed, execution_id,\n"
+     "                                    self.teardown, execution_id)",
+     "                    self._contained(execution_id, self.teardown, execution_id)")],
+     [N + 'test_a_stop_leaves_a_run_that_is_being_established_alone']),
+    ('PB16', 'a Core that never held the lock takes owed entries', [(PV,
+     "    if activation is not None and activation.lock_held:",
+     "    if activation is not None:")],
+     [N + 'test_a_core_that_never_held_the_lock_takes_nothing_of_another_cores_run',
+      N + 'test_an_assembly_that_fails_half_way_takes_nothing_of_another_cores_run']),
+    ('PB17', 'the Core does not say that it held the lock', [(RT,
+     "            self.pv20.lock_held = True\n", "            pass\n")], [OWED]),
 ]
 
 CTOR = T + 'test_a_constructor_takes_only_the_real_bundle'

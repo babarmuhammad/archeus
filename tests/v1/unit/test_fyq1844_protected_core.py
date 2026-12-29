@@ -4,16 +4,18 @@ fake; the relay's side of the pipe is `test_pipe_channel.Relay`."""
 import json
 import logging
 import os
+import shutil
 import threading
+import time
 from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from archeus.core import pv20
+from archeus.core import pv20, runtime
 from archeus.harnesses import base
-from archeus.infra.paths import ExecPaths
-from archeus.node import appcontainer_boundary, mxc_ledger, pipe_transport, relay_build
+from archeus.infra.paths import ExecPaths, isolation_state
+from archeus.node import appcontainer_boundary, mxc_ledger, mxc_watchdog, pipe_transport, relay_build
 from archeus.node import broker as B
 from archeus.node import isolation as iso
 from archeus.node import pipe_channel as wire
@@ -84,15 +86,15 @@ class Protected:
                                          account_id='acc_1', route_decision_id='rte_1',
                                          model=MODEL)
 
-    def start(self):
+    def start(self, seq=1):
         account = SimpleNamespace(entity=SimpleNamespace(auth_kind='api_key'))
         assert self.authority.requested(self.eid, SimpleNamespace(id='claude_code')) is True
-        self.brk = self.manager._broker_grant(self.execution, account, 1)
+        self.brk = self.manager._broker_grant(self.execution, account, seq)
         self.token = self.brk[0]
         spec = base.ExecutionSpec(
             execution_id=self.eid, prompt='go', workdir=self.paths.work,
             env=dict(base.CAPABILITY_ENV, ARCHEUS_HOOK_TOKEN='hook_t'),
-            hook_settings=self.hook, broker=base.BrokerLaunch(self.token))
+            hook_settings=self.hook, broker=base.BrokerLaunch(self.token), process_seq=seq)
         os.makedirs(self.paths.res, exist_ok=True)
         with open(os.path.join(self.paths.res, 'settings.json'), 'w', encoding='utf-8') as f:
             f.write('{}')
@@ -117,6 +119,17 @@ class Protected:
 
     def log_file(self):
         return os.path.join(str(self.c.args['ledger_dir']), self.eid + '.grants')
+
+
+def _finish(protected, child):
+    """The child ends by itself once the watchdog holds it: an end before that is a
+    quarantine."""
+    host, deadline = protected.core.pv20.host, time.monotonic() + 10
+    while host.state() != mxc_watchdog.ARMED and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert host.state() == mxc_watchdog.ARMED
+    protected.c.host.go.set()
+    assert child.wait(20) == 0
 
 
 @pytest.fixture
@@ -163,8 +176,8 @@ def test_a_protected_execution_goes_from_the_grant_to_the_creation_call_and_back
     pipe.ask(1, request(token=protected.token).read())
     answer, how = pipe.answer(1)
     assert answer.split(b'\r\n')[0].split()[1] == b'200' and how == wire.END
-    c.host.go.set()
-    assert child.wait(20) == 0 and child.fault is None
+    _finish(protected, child)
+    assert child.fault is None
     protected.end()
     given = protected.held()
     applied = [(path, sid) for path, sid, _ in c.writer.applied]
@@ -190,6 +203,52 @@ def test_a_relay_changed_after_the_activation_starts_nothing(protected):
     assert protected.entries() == []
 
 
+def _change(protected):
+    with open(protected.core.pv20.node.isolation.boundary.relay(), 'ab') as f:
+        f.write(b'!')
+
+
+@pytest.mark.parametrize('when', ['grants written', 'child created'])
+def test_a_relay_changed_between_the_grants_and_the_resume_starts_nothing(
+        protected, monkeypatch, when):
+    c = protected.c
+    if when == 'grants written':
+        folder = os.path.dirname(protected.core.pv20.node.isolation.boundary.relay())
+
+        def after(path):
+            if os.path.normcase(path) == os.path.normcase(folder):
+                _change(protected)
+        c.writer.after_apply = after
+    else:
+        create = c.host.create_suspended
+
+        def changed(*args, **kwargs):
+            child = create(*args, **kwargs)
+            _change(protected)
+            return child
+        monkeypatch.setattr(c.host, 'create_suspended', changed)
+    with pytest.raises(base.SpawnFailed, match='relay_program'):
+        protected.start()
+    assert 'resume' not in c.host.log
+
+
+@pytest.mark.parametrize('how', ['changed', 'removed'])
+def test_a_relay_lost_after_one_run_refuses_the_resume(protected, how):
+    c = protected.c
+    _handle, child = protected.start()
+    _finish(protected, child)
+    protected.manager._revoke_broker(protected.execution, protected.brk)
+    base.mark_ended(protected.paths, None, reconciled=True)     # as the manager's collect does
+    if how == 'changed':
+        _change(protected)
+    else:
+        shutil.rmtree(os.path.dirname(protected.core.pv20.node.isolation.boundary.relay()))
+    creations = c.host.log.count('create_suspended')
+    with pytest.raises(base.SpawnFailed, match='restart Archeus'):
+        protected.start(seq=2)
+    assert c.host.log.count('create_suspended') == creations and c.builds == [1]
+
+
 def test_closing_over_a_running_child_ends_it_and_keeps_what_it_may_resume_with(protected):
     _handle, child = protected.start()
     protected.core.stop()
@@ -205,8 +264,7 @@ def test_closing_over_a_running_child_ends_it_and_keeps_what_it_may_resume_with(
 def test_closing_removes_the_entries_a_run_that_ended_still_owes(protected, monkeypatch):
     c = protected.c
     _handle, child = protected.start()
-    c.host.go.set()
-    assert child.wait(20) == 0
+    _finish(protected, child)
     c.writer.on_remove = raising(OSError('busy'), at=1)
     protected.end()                                     # one folder would not give its entry
     assert protected.authority.record(protected.eid).state == 'quarantined'
@@ -225,8 +283,7 @@ def test_closing_removes_the_entries_a_run_that_ended_still_owes(protected, monk
 def test_a_removal_that_fails_at_close_keeps_its_row_and_the_close_goes_on(protected):
     c = protected.c
     _handle, child = protected.start()
-    c.host.go.set()
-    assert child.wait(20) == 0
+    _finish(protected, child)
     path = protected.paths.work
 
     def stuck(folder):
@@ -264,6 +321,104 @@ def test_a_stuck_establishment_does_not_hang_the_close(candidate, monkeypatch):
     finally:
         release.set()
         worker.join(5)
+
+
+# ── whose entries a stop may take ──
+
+def _owed(candidate, core, tmp_path, state, **fields):
+    """A run another process left on this home: its record, entries and grant log."""
+    authority = core.pv20.node.isolation
+    eid = new_execution_id()
+    sid = authority.boundary.derive_sid(eid)
+    authority.boundary.grant_log.apply(eid, sid, layout(tmp_path, eid).grants)
+    rec = iso.IsolationRecord(execution_id=eid, profile=iso.profile_name(eid), sid=sid,
+                              owned=True)
+    rec.state = state
+    for name, value in fields.items():
+        setattr(rec, name, value)
+    authority._save(rec)
+    return eid
+
+
+def _left(candidate, eid):
+    path = isolation_state(eid)
+    record = None
+    if os.path.exists(path):
+        with open(path, 'rb') as f:
+            record = f.read()
+    listed = sorted(str(e) for entries in candidate.jobs.acl.values() for e in entries)
+    return record, listed, (candidate.args['ledger_dir'] / (eid + '.grants')).exists()
+
+
+@pytest.mark.parametrize('start', ['refused the lock', 'never started'])
+def test_a_core_that_never_held_the_lock_takes_nothing_of_another_cores_run(
+        candidate, quiet_core, tmp_path, monkeypatch, start):
+    core = candidate.activate()
+    eid = _owed(candidate, core, tmp_path, 'quarantined', reason='grant_remove: busy')
+    before = _left(candidate, eid)
+    assert before[0] and before[1] and before[2]
+    if start == 'refused the lock':
+        def held(*args):
+            raise runtime.discovery.LockHeld('another Core holds core.lock')
+        monkeypatch.setattr(runtime.discovery, 'acquire', held)
+        with pytest.raises(runtime.discovery.LockHeld):
+            core.start()
+    else:
+        core.stop()
+    assert core.pv20.closed is True
+    assert _left(candidate, eid) == before
+
+
+def test_an_assembly_that_fails_half_way_takes_nothing_of_another_cores_run(
+        candidate, tmp_path, monkeypatch):
+    first = candidate.activate()
+    eid = _owed(candidate, first, tmp_path, 'quarantined', reason='grant_remove: busy')
+    before = _left(candidate, eid)
+    pv20._claimed.clear()                       # the failing one is another process
+
+    def fail(**kwargs):
+        raise RuntimeError('injected')
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime, 'Core', fail)
+        with pytest.raises(pv20.ActivationRefused, match='build_failed'):
+            candidate.activate(core_port=7338)
+    assert _left(candidate, eid) == before
+
+
+@pytest.mark.parametrize('state, failure, removed', [
+    ('pending', '', False), ('established', '', False), ('established', 'os_error', True),
+    ('failed', '', True)])
+def test_a_stop_takes_the_entries_only_of_a_run_nothing_may_resume(
+        candidate, tmp_path, state, failure, removed):
+    core = candidate.activate()
+    eid = _owed(candidate, core, tmp_path, state, failure=failure)
+    core.pv20.node.isolation.release_ended_grants()
+    _record, listed, log = _left(candidate, eid)
+    assert (not listed, not log) == (removed, removed)
+
+
+def test_a_stop_leaves_an_unreadable_record_and_its_job_alone(candidate, tmp_path):
+    core = candidate.activate()
+    authority = core.pv20.node.isolation
+    eid = _owed(candidate, core, tmp_path, 'failed')
+    with open(isolation_state(eid), 'w', encoding='utf-8') as f:
+        f.write('not a record')
+    authority._jobs[eid] = object()             # a teardown would close it
+    before = _left(candidate, eid)
+    authority.release_ended_grants()
+    assert _left(candidate, eid) == before and candidate.jobs.closed == []
+    del authority._jobs[eid]
+
+
+def test_a_stop_leaves_a_run_that_is_being_established_alone(candidate, tmp_path):
+    core = candidate.activate()
+    authority = core.pv20.node.isolation
+    eid = _owed(candidate, core, tmp_path, 'failed')
+    before = _left(candidate, eid)
+    authority._establishing.append(eid)
+    authority.release_ended_grants()
+    assert _left(candidate, eid) == before
+    authority._establishing.remove(eid)
 
 
 # ── (c) a part that fails while the Core is built ──
