@@ -244,8 +244,9 @@ def test_a_removal_that_fails_at_close_keeps_its_row_and_the_close_goes_on(prote
 def test_a_stuck_establishment_does_not_hang_the_close(candidate, monkeypatch):
     authority = candidate.activate().pv20.node.isolation
     monkeypatch.setattr(iso, 'EXIT_WAIT_S', 0.05)
-    monkeypatch.setattr(authority.boundary, 'grant_logs',
-                        lambda: pytest.fail('read behind a held lock'), raising=False)
+    read = []
+    monkeypatch.setattr(type(authority.boundary), 'grant_logs',      # looked up on the type
+                        lambda self: read.append(1) or ([], []))
     held, release = threading.Event(), threading.Event()
 
     def stuck():
@@ -259,7 +260,7 @@ def test_a_stuck_establishment_does_not_hang_the_close(candidate, monkeypatch):
         closer = threading.Thread(target=authority.release_ended_grants, daemon=True)
         closer.start()
         closer.join(5)
-        assert not closer.is_alive()
+        assert not closer.is_alive() and read == []
     finally:
         release.set()
         worker.join(5)
