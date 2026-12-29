@@ -15,6 +15,7 @@ from archeus.core.application import legacy as history
 from archeus.infra import paths
 from archeus.infra.artifacts import store
 from archeus.infra.db import Database, connection
+from archeus.legacy import dryrun
 from v1.integration.test_legacy_records import (  # noqa: F401  (legacy is a fixture)
     GRAPH, forged, legacy, post, taken)
 from v1.legacy_home import FAKE_KEY, write
@@ -348,3 +349,17 @@ def test_a_manifest_no_snapshot_writes_is_refused_without_a_traceback(legacy):
                        env=env, capture_output=True, encoding='utf-8', timeout=120)
     assert r.returncode == 2, r.stderr
     assert 'This snapshot cannot be used' in r.stderr and len(r.stderr.splitlines()) == 1, r.stderr
+
+
+def test_a_folder_another_dry_run_is_sweeping_is_not_said_to_stay(tmp_path, capsys, monkeypatch):
+    folder = tmp_path / 'left'
+    folder.mkdir()
+    (folder / 'owner').write_bytes(b'')
+    real = os.remove
+
+    def first_there(path):
+        real(path)
+        real(path)
+    monkeypatch.setattr(dryrun.os, 'remove', first_there)
+    dryrun._remove(str(folder))
+    assert capsys.readouterr().err == ''

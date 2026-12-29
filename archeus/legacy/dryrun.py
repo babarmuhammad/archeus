@@ -87,6 +87,8 @@ def _remove(folder):
         for name in sorted(os.listdir(folder), key=lambda n: n == 'owner'):
             os.remove(os.path.join(folder, name))
         os.rmdir(folder)
+    except FileNotFoundError:
+        pass                            # another dry run is sweeping it too
     except OSError:
         print('the scratch folder dryrun/%s under Archeus’s home could not be removed and is '
               'still there, with the records of your history; the next dry run tries again'
