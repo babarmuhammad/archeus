@@ -40,6 +40,7 @@ class _FakeTx:
 @pytest.fixture
 def writes(monkeypatch):
     monkeypatch.setattr(authorization, '_principal', lambda tx, actor, scope: None)
+    monkeypatch.setattr(authorization, 'require_step_up', lambda *a: None)
     monkeypatch.setattr(commands, 'register_principal',
                         lambda tx, kind, scopes: {'id': ids.new_id('principal')})
 

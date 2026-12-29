@@ -20,6 +20,8 @@ the same assertions hold on Linux and on Windows.
 import errno
 import os
 import pathlib
+import posixpath
+from types import SimpleNamespace
 
 import pytest
 
@@ -459,3 +461,19 @@ def test_an_observation_change_is_named_only_from_two_observations(prev_obs, obs
     payload = {'files': ['a.py'], 'dependencies': []}
     d = inspection.diff(payload, payload, prev_obs, obs)
     assert d.get('changed') == want
+
+
+@pytest.mark.parametrize('child, parent, inside', [
+    ('//host/share/a', '//host/share/a', True),
+    ('//host/share/a/b', '//host/share/a', True),
+    ('//host/share', '//host/share/a', False),
+    ('//host/share/ab', '//host/share/a', False),
+    ('/srv/a/b', '//srv/a', True),
+    ('/srv/a', '/srv/a/', True),
+    ('/srv/a', '/', True),
+    ('a', '/srv', False),
+])
+def test_within_holds_for_a_path_that_starts_with_two_slashes_outside_windows(
+        monkeypatch, child, parent, inside):
+    monkeypatch.setattr(inspection, 'os', SimpleNamespace(path=posixpath))
+    assert inspection._within(child, parent) is inside

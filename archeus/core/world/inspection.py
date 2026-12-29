@@ -112,9 +112,10 @@ def _manifest(path, encoding='utf-8'):
 
 
 def _within(child, parent):
+    child, parent = os.path.normcase(child), os.path.normcase(parent)
     try:
-        return os.path.commonpath([os.path.normcase(child), os.path.normcase(parent)]) == \
-            os.path.normcase(parent)
+        # both sides from commonpath: outside Windows it writes a leading `//` as `/`
+        return os.path.commonpath([child, parent]) == os.path.commonpath([parent])
     except ValueError:
         return False
 
