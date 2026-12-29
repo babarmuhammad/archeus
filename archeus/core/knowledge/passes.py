@@ -29,6 +29,7 @@ from ..application import calls as C
 from ..application import commands
 from ..application import knowledge as K
 from ..application import resources
+from ..context.assemble import mark
 from ..context.notes import read_notes_strict
 from ..domain import entities
 from ..homes import scrub_text
@@ -213,8 +214,8 @@ def _known_lines(conn, ids, homes):
     for kid in ids[:PROMPT_MODULES]:
         k = rows.get(conn, entities.KnowledgeItem, kid)
         if k is not None:
-            lines.append('- %s: %s. %s' % (kid, _line(k.entity.title, homes),
-                                           _line(k.entity.text, homes)[:KNOWN_CHARS]))
+            lines.append('- %s%s: %s. %s' % (kid, mark(conn, k), _line(k.entity.title, homes),
+                                             _line(k.entity.text, homes)[:KNOWN_CHARS]))
     return lines
 
 

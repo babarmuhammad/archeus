@@ -10,6 +10,7 @@ from archeus.core.homes import Homes
 def _memory(monkeypatch, item):
     pkg = SimpleNamespace(entity=SimpleNamespace(items=[item]))
     knowledge = SimpleNamespace(entity=SimpleNamespace(
+        project_id=None, origin='explicit',
         state='CONFIRMED', valid_until=None, type='DECISION', title='Layout', text='Use the grid.'))
     monkeypatch.setattr(A.rows, 'get', lambda conn, cls, id_: (
         pkg if cls is entities.ContextPackage else knowledge))

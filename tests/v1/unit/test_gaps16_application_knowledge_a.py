@@ -20,7 +20,7 @@ class FakeTx:
 
     def where(self, cls, **eq):
         self.where_calls.append((cls, eq))
-        return list(self.rows)
+        return [] if cls is entities.Relation else list(self.rows)
 
     def update(self, *a, **kw):
         self.updates.append((a, kw))

@@ -233,7 +233,8 @@ def test_a_pinned_item_does_not_decay(db, actor):
     def add(tx, *, actor, pinned):
         k = entities.KnowledgeItem(id=ids.new_id('knowledge_item'),
                                    workspace_id=ids.GLOBAL_WORKSPACE, type='LESSON',
-                                   title='t %s' % pinned, state='CONFIRMED', pinned=pinned)
+                                   title='t %s' % pinned, state='CONFIRMED', pinned=pinned,
+                                   origin='explicit')
         tx.insert(k, actor=actor)
         from archeus.core.domain.events import new_event
         from archeus.core.domain.values import Ref

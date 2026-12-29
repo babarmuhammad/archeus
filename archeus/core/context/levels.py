@@ -30,6 +30,12 @@ HISTORY_WINDOW_DAYS = 7
 #: ranking input: the level budget decides what of it is included.
 HISTORY_CANDIDATES = 50
 
+#: A shared item (of no project, not typed by the person, of a shareable type) comes only when it fits the
+#: task and in small number: unchecked reuse does harm. Guesses, to be tuned on the eval cases.
+SHARED_MIN_WORDS = 2
+SHARED_MAX_ITEMS = 5
+SHARED_MAX_TOKENS = 800
+
 #: The relevance formula (§2.2), one weight per term. A term whose input no
 #: phase produces yet is kept at 0 so the formula never changes shape: anchor
 #: (task files, P7+), link (relation proximity, P6), confidence and useless

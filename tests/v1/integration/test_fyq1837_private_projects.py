@@ -222,9 +222,10 @@ def test_the_execution_prompt_follows_the_switch_set_after_the_package(x):  # no
     _knows(lambda put: x.do(put, who=x.user), None, 'typedGGG')
     _knows(lambda put: x.do(put, who=x.user), None, 'learnedLLL', origin='inferred')
     opt(x, x.prj, 'context', 'injection')
-    prompt = prompt_of(run_one(x, ready_in(x, x.prj)))
+    about = 'decide about logging'              # a shared item comes only when it fits (fyq1842)
+    prompt = prompt_of(run_one(x, ready_in(x, x.prj, objective=about)))
     assert all(m in prompt for m in ('ownOOO', 'typedGGG', 'learnedLLL'))
-    mid = ready_in(x, x.prj)                    # its package is recorded while open
+    mid = ready_in(x, x.prj, objective=about)   # its package is recorded while open
     with x.db.read() as r:
         version = rows.get(r, entities.Project, x.prj).version
     x.do(world.set_private, who=x.user, project_id=x.prj, expected_version=version,

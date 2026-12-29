@@ -81,8 +81,8 @@ def x(db, tmp_path, monkeypatch):
     rig.cleanup()
 
 
-def ready_in(x, project_id, *tasks_):
-    mid = x.do(commands.create_mission, who=x.user, title='M', objective='o',
+def ready_in(x, project_id, *tasks_, objective='o'):
+    mid = x.do(commands.create_mission, who=x.user, title='M', objective=objective,
                project_id=project_id, success_criteria=[AUTO])['id']
     for trig in ('start', 'understood'):
         x.do(x.missions.fire, mission_id=mid, trigger=trig, reason='test')

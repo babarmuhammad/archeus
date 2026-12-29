@@ -76,16 +76,31 @@ _REF = {'mission': entities.Mission, 'idea': entities.Idea, 'approval': entities
         'meeting': entities.Meeting, 'route_decision': entities.RouteDecision}
 
 
+def _row_of(conn, ref):
+    """The row that says whose *ref* is: its own, or that of the mission it is part of."""
+    cls = _REF.get(ref['kind'])
+    row = cls and rows.get(conn, cls, ref['id'])
+    if (row is not None and getattr(row.entity, 'project_id', None) is None
+            and getattr(row.entity, 'mission_id', None)):
+        row = rows.get(conn, entities.Mission, row.entity.mission_id)
+    return row
+
+
 def _project_of(conn, ref):
     if ref['kind'] == 'project':
         return ref['id']
-    cls = _REF.get(ref['kind'])
-    row = cls and rows.get(conn, cls, ref['id'])
-    if row is None:
-        return None
-    if getattr(row.entity, 'project_id', None) is None and getattr(row.entity, 'mission_id', None):
-        row = rows.get(conn, entities.Mission, row.entity.mission_id)
+    row = _row_of(conn, ref)
     return getattr(row.entity, 'project_id', None) if row else None
+
+
+def _untyped(conn, ref):
+    """Whether *ref* is material of no project that the person did not type: what
+    `_reaches` refuses a private subject with `typed=False`."""
+    row = _row_of(conn, ref)
+    return (row is not None
+            and isinstance(row.entity, (entities.KnowledgeItem, entities.Mission, entities.Idea))
+            and row.entity.project_id is None
+            and getattr(row.entity, 'origin', None) != 'explicit')
 
 
 def _says(text, words):
@@ -107,9 +122,11 @@ def _named(conn, text, private=()):
 
 
 def _about(conn, m, private):
-    """The projects the turn of message *m* (what was said, the replies to it and
-    the question it answers) is about: what their cards, links and reading cite,
-    and what their words name."""
+    """(about, origins) of the turn of message *m* (what was said, the replies to it
+    and the question it answers). about: the projects it is about, from what their
+    cards, links and reading cite and what their words name; None among them: it cites
+    material of no project that the person did not type. origins: the projects the
+    shared copies it cites were copied from, which do not make the turn about them."""
     root = m
     if m.author != 'user' and m.in_reply_to:
         parent = rows.get(conn, entities.Message, m.in_reply_to)
@@ -118,15 +135,30 @@ def _about(conn, m, private):
     asked = root.in_reply_to and rows.get(conn, entities.Message, root.in_reply_to)
     if asked:
         turn.append(asked.entity)
-    out = set()
+    out, cited = set(), []
     for x in turn:
         refs = [c['ref'] for c in x.cards] + [link['ref'] for link in x.links]
         for r in rows.where(conn, entities.Intent, message_id=x.id):
             refs += list(r.entity.target_refs)
             out.add(r.entity.project_id)
-        out |= {_project_of(conn, ref) for ref in refs}
+        cited += refs
         out |= _named(conn, x.text, private)
-    return out - {None}
+    out = (out | {_project_of(conn, ref) for ref in cited}) - {None}
+    if any(_untyped(conn, ref) for ref in cited):
+        out.add(None)
+    origins = set()
+    for ref in cited:
+        k = ref['kind'] == 'knowledge_item' and rows.get(conn, entities.KnowledgeItem, ref['id'])
+        origin = k and _copy_of(conn, k.entity)[1]
+        if origin:
+            origins.add(origin.entity.project_id)
+    return out, origins
+
+
+def _admits(conn, private, subject, m):
+    """Whether the turn of message *m* may be in a context about *subject*."""
+    about, origins = _about(conn, m, private)
+    return all(_reaches(private, subject, p, typed=False) for p in about | origins)
 
 
 def _subject(conn, m, private):
@@ -144,8 +176,68 @@ def _subject(conn, m, private):
     if m.in_reply_to:
         asked = rows.get(conn, entities.Message, m.in_reply_to)
         if asked is not None:
-            said |= _about(conn, asked.entity, private)
+            said |= _about(conn, asked.entity, private)[0] - {None}
     return said.pop() if len(said) == 1 and said <= private else None
+
+
+def gives(conn, project_id):
+    """Whether what project *project_id* learned may leave it."""
+    return _reaches(_private(conn), None, project_id)
+
+
+# ── shared items (fyq1842) ─────────────────────────────────────────────────
+
+def _shared(k):
+    """Of no project, not the person's own typing and of a type that is shared:
+    learned somewhere else."""
+    return (k.project_id is None and k.origin != 'explicit' and k.state == 'CONFIRMED'
+            and k.type in entities.SHAREABLE)
+
+
+def _copy_of(conn, k):
+    """(whether *k* is a shared copy, the row it was copied from or None)."""
+    # share() copies only these types, and never as typed
+    if k.project_id is None and k.origin != 'explicit' and k.type in entities.SHAREABLE:
+        for r in rows.where(conn, entities.Relation, src_kind='knowledge_item', src_id=k.id,
+                            rel='copied_from'):
+            return True, rows.get(conn, entities.KnowledgeItem, r.entity.dst_id)
+    return False, None
+
+
+def _lapsed(private, project_id, origin, at):
+    """Why a copy no longer goes to work of *project_id*: its origin is gone, no longer
+    CONFIRMED and valid, or kept by the private switch."""
+    return (origin is None or origin.entity.state != 'CONFIRMED'
+            or _elapsed(origin.entity.valid_until, at)
+            or not _reaches(private, project_id, origin.entity.project_id))
+
+
+def stopped(conn, project_id, item):
+    """Whether *item* is a shared copy that work of *project_id* may no longer read."""
+    copy, origin = _copy_of(conn, item)
+    return copy and _lapsed(_private(conn), project_id, origin,
+                            datetime.now(timezone.utc).isoformat())
+
+
+def _cites_stopped(conn, package, project_id):
+    for it in package.items:
+        if it['ref']['kind'] == 'knowledge_item':
+            k = rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
+            if k is not None and stopped(conn, project_id, k.entity):
+                return it['ref']['id']
+    return None
+
+
+def mark(conn, row):
+    """What a prompt says beside a shared item: never where it came from."""
+    if not _shared(row.entity):
+        return ''
+    # nothing but a purge edits a CONFIRMED item: the row's last writer confirmed it
+    by = rows.get(conn, entities.Principal, row.updated_by)
+    word = ('approved' if by is not None and by.entity.kind == 'user_device'
+            else 'shared after checks')
+    return ' [learned elsewhere, %s %s; check it applies here]' % (
+        word, row.updated_at[:10])
 
 
 def own_private(conn, message):
@@ -160,15 +252,16 @@ def withheld(conn, project_id, item):
     """Whether the switch, perhaps set after the package was recorded, keeps the
     knowledge *item* from work of *project_id*."""
     own = getattr(item, 'project_id', None)
-    return own != project_id and not _reaches(_private(conn), project_id, own,
-                                              item.origin == 'explicit')
+    return (own != project_id and not _reaches(_private(conn), project_id, own,
+                                               item.origin == 'explicit')
+            or stopped(conn, project_id, item))
 
 
 def may_see(conn, message, other):
     """Whether what was said in *other* may be in the context of *message*."""
     private = _private(conn)
     subject = _subject(conn, message, private)
-    return all(_reaches(private, subject, p) for p in _about(conn, other, private))
+    return _admits(conn, private, subject, other)
 
 
 # ── gather: one read snapshot ──────────────────────────────────────────────
@@ -198,6 +291,13 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             level, scope = _KNOWLEDGE_LEVEL.get(k.type, 'L1'), 'this project\'s'
         else:
             continue                                    # out of scope: never a candidate
+        copy, origin = _copy_of(conn, k)
+        if copy:
+            if _lapsed(private, subject if message else project_id, origin, as_of_at):
+                continue                                # not named either
+            o = origin.entity
+            if o.project_id == project_id or (message and o.type in CHALLENGEABLE):
+                continue                                # the original is read here already
         ref = {'kind': 'knowledge_item', 'id': k.id, 'version': r.version}
         if k.state == 'SUPERSEDED':
             by = k.superseded_by_id or superseding.get(k.id)
@@ -241,7 +341,8 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             reason += '; stale: %s' % moved
         out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id, r.created_at,
                          text, authority, reason, stale=bool(moved), state=k.state,
-                         constraint=k.constraint, created_at=r.created_at, pinned=k.pinned))
+                         constraint=k.constraint, created_at=r.created_at, pinned=k.pinned,
+                         shared=_shared(k)))
 
 
 def _readable(stamp):
@@ -383,7 +484,7 @@ def _message(conn, mrow, out, missing, workspace_id, private, subject):
              if r.entity.id != m.id and r.created_at <= mrow.created_at][-RECENT_TURNS:]
     for r in turns:
         t = r.entity
-        if private and not all(_reaches(private, subject, p) for p in _about(conn, t, private)):
+        if private and not _admits(conn, private, subject, t):
             continue
         made = ', '.join('%s %s' % (c['type'], c['ref']['id']) for c in t.cards)
         out.append(_cand({'kind': 'message', 'id': t.id, 'version': r.version}, 'L0', 'state',
@@ -549,16 +650,25 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
         c['tokens'] = tokens_estimate(c['text'])
         if matched:
             c['reason'] += '; matches %s' % ', '.join(matched[:8])
+        c['words'] = len(matched)
+    excluded = list(gathered['excluded'])
+    unfit = [c for c in cands if c.get('shared') and c['words'] < P.SHARED_MIN_WORDS]
+    excluded += [{'ref': c['ref'], 'level': c['level'], 'freshness': _fresh(c),
+                  'reason': 'learned elsewhere and does not fit this task: fewer than %d words '
+                            'in common' % P.SHARED_MIN_WORDS} for c in unfit]
+    cands = [c for c in cands if c not in unfit]
     found = conflicts(cands)
     for f in found:
         for c in cands:
             if c['ref']['id'] == f['items'][0]:
                 c['reason'] += '; conflicts with %s, which is preferred' % f['preferred']
-    excluded = list(gathered['excluded'])
     chosen, budget, carry = [], {}, 0
+    shared, shared_tokens = 0, 0
     for level in P.LEVELS:
         quota = int(limit_tokens * P.SHARES[level]) + carry
-        mine = sorted((c for c in cands if c['level'] == level), key=_key)
+        # shared items last: they take what is left and displace nothing
+        mine = sorted((c for c in cands if c['level'] == level),
+                      key=lambda c: (c.get('shared', False),) + _key(c))
         if level not in levels:
             excluded += [{'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
                           'reason': 'level %s is not in scope' % level} for c in mine]
@@ -567,9 +677,17 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
             continue
         used = 0
         for c in mine:
-            if used + c['tokens'] <= quota:
+            if c.get('shared') and (shared >= P.SHARED_MAX_ITEMS
+                                    or shared_tokens + c['tokens'] > P.SHARED_MAX_TOKENS):
+                excluded.append({'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
+                                 'reason': 'learned elsewhere: a package takes at most %d such '
+                                           'items and %d tokens of them' % (
+                                               P.SHARED_MAX_ITEMS, P.SHARED_MAX_TOKENS)})
+            elif used + c['tokens'] <= quota:
                 chosen.append(c)
                 used += c['tokens']
+                if c.get('shared'):
+                    shared, shared_tokens = shared + 1, shared_tokens + c['tokens']
             else:
                 excluded.append({'ref': c['ref'], 'level': level, 'freshness': _fresh(c),
                                  'reason': 'over the %s budget: needs %d tokens, %d left' % (
@@ -577,7 +695,8 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
         budget[level] = {'limit_tokens': quota, 'used_tokens': used}
         carry = quota - used
     order = {s: i for i, s in enumerate(P.STORES)}
-    chosen.sort(key=lambda c: (P.LEVELS.index(c['level']), order[c['store']]) + _key(c))
+    chosen.sort(key=lambda c: (P.LEVELS.index(c['level']), order[c['store']],
+                               c.get('shared', False)) + _key(c))
     items = [{'ref': c['ref'], 'level': c['level'], 'store': c['store'], 'type': c['type'],
               'source_kind': c['source_kind'], 'source_ref': c['source_ref'],
               'observed_at': c['observed_at'], 'freshness': _fresh(c),
@@ -612,7 +731,8 @@ def fresh(conn, package):
     work, or of the workspace's knowledge. Conservative on purpose — anything in
     scope makes it stale — and a snapshot older than the retained log cannot
     be proven fresh. Read-only."""
-    if package.as_of_seq < outbox.floor(conn):
+    if (package.as_of_seq < outbox.floor(conn)
+            or _cites_stopped(conn, package, package.project_id)):
         return False
     for r in conn.execute("SELECT * FROM events WHERE seq > ? AND visibility = 'user' "
                           "AND workspace_id = ? ORDER BY seq",
@@ -673,8 +793,9 @@ def memory_text(conn, package_id, homes, cut=None):
         if (k is not None and k.entity.state == 'CONFIRMED'
                 and not _elapsed(k.entity.valid_until, now)
                 and not withheld(conn, getattr(pkg.entity, 'project_id', None), k.entity)):
-            entries.append((it['ref']['id'], '- %s %s: %s%s' % (
-                k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it))))
+            entries.append((it['ref']['id'], '- %s %s: %s%s%s' % (
+                k.entity.type, _one_line(k.entity.title), _one_line(k.entity.text), _labels(it),
+                mark(conn, k))))
     if not entries:
         return ''
     # the header and labels cost tokens too (select counts item text only). Render and

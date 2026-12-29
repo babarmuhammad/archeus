@@ -567,7 +567,7 @@ def test_an_inspection_is_described_by_what_it_actually_ran():
 
 def test_a_knowledge_item_is_described_on_one_line_of_at_most_four_hundred_characters():
     conn = Conn()
-    conn.put(entities.KnowledgeItem(id=KNO, workspace_id=WS, type='STANDARD', title='Style',
+    conn.put(entities.KnowledgeItem(id=KNO, workspace_id=WS, origin='explicit', type='STANDARD', title='Style',
                                     text='head\n\n%s\n\nmore' % ('y' * 500), state='CONFIRMED'))
     conn.put(entities.KnowledgeItem(id=KNO2, workspace_id=WS, type='FACT', title='No body',
                                     text='', state='CONFIRMED'))
