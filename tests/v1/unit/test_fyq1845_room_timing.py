@@ -244,3 +244,47 @@ def test_the_end_of_the_boot_sweep_wakes_the_verify_worker():
     loop.stop()
     loop._run()
     assert order == ['sweep', 'booted']
+
+
+# ── a status file caught while it is being replaced ──
+
+def refuse_reads(monkeypatch, channel_root, which):
+    """The opens of the status file whose number is in *which* are refused, as Windows
+    refuses one made during `os.replace`. Returns the numbers opened so far."""
+    opened = []
+
+    def guarded(path, *args, **kwargs):
+        if str(path) == str(channel_root / 'status.json'):
+            opened.append(len(opened) + 1)
+            if opened[-1] in which:
+                raise PermissionError(13, 'being replaced')
+        return open(path, *args, **kwargs)
+    monkeypatch.setattr(hb, 'open', guarded, raising=False)
+    return opened
+
+
+@pytest.mark.parametrize('which', [{1}, {1, 2}, {2}, {2, 3}, {3}, {3, 4}])
+def test_a_status_read_refused_for_an_instant_still_ends_clean(room, tmp_path, monkeypatch,
+                                                              which):
+    launch = room.launch(tmp_path)
+    opened = refuse_reads(monkeypatch, tmp_path / 'chan', which)
+    ops, _ = end(launch)
+    assert ops[-1] == 'completion' and max(which) <= len(opened)
+
+
+def test_a_status_refused_past_the_bound_quarantines_as_unreadable(room, tmp_path, monkeypatch):
+    launch = room.launch(tmp_path)
+    opened = refuse_reads(monkeypatch, tmp_path / 'chan', range(1, 1000))
+    room.slept = 0
+    quarantined(launch, 'the host status is unreadable')
+    # two looks, the wait's and the report's, each tried a bounded number of times
+    assert len(opened) == 2 * hb.STATUS_READS and room.slept == len(opened) - 2
+    assert (hb.STATUS_READS - 1) * hb.STATUS_RETRY_S < MAX_AGE
+
+
+@pytest.mark.parametrize('content', [None, '{', '[]'])
+def test_a_status_that_is_missing_or_wrong_is_none_at_once(room, tmp_path, content):
+    status = tmp_path / 'chan' / 'status.json'
+    status.unlink() if content is None else status.write_text(content, encoding='utf-8')
+    room.slept = 0
+    assert room.proxy.channel.read_status() is None and room.slept == 0

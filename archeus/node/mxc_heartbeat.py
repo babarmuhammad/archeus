@@ -25,6 +25,8 @@ from .pv20_switches import checked
 HEARTBEAT_ENABLED = False
 
 ANSWER_POLL_S = 0.05
+# Windows refuses an open made while the host's write replaces the file
+STATUS_READS, STATUS_RETRY_S = 5, 0.01
 
 KINDS = {'beat': {'kind', 'seq', 'sent_at'},
          'register': {'kind', 'execution_id', 'pid', 'create_time'},
@@ -94,11 +96,17 @@ class Channel:
             raise OSError('host status not written')
 
     def read_status(self):
-        try:
-            with open(self.status_path, encoding='utf-8') as stream:
-                status = json.load(stream)
-        except (OSError, ValueError):
-            return None
+        for left in reversed(range(STATUS_READS)):
+            try:
+                with open(self.status_path, encoding='utf-8') as stream:
+                    status = json.load(stream)
+                break
+            except PermissionError:
+                if not left:
+                    return None
+                time.sleep(STATUS_RETRY_S)
+            except (OSError, ValueError):
+                return None
         return status if isinstance(status, dict) else None
 
 
