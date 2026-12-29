@@ -45,7 +45,7 @@ def is_absolute(path):
 #: Linux). V1 creates only these entries, and a reset removes only these —
 #: never the directory as a whole.
 V1_OWNED = ('archeus.db', 'archeus.db-wal', 'archeus.db-shm', 'artifacts', 'backups',
-            'logs', 'repos', 'run', 'runtime', 'worktrees')
+            'dryrun', 'logs', 'repos', 'run', 'runtime', 'worktrees')
 
 #: Entries the legacy Qt shell (claude_sessions/gui_qt.py) may keep here. V1
 #: never writes, moves or deletes them.

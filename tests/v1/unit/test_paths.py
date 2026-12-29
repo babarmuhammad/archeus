@@ -140,7 +140,7 @@ def test_the_ownership_table_is_the_declaration():
 
 
 def test_every_v1_path_lands_in_a_v1_owned_entry(archeus_home):
-    for p in (paths.run_dir(), paths.processes_registry(),
+    for p in (paths.run_dir(), paths.processes_registry(), paths.dryrun_dir(),
               paths.exec_paths(ids.new_id('execution')).stream):
         top = os.path.relpath(p, str(archeus_home)).split(os.sep)[0]
         assert top in paths.V1_OWNED, p

@@ -503,6 +503,15 @@ def test_the_one_route_that_runs_a_command_it_is_given_runs_only_the_imports():
               and 'req.run(' in ast.unparse(n.args[0])]
     assert handed == ['legacy_history.record(lambda command, kwargs, keyed: req.run(command, '
                       'kwargs, keyed=keyed), run, batches)']
+
+    def unnamed(tree):
+        return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args
+                and ast.unparse(n.func) == 'req.run' and not isinstance(n.args[0], ast.Attribute)]
+
+    # one command that is not named where it runs, in the one function that may
+    assert sum(len(unnamed(t)) for _p, t in _py('archeus', 'api')) == 1
+    assert [f.name for _p, t in _py('archeus', 'api') for f in ast.walk(t)
+            if isinstance(f, ast.FunctionDef) and unnamed(f)] == ['import_records']
     (record,) = [n for p, t in _py('archeus', 'core') if p.endswith('application/legacy.py')
                  for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and n.name == 'record']
     assert sorted(ast.unparse(n.args[0]) for n in ast.walk(record) if isinstance(n, ast.Call)

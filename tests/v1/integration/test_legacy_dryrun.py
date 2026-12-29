@@ -113,13 +113,14 @@ def test_the_report_says_what_would_be_recorded_left_out_and_judged(legacy, caps
     assert secrets['redacted_places'] == sum(len(i.get('redacted', ())) for i in manifest['items'])
     assert secrets['redacted_places'] > 0
     gates = {g['gate']: (g['result'], g['step']) for g in report['gates']}
-    assert gates.pop('accounted') == ('passed', None)
+    # the sources are not compared with the manifest here, so nothing says `accounted`
     assert gates == {name: ('not checked', step) for name, step in (
-        ('classified', 'H13'), ('silent losses', 'H13'), ('conflicts', 'H8'),
+        ('accounted', 'H13'), ('classified', 'H13'), ('silent losses', 'H13'), ('conflicts', 'H8'),
         ('provenance', 'H13'), ('project files', 'cutover preparation'), ('rollback', 'H6'),
         ('determinism', 'H13'), ('readable', 'H13'), ('recoverable', 'H13'))}
     assert report['answer'] == 'incomplete'
-    assert 'no checked gate failed, 9 not checked' in said
+    assert 'no checked gate failed, 10 not checked' in said
+    assert 'every entry of the snapshot’s manifest was recorded' in said
     text = store.get(at).decode('ascii')
     for private in (FAKE_KEY, 'kept-private', GRAPH['entities'][1]['summary'], 'dryrun'):
         assert private not in text
@@ -148,6 +149,22 @@ def test_an_exclusion_without_a_reason_fails_the_dry_run(legacy, capsys):
     _at, report, said = dry_run(forged(taken(legacy)[1], change), capsys, code=1)
     assert report['answer'] == 'failed' and 'failed' in said
     assert {g['gate']: g['result'] for g in report['gates']}['classified'] == 'failed'
+
+
+def test_an_entry_of_the_manifest_that_was_not_recorded_fails_the_dry_run(legacy, capsys,
+                                                                         monkeypatch):
+    real = history.report
+
+    def one_short(conn, run_id):
+        held = real(conn, run_id)
+        counts = held['folders'][0]['counts']
+        counts[next(iter(counts))] -= 1
+        return held
+
+    monkeypatch.setattr(history, 'report', one_short)
+    _at, report, said = dry_run(taken(legacy)[0], capsys, code=1)
+    assert report['answer'] == 'failed' and 'was recorded' not in said
+    assert {g['gate']: g['result'] for g in report['gates']}['accounted'] == 'failed'
 
 
 @pytest.mark.core
@@ -233,9 +250,11 @@ def test_the_next_dry_run_removes_what_a_killed_one_left_and_nothing_else(legacy
     write(os.path.join(place, 'another', 'lock'), b'')
     # one that is still running holds its lock
     with dryrun._scratch(place) as running:
+        write(os.path.join(running, 'a.db'), b'made up')
         dry_run(sha, capsys)
         assert sorted(scratch()) == sorted(['archeus-dryrun-other', 'another',
                                             os.path.basename(running)])
+        assert {'a.db', 'lock', 'owner'} <= set(os.listdir(running))
     assert left not in scratch()
 
 
@@ -277,3 +296,55 @@ def test_a_scratch_place_that_is_not_local_is_said_as_that(legacy, capsys, monke
     assert cli.main(['migrate', 'dry-run', sha]) == 2
     said = capsys.readouterr().err
     assert 'nothing was run' in said and 'no snapshot' not in said
+
+
+def test_a_scratch_folder_that_stays_is_said_and_the_next_dry_run_removes_it(legacy, capsys,
+                                                                            monkeypatch):
+    real = os.remove
+
+    def held_open(path, *a, **kw):
+        if os.path.basename(path) == 'archeus.db' and 'archeus-dryrun-' in path:
+            raise PermissionError(13, 'made up')
+        real(path, *a, **kw)
+
+    sha, _m = taken(legacy)
+    monkeypatch.setattr(os, 'remove', held_open)
+    assert cli.main(['migrate', 'dry-run', sha]) == 0
+    said = capsys.readouterr().err
+    (left,) = scratch()
+    assert 'is still there' in said and left in said and str(paths.archeus_home()) not in said
+    monkeypatch.setattr(os, 'remove', real)
+    dry_run(sha, capsys)
+    assert scratch() == []
+
+
+def test_a_source_folder_that_now_leads_to_a_network_is_said_as_that(legacy, capsys,
+                                                                     monkeypatch):
+    from archeus.legacy import inventory
+    sha, manifest = taken(legacy)
+    folders, real = {r['at'] for r in manifest['roots']}, inventory._local
+
+    def local(path):
+        if path in folders:
+            raise inventory.Refused('a network or device path is not inventoried')
+        return real(path)
+
+    monkeypatch.setattr(inventory, '_local', local)
+    assert cli.main(['migrate', 'dry-run', sha]) == 2
+    said = capsys.readouterr().err
+    assert 'source folder' in said and 'nothing was run' in said and 'no snapshot' not in said
+
+
+def test_a_manifest_no_snapshot_writes_is_refused_without_a_traceback(legacy):
+    """In a process of its own: the test runner takes the log records otherwise."""
+    def change(m):
+        del m['items'][-1]['classification']
+
+    sha = forged(taken(legacy)[1], change)
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path), PYTHONIOENCODING='utf-8')
+    r = subprocess.run([sys.executable, '-c',
+                        'import sys\nfrom archeus.cli.main import main\n'
+                        'raise SystemExit(main(["migrate", "dry-run", sys.argv[1]]))', sha],
+                       env=env, capture_output=True, encoding='utf-8', timeout=120)
+    assert r.returncode == 2, r.stderr
+    assert 'This snapshot cannot be used' in r.stderr and len(r.stderr.splitlines()) == 1, r.stderr

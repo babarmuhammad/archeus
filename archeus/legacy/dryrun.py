@@ -6,8 +6,8 @@ import contextlib
 import errno
 import json
 import os
-import shutil
 import sqlite3
+import sys
 import tempfile
 
 from ..core.application import legacy as history
@@ -67,13 +67,30 @@ def _allowed(place, manifest):
     if os.path.normcase(place) in map(os.path.normcase, (live, os.path.dirname(live))):
         raise NotAllowed('the scratch place is the live database or its folder')
     for root in manifest['roots']:
-        at = os.path.realpath(inventory._local(root['at']))
+        try:
+            at = os.path.realpath(inventory._local(root['at']))
+        except inventory.Refused:
+            raise NotAllowed('a source folder of the snapshot now leads to a network or '
+                             'device') from None
         # of the home itself only a few files of its own are a source, and Archeus's
         # usual place is inside it
         if (os.path.normcase(place) == os.path.normcase(at) if root['kind'] == 'home'
                 else inventory._within(place, at)):
             raise NotAllowed('the scratch place is inside a source of the snapshot')
     return place
+
+
+def _remove(folder):
+    """Remove a scratch folder, its mark last, so that one which stays is still swept;
+    say so when it stays."""
+    try:
+        for name in sorted(os.listdir(folder), key=lambda n: n == 'owner'):
+            os.remove(os.path.join(folder, name))
+        os.rmdir(folder)
+    except OSError:
+        print('the scratch folder dryrun/%s under Archeus’s home could not be removed and is '
+              'still there, with the records of your history; the next dry run tries again'
+              % os.path.basename(folder), file=sys.stderr)
 
 
 def _sweep(place):
@@ -88,7 +105,7 @@ def _sweep(place):
             connection.hold(os.path.join(folder, 'lock')).close()
         except (OSError, sqlite3.Error):
             continue
-        shutil.rmtree(folder, ignore_errors=True)
+        _remove(folder)
 
 
 @contextlib.contextmanager
@@ -102,7 +119,7 @@ def _scratch(place):
     finally:
         if lock:
             lock.close()
-        shutil.rmtree(folder, ignore_errors=True)
+        _remove(folder)
 
 
 def _import(path, made, batches):
@@ -148,13 +165,20 @@ def _sources(manifest, held):
     return [out[f] for f in sorted(out)]
 
 
+def _lost(sources):
+    """How many entries of the manifest the import did not record."""
+    return sum(s['found'] - s['recorded'] for s in sources)
+
+
 def _gates(manifest, sources):
     def gate(name, result, step=None):
         return {'gate': name, 'result': result, 'step': step}
 
-    accounted = all(s['found'] == s['recorded'] for s in sources)
     bare = any(i['classification'] == 'excluded' and not i.get('reason') for i in manifest['items'])
-    return [gate('accounted', 'passed' if accounted else 'failed'),
+    # `accounted` asks whether the manifest holds every record of the sources; nothing
+    # here looks at a source, so it can only fail
+    return [gate('accounted', 'failed') if _lost(sources)
+            else gate('accounted', 'not checked', 'H13'),
             # a missing reason can be told now; `migrated` cannot until something maps
             gate('classified', 'failed') if bare else gate('classified', 'not checked', 'H13'),
             *(gate(name, 'not checked', step) for name, step in _LATER)]
@@ -207,6 +231,9 @@ def report(found):
                    found['transform'], found['tool_version']),
              shown('would record %d source records: %s', found['records'],
                    ', '.join('%s %d' % k for k in sorted(found['kinds'].items())))]
+    lost = _lost(found['sources'])
+    lines.append(shown('%d entries of the snapshot’s manifest were not recorded', lost) if lost
+                 else 'every entry of the snapshot’s manifest was recorded')
     for s in found['sources']:
         lines.append(shown(
             '%s  found %d, recorded %d, mapped to knowledge: not done in this step; '

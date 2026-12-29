@@ -212,6 +212,7 @@ step:
 | `archeus.db` (+ `archeus.db-wal`, `archeus.db-shm`) | V1 | the database (P2) |
 | `artifacts/` | V1 | content-addressed blobs (P2) |
 | `backups/` | V1 | database backups (P2) |
+| `dryrun/` | V1 | one folder per running `migrate dry-run`, holding its scratch database; removed after it, and one a killed run left is removed by the next (P22) |
 | `logs/` | V1 | Core diagnostics, `core.log` (plan §28) |
 | `run/` | V1 | liveness, process registry, per-execution files, STOP (path contract from P1) |
 | `worktrees/` | V1 | node-computed task worktrees (P11) |

@@ -13,6 +13,7 @@ Standard library only at import: a deferred verb must cost nothing.
 """
 
 import json
+import logging
 import math
 import os
 import re
@@ -390,6 +391,8 @@ def _dry_run(sha):
     from ..legacy import dryrun, inventory, records
     from ..version import VERSION      # the one an import by Core would record
     from .tui import sync
+    # no handler is set up here: Python would print a refusal's logged traceback to the person
+    logging.getLogger('archeus').addHandler(logging.NullHandler())
 
     def refused(code, **detail):
         print(sync.explain({'code': code, 'detail': detail}), file=sys.stderr)
