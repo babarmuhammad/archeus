@@ -47,6 +47,10 @@ _CODE = 'code'
 _HUMAN = 'generic_human'
 
 
+class _BeforeSweep(Exception):
+    """A confined check is due before Core took back what a killed Core left."""
+
+
 def _rows(conn, cls, **eq):
     return [r.entity for r in rows.where(conn, cls, **eq)]
 
@@ -55,10 +59,11 @@ class VerifyWorker:
     """Verifies, merges and reviews for one Core. `missions` is its
     `commands.Missions`; `calls` its `OwnCalls` (None: no review calls — the
     engine's injected stub reviewer reviews instead); `verify` False leaves
-    verification to the engine's injected stub verifier."""
+    verification to the engine's injected stub verifier. `booted` says whether
+    the manager's boot sweep has run: nothing confined starts before it."""
 
     def __init__(self, db, *, actor, missions, calls=None, node=None, verify=True,
-                 timeout_s=None, switches=None):
+                 timeout_s=None, switches=None, booted=lambda: True):
         self.db, self.actor, self.missions, self.calls = db, actor, missions, calls
         self.node = node or LocalNode()
         self.verify = verify
@@ -66,6 +71,7 @@ class VerifyWorker:
         self.timeout_s = timeout_s or evidence.CHECK_TIMEOUT_S
         self.on_wake = None
         self.stopping = lambda: False
+        self.booted, self._said_waiting = booted, False
         # mission -> the state it was left in when its worktree path was too long
         # (T-078); ponytail: in memory, so a restart spends one more refused merge
         self._too_long = {}
@@ -101,6 +107,10 @@ class VerifyWorker:
                     return {'changed': True, 'did': item[0]}
             except errors.WriterClosed:
                 raise
+            except _BeforeSweep:          # nothing is written: it stays due
+                if not self._said_waiting:
+                    self._said_waiting = True
+                    log.info('verification: confined checks wait for the boot sweep')
             except V.Refused as e:
                 # an item refused on every pass must not starve the ones after it, nor
                 # count as progress: the loop would then run again without a wait
@@ -369,6 +379,9 @@ class VerifyWorker:
         # several commands need a principal each, which the contract does not give yet
         if len(cmds) != 1:
             return None
+        # the one gate: every confined run takes its arguments from here
+        if not self.booted():
+            raise _BeforeSweep
         try:
             toolchain = self.toolchain()
         except OSError:

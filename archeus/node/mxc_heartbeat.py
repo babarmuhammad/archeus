@@ -10,9 +10,11 @@ Both ends are closed by `HEARTBEAT_ENABLED`; nothing in production sets it.
 """
 
 import json
+import math
 import os
 import re
 import threading
+import time
 
 from claude_sessions import config
 
@@ -21,6 +23,8 @@ from .attest import _finite
 from .pv20_switches import checked
 
 HEARTBEAT_ENABLED = False
+
+ANSWER_POLL_S = 0.05
 
 KINDS = {'beat': {'kind', 'seq', 'sent_at'},
          'register': {'kind', 'execution_id', 'pid', 'create_time'},
@@ -129,11 +133,12 @@ class WatchdogProxy:
     A host that is absent, stale or unreadable is never read as armed: the launch is
     refused at record time, and a clean end is refused at the end."""
 
-    def __init__(self, channel, clock, *, max_age_s, switches=None):
+    def __init__(self, channel, clock, *, max_age_s, switches=None, stopping=lambda: False):
         _open(switches)
         if type(max_age_s) not in (int, float) or not _finite(max_age_s) or max_age_s <= 0:
             raise mxc_watchdog.WatchdogUnavailable('the status age bound must be positive')
         self.channel, self.clock, self.max_age_s = channel, clock, max_age_s
+        self.stopping = stopping
         self.registered, self.last = set(), None
 
     def _status(self):
@@ -164,7 +169,24 @@ class WatchdogProxy:
         self.last = job['execution_id']
         return True
 
+    def _await_answer(self, execution_id):
+        """The host reads a registration at its next tick, and a child may be gone before
+        that: wait, at most `max_age_s` and not past a Core stop, until the host holds this
+        launch or refuses it. Whatever ends the wait, `report` judges what stands then."""
+        for _ in range(math.ceil(self.max_age_s / ANSWER_POLL_S)):
+            try:
+                status = self._status()
+            except mxc_watchdog.WatchdogUnavailable:
+                return
+            if (execution_id in status['recorded'] or execution_id in status['rejected']
+                    or status['state'] in (mxc_watchdog.FIRED, mxc_watchdog.UNCERTAIN)
+                    or self.stopping()):
+                return
+            time.sleep(ANSWER_POLL_S)
+
     def report(self, execution_id=None):
+        if execution_id in self.registered:
+            self._await_answer(execution_id)
         try:
             status = self._status()
         except mxc_watchdog.WatchdogUnavailable as err:
@@ -181,6 +203,10 @@ class WatchdogProxy:
             why = re.sub(r'[\x00-\x1f\x7f]', ' ', str(status['rejected'][refused[0]]))
             return {'state': mxc_watchdog.UNCERTAIN, 'recorded': status['recorded'],
                     'reason': 'the host refused %s: %s' % (refused[0], why)}
+        # ARMED or STOOD_DOWN about other launches says nothing of one the host does not hold
+        if (execution_id in self.registered and execution_id not in status['recorded']
+                and status['state'] in (mxc_watchdog.ARMED, mxc_watchdog.STOOD_DOWN)):
+            status = dict(status, state='IDLE')
         if status['state'] == 'IDLE':
             return {'state': mxc_watchdog.UNCERTAIN, 'reason': 'the host holds no watch yet',
                     'recorded': status['recorded']}

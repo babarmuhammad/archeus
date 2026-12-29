@@ -122,8 +122,7 @@ class Protected:
 
 
 def _finish(protected, child):
-    """The child ends by itself once the watchdog holds it: an end before that is a
-    quarantine."""
+    """The child ends by itself, once the watchdog holds it."""
     host, deadline = protected.core.pv20.host, time.monotonic() + 10
     while host.state() != mxc_watchdog.ARMED and time.monotonic() < deadline:
         time.sleep(0.01)

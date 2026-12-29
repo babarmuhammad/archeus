@@ -124,8 +124,9 @@ class Ports:
 
 
 class EngineLoop:
-    def __init__(self, eng, db, *, idle_s=IDLE_S, on_fail=None):
+    def __init__(self, eng, db, *, idle_s=IDLE_S, on_fail=None, on_booted=lambda: None):
         self.engine, self.db, self.idle_s, self.on_fail = eng, db, idle_s, on_fail
+        self.on_booted = on_booted
         self.state, self.observed_seq, self.parked, self.wake = 'starting', 0, {}, {}
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name='archeus-engine', daemon=True)
@@ -152,6 +153,7 @@ class EngineLoop:
         try:
             self.state = 'reconciling'
             done = self.engine.reconcile_orphans()
+            self.on_booted()
             if done:
                 log.info('reconciled %d orphan execution(s)', len(done))
             self.state = 'running'
@@ -480,7 +482,8 @@ class Core:
             adapters=real_session_adapters() if self.ports.sessions is None
             else self.ports.sessions)
         self.manager.sessions = self.sessions      # before the pass that reads it
-        self.loop = EngineLoop(eng, self.db, idle_s=self.idle_s, on_fail=self._engine_failed)
+        self.loop = EngineLoop(eng, self.db, idle_s=self.idle_s, on_fail=self._engine_failed,
+                               on_booted=self._booted)
         self.loop.start()
         self.exec = ExecLoop(eng.manager, self.db, on_fail=self._engine_failed)
         self.exec.start()
@@ -516,6 +519,7 @@ class Core:
                              calls=own if self.ports.reviewer is None else None,
                              verify=self.ports.verifier is None,
                              node=self.pv20.node if self.pv20 is not None else None,
+                             booted=lambda: self.manager.booted,
                              switches=self.pv20_bundle),
                 self.db, poll_s=self.world_poll_s, on_fail=self._engine_failed,
                 name='archeus-verify')
@@ -633,6 +637,10 @@ class Core:
         return '%s/#launch=%s' % (self.api.origin.origin, code)
 
     # ── stop ──
+
+    def _booted(self):
+        if self.verify is not None:     # a confined check held for the sweep is due now
+            self.verify.wake()
 
     def _engine_failed(self):
         self.exit_code = 3

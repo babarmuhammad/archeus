@@ -192,7 +192,8 @@ def activate_pv20(*, ledger_dir, authorize, plan, bindings=None, broker_options,
                 raise ActivationRefused('watchdog_unavailable')
             sender = mxc_heartbeat.HeartbeatSender(channel, clock, switches=switches)
             proxy = mxc_heartbeat.WatchdogProxy(
-                channel, clock, max_age_s=max_age_s, switches=switches)
+                channel, clock, stopping=lambda: node is not None and node.isolation.closed,
+                max_age_s=max_age_s, switches=switches)
             if proxy._status()['state'] != 'IDLE':
                 raise ActivationRefused('watchdog_unavailable')
             boundary = appcontainer_boundary.AppContainerBoundary(
