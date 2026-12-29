@@ -126,15 +126,15 @@ def test_project_page_repository_revision_text(ep):
     doc = FakeDoc(app)
     SC.project_page(app, doc, PID)
     assert doc.title == 'Demo'
-    assert rows(doc)[1] == '  [architecture:ok]  at abcdef1234@text-2'
-    assert rows(doc)[2:4] == ['  Worktrees@text', '  [architecture:ok]']
+    assert rows(doc)[1:3] == ['  Private project: off.', '  [architecture:ok]  at abcdef1234@text-2']
+    assert rows(doc)[3:5] == ['  Worktrees@text', '  [architecture:ok]']
 
 
 def test_project_page_without_repositories_key_shows_no_repository(ep):
     app = FakeApp({ep.get_project(PID): {'name': 'Demo', 'root_paths': []}})
     doc = FakeDoc(app)
     SC.project_page(app, doc, PID)
-    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Defaults', 'What Archeus knows', 'What Claude Code loads here',
+    assert [e[1] for e in doc.log if e[0] == 'h'] == ['Privacy', 'Defaults', 'What Archeus knows', 'What Claude Code loads here',
                                                      'CLAUDE.md']     # no repository heading
     assert doc.title == 'Demo'
 
