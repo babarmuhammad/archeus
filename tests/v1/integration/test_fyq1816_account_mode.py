@@ -263,6 +263,7 @@ def test_nothing_but_the_mode_leaves_the_reader(x, phone, archeus_home, caplog):
     assert SECRET not in caplog.text
     held = [os.path.join(d, f) for d, _dirs, files in os.walk(archeus_home) for f in files]
     assert any(f.endswith('.db') for f in held), held
-    for f in (f for f in held if not f.endswith('.lock')):     # a held lock cannot be read
+    # a held lock cannot be read; sqlite locks its index of page numbers (-shm) while it writes
+    for f in (f for f in held if not f.endswith(('.lock', '-shm'))):
         with open(f, 'rb') as fh:
             assert SECRET.encode() not in fh.read(), f
