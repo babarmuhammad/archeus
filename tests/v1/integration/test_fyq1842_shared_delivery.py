@@ -400,3 +400,11 @@ def test_a_turn_quoting_a_retracted_lesson_stays(quoted):
     quoted.run(K.retract, knowledge_item_id=quoted.item)
     _set_private(quoted, quoted.vault)              # the rule runs only with a private project
     assert 'answerSSS' in _ask(quoted, 'And now?')[0]
+
+
+def test_an_architecture_item_of_no_project_is_confirmed_and_taken_back(rg):
+    kid = _knows(rg.run, None, 'layers', type_='ARCHITECTURE')
+
+    def back(tx, *, actor):
+        return K.retract(tx, actor=actor, knowledge_item_id=kid)['knowledge_item']['state']
+    assert rg.run(back) == 'RETRACTED'
