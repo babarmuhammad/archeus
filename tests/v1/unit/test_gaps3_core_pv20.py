@@ -51,11 +51,9 @@ import pytest
 from archeus.core import pv20
 from archeus.node import broker as broker_mod, isolation
 
-from .test_pv20_activate import candidate, quiet_core  # noqa: F401
-from .test_pv20_mxc_pins import reviewed, tree  # noqa: F401  (candidate's reviewed fixture)
-from .test_pv20_isolation import (make_satisfying_request, new_execution_id,  # noqa: F401
-                                  os_tripwire)  # noqa: F401  (the autouse tripwire)
-from .test_mxc_boundary import Jobs
+from .test_appcontainer_boundary import Jobs
+from .test_pv20_activate import candidate, layout, quiet_core  # noqa: F401
+from .test_pv20_isolation import new_execution_id, os_tripwire  # noqa: F401  (the autouse tripwire)
 from .test_provider_broker import binding
 
 ADAPTER = SimpleNamespace(id='claude_code')
@@ -66,10 +64,10 @@ def _fresh_activation_still_works(candidate):
     return all(vars(core.pv20_switches).values())
 
 
-def _establish(core, tmp_path, name='layout'):
-    """One real isolated execution over the reviewed fakes: identity, record, held Job."""
+def _establish(core, tmp_path):
+    """One real isolated execution over the fakes: identity, record, held Job."""
     authority = core.pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / name))
+    request = layout(tmp_path)
     assert authority.requested(request.execution_id, ADAPTER) is True
     rec = authority.establish(request)
     assert rec.state == 'established'
@@ -107,7 +105,7 @@ def test_an_unusable_ledger_path_is_refused_before_anything_is_built(candidate, 
     assert _fresh_activation_still_works(candidate) is True    # nothing was poisoned
 
 
-def test_quiesce_closes_admission_when_a_grant_listener_refuses_to_close(candidate,
+def test_quiesce_closes_admission_when_a_grant_pipe_refuses_to_close(candidate,
                                                                           monkeypatch,
                                                                           tmp_path):
     """pv20.py:59-62 — the existing broker test patches Broker.close whole and holds no
@@ -118,41 +116,36 @@ def test_quiesce_closes_admission_when_a_grant_listener_refuses_to_close(candida
     held = core.pv20.broker
     created, closed_calls = [], []
 
-    class FakeEndpoint:
-        port = 7339
-
-        def start(self, _binding):
-            pass
+    real_create = held.transport.create
 
     def create(name, principal):
-        created.append('created')
-        return FakeEndpoint()
+        created.append(real_create(name, principal))
+        return created[-1]
 
     def close(endpoint):
         closed_calls.append(endpoint)
-        raise OSError('the listener will not close')
+        raise OSError('the pipe will not close')
 
     monkeypatch.setattr(broker_mod.socket, 'getaddrinfo',
                         lambda *a, **k: [(2, 1, 6, '', ('93.184.216.34', 443))])
     held.transport.create = create
     held.transport.close = close
     grant = binding(core_instance='fixture')
-    token, _d, endpoint, port = held.issue(grant)
-    assert created == ['created'] and port == 'http://127.0.0.1:7339'
-    assert held.reach(grant.execution_id) == 'http://127.0.0.1:7339'              # the grant is live
-    with pytest.raises(OSError, match='the listener will not close'):
+    token, _d, endpoint, address = held.issue(grant)
+    assert created == [endpoint] and address.startswith(broker_mod.PIPE_PREFIX)
+    assert held.reach(grant.execution_id) == address               # the grant is live
+    with pytest.raises(OSError, match='the pipe will not close'):
         core.pv20.quiesce()
     assert authority.closed is True                            # denial fell anyway
     assert held._closed is True and held._grants == {}         # the grant itself is gone
-    assert closed_calls == [endpoint]                          # revoke tried the listener
+    assert closed_calls == [endpoint]                          # revoke tried the pipe
     with pytest.raises(broker_mod.BrokerUnavailable, match='closed'):
         held.issue(binding(core_instance='fixture'))
-    assert created == ['created']                              # no new listener was bound
+    assert created == [endpoint]                               # no new pipe was opened
     with pytest.raises(isolation.IsolationClosed):
         authority._ensure_job(new_execution_id())
     with pytest.raises(isolation.IsolationClosed):
-        authority.establish(make_satisfying_request(new_execution_id(),
-                                                    str(tmp_path / 'late')))
+        authority.establish(layout(tmp_path))
     assert authority.held_jobs() == {}
 
 
@@ -169,11 +162,10 @@ def test_a_second_quiesce_or_close_never_reopens_admission_or_repeats_callbacks(
     assert core.pv20.closed is True and authority.closed is True
     assert candidate.events.count('broker_closed') == 1        # no callback ran twice
     assert candidate.events.count('host_closed') == 1
-    assert core.pv20.node.isolation.boundary.jobs.closed == [job]   # fenced exactly once
+    assert candidate.jobs.closed == [job]   # fenced exactly once
     assert authority.held_jobs() == {}
     with pytest.raises(isolation.IsolationClosed):
-        authority.establish(make_satisfying_request(new_execution_id(),
-                                                    str(tmp_path / 'late')))
+        authority.establish(layout(tmp_path))
     with pytest.raises(broker_mod.BrokerUnavailable, match='closed'):
         core.pv20.broker.issue(binding(core_instance='fixture'))
 
@@ -209,8 +201,8 @@ def test_a_second_quiesce_or_close_never_reopens_admission_or_repeats_callbacks(
 def test_a_binding_without_jobs_gets_its_own_windows_job_boundary(candidate, monkeypatch,
                                                                   given):
     """pv20.py:41,145 — no existing test omits bindings.jobs, so the default
-    WindowsBoundary side of the ternary never ran: without it the Core boundary would
-    silently fall back to MxcBoundary's own UnavailableBoundary off a fence."""
+    WindowsBoundary side of the ternary never ran: without it the boundary would be
+    incomplete and every activation refused."""
     built = []
 
     class SyntheticJobBoundary:
@@ -222,7 +214,7 @@ def test_a_binding_without_jobs_gets_its_own_windows_job_boundary(candidate, mon
     bindings = candidate.args['bindings'] if given else replace(candidate.args['bindings'],
                                                                 jobs=None)
     core = candidate.activate(bindings=bindings)
-    jobs = core.pv20.node.isolation.boundary.jobs
+    jobs = core.pv20.node.isolation.boundary.jobs._part
     if given:
         assert type(jobs) is Jobs and built == []
     else:
@@ -309,7 +301,7 @@ def test_disposal_only_fences_and_never_tears_down_the_identity(candidate, quiet
     with pytest.raises(OSError, match='synthetic fence fault'):
         core.stop()
     assert forbidden == []                                     # nothing but the fence ran
-    assert authority.boundary.jobs.closed == [job]             # the Job itself is closed
+    assert candidate.jobs.closed == [job]             # the Job itself is closed
     rec = authority.record(eid)
     assert rec is not None and rec.state == 'established' and rec.failure == ''
 
@@ -332,7 +324,7 @@ def test_a_fence_fault_leaves_the_restart_record_unfailed(candidate, quiet_core,
     with pytest.raises(OSError, match='the Job will not close'):
         core.stop()
     assert core.db is None and core.lock is None               # the stop itself finished
-    assert authority.boundary.jobs.closed == []                # the fence never got there
+    assert candidate.jobs.closed == []                # the fence never got there
     assert [n.get('op') for n in noted] == []                  # no isolation_failed note
     assert authority.invalid == {} and authority.faults == {}  # nothing marked suspect
     rec = authority.record(eid)

@@ -424,6 +424,8 @@ class Core:
                     log.exception('cleanup after a refused lock did not finish')
             raise
         self.lock = lock
+        if self.pv20 is not None:
+            self.pv20.lock_held = True
         try:
             self._start()
         except BaseException:

@@ -9,8 +9,8 @@ the process then joins the two:
     launch.start(job=job)
 
 Until `serve` nothing is read from the pipe. The grant's end (revoke, sweep, close) ends the
-pipe and cuts every request on it. No composition root builds one: the broker stays behind
-`BROKER_DISPATCH_ENABLED` and the origin switch.
+pipe and cuts every request on it. `core.pv20.activate_pv20` alone builds one, and nothing in
+the product calls that.
 """
 
 import logging

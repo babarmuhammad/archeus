@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 import ast
 import os
+import socket
 import threading
 import time
 from pathlib import Path
@@ -13,11 +14,14 @@ import pytest
 from archeus.api import origin
 from archeus.core import pv20, runtime
 from archeus.core.application import resources, verification
+from archeus.node import appcontainer_acl, appcontainer_boundary, appcontainer_native
+from archeus.node import appcontainer_pipe, pipe_transport, relay_build
 from archeus.node import broker, isolation, local, mxc, mxc_heartbeat, mxc_watchdog_host
-from archeus.node import mxc_boundary, mxc_native, mxc_watchdog, origin_native
+from archeus.node import mxc_boundary, mxc_ledger, staging, mxc_native, mxc_watchdog, origin_native
 from archeus.core.domain import entities, ids
 from archeus.core.execution import manager as manager_mod
 from archeus.core.domain.values import Ref
+from archeus.infra.paths import VerifyPaths
 from archeus.core.verification import evidence
 from archeus.core.verification import worker as worker_mod
 from archeus.core.verification.worker import VerifyWorker
@@ -28,10 +32,30 @@ from .test_broker_execution import Spy
 from .test_provider_broker import binding
 from .test_execution_units import _spawn_rig
 from .test_gaps_core_application_verification import IMP, Missions, _do, _errored, _seed, db, who
-from .test_mxc_boundary import Jobs, LauncherApi
+from .test_appcontainer_boundary import Jobs
+from .test_appcontainer_grants import Writer, built_relay, own_request
+from .test_fyq1832_protected_relay import Child, CountingPair
+from .test_mxc_boundary import Jobs as MxcJobs, LauncherApi
 from .test_pv20_mxc_pins import SDK_FILES, reviewed, tree  # noqa: F401
-from .test_pv20_isolation import make_satisfying_request, new_execution_id, os_tripwire  # noqa: F401
+from .test_pv20_isolation import _staged_hook, new_execution_id, os_tripwire  # noqa: F401
 from v1.unit.test_mxc_boundary import native_only  # noqa: F401
+
+
+def layout(tmp_path, execution_id=None):
+    """A request on folders Core makes: the only ones a writer is ever handed."""
+    return own_request(os.path.dirname(_staged_hook(tmp_path)[0]), execution_id)
+
+
+def mxc_boundary_of(core, tmp_path, **over):
+    """The MXC boundary stands until P20-26; activation no longer builds it."""
+    ledger = tmp_path / 'mxc-ledger'
+    ledger.mkdir(exist_ok=True)
+    parts = dict(sdk_root=str(tmp_path / 'sdk'), pins={})
+    return mxc_boundary.MxcBoundary(
+        **dict(parts, **over), win32=LauncherApi(), ledger=mxc_ledger.Ledger(ledger), jobs=MxcJobs(),
+        schema_validator=lambda raw: True,
+        broker=None, watchdog=object(), process_reader=lambda pid: None,
+        switches=core.pv20_switches)
 
 
 def assert_closed(core=None):
@@ -83,11 +107,25 @@ class RunningHost:
         self.events.append('host_closed')
 
 
+def real_parts_are_refused(monkeypatch):
+    """Nothing native, no compiler and no TCP listener is reached, whatever a test forgets."""
+    def reached(*args, **kwargs):
+        raise AssertionError('a real native part or a listener was reached')
+
+    for owner, name in ((appcontainer_native.NativeBindings, '__init__'),
+                        (appcontainer_pipe, 'open_pair'), (pipe_transport, 'open_pair'),
+                        (appcontainer_acl, 'real_api'), (appcontainer_acl.AclWriter, '__init__'),
+                        (relay_build, 'relay_program'), (relay_build, '_compile'),
+                        (socket.socket, 'listen')):
+        monkeypatch.setattr(owner, name, reached)
+
+
 @pytest.fixture
-def candidate(tmp_path, monkeypatch, reviewed):
+def candidate(tmp_path, monkeypatch):
     monkeypatch.setattr(pv20, 'sys', SimpleNamespace(platform='win32'))
     monkeypatch.setattr(pv20, '_claimed', set())
-    events, cores = [], []
+    real_parts_are_refused(monkeypatch)
+    events, cores, pairs, builds = [], [], [], []
     close = broker.Broker.close
 
     def broker_close(self, **kw):
@@ -96,19 +134,28 @@ def candidate(tmp_path, monkeypatch, reviewed):
         close(self, **kw)
 
     monkeypatch.setattr(broker.Broker, 'close', broker_close)
+    host, jobs = Child(), Jobs()
+    writer = Writer(jobs, tmp_path)
+
+    def open_pair(name):
+        pairs.append(CountingPair(name))
+        return pairs[-1]
+
     bindings = pv20.NativeBindings(
         identity_reader=lambda pid: 9000 if pid == 900 else None,
         terminate=lambda pid, created: True, engage_sentinel=lambda: True,
         start_host=lambda host, **kw: RunningHost(host, events),
-        win32=lambda root: LauncherApi(), origin_api=OriginApi, jobs=Jobs)
-    args = dict(ledger_dir=tmp_path / 'ledger', sdk_root=tree(tmp_path / 'sdk', SDK_FILES),
+        origin_api=OriginApi, jobs=lambda: jobs, appcontainer=lambda: host,
+        writer=lambda: writer, open_pair=open_pair,
+        relay=lambda: builds.append(1) or built_relay())
+    args = dict(ledger_dir=tmp_path / 'ledger',
                 authorize=lambda eid, adapter: True, plan=lambda spec: None,
                 bindings=bindings, broker_options=dict(
-                    core_instance='fixture', live=lambda binding: True,
+                    core_instance='fixture', live=lambda binding, digest: True,
                     credentials=lambda binding: {}, upstream_of=lambda account: None,
                     limits=broker.BrokerLimits(max_requests=3)),
-                principal_of=lambda evidence: None, core_port=7337, core_identity=(900, 9000),
-                enabled=True, clock=lambda: 100.0, timeout_ms=5000,
+                core_port=7337, core_identity=(900, 9000),
+                enabled=True, clock=lambda: 100.0, timeout_ms=30000,
                 ports=runtime.Ports(executors=[], callers=[], sessions=[], brain=object()))
 
     def activate(**changes):
@@ -116,7 +163,9 @@ def candidate(tmp_path, monkeypatch, reviewed):
         cores.append(core)
         return core
 
-    yield SimpleNamespace(args=args, activate=activate, events=events, cores=cores)
+    yield SimpleNamespace(args=args, activate=activate, events=events, cores=cores, host=host,
+                          jobs=jobs, writer=writer, pairs=pairs, builds=builds)
+    host.go.set()
     for core in cores:
         core.stop()
 
@@ -160,6 +209,7 @@ def test_production_core_binds_every_switch(candidate, quiet_core):
     assert core.api.origin_registry is activation.registry
     assert core.api.isolated_dispatch_qualified is False
     boundary = activation.node.isolation.boundary
+    assert type(boundary) is appcontainer_boundary.AppContainerBoundary
     assert boundary.switches is switches and boundary.available() is True
     assert boundary.watchdog._status()['state'] == 'IDLE'
     assert activation.node.isolation.node is activation.node
@@ -232,13 +282,12 @@ def test_non_windows_refuses_before_building(candidate, monkeypatch):
 
 
 STEPS = [
-    (pv20.staging, 'mxc_sdk_pins'), (pv20.staging, 'verify_mxc'),
-    (pv20.staging, 'mxc_schema_validator'), (pv20.mxc_ledger, 'Ledger'),
-    (pv20.tempfile, 'TemporaryDirectory'), (pv20.origin_native, 'native_readers'),
-    (pv20, 'WindowsOriginBackend'), (pv20.origin, 'CorePathRegistry'),
-    (pv20.broker_listener, 'loopback_broker'), (pv20.mxc_heartbeat, 'Channel'),
-    (pv20.mxc_watchdog_host, 'WatchdogHost'), (pv20.mxc_heartbeat, 'HeartbeatSender'),
-    (pv20.mxc_heartbeat, 'WatchdogProxy'), (pv20.mxc_boundary, 'MxcBoundary'),
+    (pv20.mxc_ledger, 'Ledger'), (pv20.tempfile, 'TemporaryDirectory'),
+    (pv20.origin_native, 'native_readers'), (pv20, 'WindowsOriginBackend'),
+    (pv20.origin, 'CorePathRegistry'), (pipe_transport, 'pipe_broker'),
+    (pv20.mxc_heartbeat, 'Channel'), (pv20.mxc_watchdog_host, 'WatchdogHost'),
+    (pv20.mxc_heartbeat, 'HeartbeatSender'), (pv20.mxc_heartbeat, 'WatchdogProxy'),
+    (appcontainer_boundary, 'AppContainerBoundary'),
     (pv20.local, 'LocalNode'), (pv20, 'Activation'), (runtime, 'Core'),
 ]
 
@@ -271,7 +320,7 @@ def test_each_build_failure_rolls_back(candidate, monkeypatch, module, name, exi
     assert all(vars(candidate.activate().pv20_switches).values())
 
 
-@pytest.mark.parametrize('part', ['win32', 'origin_api', 'jobs', 'start_host'])
+@pytest.mark.parametrize('part', ['appcontainer', 'writer', 'origin_api', 'jobs', 'start_host'])
 def test_native_build_failure_rolls_back(candidate, part):
     def fail(*args, **kw):
         raise OSError('backend unavailable')
@@ -296,7 +345,8 @@ def test_watchdog_must_be_ready(candidate, monkeypatch, ready):
 
 
 def test_boundary_must_be_available(candidate, monkeypatch):
-    monkeypatch.setattr(pv20.mxc_boundary.MxcBoundary, 'available', lambda self: False)
+    monkeypatch.setattr(appcontainer_boundary.AppContainerBoundary, 'available',
+                        lambda self: False)
     with pytest.raises(pv20.ActivationRefused, match='boundary_unavailable'):
         candidate.activate()
     assert candidate.events == ['host_started', 'broker_closed', 'host_closed']
@@ -324,9 +374,9 @@ def test_switch_bundle_cannot_be_partial_or_mutated():
         Pv20Switches().host = True
 
 
-def test_native_backend_receives_constructor_switch(candidate):
+def test_native_backend_receives_constructor_switch(candidate, tmp_path):
     core = candidate.activate()
-    boundary = core.pv20.node.isolation.boundary
+    boundary = mxc_boundary_of(core, tmp_path)
     backend = mxc_native.Backend(boundary.win32, boundary, boundary.schema_validator,
                                  switches=core.pv20_switches)
     assert backend.switches is core.pv20_switches
@@ -335,9 +385,10 @@ def test_native_backend_receives_constructor_switch(candidate):
 
 
 @native_only
-def test_native_launch_uses_switch_without_global_flip(candidate, tmp_path):
+def test_native_launch_uses_switch_without_global_flip(candidate, tmp_path, reviewed):
     core = candidate.activate()
-    boundary = core.pv20.node.isolation.boundary
+    root = tree(tmp_path / 'sdk', SDK_FILES)
+    boundary = mxc_boundary_of(core, tmp_path, sdk_root=root, pins=staging.mxc_sdk_pins())
     work = tmp_path / 'workspace'
     work.mkdir()
     eid = new_execution_id()
@@ -378,11 +429,11 @@ def test_a4_requires_admission_and_invariant(candidate, tmp_path, monkeypatch):
     monkeypatch.setattr(isolation, 'A4_ENFORCED', True)     # the A4 gate only counts once enforced
     core = candidate.activate()
     authority = core.pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
+    request = layout(tmp_path)
     with pytest.raises(isolation.IsolationUnavailable, match='a4_unmet.*production_dispatch'):
         authority.establish(request)
     assert authority.record(request.execution_id).state == 'failed'
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'other-layout'))
+    request = layout(tmp_path)
     assert authority.requested(request.execution_id, SimpleNamespace(id='claude_code')) is True
     assert authority.establish(request).state == 'established'
     authority.teardown(request.execution_id, reason='test ended')
@@ -491,7 +542,7 @@ def test_an_interrupt_during_the_build_tears_everything_down(candidate, monkeypa
         raise Stop
 
     with monkeypatch.context() as patch:
-        patch.setattr(pv20.mxc_boundary, 'MxcBoundary', interrupted)
+        patch.setattr(appcontainer_boundary, 'AppContainerBoundary', interrupted)
         with pytest.raises(Stop):
             candidate.activate()
     assert candidate.events == ['host_started', 'broker_closed', 'host_closed']
@@ -627,8 +678,17 @@ def test_the_verify_worker_routes_by_the_switch_object(opened):
 def test_a_verifier_launch_is_not_judged_as_a_harness_dispatch(candidate, monkeypatch, tmp_path):
     authority = candidate.activate().pv20.node.isolation
     monkeypatch.setattr(isolation, 'check_invariant', lambda *args: {name: (True, 'held') for name in isolation.CONDITIONS})
-    key = isolation.Principal('verify', ids.new_id('verification'), 0).key
-    request = make_satisfying_request(key, str(tmp_path / 'verifier'))
+    paths = VerifyPaths(ids.new_id('verification'), 0)
+    key = isolation.Principal('verify', paths.dir.split(os.sep)[-2], 0).key
+    scratch = os.path.join(os.path.dirname(paths.checkout), 'scratch')
+    for folder in (paths.checkout, scratch, str(tmp_path / 'core_state')):
+        os.makedirs(folder)
+    request = isolation.IsolationRequest(
+        execution_id=key, workspace=paths.checkout,
+        grants=(isolation.Grant(paths.checkout, 'rw', 'checkout'),
+                isolation.Grant(scratch, 'rw', 'scratch')),
+        core_state=str(tmp_path / 'core_state'), state_dir='', mailbox='', response='',
+        sentinel='', spawn_config='', broker='')
     assert request.kind == 'verify'
     assert authority.establish(request).state == 'established'
     authority.teardown(key, reason='test ended')
@@ -654,7 +714,7 @@ def test_callers_hand_the_switch_object_on():
 def test_a_resume_after_a_restart_is_still_a_harness_dispatch(candidate, tmp_path):
     core = candidate.activate()
     first = core.pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
+    request = layout(tmp_path)
     adapter = SimpleNamespace(id='claude_code')
     assert first.requested(request.execution_id, adapter) is True
     assert first.establish(request).state == 'established'
@@ -699,10 +759,11 @@ def test_a_close_error_does_not_replace_the_rollback_reason(candidate, monkeypat
 
     monkeypatch.setattr(RunningHost, 'close', stuck)
     if refusal:
-        monkeypatch.setattr(pv20.mxc_boundary.MxcBoundary, 'available', lambda self: False)
+        monkeypatch.setattr(appcontainer_boundary.AppContainerBoundary, 'available',
+                            lambda self: False)
         reason = 'boundary_unavailable'
     else:
-        monkeypatch.setattr(pv20.mxc_boundary, 'MxcBoundary', lambda **kw: 1 / 0)
+        monkeypatch.setattr(appcontainer_boundary, 'AppContainerBoundary', lambda **kw: 1 / 0)
         reason = 'build_failed'
     with pytest.raises(pv20.ActivationRefused, match=reason):
         candidate.activate()
@@ -731,12 +792,13 @@ def test_the_same_ledger_dir_cannot_be_activated_on_another_port(candidate):
     lambda s: VerifyWorker(None, actor=None, missions=None, switches=s),
     lambda s: isolation.Isolation(switches=s),
     lambda s: mxc_boundary.MxcBoundary(switches=s),
+    lambda s: appcontainer_boundary.AppContainerBoundary(switches=s),
     lambda s: manager_mod.ExecutionManager(
         None, actor=None, registry=None, node=SimpleNamespace(),
         work=SimpleNamespace(policy=None, missions=None, router=None), switches=s),
     lambda s: local.LocalNode(switches=s),
-], ids=['sender', 'proxy', 'native', 'router', 'worker', 'isolation', 'boundary', 'manager',
-         'node'])
+], ids=['sender', 'proxy', 'native', 'router', 'worker', 'isolation', 'boundary', 'appcontainer',
+         'manager', 'node'])
 def test_a_constructor_takes_only_the_real_bundle(build):
     duck = SimpleNamespace(**{name: True for name in vars(Pv20Switches())})
     with pytest.raises(TypeError, match='Pv20Switches'):
@@ -908,7 +970,7 @@ def test_a_late_worker_can_create_no_job_once_core_is_stopping(
         candidate, quiet_core, tmp_path, monkeypatch):
     core = candidate.activate()
     authority = core.pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
+    request = layout(tmp_path)
     assert authority.requested(request.execution_id, SimpleNamespace(id='claude_code')) is True
     core.pv20.quiesce()
     monkeypatch.setattr(authority.boundary, 'available',
@@ -925,13 +987,13 @@ def test_a_stop_closes_the_job_of_a_live_execution_and_keeps_the_record_it_resum
     core = candidate.activate()
     core.start()
     first = core.pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
+    request = layout(tmp_path)
     adapter = SimpleNamespace(id='claude_code')
     assert first.requested(request.execution_id, adapter) is True
     sid = first.establish(request).sid
     job = first.held_job(request.execution_id)
     core.stop()
-    assert first.held_jobs() == {} and first.boundary.jobs.closed == [job]
+    assert first.held_jobs() == {} and candidate.jobs.closed == [job]
     # the next Core: the manager resumes an isolated execution only while its record
     # exists, and the authority only under the identity that record names
     pv20._claimed.clear()                       # a restart is another process
@@ -979,7 +1041,7 @@ def test_broker_drain_uses_worker_deadline_after_isolation_closes(
 def test_establishment_cannot_resume_writes_after_admission_drain_timeout(
         candidate, tmp_path, monkeypatch, phase, caplog):
     authority = candidate.activate().pv20.node.isolation
-    request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
+    request = layout(tmp_path)
     entered, release = threading.Event(), threading.Event()
     api = authority.boundary
     operation = {'unavailable': 'available', 'pending': 'available',
