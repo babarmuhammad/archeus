@@ -7,6 +7,7 @@ import re
 import pytest
 
 from archeus.core.application import commands, knowledge as K, queries, resources, world
+from archeus.core.application.conversation import post_message
 from archeus.core.context import assemble
 from archeus.core.domain import entities, ids
 from archeus.core.planning import planner
@@ -266,3 +267,51 @@ def test_a_copy_no_person_approved_says_so(rg):
     rg.db.writer.execute(K.confirm, {'actor': rg.system, 'knowledge_item_id': copy})
     said = rg.read(lambda c: assemble.mark(c, rows.get(c, entities.KnowledgeItem, copy)))
     assert MARK.search(said).group(1) == 'shared after checks'
+
+
+# ── an earlier turn that cites what a private project may not take ─────────
+
+PRIVATE_ASK = 'What did Vault decide about logging?'
+SAID = {'kind': 'question', 'answer': [{'text': 'We log it: answerSSS.', 'refs': ['k1']}]}
+
+
+@pytest.fixture
+def vault(make, tmp_path):  # noqa: F811
+    r = make([brain((TASK, SAID), (PRIVATE_ASK, ANSWER), ('And now?', ANSWER))])
+    r.vault = _project(r, tmp_path, 'Vault')
+    return r
+
+
+@pytest.mark.parametrize('origin', ['inferred', 'explicit'])
+def test_a_turn_citing_an_item_of_no_project_is_judged_like_the_item(vault, origin):
+    _loose(vault.run, 'citedIII', origin=origin)
+    first, _ = _ask(vault, TASK)
+    assert 'citedIII' in first
+    assert 'answerSSS' in _ask(vault, 'And now?')[0]               # open chat: quoted
+    _set_private(vault, vault.vault)
+    assert 'answerSSS' in _ask(vault, 'And now?')[0]
+    assert ('answerSSS' in _ask(vault, PRIVATE_ASK)[0]) == (origin == 'explicit')
+
+
+def test_citing_it_does_not_change_which_project_a_chat_is_about(vault):
+    _loose(vault.run, 'citedIII')
+    posted = vault.run(post_message, text=TASK)
+    vault.settle()
+    reply = vault.read(queries.reply_to, posted['message_id'])['id']
+    _set_private(vault, vault.vault)
+    mid = vault.run(post_message, text=PRIVATE_ASK, in_reply_to=reply)['message_id']
+
+    def said(c):
+        msg = rows.get(c, entities.Message, mid).entity
+        other = rows.get(c, entities.Message, reply).entity
+        return assemble.own_private(c, msg), assemble.may_see(c, msg, other)
+    assert vault.read(said) == (vault.vault, False)
+
+
+@pytest.mark.parametrize('command', ['idea', 'mission'])
+def test_a_turn_that_made_work_of_no_project_is_not_quoted_into_a_private_one(vault, command):
+    vault.run(post_message, text='/%s logging madeMMM' % command)
+    vault.settle()
+    assert 'madeMMM' in _ask(vault, 'And now?')[0]
+    _set_private(vault, vault.vault)
+    assert 'madeMMM' not in _ask(vault, PRIVATE_ASK)[0]

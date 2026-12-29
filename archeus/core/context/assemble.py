@@ -76,16 +76,31 @@ _REF = {'mission': entities.Mission, 'idea': entities.Idea, 'approval': entities
         'meeting': entities.Meeting, 'route_decision': entities.RouteDecision}
 
 
+def _row_of(conn, ref):
+    """The row that says whose *ref* is: its own, or that of the mission it is part of."""
+    cls = _REF.get(ref['kind'])
+    row = cls and rows.get(conn, cls, ref['id'])
+    if (row is not None and getattr(row.entity, 'project_id', None) is None
+            and getattr(row.entity, 'mission_id', None)):
+        row = rows.get(conn, entities.Mission, row.entity.mission_id)
+    return row
+
+
 def _project_of(conn, ref):
     if ref['kind'] == 'project':
         return ref['id']
-    cls = _REF.get(ref['kind'])
-    row = cls and rows.get(conn, cls, ref['id'])
-    if row is None:
-        return None
-    if getattr(row.entity, 'project_id', None) is None and getattr(row.entity, 'mission_id', None):
-        row = rows.get(conn, entities.Mission, row.entity.mission_id)
+    row = _row_of(conn, ref)
     return getattr(row.entity, 'project_id', None) if row else None
+
+
+def _untyped(conn, ref):
+    """Whether *ref* is material of no project that the person did not type: what
+    `_reaches` refuses a private subject with `typed=False`."""
+    row = _row_of(conn, ref)
+    return (row is not None
+            and isinstance(row.entity, (entities.KnowledgeItem, entities.Mission, entities.Idea))
+            and row.entity.project_id is None
+            and getattr(row.entity, 'origin', None) != 'explicit')
 
 
 def _says(text, words):
@@ -109,7 +124,8 @@ def _named(conn, text, private=()):
 def _about(conn, m, private):
     """The projects the turn of message *m* (what was said, the replies to it and
     the question it answers) is about: what their cards, links and reading cite,
-    and what their words name."""
+    and what their words name. None among them: it cites material of no project
+    that the person did not type."""
     root = m
     if m.author != 'user' and m.in_reply_to:
         parent = rows.get(conn, entities.Message, m.in_reply_to)
@@ -118,15 +134,18 @@ def _about(conn, m, private):
     asked = root.in_reply_to and rows.get(conn, entities.Message, root.in_reply_to)
     if asked:
         turn.append(asked.entity)
-    out = set()
+    out, cited = set(), []
     for x in turn:
         refs = [c['ref'] for c in x.cards] + [link['ref'] for link in x.links]
         for r in rows.where(conn, entities.Intent, message_id=x.id):
             refs += list(r.entity.target_refs)
             out.add(r.entity.project_id)
-        out |= {_project_of(conn, ref) for ref in refs}
+        cited += refs
         out |= _named(conn, x.text, private)
-    return out - {None}
+    out = (out | {_project_of(conn, ref) for ref in cited}) - {None}
+    if any(_untyped(conn, ref) for ref in cited):
+        out.add(None)
+    return out
 
 
 def _subject(conn, m, private):
@@ -144,7 +163,7 @@ def _subject(conn, m, private):
     if m.in_reply_to:
         asked = rows.get(conn, entities.Message, m.in_reply_to)
         if asked is not None:
-            said |= _about(conn, asked.entity, private)
+            said |= _about(conn, asked.entity, private) - {None}
     return said.pop() if len(said) == 1 and said <= private else None
 
 
@@ -226,7 +245,8 @@ def may_see(conn, message, other):
     """Whether what was said in *other* may be in the context of *message*."""
     private = _private(conn)
     subject = _subject(conn, message, private)
-    return all(_reaches(private, subject, p) for p in _about(conn, other, private))
+    return all(_reaches(private, subject, p, typed=False)
+               for p in _about(conn, other, private))
 
 
 # ── gather: one read snapshot ──────────────────────────────────────────────
@@ -449,7 +469,8 @@ def _message(conn, mrow, out, missing, workspace_id, private, subject):
              if r.entity.id != m.id and r.created_at <= mrow.created_at][-RECENT_TURNS:]
     for r in turns:
         t = r.entity
-        if private and not all(_reaches(private, subject, p) for p in _about(conn, t, private)):
+        if private and not all(_reaches(private, subject, p, typed=False)
+                               for p in _about(conn, t, private)):
             continue
         made = ', '.join('%s %s' % (c['type'], c['ref']['id']) for c in t.cards)
         out.append(_cand({'kind': 'message', 'id': t.id, 'version': r.version}, 'L0', 'state',
