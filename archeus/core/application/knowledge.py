@@ -133,7 +133,7 @@ def _constraints_moved(tx, actor, item, reason):
     moves the project's assessed repositories to STALE, as declare_constraint does."""
     # not at module top: world pulls git inspection and subprocess into the plan engine's imports
     from . import world
-    if item.project_id is not None and world.carries_constraint(item):
+    if world.carries_constraint(item) and item.project_id is not None:
         world.constraints_moved(tx, actor=actor, project_id=item.project_id, reason=reason)
 
 
