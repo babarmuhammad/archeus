@@ -246,7 +246,7 @@ inside the write boundary of target-architecture §5.1 (ADR-0046: `ARCHEUS_HOME`
 of a project's `.archeus/`, the named capabilities, and the two shared files of §5). Rolling back = stop
 using V1 (stop Core first). To reset V1, remove only the V1-owned entries of
 target-architecture §5.1 — `archeus.db` and its `-wal`/`-shm` files, `artifacts/`, `backups/`,
-`logs/`, `run/` and `worktrees/` (remove its worktrees with `git worktree remove` first, so the
+`dryrun/`, `logs/`, `run/` and `worktrees/` (remove its worktrees with `git worktree remove` first, so the
 repositories do not keep stale entries). Only V1's entries are ever removed, by name: the
 `ARCHEUS_HOME` directory as a whole is **never** deleted, because the legacy Qt shell keeps its
 `cache/` there. **Never** delete `~/.archeus/` either: that is a legacy per-project workdir. The

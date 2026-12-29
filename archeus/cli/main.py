@@ -13,6 +13,7 @@ Standard library only at import: a deferred verb must cost nothing.
 """
 
 import json
+import logging
 import math
 import os
 import re
@@ -87,6 +88,10 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
        archeus migrate diff <a> <b>
                                 what two snapshots hold, per file: unchanged, changed,
                                 new, gone, or not compared (nothing hashed it)
+       archeus migrate dry-run <snapshot>
+                                try the import on a database of its own, without Core,
+                                and store a report: what it would record, what it
+                                would leave out, and which checks it passes
        archeus migrate import --records-only <snapshot>
                                 have Core record a snapshot's sources as a run (no
                                 knowledge is made yet); run it again to finish one
@@ -318,12 +323,14 @@ def _core_args(args):
 
 
 def _migrate_args(args):
-    """('report', sha or run), ('diff', (a, b)), ('import', sha) or
+    """('report', sha or run), ('diff', (a, b)), ('import' or 'dry-run', sha) or
     ('inventory' | 'snapshot', home, projects), else None."""
     if args[:1] == ['report'] and len(args) == 2:
         return 'report', args[1]
     if args[:1] == ['diff'] and len(args) == 3:
         return 'diff', args[1:]
+    if args[:1] == ['dry-run'] and len(args) == 2:
+        return 'dry-run', args[1]
     if args[:2] == ['import', '--records-only'] and len(args) == 3:
         return 'import', args[2]
     pairs = list(zip(args[1::2], args[2::2]))
@@ -342,12 +349,18 @@ def migrate(what, where, projects=()):
     from ..core.domain import ids
     if what == 'import' or what == 'report' and ids.is_id(where, 'migration_run'):
         return _migration_run(what, where)
+    if what == 'dry-run':
+        return _dry_run(where)
     try:
         if what == 'report':
-            try:
-                lines = inventory.report(inventory.load(where))
-            except inventory.Refused:
-                lines = snapshot.report(snapshot.load(where))
+            from ..legacy import dryrun
+            for kind in (inventory, dryrun, snapshot):     # the last one's refusal is said
+                try:
+                    lines = kind.report(kind.load(where))
+                    break
+                except inventory.Refused:
+                    if kind is snapshot:
+                        raise
         elif what == 'diff':
             lines = snapshot.diff(*map(snapshot.load, where))
         elif what == 'snapshot':
@@ -371,6 +384,33 @@ def migrate(what, where, projects=()):
         return 2
     print('\n'.join(lines))
     return 0
+
+
+def _dry_run(sha):
+    """Without Core: the import runs here, into a database of its own."""
+    from ..legacy import dryrun, inventory, records
+    from ..version import VERSION      # the one an import by Core would record
+    from .tui import sync
+    # no handler is set up here: Python would print a refusal's logged traceback to the person
+    logging.getLogger('archeus').addHandler(logging.NullHandler())
+
+    def refused(code, **detail):
+        print(sync.explain({'code': code, 'detail': detail}), file=sys.stderr)
+        return 2
+    try:
+        at, found = dryrun.run(sha, VERSION)
+    except dryrun.NotAllowed as e:
+        print('%s; nothing was run' % e, file=sys.stderr)
+        return 2
+    except inventory.Refused:
+        return refused('snapshot_not_found')
+    except records.Damaged as e:
+        return refused('snapshot_damaged', why=str(e))
+    except dryrun.Failed as e:
+        print('%s; no report was written' % e, file=sys.stderr)
+        return 1
+    print('\n'.join(['dry run %s: %s' % (at, dryrun.verdict(found)), *dryrun.report(found)[1:]]))
+    return 1 if found['answer'] == 'failed' else 0
 
 
 def _migration_run(what, where):

@@ -963,13 +963,8 @@ def import_records(req):
         raise Refused(404, 'snapshot_not_found') from None
     except legacy_records.Damaged as e:
         raise Refused(409, 'snapshot_damaged', {'why': str(e)}) from None
-    state = req.run(legacy_history.start_run, {'run': run}, keyed=False)['state']
-    already, added = state != 'SNAPSHOTTING', 0
-    if not already:
-        for batch in batches:       # one command each: the writer is free in between
-            added += req.run(legacy_history.record_sources,
-                             {'run_id': run['id'], 'batch': batch}, keyed=False)['added']
-        state = req.run(legacy_history.finish_run, {'run_id': run['id']})['state']
+    state, added, already = legacy_history.record(
+        lambda command, kwargs, keyed: req.run(command, kwargs, keyed=keyed), run, batches)
     return 200, {'id': run['id'], 'state': state, 'snapshot_id': run['snapshot_id'],
                  'records': run['records'], 'added': added, 'already': already}
 

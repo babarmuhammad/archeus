@@ -95,6 +95,18 @@ def connect(path, *, readonly=False):
     return conn
 
 
+def hold(path):
+    """A connection holding the exclusive lock of the file at *path*, made if absent: the
+    system drops the lock when the process dies. Never blocks: raises if it is held."""
+    conn = sqlite3.connect(path, timeout=0, isolation_level=None)
+    try:
+        conn.execute('BEGIN EXCLUSIVE')
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
 def inspect(path):
     """A connection that cannot write the FILE at all (`mode=ro`), not only its
     rows: `archeus doctor`'s. A query_only connection still checkpoints a WAL

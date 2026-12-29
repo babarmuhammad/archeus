@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from claude_sessions import proc
 
 from ..api import auth, server
+from ..version import VERSION
 from ..harnesses.registry import AdapterRegistry
 from ..infra import discovery, paths
 from ..infra.db import Database
@@ -76,17 +77,6 @@ QUIESCE_S = 10.0            # how long a stop waits, in all, for the workers tha
 LOG_BYTES, LOG_BACKUPS = 5 * 1024 * 1024, 3     # core.log: 5 MB, three old files (P21 D8)
 
 log = logging.getLogger('archeus.core')
-
-
-def _version():
-    try:
-        from importlib.metadata import version
-        return version('archeus')
-    except Exception:
-        return 'dev'
-
-
-VERSION = _version()
 
 
 class PortInUse(OSError):
