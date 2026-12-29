@@ -215,6 +215,11 @@ def seed_staging(execution_id):
     return os.path.join(repos_dir(), '.seed', execution_id)
 
 
+def dryrun_dir():
+    """`<ARCHEUS_HOME>/dryrun` — one folder per running `migrate dry-run`, removed after it."""
+    return os.path.join(archeus_home(), 'dryrun')
+
+
 def stop_sentinel():
     """`<ARCHEUS_HOME>/run/STOP` — the e-stop sentinel (execution-architecture
     §10). P9 only reads whether it exists (every policy decision is DENY while

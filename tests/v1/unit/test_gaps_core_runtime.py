@@ -34,6 +34,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from archeus import version
 from archeus.api import auth
 from archeus.core import runtime
 from archeus.core.application import commands, errors
@@ -717,13 +718,13 @@ def test_the_world_clears_its_wake_flag_after_each_wait(db, monkeypatch):
 
 
 def test_version_falls_back_to_dev_when_the_package_is_not_installed(monkeypatch):
-    # runtime.py:81-86: importlib.metadata raising (a source checkout, no dist-info)
+    # version.py: importlib.metadata raising (a source checkout, no dist-info)
     # must not stop Core from starting — VERSION becomes 'dev'. Raising here would
     # crash every `archeus core` run from a plain git clone.
     def boom(name):
         raise Exception('no distribution named %s' % name)
     monkeypatch.setattr(importlib.metadata, 'version', boom)
-    assert runtime._version() == 'dev'
+    assert version._version() == 'dev'
 
 
 def test_stop_runs_start_backwards_and_drops_the_queue_on_demand(monkeypatch):

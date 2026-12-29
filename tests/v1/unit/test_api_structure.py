@@ -69,7 +69,8 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
     handlers = [n for _p, t in _py('archeus', 'api') for n in ast.walk(t)
                 if isinstance(n, ast.Call) and ast.unparse(n.func) == 'req.run']
     targets = sorted({ast.unparse(n.args[0]) for n in handlers})
-    assert targets == ['automations.create', 'automations.set_state',
+    # `command` is import_records', pinned by the test of that name below
+    assert targets == ['automations.create', 'automations.set_state', 'command',
                        'commands.create_mission', 'commands.record_connection',
                        'commands.record_step_up_lockout', 'commands.register_device',
                        'commands.revoke_device', 'conversation.post_message',
@@ -78,8 +79,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
                        'knowledge.confirm', 'knowledge.forget',
                        'knowledge.import_meeting', 'knowledge.record_feedback',
                        'knowledge.reject', 'knowledge.request_consolidation', 'knowledge.retract',
-                       'knowledge.supersede', 'legacy_history.finish_run',
-                       'legacy_history.record_sources', 'legacy_history.start_run',
+                       'knowledge.supersede',
                        'loadable.switch', 'loadable.switch_off',
                        'optins.set_opt_in', 'own_calls.decide_provider_terms',
                        'req.api.authorization.create_rule', 'req.api.authorization.decide',
@@ -495,6 +495,21 @@ def test_every_scope_is_a_coarse_credential_scope_and_approve_is_only_deciding()
     assert auth.PAIR_SCOPES == ('observe', 'control', 'approve')       # admin opt-in (§6.5)
 
 
+def test_the_one_route_that_runs_a_command_it_is_given_runs_only_the_imports():
+    """The import is several commands, shared with the dry run (P22-H H4), so the route
+    runs what the application function names."""
+    handed = [ast.unparse(n) for _p, t in _py('archeus', 'api') for n in ast.walk(t)
+              if isinstance(n, ast.Call) and n.args and isinstance(n.args[0], ast.Lambda)
+              and 'req.run(' in ast.unparse(n.args[0])]
+    assert handed == ['legacy_history.record(lambda command, kwargs, keyed: req.run(command, '
+                      'kwargs, keyed=keyed), run, batches)']
+    (record,) = [n for p, t in _py('archeus', 'core') if p.endswith('application/legacy.py')
+                 for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and n.name == 'record']
+    assert sorted(ast.unparse(n.args[0]) for n in ast.walk(record) if isinstance(n, ast.Call)
+                  and ast.unparse(n.func) == 'run_command') == [
+        'finish_run', 'record_sources', 'start_run']
+
+
 def test_every_command_route_declares_its_request_and_response_shape():
     for r in routes.ROUTES:
         if r.method == 'POST':
@@ -517,11 +532,16 @@ def _calls(name, *tops):
 
 def test_one_engine_host_and_one_database_opener_outside_the_tests():
     """L3: Engine(...) is built by the Core runtime and the in-process judge
-    binding; Database.open(...) likewise. Both take core.lock first."""
+    binding; Database.open(...) likewise. Both take core.lock first. The dry run of the
+    old history (P22-H H4) opens a database of its own, always by a path it made."""
     places = (('archeus',), ('claude_sessions',), ('tools',), ('tests', 'v1', 'judge'))
     assert _calls('Engine', *places) == ['archeus/core/runtime.py', 'tests/v1/judge/client.py']
     assert _calls('Database.open', *places) == ['archeus/core/runtime.py',
+                                                'archeus/legacy/dryrun.py',
                                                 'tests/v1/judge/client.py']
+    (opened,) = [ast.unparse(n) for _p, t in _py('archeus', 'legacy') for n in ast.walk(t)
+                 if isinstance(n, ast.Call) and ast.unparse(n.func) == 'Database.open']
+    assert opened == 'Database.open(path)'
     for path in ('archeus/core/runtime.py', 'tests/v1/judge/client.py'):
         src = open(os.path.join(ROOT, path), encoding='utf-8').read()
         assert src.index('discovery.acquire(') < src.index('Database.open('), path

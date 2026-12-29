@@ -61,6 +61,19 @@ def finish_run(tx, *, actor, run_id):
     return {'state': tx.get(entities.MigrationRun, run_id).entity.state}
 
 
+def record(run_command, run, batches):
+    """The import of what `prepare` gave, one `run_command(command, kwargs, keyed=)` a step:
+    Core's route and the dry run both go through here. (state, added, already there)."""
+    state = run_command(start_run, {'run': run}, keyed=False)['state']
+    already, added = state != 'SNAPSHOTTING', 0
+    if not already:
+        for batch in batches:       # one command each: the writer is free in between
+            added += run_command(record_sources, {'run_id': run['id'], 'batch': batch},
+                                 keyed=False)['added']
+        state = run_command(finish_run, {'run_id': run['id']}, keyed=True)['state']
+    return state, added, already
+
+
 def prepare(sha, tool_version):
     """(the run of the snapshot at *sha* of the artifact store, its source records in
     batches of `BATCH`). Every copy is read and every row built here, so a refusal

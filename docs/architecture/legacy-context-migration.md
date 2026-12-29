@@ -462,6 +462,11 @@ preservation coverage (bytes copied or referenced / bytes found); unresolved ite
 considered only after the dry run passes §17's gates on the scratch database and the user has read
 the report.
 
+The dry run writes nothing to the live database, so the states DRY_RUN and DRY_RUN_PASSED of a run
+are recorded by the import: it must be given the report and check that it is for the same snapshot,
+transform and tool version. A gate the tool cannot judge yet is reported as not checked, never as
+passed, and the overall answer is then `incomplete`.
+
 ## 17. Completeness gates
 
 | Gate | Threshold |
